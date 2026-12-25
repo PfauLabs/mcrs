@@ -3,7 +3,7 @@ use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockEntry;
-use mcrs_minecraft_engine_section::non_air_block_count;
+use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::BlockStateId;
@@ -333,7 +333,7 @@ fn a_saved_section_decodes_its_blocks_and_nothing_else() {
     let (blocks, _) = sections[1]
         .as_ref()
         .expect("a Y the save skipped is empty, not absent");
-    assert_eq!(non_air_block_count(blocks), 0);
+    assert_eq!(blocks.0, BlockPalette::default().0);
 }
 
 const OVERWORLD_SECTIONS: std::ops::Range<i32> = -4..20;
@@ -345,7 +345,7 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
         .zip(OVERWORLD_SECTIONS)
         .filter_map(|(section, y)| {
             section
-                .is_some_and(|(blocks, _)| non_air_block_count(&blocks) > 0)
+                .is_some_and(|(blocks, _)| blocks.0 != BlockPalette::default().0)
                 .then_some(y)
         })
         .collect()

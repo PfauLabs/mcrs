@@ -56,7 +56,7 @@ request #1316.
 `EndpointProfile` in `mcrs_minecraft_protocol` (layer 2) has one row for each admitted protocol.
 A row holds the protocol number, the first and the last release name, the switch mode of the
 configuration phase, the key form of the login, and the ids of the two packets that start and
-finish the configuration. The release names come from a generated file. The rows are 775, 776, 777
+finish the configuration. The release names come from a generated file. The rows are 769 to 777
 and the native protocol. `EndpointProfile::NATIVE` is the native row. The table is closed and
 static: the features of the translation crates do not change it, and a new hop adds its row here.
 
@@ -71,7 +71,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   translating transform renumbers only the packet id of the native body. `shared_form` gives the
   client form of a shared packet, or none. A form says that the output of `outbound`, and of
   `frame` for that output, depends only on the packet and the form. `tally_since` and `add_tally`
-  keep the counters of a session that reuses the output.
+  keep the counters of a session that reuses the output. `outbound` and `shares_records` take the
+  `Subjects` of the records, and `subjects` gives those of an encoded block (RFD 59, "A broadcast on
+  translated connections").
 - `TransformSelector` gives the transform for an endpoint profile, or none. `oldest` gives the
   oldest profile that it admits. The refusal text uses it to name the supported range.
 
@@ -87,15 +89,16 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   for each form and compression threshold of a packet. A packet with no form takes the path of its
   own connection.
 
-  The sender states the life of a packet in the payload. The frames of a `Dispatch` packet go at the end of the
-  dispatch. The frames of a `Held` packet stay as long as another owner holds the packet. Only the
-  column packets and the command trees are `Held`. A `Held` packet owns its whole buffer, because
+  The sender states the life of a packet in the payload. The frames of a `Dispatch` packet stay
+  while its sender holds the packet and repeats it (see "The life of a shared frame"). The
+  frames of a `Held` packet stay as long as another owner holds the packet. Only the column packets
+  and the command trees are `Held`. A `Held` packet owns its whole buffer, because
   another slice of the buffer counts as an owner. The bridge removes all frames when no connection
   is left.
 
-  The cache counts the recipients for each form and threshold. It makes a frame only for the second
-  recipient of that pair. A dispatch frames at most 512 KiB of packets for translated forms and
-  for pairs with one recipient in the dispatch. The writer task frames all other packets.
+  The cache makes a frame for each form and threshold that two or more recipients want. A dispatch
+  frames at most 512 KiB of packets for translated forms and for pairs with one recipient in the
+  dispatch. The writer task frames all other packets.
   Between two ticks, no dispatch starts after the deadline of the next tick, except the one that
   each pass does first. Thus such work delays a tick by one dispatch at most.
 
@@ -105,11 +108,139 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
+  RFD 59, "A broadcast on translated connections", says which results connections share.
+
+- **Dispatch.** A dispatch has four phases, and each phase uses the compute pool.
+  1. The visit phase counts the recipients of each form. Each lane has its own counts, and the main
+     thread adds them to the cache.
+  2. The row phase translates the record tables of the crowds, one time for each version. The
+     lanes share the rows of one table. See "Batches of rows".
+  3. The frame phase makes all frames of the dispatch. A lane borrows the transform of a recipient
+     for each translated form, and returns it before the write phase. The first 16 recipients of the
+     forms lend in turn, thus one connection does not lend for all forms.
+  4. The write phase appends the queues of the connections. It reads the cache and does not change
+     it. A packet without a frame goes to the writer task.
+
+  The main thread splits the listed connections into contiguous parts of equal work, one for each
+  lane. A lane has its own buffers, telemetry and list of writer tasks to wake. The main thread adds
+  these in the order of the lanes. It ends connections in the order of the list, after the lanes of
+  a round. Thus the result does not depend on the number of threads. A round has 1024 connections.
+  When the list is longer, a round has 8192 connections, because the main thread waits for the
+  slowest lane of each round. The slots of a round are on the stack, and a slot has 64 bytes.
+
+  A lane holds the translated blocks of the replication until the end of the dispatch. The key is
+  the address of the buffer. The codec thus gives the same buffer to all viewers that gain one
+  subject. When a block has viewers in many lanes, each lane translates it once for each form. The
+  number of lanes is thus the limit of the repeated work. A native viewer needs no translation.
+
+  Small work stays on the main thread, because the start of pool threads costs 20 to 50
+  microseconds. The pool starts when each lane gets 256 units of work or more. One unit is
+  approximately 0.125 microseconds. A visit is two units. The visit phase counts the units of the
+  write phase for each connection:
+
+  - one for the connection, and one for each queue entry;
+  - one for each block of a native connection, and one for each 16 picked rows;
+  - for each packet that the connection translates itself, four units plus one for each 64 bytes.
+
+  The last item applies to each packet in a block of a translated connection, and to a packet with
+  no form. It also applies to a picked row of a session that does not share records. These weights
+  come from a profile with 5000 players: a spawn bundle costs 6 microseconds, and a translated row
+  costs 0.5 microseconds. The count does not know that a lane already holds a block, so a block
+  that many viewers share has too many units.
+
+  The frame phase uses the pool for two or more frames with a cost of 32 KiB or more. The cost of a
+  frame is the size of its packets plus 64 bytes.
+
+  The dispatch of a tick visits only these connections:
+
+  - a connection with packets in its queue. A write that empties the queue is not a reason for a visit;
+  - a connection whose last dispatch left unsent bytes or found an end;
+  - a connection that is not in play, or that enters play;
+  - one twentieth of all connections in each tick, by the entity index.
+
+  The last group finds an end that the writer task reports while the queue is empty. Such an end is a
+  timeout or a stalled socket, and the bridge sees it 20 ticks later at most. The reader task reports
+  a peer that closed, and the bridge sees that end in the same tick.
+
 - **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.
   Each frame is one part, because the frame hook reads one frame at a time. RFD 59, "The prepared
   configuration", states who makes them.
 - **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
   off the tick.
+
+### The life of a shared frame
+
+The cache finds a packet by the address and the length of its buffer. An entry holds the buffer, so
+that no other packet can get the same address.
+
+A sender can hold a packet and send it again. An example is the map of a lobby, which goes to each
+new player. The cache keeps the frames of such a packet:
+
+- An entry ends when only the cache holds its buffer.
+- An entry of a packet that the sender did not declare as held also ends after 1200 dispatches
+  without a use. At 20 dispatches in a second, this is one minute.
+- The cache does not keep a packet of less than 1024 bytes that had one recipient for each form,
+  unless the sender declared it as held. Its frame costs less than its entry.
+- A dispatch examines at most 64 kept entries. The cost of the check does not grow with the cache.
+
+### Equal packets
+
+A plugin can encode the same packet for each player apart. The buffers are then different, and the
+cache does not find the first one. `bridge_outbound` compares the bytes of the `OwnEntityState`
+packets of one run, because these packets arrive encoded. It replaces an equal packet with the first one. It does not compare a packet of more than 8 KiB,
+because the comparison reads each byte. The table is empty at the start of each run.
+
+### Batches of rows
+
+The Muxer gives the bridge one batch for each world in a tick. A batch holds the rows of the record
+table and one list of row numbers for all viewers. The queue entry of a viewer has the number of
+the batch and a range of that list. The entry thus copies no row.
+
+The bridge owns the batches in `PendingConnections`. It releases them at the end of the dispatch
+that follows `bridge_outbound`. That dispatch writes or drops each queue that has an entry of a
+batch. When no connection is left, the bridge releases the batches with the shared frames. An entry
+without its batch writes nothing, and the bridge counts it as undelivered.
+
+The row phase translates a table one time for each version when both conditions hold:
+
+- the sessions of that version share records, as for a shared frame;
+- the viewers of that version pick at least as many rows as the table has.
+
+The phase cuts the rows of a version into parts, and each part has a contiguous range of each table.
+A transform has one user at a time. Thus each part borrows the transform of a different connection
+of the version, and a version has at most 16 parts. The lanes translate the parts of all versions
+together. Then the bridge appends the parts in the order of the rows, one task for each version. The
+result is the same as for one part. The bridge starts one lane for each 64 rows, and fewer than 128
+rows stay on the main thread.
+
+The phase keeps the change of the session counters for each row. A session that copies the row adds the same change. A table has few
+different changes, so a viewer counts its rows for each change and adds each change one time.
+
+The rows describe players only, so the bridge translates them with `Subjects::Players`.
+
+A row stays with its connection when a hook of the version reads the session. The write phase then
+translates that row with the transform of the connection, in the order of the picks. The same
+applies to a session that does not share records.
+
+The write phase copies the picked rows into one buffer of the lane. Adjacent rows are one copy. A
+native viewer copies from the table of the Muxer.
+
+### Runs of broadcasts
+
+A burst of joins costs the main thread the fan-out of each broadcast to each recipient. Thus the
+bridge puts adjacent messages of one kind with the same recipients into one run. A run is one
+queue entry and one shared block of records. A kind is one variant of the payload.
+
+A run needs a broadcast to all players or to one dimension, with two or more recipients. It takes
+only adjacent messages, so the order does not change. It takes no more messages after its records
+reach 64 KiB.
+
+These kinds never travel in a run:
+
+- a disconnect, which ends the queue of a connection;
+- a column, a command tree and a player list packet, which arrive encoded;
+- the replication and the state of the own entity, which also arrive encoded;
+- a player chat message, which has a head for each connection.
 
 ### Frame hook
 
@@ -222,6 +353,18 @@ column enters the loaded area again, or when a player needs the column after all
   configuration phase.
 - The bridge sends a broadcast only to connections in play.
 
+The release of an ended connection is not work of the tick. A mass leave otherwise frees each send
+queue, translation session and inbound queue on the main thread.
+
+- The end of a connection moves the connection to its writer task. The writer task delivers the
+  queued packets, the disconnect packet included, and frees the state.
+- The writer task gives the last packets 30 s. After that time, it drops them.
+- When the writer task cannot take the connection, the caller frees it. This occurs on wasm,
+  which has no such hand-over, and when the writer task is gone.
+- When the reader task reports a lost socket, the bridge encodes and translates nothing more for
+  that connection. It drops the queue and counts the packets as undelivered. A queued disconnect
+  still ends the connection with its cause.
+
 ### Listener and login
 
 - `mcrs_minecraft_network_server` is generic over the selector: the intent, the listener, the
@@ -285,13 +428,12 @@ first.
 - The login machine and its two drivers can be more code than the observers. It stands until the
   login step shows the count of lines.
 - The reader, the writer queue and the writer task each hold a copy of the transform, so a
-  translated connection has three copies of the session state. A fact that one stage learns does
-  not reach the other stages, and no path exists for it. It stands until a rule needs such a fact;
-  then the bounded control channel carries it.
+  translated connection has three copies of the session state. It is answered: RFD 59, "Facts
+  between the copies of a transform", gives the paths for a fact.
 - A broadcast to many translated connections runs the rules once for each connection, and loses
-  the cache of shared frames, for each packet with no form. Today only the chunk packet has a form.
-  No measurement of this cost exists. It stands until the lobby measures it, as RFD 59 says in
-  "What would reopen this".
+  the cache of shared frames, for each packet with no form. A packet that reads the session has
+  no form. It stands until the lobby measures the cost, as RFD 59 says in "What would reopen
+  this".
 - Three trackers of the phase can disagree. Each derives from the same packets, and the login
   transcripts test the agreement. It stands.
 
@@ -304,3 +446,9 @@ first.
 - Issue #538: translate between the targeted protocol and 26.3 at the network edge.
 - Issue #1111: a server accept path without Bevy.
 - Issue #296: the proxy library.
+
+## Status
+
+2026-12-25: adds the runs of broadcasts, the batches of rows, the release of an ended connection and
+the phases of a dispatch. Corrects the rows of `EndpointProfile` and two objections that the code no
+longer matches. Adds the life of a shared frame and the equal packets.

@@ -1,11 +1,16 @@
 use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, Plugin, PreStartup};
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
 use bevy_math::DVec3;
-use mcrs_minecraft_core::Difficulty;
+use mcrs_minecraft_core::{Difficulty, MaxViewDistance};
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
-use mcrs_minecraft_engine_dimension::{LevelEntropy, WorldSave, WorldSource};
+use mcrs_minecraft_engine_dimension::{
+    AddDimensionPlugins, Dimension, LevelEntropy, WorldSave, WorldSource,
+};
 use mcrs_minecraft_engine_host::StartDifficulty;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride, WorldHost,
@@ -40,6 +45,7 @@ pub struct DimensionWorldsPlugin {
     pub spawn: Option<[f64; 3]>,
     pub synchronous_writes: SynchronousWrites,
     pub record_compression: RecordCompression,
+    pub max_view_distance: MaxViewDistance,
 }
 
 impl Default for DimensionWorldsPlugin {
@@ -60,6 +66,7 @@ impl Default for DimensionWorldsPlugin {
             spawn: None,
             synchronous_writes: SynchronousWrites::On,
             record_compression: RecordCompression::Lz4,
+            max_view_distance: MaxViewDistance::DEFAULT,
         }
     }
 }
@@ -134,9 +141,22 @@ impl Plugin for DimensionWorldsPlugin {
         if let Some(traces) = &self.column_traces {
             app.insert_resource(traces.clone());
         }
+        app.add_dimension_plugin(DimensionViewLimitPlugin(self.max_view_distance));
         app.add_systems(PreStartup, bake_dimensions);
         app.add_plugins(HeightmapPredicatesPlugin);
         app.add_plugins(EnginePlugin);
+    }
+}
+
+#[derive(Clone)]
+struct DimensionViewLimitPlugin(MaxViewDistance);
+
+impl Plugin for DimensionViewLimitPlugin {
+    fn build(&self, app: &mut App) {
+        let limit = self.0;
+        app.add_observer(move |added: On<Add<Dimension>>, mut commands: Commands| {
+            commands.entity(added.entity).try_insert_if_new(limit);
+        });
     }
 }
 

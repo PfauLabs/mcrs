@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ObjectContent, any_uuid, apply_block_rules, child_mut,
-    direct_sound, substitute_key,
+    HoverItem, Hovers, KeyWalk, ObjectContent, apply_block_rules, child_mut, direct_sound,
+    substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -21,7 +21,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     layouts: LayoutPair::above(PROTOCOL_1_21_6),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
-    uuid: any_uuid,
+    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],

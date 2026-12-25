@@ -11,7 +11,7 @@ pub use column::{Column, SectionSlot, SignEntity};
 pub use column_decode_error::ColumnDecodeError;
 pub use columns::{Columns, column_bounds};
 pub use dimension::Dimension;
-pub use section::{AIR, Section};
+pub use section::{AIR, Section, StoredBlocks};
 pub use section_light::SectionLight;
 pub use section_light_change::SectionLightChange;
 pub use unlit_column_light::UnlitColumnLight;

@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_connection::PacketKind;
 use mcrs_minecraft_protocol::frame::PacketLife;
 
 use crate::player_chat_index::PlayerChatIndex;
-use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_text::Text;
 
 #[derive(Component, Default)]
@@ -27,7 +27,11 @@ impl OutboundQueue {
     }
 
     pub fn total_len(&self) -> usize {
-        self.packets.len()
+        self.packets.iter().map(QueuedPacket::count).sum()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.packets.is_empty()
     }
 
     pub(crate) fn count_write(&mut self, spent: Duration) {
@@ -48,7 +52,9 @@ impl OutboundQueue {
 pub enum QueuedPacket {
     Payload(PacketPayload),
     Encoded(EncodedPacket),
+    Run(PacketRun),
     Records(Vec<Bytes>),
+    Crowd(CrowdPicks),
     PlayerChat(Bytes),
     Disconnect {
         cause: DisconnectCause,
@@ -63,10 +69,17 @@ pub struct EncodedPacket {
     pub packet: Bytes,
 }
 
+#[derive(Clone, Debug)]
+pub struct PacketRun {
+    pub kind: PacketKind,
+    pub count: u32,
+    pub records: Bytes,
+}
+
 pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
     match payload {
         PacketPayload::EntityPosSync(_) => PacketKind::EntityMove,
-        PacketPayload::Replication(_) => PacketKind::Replication,
+        PacketPayload::Replication(_) | PacketPayload::Crowd(_) => PacketKind::Replication,
         PacketPayload::PlayerInfo(_) | PacketPayload::TabList(_) => PacketKind::PlayerInfo,
         PacketPayload::ChunkLoad { .. }
         | PacketPayload::ChunkUnload(_)
@@ -78,11 +91,19 @@ pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
 }
 
 impl QueuedPacket {
+    pub(crate) fn count(&self) -> usize {
+        match self {
+            Self::Run(run) => usize::try_from(run.count).unwrap_or(usize::MAX),
+            _ => 1,
+        }
+    }
+
     pub fn kind(&self) -> PacketKind {
         match self {
             Self::Payload(payload) => payload_kind(payload),
             Self::Encoded(encoded) => encoded.kind,
-            Self::Records(_) => PacketKind::Replication,
+            Self::Run(run) => run.kind,
+            Self::Records(_) | Self::Crowd(_) => PacketKind::Replication,
             Self::PlayerChat(_) | Self::Disconnect { .. } => PacketKind::Other,
         }
     }
@@ -96,12 +117,15 @@ impl From<PacketPayload> for QueuedPacket {
             | PacketPayload::Commands { packet, life } => {
                 Self::Encoded(EncodedPacket { kind, life, packet })
             }
-            PacketPayload::PlayerInfo(packet) => Self::Encoded(EncodedPacket {
-                kind,
-                life: PacketLife::Dispatch,
-                packet,
-            }),
+            PacketPayload::PlayerInfo(packet) | PacketPayload::OwnEntityState(packet) => {
+                Self::Encoded(EncodedPacket {
+                    kind,
+                    life: PacketLife::Dispatch,
+                    packet,
+                })
+            }
             PacketPayload::Replication(records) => Self::Records(records),
+            PacketPayload::Crowd(picks) => Self::Crowd(picks),
             PacketPayload::Disconnect { cause, reason } => Self::Disconnect { cause, reason },
             payload => Self::Payload(payload),
         }

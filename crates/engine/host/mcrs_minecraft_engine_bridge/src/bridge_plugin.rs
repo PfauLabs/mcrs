@@ -9,15 +9,19 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_tick::messages_pending;
 
-use crate::bridge;
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputsPlugin;
 use crate::disconnect::DisconnectProtocolPlugin;
+use crate::inbound::bridge_inbound;
 use crate::latency::measure_latency;
+use crate::{bridge, dispatch};
 use mcrs_minecraft_protocol::{configuration, game};
 
-fn frames_held(frames: Res<bridge::BridgeFrames>) -> bool {
-    !frames.is_empty()
+fn output_held(
+    frames: Res<bridge::BridgeFrames>,
+    pending: Res<bridge::PendingConnections>,
+) -> bool {
+    !frames.is_empty() || !pending.batches.is_empty()
 }
 
 type Connected = (With<OutboundQueue>, With<ServerSideConnection>);
@@ -45,9 +49,9 @@ impl Plugin for BridgePlugin {
             bridge::OutboundFlush,
             (
                 bridge::bridge_outbound.run_if(messages_pending::<OutboundPlayerPacket>),
-                bridge::dispatch_encode.run_if(any_match_filter::<Connected>),
-                bridge::release_frames
-                    .run_if(not(any_match_filter::<Connected>).and_then(frames_held)),
+                dispatch::dispatch_encode.run_if(any_match_filter::<Connected>),
+                dispatch::release_frames
+                    .run_if(not(any_match_filter::<Connected>).and_then(output_held)),
             )
                 .chain(),
         );
@@ -55,7 +59,7 @@ impl Plugin for BridgePlugin {
             FixedPostUpdate,
             (
                 bridge::run_outbound_flush.after(signal_message_update_system),
-                bridge::bridge_inbound,
+                bridge_inbound,
             )
                 .chain(),
         );

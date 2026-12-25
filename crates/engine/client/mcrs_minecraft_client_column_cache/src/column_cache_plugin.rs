@@ -28,6 +28,7 @@ impl Plugin for ColumnCachePlugin {
         app.add_message::<ColumnChange>();
         app.add_observer(arrivals::on_enter_dimension);
         app.add_observer(arrivals::on_level_chunk);
+        app.add_observer(arrivals::on_chunks_biomes);
         app.add_observer(arrivals::on_light_update);
         app.add_observer(arrivals::on_block_update);
         app.add_observer(arrivals::on_block_entity_data);

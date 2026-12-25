@@ -5,9 +5,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, Query};
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_bridge::{
-    DisconnectProtocolPlugin, OutboundQueue, SessionConnection, dispatch_encode,
-};
+use mcrs_minecraft_engine_bridge::{OutboundQueue, SessionConnection, dispatch_encode};
 use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, announce_to, system_message, to,
 };
@@ -191,12 +189,7 @@ impl Lobby {
     fn start_with(setup: impl FnOnce(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         setup(&mut app);
-        app.add_plugins((
-            ChatPlugin,
-            DisconnectProtocolPlugin,
-            JoinAnnouncerPlugin,
-            LeaveAnnouncerPlugin,
-        ));
+        app.add_plugins((ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin));
         let mut server = PlayServer::start_in(
             app,
             &[
@@ -528,6 +521,9 @@ fn an_update_of_an_unlisted_player_goes_to_its_own_client_and_its_removal_to_all
     assert!(own.contains(&Seen::GameMode(NEAR, GameMode::Spectator)));
     assert!(own.contains(&Seen::Hat(NEAR, true)));
 
+    for anchor in [lobby.far, lobby.near] {
+        lobby.server.measure(anchor, 30);
+    }
     let packets = lobby.server.ticks_all(600);
     assert_eq!(
         received(far, packets.clone()),
@@ -817,12 +813,19 @@ fn a_look_of_an_unlisted_player_reaches_the_others_only_with_its_new_entry() {
     assert_eq!(rows(far, &packets), []);
     assert_eq!(rows(near, &packets), [(PING | NAME, vec![shown.clone()])]);
 
+    for anchor in [lobby.far, lobby.near] {
+        lobby.server.measure(anchor, 30);
+    }
     let packets = lobby.server.ticks_all(600);
+    let measured = Row {
+        ping: 30,
+        ..vanilla_row(FAR)
+    };
     for session in [far, near] {
         assert_eq!(
             rows(session, &packets),
-            [(PING, vec![vanilla_row(FAR)])],
-            "the period repeats only a measured ping"
+            [(PING, vec![measured.clone()])],
+            "the period sends only a measured ping"
         );
     }
 

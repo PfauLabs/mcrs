@@ -14,8 +14,6 @@ struct Camera {
     frustum: array<vec4<f32>, 5>,
     section: vec3<i32>,
     offset: vec3<f32>,
-    tint_origin: vec2<f32>,
-    tint_scale: vec2<f32>,
     hiz_levels: u32,
     quad_cull: u32,
     viewport: vec2<f32>,

@@ -5,6 +5,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, Query, ResMut, System};
 use bytes::BytesMut;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
@@ -37,9 +38,7 @@ use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardedIdentity, ForwardingSecret};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{
-    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
-};
+use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::configuration;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,

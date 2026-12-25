@@ -19,6 +19,11 @@ use crate::{chunk, clientbound, commands, configuration, serverbound, stack};
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_3,
     session: SESSION,
+    entities: &[
+        source::ADD_ENTITY,
+        source::REMOVE_ENTITIES,
+        source::SET_ENTITY_DATA,
+    ],
     hovers: &HOVERS,
     stacks: &stack::RULES,
     down: Hooks {
@@ -37,15 +42,12 @@ pub static HOP: Hop<State> = Hop {
 const _: () = assert!(HOP.unique(), "a key of the hop 777 table has two rules");
 
 const SESSION: &[i32] = &[
-    source::ADD_ENTITY,
     source::ADD_ENTITY_MOTION,
     source::CONTAINER_CLOSE,
     source::CONTAINER_SET_CONTENT,
     source::CONTAINER_SET_DATA,
     source::CONTAINER_SET_SLOT,
     source::OPEN_SCREEN,
-    source::REMOVE_ENTITIES,
-    source::SET_ENTITY_DATA,
 ];
 
 const ZOMBIE_BECOMES_DROWNED: i32 = 1040;
@@ -128,13 +130,15 @@ const DOWN: &[HookRow<State>] = &[
             commands::suggestions,
         )
     }),
-    HookRow::play(source::ENTITY_POSITION_SYNC, |c, f| {
-        clientbound::position_sync(f.body, &mut c.out)
-    }),
-    HookRow::play(source::MOVE_ENTITY_POS, |c, f| {
+    HookRow::play_packet_only(
+        source::ENTITY_POSITION_SYNC,
+        &[target::ROTATE_HEAD],
+        |c, f| clientbound::position_sync(f.body, &mut c.out),
+    ),
+    HookRow::play_packet_only(source::MOVE_ENTITY_POS, &[], |c, f| {
         clientbound::relative_move(target::MOVE_ENTITY_POS, f.body, &mut c.out)
     }),
-    HookRow::play(source::MOVE_ENTITY_POS_ROT, |c, f| {
+    HookRow::play_packet_only(source::MOVE_ENTITY_POS_ROT, &[], |c, f| {
         clientbound::relative_move(target::MOVE_ENTITY_POS_ROT, f.body, &mut c.out)
     }),
     HookRow::play(source::EXPLODE, |c, f| {

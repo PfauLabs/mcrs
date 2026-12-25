@@ -21,7 +21,7 @@ use mcrs_minecraft_light_render::{
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use mcrs_minecraft_client_column::{Column, Columns, Section};
+use mcrs_minecraft_client_column::{Column, Columns, StoredBlocks};
 use mcrs_minecraft_client_column_cache::{ClientTerrainSet, ColumnChange, ColumnStore};
 use mcrs_minecraft_volume::ColumnLayout;
 
@@ -142,13 +142,13 @@ fn column_of(section: IVec3) -> ColumnPos {
     ColumnPos::new(section.x, section.z)
 }
 
-fn section_has_emitter(section: &Section, registry: &LightRegistry) -> bool {
-    section
+fn holds_emitter(stored: &StoredBlocks, registry: &LightRegistry) -> bool {
+    stored
         .states
         .iter()
         .any(|&state| !registry.emission(state.into()).is_zero())
-        && section
-            .blocks
+        && stored
+            .cells
             .iter()
             .any(|&state| !registry.emission(state.into()).is_zero())
 }
@@ -156,7 +156,7 @@ fn section_has_emitter(section: &Section, registry: &LightRegistry) -> bool {
 fn emitter_rows(column: &Column, registry: &LightRegistry) -> Vec<i32> {
     column
         .sections()
-        .filter_map(|(y, section)| section_has_emitter(section?, registry).then_some(y))
+        .filter_map(|(y, section)| holds_emitter(section.blocks.as_ref()?, registry).then_some(y))
         .collect()
 }
 
@@ -391,7 +391,8 @@ impl LightVolumeFeed {
                 }
             }
             ColumnChange::Departed(at, _) => self.depart(*at, scope),
-            ColumnChange::Relit(..)
+            ColumnChange::Rebiomed(_)
+            | ColumnChange::Relit(..)
             | ColumnChange::Filled(_)
             | ColumnChange::Reblocked(..)
             | ColumnChange::Signed(_) => {}
@@ -427,13 +428,13 @@ impl LightVolumeFeed {
         at: SectionPos,
         store: &ColumnStore,
         scope: &Scope,
-        has_emitter: impl Fn(&Section) -> bool,
+        has_emitter: impl Fn(&StoredBlocks) -> bool,
     ) {
         let col = ColumnPos::new(at.x, at.z);
         let Some(column) = store.get(col) else {
             return;
         };
-        let has = column.section(at.y).is_some_and(has_emitter);
+        let has = column.stored_blocks(at.y).is_some_and(has_emitter);
         let had = self
             .emitters
             .get(&col)
@@ -624,7 +625,7 @@ fn feed_light_volume(
             }
             feed.observe(change, &store, &scope, rows);
         }
-        let section_lit = |section: &Section| section_has_emitter(section, &registry);
+        let section_lit = |stored: &StoredBlocks| holds_emitter(stored, &registry);
         for at in reblocked {
             feed.reblock(at, &store, &scope, section_lit);
         }
@@ -649,10 +650,9 @@ fn report_unsettled(mut unsettled: MessageWriter<Unsettled>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_client_column::{AIR, Dimension, Section};
+    use mcrs_minecraft_client_session_fixtures::air_section;
     use mcrs_minecraft_light_color::colors::LightType;
-    use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_voxel::BlockStateId;
     use std::time::Duration;
 
@@ -743,8 +743,8 @@ mod tests {
         feed.dirty.clear();
 
         let lamp = glowstone();
-        feed.reblock(SectionPos::new(0, 2, 0), &store, &scope, |section| {
-            section.blocks.contains(&lamp)
+        feed.reblock(SectionPos::new(0, 2, 0), &store, &scope, |stored| {
+            stored.cells.contains(&lamp)
         });
         assert!(
             (1..=3).all(|y| feed.to_build.contains(&IVec3::new(at.x, y, at.z))),
@@ -776,8 +776,8 @@ mod tests {
         feed.dirty.clear();
 
         let lamp = glowstone();
-        feed.reblock(SectionPos::new(0, 10, 0), &store, &scope, |section| {
-            section.blocks.contains(&lamp)
+        feed.reblock(SectionPos::new(0, 10, 0), &store, &scope, |stored| {
+            stored.cells.contains(&lamp)
         });
         assert_eq!(
             feed.to_build,
@@ -797,7 +797,7 @@ mod tests {
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
         let at = ColumnPos::new(0, 0);
-        store.insert(at, Column::unlit(0, vec![None, None, None, None]));
+        store.insert(at, Column::unlit(0, vec![air_section(0); 4]));
         let mut feed = LightVolumeFeed::default();
         feed.arrive(at, vec![2], &scope, |column| store.holds(column));
         let before = (
@@ -834,13 +834,13 @@ mod tests {
         let stone_state = BlockStateId::checked(1, 2).expect("a state past air");
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
-        let stone = Section {
-            blocks: Box::new([stone_state; SECTION_VOLUME]),
-            biomes: PalettedContainer::Homogeneous(0),
-            states: vec![stone_state],
-        };
+        let stone = StoredBlocks::filled(stone_state);
+        let sections = [None, Some(stone), None, None].map(|blocks| Section {
+            blocks,
+            ..air_section(0)
+        });
         let at = ColumnPos::new(2, -1);
-        store.insert(at, Column::unlit(0, vec![None, Some(stone), None, None]));
+        store.insert(at, Column::unlit(0, sections.into()));
         check(&store, stone_state);
         check(&store.around(at), stone_state);
     }
@@ -950,16 +950,14 @@ mod tests {
         let sections =
             extent.min_section_y()..extent.min_section_y() + extent.sections().get() as i32;
         let sections = sections
-            .map(|y| {
-                lit.contains(&y).then(|| {
-                    let mut blocks = Box::new([AIR; SECTION_VOLUME]);
-                    blocks[0] = lamp;
-                    Section {
-                        blocks,
-                        biomes: PalettedContainer::Homogeneous(0),
-                        states: vec![AIR, lamp],
-                    }
-                })
+            .map(|y| Section {
+                blocks: lit.contains(&y).then(|| {
+                    let mut blocks = StoredBlocks::filled(AIR);
+                    blocks.cells[0] = lamp;
+                    blocks.states.push(lamp);
+                    blocks
+                }),
+                ..air_section(0)
             })
             .collect();
         Column::unlit(extent.min_section_y(), sections)

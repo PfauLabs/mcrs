@@ -13,7 +13,7 @@ pub enum Place {
 }
 
 impl Place {
-    pub const OPEN: Self = Self::Permits { limit: u8::MAX };
+    pub(crate) const OPEN: Self = Self::Permits { limit: u8::MAX };
 }
 
 pub(crate) fn insert_stack(

@@ -2,7 +2,7 @@ use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 use crate::column::Column;
-use crate::section::Section;
+use crate::section::StoredBlocks;
 
 pub trait Columns {
     fn extent(&self) -> Option<ColumnLayout>;
@@ -10,8 +10,8 @@ pub trait Columns {
     fn column(&self, sx: i32, sz: i32) -> Option<&Column>;
 
     #[inline]
-    fn stored_section(&self, at: SectionPos) -> Option<&Section> {
-        self.column(at.x, at.z)?.section(at.y)
+    fn stored_blocks(&self, at: SectionPos) -> Option<&StoredBlocks> {
+        self.column(at.x, at.z)?.stored_blocks(at.y)
     }
 }
 
@@ -64,9 +64,9 @@ macro_rules! column_volume {
                 ::mcrs_minecraft_volume::Unavailable,
             > {
                 ::mcrs_minecraft_volume::Volume::access(self, at).check_read()?;
-                Ok($crate::Columns::stored_section(self, at)
-                    .map_or(::mcrs_minecraft_volume::DenseSection::air(), |section| {
-                        ::mcrs_minecraft_volume::DenseSection(&section.blocks)
+                Ok($crate::Columns::stored_blocks(self, at)
+                    .map_or(::mcrs_minecraft_volume::DenseSection::air(), |blocks| {
+                        ::mcrs_minecraft_volume::DenseSection(&blocks.cells)
                     }))
             }
         }
@@ -94,8 +94,17 @@ macro_rules! column_volume {
                 let section = ::mcrs_voxel::SectionPos::from(at);
                 ::mcrs_minecraft_volume::Volume::access(self, section).check_read()?;
                 let cell = ::mcrs_voxel::LocalPos::from(at);
-                Ok($crate::Columns::stored_section(self, section)
-                    .map_or(0, |stored| u16::from(stored.biomes.get_local(cell))))
+                $crate::Columns::column(self, section.x, section.z)
+                    .and_then(|column| column.section(section.y))
+                    .map(|stored| u16::from(stored.biomes.get_local(cell)))
+                    .ok_or(::mcrs_minecraft_volume::Unavailable::Outside)
+            }
+
+            fn uniform_biome(&self, at: ::mcrs_voxel::SectionPos) -> Option<u16> {
+                $crate::Columns::column(self, at.x, at.z)?
+                    .section(at.y)?
+                    .uniform_biome()
+                    .map(u16::from)
             }
         }
     };

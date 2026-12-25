@@ -109,7 +109,6 @@ mod tests {
     use mcrs_minecraft_registries::CurrentRegistries;
 
     use mcrs_minecraft_block::definition::build_block_definitions;
-    use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_minecraft_datapack::ReadError;
     use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
     use mcrs_minecraft_dimension_key::registry_keys::DIMENSION_TYPE;
@@ -128,6 +127,7 @@ mod tests {
     use mcrs_minecraft_registry_receive::{Received, receive};
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_resource_id::Id;
+    use mcrs_minecraft_wire::BlockStateNumber;
 
     fn name(text: &str) -> ResourceLocationBuf {
         ResourceLocationBuf::read(text).unwrap()

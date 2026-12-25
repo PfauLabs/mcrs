@@ -47,7 +47,7 @@ use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::{
     DimensionBuild, DimensionBuilders, DimensionBundle, DimensionHostBuilder, DimensionPlugin,
-    StageHosts, WorldPlacement, run_schedules_on_one_thread,
+    StageHosts, run_schedules_on_one_thread,
 };
 use mcrs_minecraft_random_tick::RandomTickTable;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
@@ -357,9 +357,7 @@ fn land_cell_sub_app(
     }
     sub_app.finish();
     sub_app.cleanup();
-    if app.world().get_resource::<WorldPlacement>() == Some(&WorldPlacement::Inline) {
-        run_schedules_on_one_thread(sub_app.world_mut());
-    }
+    run_schedules_on_one_thread(sub_app.world_mut());
     app.init_resource::<DimCells>();
     app.world_mut()
         .resource_scope(|host, mut cells: Mut<DimCells>| {

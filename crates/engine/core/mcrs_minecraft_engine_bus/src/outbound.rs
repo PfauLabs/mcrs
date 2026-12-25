@@ -1,9 +1,11 @@
 use crate::disconnect_cause::DisconnectCause;
 use crate::player_chat::UnsignedPlayerChat;
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bytes::{BufMut, Bytes, BytesMut};
+use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::{Encode, Packet};
@@ -32,12 +34,21 @@ pub struct OutboundPlayerPacket {
     pub data: PacketPayload,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BatchNumber(pub u64);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrowdPicks {
+    pub batch: BatchNumber,
+    pub picks: Range<u32>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PacketTarget {
     SinglePlayer(PlayerSession),
     AllInDim(Entity),
     AllPlayers,
-    PlayerSet(SmallVec<[PlayerSession; 8]>),
+    PlayerSet(SmallVec<[PlayerSession; 2]>),
 }
 
 pub fn to(session: PlayerSession, data: PacketPayload) -> OutboundPlayerPacket {
@@ -95,7 +106,7 @@ pub fn to_target(target: PacketTarget, data: PacketPayload) -> OutboundPlayerPac
 
 #[derive(Clone, Debug)]
 pub enum PacketPayload {
-    LightUpdate(ClientboundLightUpdate<'static>),
+    LightUpdate(Box<ClientboundLightUpdate<'static>>),
     BlockUpdate(ClientboundBlockUpdate),
     SectionBlocksUpdate(ClientboundSectionBlocksUpdate<'static>),
     BlockEntityData(ClientboundBlockEntityData),
@@ -116,9 +127,10 @@ pub enum PacketPayload {
     ChunkBatchStart(ClientboundChunkBatchStart),
     ChunkBatchFinished(ClientboundChunkBatchFinished),
     Replication(Vec<Bytes>),
+    Crowd(CrowdPicks),
     EntityPosSync(ClientboundEntityPositionSync),
-    PlayerLogin(ClientboundLogin),
-    Respawn(ClientboundRespawn),
+    PlayerLogin(Box<ClientboundLogin>),
+    Respawn(Box<ClientboundRespawn>),
     OpLevelEntityEvent(ClientboundEntityEvent),
     SetChunkCacheCenter(ClientboundSetChunkCacheCenter),
     SetChunkCacheRadius(ClientboundChunkCacheRadius),
@@ -129,7 +141,7 @@ pub enum PacketPayload {
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
     SystemChat(ClientboundSystemChatPacket<'static>),
-    PlayerChat(UnsignedPlayerChat),
+    PlayerChat(Box<UnsignedPlayerChat>),
     DisguisedChat(ClientboundDisguisedChat<'static>),
     GameEvent(ClientboundGameEvent),
     Commands {

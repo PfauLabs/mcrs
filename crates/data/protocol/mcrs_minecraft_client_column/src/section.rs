@@ -6,17 +6,30 @@ pub const AIR: BlockStateId = BlockStateId::AIR;
 
 #[derive(Clone)]
 pub struct Section {
-    pub blocks: Box<[BlockStateId; LocalPos::COUNT]>,
     pub biomes: PalettedContainer<u8, { Biomes::SIZE }>,
+    pub blocks: Option<StoredBlocks>,
+}
+
+#[derive(Clone)]
+pub struct StoredBlocks {
+    pub cells: Box<[BlockStateId; LocalPos::COUNT]>,
     pub states: Vec<BlockStateId>,
 }
 
 impl Section {
-    pub fn air() -> Section {
-        Section {
-            blocks: Box::new([AIR; LocalPos::COUNT]),
-            biomes: PalettedContainer::Homogeneous(0),
-            states: vec![AIR],
+    pub fn uniform_biome(&self) -> Option<u8> {
+        match &self.biomes {
+            PalettedContainer::Homogeneous(biome) => Some(*biome),
+            PalettedContainer::Heterogeneous(_) => None,
+        }
+    }
+}
+
+impl StoredBlocks {
+    pub fn filled(state: BlockStateId) -> Self {
+        Self {
+            cells: Box::new([state; LocalPos::COUNT]),
+            states: vec![state],
         }
     }
 }

@@ -546,6 +546,16 @@
     ]
   },
   {
+    "name": "biome_tint",
+    "task": "dumpBiomeTint",
+    "outputs": [
+      {
+        "file": "biome_tint.json",
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
+      }
+    ]
+  },
+  {
     "name": "client_frames",
     "task": "captureClientFrames",
     "outputs": [

@@ -18,6 +18,7 @@ mcrs_minecraft_client_local_world.workspace = true
 mcrs_minecraft_client_options.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_world_time.workspace = true
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_host.workspace = true

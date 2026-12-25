@@ -26,29 +26,32 @@ const QUAD_FACE_BASE_WORD: u32 = 1u;
 const QUAD_FACE_BASE_SHIFT: u32 = 0u;
 const QUAD_FACE_BASE_BITS: u32 = 16u;
 
-const FACE_TINT_WORD: u32 = 1u;
-const FACE_TINT_SHIFT: u32 = 24u;
-const FACE_TINT_BITS: u32 = 6u;
+const FACE_TINT_WORD: u32 = 0u;
+const FACE_TINT_SHIFT: u32 = 2u;
+const FACE_TINT_BITS: u32 = 14u;
 const FACE_BLOCK_LIGHT_WORD: u32 = 1u;
 const FACE_BLOCK_LIGHT_SHIFT: u32 = 0u;
 const FACE_BLOCK_LIGHT_BITS: u32 = 24u;
 const FACE_SKY_LIGHT_WORD: u32 = 2u;
 const FACE_SKY_LIGHT_SHIFT: u32 = 0u;
 const FACE_SKY_LIGHT_BITS: u32 = 24u;
-const FACE_AO_WORD: u32 = 0u;
-const FACE_AO_SHIFT: u32 = 3u;
-const FACE_AO_BITS: u32 = 12u;
+const FACE_AO_WORD: u32 = 1u;
+const FACE_AO_SHIFT: u32 = 24u;
+const FACE_AO_BITS: u32 = 8u;
+const FACE_AO_HIGH_WORD: u32 = 2u;
+const FACE_AO_HIGH_SHIFT: u32 = 24u;
+const FACE_AO_HIGH_BITS: u32 = 4u;
 const FACE_FLUID_WORD: u32 = 0u;
-const FACE_FLUID_SHIFT: u32 = 2u;
+const FACE_FLUID_SHIFT: u32 = 1u;
 const FACE_FLUID_BITS: u32 = 1u;
 const FACE_FLUID_SHADE_WORD: u32 = 0u;
 const FACE_FLUID_SHADE_SHIFT: u32 = 0u;
 const FACE_FLUID_SHADE_BITS: u32 = 1u;
 const FACE_SPRITE_WORD: u32 = 0u;
-const FACE_SPRITE_SHIFT: u32 = 15u;
+const FACE_SPRITE_SHIFT: u32 = 16u;
 const FACE_SPRITE_BITS: u32 = 16u;
 const FACE_UV_WORD: u32 = 2u;
-const FACE_UV_SHIFT: u32 = 24u;
+const FACE_UV_SHIFT: u32 = 28u;
 const FACE_UV_BITS: u32 = 3u;
 
 const MODEL_X_WORD: u32 = 0u;
@@ -114,9 +117,6 @@ const SECTION_SIZE: f32 = 16.0;
 const MODEL_OVERHANG: f32 = 2.0;
 const MODEL_STEPS: f32 = 32.0;
 const FLUID_INSET: f32 = 0.001;
-
-const BIOME_TINTS: u32 = 4u;
-const FIXED_TINTS = array<u32, 44>(0x619961u, 0x80a755u, 0xe0c71cu, 0x208030u, 0x00ff00u, 0x20f704u, 0x40ef08u, 0x60e70cu, 0x80df10u, 0xa0d714u, 0xc0cf18u, 0xe0c71cu, 0x4c0000u, 0x700000u, 0x7a0000u, 0x840000u, 0x8e0000u, 0x990000u, 0xa30000u, 0xad0000u, 0xb70000u, 0xc10000u, 0xcc0000u, 0xd60000u, 0xe00000u, 0xea0600u, 0xf41b00u, 0xff3200u, 0xf9fffeu, 0xf9801du, 0xc74ebdu, 0x3ab3dau, 0xfed83du, 0x80c71fu, 0xf38baau, 0x474f52u, 0x9d9d97u, 0x169c9cu, 0x8932b8u, 0x3c44aau, 0x835432u, 0x5e7c16u, 0xb02e26u, 0x1d1d21u);
 
 struct Group {
     quad_base: u32,

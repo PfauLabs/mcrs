@@ -1,5 +1,4 @@
 use std::net::{SocketAddr, ToSocketAddrs};
-use std::num::NonZero;
 use std::path::{Path, PathBuf};
 
 use bevy::app::ScheduleRunnerPlugin;
@@ -32,7 +31,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_render::texture_side;
 
 use mcrs_minecraft_assets::packs::PackRoots;
-use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
+use mcrs_minecraft_client::config::{Knobs, TerrainLimits};
 use mcrs_minecraft_client::{
     ClientPlugins, ClientTerrainPlugin, CullKeys, config,
     game_directory::{GameDirectory, Platform},
@@ -58,7 +57,6 @@ use mcrs_minecraft_gui_options::OptionsPlugin;
 use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_gui_session::{SessionScreensPlugin, TitlePlugin};
 use mcrs_minecraft_gui_worlds::WorldsPlugin;
-use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_resource_set::active_resource_set::ActiveResourceSet;
 
 #[cfg(feature = "telemetry-tracy")]
@@ -365,7 +363,7 @@ pub fn run() -> AppExit {
     ));
 
     app.add_plugins(ClientTerrainPlugin {
-        limits: terrain_limits(MAX_VIEW_DISTANCE),
+        limits: TERRAIN_LIMITS,
         cull_keys: CullKeys::Bound,
     });
     #[cfg(feature = "dev")]
@@ -496,18 +494,11 @@ fn log_monitors(monitors: Query<(&Monitor, Has<PrimaryMonitor>)>) {
     }
 }
 
-const SECTION_SPAN: NonZero<u32> = NonZero::new(SECTION_SIZE as u32).unwrap();
-
-fn terrain_limits(view_distance: u8) -> TerrainLimits {
-    TerrainLimits {
-        arena_scale: 4,
-        groups: 1 << 23,
-        sections: 1 << 19,
-        tint_span: NonZero::<u32>::MIN
-            .saturating_add(2 * (u32::from(view_distance) + 2))
-            .saturating_mul(SECTION_SPAN),
-    }
-}
+const TERRAIN_LIMITS: TerrainLimits = TerrainLimits {
+    arena_scale: 4,
+    groups: 1 << 23,
+    sections: 1 << 19,
+};
 
 fn server_address(knobs: &Knobs) -> Option<SocketAddr> {
     let address = knobs.server()?;

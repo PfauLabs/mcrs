@@ -2,19 +2,16 @@ use std::borrow::Cow;
 
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chunk::direct_bits;
+use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
 use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
-    ChunkData, ChunkDataBlockEntity, LightChunk, encode_section,
+    CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks};
-use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::warn;
 
@@ -22,22 +19,26 @@ use crate::block_entity_packet::packet_entry;
 use crate::light_codec::{build_fullbright_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
 
-#[derive(Clone, Copy)]
-pub(crate) struct DirectBits {
-    block: u32,
-    biome: u32,
+pub(crate) fn section_direct_bits(
+    blocks: &Blocks,
+    registries: &CurrentRegistries,
+) -> SectionDirectBits {
+    SectionDirectBits::of_block_states_and_biomes(
+        blocks.state_count(),
+        registries
+            .registry::<BiomeFile>()
+            .map_or(0, mcrs_minecraft_registries::Registry::len),
+    )
 }
 
-impl DirectBits {
-    pub(crate) fn of(blocks: &Blocks, registries: &CurrentRegistries) -> Self {
-        Self {
-            block: direct_bits(blocks.state_count()),
-            biome: direct_bits(
-                registries
-                    .registry::<BiomeFile>()
-                    .map_or(0, mcrs_minecraft_registries::Registry::len),
-            ),
-        }
+fn cell_kind(blocks: &Blocks, state: BlockStateId) -> CellKind {
+    let data = blocks.state(state);
+    if data.fluid.is_some() {
+        CellKind::WithFluid
+    } else if data.flags.contains(BlockStateFlags::IS_AIR) {
+        CellKind::Air
+    } else {
+        CellKind::Block
     }
 }
 
@@ -54,22 +55,17 @@ pub(crate) enum StoredLight {
 pub(crate) fn encode_stored_column(
     column: ColumnPos,
     stored: &StoredColumn,
-    direct_bits: DirectBits,
+    direct_bits: SectionDirectBits,
     blocks: &Blocks,
     light: StoredLight,
 ) -> Option<Bytes> {
     let mut data = Vec::with_capacity(16 * 1024);
     for section in &stored.sections {
-        let non_air = PalettedSection(&section.blocks.0.0)
-            .palette(&mut PaletteBuffer::default())
-            .count(|state| state != BlockStateId::AIR);
         if let Err(err) = encode_section(
-            non_air,
-            0,
             &section.blocks.0.0,
             &section.biomes.0,
-            direct_bits.block,
-            direct_bits.biome,
+            direct_bits,
+            |state| cell_kind(blocks, state),
             &mut data,
         ) {
             warn!(
@@ -160,13 +156,24 @@ fn client_heightmaps(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_chunk::ColumnHeights;
+    use mcrs_minecraft_anvil::StoredSection;
+    use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+    use mcrs_minecraft_chunk::{
+        ChunkBlocks, ColumnHeights, PalettedContainer, SectionKind, VoxelId, decode_container,
+        section,
+    };
+    use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+    use mcrs_minecraft_engine_section::SectionStates;
+    use mcrs_minecraft_protocol::Decode;
+    use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
+    use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_voxel::LocalPos;
 
     use super::*;
 
     #[test]
     fn the_chunk_packet_carries_the_three_client_heightmaps() {
-        use mcrs_minecraft_protocol::{Decode, Encode};
+        use mcrs_minecraft_protocol::Encode;
         use mcrs_minecraft_protocol_clientbound::chunk::ChunkData;
         use std::borrow::Cow;
 
@@ -211,5 +218,56 @@ mod tests {
         assert_eq!(decoded.heightmaps[0].0.0, 1);
         assert_eq!(&*decoded.heightmaps[0].1, surface.0.raw_longs());
         assert_eq!(surface.0.get(3, 5), 70);
+    }
+
+    #[test]
+    fn a_section_carries_the_counts_of_its_blocks_and_its_fluids() {
+        let mut cells = vec![BlockStateId::AIR; LocalPos::COUNT];
+        cells[..3].fill(block_state("minecraft:water", &[]));
+        cells[3..5].fill(block_state(
+            "minecraft:oak_slab",
+            &[("waterlogged", "true")],
+        ));
+        cells[5..10].fill(block_state("minecraft:cave_air", &[]));
+        cells[10..17].fill(block_state("minecraft:stone", &[]));
+        let mut stored = StoredColumn::new(
+            ChunkStatus::Full,
+            0,
+            ColumnHeightmapSet::new(ColumnLayout::new(0, 2).expect("a column extent")),
+        );
+        let only_water = vec![block_state("minecraft:water", &[]); LocalPos::COUNT];
+        for cells in [&cells, &only_water] {
+            stored.sections.push(StoredSection::new(
+                ChunkBlocks::new(SectionStates::from_cells(cells).expect("one state per cell")),
+                BiomePalette::default(),
+                None,
+                None,
+            ));
+        }
+        let blocks = mcrs_minecraft_registry_fixtures::blocks();
+        let registries = CurrentRegistries::new(test_registries().clone());
+
+        let direct_bits = section_direct_bits(blocks, &registries);
+
+        let packet = encode_stored_column(
+            ColumnPos::new(0, 0),
+            &stored,
+            direct_bits,
+            blocks,
+            StoredLight::Fullbright,
+        )
+        .expect("the column encodes");
+
+        let mut body = &packet[..];
+        VarInt::decode(&mut body).expect("the packet id");
+        let decoded = ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body");
+        let mut data = decoded.chunk_data.data;
+        for counts in [[12, 5], [4096, 4096]] {
+            assert_eq!(<[u16; 2]>::decode(&mut data).expect("the counts"), counts);
+            let _: PalettedContainer<VoxelId, { section::Blocks::SIZE }> =
+                decode_container(&mut data, direct_bits.blocks).expect("the blocks");
+            let _: PalettedContainer<u8, { section::Biomes::SIZE }> =
+                decode_container(&mut data, direct_bits.biomes).expect("the biomes");
+        }
     }
 }

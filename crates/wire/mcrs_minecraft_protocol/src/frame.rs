@@ -501,6 +501,12 @@ pub enum PacketLife {
     Held,
 }
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Subjects {
+    Any,
+    Players,
+}
+
 #[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CloseClass {
@@ -566,6 +572,7 @@ pub trait FrameTransform: Clone + 'static {
     fn outbound(
         &mut self,
         packet: &[u8],
+        subjects: Subjects,
         records: &mut BytesMut,
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
@@ -577,8 +584,24 @@ pub trait FrameTransform: Clone + 'static {
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
+    fn records_form(&self) -> Option<Self::SharedForm> {
+        None
+    }
+
+    fn subjects(_records: &[u8]) -> Subjects {
+        Subjects::Any
+    }
+
+    fn shares_records(&self, _records: &[u8], _subjects: Subjects) -> bool {
+        false
+    }
+
     fn shared_form(&self, _packet: &[u8]) -> Option<Self::SharedForm> {
         None
+    }
+
+    fn translates(_form: &Self::SharedForm) -> bool {
+        false
     }
 
     fn tally(&self) -> Self::Tally {
@@ -590,6 +613,8 @@ pub trait FrameTransform: Clone + 'static {
     }
 
     fn add_tally(&mut self, _change: &Self::Tally) {}
+
+    fn set_tally(&mut self, _tally: &Self::Tally) {}
 
     fn take_inbound_fact(&mut self) -> Option<Bytes> {
         None
@@ -636,6 +661,7 @@ impl FrameTransform for Identity {
     fn outbound(
         &mut self,
         _packet: &[u8],
+        _subjects: Subjects,
         _records: &mut BytesMut,
         (): &mut (),
     ) -> Result<Translated, TransformFault> {

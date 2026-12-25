@@ -88,6 +88,10 @@ impl InboundReceiver {
         self.packets.is_closed()
     }
 
+    pub(crate) fn has_input(&self) -> bool {
+        !self.packets.is_empty() || self.is_closed()
+    }
+
     pub(crate) fn try_recv(&mut self) -> Result<ReceivedPacket, TryRecvError> {
         let packet = self.packets.try_recv()?;
         if let Some(credits) = &self.credits

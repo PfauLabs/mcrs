@@ -15,6 +15,7 @@ pub const GAME_SERVERBOUND: PlayTable = PlayTable::new(
     game_serverbound::visit::<Triggers>,
 );
 
+#[derive(Clone, Copy, Debug, Default)]
 pub struct MuxerPlugin;
 
 impl Plugin for MuxerPlugin {

@@ -9,6 +9,7 @@ use mcrs_minecraft_client_column::Column;
 pub enum ColumnChange {
     Arrived(ColumnPos, Arc<Column>),
     Departed(ColumnPos, Arc<Column>),
+    Rebiomed(ColumnPos),
     Relit(ColumnPos, Vec<i32>),
     Filled(SectionPos),
     Reblocked(BlockPos, BlockStateId),

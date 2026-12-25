@@ -27,7 +27,6 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_vanilla_inventory::Place;
 use mcrs_minecraft_vanilla_inventory::apply_close_moves;
 use mcrs_minecraft_vanilla_inventory::close_inventory_menu;
 use mcrs_minecraft_vanilla_inventory::close_place;
@@ -62,13 +61,37 @@ pub(crate) struct DepartureClose<'w, 's> {
     stacks: Stacks<'w, 's>,
 }
 
+#[derive(SystemParam)]
+pub(crate) struct CarriedItems<'w, 's> {
+    players: Query<'w, 's, &'static PlayerHolders, With<Player>>,
+    holders: Query<'w, 's, &'static Slots>,
+}
+
+impl CarriedItems<'_, '_> {
+    fn is_held_by(&self, player: Entity) -> bool {
+        let Ok(holders) = self.players.get(player) else {
+            return false;
+        };
+        self.holders
+            .iter_many([holders.cursor, holders.craft_grid])
+            .flatten()
+            .any(|slots| slots.occupied().next().is_some())
+    }
+}
+
 pub(crate) fn close_at_leave(
     mut leaving: MessageReader<InboundPlayerDespawn>,
     index: Option<Res<DimPlayerIndex>>,
+    carried: CarriedItems,
     mut commands: Commands,
 ) {
+    let Some(index) = index else {
+        return;
+    };
     for left in leaving.read() {
-        if let Some(&player) = index.as_ref().and_then(|index| index.0.get(&left.session)) {
+        if let Some(&player) = index.0.get(&left.session)
+            && carried.is_held_by(player)
+        {
             commands.run_system_cached_with(close_departing, Departing::Leave(player));
         }
     }
@@ -91,34 +114,25 @@ pub(crate) fn departures_requested(requests: Option<Res<DepartureRequests>>) -> 
     requests.is_some_and(|requests| requests.players().next().is_some())
 }
 
-fn close_departing(In(departing): In<Departing>, mut close: DepartureClose) {
+fn close_departing(In(departing): In<Departing>, carried: CarriedItems, mut close: DepartureClose) {
     let world = close.world;
-    let departs = |player| {
-        world
-            .get_entity(player)
-            .is_ok_and(|player| check_departure(player).is_ok())
-    };
     let player = match departing {
-        Departing::Leave(player) => player,
-        Departing::Written(request) => {
-            if is_own_dimension(world, &request.to) || !departs(request.player) {
-                return;
-            }
-            request.player
-        }
-        Departing::Ordered(player) => {
-            if !departs(player) {
-                return;
-            }
-            player
-        }
+        Departing::Leave(player) => return close.close(player),
+        Departing::Written(request) if is_own_dimension(world, &request.to) => return,
+        Departing::Written(request) => request.player,
+        Departing::Ordered(player) => player,
     };
-    close.close(player);
+    let departs = world
+        .get_entity(player)
+        .is_ok_and(|player| check_departure(player).is_ok());
+    if departs && carried.is_held_by(player) {
+        close.close(player);
+    }
 }
 
 impl DepartureClose<'_, '_> {
     fn close(&mut self, player: Entity) {
-        let Ok((slots, selected, player_holders, transform, pose, attributes, profile)) =
+        let Ok((slots, selected, Some(player_holders), transform, pose, attributes, profile)) =
             self.players.get(player)
         else {
             return;
@@ -126,47 +140,39 @@ impl DepartureClose<'_, '_> {
         let mut values = from_holders(
             slots,
             selected.map_or(0, |selected| selected.0),
-            player_holders,
+            Some(player_holders),
             |holder| self.holders.get(holder).ok(),
             |stack| self.stacks.to_value(stack),
         );
-        if values.has_carried() {
-            let world = self.world;
-            let place = |from, index| {
-                player_holders.map_or(Place::OPEN, |holders| {
-                    close_place(world, player, *holders, from, index)
-                })
-            };
-            let moves = close_inventory_menu(&values, &self.table, place);
-            let rests = apply_close_moves(&mut values, &moves);
-            let player_holders = player_holders.copied();
-            let transform = transform.copied().unwrap_or(Transform::IDENTITY);
-            let source = profile.map_or(0, |profile| profile.id.as_u128());
-            apply_close(self.commands.reborrow(), player, player_holders, &values);
-            let eye_height = eye_height_of(pose, attributes);
-            drop_rests(
-                self.commands.reborrow(),
-                rests,
-                transform,
-                eye_height,
-                source,
-            );
+        if !values.has_carried() {
+            return;
         }
+        let world = self.world;
+        let place = |from, index| close_place(world, player, *player_holders, from, index);
+        let moves = close_inventory_menu(&values, &self.table, place);
+        let rests = apply_close_moves(&mut values, &moves);
+        let transform = transform.copied().unwrap_or(Transform::IDENTITY);
+        let source = profile.map_or(0, |profile| profile.id.as_u128());
+        apply_close(self.commands.reborrow(), player, *player_holders, &values);
+        drop_rests(
+            self.commands.reborrow(),
+            rests,
+            transform,
+            eye_height_of(pose, attributes),
+            source,
+        );
     }
 }
 
 fn apply_close(
     mut commands: Commands<'_, '_>,
     player: Entity,
-    holders: Option<PlayerHolders>,
+    holders: PlayerHolders,
     values: &PlayerItems,
 ) {
     commands
         .entity(player)
         .load_inventory(values.slots.to_vec());
-    let Some(holders) = holders else {
-        return;
-    };
     commands.entity(holders.cursor).load_inventory(vec![None]);
     commands
         .entity(holders.craft_grid)

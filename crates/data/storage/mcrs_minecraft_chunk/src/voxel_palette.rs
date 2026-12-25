@@ -1,4 +1,4 @@
-use crate::PalettedContainer::{Heterogeneous, Homogeneous};
+use crate::PalettedContainer::Homogeneous;
 use crate::section::{Biomes, Blocks};
 use crate::{AbstractCube, PalettedContainer, SectionKind};
 use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
@@ -60,14 +60,7 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> VoxelPalette
     }
 
     pub fn for_each_distinct<F: FnMut(V)>(&self, mut f: F) {
-        match &self.0 {
-            Homogeneous(value) => f(*value),
-            Heterogeneous(data) => {
-                for entry in data.entries() {
-                    f(entry.value);
-                }
-            }
-        }
+        self.0.for_each_counted(|value, _| f(value));
     }
 }
 

@@ -13,8 +13,8 @@ use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::{DVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::LightLevel;
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::{
     Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryValue,
@@ -143,7 +143,7 @@ fn spawn_holograms(
         BlockDisplay,
         still_body(uuid(), place(-1.5, 1.0, 5.0), OrientationState::default()),
         Age::default(),
-        ShownBlock(BlockStateNumber(grass.number())),
+        ShownBlock(grass),
         DisplayScale(Vec3::splat(0.5)),
         centred(0.5),
         InterpolationDuration(SECOND.cast_signed()),

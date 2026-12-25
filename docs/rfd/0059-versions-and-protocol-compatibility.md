@@ -141,9 +141,9 @@ supported range.
    the append and writes the records of the client protocol.
 4. A broadcast encodes a shared packet once. The transform can give a client form for the packet.
    One connection then translates and frames it. Each connection with the same form and
-   compression threshold reuses the frame. RFD 60 gives the life of a frame. The other
-   connections translate the packet again, each for itself. Today a translated connection has a
-   form only for the chunk packet.
+   compression threshold reuses the frame. RFD 60 gives the life of a frame. A connection that
+   gets no form translates the packet for itself. Section "A broadcast on translated
+   connections" says which packets have a form.
 5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
    that read state of the session in wire order.
 6. A close sends a disconnect body. The transform takes the native body and renumbers only its
@@ -208,6 +208,52 @@ The sessions of these cases and of another threshold are translated in the tick.
 
 A connection that does not use `append_prepared` translates each packet as before. A proxy needs this
 path, because it gets the registries from another server.
+
+### A broadcast on translated connections
+
+A broadcast is translated and compressed once for each client version. The scope of such a
+result is the version, not the session. A connection has a form only in the play phase, after its
+registry facts are published.
+
+A packet has the scope of the version when each hop of its route meets these conditions:
+
+- The hop does not claim the packet for the writer copy.
+- The hop has no hook on the play phase as a whole.
+- The hop has a hook that reads only the packet, or it has no hook and only renumbers the id.
+
+The session follows the reconfiguration, login, respawn, add entity and remove entities packets.
+These packets never have this scope, except the last two for the records of players, as stated
+below. A hook reads the session unless its
+row declares that it reads only the packet. The row names each further packet id that the hook
+writes, so the route checks that id at the next hop. A new hook without a declaration is thus
+safe.
+
+The form of such a packet is the protocol of the client. The form of the chunk packet also holds
+the level facts that its translation reads. A frame is shared only when the output is one packet,
+or when all packets of a run have one id.
+
+A hop can claim a packet only to know the entity that the packet names. Hop 772 must find each
+mannequin, and hop 773 must know each angry mob. The state of these entities is in the writer copy,
+so the thread that shares a result cannot read it. The producer of the records states the subjects
+instead. `Subjects::Players` says that each entity of the records is a player.
+`Subjects::Any` makes no statement.
+
+A hop has two lists of packets with session state. `session` names the packets that always need it.
+`entities` names the packets that need it only to know the entity. For `Subjects::Players` the route
+does not apply `entities`, each rule gets the player type, and no copy keeps the type of the entity.
+A producer that states `Players` for a spawn thus states it for each later record of that player.
+Hop 769 drops the entity data of an entity whose type it does not know.
+A player bundle opens and closes in the same records, so the bundle state of a hop does not change.
+
+A player has an odd entity id and each other entity has an even one. Thus a player never has the id
+of an entity that a session tracks, also when an id is used again.
+
+The translated blocks of the replication are shared in the same way, for one dispatch. A block is
+shared when the queue copy translates no packet of it with session state. A block has the subjects
+`Players` when it holds the whole bundles of players, and `Any` in each other case.
+
+The loss counters stay exact. The cache keeps the change of the counters with each shared result.
+Each connection that reuses the result adds that change to its own counters.
 
 ### Crates
 
@@ -644,3 +690,6 @@ client form of a shared packet. RFD 60 gives the life of a frame. This amends po
 2026-12-24: The prepared configuration holds finished frames, and a background task makes the entry
 of an older version. This amends "The prepared configuration" and point 2 of "The fact record never
 reaches the socket".
+
+2026-12-25: A translated connection has a form for each packet with the scope of the version, not
+only for the chunk packet. Section "A broadcast on translated connections" gives the rules.

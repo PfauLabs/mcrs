@@ -223,6 +223,8 @@ Provenance: `source_suggested_black_box_confirmed` (experiment PLIST-E1: three
   - The latency period is at least 600 ticks and at most 601 ticks.
   - A join and a departure do not start the latency period again.
 
+mcrs deviates: PLIST-DEV-001.
+
 Provenance: `source_suggested_black_box_confirmed` (experiments PLIST-E1 and PLIST-E2: the packets
 come about 30 seconds apart, with joins and departures between them). Kind: semantic for the
 packet; unspecified for the exact length of the latency period inside the bound, and for the tick
@@ -236,6 +238,8 @@ at which the first latency period starts. Confidence: high.
   latency is (3 × the old latency + the round trip) / 4, rounded down.
 - **Postconditions:** the entry of a join and each packet of PLIST-LAT-001 carry the latency at
   the time of the packet.
+
+mcrs deviates from the postcondition: PLIST-DEV-001.
 
 Provenance: `source_suggested_black_box_confirmed` (experiment PLIST-E2: with round trips of about
 205 ms, `Obs` has the latency 52 after one answer and 119 after three). Kind: semantic for the
@@ -474,7 +478,8 @@ entry (`client-chat.md`, CHAT-RECV-002, step 2). Kind: semantic. Confidence: hig
 ## 8. Plugin changes to the list
 
 The rules of this section are an extension of mcrs. A plugin gives lists, looks, headers and
-reasons. With no such input, the server sends exactly the packets of sections 1 to 7.
+reasons. With no such input, the server sends exactly the packets of sections 1 to 7, with the
+deviations of section 10.
 
 The terms of this section are these:
 
@@ -662,6 +667,40 @@ offline mode, with the inputs of `tools/vanilla-server/experiments/player-list/`
 
 ---
 
-## 10. Unresolved
+## 10. Intentional deviations
+
+### PLIST-DEV-001: The latency entries of the players go out in different ticks
+
+- **Rule**: PLIST-LAT-001, PLIST-LAT-002.
+- **Reference**: one tick of each latency period sends the latency of all online players to all
+  online players.
+- **Behavior of mcrs**:
+  - The **shown latency** of a player is the last latency that the server sent for that player. At
+    the join, it is the latency at that time.
+  - Each entry with a measured latency has the shown latency. Thus a joiner and an older client
+    show the same latency.
+  - Each player has its own turn, one time in 600 ticks. The UUID of the player selects the tick of
+    the turn. The time of the join has no effect on it.
+  - At the turn, the server compares the latency with the shown latency. When they are different,
+    the latency becomes the shown latency, and the server sends the entry of that player.
+  - With more than 256 online players, the turn compares only the latency icons of the two values
+    (CPL-ROW-003 of `client-player-list.md`). The entry still has the latency in milliseconds.
+  - The first answer of a player gives that player one more turn. One tick has at most 16 such
+    turns, and the other turns wait for the next ticks.
+- **Reason**: the packet of the reference has `N` entries and goes to `N` clients in one tick. The
+  size of that tick grows with the square of the count of players. A turn that starts at the join
+  does not prevent this, because a mass join gives the same turn to all its players.
+  The vanilla client shows only the icon, so a large server does not send a change of the
+  milliseconds alone.
+- **Visible to the client**: yes. The latency icons change at different times. The client gets no
+  entry for a latency that did not change. With more than 256 online players, a client that shows
+  the milliseconds can show an old value with the same icon.
+- **Bug reference**: none.
+- **Test**: a differential test compares the last latency of each player after 600 ticks with a
+  constant latency, and at most 256 online players. It does not compare the ticks or the count of the packets.
+
+---
+
+## 11. Unresolved
 
 None.

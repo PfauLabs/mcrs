@@ -35,6 +35,23 @@ pub fn face_hidden(own: &BlockInfo, neighbour: &BlockInfo, side: usize) -> bool 
     face.iter().any(|row| *row != 0) && face.iter().zip(cover).all(|(f, c)| f & !c == 0)
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TintPosition {
+    #[default]
+    Own,
+    Below,
+}
+
+impl TintPosition {
+    #[must_use]
+    pub const fn drop(self) -> i32 {
+        match self {
+            TintPosition::Own => 0,
+            TintPosition::Below => 1,
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct BlockInfo {
     pub cube: Option<[CubeFace; 6]>,
@@ -47,6 +64,7 @@ pub struct BlockInfo {
     pub fluid: Option<Fluid>,
     pub light: LightState,
     pub ambient_occlusion: bool,
+    pub tint_position: TintPosition,
     pub variants: Option<Box<StateVariants>>,
 }
 
@@ -61,6 +79,7 @@ pub static AIR: BlockInfo = BlockInfo {
     fluid: None,
     light: LightState::AIR,
     ambient_occlusion: false,
+    tint_position: TintPosition::Own,
     variants: None,
 };
 

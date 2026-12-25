@@ -21,7 +21,7 @@ Design note for the pose and the eye height of a player. Behaviour comes from
 |-------|-------|---------|
 | `mcrs_minecraft_pose` (`no_std`) | 3, data | `Pose` with the wire codec; `Dimensions`, `Scaling`; `Pose::player_dimensions` |
 | `mcrs_minecraft_player_tick` | 3, rules | `select_pose(view, &PoseInputs) -> Pose`; `tick_player` calls it |
-| `mcrs_minecraft_engine` | 4 | the components `Pose` and `ShiftKey` on a player; the ingest of `player_input`; the set `PoseSystems::{Select, Publish}`; the entity data of a player for trackers and for the player |
+| `mcrs_minecraft_engine` | 4 | the components `Pose` and `ShiftKey` on a player; the ingest of `player_input`; the set `PoseSystems::Select` and the set `PublishPlayerEntries`; the entity data of a player for trackers and for the player |
 | `mcrs_minecraft_vanilla_*` (the plugin that holds player movement) | 5 | the system that calls `select_pose` in `PoseSystems::Select` |
 | `mcrs_minecraft_client` | 7 | the eye filter and the reach ray read the pose of the local player |
 | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_entity_render` | 6 | POSE-REN-001 to POSE-REN-009; the eye height of a remote player from its pose |
@@ -45,8 +45,9 @@ They must not take the physics kernel or the entity registries for that.
 2. Movement.
 3. `PoseSystems::Select`: the vanilla system calls `select_pose` for every player each tick
    (PHY-BOX-006). It writes `Pose` with `set_if_neq`. User systems run after it.
-4. `PoseSystems::Publish`: on `Changed<Pose>` or a changed flag, encode the entries 0 and 6 once
-   and send them to the trackers and to the player (POSE-NET-003).
+4. `PublishPlayerEntries`: on a change of a source component, publish the entity data entries of
+   the player for the viewers. Send the changed entries to the player, but never the pose
+   (POSE-NET-003, CK-SET-003).
 
 The box and the eye height are functions of the pose (POSE-SRV-010). Each reader computes them.
 Nothing pushes a new box into another state.

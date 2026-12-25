@@ -68,6 +68,8 @@ Fixtures and developer tools live in `tools/`, outside the layers.
   Configuration comes through the plugin.
 - Library code never panics (clippy denies the panicking calls); input a caller
   can get wrong returns `Option` or `Result`.
+- A function that encodes a value derives each count and length from that value. It does not take
+  them as parameters. A literal in place of a value that the specification defines is a defect.
 - Validate external input once, at the point where it enters: a packet field, a
   file or a command argument. Code after that point trusts the value and does
   not check it again.

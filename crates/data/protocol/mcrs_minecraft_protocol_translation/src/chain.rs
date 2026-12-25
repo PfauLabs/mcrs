@@ -1,14 +1,15 @@
 use alloc::vec::Vec;
+use core::mem;
 
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
-use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, VarInt};
+use mcrs_minecraft_protocol::frame::{PacketFrame, Subjects, Translated};
+use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, PacketSide, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, Phase, Records, SessionState, TranslateError, put_record,
-    record_frames, renumber, split_id,
+    Domain, DownScope, FACT_RECORD, Frame, HopContext, Phase, Records, Schema, SessionState,
+    Transitions, TranslateError, put_record, record_frames, renumber, split_id,
 };
 
-use crate::session::{HopStates, Session, TranslationBuffers};
+use crate::session::{HopStates, PlayScopes, Session, TranslationBuffers};
 
 const BODY_ARENA: usize = 4096;
 
@@ -30,12 +31,15 @@ pub type LevelEnd = fn(
     &mut Vec<u8>,
 ) -> Result<(), TranslateError>;
 
+pub type PlayScope = fn(&HopContext, i32, Subjects, &mut Vec<i32>) -> DownScope;
+
 #[derive(Clone, Copy, Debug)]
 pub struct HopRules {
     pub profile: fn() -> Option<&'static EndpointProfile>,
     pub down: Stage,
     pub up: Stage,
-    pub session_scope: fn(Phase, i32) -> bool,
+    pub session_scope: fn(Phase, i32, Subjects) -> bool,
+    pub play_scope: PlayScope,
     pub level_end: Option<LevelEnd>,
 }
 
@@ -83,7 +87,7 @@ pub fn down(
         .passage(session.shared.source_down, id, body)?;
     session.pass(passage);
     let start = records.len();
-    let scoped = session_scope(route, &session.hops, phase, id);
+    let scoped = session_scope(route, session, phase, id);
     if !scoped {
         session.shared.track_entities(phase, id, body)?;
     }
@@ -223,6 +227,7 @@ fn end_level(
         shared,
         states,
         hops,
+        ..
     } = session;
     let mut written = false;
     for (index, (rules, hop)) in route.iter().zip(&*hops).enumerate() {
@@ -338,10 +343,10 @@ pub(crate) fn connection_packet<'a>(
     rebuilt
 }
 
-fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32) -> bool {
+fn session_scope(route: &[HopRules], session: &Session, phase: Phase, id: i32) -> bool {
     let mut id = id;
-    for (rules, hop) in route.iter().zip(hops) {
-        if (rules.session_scope)(phase, id) {
+    for (rules, hop) in route.iter().zip(&session.hops) {
+        if (rules.session_scope)(phase, id, session.shared.subjects) {
             return true;
         }
         let Ok(next) = renumber(hop.plans.down(phase), id) else {
@@ -350,6 +355,45 @@ fn session_scope(route: &[HopRules], hops: &[HopContext], phase: Phase, id: i32)
         id = next;
     }
     false
+}
+
+pub(crate) fn play_scopes(
+    route: &[HopRules],
+    hops: &[HopContext],
+    source: Transitions,
+) -> Vec<PlayScopes> {
+    let domain = Domain::Packets(ConnectionState::Game, PacketSide::Clientbound);
+    let count = Schema::native().domain_len(domain).unwrap_or_default();
+    let mut ids = Vec::new();
+    let mut written = Vec::new();
+    let mut scope_of = |native: i32, subjects: Subjects| {
+        ids.clear();
+        ids.push(native);
+        let mut scope = if source.changes_play(native, subjects) {
+            DownScope::Queue
+        } else {
+            DownScope::Version
+        };
+        for (rules, hop) in route.iter().zip(hops) {
+            written.clear();
+            for &id in &ids {
+                match (rules.play_scope)(hop, id, subjects, &mut written) {
+                    DownScope::Version => {}
+                    DownScope::Queue => scope = DownScope::Queue,
+                    DownScope::Writer => return DownScope::Writer,
+                }
+            }
+            mem::swap(&mut ids, &mut written);
+        }
+        scope
+    };
+    (0..count)
+        .filter_map(|native| i32::try_from(native).ok())
+        .map(|native| PlayScopes {
+            any: scope_of(native, Subjects::Any),
+            players: scope_of(native, Subjects::Players),
+        })
+        .collect()
 }
 
 fn chain<'f>(
@@ -367,6 +411,7 @@ fn chain<'f>(
         shared,
         states,
         hops,
+        ..
     } = session;
     let steps = route.iter().zip(&*hops);
     let start = Ran::Frame(frame);
@@ -445,7 +490,7 @@ impl Leg<'_> {
             lane: Lane { pass, phase },
         } = self;
         let (stage, plan) = match pass {
-            Pass::Down if (rules.session_scope)(phase, frame.id) => {
+            Pass::Down if (rules.session_scope)(phase, frame.id, shared.subjects) => {
                 return Err(TranslateError::Internal);
             }
             Pass::Down | Pass::SessionDown => (rules.down, hop.plans.down(phase)),

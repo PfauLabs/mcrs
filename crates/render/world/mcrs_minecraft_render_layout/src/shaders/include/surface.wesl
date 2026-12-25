@@ -1,17 +1,14 @@
-import mcrs_minecraft_render_layout::shaders::include::fields::{BIOME_TINTS, FIXED_TINTS};
-import mcrs_minecraft_render_layout::shaders::include::frame::camera;
 import mcrs_minecraft_render_layout::shaders::include::sprites_layout::STILL;
 import mcrs_minecraft_render_layout::shaders::include::terrain_bindings::{animation_frame, sprite_entry};
 import mcrs_minecraft_render_layout::shaders::include::terrain_layout::{
-    atlas0, atlas1, atlas2, atlas3, atlas_sampler, tint_sampler, tints,
+    atlas0, atlas1, atlas2, atlas3, atlas_sampler,
 };
 
 struct Surface {
     sprite: u32,
-    tint_kind: u32,
+    tint: vec3<f32>,
     shade: vec3<f32>,
     uv: vec2<f32>,
-    world_xz: vec2<f32>,
     ddx: vec2<f32>,
     ddy: vec2<f32>,
 };
@@ -39,21 +36,7 @@ fn sprite_color(sprite: u32, uv: vec2<f32>, ddx: vec2<f32>, ddy: vec2<f32>) -> v
     return mix(color, sample_atlas(array, uv, frame.next, ddx, ddy), frame.blend);
 }
 
-fn tint(index: u32, world_xz: vec2<f32>) -> vec3<f32> {
-    if (index == 0u) {
-        return vec3<f32>(1.0);
-    }
-    if (index <= BIOME_TINTS) {
-        return textureSampleLevel(
-            tints,
-            tint_sampler,
-            (world_xz - camera.tint_origin) * camera.tint_scale,
-            index - 1u,
-            0.0,
-        ).rgb;
-    }
-    var fixed = FIXED_TINTS;
-    let packed = fixed[index - 1u - BIOME_TINTS];
+fn tint_color(packed: u32) -> vec3<f32> {
     return vec3<f32>(
         f32((packed >> 16u) & 0xffu),
         f32((packed >> 8u) & 0xffu),
@@ -63,6 +46,5 @@ fn tint(index: u32, world_xz: vec2<f32>) -> vec3<f32> {
 
 fn shade_surface(s: Surface) -> vec4<f32> {
     let color = sprite_color(s.sprite, s.uv, s.ddx, s.ddy);
-    let factor = tint(s.tint_kind, s.world_xz);
-    return vec4<f32>(color.rgb * factor * s.shade, color.a);
+    return vec4<f32>(color.rgb * s.tint * s.shade, color.a);
 }

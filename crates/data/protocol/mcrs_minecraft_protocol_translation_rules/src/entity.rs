@@ -3,6 +3,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
+use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
@@ -92,7 +93,7 @@ pub fn entity_type(
     session: &SessionState,
     entity: i32,
 ) -> Result<Option<EntityType>, TranslateError> {
-    if session.player == Some(entity) {
+    if session.subjects == Subjects::Players || session.player == Some(entity) {
         return Ok(Some(EntityType::Player));
     }
     let Some(kind) = session.entities.get(&entity) else {

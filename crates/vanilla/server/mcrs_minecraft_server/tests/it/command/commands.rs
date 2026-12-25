@@ -13,6 +13,8 @@ use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_channel::OnlinePlayers;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors};
 use mcrs_minecraft_engine_shared::Weather;
@@ -697,6 +699,58 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
     assert_eq!(admin_to(server.session_of(watcher).unwrap()), [admin]);
     assert!(admin_to(server.session_of(guest).unwrap()).is_empty());
     assert!(admin_to(server.session_of(op).unwrap()).is_empty());
+}
+
+#[test]
+fn a_player_of_another_dimension_is_found_by_name_until_it_leaves() {
+    let mut server = start_in(
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_nether", "minecraft:the_nether"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        Limits::default(),
+    );
+    let (op, _) = server.join(OPERATOR, "Op");
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+    let (guest, _) = server.join_in(nether, GUEST, "Guest");
+    let found = translated("commands.execute.conditional.pass_count", &["1"]);
+    let asks = |server: &mut PlayServer| {
+        let mut packets = command(server, op, "execute if entity Guest");
+        packets.extend(server.ticks(op, 1));
+        chats(&packets)
+    };
+    assert_eq!(asks(&mut server), std::slice::from_ref(&found));
+
+    command(
+        &mut server,
+        op,
+        "execute in minecraft:the_end run tp Guest 0 100 0",
+    );
+    server.ticks_all(3);
+    let end = host_app::label_of(&server.app, "minecraft:the_end");
+    assert!(server.player_in(end, guest).is_some());
+    assert_eq!(asks(&mut server), [found]);
+
+    let (connection, _frames) = server.connect(guest);
+    server
+        .app
+        .world_mut()
+        .entity_mut(connection)
+        .remove::<ServerSideConnection>();
+    server.ticks_all(5);
+    let online: Vec<&str> = server
+        .app
+        .world()
+        .resource::<OnlinePlayers>()
+        .iter()
+        .map(|(_, player)| player.name.as_str())
+        .collect();
+    assert_eq!(online, ["Op"]);
+    assert_eq!(
+        asks(&mut server),
+        [red(translated("commands.execute.conditional.fail", &[]))]
+    );
 }
 
 pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {

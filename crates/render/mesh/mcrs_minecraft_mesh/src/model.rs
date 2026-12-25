@@ -6,8 +6,10 @@ use mcrs_minecraft_mesh_format::pack::{
     MODEL_STEPS, MODEL_TINT, MODEL_TINT_HIGH, MODEL_U, MODEL_V, MODEL_X, MODEL_Y, MODEL_Z,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_volume::BiomeVolume;
 
 use super::scratch::{FACE_GROUPS, Scratch, block_info, border_index, cell};
+use crate::biome_tint::BlockColors;
 use crate::quad_sink::Sink;
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
@@ -24,6 +26,7 @@ pub(super) struct Quad {
 
 pub(super) fn push(out: &mut Vec<u32>, quad: &Quad) {
     let scale = MODEL_U.max() as f32;
+    let mut tint = u64::from(quad.tint);
     for (((&[x, y, z], &[u, v]), light), shade) in quad
         .positions
         .iter()
@@ -37,8 +40,9 @@ pub(super) fn push(out: &mut Vec<u32>, quad: &Quad) {
         MODEL_Z.set(&mut words, u64::from(fixed(z)));
         MODEL_U.set(&mut words, (u.clamp(0.0, 1.0) * scale) as u64);
         MODEL_V.set(&mut words, (v.clamp(0.0, 1.0) * scale) as u64);
-        MODEL_TINT.set(&mut words, u64::from(quad.tint) & MODEL_TINT.max());
-        MODEL_TINT_HIGH.set(&mut words, u64::from(quad.tint) >> MODEL_TINT.bits);
+        MODEL_TINT.set(&mut words, tint & MODEL_TINT.max());
+        MODEL_TINT_HIGH.set(&mut words, tint >> MODEL_TINT.bits & MODEL_TINT_HIGH.max());
+        tint >>= MODEL_TINT.bits + MODEL_TINT_HIGH.bits;
         MODEL_BLOCK_LIGHT.set(&mut words, u64::from(light.block));
         MODEL_SKY_LIGHT.set(&mut words, u64::from(light.sky));
         MODEL_SHADE.set(&mut words, u64::from(shade));
@@ -52,7 +56,11 @@ impl Scratch {
         clippy::excessive_nesting,
         reason = "one pass keeps the face, ambient and fluid decisions inline"
     )]
-    pub(super) fn block_models(&mut self, catalog: &[BlockInfo]) {
+    pub(super) fn block_models(
+        &mut self,
+        catalog: &[BlockInfo],
+        colors: &BlockColors<impl BiomeVolume>,
+    ) {
         for group in self.models_by_pass.iter_mut().flatten() {
             group.clear();
         }
@@ -115,7 +123,11 @@ impl Scratch {
                                 uvs: quad.uvs,
                                 shade,
                                 light,
-                                tint: quad.tint.index(),
+                                tint: colors.color(
+                                    &mut self.blend,
+                                    quad.tint,
+                                    [x as i32, y as i32 - info.tint_position.drop(), z as i32],
+                                ),
                                 sprite: quad.sprite,
                             },
                         );

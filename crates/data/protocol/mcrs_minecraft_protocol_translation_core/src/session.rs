@@ -4,7 +4,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
-use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
 
@@ -96,6 +96,19 @@ impl Counters {
             (&mut self.resynced, other.resynced),
         ] {
             *total = total.saturating_add(count);
+        }
+    }
+
+    #[must_use]
+    pub fn times(self, count: u64) -> Self {
+        Self {
+            translated: self.translated.saturating_mul(count),
+            dropped: self.dropped.saturating_mul(count),
+            degraded: self.degraded.saturating_mul(count),
+            pruned: self.pruned.saturating_mul(count),
+            emulated: self.emulated.saturating_mul(count),
+            entity_cap_reached: self.entity_cap_reached.saturating_mul(count),
+            resynced: self.resynced.saturating_mul(count),
         }
     }
 
@@ -263,6 +276,13 @@ impl Transitions {
         })
     }
 
+    #[must_use]
+    pub fn changes_play(&self, id: i32, subjects: Subjects) -> bool {
+        let level = [Some(self.reconfiguration), self.login, self.respawn];
+        let entities = [self.add_entity, self.remove_entities];
+        level.contains(&Some(id)) || subjects == Subjects::Any && entities.contains(&Some(id))
+    }
+
     fn next(self, phase: Phase, id: i32) -> Phase {
         match phase {
             Phase::Login if id == self.configuration => Phase::Configuration,
@@ -271,6 +291,13 @@ impl Transitions {
             phase => phase,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DownScope {
+    Version,
+    Queue,
+    Writer,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -310,6 +337,7 @@ pub struct SessionState {
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
+    pub subjects: Subjects,
     pub counters: Counters,
 }
 
@@ -331,6 +359,7 @@ impl SessionState {
             player: None,
             level: None,
             entities: HashMap::new(),
+            subjects: Subjects::Any,
             counters: Counters::default(),
         })
     }
@@ -380,7 +409,7 @@ impl SessionState {
         id: i32,
         body: &[u8],
     ) -> Result<(), TranslateError> {
-        if phase != Phase::Game {
+        if phase != Phase::Game || self.subjects == Subjects::Players {
             return Ok(());
         }
         if self.source_down.add_entity == Some(id) {

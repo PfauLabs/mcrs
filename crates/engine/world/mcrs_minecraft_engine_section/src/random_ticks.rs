@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_random_tick::{
@@ -63,9 +65,14 @@ impl RandomTickIndex {
         }
     }
 
-    pub fn set_random_ticked(&mut self, pos: SectionPos, random_ticked: bool) {
-        if let Some(tile) = self.tiles.get_mut(&tile_of(pos)) {
-            tile.set_random_ticked(pos, random_ticked);
+    pub fn set_random_ticked(
+        &mut self,
+        column: ColumnPos,
+        sections: RangeInclusive<i32>,
+        random_ticked: bool,
+    ) {
+        if let Some(tile) = self.tiles.get_mut(&block_tile(column)) {
+            tile.set_random_ticked(column, sections, random_ticked);
         }
     }
 
@@ -295,7 +302,7 @@ mod tests {
         let set_random_ticked = |app: &mut App, random_ticked: bool| {
             app.world_mut()
                 .resource_mut::<RandomTickIndex>()
-                .set_random_ticked(pos, random_ticked);
+                .set_random_ticked(ColumnPos::from(pos), pos.y..=pos.y, random_ticked);
         };
         let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
         let land = |app: &mut App, blocks: &ChunkBlocks| {

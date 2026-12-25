@@ -1,5 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ZombieNautilusVariant,
@@ -26,6 +25,7 @@ use mcrs_minecraft_protocol_field::entity::{
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::BlockStateNumber;
 use uuid::Uuid;
 
 fn id<R>(number: u16) -> Id<R> {

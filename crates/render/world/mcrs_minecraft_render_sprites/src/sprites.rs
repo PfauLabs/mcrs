@@ -1,5 +1,3 @@
-use std::num::NonZero;
-
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
@@ -11,8 +9,7 @@ use mcrs_minecraft_render_layout::{AnimationFrame, SpriteEntry};
 use crate::sprite_animations::{SpriteAnimations, TICKS_PER_SECOND};
 use crate::sprite_upload::SpriteUpload;
 use crate::texture::{
-    AtlasSlot, AtlasWriter, TooManyLayers, array_view, atlas_sampler, atlas_staging, blank_atlas,
-    create_tints,
+    AtlasSlot, AtlasWriter, TooManyLayers, atlas_sampler, atlas_staging, blank_atlas,
 };
 use crate::words::{Staged, Words};
 
@@ -21,41 +18,24 @@ pub struct SpritesSystems;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteBudget {
-    pub tint_size: [NonZero<u32>; 2],
     pub upload: usize,
-}
-
-pub fn tint_texel(block: i32, span: NonZero<u32>) -> u32 {
-    let rest = block.unsigned_abs() % span;
-    if block < 0 && rest != 0 {
-        span.get() - rest
-    } else {
-        rest
-    }
 }
 
 #[derive(Resource)]
 pub struct Sprites {
     pub atlases: [AtlasSlot; MAX_SPRITE_ARRAYS],
     pub atlas_sampler: Sampler,
-    pub tints: Texture,
-    pub tints_view: TextureView,
-    pub tint_sampler: Sampler,
     pub frames: Words,
     pub table: Words,
     pub(crate) animations: SpriteAnimations,
 }
 
 impl Sprites {
-    fn new(path: RenderPath, tint_size: [NonZero<u32>; 2], device: &RenderDevice) -> Self {
+    fn new(path: RenderPath, device: &RenderDevice) -> Self {
         let table = |label, row: usize| Words::new(path, label, (MAX_SPRITES * row) as u64, device);
-        let (tints, tint_sampler) = create_tints(tint_size.map(NonZero::get), device);
         Self {
             atlases: std::array::from_fn(|index| blank_atlas(index, device)),
             atlas_sampler: atlas_sampler(device),
-            tints_view: array_view(&tints),
-            tints,
-            tint_sampler,
             frames: table("terrain animation frames", size_of::<AnimationFrame>()),
             table: table("terrain sprite table", size_of::<SpriteEntry>()),
             animations: SpriteAnimations::default(),
@@ -109,11 +89,10 @@ const FIRST_STAGING_BYTES: u64 = 1 << 20;
 
 pub(crate) fn init_sprites(
     mut commands: Commands,
-    budget: Res<SpriteBudget>,
     path: Res<RenderPath>,
     device: Res<RenderDevice>,
 ) {
-    commands.insert_resource(Sprites::new(*path, budget.tint_size, &device));
+    commands.insert_resource(Sprites::new(*path, &device));
 }
 
 pub(crate) fn write_animation_frames(
@@ -126,26 +105,4 @@ pub(crate) fn write_animation_frames(
         frames, animations, ..
     } = &mut *sprites;
     animations.advance(ticks, frames, &queue);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tint_texel_wraps_a_block_into_the_span_from_below_zero() {
-        let span = |value| NonZero::new(value).unwrap();
-        for (block, size, texel) in [
-            (0, 48, 0),
-            (50, 48, 2),
-            (-16, 48, 32),
-            (-48, 48, 0),
-            (-49, 48, 47),
-            (-16, 512, 496),
-            (i32::MIN, 3, 1),
-            (i32::MAX, 3, 1),
-        ] {
-            assert_eq!(tint_texel(block, span(size)), texel, "{block} in {size}");
-        }
-    }
 }

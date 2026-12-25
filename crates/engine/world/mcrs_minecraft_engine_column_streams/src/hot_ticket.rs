@@ -40,7 +40,9 @@ pub(crate) fn track_hot_tickets(
 ) {
     let simulated = i32::from(distance.horizontal).saturating_add(1);
     for (player, transform, view, held) in &mut players {
-        let viewed = view.map_or(simulated, |view| i32::from(view.distance).saturating_add(1));
+        let viewed = view.map_or(simulated, |view| {
+            i32::from(view.distance()).saturating_add(1)
+        });
         let wanted = HotTicket::new(
             ColumnPos::from(transform.translation),
             simulated.min(viewed),

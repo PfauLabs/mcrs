@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_channel"
-description = "The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation and the player roster rows"
+description = "The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation, the player roster rows and the index of the online players"
 version.workspace = true
 edition.workspace = true
 

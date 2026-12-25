@@ -125,6 +125,10 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
   - An entity with no fluid box touches no fluid cell.
   - Make the fluid box larger by 1 on `x` and `z`. When a chunk that holds a block of this box is
     not loaded, the entity touches no fluid cell in this tick.
+  - The vanilla client also reads the fluid count (`chunk-data.md`, CHD-SEC-001) of each section that
+    this larger box overlaps. When no count is more than 0, the entity touches no fluid cell in this
+    tick, although the cells hold a fluid. The player then walks and jumps as in air. With correct
+    fluid counts, this test changes no result, so an implementation can test only the cells.
   - On the server, a chunk is loaded when its load is complete (FLD-DEV-001). On the client, a chunk
     is loaded when the client holds its data.
   - An entity that touches no fluid cell is in no fluid, and its eyes are in no fluid (FLD-EYE-001).

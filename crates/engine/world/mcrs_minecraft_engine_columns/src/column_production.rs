@@ -632,7 +632,7 @@ mod tests {
     }
 
     fn view(x: i32, z: i32, distance: u8) -> ChunkTrackingView {
-        ChunkTrackingView::new(SectionPos::new(x, 0, z), distance, 2)
+        ChunkTrackingView::new(ColumnPos::new(x, z), distance, 1)
     }
 
     #[test]

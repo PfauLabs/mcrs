@@ -1,6 +1,8 @@
+use crate::biome_tint::{BlendLayers, BlockColors};
 use crate::cube::set_corners;
 use crate::quad_sink::{Sink, axis_mut};
 use crate::sweep::{FLUID_KEY, PASS_KEY, PASS_KEY_BITS, pack_quad};
+use crate::tint_palette::TintPalette;
 use glam::Vec3;
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_core::Direction;
@@ -15,7 +17,8 @@ use mcrs_minecraft_mesh_format::pack::{
 };
 use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
 use mcrs_minecraft_mesh_format::pass::Pass;
-use mcrs_minecraft_volume::{BlockVolume, LightVolume, SectionBlocks};
+use mcrs_minecraft_mesh_format::tint::Tint;
+use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume, SectionBlocks};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 pub(super) const BORDER: usize = SECTION_SIZE + 2;
@@ -64,6 +67,8 @@ pub struct Scratch {
     used: Box<[bool; GRID]>,
     greedy_by_pass: [Vec<[u32; QUAD_WORDS]>; Pass::COUNT],
     pub(super) section_faces: Vec<[u32; FACE_WORDS]>,
+    pub(super) palette: TintPalette,
+    pub(super) blend: BlendLayers,
     pub(super) models_by_pass: [[Vec<u32>; FACE_GROUPS]; Pass::COUNT],
     pub(super) smooth_light: SmoothLight,
     pub(super) shade: CardinalLight,
@@ -75,13 +80,19 @@ pub(super) struct OutputSizes {
     pub(super) greedy: usize,
     pub(super) models: usize,
     pub(super) groups: usize,
-    pub(super) faces: usize,
 }
 
 pub(super) struct Sloped {
     pub(super) cell: [i32; 3],
     pub(super) corners: [f32; 4],
     pub(super) flow: Option<f32>,
+}
+
+pub(super) struct Face {
+    pub(super) key: u8,
+    pub(super) tint: Tint,
+    pub(super) tint_at: [i32; 3],
+    pub(super) words: [u32; FACE_WORDS],
 }
 
 #[derive(Copy, Clone)]
@@ -114,6 +125,8 @@ impl Scratch {
             used: Box::new([false; GRID]),
             greedy_by_pass: Default::default(),
             section_faces: Vec::new(),
+            palette: TintPalette::new(),
+            blend: BlendLayers::new(),
             models_by_pass: Default::default(),
             smooth_light: SmoothLight::default(),
             shade: CardinalLight::default(),
@@ -303,25 +316,18 @@ impl Scratch {
         }
     }
 
-    pub(super) fn greedy_cubes(&mut self, catalog: &[BlockInfo], sink: &mut Sink) {
+    pub(super) fn greedy_cubes(
+        &mut self,
+        catalog: &[BlockInfo],
+        colors: &BlockColors<impl BiomeVolume>,
+        sink: &mut Sink,
+    ) {
         for face in 0..6usize {
-            self.sweep(
-                catalog,
-                sink,
-                Columns::Cubes,
-                face,
-                face as u64,
-                Scratch::cube_face,
-            );
+            self.sweep(catalog, colors, sink, Columns::Cubes, face, face as u64);
         }
     }
 
-    fn cube_face(
-        &self,
-        catalog: &[BlockInfo],
-        local: [i32; 3],
-        face: usize,
-    ) -> Option<(u8, [u32; FACE_WORDS])> {
+    fn cube_face(&self, catalog: &[BlockInfo], local: [i32; 3], face: usize) -> Option<Face> {
         let here_index = border_index(local[0], local[1], local[2]);
         let here = cell(&*self.states, here_index);
         let info = block_info(catalog, here);
@@ -364,20 +370,44 @@ impl Scratch {
 
         let mut words = [0u32; FACE_WORDS];
         FACE_SPRITE.set(&mut words, u64::from(cube.sprite));
-        FACE_TINT.set(&mut words, u64::from(cube.tint.index()));
         FACE_UV.set(&mut words, u64::from(cube.uv.bits()));
         set_corners(&mut words, ao, light);
-        Some((cube.pass | drop << PASS_KEY_BITS, words))
+        Some(Face {
+            key: cube.pass | drop << PASS_KEY_BITS,
+            tint: cube.tint,
+            tint_at: [local[0], local[1] - info.tint_position.drop(), local[2]],
+            words,
+        })
+    }
+
+    fn tinted_face(
+        &mut self,
+        catalog: &[BlockInfo],
+        colors: &BlockColors<impl BiomeVolume>,
+        columns: Columns,
+        local: [i32; 3],
+        face: usize,
+    ) -> Option<Face> {
+        let mut found = match columns {
+            Columns::Cubes => self.cube_face(catalog, local, face),
+            Columns::Fluid(_) => self.fluid_face(catalog, local, face),
+        }?;
+        let cell = section_cell(local[0], local[1], local[2]);
+        let tint = self.palette.index(found.tint, cell, || {
+            colors.color(&mut self.blend, found.tint, found.tint_at)
+        });
+        FACE_TINT.set(&mut found.words, u64::from(tint));
+        Some(found)
     }
 
     pub(super) fn sweep(
         &mut self,
         catalog: &[BlockInfo],
+        colors: &BlockColors<impl BiomeVolume>,
         sink: &mut Sink,
         columns: Columns,
         face: usize,
         group_face: u64,
-        attr: fn(&Scratch, &[BlockInfo], [i32; 3], usize) -> Option<(u8, [u32; FACE_WORDS])>,
     ) {
         for quads in &mut self.greedy_by_pass {
             quads.clear();
@@ -413,7 +443,7 @@ impl Scratch {
                         let mut local = [0i32; 3];
                         face_axis(face, &mut local, gu, gv);
                         *axis_mut(&mut local, n_axis) = n as i32;
-                        attr(self, catalog, local, face)
+                        self.tinted_face(catalog, colors, columns, local, face)
                     } else {
                         None
                     };
@@ -425,10 +455,10 @@ impl Scratch {
                         continue;
                     };
                     match found {
-                        Some((key, packed)) => {
+                        Some(Face { key, words, .. }) => {
                             *used = false;
                             *pass = key;
-                            *attrs = packed;
+                            *attrs = words;
                             any = true;
                         }
                         None => *used = true,

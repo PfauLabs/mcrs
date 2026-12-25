@@ -274,7 +274,7 @@ fn template_round_trips(template: &ItemTemplate) {
     assert_eq!(from_json(&json_of(&once)), once, "template JSON is stable");
 
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&NbtTag::Compound(saved.clone()), &mut nbt)
+    mcrs_minecraft_nbt_serde::encode_wire(&NbtTag::Compound(saved.clone()), &mut nbt)
         .expect("the saved form is NBT");
     let tag: NbtTag = mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(&nbt))
         .unwrap_or_else(|error| panic!("NBT {nbt:02x?} of {template:?}: {error}"));

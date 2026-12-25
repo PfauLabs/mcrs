@@ -83,6 +83,7 @@ mod tests {
     use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
     use bevy::input::touch::TouchPhase;
     use bevy::window::PrimaryWindow;
+    use mcrs_minecraft_client_options::BlendRadius;
     use mcrs_minecraft_client_widget::{Widget, WidgetValue};
     use mcrs_minecraft_gui_fixtures::gui_test_app::{
         caption, click, key_down, menu_app, shown_menu, tap_escape,
@@ -224,14 +225,14 @@ mod tests {
         ),
         (
             VIDEO,
-            &[(58, 171)],
+            &[(218, 171)],
             |o| o.view_distance = Some(2),
             video_settings_screen::RENDER_DISTANCE,
             "Render Distance: 2 Chunks",
         ),
         (
             VIDEO,
-            &[(58, 171), (207, 171)],
+            &[(218, 171), (367, 171)],
             |o| o.view_distance = Some(96),
             video_settings_screen::RENDER_DISTANCE,
             "Render Distance: 96 Chunks",
@@ -273,17 +274,17 @@ mod tests {
         ),
         (
             VIDEO,
-            &[(100, 195)],
+            &[(260, 195)],
             |o| o.smooth_light = false,
             video_settings_screen::SMOOTH_LIGHTING,
             "Smooth Lighting: OFF",
         ),
         (
             VIDEO,
-            &[(260, 195)],
-            |o| o.clouds = false,
-            video_settings_screen::CLOUDS,
-            "Clouds: OFF",
+            &[(58, 171)],
+            |o| o.biome_blend_radius = BlendRadius::try_from(0).unwrap(),
+            video_settings_screen::BIOME_BLEND,
+            "Biome Blend: OFF (Fastest)",
         ),
         (
             ACCESSIBILITY,
@@ -354,7 +355,15 @@ mod tests {
         let mut app = options_app();
         open_sub_screen(&mut app, VIDEO);
         wheel(&mut app, -10.0);
-        click(&mut app, 100, 190);
+        click(&mut app, 100, 160);
+        assert_eq!(
+            (
+                app.world().resource::<ClientOptions>().clouds,
+                caption(&app, video_settings_screen::CLOUDS).as_str(),
+            ),
+            (false, "Clouds: OFF")
+        );
+        click(&mut app, 260, 190);
         assert_eq!(
             (
                 app.world()

@@ -3,7 +3,6 @@ use std::num::NonZeroU32;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use glam::IVec3;
-use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_falling_block::AtLanding;
 use mcrs_minecraft_falling_block::Fall;
@@ -60,7 +59,7 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     assert_eq!(
         *look,
         SpawnLook::FallingBlock {
-            state: BlockStateNumber(sand.number()),
+            state: sand,
             start: START,
         }
     );
