@@ -1,8 +1,8 @@
-use crate::cell_id::CellId;
+use bevy_ecs::entity::Entity;
 
 #[derive(Debug)]
 pub struct Lent<W> {
-    pub(crate) cell: CellId,
+    pub(crate) cell: Entity,
     pub(crate) world: W,
 }
 

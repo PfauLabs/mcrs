@@ -1,8 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
+use bevy_ecs::entity::Entity;
 use mcrs_engine_link::{Link, StageHost};
 
-use crate::cell_id::CellId;
 use crate::cell_output::CellOutput;
 use crate::cell_stage::{CellStage, Command, Reply};
 use crate::cell_world::CellWorld;
@@ -11,8 +11,7 @@ use crate::tick::Tick;
 use crate::tick_error::TickError;
 
 pub struct Cells<W: CellWorld> {
-    cells: BTreeMap<CellId, Cell<W>>,
-    next_id: u64,
+    cells: Vec<(Entity, Cell<W>)>,
 }
 
 struct Cell<W: CellWorld> {
@@ -35,30 +34,27 @@ impl<W: CellWorld> Default for Cells<W> {
 impl<W: CellWorld> Cells<W> {
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            cells: BTreeMap::new(),
-            next_id: 0,
-        }
+        Self { cells: Vec::new() }
     }
 
-    pub fn add<'a>(&mut self, world: W, host: impl Into<StageHost<'a>>) -> CellId {
-        let cell = CellId(self.next_id);
-        self.next_id = self.next_id.wrapping_add(1);
+    pub fn add<'a>(&mut self, cell: Entity, world: W, host: impl Into<StageHost<'a>>) {
         let link = Link::new(CellStage::new(world), host);
-        self.cells.insert(
+        self.cells.retain(|&(held, _)| held != cell);
+        self.cells.push((
             cell,
             Cell {
                 link,
                 whereabouts: Whereabouts::Home,
             },
-        );
-        cell
+        ));
     }
 
-    pub fn remove(&mut self, cell: CellId) -> impl Future<Output = Option<W>> + Send + use<W> {
+    pub fn remove(&mut self, cell: Entity) -> impl Future<Output = Option<W>> + Send + use<W> {
         let removed = self
             .cells
-            .remove(&cell)
+            .extract_if(.., |(held, _)| *held == cell)
+            .map(|(_, entry)| entry)
+            .next()
             .filter(|entry| entry.whereabouts == Whereabouts::Home);
         async move {
             let mut entry = removed?;
@@ -74,46 +70,48 @@ impl<W: CellWorld> Cells<W> {
     pub async fn tick(
         &mut self,
         tick: Tick,
-        cells: &BTreeSet<CellId>,
-        mut input: impl FnMut(CellId) -> W::Input,
+        cells: &BTreeSet<Entity>,
+        mut input: impl FnMut(Entity) -> W::Input,
     ) -> Result<Vec<CellOutput<W::Output>>, TickError> {
-        let lent = cells.iter().find(|cell| {
-            self.cells
-                .get(cell)
-                .is_some_and(|entry| entry.whereabouts == Whereabouts::Lent)
-        });
-        if let Some(&cell) = lent {
+        let lent = self
+            .cells
+            .iter()
+            .find(|(cell, entry)| entry.whereabouts == Whereabouts::Lent && cells.contains(cell));
+        if let Some(&(cell, _)) = lent {
             return Err(TickError::Lent { cell });
         }
-        for &cell in cells {
-            if let Some(entry) = self.cells.get_mut(&cell) {
+        for (cell, entry) in &mut self.cells {
+            if cells.contains(cell) {
                 entry.link.send(Command::Tick {
                     tick,
-                    input: input(cell),
+                    input: input(*cell),
                 });
             }
         }
-        for cell in cells {
-            if let Some(entry) = self.cells.get_mut(cell) {
+        for (cell, entry) in &mut self.cells {
+            if cells.contains(cell) {
                 entry.link.answered().await;
             }
         }
         let mut outputs = Vec::with_capacity(cells.len());
-        for &cell in cells {
-            let Some(entry) = self.cells.get_mut(&cell) else {
+        for (cell, entry) in &mut self.cells {
+            if !cells.contains(cell) {
                 continue;
-            };
+            }
             for reply in entry.link.outputs() {
                 if let Reply::Ticked(output) = reply {
-                    outputs.push(CellOutput { cell, output });
+                    outputs.push(CellOutput {
+                        cell: *cell,
+                        output,
+                    });
                 }
             }
         }
         Ok(outputs)
     }
 
-    pub async fn lend(&mut self, cell: CellId) -> Option<Lent<W>> {
-        let entry = self.cells.get_mut(&cell)?;
+    pub async fn lend(&mut self, cell: Entity) -> Option<Lent<W>> {
+        let entry = self.entry_mut(cell)?;
         if entry.whereabouts == Whereabouts::Lent {
             return None;
         }
@@ -128,17 +126,25 @@ impl<W: CellWorld> Cells<W> {
     }
 
     pub fn give_back(&mut self, lent: Lent<W>) {
-        let Some(entry) = self.cells.get_mut(&lent.cell) else {
+        let Some(entry) = self.entry_mut(lent.cell) else {
             return;
         };
         entry.link.send(Command::Return(lent.world));
         entry.whereabouts = Whereabouts::Home;
+    }
+
+    fn entry_mut(&mut self, cell: Entity) -> Option<&mut Cell<W>> {
+        self.cells
+            .iter_mut()
+            .find(|(held, _)| *held == cell)
+            .map(|(_, entry)| entry)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy_ecs::world::World;
     use mcrs_engine_link::Placement;
 
     use std::sync::mpsc;
@@ -164,7 +170,8 @@ mod tests {
     fn a_lent_world_keeps_what_the_borrower_changed() {
         for placement in [Placement::Inline, Placement::Thread] {
             let mut cells = Cells::new();
-            let cell = cells.add(Sum { total: 0 }, placement);
+            let cell = World::new().spawn_empty().id();
+            cells.add(cell, Sum { total: 0 }, placement);
             let mut lent = block_on(cells.lend(cell)).expect("the world is home");
             assert_eq!(
                 block_on(cells.tick(Tick(1), &BTreeSet::from([cell]), |_| 0)),
@@ -205,7 +212,11 @@ mod tests {
     fn outputs_keep_cell_order_whatever_world_finishes_first() {
         let (signal, gate) = mpsc::channel();
         let mut cells = Cells::new();
-        let first = cells.add(
+        let mut labels = World::new();
+        let first = labels.spawn_empty().id();
+        let second = labels.spawn_empty().id();
+        cells.add(
+            first,
             Gated {
                 name: 1,
                 signal: None,
@@ -213,7 +224,8 @@ mod tests {
             },
             Placement::Thread,
         );
-        let second = cells.add(
+        cells.add(
+            second,
             Gated {
                 name: 2,
                 signal: Some(signal),
@@ -256,7 +268,8 @@ mod tests {
     fn dropping_the_cells_stops_the_threads() {
         let (alive, gone) = mpsc::channel();
         let mut cells = Cells::new();
-        let cell = cells.add(Alive { _alive: alive }, Placement::Thread);
+        let cell = World::new().spawn_empty().id();
+        cells.add(cell, Alive { _alive: alive }, Placement::Thread);
         block_on(cells.tick(Tick(0), &BTreeSet::from([cell]), |_| ())).expect("no world is lent");
 
         drop(cells);

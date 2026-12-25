@@ -1,15 +1,15 @@
 use std::collections::BTreeMap;
 use std::mem;
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use mcrs_engine_cell::CellId;
 
 use mcrs_minecraft_engine_dimension::EntityIdRange;
 
 #[derive(Resource, Debug)]
 pub struct EntityIdRanges {
     next: u64,
-    granted: BTreeMap<CellId, EntityIdRange>,
+    granted: BTreeMap<Entity, EntityIdRange>,
 }
 
 impl Default for EntityIdRanges {
@@ -28,18 +28,18 @@ impl EntityIdRanges {
         Some(range)
     }
 
-    pub(crate) fn answer(&mut self, cell: CellId) {
-        if self.granted.contains_key(&cell) {
+    pub(crate) fn answer(&mut self, label: Entity) {
+        if self.granted.contains_key(&label) {
             return;
         }
         let Some(range) = self.grant() else {
-            tracing::error!(%cell, "no global entity ids remain to grant");
+            tracing::error!(?label, "no global entity ids remain to grant");
             return;
         };
-        self.granted.insert(cell, range);
+        self.granted.insert(label, range);
     }
 
-    pub(crate) fn take_granted(&mut self) -> BTreeMap<CellId, EntityIdRange> {
+    pub(crate) fn take_granted(&mut self) -> BTreeMap<Entity, EntityIdRange> {
         mem::take(&mut self.granted)
     }
 }

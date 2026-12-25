@@ -1,15 +1,12 @@
-use std::collections::BTreeMap;
-
+use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use mcrs_engine_cell::CellId;
-
 use mcrs_minecraft_engine_channel::{OnlinePlayers, RosterRow};
 use rustc_hash::FxHashMap;
 
 use crate::own_players::OwnRow;
 
 #[derive(Resource, Default)]
-pub struct PlayerRoster(BTreeMap<CellId, CellPlayers>);
+pub struct PlayerRoster(Vec<(Entity, CellPlayers)>);
 
 pub(crate) struct CellPlayers {
     pub(crate) rows: Vec<OwnRow>,
@@ -17,37 +14,40 @@ pub(crate) struct CellPlayers {
 }
 
 impl PlayerRoster {
-    pub(crate) fn report(&mut self, cell: CellId, players: CellPlayers) {
-        self.0.insert(cell, players);
+    pub(crate) fn report(&mut self, label: Entity, players: CellPlayers) {
+        match self.0.iter_mut().find(|(held, _)| *held == label) {
+            Some((_, held)) => *held = players,
+            None => self.0.push((label, players)),
+        }
     }
 
-    pub(crate) fn forget(&mut self, cell: CellId) {
-        self.0.remove(&cell);
+    pub(crate) fn forget(&mut self, label: Entity) {
+        self.0.retain(|&(held, _)| held != label);
     }
 
     #[must_use]
     pub fn holds_players(&self) -> bool {
-        self.0.values().any(|players| !players.rows.is_empty())
+        self.0.iter().any(|(_, players)| !players.rows.is_empty())
     }
 
-    pub(crate) fn wanted_by(&self) -> impl Iterator<Item = CellId> {
+    pub(crate) fn wanted_by(&self) -> impl Iterator<Item = Entity> {
         self.0
             .iter()
             .filter(|(_, players)| players.wants_others)
-            .map(|(&cell, _)| cell)
+            .map(|&(label, _)| label)
     }
 
-    pub(crate) fn wants_others(&self, cell: CellId) -> bool {
+    pub(crate) fn wants_others(&self, label: Entity) -> bool {
         self.0
-            .get(&cell)
-            .is_some_and(|players| players.wants_others)
+            .iter()
+            .any(|(held, players)| *held == label && players.wants_others)
     }
 
-    pub(crate) fn others(&self, cell: CellId, online: &OnlinePlayers) -> Vec<RosterRow> {
+    pub(crate) fn others(&self, label: Entity, online: &OnlinePlayers) -> Vec<RosterRow> {
         let mut others = self
             .0
             .iter()
-            .filter(|(reported, _)| **reported != cell)
+            .filter(|(reported, _)| *reported != label)
             .flat_map(|(_, players)| &players.rows)
             .peekable();
         if others.peek().is_none() {

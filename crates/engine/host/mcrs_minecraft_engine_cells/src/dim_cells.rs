@@ -14,7 +14,7 @@ use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
-use mcrs_engine_cell::{CellId, Cells, Tick};
+use mcrs_engine_cell::{Cells, Tick};
 use mcrs_engine_link::StageHost;
 use mcrs_engine_store::{
     Backing, ChunkVersion, SharedStore, StoreInput, StoreOutput, VersionedChunk,
@@ -94,12 +94,11 @@ pub struct DimCells {
     dims: BTreeMap<Entity, Dim>,
     retiring: BTreeMap<Entity, Retiring>,
     closing: Vec<ClosingStore>,
-    cells: BTreeMap<CellId, Cell>,
-    awake: BTreeSet<CellId>,
+    awake: BTreeSet<Entity>,
     shared: SharedChanges,
     tick: Tick,
     outputs: Vec<DimTicked>,
-    wants: FxHashMap<(CellId, ColumnPos), GenerationAsk>,
+    wants: FxHashMap<(Entity, ColumnPos), GenerationAsk>,
     routed: Vec<GenerationAsk>,
     save: SavePhase,
     save_failed: bool,
@@ -122,7 +121,7 @@ pub struct ReportedView {
 
 struct ClosingStore {
     label: Entity,
-    store: SharedStore<RegionDisk, CellId>,
+    store: SharedStore<RegionDisk, ()>,
     pending: Option<PendingDisk>,
 }
 
@@ -136,9 +135,9 @@ impl ClosingStore {
 }
 
 impl PendingDisk {
-    fn into_store(mut self) -> SharedStore<RegionDisk, CellId> {
-        for HeldInput { from, input } in self.held {
-            self.store.send(from, input);
+    fn into_store(mut self) -> SharedStore<RegionDisk, ()> {
+        for input in self.held {
+            self.store.send((), input);
         }
         self.store
     }
@@ -156,32 +155,17 @@ enum RetireStage {
     Saved,
 }
 
-pub(crate) struct Retired {
-    pub(crate) label: Entity,
-    pub(crate) cells: Vec<CellId>,
-}
-
 struct Dim {
-    cells: Vec<CellId>,
-    store: SharedStore<RegionDisk, CellId>,
+    unsent_from: Tick,
+    store_answers: Vec<ColumnStoreOutput>,
+    generated: Vec<GenerationAnswer>,
+    store: SharedStore<RegionDisk, ()>,
     pending: Option<PendingDisk>,
 }
 
 struct PendingDisk {
-    store: SharedStore<RegionDisk, CellId>,
-    held: Vec<HeldInput>,
-}
-
-struct HeldInput {
-    from: CellId,
-    input: ColumnStoreInput,
-}
-
-struct Cell {
-    label: Entity,
-    unsent_from: Tick,
-    store_answers: Vec<ColumnStoreOutput>,
-    generated: Vec<GenerationAnswer>,
+    store: SharedStore<RegionDisk, ()>,
+    held: Vec<ColumnStoreInput>,
 }
 
 impl Default for DimCells {
@@ -191,7 +175,6 @@ impl Default for DimCells {
             dims: BTreeMap::new(),
             retiring: BTreeMap::new(),
             closing: Vec::new(),
-            cells: BTreeMap::new(),
             awake: BTreeSet::new(),
             shared: SharedChanges::default(),
             tick: Tick::default(),
@@ -205,18 +188,20 @@ impl Default for DimCells {
 }
 
 impl Dim {
-    fn new(store: StageHost<'_>) -> Self {
+    fn new(store: StageHost<'_>, unsent_from: Tick) -> Self {
         Self {
-            cells: Vec::new(),
+            unsent_from,
+            store_answers: Vec::new(),
+            generated: Vec::new(),
             store: SharedStore::new(Backing::None, store),
             pending: None,
         }
     }
 
-    fn send(&mut self, from: CellId, input: ColumnStoreInput) {
+    fn send(&mut self, input: ColumnStoreInput) {
         match &mut self.pending {
-            Some(pending) => pending.held.push(HeldInput { from, input }),
-            None => self.store.send(from, input),
+            Some(pending) => pending.held.push(input),
+            None => self.store.send((), input),
         }
     }
 
@@ -225,22 +210,17 @@ impl Dim {
             self.store = pending.into_store();
         }
     }
-
-    fn owner(&self) -> Option<CellId> {
-        self.cells.first().copied()
-    }
 }
 
 #[derive(Default)]
 struct Worlds {
     cells: Cells<DimWorld>,
     #[cfg(feature = "world-access")]
-    lent: BTreeMap<CellId, mcrs_engine_cell::Lent<DimWorld>>,
+    lent: BTreeMap<Entity, mcrs_engine_cell::Lent<DimWorld>>,
 }
 
 pub(crate) struct DimTicked {
     pub(crate) label: Entity,
-    pub(crate) cell: CellId,
     pub(crate) output: DimOutput,
 }
 
@@ -252,28 +232,13 @@ impl DimCells {
         unsent_from: Tick,
         world: impl Into<StageHost<'a>>,
         store: impl Into<StageHost<'a>>,
-    ) -> CellId {
-        let cell = self
-            .worlds
+    ) {
+        self.worlds
             .get()
             .cells
-            .add(dim_tick::dim_world(sub_app), world);
-        self.cells.insert(
-            cell,
-            Cell {
-                label,
-                unsent_from,
-                store_answers: Vec::new(),
-                generated: Vec::new(),
-            },
-        );
-        self.awake.insert(cell);
-        self.dims
-            .entry(label)
-            .or_insert_with(|| Dim::new(store.into()))
-            .cells
-            .push(cell);
-        cell
+            .add(label, dim_tick::dim_world(sub_app), world);
+        self.awake.insert(label);
+        self.dims.insert(label, Dim::new(store.into(), unsent_from));
     }
 
     pub(crate) fn next_tick(&self) -> Tick {
@@ -312,7 +277,7 @@ impl DimCells {
         true
     }
 
-    pub(crate) fn retire_saved(&mut self, pool: Option<&AsyncComputeTaskPool>) -> Vec<Retired> {
+    pub(crate) fn retire_saved(&mut self, pool: Option<&AsyncComputeTaskPool>) -> Vec<Entity> {
         let mut retired = Vec::new();
         let saved = self
             .retiring
@@ -320,22 +285,16 @@ impl DimCells {
         let worlds = self.worlds.get();
         for (label, retiring) in saved {
             let Dim {
-                cells,
-                mut store,
-                pending,
-                ..
+                mut store, pending, ..
             } = retiring.dim;
-            for &cell in &cells {
-                self.cells.remove(&cell);
-                self.awake.remove(&cell);
-                self.wants.retain(|&(held, _), _| held != cell);
-                #[cfg(feature = "world-access")]
-                worlds.lent.remove(&cell);
-                let world = worlds.cells.remove(cell);
-                match pool {
-                    Some(pool) => pool.spawn(async move { drop(world.await) }).detach(),
-                    None => drop(block_on(world)),
-                }
+            self.awake.remove(&label);
+            self.wants.retain(|&(held, _), _| held != label);
+            #[cfg(feature = "world-access")]
+            worlds.lent.remove(&label);
+            let world = worlds.cells.remove(label);
+            match pool {
+                Some(pool) => pool.spawn(async move { drop(world.await) }).detach(),
+                None => drop(block_on(world)),
             }
             store.request_flush();
             self.closing.push(ClosingStore {
@@ -343,7 +302,7 @@ impl DimCells {
                 store,
                 pending,
             });
-            retired.push(Retired { label, cells });
+            retired.push(label);
         }
         retired
     }
@@ -401,23 +360,21 @@ impl DimCells {
 
     #[cfg(feature = "world-access")]
     pub fn cell_sub_apps_mut(&mut self, label: Entity) -> impl Iterator<Item = &mut SubApp> {
-        let cells: Vec<CellId> = self.cells_of(label).collect();
+        let held = self.dims.contains_key(&label).then_some(label);
         let worlds = self.worlds.get();
-        for &cell in &cells {
-            lend(worlds, cell);
+        if let Some(label) = held {
+            lend(worlds, label);
         }
-        worlds
-            .lent
-            .iter_mut()
-            .filter(move |(cell, _)| cells.contains(cell))
-            .map(|(_, lent)| lent.world_mut().sub_app_mut())
+        held.and_then(|label| worlds.lent.get_mut(&label))
+            .into_iter()
+            .map(|lent| lent.world_mut().sub_app_mut())
     }
 
     #[cfg(feature = "world-access")]
     pub fn sub_apps_mut(&mut self) -> impl Iterator<Item = &mut SubApp> {
         let worlds = self.worlds.get();
-        for &cell in self.cells.keys() {
-            lend(worlds, cell);
+        for &label in self.dims.keys().chain(self.retiring.keys()) {
+            lend(worlds, label);
         }
         worlds
             .lent
@@ -465,14 +422,12 @@ impl DimCells {
             .iter_mut()
             .filter(move |ticked| ticked.label == label)
             .flat_map(move |ticked| {
-                let cell = ticked.cell;
                 ticked
                     .output
                     .generation_asks
                     .drain(..)
                     .map(move |want| GenerationAsk {
                         label,
-                        cell,
                         column: want.column,
                         pin: want.pin,
                         kind: want.kind,
@@ -484,11 +439,11 @@ impl DimCells {
     pub fn take_load_centres(
         &mut self,
         label: Entity,
-    ) -> impl Iterator<Item = (CellId, Vec<ColumnPos>)> + '_ {
+    ) -> impl Iterator<Item = Vec<ColumnPos>> + '_ {
         self.outputs
             .iter_mut()
             .filter(move |ticked| ticked.label == label)
-            .filter_map(|ticked| Some((ticked.cell, ticked.output.load_centres.take()?)))
+            .filter_map(|ticked| ticked.output.load_centres.take())
     }
 
     pub fn take_coverage(&mut self, label: Entity) -> impl Iterator<Item = ColumnCoverage> + '_ {
@@ -512,49 +467,25 @@ impl DimCells {
         })
     }
 
-    pub fn deliver_generated(
-        &mut self,
-        label: Entity,
-        answer: GenerationAnswer,
-        askers: &[CellId],
-    ) {
-        let Some(last) = askers
-            .iter()
-            .rev()
-            .find(|asker| self.cells.contains_key(asker))
-            .copied()
-        else {
-            self.put_generated(label, answer);
-            return;
-        };
-        for asker in askers.iter().filter(|asker| **asker != last) {
-            if let Some(cell) = self.cells.get_mut(asker) {
-                cell.generated.push(answer.clone());
-                self.awake.insert(*asker);
-            }
-        }
-        if let Some(cell) = self.cells.get_mut(&last) {
-            cell.generated.push(answer);
-            self.awake.insert(last);
+    pub fn deliver_generated(&mut self, label: Entity, answer: GenerationAnswer) {
+        if let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label) {
+            dim.generated.push(answer);
+            self.awake.insert(label);
         }
     }
 
-    fn put_generated(&mut self, label: Entity, answer: GenerationAnswer) {
+    pub fn put_generated(&mut self, label: Entity, answer: GenerationAnswer) {
         if self.save != SavePhase::Closed
             && let GenerationOutcome::Generated(stored) = answer.outcome
             && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
-            && let Some(owner) = dim.owner()
         {
-            dim.send(
-                owner,
-                StoreInput::Put {
-                    key: answer.column,
-                    chunk: VersionedChunk {
-                        version: ChunkVersion::default(),
-                        chunk: *stored,
-                    },
+            dim.send(StoreInput::Put {
+                key: answer.column,
+                chunk: VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: *stored,
                 },
-            );
+            });
         }
     }
 
@@ -562,47 +493,41 @@ impl DimCells {
         mem::take(&mut self.outputs)
     }
 
-    #[cfg(feature = "world-access")]
-    fn cells_of(&self, label: Entity) -> impl Iterator<Item = CellId> + '_ {
-        self.dims
-            .get(&label)
-            .into_iter()
-            .flat_map(|dim| dim.cells.iter().copied())
-    }
-
-    fn owner(&self, label: Entity) -> Option<CellId> {
-        self.dims
-            .get(&label)
-            .or_else(|| self.retiring.get(&label).map(|retiring| &retiring.dim))?
-            .owner()
+    fn holds(&self, label: Entity) -> bool {
+        self.dims.contains_key(&label) || self.retiring.contains_key(&label)
     }
 
     fn route_store_answers(&mut self) {
         self.routed.clear();
-        let retiring = self.retiring.values_mut().map(|retiring| &mut retiring.dim);
-        for dim in self.dims.values_mut().chain(retiring) {
+        let dims = self.dims.iter_mut().map(|(&label, dim)| (label, dim));
+        let retiring = self
+            .retiring
+            .iter_mut()
+            .map(|(&label, retiring)| (label, &mut retiring.dim));
+        for (label, dim) in dims.chain(retiring) {
             for answer in dim.store.answers() {
                 let key = *answer.output.key();
-                let held = self.wants.remove(&(answer.to, key));
+                let held = self.wants.remove(&(label, key));
                 if let (StoreOutput::Missing { .. }, Some(want)) = (&answer.output, held) {
                     self.routed.push(want);
                 }
-                if let Some(cell) = self.cells.get_mut(&answer.to) {
-                    cell.store_answers.push(answer.output);
-                    self.awake.insert(answer.to);
-                }
+                dim.store_answers.push(answer.output);
+                self.awake.insert(label);
             }
         }
     }
 
-    fn wake(&mut self, cells: impl IntoIterator<Item = CellId>) {
-        let known = &self.cells;
-        self.awake
-            .extend(cells.into_iter().filter(|cell| known.contains_key(cell)));
+    fn wake(&mut self, labels: impl IntoIterator<Item = Entity>) {
+        for label in labels {
+            if self.holds(label) {
+                self.awake.insert(label);
+            }
+        }
     }
 
     fn wake_all(&mut self) {
-        self.awake.extend(self.cells.keys());
+        self.awake.extend(self.dims.keys());
+        self.awake.extend(self.retiring.keys());
     }
 
     fn note_changes(&mut self, host: &World) -> SharedChanges {
@@ -613,7 +538,7 @@ impl DimCells {
     fn tick(
         &mut self,
         autosave: bool,
-        mut input: impl FnMut(CellId, Tick, Option<SaveRequest>) -> DimInput,
+        mut input: impl FnMut(Entity, Tick, Option<SaveRequest>) -> DimInput,
     ) {
         self.settle_closing();
         let players_leave = self
@@ -631,39 +556,33 @@ impl DimCells {
         if request.is_some() {
             self.wake_all();
         }
-        let closing_cells = self
-            .retiring
-            .values()
-            .flat_map(|retiring| &retiring.dim.cells);
-        self.awake.extend(closing_cells);
+        self.awake.extend(self.retiring.keys());
         let worlds = self.worlds.get();
         #[cfg(feature = "world-access")]
-        for (cell, lent) in mem::take(&mut worlds.lent) {
-            self.awake.insert(cell);
+        for (label, lent) in mem::take(&mut worlds.lent) {
+            self.awake.insert(label);
             worlds.cells.give_back(lent);
         }
-        let cells = &mut self.cells;
-        let retiring = &self.retiring;
+        let dims = &mut self.dims;
+        let retiring = &mut self.retiring;
         let tick = self.tick;
         let next_tick = Tick(tick.0.wrapping_add(1));
-        let ticked = block_on(worlds.cells.tick(tick, &self.awake, |cell| {
-            let place = cells.get_mut(&cell);
-            let saves_last = place
-                .as_ref()
-                .and_then(|place| retiring.get(&place.label))
+        let ticked = block_on(worlds.cells.tick(tick, &self.awake, |label| {
+            let saves_last = retiring
+                .get(&label)
                 .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
             let save = if saves_last {
                 Some(SaveRequest::Last)
             } else {
                 request
             };
-            let Some(place) = place else {
-                return input(cell, tick, save);
+            let Some(dim) = dim_mut(dims, retiring, label) else {
+                return input(label, tick, save);
             };
-            let mut input = input(cell, place.unsent_from, save);
-            place.unsent_from = next_tick;
-            input.store_answers = mem::take(&mut place.store_answers);
-            input.generated_answers = mem::take(&mut place.generated);
+            let mut input = input(label, dim.unsent_from, save);
+            dim.unsent_from = next_tick;
+            input.store_answers = mem::take(&mut dim.store_answers);
+            input.generated_answers = mem::take(&mut dim.generated);
             input
         }));
         self.tick = next_tick;
@@ -684,13 +603,9 @@ impl DimCells {
             if ticked.output.idle {
                 self.awake.remove(&ticked.cell);
             }
-            let Some(cell) = self.cells.get(&ticked.cell) else {
-                continue;
-            };
-            hold_wants(&mut self.wants, cell.label, ticked.cell, &mut ticked.output);
+            hold_wants(&mut self.wants, ticked.cell, &mut ticked.output);
             self.outputs.push(DimTicked {
-                label: cell.label,
-                cell: ticked.cell,
+                label: ticked.cell,
                 output: ticked.output,
             });
         }
@@ -743,7 +658,7 @@ impl DimCells {
                 .store_inputs
                 .extract_if(.., |input| matches!(input, StoreInput::Put { .. }));
             for input in puts {
-                dim.send(ticked.cell, input);
+                dim.send(input);
             }
         }
         for ticked in &mut self.outputs {
@@ -751,21 +666,19 @@ impl DimCells {
                 continue;
             };
             for input in mem::take(&mut ticked.output.store_inputs) {
-                dim.send(ticked.cell, input);
+                dim.send(input);
             }
         }
     }
 }
 
 fn hold_wants(
-    wants: &mut FxHashMap<(CellId, ColumnPos), GenerationAsk>,
+    wants: &mut FxHashMap<(Entity, ColumnPos), GenerationAsk>,
     label: Entity,
-    cell: CellId,
     output: &mut DimOutput,
 ) {
-    output
-        .generation_asks
-        .retain(|want| match (want.kind, wants.entry((cell, want.column))) {
+    output.generation_asks.retain(
+        |want| match (want.kind, wants.entry((label, want.column))) {
             (_, Entry::Occupied(mut held)) => {
                 let held = held.get_mut();
                 held.pin = held.pin.max(want.pin);
@@ -774,7 +687,6 @@ fn hold_wants(
             (WantKind::IfMissing, Entry::Vacant(vacant)) => {
                 vacant.insert(GenerationAsk {
                     label,
-                    cell,
                     column: want.column,
                     pin: want.pin,
                     kind: want.kind,
@@ -782,7 +694,8 @@ fn hold_wants(
                 false
             }
             (WantKind::PinRaise, Entry::Vacant(_)) => true,
-        });
+        },
+    );
 }
 
 fn dim_mut<'a>(
@@ -797,12 +710,12 @@ fn dim_mut<'a>(
 }
 
 #[cfg(feature = "world-access")]
-fn lend(worlds: &mut Worlds, cell: CellId) {
-    if worlds.lent.contains_key(&cell) {
+fn lend(worlds: &mut Worlds, label: Entity) {
+    if worlds.lent.contains_key(&label) {
         return;
     }
-    if let Some(lent) = block_on(worlds.cells.lend(cell)) {
-        worlds.lent.insert(cell, lent);
+    if let Some(lent) = block_on(worlds.cells.lend(label)) {
+        worlds.lent.insert(label, lent);
     }
 }
 
@@ -981,13 +894,11 @@ pub fn tick_dimensions(world: &mut World) {
     let Some(cells) = world.get_resource::<DimCells>() else {
         return;
     };
-    let mut split: BTreeMap<CellId, CellInput> = BTreeMap::new();
+    let mut split: BTreeMap<Entity, CellInput> = BTreeMap::new();
     for routed in routed {
-        if !routed.is_empty()
-            && let Some(cell) = cells.owner(routed.dim)
-        {
+        if !routed.is_empty() && cells.holds(routed.dim) {
             let commands = routed.carries_commands();
-            split.insert(cell, CellInput { routed, commands });
+            split.insert(routed.dim, CellInput { routed, commands });
         }
     }
     let tick_timing = split
@@ -1008,18 +919,18 @@ pub fn tick_dimensions(world: &mut World) {
         if globals.measure == Measure::TickAndLoad {
             cells.wake_all();
         }
-        cells.tick(autosave, |cell, unsent_from, save| {
-            let input = split.remove(&cell);
+        cells.tick(autosave, |label, unsent_from, save| {
+            let input = split.remove(&label);
             let commands = input.as_ref().is_some_and(|input| input.commands);
             let players = seeing.and_then(|(roster, online)| {
-                (commands || roster.wants_others(cell)).then(|| roster.others(cell, online))
+                (commands || roster.wants_others(label)).then(|| roster.others(label, online))
             });
             let timing = commands.then_some(tick_timing).flatten();
             globals.input(
                 unsent_from,
                 input.map(|input| input.routed),
                 players,
-                granted.remove(&cell),
+                granted.remove(&label),
                 save,
                 timing,
             )
@@ -1152,7 +1063,7 @@ mod tests {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(
+        cells.add(
             closed,
             SubApp::new(),
             Tick(0),
@@ -1164,16 +1075,13 @@ mod tests {
         let Some(dim) = cells.dims.get_mut(&closed) else {
             panic!("the closed dimension has no entry");
         };
-        dim.send(
-            cell,
-            StoreInput::Put {
-                key,
-                chunk: VersionedChunk {
-                    version: ChunkVersion(1),
-                    chunk: column(7),
-                },
+        dim.send(StoreInput::Put {
+            key,
+            chunk: VersionedChunk {
+                version: ChunkVersion(1),
+                chunk: column(7),
             },
-        );
+        });
 
         assert!(cells.remove(closed), "the closed dimension had an entry");
         for retiring in cells.retiring.values_mut() {
@@ -1184,7 +1092,7 @@ mod tests {
             panic!("the closed dimension has no closing store");
         };
         closing.install_pending();
-        closing.store.send(cell, StoreInput::Get { key });
+        closing.store.send((), StoreInput::Get { key });
         block_on(closing.store.answered());
         let kept: Vec<i64> = closing
             .store
@@ -1206,7 +1114,7 @@ mod tests {
             let label = Entity::PLACEHOLDER;
             let mut cells = DimCells::default();
             let (sub_app, _) = crate::dim_tick::tests::column_sub_app();
-            let cell = cells.add(
+            cells.add(
                 label,
                 sub_app,
                 Tick(0),
@@ -1243,7 +1151,7 @@ mod tests {
                     column: key,
                     outcome: GenerationOutcome::Generated(Box::new(generated)),
                 };
-                cells.deliver_generated(label, answer, &[cell]);
+                cells.deliver_generated(label, answer);
             }
             tick(&mut cells);
 
@@ -1257,7 +1165,7 @@ mod tests {
                 &mut cells.dims.get_mut(&label).expect("the dimension").store
             };
             for &key in &columns {
-                store.send(cell, StoreInput::Get { key });
+                store.send((), StoreInput::Get { key });
             }
             block_on(store.answered());
             let mut found: Vec<ColumnPos> = store
@@ -1277,7 +1185,7 @@ mod tests {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(
+        cells.add(
             closed,
             SubApp::new(),
             Tick(0),
@@ -1289,16 +1197,13 @@ mod tests {
         let Some(dim) = cells.dims.get_mut(&closed) else {
             panic!("the closed dimension has no entry");
         };
-        dim.send(
-            cell,
-            StoreInput::Put {
-                key,
-                chunk: VersionedChunk {
-                    version: ChunkVersion(1),
-                    chunk: column(7),
-                },
+        dim.send(StoreInput::Put {
+            key,
+            chunk: VersionedChunk {
+                version: ChunkVersion(1),
+                chunk: column(7),
             },
-        );
+        });
         assert!(cells.remove(closed), "the closed dimension had an entry");
 
         cells.flush_stores_and_wait();
@@ -1306,7 +1211,7 @@ mod tests {
         let Some(retiring) = cells.retiring.get_mut(&closed) else {
             panic!("the closed dimension is no longer retiring");
         };
-        retiring.dim.store.send(cell, StoreInput::Get { key });
+        retiring.dim.store.send((), StoreInput::Get { key });
         block_on(retiring.dim.store.answered());
         let kept: Vec<i64> = retiring
             .dim
@@ -1326,7 +1231,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(
+        cells.add(
             opened,
             SubApp::new(),
             Tick(0),
@@ -1343,15 +1248,15 @@ mod tests {
         cells.set_disk(opened, Backing::None, Placement::Thread);
 
         let asked = [
-            (cell, ColumnPos::new(1, 0)),
-            (cell, ColumnPos::new(2, 0)),
-            (cell, ColumnPos::new(3, 0)),
+            ColumnPos::new(1, 0),
+            ColumnPos::new(2, 0),
+            ColumnPos::new(3, 0),
         ];
         let Some(dim) = cells.dims.get_mut(&opened) else {
             panic!("the opened dimension has no entry");
         };
-        for (from, key) in asked {
-            dim.send(from, StoreInput::Get { key });
+        for key in asked {
+            dim.send(StoreInput::Get { key });
         }
         block_on(dim.store.answered());
         assert_eq!(
@@ -1365,11 +1270,11 @@ mod tests {
             panic!("the opened dimension has no entry");
         };
         block_on(dim.store.answered());
-        let answered: Vec<(CellId, ColumnPos)> = dim
+        let answered: Vec<ColumnPos> = dim
             .store
             .answers()
             .filter_map(|answer| match answer.output {
-                StoreOutput::Missing { key } => Some((answer.to, key)),
+                StoreOutput::Missing { key } => Some(key),
                 _ => None,
             })
             .collect();
@@ -1380,31 +1285,31 @@ mod tests {
     }
 
     #[test]
-    fn a_generated_answer_reaches_each_asker_unwritten_and_is_written_when_nobody_asks() {
+    fn a_generated_answer_reaches_the_waiting_dimension_unwritten_and_is_written_when_nobody_waits()
+    {
         let generated = || GenerationOutcome::Generated(Box::new(column(7)));
         let cases = [
-            ("generated with no asker", generated(), 0, 1),
-            ("generated for one asker", generated(), 1, 0),
-            ("generated for two askers", generated(), 2, 0),
-            ("abandoned", GenerationOutcome::Abandoned, 1, 0),
-            ("failed", GenerationOutcome::Failed, 0, 0),
+            ("generated that nobody waits for", generated(), false, 1),
+            (
+                "generated that the dimension waits for",
+                generated(),
+                true,
+                0,
+            ),
+            ("abandoned", GenerationOutcome::Abandoned, true, 0),
+            ("failed", GenerationOutcome::Failed, false, 0),
         ];
-        for (name, outcome, asked, stored) in cases {
+        for (name, outcome, waited, stored) in cases {
             let mut labels = World::new();
             let label = labels.spawn_empty().id();
             let mut cells = DimCells::default();
-            let mut askers: Vec<CellId> = (0..2)
-                .map(|_| {
-                    cells.add(
-                        label,
-                        SubApp::new(),
-                        Tick(0),
-                        Placement::Inline,
-                        Placement::Thread,
-                    )
-                })
-                .collect();
-            askers.truncate(asked);
+            cells.add(
+                label,
+                SubApp::new(),
+                Tick(0),
+                Placement::Inline,
+                Placement::Thread,
+            );
             let Some(dim) = cells.dims.get_mut(&label) else {
                 panic!("{name}: the dimension has no entry");
             };
@@ -1413,26 +1318,27 @@ mod tests {
                 held: Vec::new(),
             });
             let key = ColumnPos::new(3, 4);
-            cells.deliver_generated(
-                label,
-                GenerationAnswer {
-                    column: key,
-                    outcome,
-                },
-                &askers,
-            );
+            let answer = GenerationAnswer {
+                column: key,
+                outcome,
+            };
+            if waited {
+                cells.deliver_generated(label, answer);
+            } else {
+                cells.put_generated(label, answer);
+            }
 
             let puts = cells.dims[&label]
                 .pending
                 .iter()
                 .flat_map(|pending| &pending.held)
-                .filter(|held| matches!(held.input, StoreInput::Put { key: put, .. } if put == key))
+                .filter(|held| matches!(held, StoreInput::Put { key: put, .. } if *put == key))
                 .count();
-            for asker in &askers {
-                let answers =
-                    mem::take(&mut cells.cells.get_mut(asker).expect("an asker").generated);
-                assert_eq!(answers.len(), 1, "{name}: an asker got no answer");
-            }
+            assert_eq!(
+                cells.dims[&label].generated.len(),
+                usize::from(waited),
+                "{name}: the dimension got the wrong answers"
+            );
             assert_eq!(puts, stored, "{name}");
         }
     }
@@ -1453,7 +1359,7 @@ mod tests {
     fn a_want_held_with_a_get_goes_to_the_generator_only_when_the_store_misses_the_column() {
         let label = Entity::PLACEHOLDER;
         let mut cells = DimCells::default();
-        let cell = cells.add(
+        cells.add(
             label,
             SubApp::new(),
             Tick(0),
@@ -1471,11 +1377,7 @@ mod tests {
                 chunk: column(0),
             },
         });
-        cells.outputs.push(DimTicked {
-            label,
-            cell,
-            output,
-        });
+        cells.outputs.push(DimTicked { label, output });
         cells.send_to_stores();
         cells.outputs.clear();
 
@@ -1489,7 +1391,7 @@ mod tests {
             ],
             ..DimOutput::default()
         };
-        hold_wants(&mut cells.wants, label, cell, &mut output);
+        hold_wants(&mut cells.wants, label, &mut output);
         assert_eq!(
             output.generation_asks,
             [want(unheld, GenerationPin::Ticket, WantKind::PinRaise)],
@@ -1500,7 +1402,7 @@ mod tests {
             panic!("the dimension has no entry");
         };
         for key in [missing, stored] {
-            dim.send(cell, StoreInput::Get { key });
+            dim.send(StoreInput::Get { key });
         }
         block_on(dim.store.answered());
         cells.route_store_answers();
@@ -1519,11 +1421,10 @@ mod tests {
             "an answer of the store ends the want of its column"
         );
         let delivered: Vec<ColumnPos> = cells
-            .cells
-            .get(&cell)
-            .map(|place| {
-                place
-                    .store_answers
+            .dims
+            .get(&label)
+            .map(|dim| {
+                dim.store_answers
                     .iter()
                     .filter_map(|answer| match answer {
                         StoreOutput::Found { key, .. } => Some(*key),
@@ -1535,10 +1436,7 @@ mod tests {
         assert_eq!(
             (
                 delivered,
-                cells
-                    .cells
-                    .get(&cell)
-                    .map(|place| place.store_answers.len())
+                cells.dims.get(&label).map(|dim| dim.store_answers.len())
             ),
             (vec![stored], Some(2)),
             "the cell gets each answer of the store, the routed miss too"

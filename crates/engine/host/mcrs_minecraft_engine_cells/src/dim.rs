@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
-use crate::dim_cells::{DimCells, DimTicked, Retired};
+use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_opening::{Openings, dimension_pool};
 use crate::dim_tick::DimOutput;
 use crate::dimension_stats::DimensionStats;
@@ -25,12 +25,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         .map(|mut cells| cells.take_outputs())
         .unwrap_or_default();
     let mut merged: Vec<DimMerged> = Vec::new();
-    for DimTicked {
-        label,
-        cell,
-        mut output,
-    } in taken
-    {
+    for DimTicked { label, mut output } in taken {
         if !output.traces.is_empty()
             && let Some(sink) = world.get_resource::<ColumnTraceSender>()
             && let Some(dimension) = world.get::<ResourceKeyBuf<DimensionKey>>(label)
@@ -45,14 +40,14 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         if output.wants_entity_ids
             && let Some(mut ranges) = world.get_resource_mut::<EntityIdRanges>()
         {
-            ranges.answer(cell);
+            ranges.answer(label);
         }
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
             let players = CellPlayers {
                 rows: mem::take(&mut output.roster),
                 wants_others: output.wants_players,
             };
-            roster.report(cell, players);
+            roster.report(label, players);
         }
         match merged.iter_mut().find(|dim| dim.label == label) {
             Some(dim) => dim.output.merge(output),
@@ -87,11 +82,9 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         .get_resource_mut::<DimCells>()
         .map(|mut cells| cells.retire_saved(pool))
         .unwrap_or_default();
-    for Retired { label, cells } in retired {
+    for label in retired {
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
-            for cell in cells {
-                roster.forget(cell);
-            }
+            roster.forget(label);
         }
         if let Some(mut stats) = world.get_resource_mut::<DimensionStats>() {
             stats.forget(label);
