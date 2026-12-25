@@ -68,6 +68,8 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/player_attack_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entity_data_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/publish_entity_data.rs
   - pr:1079
   - pr:1106
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
@@ -138,6 +140,8 @@ The client sees one more number, the entity id in packets, and it does not depen
 ## Change a player inside its own world
 
 Inside the world of a player you can insert or edit its components. Do not change a player from a system that runs in a different world. A change that crosses worlds is a message or an effect. The vanilla commands `gamemode` and `teleport` do this with command effects, see [Add a command](/docs/en/plugins/commands/).
+
+`CustomName`, `NameVisible`, `Glowing` and `Invisible` do nothing on a player yet. The insert succeeds, but no client gets the value and the server logs no warning. They work on mobs, items, falling blocks and still entities, as [Mobs are ECS entities](/docs/en/concepts/world-and-entities/#mobs-are-ecs-entities) describes.
 
 ## Change an attribute
 

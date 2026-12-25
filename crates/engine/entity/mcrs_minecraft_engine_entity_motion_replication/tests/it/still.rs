@@ -16,7 +16,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_replication::{
-    MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
+    EntryState, MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
 };
 use mcrs_minecraft_text::IntoText;
 
@@ -35,9 +35,10 @@ fn tick(app: &mut App) -> Vec<EntityEvent<ReplicationData>> {
         .collect()
 }
 
-fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
+pub(crate) fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
     ReportedEntry {
         entry: MetadataEntry { index, value },
+        state: EntryState::Set,
         restart: false,
     }
 }

@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_data::{CustomName, Glowing};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -35,7 +36,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
-use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::position_delta;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
@@ -278,6 +279,7 @@ fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
 fn a_summoned_pig_is_shown_edited_hurt_and_killed() {
     trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls();
     atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once();
+    trk_data_005_the_entries_of_a_falling_mob_reach_its_viewer_and_a_later_one();
     cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_time();
     a_hit_in_the_cooldown_sends_the_lower_health_of_a_resting_pig();
 }
@@ -424,6 +426,83 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
         [],
         "follow_range is not syncable"
     );
+}
+
+fn trk_data_005_the_entries_of_a_falling_mob_reach_its_viewer_and_a_later_one() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    let _ = server.ticks(operator, 2);
+    let mut spawned = server.send(
+        operator,
+        &ServerboundChatCommand {
+            command: Bounded("summon minecraft:pig 4 78 4 {CustomName:\"Bob\"}"),
+        },
+    );
+    spawned.extend(server.ticks(operator, 1));
+    let pig = mob_entities(&mut server).remove(0);
+    let id = pig.id.0 as i32;
+    let named = |name| MetadataEntry {
+        index: 2,
+        value: MetaDataValue::OptionalText(Some(Text::text(name))),
+    };
+    let glows = MetadataEntry {
+        index: 0,
+        value: MetaDataValue::Byte(0x40),
+    };
+    let health = MetadataEntry {
+        index: 9,
+        value: MetaDataValue::Float(10.0),
+    };
+    assert_eq!(
+        entity_data(spawned, id),
+        [[named("Bob"), health.clone()]],
+        "the spawn bundle"
+    );
+
+    server
+        .world()
+        .entity_mut(pig.entity)
+        .insert((CustomName(Some(Text::text("Ann"))), Glowing(true)));
+    let changed = server.ticks(operator, 3);
+    assert_eq!(
+        entity_data(changed, id),
+        [[glows.clone(), named("Ann")]],
+        "the change, once"
+    );
+
+    let (watcher, mut later) = server.join(WATCHER, "watcher");
+    later.extend(server.ticks(watcher, 5));
+    assert_eq!(
+        entity_data(later, id),
+        [[glows, named("Ann"), health]],
+        "the spawn bundle of the later viewer"
+    );
+    assert!(
+        mob_entities(&mut server)[0].body.velocity.y < -0.1,
+        "the pig still falls"
+    );
+}
+
+fn entity_data(payloads: Vec<PacketPayload>, id: i32) -> Vec<Vec<MetadataEntry<'static>>> {
+    let owned = |entry: MetadataEntry<'_>| MetadataEntry {
+        index: entry.index,
+        value: match entry.value {
+            MetaDataValue::Byte(value) => MetaDataValue::Byte(value),
+            MetaDataValue::Float(value) => MetaDataValue::Float(value),
+            MetaDataValue::OptionalText(value) => MetaDataValue::OptionalText(value),
+            other => panic!("an entry that the test does not set: {other:?}"),
+        },
+    };
+    let mut packets = Vec::new();
+    PacketViewer::new().receive(payloads, |packet| {
+        if let ClientboundGamePacket::ClientboundSetEntityData(data) = packet
+            && data.entity_id.0 == id
+        {
+            packets.push(data.metadata.0.into_iter().map(owned).collect());
+        }
+    });
+    packets
 }
 
 fn translated(message: &Text<Named>) -> (String, Vec<String>) {

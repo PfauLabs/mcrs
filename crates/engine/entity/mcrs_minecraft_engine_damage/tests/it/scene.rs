@@ -90,6 +90,14 @@ pub(crate) fn living(app: &mut App, uuid: u128, health: f32) -> Entity {
     entity
 }
 
+pub(crate) fn living_target(app: &mut App, uuid: u128, health: f32) -> HitTarget {
+    HitTarget {
+        entity: living(app, uuid, health),
+        key: EntityUuid::from_u128(uuid),
+        position: DVec3::ZERO,
+    }
+}
+
 pub(crate) fn with_health(app: &mut App, entity: Entity, health: f32) {
     with_initial_health(app, entity, InitialHealth::new(health));
 }

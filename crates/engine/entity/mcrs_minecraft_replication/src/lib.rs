@@ -20,6 +20,6 @@ pub use player_data::{PlayerData, PlayerProfile, PlayerSpawn, Recipients};
 pub use player_entries::PlayerEntries;
 pub use pose::Pose;
 pub use replication_data::ReplicationData;
-pub use reported_entry::ReportedEntry;
+pub use reported_entry::{EntryState, ReportedEntry};
 pub use spawn_look::SpawnLook;
 pub use wire_id::wire_id;

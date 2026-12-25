@@ -1,8 +1,12 @@
-use bevy_app::FixedUpdate;
+use bevy_app::{App, FixedUpdate};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::Messages;
+use bevy_ecs::observer::On;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
+use bevy_ecs::system::Commands;
+use bevy_ecs::world::EntityWorldMut;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_attribute_key::ModifierOperation;
@@ -12,11 +16,15 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
+use mcrs_minecraft_engine_entity_data::{CustomName, Glowing, Invisible, NameVisible, Small};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
+use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
@@ -37,14 +45,20 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
+use mcrs_minecraft_replication::EntryState;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::ReplicationData;
+use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
+use mcrs_minecraft_text::IntoText;
+
+use crate::still::entry;
 
 const PIG: u128 = 0x006d_6273_0000_0000_0000_0000_0000_0002;
 const FIRST_ID: EntityId = EntityId(2);
+const HIGH: DVec3 = DVec3::new(4.5, FLOOR as f64 + 6.0, 4.5);
 
 #[derive(Clone, Debug, PartialEq)]
 enum Seen {
@@ -53,6 +67,11 @@ enum Seen {
         position: DVec3,
         velocity: DVec3,
         health: f32,
+        entries: Vec<ReportedEntry>,
+    },
+    Entries {
+        id: EntityId,
+        entries: Vec<ReportedEntry>,
     },
     Move {
         id: EntityId,
@@ -94,24 +113,29 @@ fn scene() -> TestScene {
 }
 
 fn summon(scene: &mut TestScene, position: DVec3) -> Entity {
+    summon_with(scene, position, MobExtras::default()).0
+}
+
+fn summon_with(scene: &mut TestScene, position: DVec3, extras: MobExtras) -> (Entity, Vec<Seen>) {
     scene.app.world_mut().write_message(MobSpawnRequest {
         entity_type: EntityType::Pig,
         position,
         uuid: PIG,
         setup: SpawnSetup::None,
-        extras: MobExtras::default(),
+        extras,
     });
     let seen = tick(scene);
     assert!(
         matches!(seen.first(), Some(Seen::Spawn { .. })),
         "the summon spawns in its tick: {seen:?}"
     );
-    scene
+    let pig = scene
         .app
         .world()
         .resource::<MobIndex>()
         .get(EntityUuid::from_u128(PIG))
-        .expect("the pig is indexed")
+        .expect("the pig is indexed");
+    (pig, seen)
 }
 
 fn tick(scene: &mut TestScene) -> Vec<Seen> {
@@ -129,7 +153,11 @@ fn tick(scene: &mut TestScene) -> Vec<Seen> {
                     position: spawn.state.position,
                     velocity: spawn.state.velocity,
                     health: spawn.state.health,
+                    entries: spawn.entries,
                 },
+                EntityEvent::Data(ReplicationData::Mob(MobReport::Entries(entries))) => {
+                    Seen::Entries { id, entries }
+                }
                 EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Seen::Move {
                     id,
                     position: state.position,
@@ -210,6 +238,7 @@ fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_stat
             position: body.position,
             velocity: body.velocity,
             health: 10.0,
+            entries: Vec::new(),
         }),
         "{first:#?}"
     );
@@ -373,8 +402,12 @@ fn summon_pig(scene: &mut TestScene) -> Entity {
 }
 
 fn drop_item(scene: &mut TestScene) -> Entity {
+    drop_item_at(scene, DVec3::new(4.5, f64::from(FLOOR), 4.5))
+}
+
+fn drop_item_at(scene: &mut TestScene, position: DVec3) -> Entity {
     let body = BodyState {
-        position: DVec3::new(4.5, f64::from(FLOOR), 4.5),
+        position,
         ..BodyState::default()
     };
     let world = scene.app.world_mut();
@@ -420,4 +453,176 @@ fn a_network_id_names_its_entity_until_the_entity_despawns() {
         world.despawn(entity);
         assert_eq!(world.resource::<NetworkIds>().get(id), None, "{name}");
     }
+}
+
+#[test]
+fn trk_spn_001_the_spawn_of_a_mob_carries_the_entries_of_its_components_and_marks_a_default() {
+    let mut scene = scene();
+    scene
+        .app
+        .add_observer(|mob: On<Add<Mob>>, mut commands: Commands| {
+            commands.entity(mob.entity).insert((
+                NameVisible(false),
+                Glowing(true),
+                Invisible(false),
+            ));
+        });
+    let extras = MobExtras {
+        custom_name: Some("Bob".into()),
+        ..MobExtras::default()
+    };
+
+    let (_, seen) = summon_with(&mut scene, HIGH, extras);
+
+    let Some(Seen::Spawn { entries, .. }) = seen.first() else {
+        panic!("a spawn: {seen:?}");
+    };
+    assert_eq!(
+        *entries,
+        [
+            entry(0, MetaDataValue::Byte(0x40)),
+            entry(2, MetaDataValue::OptionalText(Some("Bob".into_text()))),
+            ReportedEntry {
+                state: EntryState::Default,
+                ..entry(3, MetaDataValue::Boolean(false))
+            },
+        ]
+    );
+    assert_eq!(
+        entries_of(ticks(&mut scene, 5)),
+        [] as [Vec<ReportedEntry>; 0],
+        "the values of the spawn go once"
+    );
+}
+
+#[test]
+fn trk_data_005_a_changed_entry_of_a_moving_entity_is_published_once() {
+    let cases: [(&str, fn(&mut TestScene) -> Entity); 2] = [
+        ("mob", |scene| summon(scene, HIGH)),
+        ("item", |scene| drop_item_at(scene, HIGH)),
+    ];
+    for (name, spawn) in cases {
+        let mut scene = scene();
+        let entity = spawn(&mut scene);
+        let mut after = |change: fn(EntityWorldMut)| {
+            change(scene.app.world_mut().entity_mut(entity));
+            let seen = tick(&mut scene);
+            assert!(
+                seen.iter().any(|seen| matches!(seen, Seen::Move { .. })),
+                "{name} falls: {seen:?}"
+            );
+            assert_eq!(
+                entries_of(tick(&mut scene)),
+                [] as [Vec<ReportedEntry>; 0],
+                "{name}: a change goes once"
+            );
+            entries_of(seen)
+        };
+        assert_eq!(
+            after(|mut entity| {
+                entity.insert((CustomName(Some("Bob".into_text())), Glowing(true)));
+            }),
+            [[
+                entry(0, MetaDataValue::Byte(0x40)),
+                entry(2, MetaDataValue::OptionalText(Some("Bob".into_text()))),
+            ]],
+            "{name}"
+        );
+        assert_eq!(
+            after(|mut entity| {
+                entity.remove::<Glowing>();
+            }),
+            [[removed(entry(0, MetaDataValue::Byte(0)))]],
+            "{name}: a removal reports the default"
+        );
+        assert_eq!(
+            after(|mut entity| {
+                entity.insert(Small(true));
+            }),
+            [] as [Vec<ReportedEntry>; 0],
+            "{name}: an armor stand has this entry, not this kind"
+        );
+
+        let tile = |scene: &TestScene| {
+            let world = scene.app.world();
+            world.get::<PublishedTile>(entity).copied()
+        };
+        let before = tile(&scene);
+        let world = scene.app.world_mut();
+        world.entity_mut(entity).insert(Glowing(true));
+        world.write_message(BodyRequest::new(
+            entity,
+            BodyWrite::Position(HIGH + DVec3::X * 40.0),
+        ));
+        assert_eq!(
+            entries_of(ticks(&mut scene, 2)),
+            [[entry(0, MetaDataValue::Byte(0x40))]],
+            "{name}: a change in the tick of a tile crossing goes once"
+        );
+        assert_ne!(tile(&scene), before, "{name}: the tile changed");
+
+        let world = scene.app.world_mut();
+        world.entity_mut(entity).insert(Glowing(false));
+        world.despawn(entity);
+        let seen = tick(&mut scene);
+        assert!(
+            matches!(seen.last(), Some(Seen::Despawn { .. })),
+            "{name}: {seen:?}"
+        );
+        assert_eq!(
+            entries_of(seen),
+            [] as [Vec<ReportedEntry>; 0],
+            "{name}: a change in the tick of a despawn does not go out"
+        );
+    }
+}
+
+fn glow_plugin(app: &mut App) {
+    app.add_observer(|mob: On<Add<Mob>>, mut commands: Commands| {
+        commands.entity(mob.entity).insert(Glowing(true));
+    });
+}
+
+fn hide_plugin(app: &mut App) {
+    app.add_observer(|mob: On<Add<Mob>>, mut commands: Commands| {
+        commands.entity(mob.entity).insert(Invisible(true));
+    });
+}
+
+#[test]
+fn trk_data_005_two_plugins_own_one_bit_each_of_the_flags_of_a_mob() {
+    let mut scene = scene();
+    scene.app.add_plugins((glow_plugin, hide_plugin));
+    let flags = |bits| entry(0, MetaDataValue::Byte(bits));
+
+    let (mob, seen) = summon_with(&mut scene, HIGH, MobExtras::default());
+    let Some(Seen::Spawn { entries, .. }) = seen.first() else {
+        panic!("a spawn: {seen:?}");
+    };
+    assert_eq!(*entries, [flags(0x60)], "both bits");
+
+    scene.app.world_mut().entity_mut(mob).remove::<Glowing>();
+    assert_eq!(
+        entries_of(tick(&mut scene)),
+        [[flags(0x20)]],
+        "the bit of the other plugin stays"
+    );
+    scene.app.world_mut().entity_mut(mob).remove::<Invisible>();
+    assert_eq!(entries_of(tick(&mut scene)), [[removed(flags(0))]]);
+}
+
+fn removed(entry: ReportedEntry) -> ReportedEntry {
+    ReportedEntry {
+        state: EntryState::Removed,
+        ..entry
+    }
+}
+
+fn entries_of(seen: Vec<Seen>) -> Vec<Vec<ReportedEntry>> {
+    seen.into_iter()
+        .filter_map(|seen| match seen {
+            Seen::Entries { entries, .. } => Some(entries),
+            _ => None,
+        })
+        .collect()
 }

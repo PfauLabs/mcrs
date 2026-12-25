@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity_data"
-description = "The kind of an entity type, the synced values of a still entity as Bevy components and the table that binds each value to its entry on the wire"
+description = "The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire"
 version.workspace = true
 edition.workspace = true
 

@@ -34,7 +34,7 @@ use crate::network_ids::NetworkIds;
 use crate::network_ids::forget_network_id;
 use crate::network_ids::remember_network_id;
 use crate::publish_entity_data::{
-    ids_assigned, publish_entity_data, read_entry_components, read_spawn_entries,
+    publish_entity_data, read_entry_components, read_spawn_entries, spawns_wait,
 };
 use crate::publish_mob_attributes::publish_mob_attributes;
 use crate::publish_motion::has_motion_work;
@@ -106,9 +106,10 @@ impl Plugin for EntityMotionReplicationPlugin {
                     QueryParamBuilder::new(read_entry_components),
                     ParamBuilder,
                     ParamBuilder,
+                    ParamBuilder,
                 )
                     .build_system(read_spawn_entries)
-                    .run_if(ids_assigned),
+                    .run_if(spawns_wait),
                 publish_motion.run_if(has_motion_work),
                 publish_mob_attributes.run_if(on_message::<AttributeChanged>),
             )

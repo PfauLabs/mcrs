@@ -8940,6 +8940,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_health_names"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_log",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity_data",
+ "mcrs_minecraft_engine_mob",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_server",
+ "mcrs_minecraft_text",
+ "tokio",
+]
+
+[[package]]
 name = "mcrs_minecraft_heightmap"
 version = "0.6.0"
 dependencies = [
@@ -11790,6 +11808,7 @@ dependencies = [
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_edge",
  "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
