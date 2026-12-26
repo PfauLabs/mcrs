@@ -10,13 +10,13 @@ use crate::item_model_error::ClientItemError;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item::{DyeColor, ScratchNames};
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TrimMaterial;
 use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape_codec::{InternedNames, SavedSeed};
 use serde::de::{DeserializeSeed, Error as _};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -292,7 +292,7 @@ fn predicate_bytes(kind: ComponentKind, saved: DataValueRef<'_>) -> Result<Vec<u
             ));
         }
         ComponentKind::Predicate(kind) => {
-            let names = ScratchNames::of([saved]);
+            let names = InternedNames::of([], [saved]);
             SavedSeed::at_root(
                 SHAPES,
                 RootId::Predicate(kind.id().number()),

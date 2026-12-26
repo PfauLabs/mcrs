@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_item_shape::{NameLookup, NameTable};
+use mcrs_minecraft_registry_catalog::{Names, STATIC_REGISTRIES};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 
 #[derive(Debug, Default)]
@@ -44,8 +45,17 @@ fn collect_name(text: &str, names: &mut Vec<ResourceLocationBuf>) {
     names.extend(ResourceLocationBuf::read(text));
 }
 
-impl NameLookup for InternedNames {
-    fn id(&self, _table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+fn listed(table: NameTable) -> Option<&'static [ResourceLocation<'static>]> {
+    STATIC_REGISTRIES
+        .iter()
+        .find_map(|&(key, names)| match names {
+            Names::Listed(listed) if key == table.registry() => Some(listed),
+            Names::Listed(_) | Names::Reported => None,
+        })
+}
+
+impl InternedNames {
+    fn interned_id(&self, name: ResourceLocation<'_>) -> Option<u16> {
         let index = self
             .0
             .binary_search_by(|candidate| candidate.as_location().cmp(&name))
@@ -53,17 +63,33 @@ impl NameLookup for InternedNames {
         u16::try_from(index).ok()
     }
 
-    fn name(&self, _table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+    fn interned_name(&self, id: u16) -> Option<ResourceLocation<'_>> {
         self.0
             .get(usize::from(id))
             .map(ResourceLocationBuf::as_location)
     }
+}
 
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        self.id(table, name)
+impl NameLookup for InternedNames {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        match listed(table) {
+            Some(names) => u16::try_from(names.iter().position(|known| *known == name)?).ok(),
+            None => self.interned_id(name),
+        }
     }
 
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.name(table, id)
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        match listed(table) {
+            Some(names) => names.get(usize::from(id)).copied(),
+            None => self.interned_name(id),
+        }
+    }
+
+    fn tag_id(&self, _table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.interned_id(name)
+    }
+
+    fn tag_name(&self, _table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.interned_name(id)
     }
 }

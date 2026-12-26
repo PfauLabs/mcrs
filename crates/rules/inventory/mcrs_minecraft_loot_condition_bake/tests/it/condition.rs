@@ -281,23 +281,15 @@ fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
     }
 }
 
-fn an_unknown_block_of_a_location_is_named_in_the_problem() {
-    let file: ConditionFile = serde_json::from_str(
+fn an_unknown_block_of_a_location_is_named_by_the_decode_error() {
+    let decoded = serde_json::from_str::<ConditionFile>(
         r#"{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:no_such_block"}}}"#,
-    )
-    .expect("the condition file decodes");
-    let items = test_item_table();
-    let names = RegistryNames::new(loot_registries(), &items);
-    let problems = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
-        .expect("the loot registries are declared")
-        .condition(&file)
-        .report
-        .problems;
-    let text: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    );
     assert!(
-        text.iter()
-            .any(|problem| problem.contains("minecraft:no_such_block")),
-        "{text:?}"
+        decoded
+            .as_ref()
+            .is_err_and(|error| error.to_string().contains("minecraft:no_such_block")),
+        "{decoded:?}"
     );
 }
 
@@ -892,7 +884,7 @@ fn conditions_validate_and_test_against_the_vanilla_registries() {
     a_condition_is_validated_against_the_key_set_of_the_node();
     loot_cnd_a_condition_without_its_parameter();
     reg_fld_614_the_block_of_a_location_is_one_predicate();
-    an_unknown_block_of_a_location_is_named_in_the_problem();
+    an_unknown_block_of_a_location_is_named_by_the_decode_error();
     loot_cnd_006_match_block_reads_the_block_entity();
     loot_cnd_007_match_tool_matches_components();
     loot_cnd_009_entity_properties_tests_its_target();
