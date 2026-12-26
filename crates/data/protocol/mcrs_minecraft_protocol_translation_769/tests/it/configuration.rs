@@ -7,12 +7,10 @@ use mcrs_minecraft_protocol::configuration::{
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v769::configuration_clientbound as older;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverbound as sent_up;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v770::configuration_serverbound as received_up;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::run::{NEWER, OLDER, Run, encoded, id, tag, var};
+use crate::run::{NEWER, OLDER, Run, encoded, id, tag};
 
 fn location(key: &str) -> ResourceLocation<'_> {
     ResourceLocation::read(key).unwrap()
@@ -126,20 +124,4 @@ fn a_tag_loses_the_source_only_entries_and_gains_the_dead_bush_tag() {
         run.frames(Phase::Configuration, false, newer::UPDATE_TAGS, &sent),
         [(older::UPDATE_TAGS, expected)]
     );
-}
-
-#[test]
-fn the_server_learns_no_known_pack() {
-    let pack = [encoded("minecraft"), encoded("core"), encoded("1.21.4")].concat();
-    let mut run = Run::new();
-    assert_eq!(
-        run.frames(
-            Phase::Configuration,
-            true,
-            sent_up::SELECT_KNOWN_PACKS,
-            &[var(1), pack].concat(),
-        ),
-        [(received_up::SELECT_KNOWN_PACKS, var(0))]
-    );
-    assert_eq!(run.session.counters.pruned, 1);
 }

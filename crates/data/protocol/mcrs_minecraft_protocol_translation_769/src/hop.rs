@@ -3,14 +3,15 @@ use core::convert::identity;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks, advancements_packet, award_stats_merged,
-    bare_creative_slot_packet, block_entity_data, command_tree, dropped, explode, item_cooldown,
-    level_event, level_particles, map_explosion_without_blocks, map_particle, no_known_packs,
-    section_blocks_update, sound, stop_sound, suggestion_name, update_tags,
+    BlockEntityTypes, ChunkRules, Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks,
+    advancements_packet, award_stats_merged, bare_creative_slot_packet, block_entity_data,
+    command_tree, dropped, explode, item_cooldown, level_event, level_particles,
+    map_explosion_without_blocks, map_particle, section_blocks_update, sound, stop_sound,
+    suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -18,6 +19,13 @@ use crate::saved::HOVERS;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
 use crate::{block_entity, chunk, clientbound, commands, configuration, entity, serverbound};
+
+const CHUNK: ChunkRules = ChunkRules {
+    types: BlockEntityTypes::Mapped,
+    saved: Some(block_entity::down),
+    heightmaps: Some(&[(1, "WORLD_SURFACE"), (4, "MOTION_BLOCKING")]),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_4,
@@ -32,6 +40,12 @@ pub static HOP: Hop<State> = Hop {
     ],
     hovers: &HOVERS,
     stacks: &RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules {
+        index: entity::data_index,
+        holds: |state| state.orb.is_some(),
+    },
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -66,7 +80,6 @@ const DOWN: &[HookRow<State>] = &[
         c.session.enter_respawn(f.body)?;
         Ok(Handled::Pass)
     }),
-    HookRow::play(newer::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),
     HookRow::play(newer::CHUNKS_BIOMES, chunk::chunks_biomes),
     HookRow::play(newer::BLOCK_ENTITY_DATA, |c, f| {
         let target = c.target()?;
@@ -122,11 +135,6 @@ const DOWN: &[HookRow<State>] = &[
 ];
 
 const UP: &[HookRow<State>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        older_configuration::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(older::CHAT, serverbound::signed_chat),
     HookRow::play(older::CHAT_COMMAND_SIGNED, serverbound::signed_chat),
     HookRow::play(older::CONTAINER_CLICK, serverbound::container_click),

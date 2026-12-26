@@ -9,6 +9,7 @@ stability: changing
 tracking: [281, 283, 287, 785]
 sources:
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/Cargo.toml
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
@@ -192,6 +193,24 @@ MinecraftServerPlugins {
 ```
 
 The level must exist. Changed and newly generated chunks stay in memory until the dimension closes, with no limit, players join as new, and many servers can share one folder. [Worlds and saves](/docs/en/server/worlds/#open-a-world-read-only) states the rules. The server binary has no setting for this choice.
+
+## Leave a part out of the build
+
+A disabled plugin stays in your binary, because the group names its type. To leave the code out, turn off a Cargo feature of `mcrs_minecraft_server`. All three are on by default:
+
+| Feature | What a server without it does not have |
+|---|---|
+| `commands` | the command engine and the commands |
+| `gameplay` | block support and drops, loot tables, block placement, falling blocks, mob brains, player attacks, death drops and messages, and drowning |
+| `worldgen` | the generators, structures, flat worlds and `/locate`; it turns on `commands` |
+
+A lobby that needs none of them writes this in its `Cargo.toml`. `client-jar` is a default feature too, so name it if you still want it:
+
+```toml
+mcrs_minecraft_server = { git = "https://github.com/PfauLabs/mcrs", default-features = false, features = ["client-jar"] }
+```
+
+The server then does not link, load or start these parts. Without `worldgen`, the group has no `world_gen` field, and a column that the world folder does not have is air. The registries that a client needs stay the same.
 
 ## Replace death, respawn or swing rules
 

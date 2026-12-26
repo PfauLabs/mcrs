@@ -30,6 +30,7 @@ fn outbound(transform: &mut Transform, packet: &[u8]) -> Vec<u8> {
             &mut TranslationBuffers::default(),
         )
         .unwrap();
+    transform.take_outbound_fact();
     match translated {
         Translated::Unchanged => packet.to_vec(),
         Translated::Written => records.to_vec(),

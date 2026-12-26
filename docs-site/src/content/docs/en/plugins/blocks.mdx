@@ -16,6 +16,7 @@ sources:
   - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/gameplay_plugins.rs
   - crates/rules/world/mcrs_minecraft_block_support/src/block_support.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/falling_blocks.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/falling_block_plugin.rs
@@ -77,7 +78,7 @@ An accepted placement also emits `SwingPlayer`, using the held item's `InteractA
 
 The vanilla plugin only adds the placement plugin to every dimension world:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/gameplay_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
 
 To place by your own rules, leave it out of the group with `disable::<VanillaBlockPlacePlugin>()`, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows, and add your own observer with the parameter `On<UseItemOnRequest>`. The engine acknowledges the sequence of every request, placed or not, so your observer does not send the acknowledgement. A request with a negative sequence disconnects the player.
 

@@ -106,6 +106,7 @@ fn read_answer(response: ureq::http::Response<ureq::Body>) -> Result<(u16, Vec<u
 mod tests {
     use super::*;
     use crate::session::VerifiedProfile;
+    use mcrs_minecraft_profile::ProfileProperties;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
@@ -204,7 +205,7 @@ mod tests {
             SessionCall::new().has_joined(&request),
             HasJoinedClass::Verified(VerifiedProfile {
                 id: Uuid::parse_str(ID).unwrap(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             })
         );
         let sent = handle.join().unwrap();

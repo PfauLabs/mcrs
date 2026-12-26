@@ -26,6 +26,7 @@ use crate::tab_texts::{Frame, TabTexts};
 type Takers = SmallVec<[PlayerSession; 2]>;
 
 const MAX_EXACT_LATENCIES: usize = 256;
+const MAX_HELD_JOINERS: usize = 8;
 const IN_DIMENSION: TabSource = TabSource::Set(TabPlayers::Dimension);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -168,6 +169,7 @@ impl TabLists {
         if !entered.is_empty() {
             self.admit(&mut entered, name_order, own, packets);
         }
+        entered.shrink_to(MAX_HELD_JOINERS);
         self.work.entered = entered;
     }
 
@@ -214,6 +216,11 @@ impl TabLists {
         }
         self.revealed
             .extend(entered.iter().map(|player| player.uuid));
+        let needed = self.players.len().saturating_add(entered.len());
+        if needed > self.players.capacity() {
+            let step = entered.len().max(self.players.len() / 4);
+            self.players.reserve_exact(step);
+        }
         self.players.append(entered);
         self.players.sort_by_key(|player| player.uuid);
         place_names(&mut self.players, name_order);

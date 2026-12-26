@@ -338,11 +338,7 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
     })))
     .unwrap();
     tx.try_send(frame(&ServerboundSelectKnownPacks {
-        known_packs: vec![KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: "1",
-        }],
+        known_packs: vec![KnownPack::core("1")],
     }))
     .unwrap();
     tx.try_send(frame(&ServerboundFinishConfiguration)).unwrap();

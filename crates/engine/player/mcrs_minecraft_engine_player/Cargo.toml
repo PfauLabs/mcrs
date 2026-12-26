@@ -48,6 +48,7 @@ bevy_time.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
+mcrs_minecraft_profile.workspace = true
 
 [features]
 telemetry-tracy = []

@@ -1,16 +1,15 @@
 use bytes::buf::Writer;
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_profile::Property;
-use mcrs_minecraft_protocol::{Encode, Packet, Result, VarInt};
+use mcrs_minecraft_profile::ProfileProperties;
+use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide, Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
-use mcrs_minecraft_replication::{Listing, PlayerProfile, record};
+use mcrs_minecraft_replication::{Listing, PlayerProfile};
 use mcrs_minecraft_tab_list::{Field, Fields};
 use mcrs_minecraft_text::RawText;
-use std::borrow::Cow;
 use std::io::Write;
 use uuid::Uuid;
 
@@ -31,14 +30,14 @@ const MAX_STATE_BYTES: usize = 3 * VarInt::MAX_SIZE + 4;
 
 #[derive(Clone, Debug)]
 pub struct ListedProfile {
-    bytes: Box<[u8]>,
-    skin: usize,
+    head: Box<[u8]>,
+    properties: ProfileProperties,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum RowProfile<'a> {
     Player(&'a ListedProfile),
-    Made { skin: Option<&'a ListedProfile> },
+    Made { skin: Option<&'a ProfileProperties> },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -54,42 +53,50 @@ pub struct ListedRow<'a> {
 }
 
 impl ListedProfile {
-    pub fn encode(uuid: Uuid, username: &str, properties: &[Property]) -> Result<Self> {
-        let mut bytes = Vec::new();
-        uuid.encode(&mut bytes)?;
-        username.encode(&mut bytes)?;
-        let skin = bytes.len();
-        properties.encode(&mut bytes)?;
+    pub fn new(uuid: Uuid, username: &str, properties: ProfileProperties) -> Result<Self> {
+        let mut head = Vec::new();
+        uuid.encode(&mut head)?;
+        username.encode(&mut head)?;
         Ok(Self {
-            bytes: bytes.into_boxed_slice(),
-            skin,
+            head: head.into_boxed_slice(),
+            properties,
         })
     }
 
-    fn skin(&self) -> &[u8] {
-        self.bytes.get(self.skin..).unwrap_or_default()
+    #[must_use]
+    pub fn properties(&self) -> &ProfileProperties {
+        &self.properties
+    }
+
+    fn size(&self) -> usize {
+        self.head.len() + self.properties.as_bytes().len()
+    }
+
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        w.write_all(&self.head)?;
+        self.properties.encode(w)
     }
 }
 
 impl RowProfile<'_> {
     fn size(&self) -> usize {
         match self {
-            Self::Player(profile) => profile.bytes.len(),
+            Self::Player(profile) => profile.size(),
             Self::Made { skin } => {
-                MAX_BARE_PROFILE_BYTES + skin.map_or(0, |profile| profile.skin().len())
+                MAX_BARE_PROFILE_BYTES + skin.map_or(0, |skin| skin.as_bytes().len())
             }
         }
     }
 
     fn encode(&self, uuid: Uuid, mut w: impl Write) -> Result<()> {
         match self {
-            Self::Player(profile) => w.write_all(&profile.bytes)?,
+            Self::Player(profile) => profile.encode(&mut w)?,
             Self::Made { skin } => {
                 uuid.encode(&mut w)?;
                 "".encode(&mut w)?;
                 match skin {
-                    Some(profile) => w.write_all(profile.skin())?,
-                    None => <[Property]>::encode(&[], &mut w)?,
+                    Some(skin) => skin.encode(&mut w)?,
+                    None => ProfileProperties::default().encode(&mut w)?,
                 }
             }
         }
@@ -126,9 +133,8 @@ pub fn profile_rows<'a>(
     profiles: impl Iterator<Item = &'a ListedProfile> + Clone,
     send: impl FnMut(Bytes),
 ) -> Result<()> {
-    let size = |profile: &&ListedProfile| profile.bytes.len();
-    let encode =
-        |profile: &ListedProfile, w: &mut Writer<BytesMut>| Ok(w.write_all(&profile.bytes)?);
+    let size = |profile: &&ListedProfile| profile.size();
+    let encode = |profile: &ListedProfile, w: &mut Writer<BytesMut>| profile.encode(w);
     in_packets(PROFILE_ACTIONS, profiles, size, encode, send)
 }
 
@@ -219,16 +225,27 @@ pub fn remove_packet(players: &[Uuid]) -> Result<Bytes> {
     Ok(bytes.into_inner().freeze())
 }
 
-pub(crate) fn profile_record(uuid: Uuid, profile: &PlayerProfile) -> Result<Bytes> {
-    record(&ClientboundPlayerInfoUpdate {
-        actions: PlayerListActions::new().with_add_player(true),
-        entries: Cow::Borrowed(&[PlayerListEntry {
-            player_uuid: uuid,
-            username: &profile.username,
-            properties: Cow::Borrowed(&profile.properties),
-            ..Default::default()
-        }]),
-    })
+#[derive(Debug)]
+pub(crate) struct AddProfile<'a> {
+    pub(crate) uuid: Uuid,
+    pub(crate) profile: &'a PlayerProfile,
+}
+
+impl Packet for AddProfile<'_> {
+    const ID: i32 = ClientboundPlayerInfoUpdate::ID;
+    const NAME: &'static str = ClientboundPlayerInfoUpdate::NAME;
+    const SIDE: PacketSide = ClientboundPlayerInfoUpdate::SIDE;
+    const STATE: ConnectionState = ClientboundPlayerInfoUpdate::STATE;
+}
+
+impl Encode for AddProfile<'_> {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        PROFILE_ACTIONS.into_bits().encode(&mut w)?;
+        VarInt(1).encode(&mut w)?;
+        self.uuid.encode(&mut w)?;
+        self.profile.username.encode(&mut w)?;
+        self.profile.properties.encode(w)
+    }
 }
 
 fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
@@ -239,6 +256,7 @@ fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_profile::Property;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_text::Text;
 
@@ -253,10 +271,10 @@ mod tests {
         };
         let profiles: Vec<ListedProfile> = (0..50_u32)
             .map(|number| {
-                ListedProfile::encode(
+                ListedProfile::new(
                     Uuid::from_u128(number.into()),
                     &format!("Player{number}"),
-                    core::slice::from_ref(&skin),
+                    ProfileProperties::encode(core::slice::from_ref(&skin)).unwrap(),
                 )
                 .unwrap()
             })

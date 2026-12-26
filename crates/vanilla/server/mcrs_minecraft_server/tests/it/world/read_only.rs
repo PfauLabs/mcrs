@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::OutboundReceiver;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{ConnectionState, Packet};
@@ -160,7 +161,7 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     let profile = GameProfile {
         id: Uuid::new_v4(),
         username: "Reader".into(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     };
     let mut dat = PlayerDat::default();
     dat.root.put(

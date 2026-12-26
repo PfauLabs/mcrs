@@ -36,7 +36,7 @@ impl Rows<'_> {
                 let player = self.player(player)?;
                 name = name.or(Some(&player.plain_name));
                 RowProfile::Made {
-                    skin: skin.or(Some(&player.profile)),
+                    skin: skin.or(Some(player.profile.properties())),
                 }
             }
         };

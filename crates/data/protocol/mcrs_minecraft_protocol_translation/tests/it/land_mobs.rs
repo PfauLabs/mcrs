@@ -176,7 +176,7 @@ fn trk_data_014_the_type_entries_of_each_land_mob_take_the_form_of_each_older_pr
             .iter()
             .flat_map(|row| row.kinds.iter().map(move |kind| (row, kind)))
         {
-            let mut pipeline = Pipeline::play(hop.route(), session.clone());
+            let mut pipeline = Pipeline::play(session.clone());
             pipeline.pump(&packet(
                 clientbound_v778::play_clientbound::ADD_ENTITY,
                 &spawn(MOB, kind),

@@ -29,7 +29,7 @@ import Example from '~/components/Example.astro';
 
 Ванильный плагин только добавляет плагин установки в каждый мир измерения:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/gameplay_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
 
 Чтобы ставить блоки по своим правилам, уберите его из группы через `disable::<VanillaBlockPlacePlugin>()`, как на странице [Убрать и заменить ванильные части](/docs/ru/plugins/customize-server/), и добавьте своего наблюдателя с параметром `On<UseItemOnRequest>`. Движок подтверждает номер последовательности каждого запроса, поставлен блок или нет, поэтому ваш наблюдатель подтверждение не отправляет. Запрос с отрицательным номером отключает игрока.
 

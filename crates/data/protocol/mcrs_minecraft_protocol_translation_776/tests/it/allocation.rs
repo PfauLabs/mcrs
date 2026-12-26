@@ -150,7 +150,7 @@ fn a_warm_packet_translates_without_allocating() {
     ];
     for (name, (id, body, expected)) in table {
         let hop = HopContext::new(schema(777), schema(776)).unwrap();
-        let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+        let mut state = SessionState::new(Settings::default());
         let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());
         let mut buf = Vec::new();
         let mut run = |buf: &mut Vec<u8>| {

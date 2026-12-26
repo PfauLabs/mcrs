@@ -25,7 +25,6 @@ fn login_finished(protocol: i32) -> Vec<u8> {
 
 #[test]
 fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() {
-    let route = Hop::V775.route();
     let mut buffers = TranslationBuffers::default();
     let mut session = Selector::default().session(Hop::V775).unwrap();
 
@@ -36,7 +35,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
     packet.extend(login_finished(776));
     let mut out = BytesMut::new();
     assert_eq!(
-        down(route, &mut session, &packet, &mut out, &mut buffers).unwrap(),
+        down(&mut session, &packet, &mut out, &mut buffers).unwrap(),
         Translated::Written
     );
     assert_eq!(
@@ -63,7 +62,7 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
         .unwrap();
     tags.encode(&mut packet).unwrap();
     let mut out = BytesMut::new();
-    down(route, &mut session, &packet, &mut out, &mut buffers).unwrap();
+    down(&mut session, &packet, &mut out, &mut buffers).unwrap();
     let [(id, body)] = &packets(&out)[..] else {
         panic!("one update_tags record");
     };
@@ -84,18 +83,20 @@ fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() 
 }
 
 fn deliver(session: &mut Session, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
-    let route = Hop::V775.route();
     let mut buffers = TranslationBuffers::default();
     let packet = [var_int(id), body.to_vec()].concat();
     let mut out = BytesMut::new();
-    if down(route, session, &packet, &mut out, &mut buffers).unwrap() == Translated::Unchanged {
+    if down(session, &packet, &mut out, &mut buffers).unwrap() == Translated::Unchanged {
         return vec![(id, body.to_vec())];
+    }
+    if let Some(fact) = session.shared.registries.writer.take() {
+        session.shared.registries.writer.receive_fact(fact).unwrap();
     }
     let mut delivered = Vec::new();
     for (marked, body) in packets(&out) {
         let packet = [var_int(marked), body].concat();
         let mut out = BytesMut::new();
-        session_down(route, session, &packet, &mut out, &mut buffers).unwrap();
+        session_down(session, &packet, &mut out, &mut buffers).unwrap();
         delivered.extend(packets(&out));
     }
     delivered

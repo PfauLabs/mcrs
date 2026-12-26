@@ -1,10 +1,12 @@
 use alloc::vec::Vec;
 
+use crate::route::RouteTable;
+use crate::states::HopStates;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol_translation_core::{
-    DownScope, Edits, HopContext, Passage, Phase, RegistryFacts, SessionState,
+    DownScope, Edits, Passage, Phase, RegistryFacts, SessionState,
 };
 
 #[derive(Debug, Default)]
@@ -12,6 +14,7 @@ pub struct TranslationBuffers {
     pub(crate) hop_output: [Vec<u8>; 2],
     pub(crate) edits: Edits,
     pub(crate) rebuilt: Vec<u8>,
+    pub(crate) biomes: Vec<u8>,
     pub(crate) inbound_bodies: BytesMut,
 }
 
@@ -22,6 +25,7 @@ impl TranslationBuffers {
             hop_output: [first, second],
             edits,
             rebuilt,
+            biomes,
             inbound_bodies,
         } = self;
         [
@@ -29,6 +33,7 @@ impl TranslationBuffers {
             second.capacity(),
             edits.capacity(),
             rebuilt.capacity(),
+            biomes.capacity(),
             inbound_bodies.capacity(),
         ]
         .into_iter()
@@ -36,62 +41,11 @@ impl TranslationBuffers {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct PlayScopes {
-    pub(crate) any: DownScope,
-    pub(crate) players: DownScope,
-    pub(crate) introduced: DownScope,
-}
-
-#[derive(Clone, Debug)]
-pub struct RouteTable {
-    pub hops: Vec<HopContext>,
-    pub(crate) play_scopes: Vec<PlayScopes>,
-    pub(crate) shares_introductions: bool,
-}
-
 #[derive(Clone, Debug)]
 pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
     pub table: Baked<RouteTable>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct HopStates {
-    #[cfg(feature = "oldest-777")]
-    pub(crate) v777: mcrs_minecraft_protocol_translation_777::State,
-    #[cfg(feature = "oldest-776")]
-    pub(crate) v776: mcrs_minecraft_protocol_translation_776::State,
-    #[cfg(feature = "oldest-774")]
-    pub(crate) v774: mcrs_minecraft_protocol_translation_774::State,
-    #[cfg(feature = "oldest-773")]
-    pub(crate) v773: mcrs_minecraft_protocol_translation_773::State,
-    #[cfg(feature = "oldest-772")]
-    pub(crate) v772: mcrs_minecraft_protocol_translation_772::State,
-    #[cfg(feature = "oldest-770")]
-    pub(crate) v770: mcrs_minecraft_protocol_translation_770::State,
-    #[cfg(feature = "oldest-769")]
-    pub(crate) v769: mcrs_minecraft_protocol_translation_769::State,
-}
-
-impl HopStates {
-    fn leave_game(&mut self) {
-        #[cfg(feature = "oldest-777")]
-        self.v777.leave_game();
-        #[cfg(feature = "oldest-776")]
-        self.v776.leave_game();
-        #[cfg(feature = "oldest-774")]
-        self.v774.leave_game();
-        #[cfg(feature = "oldest-773")]
-        self.v773.leave_game();
-        #[cfg(feature = "oldest-772")]
-        self.v772.leave_game();
-        #[cfg(feature = "oldest-770")]
-        self.v770.forget_entities();
-        #[cfg(feature = "oldest-769")]
-        self.v769.leave_game();
-    }
 }
 
 impl Session {
@@ -105,17 +59,7 @@ impl Session {
     }
 
     pub(crate) fn play_scope(&self, id: i32, subjects: Subjects) -> Option<DownScope> {
-        let row = usize::try_from(id).ok()?;
-        let PlayScopes {
-            any,
-            players,
-            introduced,
-        } = *self.table.play_scopes.get(row)?;
-        Some(match self.known_subjects(subjects) {
-            Subjects::Any => any,
-            Subjects::Players => players,
-            Subjects::Introduced => introduced,
-        })
+        self.table.play_scope(id, self.known_subjects(subjects))
     }
 
     pub(crate) fn known_subjects(&self, subjects: Subjects) -> Subjects {

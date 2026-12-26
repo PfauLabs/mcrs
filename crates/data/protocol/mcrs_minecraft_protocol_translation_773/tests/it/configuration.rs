@@ -37,12 +37,7 @@ fn newer_configuration() -> Packets {
     let data = std::fs::read(path).unwrap();
     let mut rest = data.strip_prefix(b"MCRSCAP\x01").unwrap();
     let hop = HopContext::new(Schema::of(775).unwrap(), Schema::of(774).unwrap()).unwrap();
-    let mut shared = SessionState::new(
-        Settings::default(),
-        Schema::of(775).unwrap(),
-        Schema::of(774).unwrap(),
-    )
-    .unwrap();
+    let mut shared = SessionState::new(Settings::default());
     let mut states = mcrs_minecraft_protocol_translation::HopStates::default();
     let stage = Hop::V774.route().last().unwrap().down;
     let (mut edits, mut rebuilt) = (Edits::default(), Vec::new());

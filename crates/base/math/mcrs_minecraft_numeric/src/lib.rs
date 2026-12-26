@@ -16,4 +16,4 @@ pub use divisor::Divisor;
 #[cfg(feature = "std")]
 pub use exponential::pow_f32;
 pub use interpolation::{Float, Ticked, lerp, remap, remap_clamped};
-pub use sorted::{Inserted, Itself, OnEqual, SortKey, SortValue, SortedVec};
+pub use sorted::{ByFirst, Inserted, Itself, OnEqual, SortKey, SortValue, SortedVec};

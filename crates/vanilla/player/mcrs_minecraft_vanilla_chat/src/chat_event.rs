@@ -1,5 +1,4 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_command_effects::Worlds;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat, to_target};
 use mcrs_minecraft_engine_shared::HiddenBy;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -34,10 +33,6 @@ pub struct ChatEvent {
     pub body: Option<PlayerBody>,
     pub deliveries: Vec<Delivery>,
     pub cancelled: bool,
-}
-
-pub(crate) fn apply(worlds: &mut Worlds, message: ChatEvent) {
-    send(worlds.world_mut(), message);
 }
 
 pub(crate) fn send(world: &mut World, mut message: ChatEvent) {

@@ -84,7 +84,7 @@ pub fn records(file: &str) -> Vec<Record> {
 fn translated() -> Vec<Record> {
     let schema = |protocol| Schema::of(protocol).unwrap();
     let hop = HopContext::new(schema(776), schema(775)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(776), schema(775)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut records = Vec::new();
     for Record { phase, id, body } in capture(776) {
         let mut buf = Vec::new();

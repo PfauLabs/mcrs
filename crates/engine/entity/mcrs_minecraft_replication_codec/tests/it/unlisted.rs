@@ -6,6 +6,7 @@ use mcrs_engine_tile_delta::{
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::{Packet, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
@@ -29,7 +30,7 @@ enum Sent {
 fn profile(username: &str) -> PlayerProfile {
     PlayerProfile {
         username: username.to_owned(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     }
 }
 

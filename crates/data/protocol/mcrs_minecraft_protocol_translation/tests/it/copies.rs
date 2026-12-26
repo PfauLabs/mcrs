@@ -141,6 +141,9 @@ impl Copies {
                 Translated::Written => wire.extend(records_of(&sent).into_iter().map(owned)),
             }
         }
+        if let Some(fact) = self.queue.take_outbound_fact() {
+            self.writer.apply_outbound_fact(fact).unwrap();
+        }
         assert!(
             wire.iter().all(|(id, _)| *id >= 0),
             "only client packets reach the socket"

@@ -463,6 +463,28 @@ impl Context {
             )?,
             "clippy reported diagnostics for the client with its dev feature",
             "resolve the diagnostics above",
+        )?;
+        verdict(
+            self.exec(
+                "cargo",
+                &[
+                    "clippy",
+                    "--package",
+                    "mcrs_minecraft_server",
+                    "--lib",
+                    "--locked",
+                    "--no-default-features",
+                    "--features",
+                    "client-jar",
+                    "--config",
+                    "resolver.feature-unification=\"selected\"",
+                    "--",
+                    "-D",
+                    "warnings",
+                ],
+            )?,
+            "clippy reported diagnostics for the server without its optional parts",
+            "resolve the diagnostics above",
         )
     }
 

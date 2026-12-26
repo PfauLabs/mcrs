@@ -345,14 +345,12 @@ server. Kind: semantic. Confidence: medium.
 ### TR773-CFG-001: Known packs
 
 - **Observer:** the client of 773.
-- **Behavior:** the version of the core pack of the game is the name of the game version. Thus a
-  client of 1.21.10 never has the core pack of 1.21.11.
-- **Behavior:** the server sends the body of each entry of each synchronized registry. It does not
-  use a known pack for the target version.
+- **Behavior:** as `translation-777.md`, TR777-CFG-001, with 774 and 773 in place of 778 and 777. The
+  version of the core pack of the game is the name of the game version. Protocol 773 has the releases
+  `1.21.9` and `1.21.10`, so the offer has two core packs.
 
 Provenance: `black_box_confirmed` (server capture, client decode) for the pack version, `design`
-for the full bodies. Reason: the down hop changes the bodies of TR773-CFG-004 to TR773-CFG-006.
-Kind: wire. Confidence: high.
+for the rest. Kind: wire. Confidence: high.
 
 ### TR773-CFG-002: Synchronized registries
 
@@ -745,6 +743,10 @@ wire. Confidence: high.
   - `minecraft:plays_underwater_music`: each biome whose `minecraft:audio/background_music` has an
     `underwater` entry.
   - The entries are in the order of the biome ids.
+- **Added item tag:** 774 has no item tag `minecraft:enchantable/sword`, and seven fields of the
+  enchantments of 1.21.10 name it. The down hop adds it with the entries of
+  `minecraft:enchantable/sweeping`. Both tags hold `#minecraft:swords` in the data packs of their
+  versions. A client that reads its own enchantments (TR773-CFG-001) thus finds the tag.
 - **Added tags in PLAY:** the registry data packets come only in CONFIGURATION. The queue copy keeps
   the two added tags of the last CONFIGURATION, and it adds them to each update tags packet of PLAY.
   A change of `#minecraft:is_overworld`, `#minecraft:is_nether` or `#minecraft:is_end` in PLAY
@@ -756,9 +758,8 @@ wire. Confidence: high.
   music. The tag of 773 also has `minecraft:frozen_ocean` and `minecraft:deep_frozen_ocean`, and 774
   gives these two biomes no underwater music.
 - **Other tags of 773 only:** the biome tags `minecraft:increased_fire_burnout`,
-  `minecraft:snow_golem_melts` and `minecraft:without_patrol_spawns` control only the server. Only
-  the bodies of 773 name the item tag `minecraft:enchantable/sword`. The down hop adds none of
-  these tags.
+  `minecraft:snow_golem_melts` and `minecraft:without_patrol_spawns` control only the server. The
+  down hop adds none of these tags.
 
 Provenance: `black_box_confirmed` (server capture, body comparison) for the tags of each version
 and for the attributes. `black_box_confirmed` (client decode) for the kept entries: the client of

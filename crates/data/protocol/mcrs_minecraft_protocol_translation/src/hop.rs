@@ -1,8 +1,21 @@
-use mcrs_minecraft_protocol::{EndpointProfile, PacketSide};
-use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, Transitions};
+use alloc::vec::Vec;
 
-use crate::chain::{HopRules, play_scopes, shares_introductions};
-use crate::session::RouteTable;
+use mcrs_minecraft_protocol::EndpointProfile;
+use mcrs_minecraft_protocol::frame::{Subjects, Translated};
+use mcrs_minecraft_protocol_translation_core::{
+    Direction, DownScope, Frame, HopContext, Phase, Records, SessionState, TranslateError,
+};
+#[cfg(feature = "oldest-777")]
+use mcrs_minecraft_protocol_translation_rules::ChunkRules;
+
+#[cfg(feature = "oldest-777")]
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+#[cfg(feature = "oldest-777")]
+use mcrs_voxel::SectionPos;
+
+#[cfg(feature = "oldest-777")]
+use crate::states::HopState;
+use crate::states::HopStates;
 #[cfg(feature = "oldest-769")]
 use mcrs_minecraft_protocol_translation_769 as hop769;
 #[cfg(feature = "oldest-770")]
@@ -70,252 +83,305 @@ const COMPILED: &[Hop] = &[
     Hop::V769,
 ];
 
+pub type Stage = fn(
+    &HopContext,
+    &mut SessionState,
+    &mut HopStates,
+    Phase,
+    Frame<'_>,
+    Records<'_>,
+    &mut Vec<u8>,
+) -> Result<Translated, TranslateError>;
+
+pub type LevelEnd = fn(
+    &HopContext,
+    &mut SessionState,
+    &mut HopStates,
+    Records<'_>,
+    &mut Vec<u8>,
+) -> Result<(), TranslateError>;
+
 #[cfg(feature = "oldest-777")]
-const RULES_777: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop777::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop777::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v777, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop777::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v777, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop777::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop777::HOP.play_scope(hop, id, subjects, written),
-    level_end: None,
-};
+pub type Quarts = fn(
+    &SessionState,
+    &mut HopStates,
+    SectionPos,
+    &mut &[u8],
+    &mut Vec<u8>,
+) -> Result<(), TranslateError>;
+
+pub type PlayScope = fn(&HopContext, i32, Subjects, &mut Vec<i32>) -> DownScope;
+
+#[derive(Clone, Copy, Debug)]
+pub struct HopRules {
+    pub profile: fn() -> Option<&'static EndpointProfile>,
+    pub down: Stage,
+    pub up: Stage,
+    pub stops: fn(&HopContext, Direction, Phase, i32) -> bool,
+    pub session_scope: fn(Phase, i32, Subjects) -> bool,
+    pub play_scope: PlayScope,
+    #[cfg(feature = "oldest-777")]
+    pub chunk: fn() -> ChunkRules,
+    #[cfg(feature = "oldest-777")]
+    pub quarts: fn() -> Option<Quarts>,
+    #[cfg(feature = "oldest-777")]
+    pub data_index: fn(EntityType, u8) -> Option<u8>,
+    #[cfg(feature = "oldest-777")]
+    pub holds_data: fn(&mut HopStates) -> bool,
+    pub level_end: Option<LevelEnd>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct RouteStep {
+    pub rules: HopRules,
+    pub hop: HopContext,
+}
+
+pub(crate) fn step_at(steps: &[RouteStep], direction: Direction, at: usize) -> Option<&RouteStep> {
+    match direction {
+        Direction::Down => steps.get(at),
+        Direction::Up => steps.iter().rev().nth(at),
+    }
+}
+
+#[cfg(feature = "oldest-777")]
+trait HopTable {
+    type State: Default + PartialEq + 'static;
+
+    const LEVEL_END: Option<LevelEnd> = None;
+
+    fn hop() -> &'static rules::Hop<Self::State>;
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State>;
+}
+
+#[cfg(feature = "oldest-777")]
+impl HopRules {
+    const fn of<T: HopTable>() -> Self {
+        Self {
+            profile: || EndpointProfile::of(T::hop().protocol),
+            down: |hop, shared, states, phase, frame, out, rebuilt| {
+                T::state(states).run(|state| {
+                    let mut ctx = Ctx::new(hop, shared, state, out, rebuilt);
+                    rules::down(T::hop(), &mut ctx, phase, frame)
+                })
+            },
+            up: |hop, shared, states, phase, frame, out, rebuilt| {
+                T::state(states).run(|state| {
+                    let mut ctx = Ctx::new(hop, shared, state, out, rebuilt);
+                    rules::up(T::hop(), &mut ctx, phase, frame)
+                })
+            },
+            stops: |hop, direction, phase, id| T::hop().stops(hop, direction, phase, id),
+            session_scope: |phase, id, subjects| T::hop().is_session(phase, id, subjects),
+            play_scope: |hop, id, subjects, written| {
+                T::hop().play_scope(hop, id, subjects, written)
+            },
+            chunk: || T::hop().chunk,
+            quarts: || T::hop().quarts.map(|_| quarts::<T> as Quarts),
+            data_index: |kind, index| (T::hop().entity_data.index)(kind, index),
+            holds_data: |states| T::state(states).is(T::hop().entity_data.holds),
+            level_end: T::LEVEL_END,
+        }
+    }
+}
+
+#[cfg(feature = "oldest-777")]
+fn quarts<T: HopTable>(
+    session: &SessionState,
+    states: &mut HopStates,
+    at: SectionPos,
+    input: &mut &[u8],
+    out: &mut Vec<u8>,
+) -> Result<(), TranslateError> {
+    let walk = T::hop().quarts.ok_or(TranslateError::Internal)?;
+    T::state(states).run(|state| walk(session, state, at, input, out))
+}
+
+#[cfg(feature = "oldest-777")]
+struct V777;
+
+#[cfg(feature = "oldest-777")]
+impl HopTable for V777 {
+    type State = hop777::State;
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop777::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v777
+    }
+}
 
 #[cfg(feature = "oldest-776")]
-const RULES_776: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop776::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop776::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v776, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop776::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v776, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop776::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop776::HOP.play_scope(hop, id, subjects, written),
-    level_end: None,
-};
+struct V776;
+
+#[cfg(feature = "oldest-776")]
+impl HopTable for V776 {
+    type State = hop776::State;
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop776::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v776
+    }
+}
 
 #[cfg(feature = "oldest-775")]
-const RULES_775: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop775::HOP.protocol),
-    down: |hop, shared, _, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop775::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, _, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop775::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop775::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop775::HOP.play_scope(hop, id, subjects, written),
-    level_end: None,
-};
+struct V775;
+
+#[cfg(feature = "oldest-775")]
+impl HopTable for V775 {
+    type State = ();
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop775::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.stateless
+    }
+}
 
 #[cfg(feature = "oldest-774")]
-const RULES_774: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop774::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop774::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v774, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop774::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v774, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop774::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop774::HOP.play_scope(hop, id, subjects, written),
-    level_end: None,
-};
+struct V774;
+
+#[cfg(feature = "oldest-774")]
+impl HopTable for V774 {
+    type State = hop774::State;
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop774::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v774
+    }
+}
 
 #[cfg(feature = "oldest-773")]
-const RULES_773: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop773::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop773::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v773, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop773::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v773, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop773::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop773::HOP.play_scope(hop, id, subjects, written),
-    level_end: Some(|_, _, states, _, _| {
-        states.v773.level_end();
+struct V773;
+
+#[cfg(feature = "oldest-773")]
+impl HopTable for V773 {
+    type State = hop773::State;
+
+    const LEVEL_END: Option<LevelEnd> = Some(|_, _, states, _, _| {
+        states.v773.edit(hop773::State::level_end);
         Ok(())
-    }),
-};
+    });
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop773::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v773
+    }
+}
 
 #[cfg(feature = "oldest-772")]
-const RULES_772: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop772::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop772::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop772::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop772::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop772::HOP.play_scope(hop, id, subjects, written),
-    level_end: Some(|hop, shared, states, out, rebuilt| {
-        hop772::level_end(&mut Ctx::new(hop, shared, &mut states.v772, out, rebuilt))
-    }),
-};
+struct V772;
+
+#[cfg(feature = "oldest-772")]
+impl HopTable for V772 {
+    type State = hop772::State;
+
+    const LEVEL_END: Option<LevelEnd> = Some(|hop, shared, states, out, rebuilt| {
+        states
+            .v772
+            .run(|state| hop772::level_end(&mut Ctx::new(hop, shared, state, out, rebuilt)))
+    });
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop772::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v772
+    }
+}
 
 #[cfg(feature = "oldest-771")]
-const RULES_771: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop771::HOP.protocol),
-    down: |hop, shared, _, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop771::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, _, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop771::HOP,
-            &mut Ctx::new(hop, shared, &mut (), out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop771::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop771::HOP.play_scope(hop, id, subjects, written),
-    level_end: None,
-};
+struct V771;
+
+#[cfg(feature = "oldest-771")]
+impl HopTable for V771 {
+    type State = ();
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop771::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.stateless
+    }
+}
 
 #[cfg(feature = "oldest-770")]
-const RULES_770: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop770::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop770::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v770, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop770::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v770, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop770::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop770::HOP.play_scope(hop, id, subjects, written),
-    level_end: Some(|_, _, states, _, _| {
-        states.v770.forget_entities();
+struct V770;
+
+#[cfg(feature = "oldest-770")]
+impl HopTable for V770 {
+    type State = hop770::State;
+
+    const LEVEL_END: Option<LevelEnd> = Some(|_, _, states, _, _| {
+        states.v770.edit(hop770::State::forget_entities);
         Ok(())
-    }),
-};
+    });
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop770::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v770
+    }
+}
 
 #[cfg(feature = "oldest-769")]
-const RULES_769: HopRules = HopRules {
-    profile: || EndpointProfile::of(hop769::HOP.protocol),
-    down: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::down(
-            &hop769::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v769, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    up: |hop, shared, states, phase, frame, out, rebuilt| {
-        rules::up(
-            &hop769::HOP,
-            &mut Ctx::new(hop, shared, &mut states.v769, out, rebuilt),
-            phase,
-            frame,
-        )
-    },
-    session_scope: |phase, id, subjects| hop769::HOP.is_session(phase, id, subjects),
-    play_scope: |hop, id, subjects, written| hop769::HOP.play_scope(hop, id, subjects, written),
-    level_end: Some(|_, _, states, _, _| {
-        states.v769.forget_entities();
+struct V769;
+
+#[cfg(feature = "oldest-769")]
+impl HopTable for V769 {
+    type State = hop769::State;
+
+    const LEVEL_END: Option<LevelEnd> = Some(|_, _, states, _, _| {
+        states.v769.edit(hop769::State::forget_entities);
         Ok(())
-    }),
-};
+    });
+
+    fn hop() -> &'static rules::Hop<Self::State> {
+        &hop769::HOP
+    }
+
+    fn state(states: &mut HopStates) -> &mut HopState<Self::State> {
+        &mut states.v769
+    }
+}
 
 const ROUTE: &[HopRules] = &[
     #[cfg(feature = "oldest-777")]
-    RULES_777,
+    HopRules::of::<V777>(),
     #[cfg(feature = "oldest-776")]
-    RULES_776,
+    HopRules::of::<V776>(),
     #[cfg(feature = "oldest-775")]
-    RULES_775,
+    HopRules::of::<V775>(),
     #[cfg(feature = "oldest-774")]
-    RULES_774,
+    HopRules::of::<V774>(),
     #[cfg(feature = "oldest-773")]
-    RULES_773,
+    HopRules::of::<V773>(),
     #[cfg(feature = "oldest-772")]
-    RULES_772,
+    HopRules::of::<V772>(),
     #[cfg(feature = "oldest-771")]
-    RULES_771,
+    HopRules::of::<V771>(),
     #[cfg(feature = "oldest-770")]
-    RULES_770,
+    HopRules::of::<V770>(),
     #[cfg(feature = "oldest-769")]
-    RULES_769,
+    HopRules::of::<V769>(),
 ];
 
 impl Hop {
@@ -348,21 +414,5 @@ impl Hop {
     #[must_use]
     pub fn route(self) -> &'static [HopRules] {
         ROUTE.get(..=self as usize).unwrap_or_default()
-    }
-
-    #[must_use]
-    pub(crate) fn table(self) -> Option<RouteTable> {
-        let target = Schema::of(self.profile()?.protocol())?;
-        let hops = HopContext::route(Schema::native(), target)?;
-        let source = Transitions::new(Schema::native(), PacketSide::Clientbound)?;
-        let route = self.route();
-        (hops.len() == route.len()).then(|| {
-            let play_scopes = play_scopes(route, &hops, source);
-            RouteTable {
-                shares_introductions: shares_introductions(&play_scopes),
-                play_scopes,
-                hops,
-            }
-        })
     }
 }

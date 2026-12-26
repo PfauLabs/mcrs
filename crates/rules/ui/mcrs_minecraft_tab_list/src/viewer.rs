@@ -113,7 +113,9 @@ impl TabViewer {
             }
         }
         patch.own.finish();
-        self.overrides.clone_from(&overrides);
+        self.overrides.clear();
+        self.overrides.reserve_exact(overrides.len());
+        self.overrides.extend_from_slice(&overrides);
         patch.overrides = overrides;
     }
 

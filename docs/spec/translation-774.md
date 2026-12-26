@@ -290,15 +290,12 @@ is a chain of independent maps. Kind: semantic. Confidence: medium.
 ### TR774-CFG-001: Known packs
 
 - **Observer:** the 1.21.11 client.
-- **Behavior:** the version of the core pack of the game is the name of the game version, for
-  example `26.1.2` and `1.21.11`. Thus the 1.21.11 client never has the core pack of 26.1.
-- **Behavior:** the down hop sends the body of each entry of each synchronized registry to the
-  1.21.11 client. It does not use a known pack for the target version.
+- **Behavior:** as `translation-777.md`, TR777-CFG-001, with 26.1 and 1.21.11 in place of 26.4 and 26.3.
+  The version of the core pack of the game is the name of the game version, for example `26.1.2` and
+  `1.21.11`.
 
 Provenance: `source_suggested_black_box_confirmed` (server capture, client capture) for the pack
-version, `design` for the full bodies. Reason: the down
-hop changes some bodies (TR774-CFG-004), so the client must not take a body from its own pack. Kind:
-wire. Confidence: medium.
+version, `design` for the rest. Kind: wire. Confidence: medium.
 
 ### TR774-CFG-002: Synchronized registries
 

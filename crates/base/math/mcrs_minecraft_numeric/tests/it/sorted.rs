@@ -1,16 +1,6 @@
-use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortedVec};
+use mcrs_minecraft_numeric::{ByFirst, Inserted, OnEqual, SortedVec};
 
 type Entry = (u8, char);
-
-struct ByFirst;
-
-impl SortKey<'_, Entry> for ByFirst {
-    type Key = u8;
-
-    fn key(item: &Entry) -> u8 {
-        item.0
-    }
-}
 
 fn sorted(entries: &[Entry]) -> SortedVec<Entry, ByFirst> {
     entries.iter().copied().collect()

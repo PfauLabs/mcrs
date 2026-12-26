@@ -1,17 +1,28 @@
+use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, SECTION_COUNTS_BYTES};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, PhaseHook, award_stats_merged, block_entity_data_counted,
-    commands, container_click, creative_slot_packet, dropped, explode, level_event,
-    level_particles, map_particle, registry_data, section_blocks_update, update_tags,
+    ChunkRules, HookRow, Hooks, Hop, LevelEvents, PhaseHook, SectionCounts, award_stats_merged,
+    block_entity_data_counted, commands, container_click, creative_slot_packet, dropped, explode,
+    level_event, level_particles, map_particle, registry_data, section_blocks_update, update_tags,
 };
 
 use crate::body::{self, HOVERS};
 use crate::state::State;
-use crate::{chunk, clientbound, configuration, entity, serverbound, stack};
+use crate::{clientbound, configuration, entity, serverbound, stack};
+
+const CHUNK: ChunkRules = ChunkRules {
+    counts: SectionCounts {
+        read: SECTION_COUNTS_BYTES,
+        kept: NON_AIR_COUNT_BYTES,
+    },
+    saved: Some(body::keys),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_11,
@@ -19,6 +30,12 @@ pub static HOP: Hop<State> = Hop {
     entities: &[source::SET_ENTITY_DATA],
     hovers: &HOVERS,
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules {
+        index: entity::data_index,
+        holds: |_| false,
+    },
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -54,7 +71,6 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::SET_TIME, clientbound::set_time),
     HookRow::play(source::GAME_RULE_VALUES, dropped),
     HookRow::play(source::LOW_DISK_SPACE_WARNING, clientbound::low_disk_space),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
         block_entity_data_counted(c, f, body::keys)
     }),

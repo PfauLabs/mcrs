@@ -3,7 +3,6 @@
 extern crate alloc;
 
 mod body;
-mod chunk;
 mod configuration;
 mod data;
 mod entity;

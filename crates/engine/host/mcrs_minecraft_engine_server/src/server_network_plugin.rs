@@ -99,7 +99,7 @@ impl Plugin for ServerNetworkPlugin {
             login_mode: self.login_mode.clone(),
             upstreams: self.upstreams.clone(),
             disconnect: self.disconnect.clone(),
-            selector: self.selector.clone(),
+            selector: self.selector.clone().with_client_core_pack(),
             worker_threads: self.worker_threads,
         });
         app.insert_resource(self.compression_threshold);

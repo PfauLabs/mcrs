@@ -6880,6 +6880,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_network",
  "mcrs_minecraft_numeric",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -6945,6 +6946,7 @@ dependencies = [
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_data",
@@ -7126,6 +7128,7 @@ dependencies = [
  "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_text",
+ "smallvec",
 ]
 
 [[package]]
@@ -7497,6 +7500,7 @@ dependencies = [
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_pose",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -7526,6 +7530,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_player_file_fixtures",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_replication",
@@ -7843,6 +7848,7 @@ dependencies = [
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_inventory_transaction",
+ "mcrs_minecraft_numeric",
 ]
 
 [[package]]
@@ -7878,6 +7884,7 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_replication",
@@ -9199,6 +9206,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_hash",
  "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_numeric",
 ]
 
 [[package]]
@@ -10669,6 +10677,7 @@ name = "mcrs_minecraft_player_file_fixtures"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "uuid",
 ]
@@ -10867,6 +10876,7 @@ name = "mcrs_minecraft_profile"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bytes",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_resource",
@@ -11102,6 +11112,7 @@ dependencies = [
  "mcrs_minecraft_team",
  "mcrs_minecraft_text",
  "mcrs_test_alloc",
+ "mcrs_voxel",
  "serde",
  "serde_json",
  "tracing",
@@ -11111,12 +11122,12 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation_769"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_item_stack_wire",
- "mcrs_minecraft_nbt",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -11394,6 +11405,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
  "mcrs_voxel",
+ "smallvec",
 ]
 
 [[package]]

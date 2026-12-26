@@ -516,6 +516,7 @@ mod tests {
     use super::*;
     use crate::has_joined_stage::HasJoinedCall;
     use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
+    use mcrs_minecraft_profile::ProfileProperties;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);
@@ -533,7 +534,7 @@ mod tests {
     fn verified() -> HasJoinedClass {
         HasJoinedClass::Verified(VerifiedProfile {
             id: Uuid::nil(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         })
     }
 

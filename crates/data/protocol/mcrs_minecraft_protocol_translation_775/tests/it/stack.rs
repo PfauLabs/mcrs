@@ -175,7 +175,7 @@ fn run(
     carrier: &Carrier,
     input: &[u8],
 ) -> (Result<Vec<u8>, TranslateError>, u64) {
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let creative = carrier.id == serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input].concat();
     let body = if creative {
@@ -609,7 +609,7 @@ fn locate_packet(protocol: i32, id: i32, mut body: &[u8], found: &mut Found) {
 #[test]
 fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goes_up() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut down_found = Found::default();
     let captured = play_clientbound("776-items.cap");
     for (id, body) in &captured {
@@ -683,7 +683,7 @@ fn translate(
 
 fn configured() -> (HopContext, SessionState, i32) {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut song = None;
     for Record { phase, id, body } in capture(776) {
         for (id, mut body) in translate(&hop, &mut state, phase, id, &body)
@@ -825,7 +825,7 @@ fn a_stack_in_an_entry_of_a_trade_cost_gets_its_default_patch_and_the_cost_gets_
 #[test]
 fn the_trade_list_of_a_26_2_session_takes_the_bytes_of_the_26_1_session() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let find = |file, id| {
         play_clientbound(file)
             .into_iter()
@@ -879,7 +879,7 @@ fn offers(cost: i32, result: i32, entries: &[Vec<u8>]) -> Vec<u8> {
 #[test]
 fn a_26_2_only_entry_of_a_trade_cost_is_removed_and_counted() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let apple = |protocol| item(protocol, "minecraft:apple");
     let size = |kind| [var(i32::from(kind)), var(16)].concat();
     let offers = |protocol, entries: &[Vec<u8>]| offers(apple(protocol), apple(protocol), entries);
@@ -912,7 +912,7 @@ fn a_26_2_only_entry_of_a_trade_cost_is_removed_and_counted() {
 #[test]
 fn a_creative_slot_carries_its_stack_up() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let apple = |protocol| item(protocol, "minecraft:apple");
     let body = |protocol| {
         [

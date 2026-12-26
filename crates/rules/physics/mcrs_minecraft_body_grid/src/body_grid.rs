@@ -16,6 +16,10 @@ use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 
+#[cfg(feature = "bevy")]
+#[derive(bevy_ecs::message::Message, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BodyGridRequest;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct BodyGrid {
