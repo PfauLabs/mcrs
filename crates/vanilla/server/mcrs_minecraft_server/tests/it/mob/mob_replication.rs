@@ -276,6 +276,39 @@ fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
 }
 
 #[test]
+fn phy_cmp_013_a_player_who_joins_replaces_the_mob_that_holds_its_uuid() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    let mut viewer = Viewer::new();
+    viewer.receive(server.ticks(operator, 2));
+    let line = "summon minecraft:pig 4 64 4 {UUID:[I;0,0,0,2]}";
+    run(&mut server, operator, &mut viewer, line);
+    viewer.receive(server.ticks(operator, 2));
+    let pig = wire_id(mob_entities(&mut server)[0].id).0;
+
+    server.admit(server.dim, WATCHER, "watcher");
+    viewer.seen.clear();
+    viewer.receive(server.ticks(operator, 5));
+
+    assert_eq!(pig_rows(&mut server), Vec::<DVec3>::new());
+    let removal: Vec<&Seen> = viewer
+        .seen
+        .iter()
+        .filter(|seen| matches!(seen, Seen::Event { .. } | Seen::Remove { .. }))
+        .collect();
+    assert_eq!(removal, [&Seen::Remove { ids: vec![pig] }], "no death");
+    assert!(
+        viewer
+            .seen
+            .iter()
+            .any(|seen| matches!(seen, Seen::Add { uuid, .. } if *uuid == WATCHER)),
+        "{:#?}",
+        viewer.seen
+    );
+}
+
+#[test]
 fn a_summoned_pig_is_shown_edited_hurt_and_killed() {
     trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls();
     atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once();

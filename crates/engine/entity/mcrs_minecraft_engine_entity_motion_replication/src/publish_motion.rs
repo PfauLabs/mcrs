@@ -192,7 +192,7 @@ pub(crate) fn publish_motion(
     let departures = &mut departures.0;
     departures.sort_unstable();
     for departure in departures.drain(..) {
-        if departure.kind == DepartureKind::Mob {
+        if departure.kind == DepartureKind::Corpse {
             push_signal(
                 &mut events,
                 departure.tile,
