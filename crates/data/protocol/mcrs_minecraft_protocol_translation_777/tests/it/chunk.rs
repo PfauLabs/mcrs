@@ -317,7 +317,7 @@ fn each_quart_takes_the_biome_that_the_zoom_of_the_generation_gave_it() {
 
     let quarts = quarts_of(&translate_chunk(
         &mut level(Some(seed), min_y, 256),
-        &chunk(cx, cz, &biome_section(&cells), &[]),
+        &chunk(cx, cz, &biome_section(&cells), &[0]),
     ));
 
     assert_eq!(quarts, expected);
@@ -340,7 +340,7 @@ fn uniform_cells_keep_their_biome_and_mixed_cells_take_the_centre_without_a_seed
     for seed in [None, Some(42)] {
         let quarts = quarts_of(&translate_chunk(
             &mut level(seed, 0, 64),
-            &chunk(0, 0, &biome_section(&cells), &[]),
+            &chunk(0, 0, &biome_section(&cells), &[0]),
         ));
         if seed.is_none() {
             assert_eq!(quarts, expected, "without a seed");

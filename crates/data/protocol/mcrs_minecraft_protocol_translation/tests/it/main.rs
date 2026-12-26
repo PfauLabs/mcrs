@@ -14,6 +14,7 @@ mod prepared;
 mod selector;
 mod shared_form;
 mod short_tags;
+mod unknown_names;
 #[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/wire_names.rs"]
 mod wire_names;
 
