@@ -12,7 +12,7 @@ SAVE-DIM-004. These are outside this document:
 - the fields of the generator of a plugin;
 - the dimension type;
 - the selection of a world preset for a new world;
-- the names of the calls and of their answers, which RFD 84 states.
+- the names of the calls and of their answers, which RFD 86 states.
 
 ## 0. Conventions
 
@@ -124,7 +124,7 @@ for the plugin type. Confidence: high.
 - **Postconditions:** each open dimension has a generator. A dimension of air is a dimension with
   the generator type `minecraft:flat` and an empty list `layers`.
 
-Provenance: `design`. The game has no generator type of a plugin. RFD 84 gives the reasons. Kind:
+Provenance: `design`. The game has no generator type of a plugin. RFD 86 gives the reasons. Kind:
 deviation (DIM-GEN-DEV-001). Confidence: high.
 
 ## 2. The source of a recipe
@@ -277,7 +277,7 @@ Examples, for a world that had a start before. Its spawn is in the overworld:
   server does not start.
 - A dimension file names `minecraft:grid`. The load of the packs fails (DIM-GEN-001).
 
-Provenance: `design`. RFD 84 gives the reasons. Kind: deviation (DIM-GEN-DEV-001). Confidence: high.
+Provenance: `design`. RFD 86 gives the reasons. Kind: deviation (DIM-GEN-DEV-001). Confidence: high.
 
 ## Unresolved
 
