@@ -113,14 +113,6 @@ impl Slots {
     }
 }
 
-impl PartialEq for Slots {
-    fn eq(&self, other: &Self) -> bool {
-        self.len == other.len && self.iter().eq(other.iter())
-    }
-}
-
-impl Eq for Slots {}
-
 fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
     iter::from_fn(move || {
         if word == 0 {
