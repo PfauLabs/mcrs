@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation::{
     HopStates, Installed, PreparedConfiguration, PreparedConfigurationBuilder, Selector, Transform,
     TranslationBuffers,
 };
-use mcrs_minecraft_protocol_translation_core::{SessionState, put_raw, put_record};
+use mcrs_minecraft_protocol_translation_core::{ReaderFacts, SessionState, put_raw, put_record};
 use mcrs_minecraft_registries::ClientPacks;
 use mcrs_minecraft_registry_fixtures::test_network;
 use mcrs_minecraft_resource::rl;
@@ -27,7 +27,7 @@ struct Configured {
     records: Vec<Vec<u8>>,
     shared: SessionState,
     states: HopStates,
-    inbound_fact: Option<Bytes>,
+    inbound_fact: Option<ReaderFacts>,
 }
 
 fn configured(mut transform: Transform, records: &[u8]) -> Configured {

@@ -127,7 +127,7 @@ impl Copies {
             "no record of a player waits for the state of its session"
         );
         if let Some(fact) = self.queue.take_inbound_fact() {
-            self.reader.apply_inbound_fact(&fact).unwrap();
+            self.reader.apply_inbound_fact(fact);
         }
         let mut wire = Vec::new();
         for record in records {

@@ -8,9 +8,8 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::{
-    Hop, HopRules, Session, TranslationBuffers, down, session_down,
+    Hop, HopRules, Selector, Session, TranslationBuffers, down, session_down,
 };
-use mcrs_minecraft_protocol_translation_core::Settings;
 
 #[path = "../tests/it/capture_file.rs"]
 mod capture_file;
@@ -108,8 +107,8 @@ impl Pipeline {
 }
 
 fn pipeline(hop: Hop, records: &[Record]) -> anyhow::Result<Pipeline> {
-    let session = hop
-        .session(Settings::default())
+    let session = Selector::default()
+        .session(hop)
         .context("the hop is not compiled")?;
     let mut pipeline = Pipeline {
         route: hop.route(),

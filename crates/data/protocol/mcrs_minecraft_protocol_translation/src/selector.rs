@@ -1,15 +1,36 @@
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::frame::TransformSelector;
-use mcrs_minecraft_protocol_translation_core::Settings;
+use mcrs_minecraft_protocol_translation_core::{Schema, SessionState, Settings};
 
 use crate::hop::Hop;
+use crate::session::{RouteTable, Session};
 use crate::transform::Transform;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Selector {
     settings: Settings,
+    tables: Vec<(Hop, Baked<RouteTable>)>,
+}
+
+impl Default for Selector {
+    fn default() -> Self {
+        Self::from(Settings::default())
+    }
+}
+
+impl From<Settings> for Selector {
+    fn from(settings: Settings) -> Self {
+        Self {
+            settings,
+            tables: Hop::compiled()
+                .filter_map(|hop| Some((hop, Baked::new(hop.table()?))))
+                .collect(),
+        }
+    }
 }
 
 impl Selector {
@@ -17,6 +38,7 @@ impl Selector {
     pub fn with_hashed_seed(self, hashed_seed: i64) -> Self {
         Self {
             settings: self.settings.with_hashed_seed(hashed_seed),
+            ..self
         }
     }
 
@@ -24,7 +46,16 @@ impl Selector {
     pub fn with_entity_cap(self, entity_cap: usize) -> Self {
         Self {
             settings: self.settings.with_entity_cap(entity_cap),
+            ..self
         }
+    }
+
+    #[must_use]
+    pub fn session(&self, hop: Hop) -> Option<Session> {
+        let (_, table) = self.tables.iter().find(|(own, _)| *own == hop)?;
+        let target = Schema::of(hop.profile()?.protocol())?;
+        let state = SessionState::new(self.settings, Schema::native(), target)?;
+        Some(Session::new(state, table.clone()))
     }
 }
 
@@ -36,7 +67,7 @@ impl TransformSelector for Selector {
             return Some(Transform::Native);
         }
         let hop = Hop::of(profile)?;
-        let session = hop.session(self.settings)?;
+        let session = self.session(hop)?;
         Some(Transform::Translated(hop, Box::new(session), None))
     }
 

@@ -412,11 +412,11 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
     mcrs_minecraft_protocol::wire::decode_whole(body).with_context(|| format!("reading {packet}"))
 }
 
-struct FrameReader<T> {
+struct FrameReader<T: FrameTransform> {
     raw: BytesMut,
     dec: PacketDecoder,
     state: InboundState,
-    switches: flume::Receiver<InboundSwitch>,
+    switches: flume::Receiver<InboundSwitch<T::InboundFact>>,
     transform: T,
     answers: Option<AnswerCheck>,
     traffic: watch::Sender<Traffic>,
@@ -658,7 +658,7 @@ impl InboundState {
 
     async fn sync<T: FrameTransform>(
         &mut self,
-        switches: &flume::Receiver<InboundSwitch>,
+        switches: &flume::Receiver<InboundSwitch<T::InboundFact>>,
         raw: &mut BytesMut,
         transform: &mut T,
     ) -> Result<(), EndReason> {
@@ -674,16 +674,16 @@ impl InboundState {
                 };
                 message
             };
-            self.apply(message, raw, transform)?;
+            self.apply(message, raw, transform);
         }
     }
 
     fn apply<T: FrameTransform>(
         &mut self,
-        switch: InboundSwitch,
+        switch: InboundSwitch<T::InboundFact>,
         raw: &mut BytesMut,
         transform: &mut T,
-    ) -> Result<(), EndReason> {
+    ) {
         match switch {
             InboundSwitch::Now(threshold) => self.compression = threshold,
             InboundSwitch::After {
@@ -695,11 +695,8 @@ impl InboundState {
                 self.cipher_after = Some((packet_id, key));
             }
             InboundSwitch::HoldAfter { packet_id } => self.hold_after = Some(packet_id),
-            InboundSwitch::Fact(fact) => transform
-                .apply_inbound_fact(&fact)
-                .map_err(EndReason::Transform)?,
+            InboundSwitch::Fact(fact) => transform.apply_inbound_fact(fact),
         }
-        Ok(())
     }
 
     fn frame_done(&mut self, id: i32, raw: &mut BytesMut) {
@@ -1006,7 +1003,7 @@ impl Peer {
     }
 }
 
-pub struct RawConnection<T = Identity> {
+pub struct RawConnection<T: FrameTransform = Identity> {
     outgoing: flume::Sender<OutboundBatch>,
     rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
     release: Option<oneshot::Sender<Box<Self>>>,
@@ -1022,8 +1019,8 @@ pub struct RawConnection<T = Identity> {
     read_end: Option<EndReason>,
     end: Option<EndReason>,
     closes: bool,
-    inbound_switch: Option<flume::Sender<InboundSwitch>>,
-    play_switch: Option<flume::Sender<InboundSwitch>>,
+    inbound_switch: Option<flume::Sender<InboundSwitch<T::InboundFact>>>,
+    play_switch: Option<flume::Sender<InboundSwitch<T::InboundFact>>>,
     answer: watch::Receiver<Option<Answer>>,
     traffic: watch::Receiver<Traffic>,
 }
@@ -1033,7 +1030,7 @@ struct HandOver {
     room: bool,
 }
 
-enum InboundSwitch {
+enum InboundSwitch<F> {
     Now(CompressionThreshold),
     After {
         packet_id: i32,
@@ -1047,7 +1044,7 @@ enum InboundSwitch {
     HoldAfter {
         packet_id: i32,
     },
-    Fact(Bytes),
+    Fact(F),
 }
 
 fn client_state_after(state: ConnectionState, frame_id: i32) -> ConnectionState {
@@ -1065,7 +1062,7 @@ fn client_state_after(state: ConnectionState, frame_id: i32) -> ConnectionState 
     }
 }
 
-impl<T> RawConnection<T> {
+impl<T: FrameTransform> RawConnection<T> {
     pub fn release(mut self: Box<Self>) {
         if let Some(writer) = self.release.take() {
             let _ = writer.send(self);
@@ -1088,7 +1085,7 @@ impl<T> RawConnection<T> {
     }
 }
 
-impl<T> Drop for RawConnection<T> {
+impl<T: FrameTransform> Drop for RawConnection<T> {
     fn drop(&mut self) {
         self.queue.close();
         self.hand_over();
@@ -1221,7 +1218,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.send_inbound(InboundSwitch::HoldAfter { packet_id });
     }
 
-    fn send_inbound(&self, switch: InboundSwitch) {
+    fn send_inbound(&self, switch: InboundSwitch<T::InboundFact>) {
         let Some(switches) = &self.inbound_switch else {
             warn!("inbound switch requested after login_finished; ignored");
             return;
@@ -1696,6 +1693,8 @@ mod tests {
         type SharedForm = ();
         type Tally = ();
 
+        type InboundFact = ();
+
         fn capacity((): &()) -> usize {
             0
         }
@@ -1908,7 +1907,7 @@ mod tests {
 
     fn plain_reader(
         compression: CompressionThreshold,
-        switches: flume::Receiver<InboundSwitch>,
+        switches: flume::Receiver<InboundSwitch<()>>,
     ) -> FrameReader<Identity> {
         FrameReader {
             dec: PacketDecoder::new(),
@@ -2388,6 +2387,8 @@ mod tests {
         type Buffers = ();
         type SharedForm = ();
         type Tally = ();
+
+        type InboundFact = ();
 
         fn capacity((): &()) -> usize {
             0

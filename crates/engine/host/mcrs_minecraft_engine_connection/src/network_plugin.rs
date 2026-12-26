@@ -112,7 +112,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
-            selector: plugin.selector,
+            selector: plugin.selector.clone(),
             wake,
         },
         runtime.handle(),

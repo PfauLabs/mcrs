@@ -1,8 +1,8 @@
-use mcrs_minecraft_protocol::EndpointProfile;
-use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, SessionState, Settings};
+use mcrs_minecraft_protocol::{EndpointProfile, PacketSide};
+use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, Transitions};
 
 use crate::chain::{HopRules, play_scopes};
-use crate::session::Session;
+use crate::session::RouteTable;
 #[cfg(feature = "oldest-769")]
 use mcrs_minecraft_protocol_translation_769 as hop769;
 #[cfg(feature = "oldest-770")]
@@ -327,6 +327,10 @@ impl Hop {
         })
     }
 
+    pub(crate) fn compiled() -> impl Iterator<Item = Hop> {
+        COMPILED.iter().copied()
+    }
+
     #[must_use]
     pub fn oldest() -> Option<Hop> {
         COMPILED
@@ -347,14 +351,14 @@ impl Hop {
     }
 
     #[must_use]
-    pub fn session(self, settings: Settings) -> Option<Session> {
+    pub(crate) fn table(self) -> Option<RouteTable> {
         let target = Schema::of(self.profile()?.protocol())?;
         let hops = HopContext::route(Schema::native(), target)?;
-        let state = SessionState::new(settings, Schema::native(), target)?;
+        let source = Transitions::new(Schema::native(), PacketSide::Clientbound)?;
         let route = self.route();
-        (hops.len() == route.len()).then(|| {
-            let scopes = play_scopes(route, &hops, state.source_down);
-            Session::new(state, hops, scopes)
+        (hops.len() == route.len()).then(|| RouteTable {
+            play_scopes: play_scopes(route, &hops, source),
+            hops,
         })
     }
 }

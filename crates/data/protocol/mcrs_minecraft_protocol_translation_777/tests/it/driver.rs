@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down, up};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema, Settings, TranslateError};
 
 use crate::wire_names;
@@ -77,7 +77,7 @@ pub struct Driver {
 
 impl Driver {
     pub fn login(settings: Settings) -> Self {
-        let session = || Hop::V777.session(settings).unwrap();
+        let session = || Selector::from(settings).session(Hop::V777).unwrap();
         Self {
             queue: session(),
             writer: session(),

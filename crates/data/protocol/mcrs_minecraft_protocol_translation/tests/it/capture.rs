@@ -9,10 +9,8 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down, up};
-use mcrs_minecraft_protocol_translation_core::{
-    Counters, Malformed, Phase, Settings, TranslateError,
-};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down, up};
+use mcrs_minecraft_protocol_translation_core::{Counters, Malformed, Phase, TranslateError};
 
 use crate::capture_file::{Record, read_capture};
 
@@ -48,8 +46,8 @@ struct Replay {
 
 fn replay() -> Replay {
     let route = Hop::V776.route();
-    let mut queue = Hop::V776.session(Settings::default()).unwrap();
-    let mut writer = Hop::V776.session(Settings::default()).unwrap();
+    let mut queue = Selector::default().session(Hop::V776).unwrap();
+    let mut writer = Selector::default().session(Hop::V776).unwrap();
     let mut buffers = TranslationBuffers::default();
     let mut result = Replay {
         translated: Vec::new(),
@@ -133,7 +131,7 @@ fn string(text: &str) -> Vec<u8> {
 
 fn configuration_session() -> Session {
     let route = Hop::V776.route();
-    let mut queue = Hop::V776.session(Settings::default()).unwrap();
+    let mut queue = Selector::default().session(Hop::V776).unwrap();
     let login_finished = [vec![
         clientbound_v778::login_clientbound::LOGIN_FINISHED as u8,
     ]]

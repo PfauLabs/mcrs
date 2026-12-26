@@ -48,7 +48,7 @@ fn record_holders(
     else {
         return Ok(());
     };
-    let holders = &mut c.session.registries.writer.edit().holder_ids;
+    let holders = &mut c.session.registries.writer.edit().own().holder_ids;
     holders.retain(|holder| holder.registry != registry);
     for (id, entry) in (0..).zip(&packet.entries) {
         holders.push(HolderId {

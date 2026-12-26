@@ -6,7 +6,7 @@ use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
 use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
-use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
+use mcrs_minecraft_protocol::frame::{CloseClass, FrameTransform, TransformSelector};
 use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
@@ -32,7 +32,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) bungeecord: Option<BungeeCordTrust>,
 }
 
-pub struct AcceptedConnection<T> {
+pub struct AcceptedConnection<T: FrameTransform> {
     pub raw: Box<RawConnection<T>>,
     pub identity: Option<ForwardedIdentity>,
 }

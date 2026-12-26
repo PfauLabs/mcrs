@@ -8,10 +8,10 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, SessionState, Settings, TranslateError,
+    Frame, HopContext, Phase, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
@@ -83,7 +83,7 @@ pub struct Driver {
 
 impl Driver {
     pub fn configuration() -> Self {
-        let session = || Hop::V776.session(Settings::default()).unwrap();
+        let session = || Selector::default().session(Hop::V776).unwrap();
         let mut driver = Self {
             queue: session(),
             writer: session(),

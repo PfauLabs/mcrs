@@ -23,6 +23,7 @@ pub use editor::Part;
 pub use editor::entry;
 pub use facts::FACT_RECORD;
 pub use facts::HolderId;
+pub use facts::ReaderFacts;
 pub use facts::RegistryFacts;
 pub use facts::RegistryKeys;
 pub use facts::Teleport;

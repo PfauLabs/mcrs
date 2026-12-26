@@ -5,7 +5,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use glam::DVec3;
-use mcrs_minecraft_core::{Look, RelativeFlags};
+use mcrs_minecraft_core::{Baked, Look, RelativeFlags};
 use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
@@ -59,13 +59,6 @@ impl<T> Tracked<T> {
     }
 }
 
-impl<T: for<'a> Decode<'a>> Tracked<T> {
-    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        self.value = decode_whole(body).map_err(|_| TranslateError::Internal)?;
-        Ok(())
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Teleport {
     pub id: VarInt,
@@ -93,14 +86,21 @@ pub struct WriterFacts {
     pub clock: i32,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReaderFacts {
+    pub(crate) keys: Option<Baked<Vec<RegistryKeys>>>,
+    pub(crate) spectator: Option<bool>,
+    pub(crate) teleport: Option<Option<Teleport>>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegistryFacts {
     pub min_y: Vec<Option<i32>>,
     pub height: Vec<Option<i32>>,
     pub biome_count: Option<usize>,
-    pub synced: HashMap<i32, HashSet<String>>,
-    pub writer: Tracked<WriterFacts>,
-    pub keys: Tracked<Vec<RegistryKeys>>,
+    pub synced: Baked<HashMap<i32, HashSet<String>>>,
+    pub writer: Tracked<Baked<WriterFacts>>,
+    pub keys: Tracked<Baked<Vec<RegistryKeys>>>,
 }
 
 impl RegistryFacts {
@@ -126,7 +126,13 @@ impl RegistryFacts {
     }
 }
 
-impl Tracked<WriterFacts> {
+impl Tracked<Baked<WriterFacts>> {
+    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+        let facts = decode_whole(body).map_err(|_| TranslateError::Internal)?;
+        self.value = Baked::new(facts);
+        Ok(())
+    }
+
     pub fn publish(&mut self, records: &mut BytesMut) -> Result<(), TranslateError> {
         let Some(facts) = self.unpublished() else {
             return Ok(());
@@ -153,24 +159,6 @@ fn id(value: u32) -> mcrs_minecraft_protocol::Result<VarInt> {
         .map_err(|_| Error::invalid(HOLDER_ID_RANGE))
 }
 
-impl Encode for Teleport {
-    fn encode(&self, w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        (self.id, self.position, self.look, self.flags).encode(w)
-    }
-}
-
-impl Decode<'_> for Teleport {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        let (id, position, look, flags) = Decode::decode(r)?;
-        Ok(Self {
-            id,
-            position,
-            look,
-            flags,
-        })
-    }
-}
-
 impl Encode for HolderId {
     fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
         self.registry.encode(&mut w)?;
@@ -186,22 +174,6 @@ impl Decode<'_> for HolderId {
         let id =
             u32::try_from(VarInt::decode(r)?.0).map_err(|_| Error::invalid(HOLDER_ID_RANGE))?;
         Ok(Self { registry, key, id })
-    }
-}
-
-impl Encode for RegistryKeys {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.registry.encode(&mut w)?;
-        self.keys.encode(w)
-    }
-}
-
-impl Decode<'_> for RegistryKeys {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        Ok(Self {
-            registry: String::decode(r)?,
-            keys: Vec::decode(r)?,
-        })
     }
 }
 

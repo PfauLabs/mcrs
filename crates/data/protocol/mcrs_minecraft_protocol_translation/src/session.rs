@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol_translation_core::{
@@ -42,11 +43,16 @@ pub(crate) struct PlayScopes {
 }
 
 #[derive(Clone, Debug)]
+pub struct RouteTable {
+    pub hops: Vec<HopContext>,
+    pub(crate) play_scopes: Vec<PlayScopes>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
-    pub hops: Vec<HopContext>,
-    pub(crate) play_scopes: Vec<PlayScopes>,
+    pub table: Baked<RouteTable>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -88,22 +94,17 @@ impl HopStates {
 
 impl Session {
     #[must_use]
-    pub(crate) fn new(
-        shared: SessionState,
-        hops: Vec<HopContext>,
-        play_scopes: Vec<PlayScopes>,
-    ) -> Self {
+    pub(crate) fn new(shared: SessionState, table: Baked<RouteTable>) -> Self {
         Self {
-            play_scopes,
             shared,
             states: HopStates::default(),
-            hops,
+            table,
         }
     }
 
     pub(crate) fn play_scope(&self, id: i32, subjects: Subjects) -> Option<DownScope> {
         let row = usize::try_from(id).ok()?;
-        let PlayScopes { any, players } = *self.play_scopes.get(row)?;
+        let PlayScopes { any, players } = *self.table.play_scopes.get(row)?;
         Some(match subjects {
             Subjects::Any => any,
             Subjects::Players => players,

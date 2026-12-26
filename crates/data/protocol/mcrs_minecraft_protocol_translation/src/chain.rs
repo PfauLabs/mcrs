@@ -220,17 +220,16 @@ fn end_level(
     records: &mut BytesMut,
     buffers: &mut TranslationBuffers,
 ) -> Result<bool, TranslateError> {
-    if route.len() != session.hops.len() {
+    if route.len() != session.table.hops.len() {
         return Err(TranslateError::Internal);
     }
     let Session {
         shared,
         states,
-        hops,
-        ..
+        table,
     } = session;
     let mut written = false;
-    for (index, (rules, hop)) in route.iter().zip(&*hops).enumerate() {
+    for (index, (rules, hop)) in route.iter().zip(&table.hops).enumerate() {
         let Some(level_end) = rules.level_end else {
             continue;
         };
@@ -250,7 +249,7 @@ fn end_level(
             phase: Phase::Game,
         };
         let ran = run(
-            route.iter().zip(&*hops).skip(index + 1),
+            route.iter().zip(&table.hops).skip(index + 1),
             shared,
             states,
             lane,
@@ -345,7 +344,7 @@ pub(crate) fn connection_packet<'a>(
 
 fn session_scope(route: &[HopRules], session: &Session, phase: Phase, id: i32) -> bool {
     let mut id = id;
-    for (rules, hop) in route.iter().zip(&session.hops) {
+    for (rules, hop) in route.iter().zip(&session.table.hops) {
         if (rules.session_scope)(phase, id, session.shared.subjects) {
             return true;
         }
@@ -404,16 +403,15 @@ fn chain<'f>(
     phase: Phase,
     frame: Frame<'f>,
 ) -> Result<Ran<'f>, TranslateError> {
-    if route.len() != session.hops.len() {
+    if route.len() != session.table.hops.len() {
         return Err(TranslateError::Internal);
     }
     let Session {
         shared,
         states,
-        hops,
-        ..
+        table,
     } = session;
-    let steps = route.iter().zip(&*hops);
+    let steps = route.iter().zip(&table.hops);
     let start = Ran::Frame(frame);
     let lane = Lane { pass, phase };
     if pass == Pass::Up {

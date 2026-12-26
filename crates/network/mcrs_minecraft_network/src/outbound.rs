@@ -283,7 +283,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.push(OutboundPart::Shared(packet));
     }
 
-    pub(crate) fn take_inbound_fact(&mut self) -> Option<Bytes> {
+    pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
         self.transform.take_inbound_fact()
     }
 
@@ -1018,6 +1018,8 @@ mod tests {
         type Buffers = ();
         type SharedForm = ();
         type Tally = ();
+
+        type InboundFact = ();
 
         fn capacity((): &()) -> usize {
             0

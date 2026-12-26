@@ -2,14 +2,14 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{ConnectionState, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, DownScope, EntityHead, FACT_RECORD, TranslateError, split_id,
+    Counters, DownScope, EntityHead, ReaderFacts, TranslateError, split_id,
 };
 
 use crate::chain;
@@ -112,6 +112,8 @@ impl FrameTransform for Transform {
     type SharedForm = SharedForm;
 
     type Tally = Counters;
+
+    type InboundFact = ReaderFacts;
 
     #[inline]
     fn capacity(buffers: &TranslationBuffers) -> usize {
@@ -276,31 +278,16 @@ impl FrameTransform for Transform {
         }
     }
 
-    fn take_inbound_fact(&mut self) -> Option<Bytes> {
+    fn take_inbound_fact(&mut self) -> Option<ReaderFacts> {
         match self {
             Self::Native => None,
-            Self::Translated(_, session, _) => match session.shared.take_reader_facts()? {
-                Ok(fact) => Some(fact),
-                Err(error) => {
-                    tracing::warn!("the facts for the reader copy do not encode: {error:?}");
-                    None
-                }
-            },
+            Self::Translated(_, session, _) => session.shared.take_reader_facts(),
         }
     }
 
-    fn apply_inbound_fact(&mut self, fact: &[u8]) -> Result<(), TransformFault> {
-        match self {
-            Self::Native => Ok(()),
-            Self::Translated(_, session, _) => {
-                session
-                    .shared
-                    .read_reader_facts(fact)
-                    .map_err(|error| TransformFault {
-                        id: FACT_RECORD,
-                        kind: error.into(),
-                    })
-            }
+    fn apply_inbound_fact(&mut self, facts: ReaderFacts) {
+        if let Self::Translated(_, session, _) = self {
+            session.shared.read_reader_facts(facts);
         }
     }
 
@@ -314,7 +301,7 @@ impl FrameTransform for Transform {
         match self {
             Self::Native => native,
             Self::Translated(_, session, _) => {
-                chain::connection_packet(&mut buffers.rebuilt, &session.hops, state, native)
+                chain::connection_packet(&mut buffers.rebuilt, &session.table.hops, state, native)
             }
         }
     }
