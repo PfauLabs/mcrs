@@ -1,4 +1,5 @@
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+use mcrs_minecraft_world_preset::chunk_generator::GeneratorSettings;
 use mcrs_minecraft_worldgen_column::{ColumnDraft, ColumnGenerator, PlanInputs, UnknownName};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 use serde::{Deserialize, Serialize};
@@ -29,8 +30,11 @@ pub(crate) struct IslandPlan {
     ground: BlockStateId,
 }
 
-impl ColumnGenerator for SkyIsland {
+impl GeneratorSettings for SkyIsland {
     const TYPE: ResourceLocation<'static> = rl!("example:sky_island");
+}
+
+impl ColumnGenerator for SkyIsland {
     type Plan = IslandPlan;
     type Error = UnknownName;
 

@@ -10,9 +10,8 @@ use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::Autosave;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, GeneratorSettings};
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
-use mcrs_minecraft_worldgen_column::ColumnGenerator;
 
 use crate::generator_types::GeneratorFailure;
 
@@ -65,7 +64,7 @@ pub struct DimensionTemplate {
 }
 
 impl DimensionTemplate {
-    pub fn new<G: ColumnGenerator>(generator: G) -> Self {
+    pub fn new<G: GeneratorSettings>(generator: G) -> Self {
         let generator = to_nbt_compound(&generator)
             .and_then(|fields| {
                 ChunkGenerator::from_fields(G::TYPE, DataValue::from(NbtTag::Compound(fields)))

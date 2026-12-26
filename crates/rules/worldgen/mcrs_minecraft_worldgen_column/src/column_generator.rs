@@ -1,16 +1,12 @@
 use std::error::Error;
 
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_world_preset::chunk_generator::GeneratorSettings;
 use mcrs_voxel::ColumnPos;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use crate::column_draft::ColumnDraft;
 use crate::plan_inputs::PlanInputs;
 
-pub trait ColumnGenerator: Serialize + DeserializeOwned + Send + Sync + 'static {
-    const TYPE: ResourceLocation<'static>;
-
+pub trait ColumnGenerator: GeneratorSettings + Send + Sync + 'static {
     type Plan: Send + Sync + 'static;
     type Error: Error;
 

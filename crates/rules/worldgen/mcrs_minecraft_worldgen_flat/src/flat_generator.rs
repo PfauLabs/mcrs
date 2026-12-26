@@ -1,6 +1,6 @@
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
-use mcrs_minecraft_world_preset::chunk_generator::FlatChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{FlatChunkGenerator, GeneratorSettings};
 use mcrs_minecraft_worldgen_column::{ColumnDraft, ColumnGenerator, PlanInputs, ReadyColumn};
 use mcrs_voxel::ColumnPos;
 use serde::{Deserialize, Serialize};
@@ -12,9 +12,11 @@ use crate::flat_settings_error::FlatSettingsError;
 #[serde(transparent)]
 pub struct FlatGenerator(pub FlatChunkGenerator);
 
-impl ColumnGenerator for FlatGenerator {
+impl GeneratorSettings for FlatGenerator {
     const TYPE: ResourceLocation<'static> = rl!("minecraft:flat");
+}
 
+impl ColumnGenerator for FlatGenerator {
     type Plan = ReadyColumn;
     type Error = FlatSettingsError;
 

@@ -23,5 +23,4 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_save = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_world_preset = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_worldgen_column.workspace = true
 thiserror.workspace = true

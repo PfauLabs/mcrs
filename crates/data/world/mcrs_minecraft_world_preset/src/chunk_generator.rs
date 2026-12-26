@@ -4,12 +4,17 @@ use alloc::string::ToString;
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_data_value::{DataValue, OpenEntry, data_value};
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocation;
+
+pub trait GeneratorSettings: Serialize + DeserializeOwned {
+    const TYPE: ResourceLocation<'static>;
+}
 
 #[registry_value]
 #[data_value(
