@@ -17,6 +17,7 @@ const POLAR_BEAR_STAND_TICKS: u8 = 6;
 const SHULKER_PEEK_UNIT: f32 = 0.01;
 const SHULKER_PEEK_STEP: f32 = 0.05;
 const SNIFFER_DIGGING_HEIGHT: f32 = 1.75 - 0.4;
+const SNIFFER_DIGGING_EYE_HEIGHT: f32 = 0.81;
 const CAMEL_SITTING_DROP: f32 = 1.43;
 const CAMEL_BABY_SITTING_HEIGHT: f32 = 0.425;
 const CAMEL_SITTING_EYE_HEIGHT: f32 = 0.845;
@@ -391,6 +392,7 @@ impl EntityBox {
                 let age = if data.baby { AgeScale::of(kind).0 } else { 1.0 };
                 Dimensions {
                     height: SNIFFER_DIGGING_HEIGHT * age,
+                    eye_height: SNIFFER_DIGGING_EYE_HEIGHT * age,
                     ..base
                 }
             }
