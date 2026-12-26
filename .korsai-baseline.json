@@ -6178,11 +6178,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_text::raw_text::RawText::into_owned",
-      "fingerprint": "aa05fc0cd2b666a7"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_text::text::Text::keybind",
       "fingerprint": "73cc06207233da76"
     },
