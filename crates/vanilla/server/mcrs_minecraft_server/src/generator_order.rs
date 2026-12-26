@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_engine_cells::TickDimensions;
-use mcrs_minecraft_vanilla_worldgen_flat::FlatGenerationSet;
+use mcrs_minecraft_engine_generation::GenerationSet;
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGenerationSet;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -12,8 +12,8 @@ impl Plugin for GeneratorOrderPlugin {
         app.configure_sets(
             TickDimensions,
             (
-                FlatGenerationSet::Collect.before(WorldGenerationSet::Collect),
-                FlatGenerationSet::Request.before(WorldGenerationSet::Request),
+                GenerationSet::Collect.before(WorldGenerationSet::Collect),
+                GenerationSet::Request.before(WorldGenerationSet::Request),
             ),
         );
     }

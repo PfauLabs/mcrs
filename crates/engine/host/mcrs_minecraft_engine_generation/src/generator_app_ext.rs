@@ -40,8 +40,12 @@ impl GeneratorAppExt for App {
         self.add_systems(
             TickDimensions,
             (
-                collect_columns::<G>.before(GenerationSet::Deliver),
-                request_columns::<G>.after(GenerationSet::Route),
+                collect_columns::<G>
+                    .in_set(GenerationSet::Collect)
+                    .before(GenerationSet::Deliver),
+                request_columns::<G>
+                    .in_set(GenerationSet::Request)
+                    .after(GenerationSet::Route),
             )
                 .run_if(any_with_component::<ColumnDriver<G>>),
         )
@@ -62,13 +66,9 @@ struct BuiltPlan<G: ColumnGenerator> {
 }
 
 fn settings<G: ColumnGenerator>(generator: &ChunkGenerator) -> Result<G, GeneratorFailure> {
-    let ChunkGenerator::Plugin(entry) = generator else {
-        return Err(failure::<G>("the settings are of another generator type"));
-    };
-    entry
-        .fields
-        .as_ref()
-        .read()
+    generator
+        .fields()
+        .and_then(|fields| fields.as_ref().read())
         .map_err(|error: ReadError| GeneratorFailure::new(G::TYPE, error))
 }
 

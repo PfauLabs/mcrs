@@ -30,6 +30,11 @@ impl ColumnDraft {
         }
     }
 
+    #[must_use]
+    pub fn layout(&self) -> ColumnLayout {
+        self.layout
+    }
+
     pub fn begin(&mut self, column: ColumnPos, biome: u8) {
         let air = BlockPalette::homogeneous(VoxelId::from(BlockStateId::AIR));
         let biomes = BiomePalette::homogeneous(biome);

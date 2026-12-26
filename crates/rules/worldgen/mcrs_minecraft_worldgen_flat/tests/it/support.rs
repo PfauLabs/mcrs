@@ -23,19 +23,20 @@ pub fn fixture_dir(pack: &str, namespace: &str) -> PathBuf {
         .join("dimension")
 }
 
+pub fn fixture_generator(pack: &str, namespace: &str, name: &str) -> Option<FlatChunkGenerator> {
+    let path = fixture_dir(pack, namespace).join(format!("{name}.json"));
+    let text = std::fs::read_to_string(path).ok()?;
+    let dimension: DimensionFile = serde_json::from_str(&text).ok()?;
+    Some(dimension.generator)
+}
+
 pub fn fixture_settings(
     pack: &str,
     namespace: &str,
     name: &str,
 ) -> Option<Result<FlatSettings, FlatSettingsError>> {
-    let path = fixture_dir(pack, namespace).join(format!("{name}.json"));
-    let text = std::fs::read_to_string(path).ok()?;
-    let dimension: DimensionFile = serde_json::from_str(&text).ok()?;
-    Some(FlatSettings::read(
-        &dimension.generator,
-        blocks(),
-        test_registries(),
-    ))
+    let generator = fixture_generator(pack, namespace, name)?;
+    Some(FlatSettings::read(&generator, blocks(), test_registries()))
 }
 
 pub fn blocks() -> &'static BlockDefinitions {
