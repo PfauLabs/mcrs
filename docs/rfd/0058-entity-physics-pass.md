@@ -524,6 +524,8 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
   - the falling blocks and the primed TNT, which have no row. An attack does not need them.
 - The test of the positions of the players costs about 4 us for 2000 players in one dimension,
   measured on an M4 Max. Each placement and each sweep pays it.
+- A placement also tests the position of each falling block and each primed TNT, before it calculates
+  a box. 2000 falling blocks in one dimension add about 4.5 us to one placement.
 
 ### Blocks of a side
 

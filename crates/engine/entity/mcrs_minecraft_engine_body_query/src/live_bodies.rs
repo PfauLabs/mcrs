@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
@@ -54,7 +55,27 @@ pub struct LiveBodies<'w, 's> {
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
     bodies: Query<'w, 's, LiveBody<'static>>,
-    blockers: Query<'w, 's, LiveBody<'static>, OffGridBlocker>,
+    blockers: Query<'w, 's, (Entity, &'static Body), OffGridBlocker>,
+}
+
+struct Reach {
+    low: DVec3,
+    high: DVec3,
+}
+
+impl Reach {
+    fn of(area: Aabb, width: f32, height: f32) -> Self {
+        let scale = Attribute::Scale.definition().range.max;
+        let half = f64::from(width) * scale / 2.0;
+        Self {
+            low: area.min - DVec3::new(half, f64::from(height) * scale, half),
+            high: area.max + DVec3::new(half, 0.0, half),
+        }
+    }
+
+    fn holds(&self, position: DVec3) -> bool {
+        position.cmpge(self.low).all() && position.cmple(self.high).all()
+    }
 }
 
 impl LiveBodies<'_, '_> {
@@ -64,15 +85,11 @@ impl LiveBodies<'_, '_> {
     }
 
     fn players_near(&self, area: Aabb, mut each: impl FnMut(PlayerOf<'_>, DVec3)) {
-        let largest = Pose::Standing
-            .player_dimensions()
-            .scaled(Attribute::Scale.definition().range.max as f32);
-        let reach = f64::from(largest.width) / 2.0;
-        let low = area.min - DVec3::new(reach, f64::from(largest.height), reach);
-        let high = area.max + DVec3::new(reach, 0.0, reach);
+        let standing = Pose::Standing.player_dimensions();
+        let reach = Reach::of(area, standing.width, standing.height);
         for (player, transform) in &self.positions {
             let at = transform.translation;
-            if at.cmplt(low).any() || at.cmpgt(high).any() {
+            if !reach.holds(at) {
                 continue;
             }
             if let Ok(found) = self.players.get(player)
@@ -121,8 +138,16 @@ impl Occupants for LiveBodies<'_, '_> {
         self.mobs_near(query, |mob| {
             occupy(self.bodies.get(mob).ok().and_then(other));
         });
-        for blocker in &self.blockers {
-            occupy(other(blocker));
+        let [falling, tnt] = [EntityType::FallingBlock, EntityType::Tnt].map(EntitySize::of);
+        let reach = Reach::of(
+            query,
+            falling.width.max(tnt.width),
+            falling.height.max(tnt.height),
+        );
+        for (blocker, body) in &self.blockers {
+            if reach.holds(body.state().position) {
+                occupy(self.bodies.get(blocker).ok().and_then(other));
+            }
         }
     }
 }

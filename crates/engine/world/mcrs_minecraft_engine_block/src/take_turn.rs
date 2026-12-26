@@ -7,13 +7,14 @@ use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops, BlockSetReques
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::GamePause;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_simulation::{Phase, PlaceInput, StepAt};
 use mcrs_minecraft_volume::BlockVolume;
 
 use crate::block_break::plan_break;
 use crate::block_step::{BlockStep, DropRolls, Moment, StepScratch, receive_cell};
 use crate::block_turn::{
-    BlockBreak, BlockTurn, BrokenBlocks, CellWrite, TurnError, TurnReport, TurnResult,
+    BlockBreak, BlockTurn, BrokenBlocks, CellWrite, NotRun, TurnError, TurnReport, TurnResult,
 };
 use crate::cell_volume::CellVolume;
 use crate::dig_rate::harvests;
@@ -42,10 +43,11 @@ where
         mut outlets,
         mut scratch,
     } = step;
-    let (dimension, _, simulation) = dims.single().map_err(TurnError::not_run)?;
+    let (dimension, _, simulation) =
+        (dims.single()).map_err(|_| TurnError::NotRun(NotRun::NoDimension))?;
     let view = blocks
         .get_mut(dimension)
-        .ok_or_else(|| TurnError::not_run("the dimension has no layout"))?;
+        .ok_or(TurnError::NotRun(NotRun::NoDimension))?;
     let StepScratch {
         out,
         inbound,
@@ -60,12 +62,21 @@ where
     let mut place = None;
     match &turn {
         BlockTurn::Break(hit) => {
-            let &Owner(breaker) = players.get(hit.player).map_err(TurnError::not_run)?;
+            let &Owner(breaker) =
+                (players.get(hit.player)).map_err(|_| TurnError::NotRun(NotRun::PlayerLeft))?;
             let definitions = kernel.definitions();
             let changes = &mut outlets.changes;
             let cells = plan_break(hit, breaker, &view, definitions, &mut packets, changes)
                 .map_err(TurnError::Refused)?;
-            broken = roll_break(hit, &cells, &view, definitions, &rolls, moment);
+            broken = roll_break(
+                hit,
+                &cells,
+                &view,
+                definitions,
+                &rolls,
+                moment,
+                &mut outlets.stacks,
+            );
             for cell in &cells {
                 receive_cell(inbound, now, cell, limit);
             }
@@ -113,11 +124,11 @@ fn roll_break<D: BlockDrops + Send + Sync + 'static>(
     definitions: &BlockDefinitions,
     rolls: &DropRolls<D>,
     moment: Moment,
+    stacks: &mut Vec<ItemStack>,
 ) -> Option<BlockBroken> {
     let left = cells.iter().find(|cell| cell.pos == hit.pos)?.state;
     let state = view.block(hit.pos).ok()?;
     let mut drops = Vec::new();
-    let mut stacks = Vec::new();
     if hit.drops {
         let part = cells.iter().find(|cell| cell.pos != hit.pos);
         if let Some(pos) = part.map(|cell| cell.pos)
@@ -131,11 +142,11 @@ fn roll_break<D: BlockDrops + Send + Sync + 'static>(
                     view.block(at).ok()
                 }
             };
-            drops.extend(rolls.roll(&block, after_hit, &mut stacks));
+            drops.extend(rolls.roll(&block, after_hit, stacks));
         }
         if harvests(definitions, state) {
             let block = rolls.dropping(hit.pos, state, Some(hit.player), moment);
-            drops.extend(rolls.roll(&block, |at| view.block(at).ok(), &mut stacks));
+            drops.extend(rolls.roll(&block, |at| view.block(at).ok(), stacks));
         }
     }
     Some(BlockBroken {

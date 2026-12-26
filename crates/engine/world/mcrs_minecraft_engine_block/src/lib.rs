@@ -25,6 +25,6 @@ pub use block_simulation::{
     DimensionBlockRules, InertBlocks, PoolSpread,
 };
 pub use block_step::{BlockDropRules, BlockRules, BlockSimulationConfig};
-pub use block_turn::{BlockBreak, BlockTurn, CellWrite, TurnError, TurnReport, TurnResult};
+pub use block_turn::{BlockBreak, BlockTurn, CellWrite, NotRun, TurnError, TurnReport, TurnResult};
 pub use random_tick_speed::RandomTickSpeed;
 pub use use_item_on_request::UseItemOnRequest;

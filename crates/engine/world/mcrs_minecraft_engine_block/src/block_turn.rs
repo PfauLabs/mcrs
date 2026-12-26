@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{In, SystemId};
+use bevy_ecs::system::{In, RegisteredSystemError, SystemId};
 use bevy_ecs::world::World;
 use mcrs_minecraft_block_behaviour::{WriteKind, WriteRefusal};
 use mcrs_minecraft_engine_block_update::BlockBroken;
@@ -39,20 +39,26 @@ pub struct TurnReport {
     pub changed: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum TurnError {
-    #[error("the block turn did not run: {reason}")]
-    NotRun { reason: String },
+    #[error("the block turn did not run: {0}")]
+    NotRun(NotRun),
     #[error("the world refused the block turn: {0:?}")]
     Refused(WriteRefusal),
 }
 
-impl TurnError {
-    pub(crate) fn not_run(reason: impl ToString) -> Self {
-        Self::NotRun {
-            reason: reason.to_string(),
-        }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotRun {
+    #[error("the world has no block simulation")]
+    NoSimulation,
+    #[error("the block definitions or the block rules are not installed")]
+    RulesNotReady,
+    #[error("the world has no dimension with a layout")]
+    NoDimension,
+    #[error("the player left the dimension")]
+    PlayerLeft,
+    #[error("the system of the block turn failed")]
+    SystemFailed,
 }
 
 pub type TurnResult = Result<TurnReport, TurnError>;
@@ -62,13 +68,24 @@ pub(crate) struct TurnRunner(pub(crate) SystemId<In<BlockTurn>, TurnResult>);
 
 pub(crate) fn run_turn(world: &mut World, turn: BlockTurn) -> TurnResult {
     let Some(&TurnRunner(system)) = world.get_resource() else {
-        return Err(TurnError::not_run("the world has no block simulation"));
+        return Err(TurnError::NotRun(NotRun::NoSimulation));
     };
     let result = world
         .run_system_with(system, turn)
-        .unwrap_or_else(|error| Err(TurnError::not_run(error)));
+        .unwrap_or_else(|error| Err(TurnError::NotRun(not_run(&error))));
     announce_broken_blocks(world);
     result
+}
+
+fn not_run(error: &RegisteredSystemError<In<BlockTurn>, TurnResult>) -> NotRun {
+    match error {
+        RegisteredSystemError::Skipped(_) => NotRun::RulesNotReady,
+        RegisteredSystemError::Failed(_) => {
+            tracing::error!("{error}");
+            NotRun::SystemFailed
+        }
+        _ => NotRun::SystemFailed,
+    }
 }
 
 #[derive(Resource, Default)]

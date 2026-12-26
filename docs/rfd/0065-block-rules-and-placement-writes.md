@@ -90,8 +90,9 @@ sends one broadcast of the changed blocks for the tick.
 
 A turn runs at the game time of the last block tick (`block-simulation.md`, SIM-TICK-001).
 `BlockSimulation` stores that time. Thus a tick that the action of a player schedules with a delay of 1
-runs in the same server tick. A turn that runs after the block tick, such as a command, schedules from
-the current tick. A frozen world needs no special case.
+runs in the same server tick. The turn of a command does the same,
+because the commands run before the block tick. A turn that a system queues after
+`TickSet::WorldWrite` schedules from the current tick. A frozen world needs no special case.
 
 The reasons:
 
@@ -212,7 +213,9 @@ The turn gives one of these results:
 - `Ok(TurnReport { changed })`: the number of positions that the action itself changed. The cascade is
   not in this number. The number is 0 when the world already had the state.
 - `Err(TurnError::Refused(reason))`: the action changed nothing, and the kernel refused a write.
-- `Err(TurnError::NotRun { reason })`: no block simulation ran, for example in a dimension with no block rules.
+- `Err(TurnError::NotRun(reason))`: no block simulation ran. `NotRun` names the reason, for example
+  `NoSimulation` or `RulesNotReady`. The log gets one warning for each reason and world, except for
+  `PlayerLeft`.
 
 The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 

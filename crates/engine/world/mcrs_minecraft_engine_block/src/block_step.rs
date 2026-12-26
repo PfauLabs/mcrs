@@ -305,7 +305,7 @@ pub(crate) struct StepOutlets<'w, 's> {
     pub(crate) commands: Commands<'w, 's>,
     placed: MessageWriter<'w, BlockPlaced>,
     dropped: MessageWriter<'w, ItemDropped>,
-    stacks: Local<'s, Vec<ItemStack>>,
+    pub(crate) stacks: Local<'s, Vec<ItemStack>>,
 }
 
 #[derive(SystemParam)]

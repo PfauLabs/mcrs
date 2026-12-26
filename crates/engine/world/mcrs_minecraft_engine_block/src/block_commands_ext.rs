@@ -1,9 +1,11 @@
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::In;
 use bevy_ecs::system::IntoSystem;
 use bevy_ecs::world::World;
 
 use crate::block_turn::BlockTurn;
+use crate::block_turn::NotRun;
 use crate::block_turn::TurnError;
 use crate::block_turn::TurnResult;
 use crate::block_turn::run_turn;
@@ -22,7 +24,7 @@ impl BlockCommandsExt for Commands<'_, '_> {
     fn apply_blocks(&mut self, turn: BlockTurn) -> &mut Self {
         self.queue(move |world: &mut World| {
             if let Err(error) = run_turn(world, turn) {
-                report_error(&error);
+                report_error(world, error);
             }
         });
         self
@@ -37,7 +39,7 @@ impl BlockCommandsExt for Commands<'_, '_> {
         self.queue(move |world: &mut World| {
             let result = run_turn(world, turn);
             if let Err(error) = &result {
-                report_error(error);
+                report_error(world, *error);
             }
             if let Err(error) = world.run_system_cached_with(answer, (result, value)) {
                 tracing::error!("the answer to a block turn did not run: {error}");
@@ -47,9 +49,19 @@ impl BlockCommandsExt for Commands<'_, '_> {
     }
 }
 
-fn report_error(error: &TurnError) {
-    match error {
-        TurnError::NotRun { .. } => tracing::warn!("{error}"),
-        TurnError::Refused(_) => tracing::debug!("{error}"),
+#[derive(Resource, Default)]
+struct ReportedReasons(Vec<NotRun>);
+
+fn report_error(world: &mut World, error: TurnError) {
+    if let TurnError::NotRun(reason) = error
+        && reason != NotRun::PlayerLeft
+    {
+        let mut reported = world.get_resource_or_init::<ReportedReasons>();
+        if !reported.0.contains(&reason) {
+            reported.0.push(reason);
+            tracing::warn!("{error}");
+            return;
+        }
     }
+    tracing::debug!("{error}");
 }

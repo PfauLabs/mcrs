@@ -236,7 +236,7 @@ fn answer(In((result, invocation)): In<(TurnResult, Invocation)>, mut reply: Com
             reply.fail(&invocation, failure);
             return;
         }
-        Err(TurnError::NotRun { .. }) => {
+        Err(TurnError::NotRun(_)) => {
             reply.fail(&invocation, CommandFailure::failed());
             return;
         }
