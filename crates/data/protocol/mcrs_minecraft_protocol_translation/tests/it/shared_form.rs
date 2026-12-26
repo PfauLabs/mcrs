@@ -37,7 +37,7 @@ fn outbound(transform: &mut Transform, packet: &[u8]) -> Vec<u8> {
     }
 }
 
-fn joined(profile: &'static EndpointProfile, play_packets: usize) -> Transform {
+pub(crate) fn joined(profile: &'static EndpointProfile, play_packets: usize) -> Transform {
     let mut transform = Selector::default()
         .with_hashed_seed(SEED)
         .select(profile)

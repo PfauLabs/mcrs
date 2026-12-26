@@ -11407,6 +11407,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_nbt",

@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -51,6 +52,10 @@ pub trait SavedSink {
 
     fn entry(&mut self, _table: NameTable, _name: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
+    }
+
+    fn keeps(&mut self, _table: NameTable, _member: &NbtTag) -> bool {
+        true
     }
 
     fn text(&mut self, _text: &mut NbtTag) -> Result<(), ShapeError> {
@@ -700,11 +705,16 @@ fn entry_set<S: SavedSink>(
     sink: &mut S,
 ) -> Result<(), ShapeError> {
     match tag {
-        NbtTag::String(name) => match name.strip_prefix(TAG_MARKER) {
-            Some(tag) => location(tag).map(drop),
-            None => entry(table, tag, sink),
-        },
+        NbtTag::String(name) if name.starts_with(TAG_MARKER) => {
+            location(name.strip_prefix(TAG_MARKER).ok_or(ShapeError::Malformed)?).map(drop)
+        }
+        NbtTag::String(_) if sink.keeps(table, tag) => entry(table, tag, sink),
+        NbtTag::String(_) => {
+            *tag = NbtTag::List(Vec::new());
+            Ok(())
+        }
         NbtTag::List(names) => {
+            names.retain(|name| sink.keeps(table, name));
             for name in names {
                 entry(table, name, sink)?;
             }

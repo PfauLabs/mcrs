@@ -8,6 +8,7 @@ mod capture_file;
 mod chain;
 mod copies;
 mod manifest;
+mod nbt_sets;
 mod pipeline;
 mod prepared;
 mod selector;

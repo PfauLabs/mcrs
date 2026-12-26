@@ -18,6 +18,7 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_rules::nbt_sets_down;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Component, Count, MissingComponent, RecipeRules, RemovalCut, StackForm,
@@ -230,6 +231,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             }
             None => walk.value(root, input, level, self),
         }
+    }
+
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+        nbt_sets_down(self.core, &body::HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {

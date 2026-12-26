@@ -6,7 +6,8 @@ use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, filter_debug_stick, full_key, substitute_entry,
+    EntryChange, HoverItem, Hovers, ObjectContent, filter_debug_stick, full_key, keeps_member,
+    substitute_entry,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
@@ -159,6 +160,15 @@ impl SavedSink for Saved<'_> {
             self.changed = true;
         }
         Ok(())
+    }
+
+    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool {
+        let kept = self.hop == Direction::Up || keeps_member(self.hovers.layouts, table, member);
+        if !kept {
+            self.changed = true;
+            self.lose(1);
+        }
+        kept
     }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
