@@ -77,8 +77,10 @@ impl InboundSender {
     }
 
     pub(crate) fn try_send(&mut self, packet: ReceivedPacket) -> Result<(), Refused> {
+        let mut progressed = false;
         while let Ok(credit) = self.credits.try_recv() {
             self.return_credit(credit);
+            progressed = true;
         }
         let bytes = packet.payload.len();
         let refused = if self.fits(bytes) {
@@ -97,7 +99,7 @@ impl InboundSender {
             Err(TrySendError::Disconnected(_)) => Err(Refused::Closed),
             Err(TrySendError::Full(_)) if self.packets.is_disconnected() => Err(Refused::Closed),
             Err(TrySendError::Full(packet)) => {
-                if !mem::replace(&mut self.waits, true) {
+                if !mem::replace(&mut self.waits, true) || progressed {
                     update(&self.link, LinkState::count_reader_wait);
                 }
                 Err(Refused::Full(packet))
@@ -108,6 +110,9 @@ impl InboundSender {
     pub(crate) async fn room(&mut self) -> Result<(), Closed> {
         let credit = self.credits.recv_async().await.map_err(|_| Closed)?;
         self.return_credit(credit);
+        if self.waits {
+            update(&self.link, LinkState::count_reader_wait);
+        }
         Ok(())
     }
 }

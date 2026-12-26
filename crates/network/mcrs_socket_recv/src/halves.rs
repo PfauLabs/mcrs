@@ -51,18 +51,12 @@ impl WriteHalf {
     fn poll_send(
         &self,
         cx: &mut Context<'_>,
-        len: usize,
         send: impl Fn(&OwnedFd) -> rustix::io::Result<usize>,
     ) -> Poll<io::Result<usize>> {
         loop {
             let mut ready = ready!(self.0.poll_write_ready(cx))?;
             match send(&self.0.get_ref().0) {
-                Ok(sent) => {
-                    if sent > 0 && sent < len {
-                        ready.clear_ready();
-                    }
-                    return Poll::Ready(Ok(sent));
-                }
+                Ok(sent) => return Poll::Ready(Ok(sent)),
                 Err(Errno::INTR) => {}
                 Err(Errno::AGAIN) => ready.clear_ready(),
                 Err(error) => return Poll::Ready(Err(error.into())),
@@ -83,7 +77,7 @@ impl AsyncWrite for WriteHalf {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
-        self.poll_send(cx, buf.len(), |socket| {
+        self.poll_send(cx, |socket| {
             send(socket, buf, SendFlags::NOSIGNAL | SendFlags::DONTWAIT)
         })
     }
@@ -93,8 +87,7 @@ impl AsyncWrite for WriteHalf {
         cx: &mut Context<'_>,
         bufs: &[IoSlice<'_>],
     ) -> Poll<io::Result<usize>> {
-        let len = bufs.iter().map(|buf| buf.len()).sum();
-        self.poll_send(cx, len, |socket| rustix::io::writev(socket, bufs))
+        self.poll_send(cx, |socket| rustix::io::writev(socket, bufs))
     }
 
     fn is_write_vectored(&self) -> bool {
