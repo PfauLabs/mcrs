@@ -74,6 +74,8 @@ The maintainer accepted these points on 2026-12-25.
 7. **`DiskStore` is the place for another world format.** A plugin will claim the store of one
    dimension with its own disk, in the form of `claim_generation`. The claim is not built until
    a user of it exists, as RFD 51 defines a user.
+   **Superseded in part** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md): `claim_generation` goes away, so the form of the store claim is
+   open.
 8. **No trait covers the whole storage of a world.** The columns, the world state, the player files
    and the lock have different keys, owners and lifetimes.
 
