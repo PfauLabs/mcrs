@@ -559,6 +559,12 @@ Confidence: medium.
 - **Behavior:** each component that no rule above names has the same wire form in both versions.
   Examples are `minecraft:pig/variant`, `minecraft:cow/variant` and `minecraft:frog/variant`, which
   have the id of the entry in both versions.
+- **Block entity data of an item:** the Compound of `minecraft:block_entity_data` stays as it is.
+  - The 1.21.11 client reads one name of it. The tooltip of `minecraft:spawner` and of
+    `minecraft:trial_spawner` reads the entity type in `SpawnData.entity.id`.
+  - This hop has no source-only entity type, so the tooltip shows the correct entity.
+  - The client does not check the other values. A map of them has no result that a player sees.
+  - With no change, the up hop gives the same Compound back when a creative player moves the item.
 - **Direct values:** in `minecraft:instrument` and in `minecraft:provides_trim_material`, a
   direct value follows an entry reference of 0. The direct value has the same
   form in both versions. The trim material of `minecraft:trim` has the same form.
@@ -596,11 +602,13 @@ Provenance: `black_box_confirmed` for the key sets and the defaults
 to 4, `black_box_confirmed` (component forms) for the forms of `minecraft:chicken/variant`,
 `minecraft:zombie_nautilus/variant` and `minecraft:provides_banner_patterns`,
 `source_suggested` for the key form of the two variants, because no capture holds it,
+`source_suggested` for the reader of `minecraft:block_entity_data`, because no run shows the
+tooltip,
 `black_box_confirmed` (trim forms) for the direct values, `source_suggested` for the use of
 the dismount condition, `design` for the changes. Reason: a
 patch that the down hop does not change keeps the patch entries equal on both sides
 (TR774-SB-004). No packet carries the result of the condition, so no capture shows which side
-tests it. The reference has no source of the 1.21.11 client. Kind: wire. Confidence: medium.
+tests it. Kind: wire. Confidence: medium.
 
 ### TR774-SUB-007: Item stack templates
 
@@ -729,7 +737,8 @@ Kind: wire. Confidence: medium.
   change (TR774-CFG-002). This applies to `level_chunk_with_light` and to `chunks_biomes`.
 - **Other parts:** the heightmaps and the light data do not change.
 - **Block entities:** the NBT of each block entity changes by item "References by key". This
-  applies to the block entities of `level_chunk_with_light` and to the NBT of `block_entity_data`.
+  applies to the block entities of `level_chunk_with_light` and to the NBT of the packet
+  `block_entity_data`. The item component `minecraft:block_entity_data` stays (TR774-SUB-006).
   The type of a block entity does not change, because `minecraft:block_entity_type` has the same
   keys in both versions.
 - **References by key:** the NBT of a block entity names an entry by a String key, not by a numeric
