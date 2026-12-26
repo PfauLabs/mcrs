@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
 use mcrs_minecraft_protocol_serverbound::{MoveFlags, Position};
+use mcrs_minecraft_text::Text;
 
 use crate::server::RunningServer;
 
@@ -15,14 +16,14 @@ async fn send_until_disconnected<P: Encode + Packet>(
     connection: &mut RawConnection,
     packet: &P,
     interval: Duration,
-) -> String {
+) -> Text {
     loop {
         connection.write_packet_fallible(packet).unwrap();
         connection.flush().unwrap();
         while let Some(received) = connection.try_recv().unwrap() {
             if received.id == ClientboundDisconnect::ID {
                 let disconnect = ClientboundDisconnect::decode(&mut &received.payload[..]).unwrap();
-                return format!("{:?}", disconnect.reason);
+                return disconnect.reason.to_text().unwrap();
             }
         }
         tokio::time::sleep(interval).await;
@@ -33,7 +34,7 @@ fn reason_of<P: Encode + Packet>(
     network: ServerNetworkPlugin,
     packet: &P,
     interval: Duration,
-) -> String {
+) -> Text {
     let server = RunningServer::start(network);
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let reason = runtime.block_on(async {
@@ -59,9 +60,9 @@ fn a_move_with_a_nan_coordinate_disconnects_a_joined_client() {
         &not_finite,
         Duration::from_millis(50),
     );
-    assert!(
-        reason.contains("multiplayer.disconnect.invalid_player_movement"),
-        "{reason}"
+    assert_eq!(
+        reason,
+        Text::translate("multiplayer.disconnect.invalid_player_movement", Vec::new())
     );
 }
 
@@ -76,8 +77,8 @@ fn a_rate_above_the_limit_disconnects_a_joined_client() {
         &ServerboundClientTickEnd,
         Duration::from_millis(10),
     );
-    assert!(
-        reason.contains("disconnect.exceeded_packet_rate"),
-        "{reason}"
+    assert_eq!(
+        reason,
+        Text::translate("disconnect.exceeded_packet_rate", Vec::new())
     );
 }
