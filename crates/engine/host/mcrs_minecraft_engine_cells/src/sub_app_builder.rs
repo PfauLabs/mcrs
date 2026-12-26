@@ -51,7 +51,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 
 #[derive(Clone)]
@@ -88,7 +88,7 @@ impl DimensionFacts {
             has_sky: dimension_type.has_skylight,
             has_weather: environment.can_have_weather,
             has_fast_lava: environment.has_fast_lava(),
-            sea_level: noise_sea_level(host, &request.dimension).unwrap_or_default(),
+            sea_level: generator_sea_level(host, &request.dimension).unwrap_or_default(),
         })
     }
 
@@ -102,18 +102,19 @@ impl DimensionFacts {
     }
 }
 
-fn noise_sea_level(host: &World, dimension: &ResourceKeyBuf<Dimension>) -> Option<SeaLevel> {
+fn generator_sea_level(host: &World, dimension: &ResourceKeyBuf<Dimension>) -> Option<SeaLevel> {
     let entry = host
         .get_resource::<DimensionGenerators>()?
         .get(host.get_resource::<DimensionList>()?, dimension)?;
-    let ChunkGenerator::Noise(generator) = &entry.generator else {
-        return None;
-    };
-    let settings = host
-        .get_resource::<CurrentRegistries>()?
-        .registry::<NoiseGeneratorSettings>()?
-        .get(generator.settings)?;
-    Some(SeaLevel(settings.sea_level))
+    match &entry.generator {
+        ChunkGenerator::Noise(generator) => host
+            .get_resource::<CurrentRegistries>()?
+            .registry::<NoiseGeneratorSettings>()?
+            .get(generator.settings)
+            .map(|settings| SeaLevel(settings.sea_level)),
+        ChunkGenerator::Flat(_) => Some(SeaLevel(FlatChunkGenerator::SEA_LEVEL)),
+        ChunkGenerator::Debug => None,
+    }
 }
 
 pub(crate) struct CollectedDimension {
