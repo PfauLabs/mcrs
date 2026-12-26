@@ -23,6 +23,7 @@ use crate::command::commands::load_stone_column_at;
 use crate::mob::mob_ai::{run, start_with};
 use crate::mob::mob_replication::mob_entities;
 use crate::packet_viewer::PacketViewer;
+use crate::support::{chats, failed};
 
 const POSE: u8 = 6;
 const HEALTH: u8 = 9;
@@ -240,6 +241,12 @@ fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
         let line = format!("summon {} {x} 64 4", kind.as_static_str());
         run(&mut server, operator, &line);
     }
+    let packets = run(&mut server, operator, "summon minecraft:ghast 14 64 4");
+    assert_eq!(
+        chats(&packets),
+        [failed("commands.summon.failed")],
+        "a type without a kind makes no mob"
+    );
     server.ticks(operator, 1);
     assert!(positions(&mut server).into_keys().eq(kinds));
 }

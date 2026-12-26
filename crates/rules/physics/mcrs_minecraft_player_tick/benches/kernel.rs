@@ -190,7 +190,14 @@ fn bench_entities(c: &mut Criterion) {
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
     let key = EntityUuid::from_u128(0);
-    let walker_row = motion_row(EntityType::Zombie).expect("a zombie has a motion row");
+    let rows = [EntityType::Zombie, EntityType::Item].map(motion_row);
+    assert!(
+        rows.iter().all(Option::is_some),
+        "a zombie and an item move"
+    );
+    let [Some(walker_row), Some(item_row)] = rows else {
+        return;
+    };
     let walker = BodyState {
         position: DVec3::new(20.5, f64::from(floor + 1), 20.5),
         velocity: DVec3::new(0.1, -0.0784, 0.05),
@@ -238,7 +245,6 @@ fn bench_entities(c: &mut Criterion) {
             )
         });
     });
-    let item_row = motion_row(EntityType::Item).expect("an item has a motion row");
     let item = BodyState {
         position: DVec3::new(32.5, 50.0, 32.5),
         velocity: DVec3::new(0.01, 0.2, -0.01),

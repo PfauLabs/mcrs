@@ -563,17 +563,6 @@ fn cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_ti
         &mut server,
         operator,
         &mut viewer,
-        "summon minecraft:ghast 8 64 4",
-    );
-    assert_eq!(
-        key, "commands.summon.failed",
-        "a type without a kind makes no mob"
-    );
-
-    let (key, _) = run(
-        &mut server,
-        operator,
-        &mut viewer,
         "execute as @e[type=minecraft:pig,name=mbs0] run damage @s 0 minecraft:cactus",
     );
     assert_eq!(key, "commands.damage.success");
