@@ -1,29 +1,31 @@
 use alloc::string::ToString;
 
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
-use mcrs_minecraft_item_shape::{NameTable, ShapeError};
-use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule,
-    apply_block_rules, substitute_entry, substitute_key,
+    KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule, Step, TextForm,
+    apply_block_rules, substitute_key,
 };
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use crate::component_form;
-use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
-use crate::text::{self, Conversion, entity_type_up, take};
+use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
+use crate::text::{self, take};
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_4);
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
 const PREDICATES: &str = "predicates";
 const COUNT: &str = "count";
+const TEXT_COMPONENTS: [DataComponentType; 4] = [
+    DataComponentType::CustomName,
+    DataComponentType::ItemName,
+    DataComponentType::Lore,
+    DataComponentType::WrittenBookContent,
+];
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
     |(), key| substitute_key(&KEY_SUBSTITUTES, key),
@@ -33,7 +35,12 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: PAIR,
     keys: &KEY_SUBSTITUTES,
-    item: Some(item_down),
+    texts: TextForm::Json {
+        components: &TEXT_COMPONENTS,
+        read_json: text::from_json,
+        read_nbt: text_up,
+    },
+    finish: Some(component_form::finish),
     conversions: &[],
     uuid: None,
     atlases: &[],
@@ -42,7 +49,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     events: Some(text::events_down),
     blocks: &BLOCK_RULES,
     renames: &[],
-    key_renames: &[],
+    key_renames: &KEY_RENAMES,
 };
 
 pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
@@ -50,66 +57,26 @@ pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn json(text: &mut NbtTag) -> u64 {
-    text::to_json(&HOVERS, text).lost()
-}
-
-fn item_down(hovers: &NbtRules, item: &mut NbtCompound) -> HoverItem {
-    hover_item(item, Side::Down(hovers))
-}
-
-fn item_up(item: &mut NbtCompound) -> HoverItem {
-    hover_item(item, Side::Up)
-}
-
-pub(crate) fn lock_down(hovers: &NbtRules, lock: &mut NbtTag) -> Conversion {
-    walked_lock(lock, Side::Down(hovers))
-}
-
-pub(crate) fn lock_up(lock: &mut NbtTag) -> Conversion {
-    walked_lock(lock, Side::Up)
-}
-
-fn hover_item(item: &mut NbtCompound, side: Side<'_>) -> HoverItem {
-    let Some(pair) = PAIR else {
-        return HoverItem::Removed;
-    };
-    let mut stack = NbtTag::Compound(core::mem::take(item));
-    let mut keys = Keys::new(pair, side);
-    let source = keys.source();
-    let walked = walk_stack(source.stacks, &mut stack, source, &mut keys);
-    let lost = keys.lost;
-    let NbtTag::Compound(mut stack) = stack else {
-        return HoverItem::Removed;
-    };
-    if walked.is_err() {
-        return HoverItem::Removed;
+    match HOVERS.json(text) {
+        Some(lost) => lost,
+        None => 1,
     }
-    let changed = component_form::stack(pair, side.direction(), &mut stack);
-    *item = stack;
-    HoverItem::Kept(lost.saturating_add(changed))
 }
 
-fn walked_lock(lock: &mut NbtTag, side: Side<'_>) -> Conversion {
-    let (Some(pair), NbtTag::Compound(predicate)) = (PAIR, &mut *lock) else {
-        return Conversion::Failed;
-    };
-    let tests = match side {
-        Side::Down(_) => None,
-        Side::Up => predicate
+fn item_up(item: &mut NbtCompound) -> Step {
+    HOVERS.stack(Direction::Up, item)
+}
+
+pub(crate) fn lock_up(lock: &mut NbtTag) -> Option<u64> {
+    let tests = match lock {
+        NbtTag::Compound(predicate) => predicate
             .child_tags
             .iter()
             .position(|(name, _)| name == PREDICATES)
             .zip(take(predicate, PREDICATES)),
+        _ => None,
     };
-    let mut keys = Keys::new(pair, side);
-    let source = keys.source();
-    let Some(node) = source.stacks.root_node(ITEM_PREDICATE_ROOT) else {
-        return Conversion::Failed;
-    };
-    if walk_saved(source.stacks, node, lock, source, &mut keys).is_err() {
-        return Conversion::Failed;
-    }
-    let changed = component_form::lock(pair, side.direction(), lock);
+    let lost = HOVERS.lock(Direction::Up, lock)?;
     if let (Some((at, tests)), NbtTag::Compound(predicate)) = (tests, lock) {
         let mut walked = core::mem::take(&mut predicate.child_tags).into_iter();
         let fields = &mut predicate.child_tags;
@@ -117,7 +84,7 @@ fn walked_lock(lock: &mut NbtTag, side: Side<'_>) -> Conversion {
         fields.push((PREDICATES.to_string(), tests));
         fields.extend(walked);
     }
-    Conversion::Done(keys.lost.saturating_add(changed))
+    Some(lost)
 }
 
 pub(crate) fn compound(compound: &mut NbtCompound) -> u64 {
@@ -147,107 +114,13 @@ fn is_stack(compound: &NbtCompound) -> bool {
 
 pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {
     let source = stack.clone();
-    match item_down(&HOVERS, stack) {
-        HoverItem::Kept(lost) => lost,
-        HoverItem::Removed => {
+    match HOVERS.stack(Direction::Down, stack) {
+        Step::Kept => 0,
+        Step::Changed { lost } => lost,
+        Step::Removed => {
             *stack = source;
             stack.child_tags.retain(|(name, _)| name != COMPONENTS);
             1
         }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Side<'h> {
-    Down(&'h NbtRules),
-    Up,
-}
-
-impl Side<'_> {
-    fn direction(self) -> Direction {
-        match self {
-            Side::Down(_) => Direction::Down,
-            Side::Up => Direction::Up,
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TextForm {
-    Json,
-    Nbt,
-}
-
-struct Keys<'h> {
-    pair: LayoutPair,
-    side: Side<'h>,
-    texts: TextForm,
-    lost: u64,
-}
-
-impl<'h> Keys<'h> {
-    fn new(pair: LayoutPair, side: Side<'h>) -> Self {
-        Self {
-            pair,
-            side,
-            texts: TextForm::Nbt,
-            lost: 0,
-        }
-    }
-
-    fn source(&self) -> &'static Layouts {
-        match self.side {
-            Side::Down(_) => self.pair.newer,
-            Side::Up => self.pair.older,
-        }
-    }
-}
-
-impl SavedSink for Keys<'_> {
-    fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
-        match (self.side, name) {
-            (Side::Down(_), name) => {
-                let _ = substitute_entry(table, name, &KEY_SUBSTITUTES, OLDER);
-            }
-            (Side::Up, NbtTag::String(key)) if table == NameTable::EntityType => {
-                entity_type_up(key);
-            }
-            (Side::Up, _) => {}
-        }
-        Ok(())
-    }
-
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
-        let lost = match (self.side, self.texts) {
-            (Side::Down(hovers), TextForm::Json) => match text::to_json(hovers, text) {
-                Conversion::Done(lost) => lost,
-                Conversion::Failed => return Err(ShapeError::Malformed),
-            },
-            (Side::Down(hovers), TextForm::Nbt) => hovers.tree(text),
-            (Side::Up, TextForm::Json) => text::from_json(text),
-            (Side::Up, TextForm::Nbt) => text::up(text, item_up),
-        };
-        self.lost = self.lost.saturating_add(lost);
-        Ok(())
-    }
-
-    fn component(&mut self, component: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
-        self.texts = match self.source().component_type(u32::from(component.0)) {
-            Some(
-                DataComponentType::CustomName
-                | DataComponentType::ItemName
-                | DataComponentType::Lore
-                | DataComponentType::WrittenBookContent,
-            ) => TextForm::Json,
-            _ => TextForm::Nbt,
-        };
-        Ok(())
-    }
-
-    fn rejected(&mut self, key: Rejected, _: ShapeError) -> Result<(), ShapeError> {
-        self.lost = self
-            .lost
-            .saturating_add(u64::from(key != Rejected::Removal));
-        Ok(())
     }
 }

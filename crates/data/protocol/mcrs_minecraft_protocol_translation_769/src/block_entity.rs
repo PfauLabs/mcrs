@@ -2,13 +2,14 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, full_key, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::data::KEY_SUBSTITUTES;
 use crate::entity::{Saddle, saddle_of};
 use crate::saved::{self, HOVERS};
-use crate::text::{Conversion, take};
+use crate::text::take;
 
 const SIDES: [&str; 2] = ["front_text", "back_text"];
 const MESSAGES: [&str; 2] = ["messages", "filtered_messages"];
@@ -31,9 +32,9 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
     let mut lost = spawns(block);
     lost = lost.saturating_add(texts(block));
     let lock = take(block, LOCK).and_then(|mut lock| {
-        let converted = saved::lock_down(&HOVERS, &mut lock);
-        lost = lost.saturating_add(converted.lost());
-        (converted != Conversion::Failed).then_some(lock)
+        let converted = HOVERS.lock(Direction::Down, &mut lock);
+        lost = lost.saturating_add(converted.unwrap_or(1));
+        converted.map(|_| lock)
     });
     let components = take(block, COMPONENTS).map(|components| {
         let mut item = NbtCompound::new();

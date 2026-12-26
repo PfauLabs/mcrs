@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    NbtConversion, NbtRules, ObjectContent, Place, Step, substitute_key,
+    NbtConversion, NbtRules, ObjectContent, Place, Step, TextForm, substitute_key,
 };
 
 use crate::body::{self, ATLASES, WALK};
@@ -16,7 +16,8 @@ const ENTITY_DATA: &str = "entity_data";
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_9),
     keys: &KEY_SUBSTITUTES,
-    item: None,
+    texts: TextForm::Nbt,
+    finish: None,
     conversions: &CONVERSIONS,
     uuid: None,
     atlases: &ATLASES,

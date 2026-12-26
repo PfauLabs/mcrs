@@ -21,8 +21,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::component_form::{debug_stick, ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
-use crate::saved::{HOVERS, lock_down, lock_up, text_up};
-use crate::text::Conversion;
+use crate::saved::{HOVERS, lock_up, text_up};
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
 };
@@ -356,10 +355,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let mut lock = self.core.saved_tag(token)?;
         let before = lock.clone();
         let lost = match self.core.direction() {
-            Direction::Down => lock_down(&HOVERS, &mut lock),
+            Direction::Down => HOVERS.lock(Direction::Down, &mut lock),
             Direction::Up => lock_up(&mut lock),
         };
-        let Conversion::Done(lost) = lost else {
+        let Some(lost) = lost else {
             return self.core.remove_later(at);
         };
         self.core.count(lost);

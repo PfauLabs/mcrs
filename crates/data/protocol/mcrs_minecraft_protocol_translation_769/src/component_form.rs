@@ -4,10 +4,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{child_mut, filter_debug_stick, same_key};
+use mcrs_minecraft_protocol_translation_rules::{Step, child_mut, filter_debug_stick, same_key};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
@@ -18,6 +19,7 @@ use crate::tooltip::{
     Types,
 };
 
+const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const REMOVAL: char = '!';
 const SHOW_IN_TOOLTIP: &str = "show_in_tooltip";
 const LEVELS: &str = "levels";
@@ -49,16 +51,17 @@ const ACTIVE: &str = "active";
 const AWAKE: &str = "awake";
 const UPROOTED: &str = "uprooted";
 
-pub(crate) fn stack(pair: LayoutPair, direction: Direction, stack: &mut NbtCompound) -> u64 {
+pub(crate) fn finish(direction: Direction, value: &mut NbtCompound) -> Step {
+    let Some(pair) = PAIR else {
+        return Step::Kept;
+    };
+    let item = item_id(pair.older, value);
+    let Some(NbtTag::Compound(components)) = child_mut(value, COMPONENTS) else {
+        return Step::Kept;
+    };
     let mut forms = Forms::new(pair, direction);
-    forms.stack(stack);
-    forms.lost
-}
-
-pub(crate) fn lock(pair: LayoutPair, direction: Direction, lock: &mut NbtTag) -> u64 {
-    let mut forms = Forms::new(pair, direction);
-    forms.lock(lock);
-    forms.lost
+    forms.components(components, item);
+    Step::Changed { lost: forms.lost }
 }
 
 struct Forms {

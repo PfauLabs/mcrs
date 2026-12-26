@@ -1,6 +1,9 @@
+use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, HoverItem, KeySubstitute, NbtRules, ObjectContent, child_mut,
+    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, Step, TextForm, child_mut,
 };
 
 static KEYS: [KeySubstitute; 2] = [
@@ -16,25 +19,26 @@ static KEYS: [KeySubstitute; 2] = [
     },
 ];
 
-fn keep(_: &NbtRules, _: &mut NbtCompound) -> HoverItem {
-    HoverItem::Kept(0)
+fn keep(_: Direction, _: &mut NbtCompound) -> Step {
+    Step::Kept
 }
 
-fn remove_components(_: &NbtRules, item: &mut NbtCompound) -> HoverItem {
+fn remove_components(_: Direction, item: &mut NbtCompound) -> Step {
     match child_mut(item, "components") {
         Some(NbtTag::Compound(components)) if !components.child_tags.is_empty() => {
             components.child_tags.clear();
-            HoverItem::Kept(2)
+            Step::Changed { lost: 2 }
         }
-        _ => HoverItem::Kept(0),
+        _ => Step::Kept,
     }
 }
 
-fn hovers(item: fn(&NbtRules, &mut NbtCompound) -> HoverItem) -> NbtRules {
+fn hovers(finish: fn(Direction, &mut NbtCompound) -> Step) -> NbtRules {
     NbtRules {
-        layouts: None,
+        layouts: LayoutPair::above(PROTOCOL_1_21_4),
         keys: &KEYS,
-        item: Some(item),
+        texts: TextForm::Nbt,
+        finish: Some(finish),
         conversions: &[],
         uuid: None,
         atlases: &[AtlasSubstitute {
@@ -121,7 +125,7 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
         (
             "components that the hook removes",
             hovers(remove_components),
-            show_item("minecraft:stone", &["minecraft:rarity"]),
+            show_item("minecraft:stone", &["minecraft:custom_data"]),
             show_item("minecraft:stone", &[]),
             2,
         ),

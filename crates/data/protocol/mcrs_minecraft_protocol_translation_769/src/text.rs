@@ -3,13 +3,13 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Mapped, NbtRules, child_mut, substitute_of,
+    Mapped, Step, child_mut, each_text, remove_hovers, substitute_of,
 };
 use mcrs_minecraft_text::field_name::{
-    ACTION, CLICK_EVENT, COMPONENTS, EXTRA, HOVER_EVENT, ID, NAME, SEPARATOR, SHOW_ENTITY,
-    SHOW_ITEM, SHOW_TEXT, TYPE, UUID, VALUE, WITH,
+    ACTION, CLICK_EVENT, COMPONENTS, HOVER_EVENT, ID, NAME, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
+    TYPE, UUID, VALUE,
 };
-use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri, json_to_text, text_to_json};
+use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri, json_to_text};
 
 use crate::data::KEY_RENAMES;
 
@@ -27,22 +27,7 @@ const COMMAND: &str = "command";
 const PAGE: &str = "page";
 const FIRST_PAGE: i32 = 1;
 
-pub(crate) type ItemUp = fn(&mut NbtCompound) -> HoverItem;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Conversion {
-    Done(u64),
-    Failed,
-}
-
-impl Conversion {
-    pub(crate) fn lost(self) -> u64 {
-        match self {
-            Self::Done(lost) => lost,
-            Self::Failed => 1,
-        }
-    }
-}
+pub(crate) type ItemUp = fn(&mut NbtCompound) -> Step;
 
 struct Names {
     from: &'static str,
@@ -221,37 +206,6 @@ pub(crate) fn entity_type_up(key: &mut String) {
     }
 }
 
-fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
-    match tag {
-        NbtTag::List(texts) => texts.iter_mut().for_each(|text| each_text(text, visit)),
-        NbtTag::Compound(text) => {
-            for (name, child) in &mut text.child_tags {
-                if matches!(name.as_str(), EXTRA | WITH | SEPARATOR) {
-                    each_text(child, visit);
-                }
-            }
-            visit(text);
-        }
-        _ => {}
-    }
-}
-
-fn remove_hovers(text: &mut NbtTag, hover: &str) {
-    each_text(text, &mut |text| {
-        text.child_tags.retain(|(name, _)| name != hover);
-    });
-}
-
-pub(crate) fn to_json(hovers: &NbtRules, text: &mut NbtTag) -> Conversion {
-    remove_hovers(text, HOVER_EVENT);
-    let degraded = hovers.tree(text);
-    let Ok(json) = text_to_json(text) else {
-        return Conversion::Failed;
-    };
-    *text = NbtTag::String(json);
-    Conversion::Done(degraded)
-}
-
 pub(crate) fn from_json(text: &mut NbtTag) -> u64 {
     let NbtTag::String(json) = text else {
         return 0;
@@ -267,7 +221,7 @@ pub(crate) fn from_json(text: &mut NbtTag) -> u64 {
     };
     *text = parsed;
     remove_hovers(text, OLDER_HOVER_EVENT);
-    up(text, |_| HoverItem::Removed)
+    up(text, |_| Step::Removed)
 }
 
 pub(crate) fn up(text: &mut NbtTag, item: ItemUp) -> u64 {
@@ -287,8 +241,9 @@ fn hover_text_up(text: &mut NbtCompound, item: ItemUp) -> u64 {
     let field = match hover.get_string(ACTION) {
         Some(SHOW_ITEM) => {
             return match item(hover) {
-                HoverItem::Kept(pruned) => mapped.dropped.saturating_add(pruned),
-                HoverItem::Removed => {
+                Step::Kept => mapped.dropped,
+                Step::Changed { lost } => mapped.dropped.saturating_add(lost),
+                Step::Removed => {
                     take(text, HOVER_EVENT);
                     mapped.dropped.saturating_add(1)
                 }

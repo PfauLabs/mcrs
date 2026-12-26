@@ -7,7 +7,8 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
-    Step, apply_block_rules, filter_debug_stick, full_key, literal_object, substitute_key,
+    Step, TextForm, apply_block_rules, filter_debug_stick, full_key, literal_object,
+    substitute_key,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
@@ -22,7 +23,8 @@ const UUID_INTS: usize = 4;
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_7),
     keys: &KEY_SUBSTITUTES,
-    item: None,
+    texts: TextForm::Nbt,
+    finish: None,
     conversions: &CONVERSIONS,
     uuid: Some(int_or_hyphenated_uuid),
     atlases: &[],

@@ -4,7 +4,8 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, NbtRules, ObjectContent, child_mut, direct_sound, substitute_key,
+    CompoundWalk, KeyWalk, NbtRules, ObjectContent, TextForm, child_mut, direct_sound,
+    substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -23,7 +24,8 @@ static WALK: CompoundWalk<()> = CompoundWalk {
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_6),
     keys: &KEY_SUBSTITUTES,
-    item: None,
+    texts: TextForm::Nbt,
+    finish: None,
     conversions: &[],
     uuid: None,
     atlases: &[],

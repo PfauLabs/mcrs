@@ -8,8 +8,9 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
-    Step, apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects,
-    names_source_only_attribute, retain_counted, same_key, substitute_key,
+    Step, TextForm, apply_block_rules, child_mut, drop_attribute_modifiers,
+    drop_source_only_effects, names_source_only_attribute, retain_counted, same_key,
+    substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -55,7 +56,8 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_5),
     keys: &KEY_SUBSTITUTES,
-    item: None,
+    texts: TextForm::Nbt,
+    finish: None,
     conversions: &CONVERSIONS,
     uuid: None,
     atlases: &[],

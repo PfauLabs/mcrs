@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, KeySubstitute, KeyWalk, ListSounds, Mapped, NbtConversion, NbtRules,
-    ObjectContent, Place, SoundIdKey, SoundRule, Step, child_mut, never_changes, retain_counted,
-    same_key,
+    ObjectContent, Place, SoundIdKey, SoundRule, Step, TextForm, child_mut, never_changes,
+    retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -25,7 +25,8 @@ pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper",
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_2),
     keys: &KEY_SUBSTITUTES,
-    item: None,
+    texts: TextForm::Nbt,
+    finish: None,
     conversions: &CONVERSIONS,
     uuid: None,
     atlases: &[],
