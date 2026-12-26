@@ -1,13 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, Shape, ShapeError, Token, WireCheck,
+    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, Shape, ShapeError, Token, WireCheck,
     WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
@@ -30,6 +32,7 @@ use mcrs_minecraft_protocol_translation::{Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use crate::capture::{records_of, split};
 use crate::pipeline::spawn;
@@ -43,9 +46,12 @@ const DATA_NAMES: usize = 1024;
 const STICK: &str = "minecraft:stick";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
 const LOCK: &str = "minecraft:lock";
+const ITEM_MODEL: &str = "minecraft:item_model";
 const CUSTOM_NAME: &str = "minecraft:custom_name";
 const CONTAINER: &str = "minecraft:container";
 const ENTITY: i32 = 9001;
+const PREDICATE_TYPES: &str = "minecraft:data_component_predicate_type";
+const SUB_PREDICATE_TYPES: &str = "minecraft:item_sub_predicate_type";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Carrier {
@@ -211,6 +217,14 @@ static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(|| {
         .collect()
 });
 
+static STICK_DEFAULTS: LazyLock<BTreeMap<String, IgnoredAny>> = LazyLock::new(|| {
+    let path = "../../../../assets/mcrs/protocol_translation/778/item_defaults.json";
+    let text = std::fs::read(path).unwrap();
+    let mut items: BTreeMap<String, BTreeMap<String, IgnoredAny>> =
+        serde_json::from_slice(&text).unwrap();
+    items.remove(STICK).unwrap()
+});
+
 type Registries = BTreeMap<String, Vec<String>>;
 
 static REGISTRIES: LazyLock<BTreeMap<i32, Registries>> = LazyLock::new(|| {
@@ -223,7 +237,16 @@ static REGISTRIES: LazyLock<BTreeMap<i32, Registries>> = LazyLock::new(|| {
 });
 
 fn registry(protocol: i32, name: &str) -> &'static [String] {
-    REGISTRIES[&protocol].get(name).map_or(&[], Vec::as_slice)
+    let registries = &REGISTRIES[&protocol];
+    let renamed = || {
+        registries
+            .get(SUB_PREDICATE_TYPES)
+            .filter(|_| name == PREDICATE_TYPES)
+    };
+    registries
+        .get(name)
+        .or_else(renamed)
+        .map_or(&[], Vec::as_slice)
 }
 
 fn source_only(client: i32, table: NameTable) -> Vec<&'static str> {
@@ -281,6 +304,14 @@ impl NameLookup for ClientNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let key = self.list(table).get(usize::from(id))?;
         ResourceLocation::read(key).ok()
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        report_names().unwrap().tag_id(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        report_names().unwrap().tag_name(table, id)
     }
 }
 
@@ -674,6 +705,7 @@ struct Output<'c> {
     name: &'c str,
     table: NameTable,
     values: usize,
+    patched: usize,
     kept: bool,
     found: Vec<String>,
 }
@@ -686,6 +718,7 @@ impl<'c> Output<'c> {
             name,
             table,
             values: 0,
+            patched: 0,
             kept: false,
             found: Vec::new(),
         }
@@ -722,12 +755,28 @@ impl<'c> Output<'c> {
                         self.kept = true;
                         self.found.push(format!("sends the key {name}"));
                     }
+                    if key == "id"
+                        && self.protocol <= 772
+                        && matches!(
+                            self.table,
+                            NameTable::EntityType | NameTable::BlockEntityType
+                        )
+                        && matches!(child, NbtTag::String(_))
+                    {
+                        self.values += 1;
+                    }
                     if key == "sound_id" {
                         self.value_of(NameTable::SoundEvent);
                     }
                     if !matches!(
                         key.as_str(),
-                        CUSTOM_DATA | "custom_data" | "payload" | "sound_id"
+                        CUSTOM_DATA
+                            | "custom_data"
+                            | "payload"
+                            | "sound_id"
+                            | ITEM_MODEL
+                            | "model"
+                            | "asset_id"
                     ) {
                         self.scan(child);
                     }
@@ -790,7 +839,7 @@ impl<'c> Output<'c> {
         }
     }
 
-    fn component(&mut self, kind: ComponentType, mut wire: &[u8]) {
+    fn component(&mut self, kind: ComponentType, mut wire: &[u8], patched: bool, counted: bool) {
         let table = self.layouts.stacks;
         let lookup = ClientNames(self.protocol);
         let Some(key) =
@@ -799,7 +848,7 @@ impl<'c> Output<'c> {
             return;
         };
         let mut value = Vec::new();
-        if key == CUSTOM_DATA {
+        if key == CUSTOM_DATA || key == ITEM_MODEL || patched {
             return;
         }
         let whole = wire;
@@ -811,13 +860,14 @@ impl<'c> Output<'c> {
             }
             return;
         }
-        let Some(Ok(mut tag)) =
-            Saved::new(table, kind, &value, &lookup).map(|saved| to_nbt_tag(&saved))
-        else {
+        let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
+        let saved = Saved::at_root(table, RootId::Component(kind), &value, &lookup);
+        let Some(Ok(mut tag)) = saved.filter(|_| persistent).map(|saved| to_nbt_tag(&saved)) else {
             return;
         };
+        let before = self.values;
         self.nbt(&tag);
-        let values = self.values;
+        let values = if counted { before } else { self.values };
         let root = table.component_root(kind).unwrap();
         if let Err(error) = walk_saved(table, root, &mut tag, &lookup, &mut Sink(self)) {
             self.found
@@ -909,6 +959,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
     }
 
     fn component(&mut self, raw: i32, _token: Token<'a>) -> Result<Patch, ShapeError> {
+        self.0.patched += 1;
         self.0.id(NameTable::DataComponentType, raw);
         Ok(Patch::Keep(raw))
     }
@@ -926,9 +977,13 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         level: u32,
     ) -> Result<(), ShapeError> {
         let start = *input;
+        let patched = self.0.patched;
+        let values = self.0.values;
         walk.value(root, input, level, self)?;
-        self.0
-            .component(component, &start[..start.len() - input.len()]);
+        let patched = self.0.patched != patched;
+        let counted = self.0.values != values;
+        let wire = &start[..start.len() - input.len()];
+        self.0.component(component, wire, patched, counted);
         Ok(())
     }
 
@@ -955,6 +1010,13 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
         if let Some((_, root)) = SavedPlace::of(table, table, node) {
+            if let NbtTag::Compound(map) = &mut tag
+                && !REGISTRIES[&self.0.protocol].contains_key(PREDICATE_TYPES)
+            {
+                map.child_tags.retain(|(key, child)| {
+                    key != "predicates" || !matches!(child, NbtTag::Compound(_))
+                });
+            }
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }
@@ -998,6 +1060,14 @@ fn values_of(packet: &str, input: &[u8], case: &Case) -> usize {
     read.values
 }
 
+fn keeps_meaning(protocol: i32, case: &Case) -> bool {
+    match case.path.as_str() {
+        "components.!" => !STICK_DEFAULTS.contains_key(&case.name),
+        "minecraft:equippable.shearing_sound" => protocol < 771,
+        path => path.starts_with("minecraft:tooltip_display.hidden_components"),
+    }
+}
+
 #[derive(Default)]
 struct Report {
     failures: BTreeMap<Gap, Vec<String>>,
@@ -1006,18 +1076,38 @@ struct Report {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Gap {
-    client: i32,
+    kind: Kind,
+    registry: String,
+    path: String,
     carrier: Carrier,
-    table: String,
+    client: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Leak,
+    Uncounted,
+}
+
+fn normalized(path: &str, name: &str) -> String {
+    let mut out = String::new();
+    let mut rest = path;
+    while let Some(at) = rest.find('[') {
+        out.push_str(&rest[..=at]);
+        rest = &rest[at + 1..];
+        rest = rest.trim_start_matches(|digit: char| digit.is_ascii_digit());
+    }
+    out.push_str(rest);
+    if let Some(head) = out.strip_suffix(name)
+        && head.ends_with('.')
+    {
+        out = format!("{head}N");
+    }
+    out.replace("minecraft:", "")
 }
 
 impl Report {
     fn run(&mut self, client: &mut Client, carrier: Carrier, case: &Case) {
-        let gap = Gap {
-            client: client.protocol,
-            carrier,
-            table: case.table.registry().to_string(),
-        };
         let Some(input) = sent(carrier, case) else {
             if case.component != "removal" {
                 self.setup
@@ -1056,14 +1146,25 @@ impl Report {
             }
             output.packet(input.packet, body);
         }
+        let direct = case.table == NameTable::SoundEvent
+            && records
+                .iter()
+                .any(|record| holds(record, case.name.as_bytes()));
+        let mut kind = Kind::Leak;
         if !output.kept
+            && !direct
             && !lost
+            && !keeps_meaning(client.protocol, case)
+            && !(carrier == Carrier::Lock
+                && case.predicates.is_some()
+                && !REGISTRIES[&client.protocol].contains_key(PREDICATE_TYPES))
             && output.found.is_empty()
             && output.values < values_of(input.packet, &input.body, case)
         {
             output
                 .found
                 .push("loses the name with no counter".to_owned());
+            kind = Kind::Uncounted;
         }
         if !output.found.is_empty() {
             output.found.sort();
@@ -1077,21 +1178,30 @@ impl Report {
                 case.name,
                 output.found.join("; ")
             );
+            let registry = case.table.registry().to_string();
+            let gap = Gap {
+                kind,
+                registry: registry.replace("minecraft:", ""),
+                path: normalized(&case.path, &case.name),
+                carrier,
+                client: client.protocol,
+            };
             self.failures.entry(gap).or_default().push(message);
         }
     }
 
-    fn check(self, known: &[&[KnownGap]]) {
-        let found: BTreeSet<&Gap> = self.failures.keys().collect();
-        let listed: BTreeSet<Gap> = known
+    fn check(self, every_row_occurs: bool) {
+        let listed: BTreeSet<Gap> = GAPS
             .iter()
-            .copied()
-            .flatten()
-            .flat_map(|(table, carrier, clients)| {
-                clients.iter().map(move |client| Gap {
-                    client: *client,
-                    carrier: *carrier,
-                    table: format!("minecraft:{table}"),
+            .flat_map(|(kind, registry, path, carriers, clients)| {
+                carriers.iter().flat_map(move |carrier| {
+                    clients.clone().map(move |client| Gap {
+                        kind: *kind,
+                        registry: (*registry).to_owned(),
+                        path: (*path).to_owned(),
+                        carrier: *carrier,
+                        client,
+                    })
                 })
             })
             .collect();
@@ -1099,213 +1209,293 @@ impl Report {
             .failures
             .iter()
             .filter(|(gap, _)| !listed.contains(gap))
-            .map(|(_, failures)| format!("{} ({} cases)", failures[0], failures.len()))
+            .map(|(gap, failures)| format!("{gap:?} ({} cases): {}", failures.len(), failures[0]))
             .collect();
-        messages.extend(
-            listed
-                .iter()
-                .filter(|gap| !found.contains(gap))
-                .map(|gap| format!("the listed gap {gap:?} no longer occurs")),
-        );
+        if every_row_occurs {
+            messages.extend(
+                listed
+                    .iter()
+                    .filter(|gap| !self.failures.contains_key(gap))
+                    .map(|gap| format!("the listed gap {gap:?} no longer occurs")),
+            );
+        }
         messages.extend(self.setup.iter().map(|setup| format!("no input: {setup}")));
         assert!(messages.is_empty(), "{}", messages.join("\n"));
     }
 }
 
-type KnownGap = (&'static str, Carrier, &'static [i32]);
+type Row = (
+    Kind,
+    &'static str,
+    &'static str,
+    &'static [Carrier],
+    RangeInclusive<i32>,
+);
 
-const KNOWN_GAPS: &[KnownGap] = &[
-    ("attribute", Carrier::Lock, &[769, 771, 772, 773, 774, 775]),
+const W: Carrier = Carrier::Wire;
+const CO: Carrier = Carrier::Container;
+const L: Carrier = Carrier::Lock;
+const H: Carrier = Carrier::Hover;
+const N: Carrier = Carrier::CustomName;
+const D: Carrier = Carrier::Dialog;
+const B: Carrier = Carrier::BlockEntity;
+const E: Carrier = Carrier::EntityData;
+
+const GAPS: &[Row] = &[
     (
+        Kind::Leak,
+        "attribute",
+        "attribute_modifiers[].type",
+        &[L],
+        769..=775,
+    ),
+    (Kind::Leak, "block", "can_break.blocks", &[L], 769..=769),
+    (Kind::Leak, "block", "can_place_on.blocks", &[L], 769..=769),
+    (
+        Kind::Leak,
         "block",
-        Carrier::BlockEntity,
-        &[771, 772, 773, 774, 775, 776, 777],
+        "debug_stick_state.N",
+        &[W, CO, H, N, B, E],
+        769..=777,
     ),
-    ("block", Carrier::Container, &[771, 773, 774, 775, 776, 777]),
+    (Kind::Leak, "block", "debug_stick_state.N", &[D], 771..=777),
     (
-        "block",
-        Carrier::CustomName,
-        &[769, 771, 773, 774, 775, 776, 777],
-    ),
-    ("block", Carrier::Dialog, &[771, 773, 774, 775, 776, 777]),
-    (
-        "block",
-        Carrier::EntityData,
-        &[771, 773, 774, 775, 776, 777],
-    ),
-    ("block", Carrier::Hover, &[771, 773, 774, 775, 776, 777]),
-    ("block", Carrier::Lock, &[769]),
-    ("block", Carrier::Wire, &[771, 773, 774, 775, 776, 777]),
-    (
+        Kind::Leak,
         "block_entity_type",
-        Carrier::BlockEntity,
-        &[769, 770, 771, 772],
+        "block_entity_data.id",
+        &[W, CO, H, N, B, E],
+        769..=772,
     ),
     (
+        Kind::Leak,
         "block_entity_type",
-        Carrier::Container,
-        &[769, 770, 771, 772],
+        "block_entity_data.id",
+        &[L],
+        769..=775,
     ),
     (
+        Kind::Leak,
         "block_entity_type",
-        Carrier::CustomName,
-        &[769, 770, 771, 772],
+        "block_entity_data.id",
+        &[D],
+        771..=772,
     ),
-    ("block_entity_type", Carrier::Dialog, &[771, 772]),
     (
-        "block_entity_type",
-        Carrier::EntityData,
-        &[769, 770, 771, 772],
-    ),
-    ("block_entity_type", Carrier::Hover, &[769, 770, 771, 772]),
-    (
-        "block_entity_type",
-        Carrier::Lock,
-        &[769, 770, 771, 772, 773, 774, 775],
-    ),
-    ("block_entity_type", Carrier::Wire, &[769, 770, 771, 772]),
-    ("data_component_predicate_type", Carrier::Lock, &[769]),
-    (
+        Kind::Leak,
         "data_component_type",
-        Carrier::BlockEntity,
-        &[770, 771, 772, 773, 774, 775, 776, 777],
+        "components",
+        &[B],
+        770..=773,
     ),
     (
+        Kind::Leak,
         "data_component_type",
-        Carrier::Container,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
+        "components",
+        &[H, N, D],
+        773..=773,
     ),
     (
+        Kind::Leak,
         "data_component_type",
-        Carrier::CustomName,
-        &[770, 771, 772, 773, 774, 775, 776, 777],
+        "components.!",
+        &[B],
+        770..=773,
     ),
     (
+        Kind::Leak,
         "data_component_type",
-        Carrier::Dialog,
-        &[771, 772, 773, 774, 775, 776, 777],
+        "components.!",
+        &[H, N, D],
+        773..=773,
     ),
     (
+        Kind::Leak,
         "data_component_type",
-        Carrier::EntityData,
-        &[769, 770, 771, 772, 773, 774, 775],
+        "tooltip_display.hidden_components[]",
+        &[L, H, N, B],
+        770..=777,
     ),
     (
+        Kind::Leak,
         "data_component_type",
-        Carrier::Hover,
-        &[770, 771, 772, 773, 774, 775, 776, 777],
+        "tooltip_display.hidden_components[]",
+        &[D],
+        771..=777,
     ),
+    (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
     (
-        "data_component_type",
-        Carrier::Lock,
-        &[770, 771, 772, 773, 774, 775, 776, 777],
-    ),
-    (
-        "data_component_type",
-        Carrier::Wire,
-        &[769, 770, 771, 772, 773, 774, 775],
-    ),
-    ("entity_type", Carrier::BlockEntity, &[769, 770]),
-    (
+        Kind::Leak,
         "entity_type",
-        Carrier::Container,
-        &[769, 770, 771, 772, 775, 776, 777],
+        "entity_data.id",
+        &[W, CO, H, N, E],
+        769..=772,
     ),
-    ("entity_type", Carrier::CustomName, &[769, 770, 772]),
-    ("entity_type", Carrier::Dialog, &[772]),
-    ("entity_type", Carrier::EntityData, &[769, 770, 771, 772]),
-    ("entity_type", Carrier::Hover, &[769, 770, 772]),
+    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=777),
+    (Kind::Leak, "entity_type", "entity_data.id", &[D], 771..=772),
     (
+        Kind::Leak,
         "entity_type",
-        Carrier::Lock,
-        &[769, 770, 771, 772, 773, 774, 775, 776, 777],
+        "equippable.allowed_entities[]",
+        &[L],
+        769..=773,
     ),
-    ("entity_type", Carrier::Wire, &[769, 770, 771, 772]),
     (
+        Kind::Leak,
         "item",
-        Carrier::BlockEntity,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
+        "can_break.predicates.container.items.contains[].items",
+        &[L],
+        769..=769,
     ),
-    ("item", Carrier::Container, &[769, 775, 776, 777]),
-    ("item", Carrier::CustomName, &[769, 772, 773, 774, 775, 776]),
-    ("item", Carrier::Dialog, &[772, 773, 774, 775, 776]),
-    ("item", Carrier::EntityData, &[769, 775, 776]),
-    ("item", Carrier::Hover, &[769, 772, 773, 774, 775, 776]),
-    ("item", Carrier::Lock, &[769]),
-    ("item", Carrier::Wire, &[769, 775, 776]),
     (
+        Kind::Leak,
+        "item",
+        "can_break.predicates.container.items.count[].test.items",
+        &[L],
+        769..=769,
+    ),
+    (Kind::Leak, "item", "id", &[H, N], 769..=772),
+    (Kind::Leak, "item", "id", &[D], 771..=772),
+    (Kind::Leak, "item", "lock.items[]", &[H, N, B], 769..=769),
+    (
+        Kind::Leak,
+        "item",
+        "pot_decorations.back.id",
+        &[B],
+        770..=776,
+    ),
+    (
+        Kind::Leak,
+        "item",
+        "pot_decorations.back.id",
+        &[H, N, D],
+        773..=776,
+    ),
+    (
+        Kind::Leak,
+        "item",
+        "pot_decorations.right.id",
+        &[B],
+        770..=776,
+    ),
+    (
+        Kind::Leak,
+        "item",
+        "pot_decorations.right.id",
+        &[H, N, D],
+        773..=776,
+    ),
+    (
+        Kind::Leak,
         "map_decoration_type",
-        Carrier::BlockEntity,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
+        "map_decorations.a.type",
+        &[H, N, B],
+        769..=776,
     ),
-    ("map_decoration_type", Carrier::Container, &[775, 776]),
     (
+        Kind::Leak,
         "map_decoration_type",
-        Carrier::CustomName,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
+        "map_decorations.a.type",
+        &[D],
+        771..=776,
     ),
     (
+        Kind::Leak,
         "map_decoration_type",
-        Carrier::Dialog,
-        &[771, 772, 773, 774, 775, 776],
+        "map_decorations.b.type",
+        &[H, N, B],
+        769..=776,
     ),
     (
+        Kind::Leak,
         "map_decoration_type",
-        Carrier::Hover,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
+        "map_decorations.b.type",
+        &[D],
+        771..=776,
     ),
     (
+        Kind::Leak,
         "mob_effect",
-        Carrier::BlockEntity,
-        &[770, 771, 772, 773, 774, 775, 776, 777],
+        "can_break.predicates.potion_contents.effects.contains[].N",
+        &[H, N, D, B],
+        777..=777,
     ),
-    ("mob_effect", Carrier::Container, &[775, 776, 777]),
     (
+        Kind::Leak,
         "mob_effect",
-        Carrier::CustomName,
-        &[769, 773, 774, 775, 776, 777],
+        "consumable.on_consume_effects[].effects[].id",
+        &[B],
+        770..=777,
     ),
-    ("mob_effect", Carrier::Dialog, &[773, 774, 775, 776, 777]),
-    ("mob_effect", Carrier::Hover, &[773, 774, 775, 776, 777]),
-    ("potion", Carrier::Container, &[777]),
-    ("potion", Carrier::CustomName, &[769]),
-    ("sound_event", Carrier::BlockEntity, &[769, 771]),
     (
+        Kind::Leak,
+        "mob_effect",
+        "consumable.on_consume_effects[].effects[].id",
+        &[H, N, D],
+        773..=777,
+    ),
+    (
+        Kind::Leak,
         "sound_event",
-        Carrier::Container,
-        &[769, 770, 771, 772, 773, 774, 775, 776, 777],
+        "consumable.on_consume_effects[].sound",
+        &[H, N, B],
+        770..=771,
     ),
-    ("sound_event", Carrier::CustomName, &[769, 771]),
-    ("sound_event", Carrier::Dialog, &[771]),
-    ("sound_event", Carrier::EntityData, &[769, 770]),
-    ("sound_event", Carrier::Hover, &[769, 771]),
-    ("sound_event", Carrier::Lock, &[769, 770, 771, 772, 773]),
-    ("sound_event", Carrier::Wire, &[769, 770]),
-];
-
-const EXHAUSTIVE_GAPS: &[KnownGap] = &[
-    ("attribute", Carrier::Lock, &[770]),
-    ("block", Carrier::BlockEntity, &[769, 770]),
-    ("block", Carrier::Container, &[769, 770, 772]),
-    ("block", Carrier::CustomName, &[770, 772]),
-    ("block", Carrier::Dialog, &[772]),
-    ("block", Carrier::EntityData, &[769, 770, 772]),
-    ("block", Carrier::Hover, &[769, 770, 772]),
-    ("block", Carrier::Wire, &[769, 770, 772]),
-    ("data_component_predicate_type", Carrier::Container, &[769]),
-    ("data_component_type", Carrier::EntityData, &[776]),
-    ("data_component_type", Carrier::Wire, &[776]),
-    ("entity_type", Carrier::CustomName, &[771]),
-    ("entity_type", Carrier::Dialog, &[771]),
-    ("entity_type", Carrier::Hover, &[771]),
-    ("item", Carrier::CustomName, &[770, 771]),
-    ("item", Carrier::Dialog, &[771]),
-    ("item", Carrier::Hover, &[770, 771]),
-    ("sound_event", Carrier::BlockEntity, &[770]),
-    ("sound_event", Carrier::CustomName, &[770]),
-    ("sound_event", Carrier::EntityData, &[775, 776, 777]),
-    ("sound_event", Carrier::Hover, &[770]),
-    ("sound_event", Carrier::Wire, &[775, 776, 777]),
+    (
+        Kind::Leak,
+        "sound_event",
+        "consumable.on_consume_effects[].sound",
+        &[D],
+        771..=771,
+    ),
+    (
+        Kind::Leak,
+        "sound_event",
+        "equippable.shearing_sound",
+        &[H, N, B],
+        769..=771,
+    ),
+    (
+        Kind::Leak,
+        "sound_event",
+        "equippable.shearing_sound",
+        &[L],
+        769..=773,
+    ),
+    (
+        Kind::Leak,
+        "sound_event",
+        "equippable.shearing_sound",
+        &[D],
+        771..=771,
+    ),
+    (
+        Kind::Leak,
+        "sound_event",
+        "instrument.sound_event",
+        &[H, N, B],
+        769..=771,
+    ),
+    (
+        Kind::Leak,
+        "sound_event",
+        "instrument.sound_event",
+        &[D],
+        771..=771,
+    ),
+    (
+        Kind::Uncounted,
+        "data_component_type",
+        "components.!",
+        &[W, CO, E],
+        769..=769,
+    ),
+    (
+        Kind::Uncounted,
+        "entity_type",
+        "equippable.allowed_entities[]",
+        &[W, CO, E],
+        769..=770,
+    ),
 ];
 
 fn cases(pick: impl Fn(NameTable) -> Vec<&'static str>) -> impl Iterator<Item = Case> {
@@ -1320,24 +1510,39 @@ fn cases(pick: impl Fn(NameTable) -> Vec<&'static str>) -> impl Iterator<Item = 
     keyed(&pick).into_iter().chain(placed)
 }
 
-fn run(report: &mut Report, protocol: i32, pick: impl Fn(NameTable) -> Vec<&'static str>) {
+fn run(protocol: i32, pick: impl Fn(NameTable) -> Vec<&'static str>) -> Report {
+    let mut report = Report::default();
     let mut client = Client::new(protocol);
     for case in cases(pick) {
         for carrier in CARRIERS {
             report.run(&mut client, carrier, &case);
         }
     }
+    report
+}
+
+fn run_older(pick: impl Fn(i32, NameTable) -> Vec<&'static str> + Sync) -> Report {
+    let pick = &pick;
+    std::thread::scope(|scope| {
+        let clients: Vec<_> = (769..NATIVE)
+            .map(|protocol| scope.spawn(move || run(protocol, |table| pick(protocol, table))))
+            .collect();
+        let mut report = Report::default();
+        for client in clients {
+            let found = client.join().unwrap();
+            for (gap, failures) in found.failures {
+                report.failures.entry(gap).or_default().extend(failures);
+            }
+            report.setup.extend(found.setup);
+        }
+        report
+    })
 }
 
 #[test]
 fn no_name_that_an_older_client_lacks_leaves_the_translator() {
-    let mut report = Report::default();
-    for protocol in 769..NATIVE {
-        run(&mut report, protocol, |table| {
-            boundary_name(protocol, table).into_iter().collect()
-        });
-    }
-    report.check(&[KNOWN_GAPS]);
+    let report = run_older(|client, table| boundary_name(client, table).into_iter().collect());
+    report.check(false);
 }
 
 mod exhaustive {
@@ -1345,11 +1550,8 @@ mod exhaustive {
 
     #[test]
     fn no_source_only_name_leaves_the_translator_in_any_position() {
-        let mut report = Report::default();
-        for protocol in 769..NATIVE {
-            run(&mut report, protocol, |table| source_only(protocol, table));
-        }
-        report.check(&[KNOWN_GAPS, EXHAUSTIVE_GAPS]);
+        let report = run_older(source_only);
+        report.check(true);
     }
 }
 
