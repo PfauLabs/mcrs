@@ -28,11 +28,11 @@ impl OutboundQueue {
     pub(crate) fn release(&mut self, join: u32, part: ReleasedPart) {
         let is_current = self.scenery.is_join(join);
         match part {
-            ReleasedPart::Column(column) if is_current => {
-                self.packets.extend(self.scenery.take_column(column));
+            ReleasedPart::Place(place) if is_current => {
+                self.packets.extend(self.scenery.take_place(place));
             }
             ReleasedPart::All if is_current => self.release_all(),
-            ReleasedPart::Column(_) | ReleasedPart::All => {}
+            ReleasedPart::Place(_) | ReleasedPart::All => {}
             ReleasedPart::Ping(ping) => {
                 self.push_queued(QueuedPacket::Payload(PacketPayload::Ping(ping)));
             }

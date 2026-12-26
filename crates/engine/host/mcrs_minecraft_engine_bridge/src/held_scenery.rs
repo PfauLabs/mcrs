@@ -14,6 +14,7 @@ const MAX_HELD_BYTES: usize = 4 * mcrs_minecraft_network::MAX_QUEUED_BYTES_PER_S
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneryPlace {
     Column(ColumnPos),
+    Map(Option<ColumnPos>),
     AfterView,
 }
 
@@ -32,7 +33,7 @@ pub struct SceneryRelease {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReleasedPart {
-    Column(ColumnPos),
+    Place(SceneryPlace),
     All,
     Ping(ClientboundPing),
 }
@@ -40,7 +41,7 @@ pub enum ReleasedPart {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SceneryKind {
     Column(ColumnPos),
-    MapData,
+    MapData(Option<ColumnPos>),
     Removal,
     OwnState,
 }
@@ -54,7 +55,7 @@ impl SceneryKind {
         };
         let id = VarInt::decode(&mut packet).ok().map(|VarInt(id)| id);
         Some(match (column, id) {
-            (_, Some(ClientboundMapItemData::ID)) => Self::MapData,
+            (column, Some(ClientboundMapItemData::ID)) => Self::MapData(column),
             (Some(column), _) => Self::Column(column),
             (None, Some(ClientboundRemoveEntities::ID)) => Self::Removal,
             (None, _) => Self::OwnState,
@@ -98,9 +99,8 @@ impl HeldScenery {
     pub(crate) fn place_of(&mut self, kind: SceneryKind) -> Option<SceneryPlace> {
         match (self.phase, kind) {
             (Phase::Passing, _) => None,
-            (Phase::HoldingInOrder, _) | (Phase::Holding, SceneryKind::MapData) => {
-                Some(SceneryPlace::AfterView)
-            }
+            (Phase::HoldingInOrder, _) => Some(SceneryPlace::AfterView),
+            (Phase::Holding, SceneryKind::MapData(column)) => Some(SceneryPlace::Map(column)),
             (Phase::Holding, SceneryKind::Column(column)) => Some(SceneryPlace::Column(column)),
             (Phase::Holding, SceneryKind::Removal) if self.holds_column() => {
                 self.phase = Phase::HoldingInOrder;
@@ -113,7 +113,7 @@ impl HeldScenery {
     fn holds_column(&self) -> bool {
         self.packets
             .iter()
-            .any(|held| held.place != SceneryPlace::AfterView)
+            .any(|held| matches!(held.place, SceneryPlace::Column(_)))
     }
 
     pub(crate) fn hold(&mut self, place: SceneryPlace, packet: QueuedPacket) {
@@ -125,9 +125,9 @@ impl HeldScenery {
         self.bytes > MAX_HELD_BYTES
     }
 
-    pub(crate) fn take_column(&mut self, column: ColumnPos) -> impl Iterator<Item = QueuedPacket> {
+    pub(crate) fn take_place(&mut self, place: SceneryPlace) -> impl Iterator<Item = QueuedPacket> {
         self.packets
-            .extract_if(.., move |held| held.place == SceneryPlace::Column(column))
+            .extract_if(.., move |held| held.place == place)
             .map(|held| held.packet)
     }
 

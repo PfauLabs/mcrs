@@ -107,7 +107,9 @@ impl Join {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
     Near,
+    NearMaps,
     Far,
+    FarMaps,
 }
 
 struct DimChange {
@@ -333,11 +335,24 @@ impl PlayerColumns {
         }
     }
 
-    fn scenery_turn(&self, column: ColumnPos) -> Option<Turn> {
+    fn are_near_columns_sent(&self) -> bool {
+        let mut waiting = self.queued.iter().chain(&self.wanted);
+        !waiting.any(|&column| self.is_near(column))
+    }
+
+    fn scenery_turn(&self, place: SceneryPlace) -> Option<Turn> {
+        let (column, near, far) = match place {
+            SceneryPlace::Column(column) => (column, Turn::Near, Turn::Far),
+            SceneryPlace::Map(Some(column)) => (column, Turn::NearMaps, Turn::FarMaps),
+            SceneryPlace::Map(None) => {
+                return self.are_near_columns_sent().then_some(Turn::NearMaps);
+            }
+            SceneryPlace::AfterView => return None,
+        };
         match self.state(column) {
             Some(ColumnState::Queued | ColumnState::Wanted) => None,
-            Some(ColumnState::Sent) if self.is_near(column) => Some(Turn::Near),
-            Some(ColumnState::Sent) | None => Some(Turn::Far),
+            Some(ColumnState::Sent) if self.is_near(column) => Some(near),
+            Some(ColumnState::Sent) | None => Some(far),
         }
     }
 
@@ -442,7 +457,7 @@ impl ColumnViews {
         }
     }
 
-    fn release_columns(&mut self, turn: Turn, blocked: &FxHashSet<PlayerSession>) {
+    fn release_scenery(&mut self, turn: Turn, blocked: &FxHashSet<PlayerSession>) {
         for (&session, join) in &mut self.joins {
             let session = PlayerSession(session);
             let Some(player) = self.players.get(&session) else {
@@ -452,16 +467,13 @@ impl ColumnViews {
                 continue;
             }
             join.held.retain(|&HeldScenery { place, bytes }| {
-                let SceneryPlace::Column(column) = place else {
-                    return true;
-                };
-                if self.window.room() == 0 || player.scenery_turn(column) != Some(turn) {
+                if self.window.room() == 0 || player.scenery_turn(place) != Some(turn) {
                     return true;
                 }
                 self.releases.push(SceneryRelease {
                     session,
                     join: join.number,
-                    part: ReleasedPart::Column(column),
+                    part: ReleasedPart::Place(place),
                 });
                 self.window.sent(session, Sent::Scenery, bytes);
                 join.awaits_ping = true;
@@ -773,10 +785,12 @@ impl ColumnViews {
             self.pick(session, &mut nearest, &mut picks);
         }
         self.send_batches(&picks.near, Limit::Unlimited, out);
-        self.release_columns(Turn::Near, blocked);
+        self.release_scenery(Turn::Near, blocked);
+        self.release_scenery(Turn::NearMaps, blocked);
         self.send_batches(&picks.late, Limit::Unlimited, out);
         self.send_batches(&picks.far, Limit::Window { ticks }, out);
-        self.release_columns(Turn::Far, blocked);
+        self.release_scenery(Turn::Far, blocked);
+        self.release_scenery(Turn::FarMaps, blocked);
         self.end_joins(blocked);
         sessions.clear();
         picks.near.clear();

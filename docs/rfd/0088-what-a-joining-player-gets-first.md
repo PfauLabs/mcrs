@@ -55,17 +55,22 @@ In each tick, the edge serves all players in this order:
 
 1. the near columns;
 2. the scenery of the near columns, item frames included;
-3. the far columns of each player that waited 5 seconds for the window;
-4. the other far columns;
-5. the scenery of the far columns, and of columns that are not in the view;
-6. the map data.
+3. the map data of the near columns, and map data without a column;
+4. the far columns of each player that waited 5 seconds for the window;
+5. the other far columns;
+6. the scenery of the far columns, and of columns that are not in the view;
+7. the map data of these columns.
+
+The first version of this RFD had all map data in the last step. A player then saw empty frames on the
+walls around it until the full view was there. The maintainer thus moved the map data of the near columns
+before the far columns.
 
 Each step serves all players before the next step starts. A player can be in a later step than another
 player, because each client and each column has its own pace.
 
 These rules apply to the columns, also after the join:
 
-- The near columns and the columns of step 3 have no shared limit. Only the pacing of the player and the
+- The near columns and the columns of step 4 have no shared limit. Only the pacing of the player and the
   limit of one batch, 16 MiB, apply.
 - The other steps share the window. The scenery of the near columns is also one of them.
 - The order uses the current position of the player. It thus applies also to a player that moves.
@@ -75,9 +80,10 @@ These rules apply to the columns, also after the join:
 
 The order of scenery and map data applies only during a join:
 
-- The bridge holds scenery until its column is sent. It holds map data until the end of the join.
-- A join ends when the player got all columns of its view once, all scenery of columns is released, and
-  the window has room for the map data. It ends after 100 ticks, which is 5 seconds, in any case.
+- The bridge holds scenery and its map data until the column is sent. It holds map data without a column
+  until all near columns are sent.
+- A join ends when the player got all columns of its view once, and the window has room
+  for all that the bridge still holds. It ends after 100 ticks, which is 5 seconds, in any case.
 - At the end, the bridge sends all that it still holds, in the order in which it came.
 - After the join, scenery and map data go at once, as before this RFD. The bridge then holds nothing,
   reports nothing and sends no ping. A walk of the player starts no new join.
@@ -119,10 +125,10 @@ An entry without an answer leaves the count after 20 ticks. Its bytes do not cou
 that never answers thus cannot hold the window. When a player leaves a dimension or the server, its entries
 leave the count and do not count as answered.
 
-A far column has a wait limit of 100 ticks. After this time, the far columns of the player go in step 3.
+A far column has a wait limit of 100 ticks. After this time, the far columns of the player go in step 4.
 Only a tick in which the window had no room for a ready far column of the player counts. A tick in which
 the player waits for its own answers does not count. The count starts again when the player gets a batch
-of far columns, so step 3 gives such a player one batch in 5 seconds.
+of far columns, so step 4 gives such a player one batch in 5 seconds.
 
 Under load, the edge can merge several waiting ticks into one step. All times of this section and the end
 of a join then count each merged tick. The answered bytes are divided evenly between the merged ticks.
@@ -138,7 +144,8 @@ the entity and the encoded packet. During a join, the bridge holds the packet un
 The packets of one player and one column keep their order. The example `hologram` shows such a plugin.
 
 The bridge recognises map data by the packet id. It holds map data in both forms, `Scenery` and
-`OwnEntityState`. A plugin thus gets the last step for its maps without a change.
+`OwnEntityState`. An `OwnEntityState` has no column, so its map data goes after the near columns, in step 3.
+A plugin that has maps far away sends them as `Scenery` with the column of the frame.
 
 A plugin sends the later packets about such an entity as scenery of the same column. The packet that
 removes entities is also safe in an `OwnEntityState`. When the bridge holds scenery of a column, it puts
