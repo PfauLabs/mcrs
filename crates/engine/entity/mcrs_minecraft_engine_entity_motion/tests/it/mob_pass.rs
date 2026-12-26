@@ -191,11 +191,28 @@ fn phy_grv_020_a_spider_climbs_the_wall_it_touches_and_stops_when_the_wall_is_go
         speed: 0.3,
         ..Steering::default()
     });
-    for _ in 0..20 {
-        tick(&mut app);
+    let ticks: Vec<BodyState> = (0..20)
+        .map(|_| {
+            tick(&mut app);
+            body(&app, spider)
+        })
+        .collect();
+    let contact = ticks
+        .iter()
+        .position(|body| body.flags.horizontal_collision)
+        .expect("the spider reaches the wall");
+    assert!(contact < 10, "{contact}");
+    let rise = (0.2 - 0.08) * f64::from(0.98_f32);
+    for pair in ticks[contact + 1..].windows(2) {
+        let [before, after] = pair else {
+            panic!("a window of two ticks");
+        };
+        assert!((after.velocity.y - rise).abs() < 1.0e-9, "{after:?}");
+        assert!(
+            (after.position.y - before.position.y - before.velocity.y).abs() < 1.0e-9,
+            "{before:?} {after:?}"
+        );
     }
-    let climbed = body(&app, spider).position.y;
-    assert!(climbed > 65.0, "{climbed}");
     assert_eq!(app.world().get::<Climbing>(spider), Some(&Climbing(true)));
     app.world_mut()
         .resource_mut::<Ground>()
