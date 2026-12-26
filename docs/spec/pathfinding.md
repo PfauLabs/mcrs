@@ -792,8 +792,12 @@ after PATH-ORD-008. PATH-DEV-011 records the difference from the reference.
 
 A recompute that waits for the 20 ticks of PATH-RCP-002, step 1, is not a request that waits. It begins to
 wait for a search (PATH-ORD-006) in the first tick in which it can run. Before that tick, the order does
-each step of PATH-ORD-004 and PATH-ORD-007 as if no block had changed. A new request of PATH-ORD-004 takes
-the place of the recompute.
+each step of PATH-ORD-004 and PATH-ORD-007 as if no block had changed.
+
+Only a search ends a recompute that waits. A request of an order that searches takes the place of the
+recompute. A request of an order that gives the current path (PATH-REQ-001, step 3) does not: the recompute
+continues to wait with its own time. A block change that comes while a request of an order waits also starts a
+recompute (PATH-RCP-001).
 
 Step 3 of PATH-REQ-001 gives the current path to a new order only when that path is a reached path and
 its reach range is at most the reach range of the order. Else the order searches. Thus an order with a

@@ -22,7 +22,7 @@ The rules are in `docs/spec/pathfinding.md` (PATH-ORD), `docs/spec/mob-goals.md`
 - **Mind**: the part that evaluates the vanilla goals of one mob and gives its orders.
 - **Order**: an instruction to a mob to go to a block or to an entity.
 - **Goal of a plugin**: a goal that a plugin adds beside the goals of the mind.
-- **Control**: `move`, `look`, `jump` or `target`. A goal holds the controls that it uses.
+- **Control**: `move` or `look`. A goal holds the controls that it uses.
 
 ## Problem
 

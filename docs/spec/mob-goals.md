@@ -350,7 +350,9 @@ goal one time and then gives it to each mob that it selects. A plugin goal has t
 - whether it permits an interrupt.
 
 Two goals must not have the same goal name. The server must report the second registration of a goal name
-as an error.
+as an error. A plugin goal and a goal of the mind of one mob also must not have the same goal name. The goal
+that comes second then gets no place in the goal list, and the server must report an error. The other goals of
+the mind keep their places.
 
 The rules of the goal framework apply to a plugin goal as to each other goal of the goal list. A plugin goal
 has no start action and no goal tick. The plugin does the work of the goal in phase 2.
