@@ -20,7 +20,7 @@ use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_value_provider::FloatProvider;
+use mcrs_minecraft_value_provider::{FloatProvider, total_weight};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -281,9 +281,7 @@ where
     Vec<ExplosionParticleEntry<T>>: Deserialize<'de>,
 {
     let entries = Vec::<ExplosionParticleEntry<T>>::deserialize(deserializer)?;
-    entries
-        .iter()
-        .try_fold(0i32, |sum, entry| sum.checked_add(entry.weight.0))
+    total_weight(entries.iter().map(|entry| entry.weight.0))
         .ok_or_else(|| D::Error::custom("the sum of the weights is too large"))?;
     Ok(entries)
 }

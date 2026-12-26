@@ -1,6 +1,7 @@
 use core::fmt;
 use core::marker::PhantomData;
 use core::num::NonZeroI64;
+use mcrs_minecraft_value_provider::WeightedDistribution;
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -233,7 +234,7 @@ pub enum TypedInt<K: fmt::Display = ResourceLocationBuf> {
     },
     #[serde(rename = "minecraft:weighted_list", alias = "weighted_list")]
     WeightedList {
-        distribution: DistributionFile<Int<K>>,
+        distribution: WeightedDistribution<Int<K>>,
     },
     #[serde(
         rename = "minecraft:environment_attribute",
@@ -362,7 +363,7 @@ pub enum TypedFloat<K: fmt::Display = ResourceLocationBuf> {
     },
     #[serde(rename = "minecraft:weighted_list", alias = "weighted_list")]
     WeightedList {
-        distribution: DistributionFile<Float<K>>,
+        distribution: WeightedDistribution<Float<K>>,
     },
     #[serde(
         rename = "minecraft:environment_attribute",
@@ -474,39 +475,6 @@ impl<P> From<RangeShape<P>> for RangeFile<P> {
 
 fn provider_type<'de, D: Deserializer<'de>>(_: D) -> Result<(), D::Error> {
     Err(D::Error::custom("an object with `type` is a provider"))
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct DistributionFile<P> {
-    pub total: i32,
-    pub entries: Vec<WeightedFile<P>>,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-pub struct WeightedFile<P> {
-    pub data: P,
-    pub weight: i32,
-}
-
-impl<P: Serialize> Serialize for DistributionFile<P> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.entries.serialize(serializer)
-    }
-}
-
-impl<'de, P: Deserialize<'de>> Deserialize<'de> for DistributionFile<P> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let entries = Vec::<WeightedFile<P>>::deserialize(deserializer)?;
-        if entries.iter().any(|entry| entry.weight < 0) {
-            return Err(D::Error::custom("a negative weight"));
-        }
-        let total: i64 = entries.iter().map(|entry| i64::from(entry.weight)).sum();
-        let total = i32::try_from(total)
-            .ok()
-            .filter(|&total| total >= 1)
-            .ok_or_else(|| D::Error::custom("the sum of the weights is outside 1..=2147483647"))?;
-        Ok(Self { total, entries })
-    }
 }
 
 #[data_value]

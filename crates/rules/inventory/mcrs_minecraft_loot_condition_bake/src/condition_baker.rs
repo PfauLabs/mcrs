@@ -1,5 +1,6 @@
 use core::mem;
 use core::num::NonZeroI64;
+use mcrs_minecraft_value_provider::WeightedDistribution;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -23,9 +24,9 @@ use mcrs_minecraft_loot_condition::{
     NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
 use mcrs_minecraft_loot_condition_file::{
-    ConditionFile, ConditionShape, DispatchCaseFile, DistributionFile, EntityTarget,
-    FloatProviderFile, IntProviderFile, KeyedFile, ProviderForm, RangeFile, ScoreTargetFile,
-    SetFile, TagName, TypedFloat, TypedInt, TypedScoreTarget,
+    ConditionFile, ConditionShape, DispatchCaseFile, EntityTarget, FloatProviderFile,
+    IntProviderFile, KeyedFile, ProviderForm, RangeFile, ScoreTargetFile, SetFile, TagName,
+    TypedFloat, TypedInt, TypedScoreTarget,
 };
 use mcrs_minecraft_predicate::{
     BakedEntityPredicate, DamageSourcePredicate, EntityPredicate, PredicateIssue,
@@ -657,7 +658,7 @@ impl<'a> ConditionBaker<'a> {
                 default: self.int_or_zero("default", default.as_ref()),
             },
             TypedInt::WeightedList { distribution } => IntProvider::WeightedList {
-                total: distribution.total,
+                total: distribution.total(),
                 entries: self.weighted(distribution, Self::int_at),
             },
             TypedInt::EnvironmentAttribute { attribute } => IntProvider::Environment(*attribute),
@@ -739,7 +740,7 @@ impl<'a> ConditionBaker<'a> {
                 default: self.float_or_zero("default", default.as_ref()),
             },
             TypedFloat::WeightedList { distribution } => FloatProvider::WeightedList {
-                total: distribution.total,
+                total: distribution.total(),
                 entries: self.weighted(distribution, Self::float_at),
             },
             TypedFloat::EnvironmentAttribute { attribute } => {
@@ -777,15 +778,14 @@ impl<'a> ConditionBaker<'a> {
 
     fn weighted<P, N>(
         &mut self,
-        distribution: &DistributionFile<P>,
+        distribution: &WeightedDistribution<P>,
         bake: fn(&mut Self, &str, &P) -> Box<N>,
     ) -> Box<[WeightedEntry<N>]> {
         distribution
-            .entries
-            .iter()
+            .entries()
             .enumerate()
             .map(|(number, entry)| WeightedEntry {
-                weight: entry.weight,
+                weight: entry.weight.0,
                 data: *bake(self, &format!("distribution[{number}].data"), &entry.data),
             })
             .collect()

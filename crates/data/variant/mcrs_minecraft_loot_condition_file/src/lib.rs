@@ -9,9 +9,9 @@ mod provider_form;
 
 pub use attribute_check::AttributeCheck;
 pub use condition_file::{
-    ConditionFile, ConditionShape, DispatchCaseFile, DistributionFile, FloatProviderFile,
-    IntProviderFile, KeyedEntry, KeyedFile, NoReference, RangeFile, ScoreTargetFile, SetFile,
-    StoragePath, TagName, TypedFloat, TypedInt, TypedScoreTarget, WeightedFile,
+    ConditionFile, ConditionShape, DispatchCaseFile, FloatProviderFile, IntProviderFile,
+    KeyedEntry, KeyedFile, NoReference, RangeFile, ScoreTargetFile, SetFile, StoragePath, TagName,
+    TypedFloat, TypedInt, TypedScoreTarget,
 };
 pub use entity_target::EntityTarget;
 pub use environment_read::{EnvironmentNumber, EnvironmentRead};
