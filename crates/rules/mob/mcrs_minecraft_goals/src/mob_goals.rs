@@ -61,8 +61,20 @@ impl MobGoals {
             })
     }
 
-    pub fn set_mind_goals(&mut self, goals: &[KeyedGoal], mut refuse: impl FnMut(GoalRefusal)) {
-        self.clear_mind_goals(None);
+    pub fn set_mind_goals(
+        &mut self,
+        goals: &[KeyedGoal],
+        navigation: Option<&mut Navigation>,
+        mut refuse: impl FnMut(GoalRefusal),
+    ) {
+        if let Some(id) = self.mind_order.take()
+            && let Some(navigation) = navigation
+        {
+            navigation.end(id);
+        }
+        while let Some(at) = self.entries.iter().position(GoalEntry::is_of_mind) {
+            self.take(at);
+        }
         let mut after = 0;
         for (index, &goal) in goals.iter().enumerate() {
             if self.system_goal(goal.key).is_some() {
@@ -77,17 +89,6 @@ impl MobGoals {
                 Ok(at) => after = at + 1,
                 Err(refusal) => return refuse(refusal),
             }
-        }
-    }
-
-    pub fn clear_mind_goals(&mut self, navigation: Option<&mut Navigation>) {
-        if let Some(id) = self.mind_order.take()
-            && let Some(navigation) = navigation
-        {
-            navigation.end(id);
-        }
-        while let Some(at) = self.entries.iter().position(GoalEntry::is_of_mind) {
-            self.take(at);
         }
     }
 

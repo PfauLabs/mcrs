@@ -66,7 +66,7 @@ fn decide(
     let mut intents = Intents::default();
     let mut mind = FarmAnimalGoals::new(animal);
     let mut goals = MobGoals::default();
-    goals.set_mind_goals(mind.goals(), |refusal| {
+    goals.set_mind_goals(mind.goals(), None, |refusal| {
         assert_eq!(
             None,
             Some(refusal),

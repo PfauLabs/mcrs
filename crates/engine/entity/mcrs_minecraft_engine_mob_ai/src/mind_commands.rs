@@ -98,9 +98,18 @@ pub(crate) fn give_goal_mind(mob: &mut EntityWorldMut) {
 }
 
 fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, mind: A) {
-    release_mind(mob);
-    edit_goals(mob, |goals| {
-        goals.set_mind_goals(mind.goals(), |refusal| match refusal {
+    if let Some(control) = mob.get_mut::<MobControl>() {
+        control.into_inner().look(&LookIntent::EndAround);
+    }
+    if let Some(release) = mob.get::<MindClaim>().map(|held| held.release) {
+        release(mob);
+    }
+    mob.insert_if_new(MobGoals::default());
+    if let Ok((mut goals, navigation)) =
+        mob.get_components_mut::<(&mut MobGoals, Option<&mut Navigation>)>()
+    {
+        let navigation = navigation.map(Mut::into_inner);
+        goals.set_mind_goals(mind.goals(), navigation, |refusal| match refusal {
             GoalRefusal::ListFull => tracing::error!(
                 mind = type_name::<A>(),
                 "the mob does not get each goal of its mind: its goal list is full"
@@ -111,31 +120,16 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
                 "the mob does not get the goal of its mind: a plugin goal has this name"
             ),
         });
-    });
+    }
     mob.insert((
         AiMemory::default(),
         MobAiState(mind),
         MindClaim {
             claim,
             release: |mob| {
-                mob.insert_if_new(MobGoals::default());
-                if let Ok((mut goals, navigation)) =
-                    mob.get_components_mut::<(&mut MobGoals, Option<&mut Navigation>)>()
-                {
-                    goals.clear_mind_goals(navigation.map(Mut::into_inner));
-                }
-                mob.remove::<(AiMemory, MobAiState<A>)>();
+                mob.remove::<MobAiState<A>>();
             },
         },
     ))
     .insert_if_new(Navigation::default());
-}
-
-fn release_mind(mob: &mut EntityWorldMut) {
-    if let Some(control) = mob.get_mut::<MobControl>() {
-        control.into_inner().look(&LookIntent::EndAround);
-    }
-    if let Some(release) = mob.get::<MindClaim>().map(|held| held.release) {
-        release(mob);
-    }
 }

@@ -41,7 +41,7 @@ fn of_mind(specs: &[GoalSpec]) -> MobGoals {
         .collect();
     let mut goals = MobGoals::default();
     let mut refusals = Vec::new();
-    goals.set_mind_goals(&keyed, |refusal| refusals.push(refusal));
+    goals.set_mind_goals(&keyed, None, |refusal| refusals.push(refusal));
     assert_eq!(refusals, []);
     goals
 }
@@ -190,7 +190,9 @@ fn plg_001_the_goal_that_takes_a_name_second_gets_no_place() {
         if plugin_first {
             goals.insert_system_goal(taken, 0).unwrap();
         }
-        goals.set_mind_goals(&[first, taken, last], |refusal| refusals.push(refusal));
+        goals.set_mind_goals(&[first, taken, last], None, |refusal| {
+            refusals.push(refusal)
+        });
         if !plugin_first {
             refusals.extend(goals.insert_system_goal(taken, 0).err());
         }
