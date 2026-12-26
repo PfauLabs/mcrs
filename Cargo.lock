@@ -6863,7 +6863,6 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_world_preset",
- "mcrs_minecraft_worldgen_column",
  "thiserror 2.0.18",
 ]
 
@@ -13578,9 +13577,9 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
- "serde",
  "thiserror 2.0.18",
 ]
 
