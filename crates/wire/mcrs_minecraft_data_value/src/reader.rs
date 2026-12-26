@@ -1,7 +1,7 @@
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::ArrayAccess;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt_serde::{ArrayAccess, whole};
 use serde::de::{DeserializeSeed, Error as _, IntoDeserializer, SeqAccess, Unexpected, Visitor};
 use serde::{Deserializer, forward_to_deserialize_any};
 
@@ -9,7 +9,7 @@ use crate::chosen::{Chosen, tag_name};
 use crate::data_kind::DataKind;
 use crate::data_value_ref::DataValueRef;
 use crate::fields::{Fields, HELD, Nulls, Unread, has_flattened, visit_entries};
-use crate::json::{Json, whole};
+use crate::json::Json;
 use crate::node::Format;
 use crate::read_error::ReadError;
 use crate::source::{Hidden, Items, Source};

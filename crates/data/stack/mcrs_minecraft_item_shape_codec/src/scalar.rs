@@ -1,5 +1,5 @@
-use mcrs_minecraft_data_value::whole;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::whole;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Scalar<'s> {

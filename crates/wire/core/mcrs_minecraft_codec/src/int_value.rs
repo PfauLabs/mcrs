@@ -1,7 +1,7 @@
 use std::fmt;
 use std::ops::RangeInclusive;
 
-use mcrs_minecraft_data_value::whole;
+use mcrs_minecraft_nbt_serde::whole;
 use serde::Deserializer;
 use serde::de::{Error, Unexpected, Visitor};
 

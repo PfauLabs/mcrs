@@ -222,7 +222,7 @@ pub enum ModifierKind {
         destination: SetFile<ResourceLocationBuf>,
         decoration: Option<ResourceLocationBuf>,
         #[serde(default = "two")]
-        zoom: u8,
+        zoom: i8,
         #[serde(default = "fifty")]
         search_radius: i32,
         #[serde(default = "yes")]
@@ -375,7 +375,7 @@ fn yes() -> bool {
     true
 }
 
-fn two() -> u8 {
+fn two() -> i8 {
     2
 }
 
