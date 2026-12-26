@@ -1,25 +1,32 @@
-use tokio::sync::mpsc::error::SendError;
-use tokio::sync::mpsc::error::TryRecvError;
-use tokio::sync::{mpsc, watch};
+use flume::{SendError, TryRecvError};
+#[cfg(not(target_family = "wasm"))]
+use tokio::sync::oneshot;
+use tokio::sync::watch;
 
 use crate::ReceivedPacket;
 
 pub(crate) struct InboundSender {
-    pub(crate) packets: mpsc::Sender<ReceivedPacket>,
-    credits: mpsc::Receiver<usize>,
+    packets: flume::Sender<ReceivedPacket>,
+    credits: flume::Receiver<usize>,
     queued: usize,
     limit: usize,
     blocked: watch::Sender<bool>,
+    #[cfg(not(target_family = "wasm"))]
+    receiver: Option<oneshot::Receiver<()>>,
 }
 
 pub(crate) struct InboundReceiver {
-    packets: mpsc::Receiver<ReceivedPacket>,
-    credits: Option<mpsc::Sender<usize>>,
+    packets: flume::Receiver<ReceivedPacket>,
+    credits: Option<flume::Sender<usize>>,
+    #[cfg(not(target_family = "wasm"))]
+    _alive: Option<oneshot::Sender<()>>,
 }
 
 pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundReceiver) {
-    let (packet_sender, packet_receiver) = mpsc::channel(capacity);
-    let (credit_sender, credit_receiver) = mpsc::channel(capacity.saturating_add(1));
+    let (packet_sender, packet_receiver) = flume::bounded(capacity);
+    #[cfg(not(target_family = "wasm"))]
+    let (alive, receiver) = oneshot::channel();
+    let (credit_sender, credit_receiver) = flume::bounded(capacity.saturating_add(1));
     (
         InboundSender {
             packets: packet_sender,
@@ -27,10 +34,14 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
             queued: 0,
             limit,
             blocked: watch::channel(false).0,
+            #[cfg(not(target_family = "wasm"))]
+            receiver: Some(receiver),
         },
         InboundReceiver {
             packets: packet_receiver,
             credits: Some(credit_sender),
+            #[cfg(not(target_family = "wasm"))]
+            _alive: Some(alive),
         },
     )
 }
@@ -38,6 +49,16 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
 impl InboundSender {
     pub(crate) fn blocked(&self) -> watch::Receiver<bool> {
         self.blocked.subscribe()
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn receiver_dropped(&mut self) -> impl Future<Output = ()> + use<> {
+        let receiver = self.receiver.take();
+        async move {
+            if let Some(receiver) = receiver {
+                let _ = receiver.await;
+            }
+        }
     }
 
     fn fits(&self, bytes: usize) -> bool {
@@ -52,21 +73,18 @@ impl InboundSender {
             self.queued = self.queued.saturating_sub(credit);
         }
         let bytes = packet.payload.len();
-        let waits = !self.fits(bytes) || self.packets.capacity() == 0;
+        let waits = !self.fits(bytes) || self.packets.is_full();
         if waits {
             self.blocked.send_replace(true);
         }
         while !self.fits(bytes) {
-            let Some(credit) = self.credits.recv().await else {
+            let Ok(credit) = self.credits.recv_async().await else {
                 return Err(SendError(packet));
             };
             self.queued = self.queued.saturating_sub(credit);
             self.blocked.send_replace(true);
         }
-        let Ok(permit) = self.packets.reserve().await else {
-            return Err(SendError(packet));
-        };
-        permit.send(packet);
+        self.packets.send_async(packet).await?;
         if waits {
             self.blocked.send_replace(false);
         }
@@ -77,15 +95,17 @@ impl InboundSender {
 
 impl InboundReceiver {
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn from_packets(packets: mpsc::Receiver<ReceivedPacket>) -> Self {
+    pub(crate) fn from_packets(packets: flume::Receiver<ReceivedPacket>) -> Self {
         Self {
             packets,
             credits: None,
+            #[cfg(not(target_family = "wasm"))]
+            _alive: None,
         }
     }
 
     pub(crate) fn is_closed(&self) -> bool {
-        self.packets.is_closed()
+        self.packets.is_disconnected()
     }
 
     pub(crate) fn has_input(&self) -> bool {

@@ -51,8 +51,7 @@ use std::sync::Arc;
 use std::task::{Poll, ready};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
-use tokio::sync::mpsc::error::TryRecvError;
-use tokio::sync::{Notify, mpsc, oneshot, watch};
+use tokio::sync::{Notify, oneshot, watch};
 use tracing::warn;
 
 #[cfg(not(target_family = "wasm"))]
@@ -452,10 +451,10 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
     incoming_sender: &mut InboundSender,
     end: oneshot::Sender<EndReason>,
 ) {
-    let connection = incoming_sender.packets.clone();
+    let receiver_dropped = incoming_sender.receiver_dropped();
     tokio::select! {
         () = reader_loop(reader, frames, incoming_sender, end) => {}
-        () = connection.closed() => {}
+        () = receiver_dropped => {}
     }
 }
 
@@ -1100,9 +1099,9 @@ impl<T: FrameTransform + Default> RawConnection<T> {
     #[cfg(not(target_family = "wasm"))]
     pub fn new_for_test_full(
         outgoing_capacity: usize,
-    ) -> (Self, OutboundReceiver, mpsc::Sender<ReceivedPacket>) {
+    ) -> (Self, OutboundReceiver, flume::Sender<ReceivedPacket>) {
         let (outgoing_tx, outgoing_rx) = flume::bounded::<OutboundBatch>(outgoing_capacity);
-        let (inbound_tx, inbound_rx) = mpsc::channel::<ReceivedPacket>(128);
+        let (inbound_tx, inbound_rx) = flume::bounded::<ReceivedPacket>(128);
         let addr = SocketAddr::from(([127, 0, 0, 1], 0));
         let (writer_end_sender, writer_end) = watch::channel(None);
         let raw = RawConnection::<T> {
@@ -1615,8 +1614,8 @@ impl<T: FrameTransform> RawConnection<T> {
     pub fn try_recv(&mut self) -> Result<Option<ReceivedPacket>, EndReason> {
         match self.recv.try_recv() {
             Ok(packet) => Ok(Some(packet)),
-            Err(TryRecvError::Empty) => Ok(None),
-            Err(TryRecvError::Disconnected) => Err(self.end_of_reader()),
+            Err(flume::TryRecvError::Empty) => Ok(None),
+            Err(flume::TryRecvError::Disconnected) => Err(self.end_of_reader()),
         }
     }
 

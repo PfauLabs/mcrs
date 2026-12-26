@@ -134,7 +134,6 @@ mod tests {
     use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, rl};
     use mcrs_minecraft_text::Text;
     use std::net::TcpListener;
-    use tokio::sync::mpsc;
     use tokio::sync::oneshot;
 
     fn runtime() -> Runtime {
@@ -146,7 +145,7 @@ mod tests {
 
     fn client_app(
         runtime: &Runtime,
-    ) -> (App, mpsc::Sender<ReceivedPacket>, Entity, OutboundReceiver) {
+    ) -> (App, flume::Sender<ReceivedPacket>, Entity, OutboundReceiver) {
         let _guard = runtime.enter();
         let (raw, outgoing, inbound) = RawConnection::new_for_test_full(8);
         let mut app = App::new();
@@ -294,12 +293,12 @@ mod tests {
 
     fn deliver_frame(
         runtime: &Runtime,
-        inbound: &mpsc::Sender<ReceivedPacket>,
+        inbound: &flume::Sender<ReceivedPacket>,
         id: i32,
         payload: Bytes,
     ) {
         runtime
-            .block_on(inbound.send(ReceivedPacket {
+            .block_on(inbound.send_async(ReceivedPacket {
                 timestamp: Instant::now(),
                 id,
                 payload,
@@ -311,7 +310,7 @@ mod tests {
 
     fn deliver<P: Encode + Packet>(
         runtime: &Runtime,
-        inbound: &mpsc::Sender<ReceivedPacket>,
+        inbound: &flume::Sender<ReceivedPacket>,
         packet: &P,
     ) {
         deliver_frame(runtime, inbound, P::ID, body(packet));
@@ -371,7 +370,7 @@ mod tests {
 
     struct Harness {
         app: App,
-        inbound: mpsc::Sender<ReceivedPacket>,
+        inbound: flume::Sender<ReceivedPacket>,
         outgoing: OutboundReceiver,
         entity: Entity,
     }
