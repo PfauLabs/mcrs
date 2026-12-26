@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_dimension::{DimSpawnMode, DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -34,13 +34,11 @@ fn enqueue_overworld(app: &mut App) {
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            dimension_type: crate::support::dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-        });
+        .push(crate::support::spawn_request(
+            DimSpawnMode::BeforeNextTick,
+            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
+            mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
+        ));
 }
 
 fn first_label_entity(app: &mut App) -> Entity {
@@ -116,13 +114,11 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::THE_END.into(),
-            dimension_type: crate::support::dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::THE_END,
-            ),
-        });
+        .push(crate::support::spawn_request(
+            DimSpawnMode::BeforeNextTick,
+            mcrs_minecraft_dimension_key::dimension_keys::THE_END.into(),
+            mcrs_minecraft_dimension_key::dimension_type_keys::THE_END,
+        ));
     crate::host_app::spawn_enqueued(&mut app);
 
     let label_entity = first_label_entity(&mut app);

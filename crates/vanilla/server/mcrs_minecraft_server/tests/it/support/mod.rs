@@ -14,6 +14,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnRequest, DimensionStorage};
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
@@ -26,6 +27,9 @@ use mcrs_minecraft_registry_fixtures::{
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_save::Autosave;
+use mcrs_minecraft_world_preset::DimensionRecipe;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{
     DimensionEntries, DimensionEntry, StructureGeneration, bake,
 };
@@ -95,6 +99,25 @@ pub fn insert_registries(app: &mut App) {
     )
     .unwrap();
     app.insert_resource(test_item_table());
+}
+
+pub fn spawn_request(
+    mode: DimSpawnMode,
+    dimension: ResourceKeyBuf<Dimension>,
+    dimension_type: impl std::fmt::Display,
+) -> DimSpawnRequest {
+    DimSpawnRequest {
+        dimension,
+        recipe: DimensionRecipe {
+            dimension_type: self::dimension_type(dimension_type),
+            generator: ChunkGenerator::Debug,
+            seed: 0,
+            structures: StructureGeneration::On,
+        },
+        storage: DimensionStorage::World,
+        autosave: Autosave::On,
+        mode,
+    }
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {

@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_bridge::{
 use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{DimSpawnMode, DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
@@ -72,13 +72,11 @@ fn e2e_join_releases_joining_world() {
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            dimension_type: crate::support::dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-        });
+        .push(crate::support::spawn_request(
+            DimSpawnMode::BeforeNextTick,
+            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
+            mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
+        ));
     crate::host_app::spawn_enqueued(&mut app);
 
     crate::host_app::start_preparation(&mut app, connection_entity);

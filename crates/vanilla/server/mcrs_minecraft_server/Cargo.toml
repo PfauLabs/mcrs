@@ -113,6 +113,7 @@ bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
 base64.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_metrics.workspace = true
 serde.workspace = true

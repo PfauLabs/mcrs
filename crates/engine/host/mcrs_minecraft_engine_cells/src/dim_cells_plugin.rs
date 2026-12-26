@@ -13,8 +13,8 @@ use crate::dim_cells::{DimCells, tick_dimensions};
 use crate::dim_opening::Openings;
 use crate::dim_tick::{TickDimensions, TickDimensionsSet};
 use crate::dimension_orders::{
-    CalledOrders, ReadingOrders, answer_read_orders, carry_out_orders, orders_read_files,
-    orders_wait,
+    CalledOrders, RunningOrders, advance_orders, answer_ended_openings, carry_out_orders,
+    openings_ended, orders_run, orders_wait,
 };
 use crate::folder_claims::FolderClaims;
 use crate::roster::PlayerRoster;
@@ -31,11 +31,12 @@ impl Plugin for DimCellsPlugin {
         app.init_resource::<DimensionOrders>();
         app.init_resource::<CalledOrders>();
         app.init_resource::<FolderClaims>();
-        app.init_resource::<ReadingOrders>();
+        app.init_resource::<RunningOrders>();
         app.add_systems(
             Last,
             (
-                answer_read_orders.run_if(orders_read_files),
+                answer_ended_openings.run_if(openings_ended),
+                advance_orders.run_if(orders_run),
                 carry_out_orders.run_if(orders_wait),
             )
                 .chain(),

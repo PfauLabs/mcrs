@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_dimension"
-description = "The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app"
+description = "The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and the queue that closes a dimension sub-app"
 version.workspace = true
 edition.workspace = true
 

@@ -7104,12 +7104,14 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_registries",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_save",
@@ -11879,6 +11881,7 @@ dependencies = [
 name = "mcrs_minecraft_save"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
  "icu_properties",
  "libc",
  "mcrs_atomic_file",
@@ -11981,6 +11984,7 @@ dependencies = [
  "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_edge",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
@@ -13435,6 +13439,7 @@ dependencies = [
 name = "mcrs_minecraft_world_preset"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_key",
@@ -13442,6 +13447,7 @@ dependencies = [
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_resource_id",
  "mcrs_minecraft_worldgen_key",
  "serde",
 ]

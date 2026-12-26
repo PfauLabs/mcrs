@@ -6,6 +6,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_dimension::{
     DimensionList, DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_host::enqueue_dim_spawns;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
@@ -21,10 +22,14 @@ fn host_spawning(dimensions: &DimensionEntries) -> App {
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_message::<InboundPlayerSpawn>();
+    let entries = support::baked(dimensions, test_registries());
     app.insert_resource(DimensionList::new(
-        support::baked(dimensions, test_registries())
-            .into_iter()
-            .map(|(key, entry)| (key, entry.dimension_type)),
+        entries
+            .iter()
+            .map(|(key, entry)| (key.clone(), entry.dimension_type)),
+    ));
+    app.insert_resource(DimensionGenerators(
+        entries.into_iter().map(|(_, entry)| entry).collect(),
     ));
     app.world_mut()
         .run_system_once(enqueue_dim_spawns)

@@ -10,6 +10,7 @@ mod dimension_orders;
 mod dimension_stats;
 mod folder_claims;
 mod own_players;
+mod resolve_dimension;
 mod roster;
 mod sub_app_builder;
 

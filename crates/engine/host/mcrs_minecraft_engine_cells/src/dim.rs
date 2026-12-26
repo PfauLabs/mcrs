@@ -2,7 +2,7 @@ use std::mem;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::world::World;
+use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest};
@@ -14,6 +14,7 @@ use crate::dim_opening::{Openings, dimension_pool};
 use crate::dim_tick::DimOutput;
 use crate::dimension_orders::hold_orders;
 use crate::dimension_stats::DimensionStats;
+use crate::folder_claims::FolderClaims;
 use crate::roster::{CellPlayers, PlayerRoster};
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
@@ -78,6 +79,14 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         .get_resource_mut::<DimCells>()
         .map(|mut cells| cells.retire_saved(pool))
         .unwrap_or_default();
+    if world
+        .get_resource::<FolderClaims>()
+        .is_some_and(FolderClaims::any_closing)
+    {
+        world.resource_scope(|world, mut claims: Mut<FolderClaims>| {
+            claims.release_closed(world.get_resource::<DimCells>());
+        });
+    }
     for label in retired {
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
             roster.forget(label);
@@ -138,6 +147,9 @@ pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
         }
         if let Some(mut running) = world.get_resource_mut::<RunningDimensions>() {
             running.remove(entity);
+        }
+        if let Some(mut claims) = world.get_resource_mut::<FolderClaims>() {
+            claims.close(entity);
         }
 
         if let Ok(entity_mut) = world.get_entity_mut(entity) {

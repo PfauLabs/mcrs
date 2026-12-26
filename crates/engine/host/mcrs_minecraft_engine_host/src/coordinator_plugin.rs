@@ -3,9 +3,14 @@ use bevy_ecs::prelude::*;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimDespawnRequest, DimSpawnEnqueue, DimSpawnMode, DimSpawnQueue,
-    DimSpawnRequest, DimensionList, DimensionPlugins,
+    DimDespawnQueue, DimDespawnRequest, DimensionList, DimensionPlugins,
 };
+use mcrs_minecraft_engine_dimensions::{
+    DimSpawnEnqueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionGenerators,
+    DimensionStorage,
+};
+use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_save::Autosave;
 use tracing::{debug, info, warn};
 
 use crate::birth_clock::BirthClockPlugin;
@@ -47,6 +52,8 @@ impl Plugin for CoordinatorPlugin {
 
 pub fn enqueue_dim_spawns(
     dimensions: Res<DimensionList>,
+    generators: Res<DimensionGenerators>,
+    seed: Option<Res<WorldSeed>>,
     mut spawn_queue: ResMut<DimSpawnQueue>,
     plugins: Option<Res<DimensionPlugins>>,
     mut already_enqueued: Local<bool>,
@@ -73,16 +80,19 @@ pub fn enqueue_dim_spawns(
         "Enqueueing dimension spawn requests"
     );
 
-    for (dimension_key, dimension_type) in dimensions.iter() {
+    let seed = seed.as_deref().copied().unwrap_or_default().0.cast_signed();
+    for (dimension_key, entry) in generators.iter(&dimensions) {
         debug!(
             dimension_key = %dimension_key,
-            dimension_type = dimension_type.number(),
+            dimension_type = entry.dimension_type.number(),
             "Enqueueing dimension spawn request"
         );
 
         spawn_queue.0.push(DimSpawnRequest {
             dimension: dimension_key.clone(),
-            dimension_type,
+            recipe: entry.recipe(seed),
+            storage: DimensionStorage::World,
+            autosave: Autosave::On,
             mode: DimSpawnMode::BeforeNextTick,
         });
     }

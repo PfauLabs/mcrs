@@ -21,6 +21,7 @@ use mcrs_minecraft_random_tick::GameTick;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveRequest {
+    Players,
     Dirty,
     All,
     Last,
@@ -31,6 +32,10 @@ impl SaveRequest {
     pub fn writes_all(self) -> bool {
         matches!(self, Self::All | Self::Last)
     }
+}
+
+pub(crate) fn columns_save(request: Option<Res<SaveRequest>>) -> bool {
+    request.is_some_and(|request| *request != SaveRequest::Players)
 }
 
 pub(crate) fn mark_changed_sections(
@@ -197,7 +202,9 @@ pub(crate) fn save_loaded_columns(
                 .map(|scheduled| scheduled.copy_column(column, rows, now));
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
             let unchanged = match *request {
-                SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
+                SaveRequest::Players | SaveRequest::Dirty => {
+                    !has_unsaved(column_sections, &marks.as_readonly())
+                }
                 SaveRequest::All | SaveRequest::Last => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }

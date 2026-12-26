@@ -22,6 +22,7 @@ use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::RegionDisk;
+use mcrs_minecraft_save::Autosave;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
@@ -462,6 +463,12 @@ impl DimCells {
         }
     }
 
+    pub(crate) fn holds_writes(&self, label: Entity) -> bool {
+        self.dims.contains_key(&label)
+            || self.retiring.contains_key(&label)
+            || self.closing.iter().any(|closing| closing.label == label)
+    }
+
     pub(crate) fn take_outputs(&mut self) -> Vec<DimTicked> {
         mem::take(&mut self.outputs)
     }
@@ -888,6 +895,13 @@ pub fn tick_dimensions(world: &mut World) {
             cells.wake_all();
         }
         cells.tick(autosave, |label, unsent_from, save| {
+            let writes_columns = save != Some(SaveRequest::Dirty)
+                || host.get::<Autosave>(label) != Some(&Autosave::Off);
+            let save = if writes_columns {
+                save
+            } else {
+                Some(SaveRequest::Players)
+            };
             let input = split.remove(&label);
             let commands = input.as_ref().is_some_and(|input| input.commands);
             let players = seeing.and_then(|(roster, online)| {

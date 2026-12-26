@@ -16,8 +16,10 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_channel::DimOpened;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
-    DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionLabel, DimensionList, DimensionTypeId,
-    RunningDimension, RunningDimensions,
+    DimensionLabel, DimensionList, DimensionTypeId, RunningDimension, RunningDimensions,
+};
+use mcrs_minecraft_engine_dimensions::{
+    DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionError,
 };
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_engine_world::{
@@ -33,16 +35,34 @@ use tracing::{error, warn};
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::DimCells;
 use crate::sub_app_builder::{
-    CollectedDimension, DimSpawnError, DimensionFacts, build_dimension, collect_dimension,
-    world_placement,
+    CollectedDimension, DimSpawnError, DimensionFacts, NewDimensionFile, build_dimension,
+    collect_dimension, world_placement,
 };
 
 const OPENING_BUDGET: Duration = Duration::from_millis(2);
 
 #[derive(Resource, Default)]
 pub(crate) struct Openings {
-    waiting: Vec<DimSpawnRequest>,
+    waiting: Vec<AskedOpening>,
     building: Vec<Opening>,
+    ended: Vec<EndedOpening>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OpeningCause {
+    Queue,
+    Order,
+}
+
+pub(crate) struct AskedOpening {
+    pub(crate) cause: OpeningCause,
+    pub(crate) request: DimSpawnRequest,
+    pub(crate) new_file: Option<NewDimensionFile>,
+}
+
+pub(crate) struct EndedOpening {
+    pub(crate) dimension: ResourceKeyBuf<Dimension>,
+    pub(crate) result: Result<Entity, DimensionError>,
 }
 
 struct Opening {
@@ -52,6 +72,7 @@ struct Opening {
 }
 
 struct Landing {
+    cause: OpeningCause,
     facts: DimensionFacts,
     disk: Backing<RegionDisk>,
     unsent_from: Tick,
@@ -85,20 +106,43 @@ impl Openings {
     pub(crate) fn cancel(&mut self, dimension: &ResourceKeyBuf<Dimension>) -> bool {
         let before = self.waiting.len() + self.building.len();
         self.waiting
-            .retain(|request| request.dimension != *dimension);
+            .retain(|asked| asked.request.dimension != *dimension);
         self.building
             .retain(|opening| opening.landing.facts.dimension != *dimension);
-        self.waiting.len() + self.building.len() < before
+        let cancelled = self.waiting.len() + self.building.len() < before;
+        if cancelled {
+            self.end(dimension.clone(), Err(DimSpawnError::Closed));
+        }
+        cancelled
     }
 
-    fn opens(&self, dimension: &ResourceKeyBuf<Dimension>) -> bool {
+    pub(crate) fn opens(&self, dimension: &ResourceKeyBuf<Dimension>) -> bool {
         self.waiting
             .iter()
-            .any(|request| request.dimension == *dimension)
+            .any(|asked| asked.request.dimension == *dimension)
             || self
                 .building
                 .iter()
                 .any(|opening| opening.landing.facts.dimension == *dimension)
+    }
+
+    pub(crate) fn ask(&mut self, asked: AskedOpening) {
+        self.waiting.push(asked);
+    }
+
+    pub(crate) fn any_ended(&self) -> bool {
+        !self.ended.is_empty()
+    }
+
+    pub(crate) fn take_ended(&mut self) -> Vec<EndedOpening> {
+        mem::take(&mut self.ended)
+    }
+
+    fn end(&mut self, dimension: ResourceKeyBuf<Dimension>, result: Result<Entity, DimSpawnError>) {
+        self.ended.push(EndedOpening {
+            dimension,
+            result: result.map_err(DimensionError::from),
+        });
     }
 
     fn admit(&mut self, host: &World, requests: Vec<DimSpawnRequest>) {
@@ -113,30 +157,41 @@ impl Openings {
                 );
                 continue;
             }
-            self.waiting.push(request);
+            self.ask(AskedOpening {
+                cause: OpeningCause::Queue,
+                request,
+                new_file: None,
+            });
         }
     }
 
     fn start(&mut self, host: &mut World, started: Instant) {
         let pool = dimension_pool(host);
-        for (index, request) in mem::take(&mut self.waiting).into_iter().enumerate() {
-            let can_wait = pool.is_some() && request.mode == DimSpawnMode::Background;
+        for (index, asked) in mem::take(&mut self.waiting).into_iter().enumerate() {
+            let can_wait = pool.is_some() && asked.request.mode == DimSpawnMode::Background;
             if can_wait && index > 0 && started.elapsed() >= OPENING_BUDGET {
-                self.waiting.push(request);
+                self.waiting.push(asked);
                 continue;
             }
+            let AskedOpening {
+                cause,
+                request,
+                new_file,
+            } = asked;
             let unsent_from = host
                 .get_resource::<DimCells>()
                 .map_or_else(Tick::default, DimCells::next_tick);
-            let CollectedDimension { facts, disk, parts } = match collect_dimension(host, &request)
-            {
+            let collected = collect_dimension(host, &request, new_file);
+            let CollectedDimension { facts, disk, parts } = match collected {
                 Ok(collected) => collected,
                 Err(error) => {
-                    report_failure(&request.dimension, &error);
+                    report_failure(cause, &request.dimension, &error);
+                    self.end(request.dimension, Err(error));
                     continue;
                 }
             };
             let landing = Landing {
+                cause,
                 facts,
                 disk,
                 unsent_from,
@@ -147,7 +202,7 @@ impl Openings {
                     landing,
                     build: pool.spawn(build_dimension(parts)),
                 }),
-                None => landing.land(host, wait_for(build_dimension(parts))),
+                None => self.land(host, landing, wait_for(build_dimension(parts))),
             }
         }
     }
@@ -161,7 +216,7 @@ impl Openings {
             }
             match check_ready(&mut opening.build) {
                 Some(built) => {
-                    opening.landing.land(host, built);
+                    self.land(host, opening.landing, built);
                     landed = true;
                 }
                 None => self.building.push(opening),
@@ -173,11 +228,24 @@ impl Openings {
         for opening in mem::take(&mut self.building) {
             match opening.mode {
                 DimSpawnMode::BeforeNextTick => {
-                    opening.landing.land(host, wait_for(opening.build));
+                    self.land(host, opening.landing, wait_for(opening.build));
                 }
                 DimSpawnMode::Background => self.building.push(opening),
             }
         }
+    }
+
+    fn land(&mut self, host: &mut World, landing: Landing, built: Result<SubApp, DimSpawnError>) {
+        let cause = landing.cause;
+        let dimension = landing.facts.dimension.clone();
+        let landed = built.and_then(|sub_app| landing.land(host, sub_app));
+        if let Err(error) = &landed {
+            report_failure(cause, &dimension, error);
+            if cause == OpeningCause::Queue {
+                stop_a_failed_start(host, &dimension);
+            }
+        }
+        self.end(dimension, landed);
     }
 }
 
@@ -198,28 +266,33 @@ fn wait_for(
     }
 }
 
-fn report_failure(dimension: &ResourceKeyBuf<Dimension>, error: &DimSpawnError) {
-    error!(%dimension, %error, "a dimension was not spawned");
+fn report_failure(
+    cause: OpeningCause,
+    dimension: &ResourceKeyBuf<Dimension>,
+    error: &DimSpawnError,
+) {
+    if cause == OpeningCause::Queue {
+        error!(%dimension, %error, "a dimension was not spawned");
+    }
 }
 
 impl Landing {
-    fn land(self, host: &mut World, built: Result<SubApp, DimSpawnError>) {
+    fn land(self, host: &mut World, mut sub_app: SubApp) -> Result<Entity, DimSpawnError> {
         let Self {
             facts,
             disk,
             unsent_from,
+            ..
         } = self;
-        let mut sub_app = match built {
-            Ok(sub_app) => sub_app,
-            Err(error) => {
-                report_failure(&facts.dimension, &error);
-                stop_a_failed_start(host, &facts.dimension);
-                return;
-            }
-        };
-        let label = publish_dimension(host, &facts);
+        let label = host
+            .spawn((
+                facts.dimension.clone(),
+                DimensionTypeId(facts.recipe.dimension_type),
+                facts.recipe.clone(),
+                facts.autosave,
+            ))
+            .id();
         sub_app.insert_resource(DimensionLabel(label));
-        copy_landing_state(host, &mut sub_app);
         let hosts: Vec<DimensionHostBuilder> = host
             .get_resource::<DimensionBuilders>()
             .map(|builders| builders.hosts().to_vec())
@@ -228,11 +301,13 @@ impl Landing {
             builder(host, label, &facts.build(), sub_app.world());
         }
         if let Some(generator) = &facts.generator
-            && let Err(error) = (generator.row.attach)(host, label, sub_app.world_mut())
+            && let Err(error) = (generator.attach)(host, label, sub_app.world_mut())
         {
-            error!(dimension = %facts.dimension, %error, "the generator was not attached");
-            stop_a_failed_start(host, &facts.dimension);
+            host.despawn(label);
+            return Err(error.into());
         }
+        publish_dimension(host, &facts, label);
+        copy_landing_state(host, &mut sub_app);
         switch_generation(host, &facts, label, &mut sub_app);
         host.init_resource::<DimCells>();
         host.resource_scope(|host, mut cells: Mut<DimCells>| {
@@ -240,6 +315,7 @@ impl Landing {
             cells.add(label, sub_app, unsent_from, hosts.cells, hosts.stores);
             cells.set_disk(label, disk, hosts.stores);
         });
+        Ok(label)
     }
 }
 
@@ -252,14 +328,8 @@ fn stop_a_failed_start(host: &mut World, dimension: &ResourceKeyBuf<Dimension>) 
     }
 }
 
-fn publish_dimension(host: &mut World, facts: &DimensionFacts) -> Entity {
-    let label = host
-        .spawn((
-            DimSubAppHandle,
-            facts.dimension.clone(),
-            DimensionTypeId(facts.dimension_type),
-        ))
-        .id();
+fn publish_dimension(host: &mut World, facts: &DimensionFacts, label: Entity) {
+    host.entity_mut(label).insert(DimSubAppHandle);
     host.write_message(DimOpened { dim: label });
     let first_weather_dimension = facts.has_weather
         && !host
@@ -273,10 +343,9 @@ fn publish_dimension(host: &mut World, facts: &DimensionFacts) -> Entity {
         .insert(RunningDimension {
             label,
             key: facts.dimension.clone(),
-            dimension_type: facts.dimension_type,
+            dimension_type: facts.recipe.dimension_type,
             has_weather: facts.has_weather,
         });
-    label
 }
 
 fn copy_landing_state(host: &World, sub_app: &mut SubApp) {
