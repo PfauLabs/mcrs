@@ -25,7 +25,6 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::Pushable;
 use mcrs_minecraft_motion_state::motion_row;
 
@@ -50,6 +49,7 @@ type GridPlayers<'w, 's> = Query<
         &'static PlayerGameMode,
         PlayerBody,
         Option<&'static Dying>,
+        &'static Gait,
     ),
     With<Player>,
 >;
@@ -103,7 +103,7 @@ pub(crate) fn rebuild_body_grid(
     );
     players.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, &Owner(session), transform, mode, body, dying)| {
+        |part, (key, &Owner(session), transform, mode, body, dying, gait)| {
             if dying.is_some_and(|dying| dying.state().corpse_removed()) {
                 return;
             }
@@ -129,7 +129,7 @@ pub(crate) fn rebuild_body_grid(
                 team: TeamSlot::default(),
                 flags: GridFlags::PLAYER
                     | mode
-                    | pushable_flags(Pushable::Living, liveness(dying), &GaitState::default()),
+                    | pushable_flags(Pushable::Living, liveness(dying), gait.state()),
                 push_targets,
             };
             located.stage(part, row);

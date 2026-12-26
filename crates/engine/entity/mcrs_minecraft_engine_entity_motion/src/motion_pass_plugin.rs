@@ -9,6 +9,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
@@ -25,6 +26,7 @@ use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
+use crate::Gait;
 use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
@@ -40,6 +42,7 @@ use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_step::step_player_climb;
 use crate::motion_step::step_server_bodies;
 use crate::motion_step::step_viewer_bodies;
 use crate::orb_target::step_orb_targets;
@@ -49,6 +52,7 @@ pub struct MotionPassPlugin;
 
 impl Plugin for MotionPassPlugin {
     fn build(&self, app: &mut App) {
+        app.register_required_components::<Player, Gait>();
         app.init_resource::<StirredTiles>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
@@ -164,7 +168,16 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
             app.add_plugins(MotionPassPlugin);
         }
         app.init_resource::<Crowding>();
-        app.add_systems(FixedUpdate, step_server_bodies::<S>.in_set(MotionSteps));
+        app.add_systems(
+            FixedUpdate,
+            (
+                step_player_climb::<S>
+                    .in_set(MotionPass)
+                    .after(MotionRelease)
+                    .before(rebuild_body_grid),
+                step_server_bodies::<S>.in_set(MotionSteps),
+            ),
+        );
     }
 }
 

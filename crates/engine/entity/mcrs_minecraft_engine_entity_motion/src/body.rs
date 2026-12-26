@@ -84,7 +84,7 @@ impl Travel {
     }
 }
 
-#[derive(Component, Debug, PartialEq)]
+#[derive(Component, Debug, Default, PartialEq)]
 pub struct Gait {
     state: GaitState,
 }

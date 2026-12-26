@@ -6,6 +6,7 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::ParallelCommands;
@@ -45,6 +46,8 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_damage::Seat;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -52,6 +55,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
@@ -66,11 +70,15 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_entity_tick::travel::climbable;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -199,6 +207,48 @@ pub(crate) fn step_server_bodies<S: BlockSource>(
             tick: clock.0,
         },
     );
+}
+
+type ClimbingPlayers<'w, 's> = Populated<
+    'w,
+    's,
+    (
+        &'static Transform,
+        &'static PlayerGameMode,
+        Option<&'static PlayerFlying>,
+        &'static mut Gait,
+    ),
+    With<Player>,
+>;
+
+pub(crate) fn step_player_climb<S: BlockSource>(
+    source: StaticSystemParam<S>,
+    mut players: ClimbingPlayers,
+) {
+    S::lend(
+        &*source,
+        PlayerClimbPass {
+            players: &mut players,
+        },
+    );
+}
+
+struct PlayerClimbPass<'a, 'qw, 'qs> {
+    players: &'a mut ClimbingPlayers<'qw, 'qs>,
+}
+
+impl BlockPass for PlayerClimbPass<'_, '_, '_> {
+    fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables) {
+        let view = View::new(blocks, &NoBodies, tables);
+        for (transform, mode, flying, mut gait) in self.players.iter_mut() {
+            let climbing = mode.0 != GameMode::Spectator
+                && !flying.is_some_and(|flying| flying.0)
+                && climbable(view, transform.translation).is_some();
+            if gait.state().climbing != climbing {
+                gait.step().climbing = climbing;
+            }
+        }
+    }
 }
 
 pub(crate) fn step_viewer_bodies<S: BlockSource>(
@@ -548,7 +598,7 @@ fn advance<W: CollisionWorld>(
         gait.set_changed();
     }
     let climbing = gait.state().climbing;
-    if climbing != gait_before.climbing {
+    if at.kind.climb == ClimbRule::Wall && climbing != gait_before.climbing {
         pass.commands.command_scope(|mut commands| {
             commands.entity(at.entity).try_insert(Climbing(climbing));
         });

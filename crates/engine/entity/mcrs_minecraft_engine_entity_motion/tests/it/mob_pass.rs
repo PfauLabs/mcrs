@@ -19,6 +19,7 @@ use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_body_grid::pushable_flags;
+use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
@@ -28,6 +29,8 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
@@ -51,6 +54,8 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -60,6 +65,8 @@ use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
@@ -69,6 +76,7 @@ use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_pose::Pose;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -196,6 +204,38 @@ fn phy_grv_020_a_spider_climbs_the_wall_it_touches_and_stops_when_the_wall_is_go
         .fill(wall[0], wall[1], BlockStateId::AIR);
     tick(&mut app);
     assert_eq!(app.world().get::<Climbing>(spider), Some(&Climbing(false)));
+}
+
+#[test]
+fn phy_ord_012_a_body_on_a_climbable_block_is_not_pushed() {
+    let mut app = app(Crowding::default());
+    let mut ground = app.world_mut().resource_mut::<Ground>();
+    let scaffolding = ground.0.blocks.scaffolding;
+    ground.0.world.set(BlockPos::new(0, 64, 0), scaffolding);
+    let climber = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
+    let player = EntityUuid::from_u128(100);
+    app.world_mut().spawn((
+        Player,
+        Owner(PlayerSession(1)),
+        player,
+        Transform::from_translation(DVec3::new(0.5, 64.0, 0.5)),
+        PlayerGameMode(GameMode::Survival),
+        Pose::Standing,
+    ));
+    tick(&mut app);
+    let other = mob(&mut app, 2, DVec3::new(1.1, 64.0, 0.5));
+    tick(&mut app);
+    assert_eq!(body(&app, climber).velocity.x, 0.0);
+    assert!(body(&app, other).velocity.x > 0.0);
+    let grid = app.world().resource::<BodyGrid>();
+    let flags = grid
+        .tile(TileKey::new(0, 0, 0))
+        .rows()
+        .iter()
+        .find(|row| row.key == player)
+        .expect("the player is in the grid")
+        .flags;
+    assert!(!flags.contains(GridFlags::PUSHABLE), "{flags:?}");
 }
 
 #[test]

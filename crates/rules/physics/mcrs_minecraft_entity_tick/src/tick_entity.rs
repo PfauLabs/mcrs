@@ -210,7 +210,11 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         weaving: effects.weaving,
     };
     block_effects::apply(view, &context, body, Some(gait), actions);
-    gait.climbing = row.climb == ClimbRule::Wall && body.flags.horizontal_collision;
+    gait.climbing = match row.climb {
+        ClimbRule::Block => travel::climbable(view, body.position).is_some(),
+        ClimbRule::Wall => body.flags.horizontal_collision,
+        ClimbRule::Never => false,
+    };
     TickOutcome::default()
 }
 
