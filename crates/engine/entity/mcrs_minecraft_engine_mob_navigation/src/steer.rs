@@ -69,9 +69,16 @@ pub(crate) fn control_input(
 ) -> ControlInput {
     let position = walker.body.position;
     let feet = BlockPos::from(position);
+    let feet_block = blocks.state(feet);
+    let has_step_top = !feet_block
+        .flags
+        .intersects(BlockFlags::DOOR | BlockFlags::FENCE);
     let marks = [
         (walker.body.flags.on_ground, BodyFlags::ON_GROUND),
-        (blocks.holds(feet, BlockFlags::FLUID), BodyFlags::IN_LIQUID),
+        (
+            feet_block.flags.intersects(BlockFlags::FLUID),
+            BodyFlags::IN_LIQUID,
+        ),
     ];
     ControlInput {
         tick,
@@ -90,6 +97,7 @@ pub(crate) fn control_input(
         sideways: steering.input.sideways,
         speed: steering.speed,
         movement_speed: walker.movement_speed,
-        feet_block_top: blocks.feet_top(feet),
+        feet_block_top: has_step_top
+            .then(|| f64::from(feet.y) + blocks.table.top_without_context(feet_block.class)),
     }
 }

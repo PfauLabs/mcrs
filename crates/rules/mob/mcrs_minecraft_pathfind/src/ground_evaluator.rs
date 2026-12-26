@@ -133,7 +133,7 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
             f64::from(at.y) + 0.5
         } else {
             let below = self.state(at.below());
-            f64::from(at.y) - 1.0 + self.shape(below).map_or(0.0, Shape::top)
+            f64::from(at.y) - 1.0 + self.tables.collision.top_without_context(below.class)
         }
     }
     fn shape(&self, state: StateCollision) -> Option<&'a Shape> {

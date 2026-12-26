@@ -4,7 +4,6 @@ use glam::DVec3;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_collision_shape::Shape;
 use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_world::CollisionSection;
@@ -75,25 +74,12 @@ impl<'a> MobBlocks<'a> {
         self.state(at).flags.intersects(flags)
     }
 
-    pub(crate) fn feet_top(&self, at: BlockPos) -> Option<f64> {
-        let state = self.state(at);
-        if state.flags.intersects(BlockFlags::DOOR | BlockFlags::FENCE) {
-            return None;
-        }
-        let shape = self.table.shape_without_context(state.class)?;
-        Some(f64::from(at.y) + shape.top())
-    }
-
     pub(crate) fn floor_level(&self, at: BlockPos) -> Option<f64> {
         let below = self.state(at.below());
         if below.flags.contains(BlockFlags::AIR) {
             return None;
         }
-        let top = self
-            .table
-            .shape_without_context(below.class)
-            .map_or(0.0, Shape::top);
-        Some(f64::from(at.y) - 1.0 + top)
+        Some(f64::from(at.y) - 1.0 + self.table.top_without_context(below.class))
     }
 }
 

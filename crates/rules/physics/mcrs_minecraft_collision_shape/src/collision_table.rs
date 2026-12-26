@@ -148,6 +148,11 @@ impl CollisionTable {
     }
 
     #[must_use]
+    pub fn top_without_context(&self, class: ShapeClass) -> f64 {
+        self.shape_without_context(class).map_or(0.0, Shape::top)
+    }
+
+    #[must_use]
     pub fn scaffolding_top(&self) -> ShapeId {
         self.scaffolding_top
     }
