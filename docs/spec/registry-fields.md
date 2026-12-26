@@ -2651,7 +2651,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 - **Nested types:** enchantment conditional effect (REG-FLD-352), enchantment targeted conditional effect (REG-FLD-353), enchantment equipment drops conditional effect (REG-FLD-354), enchantment attribute effect (REG-FLD-385), crossbow charging sounds (REG-FLD-355), enchantment value effect (REG-FLD-356), enchantment entity effect (REG-FLD-364), enchantment location-based effect (REG-FLD-365), enchantment damage immunity effect (REG-FLD-363), sound event (REG-FLD-302).
 
-Provenance: `source_suggested_black_box_confirmed` for the tag types (`docs/spec/fixtures/enchantment-network/registry_values.txt`: `dumpGolden -Pgolden=registry_values` with the input line `minecraft:enchantment minecraft:probe`). The fixture has no `offset` of `explode`, `replace_block` or `set_block_properties`, and no explosion particle entry. Those places and the other statements have `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put `"zzz": 1` in a conditional effect, in its `effect` and in its `requirements`. Join, and record the registry data of the enchantment.
+Provenance: `source_suggested_black_box_confirmed` for the tag types (`docs/spec/fixtures/enchantment-network/registry_values.txt`: `dumpGolden -Pgolden=registry_values` with the input line `minecraft:enchantment minecraft:probe`; `docs/spec/fixtures/enchantment-network/effect_forms.txt`: `dumpGolden -Pgolden=enchantment_effect_forms`). The other statements have `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put `"zzz": 1` in a conditional effect, in its `effect` and in its `requirements`. Join, and record the registry data of the enchantment.
 
 ### REG-FLD-352: enchantment conditional effect
 
@@ -2962,17 +2962,16 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 | Field | Default | Lenient |
 |-------|---------|---------|
-| `data.scaling` | `1.0` | no |
-| `data.speed` | `1.0` | no |
+| `scaling` | `1.0` | no |
+| `speed` | `1.0` | no |
 
 - **Write form notes:**
-  - The shape is `{"data": {"particle": ..., "scaling": ..., "speed": ...}, "weight": ...}`.
+  - The shape is `{"particle": ..., "scaling": ..., "speed": ..., "weight": ...}`. All four fields are in one object. There is no field `data`. An entry with a field `data` in place of these fields fails the decode.
+  - `particle` is required. It holds particle options (REG-FLD-256). The `type` field of that value references `particle_type`.
   - `weight` is a required integer of 0 or more. The sum of the weights is at most `2^31 − 1`.
-  - `data.particle` is required.
-  - `data.particle` holds particle options (REG-FLD-256). The `type` field of that value references `particle_type`.
 - **Nested types:** particle options (REG-FLD-256).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: REG-FLD-009.
+Provenance: `source_suggested_black_box_confirmed` (`docs/spec/fixtures/enchantment-network/effect_forms.txt`: `dumpGolden -Pgolden=enchantment_effect_forms`). Kind: wire. Confidence: high.
 
 ### REG-FLD-373: enchantment entity effect `ignite`
 

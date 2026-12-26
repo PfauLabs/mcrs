@@ -386,6 +386,16 @@
     ]
   },
   {
+    "name": "enchantment_effect_forms",
+    "task": "dumpGolden",
+    "outputs": [
+      {
+        "file": "effect_forms.txt",
+        "to": "docs/spec/fixtures/enchantment-network"
+      }
+    ]
+  },
+  {
     "name": "registry_values",
     "task": "dumpGolden",
     "outputs": [

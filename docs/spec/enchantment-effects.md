@@ -203,17 +203,21 @@ stacks that an entity wears or holds. The equipment families are `damage_protect
 3. For each such enchantment, take each conditional effect in the order of the list. Test its
    `requirements`, and apply its effect when they pass.
 
-The entity is the victim of the damage, except in these cases. `mob_experience` and `equipment_drops`
-read the equipment of the killer. `tick`, `location_changed` and `attributes` read the equipment of
-the entity itself. `attributes` has its own rules (section 5.3).
+The entity is the victim of the damage, except in these cases. `mob_experience` reads the equipment of
+the killer. `equipment_drops` reads the equipment of the victim and of the killer. `tick`,
+`location_changed` and `attributes` read the equipment of the entity itself. `attributes` has its own
+rules (section 5.3).
 
 For `equipment_drops`, the killer is the causing entity of the damage source. These statements apply:
 
-- The steps occur two times on the equipment of the killer. The first time takes only the effects with
-  `enchanted` `victim`. The second time takes only the effects with `enchanted` `attacker`.
-- The equipment of the victim has no effect.
-- The parameter `this_entity` is the killer.
-- When the killer is absent or is not a living entity, no effect applies.
+- The steps occur two times. The first time reads the equipment of the victim, and takes only the
+  effects with `enchanted` `victim`. The second time reads the equipment of the killer, and takes only
+  the effects with `enchanted` `attacker`.
+- One `v` goes through both times.
+- The parameter `this_entity` is the victim both times.
+- When the killer is absent or is not a living entity, the second time does not occur.
+
+The label of the statements about `equipment_drops` is `design`. See ENCH-DEV-003.
 
 The evaluation of `damage_immunity` stops at the first conditional effect whose `requirements` pass.
 
@@ -283,7 +287,7 @@ component (REG-FLD-351). The table states the value of each parameter:
 |---------|-----------|-------|
 | each | `enchantment_level` | the level of the enchantment |
 | `enchanted_item` | `tool` | the enchanted stack for `item_damage`, `block_experience` and `repair_with_xp`; the stack of the ammunition for `ammo_use` and `projectile_piercing` |
-| `enchanted_damage` | `this_entity` | the entity that takes the damage; for `equipment_drops`, the killer (ENCH-VAL-004) |
+| `enchanted_damage` | `this_entity` | the entity that takes the damage |
 | `enchanted_damage` | `origin` | the position of that entity |
 | `enchanted_damage` | `damage_source` | the damage source |
 | `enchanted_damage` | `attacking_entity`, `direct_attacking_entity` | the causing entity and the direct entity of the damage source; each is absent when the damage source has none |
@@ -564,7 +568,7 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 | ENCH-E2 | Add `example:bin` with `item_damage`: `add` 999, then `remove_binomial` with `chance` 0.5. Break 200 `stone` blocks, each with a new netherite pickaxe. Read the component `minecraft:damage` after each break. Expected: a mean of 500 and a standard deviation near 15.8. Repeat with `add` 99. Expected: a mean of 50 and a standard deviation near 5. | ENCH-VAL-002, ENCH-RND-001, ENCH-RND-002 |
 | ENCH-E3 | Break 1000 `stone` blocks in survival mode with a netherite pickaxe with Unbreaking 3. Expected: a damage value near 250. Repeat with Unbreaking 10. Expected: near 91. Wear a netherite helmet with Unbreaking 3, and take mob attacks for 1000 points of armor damage. Expected: near 700. Add `example:dmg` with `slots` `["head"]` and `item_damage`. Break one block with a pickaxe with the damage value 10, for each of these effects: `set` 5, `set` 0, `set` -3, `add` 0.9. Expected: 15, 10, 7, 11. Repeat in creative mode. Expected: 10 each time. | ENCH-LVL-001, ENCH-VAL-003, ENCH-DMG-001, ENCH-DMG-002, ENCH-DMG-003, ENCH-RND-001 |
 | ENCH-E4 | Add `example:cnd` with `block_experience`: `set` 8, then `set` 4 with the `requirements` `random_chance`. Its `chance` is `enchantment_level` with a `linear` amount, `base` 0 and `per_level_above_first` 1. Break `iron_ore` 50 times at each level. Expected: 8 at level 1, and 4 at level 2. Replace the `requirements` by `match_tool` for `minecraft:iron_pickaxe`. Expected: 4 with an iron pickaxe, and 8 with a diamond pickaxe. Put this effect before the `set` 8. Expected: 8 for both. | ENCH-CMP-001, ENCH-CND-001, ENCH-CND-002, ENCH-RND-002 |
-| ENCH-E5 | Add `example:set` with `mob_experience` `set` 10, and `example:mul` with `mob_experience` `multiply` 3. Wear boots with `example:mul` and a helmet with `example:set`. Kill an adult pig. Sum the orb values. Expected: 10. Exchange the enchantments of the two items. Expected: 30. Add `example:drop` with `equipment_drops`: `enchanted` `victim` and `set` 1. Give a zombie an iron helmet with the drop chance 0.0001. Wear boots with `example:drop`, and kill the zombie. Expected: the helmet drops. Repeat with `example:drop` on the helmet of the zombie, and not on the boots. Expected: no helmet. Add `example:hit` with `slots` `["head"]` and `hit_block`: `change_item_damage` with `amount` 1. Start to break `stone` with a pickaxe that has it. Expected: the damage value increases by 1. Replace `hit_block` by `post_attack` with `enchanted` `attacker` and `affected` `victim`. Hit a cow with a stick that has it, `max_damage` 100 and `damage` 0. Expected: the damage value stays 0. Summon a `trident` without an owner above a cow. Put the same enchantment on the stack in its field `item`. Expected: the damage value of that stack is 1 after the hit. | ENCH-VAL-003, ENCH-VAL-004 |
+| ENCH-E5 | Add `example:set` with `mob_experience` `set` 10, and `example:mul` with `mob_experience` `multiply` 3. Wear boots with `example:mul` and a helmet with `example:set`. Kill an adult pig. Sum the orb values. Expected: 10. Exchange the enchantments of the two items. Expected: 30. Add `example:drop` with `equipment_drops`: `enchanted` `victim` and `set` 1. Give a zombie an iron helmet with the drop chance 0.0001. Kill the zombie with a sword that has `example:drop` with `enchanted` `attacker`. Expected: the helmet drops. Add `example:hit` with `slots` `["head"]` and `hit_block`: `change_item_damage` with `amount` 1. Start to break `stone` with a pickaxe that has it. Expected: the damage value increases by 1. Replace `hit_block` by `post_attack` with `enchanted` `attacker` and `affected` `victim`. Hit a cow with a stick that has it, `max_damage` 100 and `damage` 0. Expected: the damage value stays 0. Summon a `trident` without an owner above a cow. Put the same enchantment on the stack in its field `item`. Expected: the damage value of that stack is 1 after the hit. | ENCH-VAL-003, ENCH-VAL-004 |
 | ENCH-E6 | Add one enchantment for each slot group. Its `attributes` adds 2 to `minecraft:max_health` with the id `example:hp`. Put a stack with it in each slot of a zombie, of a wolf and of a horse with `/item`. Use an item that the slot accepts. Read `example:hp/<slot>` with `/attribute` after one tick. Expected: a value only for the slots of ENCH-SLT-001. Change the level. Remove the stack. Set its damage value to the maximum damage. Break it with damage. Expected: the modifier changes, leaves, is absent and leaves. Hold a pickaxe with Efficiency 5. Expected: 26 for `minecraft:enchantment.efficiency/mainhand`. Hold an enchanted book with Efficiency 5. Expected: no modifier. Add a second element with the same id and the amount 4. Expected: 4. | ENCH-LVL-001, ENCH-SLT-001, ENCH-SLT-002, ENCH-ATT-001, ENCH-ATT-002, ENCH-ATT-003, ENCH-ATT-004 |
 | ENCH-E7 | Put `vanishing_curse` on a stack for each case of ENCH-MRK-002, and set the drop chance of the mob to 2. Kill each holder. Expected: no item entity for the stack. Put `binding_curse` on a stack for each case of ENCH-MRK-003. Do the action in survival mode, and then in creative mode. Expected: the results of the table. Repeat with the enchantment in `minecraft:stored_enchantments`. Expected: no effect. | ENCH-MRK-001, ENCH-MRK-002, ENCH-MRK-003 |
 
@@ -595,8 +599,20 @@ otherwise. `/give` or `/item` puts the enchantment on a stack.
 - **Bug reference**: none.
 - **Test**: a differential test does not load such an entry on the vanilla server.
 
+**ENCH-DEV-003.**
+
+- **Rule**: ENCH-VAL-004 and ENCH-CND-002, for `equipment_drops`.
+- **Reference**: an effect with `enchanted` `victim` reads the equipment of the killer, and the
+  equipment of the victim has no effect. The parameter `this_entity` is the killer. No effect applies
+  when the killer is absent or is not a living entity.
+- **Reason**: the value `victim` names the entity that dies. The reference reads another entity by
+  accident. In the vanilla data pack, only `looting` has `equipment_drops`. Its effect has `enchanted`
+  `attacker` and `requirements` on the attacker, so both behaviours give the same result.
+- **Visible to the client**: no. The author of a data pack sees a different drop chance.
+- **Bug reference**: none.
+- **Test**: a differential test does not use `equipment_drops` with `enchanted` `victim`, or with
+  `requirements` that read `this_entity` or `origin`.
+
 ## 10. Unresolved
 
-- ENCH-VAL-004, `equipment_drops`: an effect with `enchanted` `victim` reads the equipment of the
-  killer, and `this_entity` is the killer. The names of the data suggest the victim for both. The owner
-  must decide between a quirk and a deviation.
+None.
