@@ -33,6 +33,7 @@ use mcrs_minecraft_worldgen_generator::world_tables::{
     DimensionInputs, StructureSource, WorldStructures, WorldTables,
 };
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
+use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_terrain::{TerrainContext, TerrainInputs, TerrainTables};
 
 use crate::arguments::Arguments;
@@ -98,7 +99,7 @@ impl GameData {
                 },
             )?,
             ChunkGenerator::Flat(_) | ChunkGenerator::Debug | ChunkGenerator::Plugin(_) => {
-                Default::default()
+                DimensionStructureTables::default()
             }
         };
         let dimension = DimensionInputs {

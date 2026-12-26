@@ -22,6 +22,7 @@ use mcrs_minecraft_worldgen_generator::world_tables::{
     DimensionInputs, StructureSource, WorldStructures, WorldTables,
 };
 use mcrs_minecraft_worldgen_seed_map::SeedMap;
+use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_terrain::{MissingTerrainTable, TerrainInputs, TerrainTables};
 use mcrs_voxel::SectionPos;
 use tracing::{error, warn};
@@ -103,7 +104,7 @@ pub(crate) fn plan(
                 },
             )
             .map_err(failure)?,
-        None => Default::default(),
+        None => DimensionStructureTables::default(),
     };
     let inputs = DimensionInputs {
         name,
