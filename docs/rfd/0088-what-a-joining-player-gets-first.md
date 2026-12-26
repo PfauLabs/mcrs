@@ -164,44 +164,49 @@ The runs used a real lobby map, view distance 3 and a `release` build. A join ne
 players joined in groups of 150 in 5 seconds, unless a row says otherwise. The clients were test clients,
 and the link was a limited loopback link.
 
-Each value is in seconds, as median / 95th percentile. Each case has one or two runs. A small difference
-thus has no meaning. "Before" is `main`.
+Each value is in seconds, as median / 95th percentile. Each case has one to three runs, and
+the value is their mean. A small difference thus has no meaning. "Before" is `main`.
 
-The first table uses the constants of this RFD.
+The first table uses the rule and the constants of this RFD.
 
 | Case | 25 columns, before | 25 columns, after | Full view, before | Full view, after |
 |---|---|---|---|---|
-| 900 Mbit/s, 2300 players | 1.47 / 2.43 | 0.87 / 0.98 | 4.28 / 5.08 | 2.61 / 2.99 |
-| 900 Mbit/s, 60 ms more round trip, 2300 players | 2.18 / 3.66 | 1.33 / 1.55 | 3.67 / 5.06 | 3.02 / 3.56 |
-| 300 Mbit/s, 800 players | 2.29 / 3.01 | 1.27 / 1.84 | 5.19 / 6.22 | 3.63 / 4.59 |
+| 900 Mbit/s, 2300 players | 1.47 / 2.43 | 0.87 / 1.06 | 4.28 / 5.08 | 2.70 / 3.15 |
+| 900 Mbit/s, 60 ms more round trip, 2300 players | 2.18 / 3.74 | 1.30 / 1.54 | 3.71 / 5.06 | 3.03 / 3.49 |
+| 300 Mbit/s, 800 players | 2.29 / 3.01 | 1.42 / 1.80 | 5.19 / 6.22 | 3.24 / 4.12 |
 
 In the next cases, 200 players joined evenly in 5 seconds at 900 Mbit/s. The link was not full. The time
 to the near columns is equal within 2 %.
 
 | More round trip | Full view, before | Full view, after |
 |---|---|---|
-| 60 ms | 0.73 / 0.78 | 0.74 / 0.79 |
-| 150 ms | 1.49 / 1.65 | 1.45 / 1.66 |
-| 300 ms | 2.85 / 3.16 | 2.75 / 3.15 |
+| none | 0.34 / 0.36 | 0.34 / 0.36 |
+| 60 ms (first version) | 0.73 / 0.78 | 0.74 / 0.79 |
+| 150 ms | 1.49 / 1.65 | 1.46 / 1.66 |
+| 300 ms (first version) | 2.85 / 3.16 | 2.75 / 3.15 |
 
-The next cases used the same rule with a floor of 16 MiB. They were not repeated with 128 MiB. A cell with
-one value gives only the median.
+The first version of the code also held scenery and map data after the join. The two rows with this mark
+were not repeated.
+
+The next cases used the first version with a floor of 16 MiB. They were not repeated. A cell
+with one value gives only the median.
 
 | Case | 25 columns, before | 25 columns, after | Full view, before | Full view, after |
 |---|---|---|---|---|
 | 900 Mbit/s, 0, 60 and 150 ms more round trip mixed, 2300 players | 1.88 / 3.69 | 1.05 / 2.15 | 3.59 / 5.07 | 2.59 / 3.22 |
 | 5000 Mbit/s, 2300 players | 0.27 | 0.27 | 0.40 | 0.41 |
 | 900 Mbit/s, 1000 players | 0.36 | 0.36 | 0.64 | 0.60 |
-| 900 Mbit/s, 200 players evenly | 0.19 | 0.19 | 0.34 | 0.34 |
 
 - On a full link, the near columns and the full view come earlier, also for the slow players.
 - On a link that is not full, the times do not change outside the noise.
+- In two runs one after the other, with 2300 players and 60 ms more round trip, the server used the same
+  processor time before and after.
 
 ### What gets worse
 
-- **The map pictures come later.** In the large waves, all 44 maps of the wall arrive after about 5
-  seconds instead of 3. With 200 players they arrive after 0.34 seconds instead of 0.24. The frames show
-  empty maps until then.
+- **The map pictures come later.** In the large waves, all 44 maps of the wall arrive after 5.4 to 5.8
+  seconds instead of 3 to 4. With 200 players they arrive after 0.34 seconds instead of 0.24. The frames
+  show empty maps until then.
 - **The last players of a wave wait longest for the far columns.** They get their near columns early, but
   the far columns wait for room in the window.
 
@@ -209,6 +214,7 @@ one value gives only the median.
 
 - the entities that the engine replicates;
 - a lobby behind a proxy, when the narrow link is behind the proxy;
+- the end of a join after 5 seconds, and the limit of 16 MiB for held packets;
 - real players.
 
 ## Options that were rejected
