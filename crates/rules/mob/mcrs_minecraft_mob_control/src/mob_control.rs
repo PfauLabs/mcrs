@@ -4,11 +4,11 @@ use mcrs_voxel::BlockPos;
 use crate::ControlInput;
 use crate::ControlOutput;
 use crate::ControlSteering;
-use crate::LookControl;
 use crate::LookDefaults;
-use crate::MoveControl;
 use crate::Navigation;
 use crate::PathWalk;
+use crate::look_control::LookControl;
+use crate::move_control::MoveControl;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, Default, PartialEq)]

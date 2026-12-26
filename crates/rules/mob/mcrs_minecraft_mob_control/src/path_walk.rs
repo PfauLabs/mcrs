@@ -1,8 +1,8 @@
 use crate::follower::{STUCK_TICKS, stuck_reach};
+use crate::move_control::mob_speed;
 use crate::navigation::{Command, HeldOrder};
 use crate::{
     ControlInput, Follower, FollowerStep, Navigation, PathAcceptance, PathEnd, PathResult,
-    mob_speed,
 };
 use glam::DVec3;
 use mcrs_minecraft_mob_view::{PathFailure, PathTarget, Progress};

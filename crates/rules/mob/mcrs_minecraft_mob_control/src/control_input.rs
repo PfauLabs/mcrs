@@ -29,7 +29,7 @@ impl BodyFlags {
     pub const NONE: Self = Self(0);
     pub const ON_GROUND: Self = Self(1);
     pub const IN_LIQUID: Self = Self(1 << 1);
-    pub const PASSENGER: Self = Self(1 << 2);
+    pub(crate) const PASSENGER: Self = Self(1 << 2);
     pub const CAN_FLOAT: Self = Self(1 << 4);
 
     #[must_use]
@@ -38,7 +38,7 @@ impl BodyFlags {
     }
 
     #[must_use]
-    pub const fn contains(self, other: Self) -> bool {
+    pub(crate) const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
     }
 }

@@ -44,11 +44,6 @@ impl KeyedRandom {
     }
 
     #[must_use]
-    pub fn unit_f32(&mut self) -> f32 {
-        (self.next_u64() >> 40) as f32 / (1_u32 << 24) as f32
-    }
-
-    #[must_use]
     pub fn chance(&mut self, chance: f64) -> bool {
         self.unit() < chance
     }

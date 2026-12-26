@@ -5,7 +5,7 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SearchRange {
+pub(crate) struct SearchRange {
     pub horizontal: u32,
     pub vertical: u32,
 }
@@ -22,7 +22,7 @@ impl SearchRange {
 
 const TRIES: u32 = 10;
 
-pub fn default_search<W: GoalWorld + ?Sized>(
+pub(crate) fn default_search<W: GoalWorld + ?Sized>(
     world: &W,
     feet: DVec3,
     range: SearchRange,
@@ -37,7 +37,7 @@ pub fn default_search<W: GoalWorld + ?Sized>(
     })
 }
 
-pub fn land_search<W: GoalWorld + ?Sized>(
+pub(crate) fn land_search<W: GoalWorld + ?Sized>(
     world: &W,
     feet: DVec3,
     range: SearchRange,

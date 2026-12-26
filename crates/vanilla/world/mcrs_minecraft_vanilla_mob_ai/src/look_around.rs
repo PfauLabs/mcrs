@@ -2,12 +2,12 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
-use crate::LOOK_AROUND_START;
-use crate::LOOK_AROUND_WAIT;
-use crate::LOOK_CHANCE;
+use crate::look_at_player::LOOK_CHANCE;
+use crate::parts::LOOK_AROUND_START;
+use crate::parts::LOOK_AROUND_WAIT;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct LookAroundGoal {
+pub(crate) struct LookAroundGoal {
     last_tick_count: Option<u64>,
 }
 

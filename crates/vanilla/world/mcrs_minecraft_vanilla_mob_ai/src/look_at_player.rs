@@ -8,15 +8,15 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
-use crate::LOOK_AT_PLAYER_COUNT;
-use crate::LOOK_AT_PLAYER_WAIT;
+use crate::parts::LOOK_AT_PLAYER_COUNT;
+use crate::parts::LOOK_AT_PLAYER_WAIT;
 
-pub const LOOK_CHANCE: f64 = 0.02;
+pub(crate) const LOOK_CHANCE: f64 = 0.02;
 
-pub const LOOK_HOLD: u8 = 2;
+const LOOK_HOLD: u8 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct LookAtPlayerGoal {
+pub(crate) struct LookAtPlayerGoal {
     player: Option<EntityId>,
     count: u8,
 }
@@ -81,7 +81,7 @@ impl LookAtPlayerGoal {
     }
 }
 
-pub fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
+fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     turn: &Turn<'_, W, P>,
     range: f64,
 ) -> Option<PlayerRow> {

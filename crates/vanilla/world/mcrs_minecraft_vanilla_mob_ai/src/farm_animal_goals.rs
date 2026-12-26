@@ -20,15 +20,15 @@ use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_voxel::BlockPos;
 
-use crate::IDLE_RESET_RANGE;
-use crate::LookAroundGoal;
-use crate::LookAtPlayerGoal;
 use crate::goal_names;
+use crate::look_around::LookAroundGoal;
+use crate::look_at_player::LookAtPlayerGoal;
 use crate::panic;
-use crate::stroll_can_continue;
-use crate::stroll_start_destination;
+use crate::stroll::IDLE_RESET_RANGE;
+use crate::stroll::stroll_can_continue;
+use crate::stroll::stroll_start_destination;
 
-pub const PIG_GOALS: [KeyedGoal; 4] = [
+const PIG_GOALS: [KeyedGoal; 4] = [
     KeyedGoal::new(goal_names::PANIC, 1, ControlFlags::MOVE),
     KeyedGoal::new(goal_names::STROLL, 6, ControlFlags::MOVE),
     KeyedGoal::new(goal_names::LOOK_AT_PLAYER, 7, ControlFlags::LOOK),
@@ -39,7 +39,7 @@ pub const PIG_GOALS: [KeyedGoal; 4] = [
     ),
 ];
 
-pub trait FarmAnimal: Clone + Copy + Debug + Default + PartialEq + Eq + Hash {
+pub(crate) trait FarmAnimal: Clone + Copy + Debug + Default + PartialEq + Eq + Hash {
     const PANIC_SPEED: f32;
 }
 

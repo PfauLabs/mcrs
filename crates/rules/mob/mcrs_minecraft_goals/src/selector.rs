@@ -15,11 +15,11 @@ pub trait Goals {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Selector {
     running: u32,
-    holders: [Option<u8>; 4],
+    holders: [Option<u8>; ControlFlags::COUNT],
 }
 
 impl Selector {
-    pub const CAPACITY: usize = 32;
+    pub(crate) const CAPACITY: usize = 32;
 
     pub fn evaluate<G: Goals>(
         &mut self,
@@ -79,7 +79,7 @@ impl Selector {
     }
 
     #[must_use]
-    pub fn is_examined(
+    pub(crate) fn is_examined(
         &self,
         specs: &[impl AsRef<GoalSpec>],
         goal: usize,

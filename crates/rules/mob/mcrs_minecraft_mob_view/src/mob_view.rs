@@ -26,7 +26,6 @@ impl MobFlags {
     pub const IN_WATER: Self = Self(1 << 2);
     pub const ON_FIRE: Self = Self(1 << 3);
     pub const CONTROLLED: Self = Self(1 << 4);
-    pub const BABY: Self = Self(1 << 5);
     pub const IN_PANIC: Self = Self(1 << 6);
 
     #[must_use]
@@ -37,11 +36,6 @@ impl MobFlags {
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
-    }
-
-    #[must_use]
-    pub const fn without(self, other: Self) -> Self {
-        Self(self.0 & !other.0)
     }
 }
 
