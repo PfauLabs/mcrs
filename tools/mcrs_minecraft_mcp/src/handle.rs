@@ -22,6 +22,8 @@ pub const WATCHDOG: &str = "--watchdog";
 
 const LOG: &str = "log.txt";
 
+const STOP_REQUESTED: &str = "stop_requested";
+
 const STOP_GRACE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,7 +183,10 @@ impl Handle {
         if !self.alive() {
             return Ok("had exited".to_owned());
         }
-        let asked = self.process.ask_to_stop();
+        let asked = match File::create_new(self.dir().join(STOP_REQUESTED)) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+            _ => self.process.ask_to_stop(),
+        };
         if asked.is_ok() && wait_until_dead(self, STOP_GRACE) {
             return Ok("stopped".to_owned());
         }
