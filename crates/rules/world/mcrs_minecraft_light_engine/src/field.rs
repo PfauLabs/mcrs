@@ -281,11 +281,7 @@ impl LightField {
     }
 
     pub fn set_section(&mut self, section_index: usize, level: LightLevel) {
-        let light = match level.get() {
-            0 => LightStorage::Empty,
-            level => LightStorage::Uniform(level),
-        };
-        self.fill_section(section_index, &light);
+        self.fill_section(section_index, &LightStorage::uniform(level.get()));
     }
 
     #[inline]
