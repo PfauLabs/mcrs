@@ -50,6 +50,7 @@ ownership of one named type. The release rule is: each holder has one handle, an
 that drops frees the bytes. Each holder belongs to one player and drops its handle when the player
 goes. Determination 2 of RFD 71 gives this form for immutable values. This RFD applies it to a
 value that connections and dimension worlds hold, not only `'static` pool tasks.
+The maintainer decided this: a skin is an asset. An asset is immutable, so its holders can share it.
 
 A profile enters a dimension, and moves between dimensions, as a value. It does not go through NBT.
 The sender of the entity packets encodes the profile entry of an unlisted player only for a viewer.
