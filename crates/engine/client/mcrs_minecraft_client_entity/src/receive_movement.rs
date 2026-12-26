@@ -14,8 +14,8 @@ use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, InterpolationForm, Living, Motion, PacketPath, PathStep, Placement, Rotation,
-    SyncedData,
+    BodyData, ClientEntity, InterpolationForm, Living, Motion, PacketPath, PathStep, Placement,
+    Rotation, SyncedData,
 };
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -312,6 +312,16 @@ fn apply_motion(
     let Ok(mut moved) = query.get_mut(entity) else {
         return;
     };
+    if let MotionChange::Set(velocity) = change
+        && velocity != DVec3::ZERO
+        && moved.data.body == BodyData::InGround(true)
+    {
+        set_field(
+            moved.data.reborrow(),
+            |data| &mut data.body,
+            BodyData::InGround(false),
+        );
+    }
     if moved.is_simulated() {
         let write = match change {
             MotionChange::Set(velocity) => BodyWrite::Velocity(velocity),
@@ -337,7 +347,7 @@ pub(crate) struct MovedEntity {
     entity: Entity,
     pub(crate) client: &'static ClientEntity,
     pub(crate) motion: &'static mut Motion,
-    data: &'static SyncedData,
+    data: &'static mut SyncedData,
     body: Option<&'static Body>,
     velocity: Option<&'static mut TrackedVelocity>,
 }
@@ -411,7 +421,7 @@ impl MovedEntityItem<'_, '_> {
         rotation: Option<Rotation>,
         bodies: &mut BodyRequests,
     ) {
-        match self.client.interpolation_form(self.data) {
+        match self.client.interpolation_form(&self.data) {
             InterpolationForm::None if self.is_simulated() => {
                 if let Some(end) = path.as_ref().and_then(PacketPath::end) {
                     self.request(BodyWrite::Position(end), bodies);

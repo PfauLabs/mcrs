@@ -130,6 +130,9 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
         (T::Armadillo, 18, MetaDataValue::ArmadilloState(state)) => {
             BodyData::RolledUp(*state != ArmadilloState::Idle)
         }
+        (T::Arrow | T::SpectralArrow | T::Trident, 10, MetaDataValue::Boolean(in_ground)) => {
+            BodyData::InGround(*in_ground)
+        }
         (
             T::TextDisplay | T::BlockDisplay | T::ItemDisplay,
             DISPLAY_TELEPORT_DURATION,

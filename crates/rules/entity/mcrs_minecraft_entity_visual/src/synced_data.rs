@@ -62,6 +62,7 @@ pub enum BodyData {
     },
     TeleportDuration(i32),
     RolledUp(bool),
+    InGround(bool),
 }
 
 impl BodyData {
@@ -94,6 +95,9 @@ impl BodyData {
                 Self::TeleportDuration(0)
             }
             EntityType::Armadillo => Self::RolledUp(false),
+            EntityType::Arrow | EntityType::SpectralArrow | EntityType::Trident => {
+                Self::InGround(false)
+            }
             _ => Self::None,
         }
     }

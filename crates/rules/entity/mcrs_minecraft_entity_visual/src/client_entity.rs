@@ -66,7 +66,8 @@ impl ClientEntity {
             | EntityType::Tnt => Some(0.0),
             EntityType::ShulkerBullet => Some(PROJECTILE_PICK_RADIUS),
             kind if is_living(kind) || is_boat_or_minecart(kind) => Some(0.0),
-            kind => is_redirectable(kind).then_some(PROJECTILE_PICK_RADIUS),
+            kind => (data.body != BodyData::InGround(true) && is_redirectable(kind))
+                .then_some(PROJECTILE_PICK_RADIUS),
         }
     }
 
