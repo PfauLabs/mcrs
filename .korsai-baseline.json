@@ -4953,11 +4953,6 @@
     },
     {
       "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_value_provider::weighted_distribution::WeightedDistribution<T>",
-      "fingerprint": "e80c7dae36a6c419"
-    },
-    {
-      "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_worldgen_feature::placement::PlacementModifier::try_map<E>",
       "fingerprint": "35f203c8fff2f786"
     },
