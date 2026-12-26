@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{BungeeCordTrust, GuardTokens, GuardTokensError};
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::{self, ClientboundLoginFinished, ServerboundHello};
@@ -143,11 +143,12 @@ fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_id
         let expected = GameProfile {
             id,
             username: format!("Player{protocol}"),
-            properties: vec![Property {
+            properties: ProfileProperties::encode(&[Property {
                 name: "textures".to_owned(),
                 value: "skin".to_owned(),
                 signature: Some("signed".to_owned()),
-            }],
+            }])
+            .unwrap(),
         };
         assert_eq!(
             login::GameProfile::decode(&mut &login.finished[..]).unwrap(),
