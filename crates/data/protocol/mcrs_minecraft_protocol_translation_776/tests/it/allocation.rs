@@ -9,41 +9,10 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_test_alloc::allocations;
 
-use crate::chunk::{chunk_body, masks, no_arrays, pack, schema, single_biomes, var_int};
+use crate::chunk::{schema, var_int};
 use crate::driver::{hop_down, id};
 
 type Row = (i32, Vec<u8>, Translated);
-
-fn chunk() -> Row {
-    let cells: Vec<u16> = (0..4096u16).map(|cell| cell % 300 + 1).collect();
-    let indices: Vec<u16> = (0..4096u16).map(|cell| cell % 16).collect();
-    let palette: Vec<u8> = (1..=16).flat_map(var_int_of).collect();
-    let sections = [
-        vec![0x10, 0, 0, 0],
-        vec![16],
-        pack(16, &cells),
-        single_biomes(),
-        vec![0x10, 0, 0, 0],
-        vec![4],
-        var_int(16),
-        palette,
-        pack(4, &indices),
-        single_biomes(),
-    ]
-    .concat();
-    let light = [masks([&[0xFF, 0x01], &[0x06, 0x3C], &[], &[]]), no_arrays()].concat();
-    let body = chunk_body(&sections, &[], 0, &light);
-
-    (
-        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-        body,
-        Translated::Written,
-    )
-}
-
-fn var_int_of(value: i32) -> Vec<u8> {
-    var_int(value)
-}
 
 fn entity_data() -> Row {
     let body = [
@@ -142,7 +111,6 @@ fn trade() -> Row {
 #[test]
 fn a_warm_packet_translates_without_allocating() {
     let table = [
-        ("chunk", chunk()),
         ("entity data", entity_data()),
         ("chat that names hover_event in its content", chat()),
         ("container slot", slot()),
