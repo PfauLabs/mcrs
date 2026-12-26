@@ -3,7 +3,7 @@ use std::mem;
 use std::path::Path;
 
 use crate::start_list::StartListWriter;
-use crate::sub_app_builder::FirstWrites;
+use crate::sub_app_builder::{DimSpawnRequest, FirstWrites};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageReader};
@@ -13,13 +13,11 @@ use bevy_ecs::world::World;
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{IoTaskPool, Task};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimDespawnRequest, DimensionList, RunningDimensions, WorldSave, WorldSource,
-};
+use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource};
 use mcrs_minecraft_engine_dimensions::{
-    DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionAction, DimensionAnswer, DimensionError,
-    DimensionGenerators, DimensionOrder, DimensionOrders, DimensionOutcome, DimensionStorage,
-    DimensionTemplate, FirstStart, GeneratorTypes, OpenAtStart, SavedStartList,
+    DimensionAction, DimensionAnswer, DimensionError, DimensionOrder, DimensionOrders,
+    DimensionOutcome, DimensionStorage, DimensionTemplate, FirstStart, GeneratorTypes, OpenAtStart,
+    StartList,
 };
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_region_disk::region_dir;
@@ -33,10 +31,8 @@ use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use tracing::{error, warn};
 
-use crate::dim_cells::{DimCells, Written};
-use crate::dim_opening::{
-    AskedOpening, EndedOpening, OpeningCause, Openings, StartError, StartFailures,
-};
+use crate::dim_cells::{ClosingDimensions, DimCells, Written};
+use crate::dim_opening::{AskedOpening, EndedOpening, Openings, StartError, StartFailures};
 use crate::dimension_door::{ClosedDoor, DimensionDoors};
 use crate::folder_claims::{Claimed, FolderClaims, TakenLock};
 use crate::resolve_dimension::{
@@ -57,13 +53,6 @@ enum Caller {
 }
 
 impl Caller {
-    fn opening_cause(&self) -> OpeningCause {
-        match self {
-            Self::Start(_) => OpeningCause::Start,
-            Self::Host | Self::Dimension(_) => OpeningCause::Order,
-        }
-    }
-
     fn dimension(&self) -> Option<&CallingDimension> {
         match self {
             Self::Start(_) | Self::Host => None,
@@ -103,10 +92,9 @@ pub(crate) fn hold_orders(host: &mut World, label: Entity, orders: Vec<Dimension
 #[derive(SystemParam)]
 pub(crate) struct DimensionHost<'w, 's> {
     running: Res<'w, RunningDimensions>,
-    queue: Option<Res<'w, DimSpawnQueue>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     generators: Option<Res<'w, GeneratorTypes>>,
-    listed: Option<(Res<'w, DimensionList>, Res<'w, DimensionGenerators>)>,
+    start_list: Option<Res<'w, StartList>>,
     source: Option<Res<'w, WorldSource>>,
     save: Option<Res<'w, WorldSave>>,
     first_start: Option<Res<'w, FirstStart>>,
@@ -248,7 +236,7 @@ impl OrderAnswers<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct HostOrders<'w, 's> {
     answers: OrderAnswers<'w, 's>,
-    closing: ResMut<'w, DimDespawnQueue>,
+    closing: ResMut<'w, ClosingDimensions>,
     start_list: ResMut<'w, StartListWriter>,
 }
 
@@ -291,7 +279,10 @@ pub(crate) fn carry_out_orders(
         let waits = (dimensions.first_start.is_some() && !is_start)
             || running.holds(key)
             || openings.opens(key)
-            || dimensions.queues(key)
+            || dimensions
+                .running
+                .find(key)
+                .is_some_and(|open| host.closing.0.contains(&open.label))
             || (matches!(called.order.action, DimensionAction::Delete)
                 && deleted.is_emptied_later());
         if waits {
@@ -323,6 +314,15 @@ pub(crate) fn advance_orders(
                 Some(Err(error)) => Progress::Answered(Err(error)),
                 Some(Ok(resolved)) => {
                     running.log_difference(key, &resolved);
+                    if let (Caller::Start(_), Some(source)) =
+                        (&called.caller, resolved.unused_source)
+                    {
+                        warn!(
+                            dimension = %key,
+                            unused_source = %source,
+                            "the dimension opens from its dimension.dat; another source has a recipe for it, and that recipe is not used"
+                        );
+                    }
                     opening.claim_folder(&called, Box::new(resolved))
                 }
             },
@@ -400,7 +400,7 @@ fn run_deletion(deletion: DimensionDeletion) -> Progress {
 pub(crate) struct ClosingOrders<'w, 's> {
     open: Res<'w, RunningDimensions>,
     doors: DimensionDoors<'w, 's>,
-    queue: ResMut<'w, DimDespawnQueue>,
+    queue: ResMut<'w, ClosingDimensions>,
 }
 
 impl ClosingOrders<'_, '_> {
@@ -432,7 +432,7 @@ impl ClosingOrders<'_, '_> {
     }
 
     fn close(&mut self, label: Entity) {
-        self.queue.0.push(DimDespawnRequest::Label(label));
+        self.queue.0.push(label);
     }
 
     fn open_door(&self, key: &ResourceKeyBuf<Dimension>, mut commands: Commands) {
@@ -491,13 +491,11 @@ impl OpeningOrders<'_> {
             .zip(start_change)
             .map(|(save, change)| self.start_list.update(save.0.clone(), key.clone(), change));
         self.openings.ask(AskedOpening {
-            cause: called.caller.opening_cause(),
             request: DimSpawnRequest {
                 dimension: key.clone(),
                 recipe,
                 storage,
                 autosave,
-                mode: DimSpawnMode::Background,
             },
             first_writes: FirstWrites {
                 dimension: new_file,
@@ -533,28 +531,21 @@ impl DeletedFolder {
 
 pub(crate) fn open_listed_dimensions(
     mut asked: MessageReader<OpenListedDimensions>,
-    saved: Option<Res<SavedStartList>>,
-    listed: Option<Res<DimensionList>>,
+    start_list: Option<Res<StartList>>,
     mut called: ResMut<CalledOrders>,
     mut deleted: ResMut<DeletedFolder>,
 ) {
     asked.clear();
     *deleted = DeletedFolder::Waiting;
-    let queued = |key| {
-        listed
-            .as_ref()
-            .is_some_and(|list| list.index_of(key).is_some())
-    };
     called.arrived.extend(
-        saved
+        start_list
             .iter()
-            .flat_map(|saved| &saved.0)
-            .filter(|(key, _)| !queued(key))
-            .map(|(key, StartDimension { autosave })| CalledOrder {
-                caller: Caller::Start(*autosave),
+            .flat_map(|start_list| start_list.iter())
+            .map(|row| CalledOrder {
+                caller: Caller::Start(row.autosave),
                 order: DimensionOrder {
                     request: Entity::PLACEHOLDER,
-                    key: key.clone(),
+                    key: row.key.clone(),
                     action: DimensionAction::Open,
                 },
             }),
@@ -583,20 +574,19 @@ pub(crate) fn empty_deleted_folder(
     };
 }
 
-pub fn drain_dim_spawn_queue(app: &mut App) -> Result<(), StartError> {
+pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
     let host = app.world_mut();
-    let Some(mut queue) = host.get_resource_mut::<DimSpawnQueue>() else {
+    let Some(mut openings) = host.get_resource_mut::<Openings>() else {
         return Ok(());
     };
-    let requests = mem::take(&mut queue.0);
-    let mut openings = mem::take(&mut *host.get_resource_or_init::<Openings>());
+    let mut openings = mem::take(&mut *openings);
     if host
         .get_resource::<DimCells>()
         .is_some_and(DimCells::saves_last)
     {
         return Ok(());
     }
-    openings.advance(host, requests);
+    openings.advance(host);
     let started = StartFailures::check(host).and_then(|()| {
         if host.contains_resource::<FirstStart>() && start_list_is_resolved(host) {
             openings.finish_first_start(host)
@@ -635,12 +625,7 @@ pub(crate) fn answer_ended_openings(
     mut claims: ResMut<FolderClaims>,
     mut answers: OrderAnswers,
 ) {
-    for EndedOpening {
-        cause,
-        dimension,
-        result,
-    } in openings.take_ended()
-    {
+    for EndedOpening { dimension, result } in openings.take_ended() {
         let own = running.take_opening(&dimension);
         match result {
             Ok(label) => {
@@ -652,12 +637,8 @@ pub(crate) fn answer_ended_openings(
             Err(error) => {
                 claims.release_failed(&dimension);
                 let text = error.to_string();
-                match (own, cause) {
-                    (Some((order, _)), _) => answers.send(order, Err(error)),
-                    (None, OpeningCause::Start) => {
-                        answers.start_failures.add(dimension.clone(), error);
-                    }
-                    (None, OpeningCause::Order) => {}
+                if let Some((order, _)) = own {
+                    answers.send(order, Err(error));
                 }
                 for order in called.take_openings_of(&dimension) {
                     let error = DimensionError::EarlierOpening(text.clone());
@@ -785,7 +766,7 @@ impl DimensionHost<'_, '_> {
         let label = open.ok_or(DimensionError::NotOpen)?;
         self.doors.check_close(label)?;
         self.doors.close(label, orders.answers.commands.reborrow());
-        orders.closing.0.push(DimDespawnRequest::Label(label));
+        orders.closing.0.push(label);
         Ok(Progress::Running(OrderStep::Closing(label)))
     }
 
@@ -866,23 +847,19 @@ impl DimensionHost<'_, '_> {
             .ok_or(DimensionError::OutsideSave)?;
         let world = save.0.clone();
         let dimension = key.clone();
-        let listed = self
-            .listed
-            .as_ref()
-            .map(|(list, _)| list.keys().to_vec())
-            .unwrap_or_default();
+        let listed: Vec<_> = self
+            .start_list
+            .iter()
+            .flat_map(|start_list| start_list.iter())
+            .filter(|row| row.recipe.is_some())
+            .map(|row| row.key.clone())
+            .collect();
         let registries = (**registries).clone();
         Ok(Progress::Running(OrderStep::CheckingDeletion(
             IoTaskPool::get().spawn(async move {
                 DimensionDeletion::check(world, folder, &dimension, &listed, &registries)
             }),
         )))
-    }
-
-    fn queues(&self, key: &ResourceKeyBuf<Dimension>) -> bool {
-        self.queue
-            .as_ref()
-            .is_some_and(|queue| queue.0.iter().any(|request| request.dimension == *key))
     }
 
     fn world_values(&self) -> WorldValues {
@@ -915,10 +892,9 @@ impl DimensionHost<'_, '_> {
             }),
             values: self.world_values(),
             listed: self
-                .listed
+                .start_list
                 .as_ref()
-                .and_then(|(list, generators)| generators.get(list, key))
-                .cloned(),
+                .and_then(|start_list| start_list.find(key)?.recipe.clone()),
             registries: (**registries).clone(),
             generators: self.generators.as_deref().cloned().unwrap_or_default(),
         })

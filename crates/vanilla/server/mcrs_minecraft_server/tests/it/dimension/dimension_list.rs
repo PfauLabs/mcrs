@@ -2,7 +2,7 @@ use bevy_app::App;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
-use mcrs_minecraft_engine_dimensions::DimSpawnQueue;
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
@@ -24,7 +24,7 @@ fn layerless_dimension(dimension_type: &str) -> DimensionEntry {
     }
 }
 
-fn scratch_world(tag: &str) -> std::path::PathBuf {
+pub(crate) fn scratch_world(tag: &str) -> std::path::PathBuf {
     let world = std::env::temp_dir().join(format!("mcrs-dimension-list-{tag}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&world).unwrap();
     world
@@ -128,11 +128,10 @@ fn the_startup_tables_and_clocks_exist_after_the_first_update(app: &App) {
 }
 
 fn spawned_dimensions(mut app: App) -> Vec<String> {
-    crate::support::update_until_playing(&mut app);
+    crate::support::update_until_open(&mut app);
     app.world()
-        .resource::<DimSpawnQueue>()
-        .0
+        .resource::<RunningDimensions>()
         .iter()
-        .map(|request| request.dimension.as_str().to_owned())
+        .map(|dimension| dimension.key.as_str().to_owned())
         .collect()
 }

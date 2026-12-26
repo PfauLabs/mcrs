@@ -9,7 +9,6 @@ mod world_placement;
 pub use dimension_builders::DimensionBuild;
 pub use dimension_builders::DimensionBuilder;
 pub use dimension_builders::DimensionBuilders;
-pub use dimension_builders::DimensionHostBuilder;
 pub use dimension_bundle::DimensionBundle;
 pub use dimension_plugin::DimensionPlugin;
 pub use dimension_seed::DimensionSeed;

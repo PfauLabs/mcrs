@@ -19,13 +19,13 @@ mod sub_app_builder;
 pub use autosave::{
     AUTOSAVE_INTERVAL, AutosaveCadence, AutosavePlugin, advance_autosave_cadence, autosave_due,
 };
-pub use dim::{DimSubAppHandle, apply_dim_edits, drain_dim_despawn_queue, take_dim_outputs};
+pub use dim::{DimSubAppHandle, apply_dim_edits, close_dimensions, take_dim_outputs};
 pub use dim_cells::DimCells;
 pub use dim_cells_plugin::DimCellsPlugin;
 pub use dim_opening::{GenerationClaim, StartError};
 pub use dim_tick::{DimOutput, TickDimensions, TickDimensionsSet};
 pub use dimension_door::{ClosedDoor, WorldSpawnDimension};
-pub use dimension_orders::{OpenListedDimensions, drain_dim_spawn_queue};
+pub use dimension_orders::{OpenListedDimensions, open_dimensions};
 pub use dimension_stats::{DimensionLoad, DimensionStat, DimensionStats};
 pub use roster::PlayerRoster;
 pub use sub_app_builder::{ChunkRecordCompression, SynchronousChunkWrites};

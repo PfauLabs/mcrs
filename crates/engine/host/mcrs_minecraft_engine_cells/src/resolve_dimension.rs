@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimensions::{
-    DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, OpenAtStart, RecipeField,
+    DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, ListedRecipe, OpenAtStart,
+    RecipeField, RecipeSource,
 };
 use mcrs_minecraft_region_disk::region_dir;
 use mcrs_minecraft_registries::Registries;
@@ -68,7 +69,7 @@ pub(crate) struct DimensionSources {
     pub(crate) dimension: ResourceKeyBuf<Dimension>,
     pub(crate) world: Option<WorldFolder>,
     pub(crate) values: WorldValues,
-    pub(crate) listed: Option<DimensionEntry>,
+    pub(crate) listed: Option<ListedRecipe>,
     pub(crate) registries: Registries,
     pub(crate) generators: GeneratorTypes,
 }
@@ -81,11 +82,13 @@ pub(crate) struct ResolvedDimension {
     pub(crate) new_file: Option<NewDimensionFile>,
     pub(crate) start_change: Option<StartListChange>,
     pub(crate) outcome: DimensionOutcome,
+    pub(crate) unused_source: Option<RecipeSource>,
 }
 
 struct SavedDimension {
     recipe: DimensionRecipe,
     storage: DimensionStorage,
+    unused_source: Option<RecipeSource>,
 }
 
 impl DimensionSources {
@@ -129,6 +132,7 @@ impl DimensionSources {
                     return Ok(Some(SavedDimension {
                         recipe,
                         storage: folder.map_or(DimensionStorage::World, DimensionStorage::Folder),
+                        unused_source: self.source_beside_file(),
                     }));
                 }
                 Err(SaveError::Missing { .. }) => {}
@@ -136,7 +140,7 @@ impl DimensionSources {
             }
         }
         if let Some(listed) = &self.listed {
-            return Ok(Some(self.saved_in_world(listed)));
+            return Ok(Some(self.saved_in_world(&listed.entry)));
         }
         let Some(world) = &self.world else {
             return Ok(None);
@@ -159,6 +163,15 @@ impl DimensionSources {
         SavedDimension {
             recipe,
             storage: DimensionStorage::World,
+            unused_source: None,
+        }
+    }
+
+    fn source_beside_file(&self) -> Option<RecipeSource> {
+        let source = self.listed.as_ref()?.source;
+        match source {
+            RecipeSource::DimensionFile | RecipeSource::ServerList => Some(source),
+            RecipeSource::WorldSettings => None,
         }
     }
 
@@ -196,7 +209,11 @@ impl DimensionSources {
 
     fn load(
         &self,
-        SavedDimension { recipe, storage }: SavedDimension,
+        SavedDimension {
+            recipe,
+            storage,
+            unused_source,
+        }: SavedDimension,
         autosave: Autosave,
         outcome: DimensionOutcome,
     ) -> Result<ResolvedDimension, DimensionError> {
@@ -212,6 +229,7 @@ impl DimensionSources {
             new_file: None,
             start_change: None,
             outcome,
+            unused_source,
         })
     }
 
@@ -270,6 +288,7 @@ impl DimensionSources {
             new_file,
             start_change: is_saved.then_some(start_change),
             outcome: DimensionOutcome::Created,
+            unused_source: None,
         })
     }
 

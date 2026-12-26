@@ -34,8 +34,8 @@ pub fn run_server_loop_with(app: App, after_tick: fn(&mut World)) -> AppExit {
 
 pub fn between_ticks(app: &mut App) {
     take_dim_outputs(app.world_mut());
-    drain_dim_despawn_queue(app);
-    drain_dim_spawn_queue(app);
+    close_dimensions(app);
+    open_dimensions(app);
 }
 
 pub fn take_dim_outputs(world: &mut World) {
@@ -49,16 +49,16 @@ pub fn take_dim_outputs(world: &mut World) {
     }
 }
 
-pub fn drain_dim_spawn_queue(app: &mut App) {
-    if let Err(error) = cells::drain_dim_spawn_queue(app) {
+pub fn open_dimensions(app: &mut App) {
+    if let Err(error) = cells::open_dimensions(app) {
         fail_start(app.world_mut().commands(), error.into());
         app.world_mut().flush();
     }
     edge::receive_dim_lifecycle(app.world_mut());
 }
 
-pub fn drain_dim_despawn_queue(app: &mut App) {
-    let closing = cells::drain_dim_despawn_queue(app);
+pub fn close_dimensions(app: &mut App) {
+    let closing = cells::close_dimensions(app);
     edge::disconnect_players(app.world_mut(), &closing);
 }
 

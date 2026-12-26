@@ -1,7 +1,5 @@
 use bevy_app::{App, AppExit, Plugin, Startup};
 use bevy_ecs::message::Messages;
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
-use mcrs_minecraft_engine_dimensions::DimSpawnQueue;
 use mcrs_minecraft_engine_server::{run_server_loop, spawn_server_thread};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -9,8 +7,6 @@ use std::time::Duration;
 #[test]
 fn run_server_loop_exits_on_app_exit() {
     let mut app = App::new();
-    app.init_resource::<DimSpawnQueue>();
-    app.init_resource::<DimDespawnQueue>();
     app.add_message::<AppExit>();
     app.world_mut()
         .resource_mut::<Messages<AppExit>>()

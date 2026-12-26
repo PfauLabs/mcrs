@@ -33,12 +33,12 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimensionList, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
-    HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+    DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, HasSkyLight,
+    HasWeather, LevelEntropy, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_dimensions::{
-    DimSpawnRequest, DimensionError, DimensionOrders, DimensionStorage, GeneratorFailure,
-    GeneratorType, GeneratorTypes,
+    DimensionError, DimensionOrders, DimensionStorage, GeneratorFailure, GeneratorType,
+    GeneratorTypes,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
@@ -62,6 +62,14 @@ use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
+#[derive(Debug, Clone)]
+pub(crate) struct DimSpawnRequest {
+    pub(crate) dimension: ResourceKeyBuf<Dimension>,
+    pub(crate) recipe: DimensionRecipe,
+    pub(crate) storage: DimensionStorage,
+    pub(crate) autosave: Autosave,
+}
+
 #[derive(Clone)]
 pub(crate) struct DimensionFacts {
     pub(crate) dimension: ResourceKeyBuf<Dimension>,
@@ -72,7 +80,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
-    pub(crate) generator: Option<GeneratorType>,
+    pub(crate) generator: GeneratorType,
 }
 
 impl DimensionFacts {
@@ -115,21 +123,10 @@ impl DimensionFacts {
     }
 }
 
-fn generator_row(
-    host: &World,
-    generator: &ChunkGenerator,
-) -> Result<Option<GeneratorType>, DimSpawnError> {
-    let row = host
-        .get_resource::<GeneratorTypes>()
-        .and_then(|types| types.get(generator.location()));
-    if row.is_none() && !is_claimed_without_a_row(generator) {
-        return Err(DimSpawnError::NoGeneratorType(generator.clone()));
-    }
-    Ok(row)
-}
-
-fn is_claimed_without_a_row(generator: &ChunkGenerator) -> bool {
-    matches!(generator, ChunkGenerator::Noise(_))
+fn generator_row(host: &World, generator: &ChunkGenerator) -> Result<GeneratorType, DimSpawnError> {
+    host.get_resource::<GeneratorTypes>()
+        .and_then(|types| types.get(generator.location()))
+        .ok_or_else(|| DimSpawnError::NoGeneratorType(generator.clone()))
 }
 
 pub(crate) struct CollectedDimension {
@@ -265,9 +262,7 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     } = parts;
     add_engine_parts(&mut sub_app, &roots, &layering, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
-    if let Some(generator) = &facts.generator {
-        (generator.plan)(&facts.recipe, &facts.build(), sub_app.world_mut())?;
-    }
+    (facts.generator.plan)(&facts.recipe, &facts.build(), sub_app.world_mut())?;
     plugins.build(&facts.dimension, &mut sub_app);
     spawn_dimension_entity(&mut sub_app, &facts);
     plugins_ready(&mut sub_app, &facts.dimension).await;
@@ -463,9 +458,6 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
     }
     if let Some(save) = host.get_resource::<WorldSave>() {
         sub_app.insert_resource(save.clone());
-    }
-    if let Some(list) = host.get_resource::<DimensionList>() {
-        sub_app.insert_resource(list.clone());
     }
     if let Some(spawn) = host.get_resource::<mcrs_minecraft_engine_shared::SpawnOverride>() {
         sub_app.insert_resource(*spawn);

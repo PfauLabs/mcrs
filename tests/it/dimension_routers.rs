@@ -4,7 +4,9 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, drain_dim_spawn_queue};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::StartList;
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, runner};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
@@ -16,6 +18,12 @@ use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_seed_map::SeedMap;
 use std::time::Duration;
 
+fn start_list_is_open(app: &App) -> bool {
+    let running = app.world().resource::<RunningDimensions>();
+    let mut listed = app.world().resource::<StartList>().iter();
+    listed.all(|row| running.find(&row.key).is_some())
+}
+
 fn playing(plugins: impl PluginGroup) -> App {
     let mut app = App::new();
     app.add_plugins(plugins);
@@ -25,18 +33,19 @@ fn playing(plugins: impl PluginGroup) -> App {
     let mut reached_playing = false;
     for _ in 0..20_000 {
         app.update();
-        if **app.world().resource::<State<AppState>>() == AppState::Playing {
+        runner::between_ticks(&mut app);
+        let plays = **app.world().resource::<State<AppState>>() == AppState::Playing;
+        if plays && start_list_is_open(&app) {
             reached_playing = true;
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert!(reached_playing, "the server never reached Playing");
+    assert!(reached_playing, "the server never opened its start list");
     app
 }
 
 fn assert_plans_without_structures(mut app: App) {
-    drain_dim_spawn_queue(&mut app);
     let mut cells = app.world_mut().resource_mut::<DimCells>();
     let live: Vec<bool> = cells
         .sub_apps_mut()
@@ -88,8 +97,6 @@ fn a_server_without_the_structures_plugin_plans_none() {
 #[test]
 fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     let mut app = playing(MinecraftServerPlugins::embedded());
-
-    drain_dim_spawn_queue(&mut app);
 
     assert!(
         app.world().resource::<DimCells>().labels().next().is_some(),

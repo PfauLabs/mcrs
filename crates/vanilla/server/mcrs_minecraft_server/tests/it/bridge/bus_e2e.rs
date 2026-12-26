@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -31,14 +30,7 @@ fn drive_to_playing_and_spawn_subapps(app: &mut App) {
 }
 
 fn enqueue_overworld(app: &mut App) {
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(crate::support::spawn_request(
-            DimSpawnMode::BeforeNextTick,
-            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-        ));
+    host_app::enqueue_spawn(app, "minecraft:overworld", "minecraft:overworld");
 }
 
 fn first_label_entity(app: &mut App) -> Entity {
@@ -111,15 +103,7 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
 
     crate::host_app::drive_to_playing(&mut app);
 
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(crate::support::spawn_request(
-            DimSpawnMode::BeforeNextTick,
-            mcrs_minecraft_dimension_key::dimension_keys::THE_END.into(),
-            mcrs_minecraft_dimension_key::dimension_type_keys::THE_END,
-        ));
-    crate::host_app::spawn_enqueued(&mut app);
+    host_app::materialise_sub_apps(&mut app, &[("minecraft:the_end", "minecraft:the_end")]);
 
     let label_entity = first_label_entity(&mut app);
 

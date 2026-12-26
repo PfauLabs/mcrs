@@ -13,7 +13,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_columns::SaveRequest;
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest, WorldSave};
+use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
@@ -656,12 +656,7 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
         server
             .world_in(closing)
             .insert_resource(WorldSave(save_dir.clone()));
-        server
-            .app
-            .world_mut()
-            .resource_mut::<DimDespawnQueue>()
-            .0
-            .push(DimDespawnRequest::Label(closing));
+        server.app.world_mut().despawn(closing);
 
         server.ticks_all(1);
         let mut departing = server.app.world_mut().query::<&Departing>();

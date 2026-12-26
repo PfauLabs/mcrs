@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_dimensions"
-description = "The dimensions that a plugin asks for: the orders, the template, the answer, the request that opens a dimension, and the table of the generator types"
+description = "The dimensions that a plugin asks for: the orders, the template, the answer, the start list of the server, and the table of the generator types"
 version.workspace = true
 edition.workspace = true
 

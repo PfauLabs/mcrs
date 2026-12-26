@@ -5,6 +5,7 @@ use std::sync::mpsc::Receiver;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use crate::empty_noise::empty_noise;
 use bevy_app::{App, AppExit, Update};
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_core::VERSION;
@@ -51,6 +52,7 @@ pub fn server_app(worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) -
 }
 
 pub fn add_server(app: &mut App, worlds: DimensionWorldsPlugin, network: ServerNetworkPlugin) {
+    app.insert_resource(empty_noise());
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,

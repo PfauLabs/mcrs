@@ -46,6 +46,9 @@ use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 use mcrs_minecraft_profile_key::ServicesKeys;
 
+#[derive(Resource, Debug, Default)]
+pub(crate) struct ClosingDimensions(pub(crate) Vec<Entity>);
+
 #[derive(Resource)]
 pub struct DimCells {
     worlds: SyncCell<Worlds>,

@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_cells::{ClosedDoor, DimSubAppHandle, WorldSpawnDimensi
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login, LoginRefusal};
-use mcrs_minecraft_engine_dimension::{DimensionList, RunningDimensions, WorldSave};
+use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::ClientInfo;
@@ -176,7 +176,7 @@ pub(crate) fn place_joins(
     >,
     closed_doors: Query<(), With<ClosedDoor>>,
     world_spawn: WorldSpawnDimension,
-    dimension_list: Res<DimensionList>,
+    running: Res<RunningDimensions>,
     mut dim_inputs: ResMut<DimInputs>,
 ) {
     let live = |key: &ResourceKeyBuf<Dimension>| {
@@ -193,7 +193,7 @@ pub(crate) fn place_joins(
         };
         let asked = match &request.saved_dimension {
             Some(saved) => live(saved),
-            None => dimension_list.keys().first().and_then(live),
+            None => running.world_spawn(None).and_then(|first| live(&first.key)),
         };
         let at_spawn = || {
             Some((

@@ -8,12 +8,11 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::SessionBundle;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
-use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::support;
 
@@ -27,8 +26,6 @@ fn build_host_app() -> App {
     app.insert_resource(Time::<Fixed>::from_hz(20.0));
     app.add_plugins(StatesPlugin);
     app.init_state::<AppState>();
-    app.init_resource::<DimSpawnQueue>();
-    app.init_resource::<DimDespawnQueue>();
     support::insert_registries(&mut app);
 
     app.init_resource::<PlayerSessionCounter>();
@@ -48,15 +45,7 @@ fn build_host_app() -> App {
 
 fn spawn_subapp(app: &mut App) -> Entity {
     crate::host_app::drive_to_playing(app);
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(crate::support::spawn_request(
-            DimSpawnMode::BeforeNextTick,
-            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-        ));
-    crate::host_app::spawn_enqueued(app);
+    crate::host_app::materialise_sub_apps(app, &[("minecraft:overworld", "minecraft:overworld")]);
     let mut q = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
     let handles: Vec<Entity> = q.iter(app.world()).map(|(e, _)| e).collect();
     assert_eq!(handles.len(), 1, "expected exactly one DimSubAppHandle");
@@ -131,11 +120,21 @@ fn play_login_targets_host_anchor() {
 
 #[test]
 fn the_login_lists_the_baked_dimensions_in_order() {
-    let list = support::dimension_list_with_extra();
+    let mut dimensions = support::preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
+    let extra = dimensions
+        .values()
+        .next()
+        .expect("the preset has a dimension")
+        .clone();
+    dimensions.insert("test:extra".parse().unwrap(), extra);
+    let listed = support::baked(&dimensions, test_registries())
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
     let mut app = build_host_app();
     let dim_label = spawn_subapp(&mut app);
 
-    let login = crate::host_app::join(&mut app, dim_label, list.keys().clone());
+    let login = crate::host_app::join(&mut app, dim_label, listed);
     let listed: Vec<&str> = login
         .dimensions
         .iter()

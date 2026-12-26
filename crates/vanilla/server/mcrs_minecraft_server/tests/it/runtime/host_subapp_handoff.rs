@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
-use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
@@ -32,7 +31,6 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 
 fn build_host_app() -> App {
     let mut app = crate::host_app::make_host_app();
-    app.insert_resource(support::dimension_list_with_extra());
 
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
@@ -106,6 +104,7 @@ fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {
             key,
             dimension_type: support::dimension_type("minecraft:overworld"),
             has_weather: false,
+            leads_start_list: false,
         });
     app.world_mut().resource_mut::<DimInputs>().insert(label);
     label
@@ -291,15 +290,10 @@ fn no_duplicate_spawn_on_reread() {
     let mut app = build_host_app();
 
     crate::host_app::drive_to_playing(&mut app);
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(crate::support::spawn_request(
-            DimSpawnMode::BeforeNextTick,
-            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-        ));
-    crate::host_app::spawn_enqueued(&mut app);
+    crate::host_app::materialise_sub_apps(
+        &mut app,
+        &[("minecraft:overworld", "minecraft:overworld")],
+    );
 
     let dim_label = {
         let mut q = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
@@ -553,7 +547,6 @@ fn registry_resources_changed_since(world: &World, since: Tick) -> bool {
 
 #[test]
 fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
-    use mcrs_minecraft_engine_dimension::DimDespawnQueue;
     use mcrs_minecraft_engine_entity::Player;
 
     let mut app = build_host_app();
@@ -583,7 +576,10 @@ fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
     }
 
     assert!(
-        app.world().resource::<DimDespawnQueue>().0.is_empty(),
+        app.world()
+            .resource::<RunningDimensions>()
+            .iter()
+            .any(|running| running.label == dim_label),
         "a burst of joins is no reason to tear the dimension down"
     );
     let world = crate::host_app::world(&mut app, dim_label);

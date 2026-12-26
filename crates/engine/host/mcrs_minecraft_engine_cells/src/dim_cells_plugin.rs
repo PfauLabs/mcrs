@@ -1,16 +1,20 @@
 use bevy_app::{App, Last, MainScheduleOrder, Plugin};
+use bevy_ecs::lifecycle::Remove;
+use bevy_ecs::observer::On;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_block::{BlockTablesPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_channel::{
     DimClosed, DimDelivered, DimOpened, JoinPrepared, RoutedInput,
 };
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, RunningDimensions};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimensions::DimensionOrders;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_shared::WallClockStart;
 
-use crate::dim_cells::{DimCells, tick_dimensions};
+use crate::dim::DimSubAppHandle;
+use crate::dim_cells::{ClosingDimensions, DimCells, tick_dimensions};
 use crate::dim_opening::{Openings, StartFailures};
 use crate::dim_tick::{TickDimensions, TickDimensionsSet};
 use crate::dimension_orders::{
@@ -38,7 +42,12 @@ impl Plugin for DimCellsPlugin {
         app.init_resource::<DeletedFolder>();
         app.init_resource::<StartListWriter>();
         app.init_resource::<StartFailures>();
-        app.init_resource::<DimDespawnQueue>();
+        app.init_resource::<ClosingDimensions>();
+        app.add_observer(
+            |removed: On<Remove<DimSubAppHandle>>, mut closing: ResMut<ClosingDimensions>| {
+                closing.0.push(removed.event().entity);
+            },
+        );
         app.add_message::<OpenListedDimensions>();
         app.add_systems(
             Last,

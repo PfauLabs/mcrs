@@ -7,13 +7,12 @@ use bevy_time::{Fixed, Time};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimDespawnRequest, Dimension, DimensionList,
-};
+use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_dimensions::StartList;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
-use mcrs_minecraft_engine_server::drain_dim_despawn_queue;
+use mcrs_minecraft_engine_server::close_dimensions;
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session};
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
@@ -72,14 +71,11 @@ fn dim_sub_apps_are_isolated_worlds_that_come_and_go() {
             0
         );
         assert!(!world.contains_resource::<PlayerSessionCounter>());
-        assert!(!world.contains_resource::<DimensionList>());
+        assert!(!world.contains_resource::<StartList>());
     }
 
-    app.world_mut()
-        .resource_mut::<DimDespawnQueue>()
-        .0
-        .push(DimDespawnRequest::Label(handles[0]));
-    drain_dim_despawn_queue(&mut app);
+    app.world_mut().despawn(handles[0]);
+    close_dimensions(&mut app);
     let cells = app.world().resource::<DimCells>();
     assert_eq!(cells.len(), 1);
     assert!(

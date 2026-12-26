@@ -16,10 +16,11 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnRequest, DimensionStorage};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::{DimensionTemplate, StartList};
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
+use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
@@ -31,12 +32,8 @@ use mcrs_minecraft_registry_fixtures::{
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_save::Autosave;
-use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
-use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntries, DimensionEntry, StructureGeneration, bake,
-};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use bevy_ecs::message::Messages;
@@ -114,22 +111,13 @@ pub fn insert_registries(app: &mut App) {
     app.insert_resource(BlockHeightmapPredicates(HEIGHTMAP_PREDICATES.clone()));
 }
 
-pub fn spawn_request(
-    mode: DimSpawnMode,
-    dimension: ResourceKeyBuf<Dimension>,
-    dimension_type: impl std::fmt::Display,
-) -> DimSpawnRequest {
-    DimSpawnRequest {
-        dimension,
-        recipe: DimensionRecipe {
-            dimension_type: self::dimension_type(dimension_type),
-            generator: flat_without_layers(),
-            seed: 0,
-            structures: StructureGeneration::On,
-        },
-        storage: DimensionStorage::World,
-        autosave: Autosave::On,
-        mode,
+pub fn flat_template(dimension_type: impl std::fmt::Display) -> DimensionTemplate {
+    DimensionTemplate {
+        dimension_type: dimension_type
+            .to_string()
+            .parse()
+            .expect("a dimension type is a valid identifier"),
+        ..DimensionTemplate::from_generator(flat_without_layers())
     }
 }
 
@@ -170,30 +158,31 @@ pub fn baked(
     bake(dimensions, registries).expect("a list with an overworld bakes")
 }
 
-pub fn dimension_list_with_extra() -> DimensionList {
-    let mut dimensions = preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
-    dimensions.insert(
-        "test:extra".parse().unwrap(),
-        DimensionEntry {
-            dimension_type: dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-            generator: flat_without_layers(),
-            structures: StructureGeneration::On,
-        },
-    );
-    DimensionList::new(
-        baked(&dimensions, test_registries())
-            .into_iter()
-            .map(|(key, entry)| (key, entry.dimension_type)),
-    )
-}
-
 pub fn update_until_playing(app: &mut App) {
     let deadline = Instant::now() + Duration::from_secs(45);
     while *app.world().resource::<State<AppState>>().get() != AppState::Playing {
         assert!(Instant::now() < deadline, "never reached Playing");
         app.update();
+    }
+}
+
+pub fn start_list_is_open(app: &App) -> bool {
+    let running = app.world().resource::<RunningDimensions>();
+    let mut listed = app.world().resource::<StartList>().iter();
+    listed.all(|row| running.find(&row.key).is_some())
+}
+
+pub fn update_until_open(app: &mut App) {
+    update_until_playing(app);
+    let deadline = Instant::now() + Duration::from_secs(45);
+    while !start_list_is_open(app) {
+        assert!(
+            Instant::now() < deadline,
+            "the start list never opened: {:?}",
+            app.should_exit()
+        );
+        app.update();
+        runner::between_ticks(app);
     }
 }
 

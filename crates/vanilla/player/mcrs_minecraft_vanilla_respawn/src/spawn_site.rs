@@ -8,8 +8,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
-    Dimension, DimensionLabel, DimensionList, DimensionTypeConfig, GameRules, RunningDimension,
-    RunningDimensions,
+    Dimension, DimensionLabel, DimensionTypeConfig, GameRules, RunningDimension, RunningDimensions,
 };
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
@@ -60,7 +59,6 @@ impl SpawnColumns {
 pub(crate) struct SpawnSite<'w, 's> {
     saved: Option<Res<'w, SavedSpawn>>,
     running: Option<Res<'w, RunningDimensions>>,
-    listed: Option<Res<'w, DimensionList>>,
     own: Option<Res<'w, DimensionLabel>>,
     default_mode: Option<Res<'w, DefaultGameMode>>,
     rules: Option<Res<'w, GameRules>>,
@@ -187,10 +185,9 @@ impl SpawnSite<'_, '_> {
     }
 
     fn respawn_dimension(&self, saved: Option<&SavedSpawn>) -> Option<&RunningDimension> {
-        self.running.as_deref()?.world_spawn(
-            saved.map(|saved| &saved.0.dimension),
-            self.listed.as_deref(),
-        )
+        self.running
+            .as_deref()?
+            .world_spawn(saved.map(|saved| &saved.0.dimension))
     }
 
     fn default_mode(&self) -> GameMode {
