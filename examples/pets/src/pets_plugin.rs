@@ -173,7 +173,13 @@ fn follow(
     navigation: &mut Navigation,
 ) -> Pet {
     let progress = pet.walk.map(|walk| navigation.progress(walk));
-    if matches!(progress, Some(Progress::Unreachable(_) | Progress::Stuck)) {
+    // A player who flies above the pet is still far when the pet arrives.
+    let ended = match progress {
+        Some(Progress::Unreachable(_) | Progress::Stuck) => true,
+        Some(Progress::Arrived) => far.is_some(),
+        _ => false,
+    };
+    if ended {
         pet.walk = None;
         pet.rest = REST_TICKS;
     }
