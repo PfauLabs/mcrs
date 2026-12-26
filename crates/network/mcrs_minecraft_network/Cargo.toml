@@ -33,7 +33,6 @@ tokio = { version = "1.48.0", default-features = false, features = ["sync", "io-
 tracing.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-mcrs_socket_recv.workspace = true
 tokio.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]

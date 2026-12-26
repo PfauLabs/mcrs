@@ -4352,6 +4352,7 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
@@ -6835,6 +6836,7 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_translation",
@@ -7932,6 +7934,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_profile_key",
@@ -10661,7 +10664,6 @@ dependencies = [
  "mcrs_minecraft_session",
  "mcrs_minecraft_text",
  "mcrs_minecraft_wire",
- "mcrs_socket_recv",
  "mcrs_test_alloc",
  "rand 0.10.0",
  "rustc-hash 2.1.1",
@@ -10672,6 +10674,18 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
+]
+
+[[package]]
+name = "mcrs_minecraft_network_readers"
+version = "0.6.0"
+dependencies = [
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_protocol",
+ "mcrs_socket_recv",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -10687,6 +10701,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_resource",

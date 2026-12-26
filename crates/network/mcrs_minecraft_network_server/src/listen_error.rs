@@ -1,6 +1,6 @@
 use std::io;
 
-use mcrs_minecraft_network::ReaderStartError;
+use mcrs_minecraft_network_readers::ReaderStartError;
 use mcrs_minecraft_protocol::PacketError;
 use thiserror::Error;
 use wtransport::tls::error::InvalidSan;

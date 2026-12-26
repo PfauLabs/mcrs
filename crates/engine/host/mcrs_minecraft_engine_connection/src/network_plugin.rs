@@ -8,7 +8,8 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{KeepAliveSource, ReadMode};
+use mcrs_minecraft_network::KeepAliveSource;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{
     AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
     default_favicon, listen,

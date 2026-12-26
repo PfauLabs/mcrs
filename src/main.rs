@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_server::{
 };
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_network::ReadMode;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;

@@ -13,11 +13,15 @@ mod receiver;
 mod ring;
 #[cfg(target_os = "linux")]
 mod slots;
+#[cfg(target_os = "linux")]
+mod wake;
 
 #[cfg(not(target_os = "linux"))]
-pub use crate::absent::{ReadHalf, Receiver, WriteHalf, split};
+pub use crate::absent::{ReadHalf, Receiver, Wake, WriteHalf, split};
 #[cfg(target_os = "linux")]
 pub use crate::halves::{ReadHalf, WriteHalf, split};
 pub use crate::received::{Backend, Next, Received, Token};
 #[cfg(target_os = "linux")]
 pub use crate::receiver::Receiver;
+#[cfg(target_os = "linux")]
+pub use crate::wake::Wake;

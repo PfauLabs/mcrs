@@ -11,8 +11,6 @@ mod keep_alive;
 mod outbound;
 pub mod packet_io;
 mod packet_io_error;
-#[cfg(not(target_family = "wasm"))]
-mod readers;
 mod session_end;
 mod shared_frames;
 mod traffic;
@@ -34,8 +32,6 @@ pub use crate::outbound::OutboundReceiver;
 pub use crate::outbound::{FrameBuffers, TransformLoan};
 pub use crate::packet_io::{ConnectionWriter, Inbound, Peer, RawConnection};
 pub use crate::packet_io_error::PacketIoError;
-#[cfg(not(target_family = "wasm"))]
-pub use crate::readers::{ReadMode, ReaderStartError, Readers};
 pub use crate::session_end::{
     ConnectionPackets, DisconnectBodies, EndReason, KeepAliveSource, SendError,
 };

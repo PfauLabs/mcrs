@@ -4,15 +4,18 @@ use std::time::Duration;
 
 use io_uring::types::{CancelBuilder, Fd, SubmitArgs, Timespec};
 use io_uring::{IoUring, cqueue, opcode, squeue};
+use rustix::event::PollFlags;
 use rustix::io::Errno;
 
 use crate::buffers::{Buffers, Group};
+use crate::receiver::Pass;
 use crate::slots::Slots;
+use crate::wake::Wake;
 use crate::{Next, ReadHalf, Received, Token};
 
 const SUBMISSIONS: u32 = 256;
-const COMPLETIONS: u32 = 16_384;
-const FLOOD_BUFFERS_PER_PERIOD: u32 = 32;
+const COMPLETIONS: u32 = 8192;
+const FLOOD_BUFFERS_PER_PASS: u32 = 32;
 const CANCEL: u64 = u64::MAX;
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -28,7 +31,7 @@ struct Reading {
     goal: Next,
     group: Group,
     taken: u32,
-    period: u32,
+    pass: u32,
 }
 
 pub(crate) struct Ring {
@@ -36,11 +39,13 @@ pub(crate) struct Ring {
     buffers: Option<Buffers>,
     slots: Slots<Reading>,
     changed: Vec<Token>,
-    period: u32,
+    pass: u32,
+    wake: Wake,
+    wake_armed: bool,
 }
 
 impl Ring {
-    pub(crate) fn new() -> io::Result<Self> {
+    pub(crate) fn new(wake: Wake) -> io::Result<Self> {
         let ring = IoUring::builder()
             .setup_single_issuer()
             .setup_defer_taskrun()
@@ -51,13 +56,28 @@ impl Ring {
             buffers.free();
             return Err(error);
         }
-        Ok(Self {
+        let mut ring = Self {
             ring,
             buffers: Some(buffers),
             slots: Slots::new(),
             changed: Vec::new(),
-            period: 0,
-        })
+            pass: 0,
+            wake,
+            wake_armed: false,
+        };
+        ring.arm_wake()?;
+        Ok(ring)
+    }
+
+    fn arm_wake(&mut self) -> io::Result<()> {
+        let event = Fd(self.wake.as_fd().as_raw_fd());
+        let entry = opcode::PollAdd::new(event, u32::from(PollFlags::IN.bits()))
+            .multi(true)
+            .build()
+            .user_data(Wake::EVENT);
+        self.push(&entry)?;
+        self.wake_armed = true;
+        Ok(())
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -70,7 +90,7 @@ impl Ring {
             goal: Next::Read,
             group: Group::Common,
             taken: 0,
-            period: self.period,
+            pass: self.pass,
         };
         let token = self.slots.add(socket, reading)?;
         self.settle(token)?;
@@ -119,35 +139,35 @@ impl Ring {
 
     fn push(&mut self, entry: &squeue::Entry) -> io::Result<()> {
         // SAFETY: the entry has no pointer. Its socket stays open, because `settle` removes a slot
-        // only when the kernel has no request for it.
+        // only when the kernel has no request for it, and `wake` lives as long as the ring.
         while unsafe { self.ring.submission().push(entry) }.is_err() {
             self.ring.submit()?;
         }
         Ok(())
     }
 
-    pub(crate) fn collect(
+    pub(crate) fn wait(
         &mut self,
-        period: Duration,
-        mut each: impl FnMut(Token, Received<'_>) -> Next,
+        rest: Option<Duration>,
+        limit: Option<Duration>,
     ) -> io::Result<()> {
-        self.period = self.period.wrapping_add(1);
-        self.wait(period)?;
-        self.take_completions(&mut each);
-        while let Some(token) = self.changed.pop() {
-            self.settle(token)?;
+        if rest.is_some() {
+            self.enter(COMPLETIONS as usize, rest)?;
+        }
+        if self.ring.completion().is_empty() {
+            self.enter(1, limit)?;
+            self.enter(COMPLETIONS as usize, Some(Duration::ZERO))?;
         }
         Ok(())
     }
 
-    fn wait(&mut self, period: Duration) -> io::Result<()> {
-        let timeout = Timespec::from(period);
-        let args = SubmitArgs::new().timespec(&timeout);
-        let waited = self
-            .ring
-            .submitter()
-            .submit_with_args(COMPLETIONS as usize, &args);
-        match waited {
+    fn enter(&mut self, completions: usize, limit: Option<Duration>) -> io::Result<()> {
+        let limit = limit.map(Timespec::from);
+        let mut args = SubmitArgs::new();
+        if let Some(limit) = &limit {
+            args = args.timespec(limit);
+        }
+        match self.ring.submitter().submit_with_args(completions, &args) {
             Ok(_) => Ok(()),
             Err(error) => match Errno::from_io_error(&error) {
                 Some(Errno::TIME | Errno::INTR | Errno::BUSY) => Ok(()),
@@ -156,18 +176,41 @@ impl Ring {
         }
     }
 
-    fn take_completions(&mut self, each: &mut impl FnMut(Token, Received<'_>) -> Next) {
+    pub(crate) fn read(
+        &mut self,
+        mut each: impl FnMut(Token, Received<'_>) -> Next,
+    ) -> io::Result<Pass> {
+        self.pass = self.pass.wrapping_add(1);
+        let pass = self.take_completions(&mut each);
+        while let Some(token) = self.changed.pop() {
+            self.settle(token)?;
+        }
+        if !self.wake_armed {
+            self.arm_wake()?;
+        }
+        Ok(pass)
+    }
+
+    fn take_completions(&mut self, each: &mut impl FnMut(Token, Received<'_>) -> Next) -> Pass {
         let Self {
             ring,
             buffers,
             slots,
             changed,
-            period,
+            pass: number,
+            wake_armed,
+            ..
         } = self;
+        let mut pass = Pass::Empty;
         let Some(buffers) = buffers else {
-            return;
+            return pass;
         };
         for completion in ring.completion() {
+            if completion.user_data() == Wake::EVENT {
+                *wake_armed = cqueue::more(completion.flags());
+                continue;
+            }
+            pass = Pass::Sockets;
             let buffer = cqueue::buffer_select(completion.flags());
             let token = Token::from(completion.user_data());
             if completion.user_data() != CANCEL
@@ -183,7 +226,7 @@ impl Ring {
                     && state.goal != Next::Close
                 {
                     state.goal = each(token, received);
-                    if state.starts_flood(*period) || state.goal != Next::Read {
+                    if state.starts_flood(*number) || state.goal != Next::Read {
                         changed.push(token);
                     }
                 }
@@ -193,6 +236,7 @@ impl Ring {
             }
         }
         buffers.publish();
+        pass
     }
 }
 
@@ -209,13 +253,13 @@ fn received(result: i32, buffer: Option<u16>, buffers: &Buffers) -> Option<Recei
 }
 
 impl Reading {
-    fn starts_flood(&mut self, period: u32) -> bool {
-        if self.period != period {
-            self.period = period;
+    fn starts_flood(&mut self, pass: u32) -> bool {
+        if self.pass != pass {
+            self.pass = pass;
             self.taken = 0;
         }
         self.taken = self.taken.saturating_add(1);
-        let starts = self.group == Group::Common && self.taken > FLOOD_BUFFERS_PER_PERIOD;
+        let starts = self.group == Group::Common && self.taken > FLOOD_BUFFERS_PER_PASS;
         if starts {
             self.group = Group::Flood;
         }

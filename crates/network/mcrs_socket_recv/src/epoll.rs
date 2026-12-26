@@ -1,4 +1,5 @@
 use std::io;
+use std::mem;
 use std::os::fd::OwnedFd;
 use std::thread;
 use std::time::Duration;
@@ -9,14 +10,12 @@ use rustix::event::epoll::{self, CreateFlags, Event, EventData, EventFlags};
 use rustix::io::Errno;
 use rustix::net::{RecvFlags, recv};
 
+use crate::receiver::Pass;
 use crate::slots::Slots;
+use crate::wake::Wake;
 use crate::{Next, ReadHalf, Received, Token};
 
-const BYTES_PER_PERIOD: usize = 64 * 1024;
-const NO_WAIT: Timespec = Timespec {
-    tv_sec: 0,
-    tv_nsec: 0,
-};
+const BYTES_PER_PASS: usize = 64 * 1024;
 
 pub(crate) struct Epoll {
     poller: OwnedFd,
@@ -26,12 +25,19 @@ pub(crate) struct Epoll {
 }
 
 impl Epoll {
-    pub(crate) fn new() -> io::Result<Self> {
+    pub(crate) fn new(wake: &Wake) -> io::Result<Self> {
+        let poller = epoll::create(CreateFlags::CLOEXEC)?;
+        epoll::add(
+            &poller,
+            wake,
+            EventData::new_u64(Wake::EVENT),
+            EventFlags::IN | EventFlags::ET,
+        )?;
         Ok(Self {
-            poller: epoll::create(CreateFlags::CLOEXEC)?,
+            poller,
             slots: Slots::new(),
             events: Vec::new(),
-            bytes: vec![0; BYTES_PER_PERIOD].into_boxed_slice(),
+            bytes: vec![0; BYTES_PER_PASS].into_boxed_slice(),
         })
     }
 
@@ -40,62 +46,80 @@ impl Epoll {
     }
 
     pub(crate) fn add(&mut self, socket: ReadHalf) -> io::Result<Token> {
-        let token = self.slots.add(socket, Next::Read)?;
-        if let Some(slot) = self.slots.get_mut(token)
-            && let Err(error) = epoll::add(
-                &self.poller,
-                &slot.socket,
-                EventData::new_u64(token.into()),
-                EventFlags::IN | EventFlags::RDHUP,
-            )
-        {
+        let token = self.slots.add(socket, Next::Pause)?;
+        if let Err(error) = self.set(token, Next::Read) {
             self.slots.remove(token);
-            return Err(error.into());
+            return Err(error);
         }
         Ok(token)
     }
 
     pub(crate) fn set(&mut self, token: Token, next: Next) -> io::Result<()> {
+        let Some(slot) = self.slots.get_mut(token) else {
+            return Ok(());
+        };
+        match (mem::replace(&mut slot.state, next), next) {
+            (Next::Pause, Next::Read) => epoll::add(
+                &self.poller,
+                &slot.socket,
+                EventData::new_u64(token.into()),
+                EventFlags::IN | EventFlags::RDHUP,
+            )?,
+            (Next::Read, Next::Pause | Next::Close) => epoll::delete(&self.poller, &slot.socket)?,
+            _ => {}
+        }
         if next == Next::Close {
-            if let Some(slot) = self.slots.remove(token) {
-                epoll::delete(&self.poller, &slot.socket)?;
-            }
-        } else if let Some(slot) = self.slots.get_mut(token) {
-            slot.state = next;
+            self.slots.remove(token);
         }
         Ok(())
     }
 
-    pub(crate) fn collect(
+    pub(crate) fn wait(
         &mut self,
-        period: Duration,
-        mut each: impl FnMut(Token, Received<'_>) -> Next,
+        rest: Option<Duration>,
+        limit: Option<Duration>,
     ) -> io::Result<()> {
-        thread::sleep(period);
-        let mut events = std::mem::take(&mut self.events);
-        events.clear();
-        events.reserve(self.slots.len().max(1));
-        match epoll::wait(&self.poller, spare_capacity(&mut events), Some(&NO_WAIT)) {
-            Ok(_) | Err(Errno::INTR) => {}
-            Err(error) => return Err(error.into()),
+        if let Some(rest) = rest {
+            thread::sleep(rest);
         }
+        let limit = limit
+            .map(Timespec::try_from)
+            .transpose()
+            .map_err(|_| io::ErrorKind::InvalidInput)?;
+        self.events.clear();
+        self.events.reserve(self.slots.len() + 1);
+        match epoll::wait(
+            &self.poller,
+            spare_capacity(&mut self.events),
+            limit.as_ref(),
+        ) {
+            Ok(_) | Err(Errno::INTR) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    pub(crate) fn read(
+        &mut self,
+        mut each: impl FnMut(Token, Received<'_>) -> Next,
+    ) -> io::Result<Pass> {
+        let events = mem::take(&mut self.events);
+        let mut pass = Pass::Empty;
         for event in &events {
-            self.read(Token::from(event.data.u64()), &mut each)?;
+            if event.data.u64() != Wake::EVENT {
+                pass = Pass::Sockets;
+                self.read_socket(Token::from(event.data.u64()), &mut each)?;
+            }
         }
         self.events = events;
-        Ok(())
+        Ok(pass)
     }
 
-    fn read(
+    fn read_socket(
         &mut self,
         token: Token,
         each: &mut impl FnMut(Token, Received<'_>) -> Next,
     ) -> io::Result<()> {
-        let Some(slot) = self
-            .slots
-            .get_mut(token)
-            .filter(|slot| slot.state == Next::Read)
-        else {
+        let Some(slot) = self.slots.get_mut(token) else {
             return Ok(());
         };
         let received = match recv(&slot.socket, &mut self.bytes[..], RecvFlags::DONTWAIT) {

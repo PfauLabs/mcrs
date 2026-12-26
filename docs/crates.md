@@ -79,12 +79,14 @@ Use the crate that owns the item. Do not write a second copy.
 ### network
 
 - `mcrs_minecraft_network`: The connection core of Minecraft: Java Edition: the packet stream with its cipher and compression, the inbound and outbound queues, the shared frames, the writer wakes, the keep-alive and the client login
+- `mcrs_minecraft_network_readers`: How a server reads the sockets of its players: one thread through io_uring or epoll, or one task for each connection
 - `mcrs_minecraft_network_server`: The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement and the player forwarding of Velocity and BungeeCord
 
 ### Other
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 - `mcrs_minecraft_session`: The calls of the online login to the session server and to the Minecraft services: the join, the check of a join and the services keys, with the classification of the answers and the blocking call
+- `mcrs_socket_recv`: Reads many TCP sockets on one thread with a minimum gap between two reads, through epoll or io_uring
 
 ## data
 

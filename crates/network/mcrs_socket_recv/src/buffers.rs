@@ -20,8 +20,8 @@ pub(crate) enum Group {
 impl Group {
     const fn count(self) -> u16 {
         match self {
-            Self::Common => 4096,
-            Self::Flood => 1024,
+            Self::Common => 2048,
+            Self::Flood => 256,
         }
     }
 

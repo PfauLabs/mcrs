@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::ReadMode;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 

@@ -15,17 +15,26 @@ pub struct WriteHalf(Infallible);
 
 pub struct Receiver(Infallible);
 
+#[derive(Clone)]
+pub struct Wake(Infallible);
+
+impl Wake {
+    pub fn wake(&self) {
+        match self.0 {}
+    }
+}
+
 pub fn split(_stream: TcpStream) -> io::Result<(ReadHalf, WriteHalf)> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
 impl Receiver {
-    pub fn open(_backend: Backend) -> io::Result<Self> {
+    pub fn open(_backend: Backend, _gap: Duration) -> io::Result<Self> {
         Err(io::ErrorKind::Unsupported.into())
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub fn wake(&self) -> Wake {
         match self.0 {}
     }
 
@@ -39,7 +48,7 @@ impl Receiver {
 
     pub fn collect(
         &mut self,
-        _period: Duration,
+        _limit: Option<Duration>,
         _each: impl FnMut(Token, Received<'_>) -> Next,
     ) -> io::Result<()> {
         match self.0 {}

@@ -11,8 +11,6 @@ use crate::outbound::{
     WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
-#[cfg(not(target_family = "wasm"))]
-use crate::readers::Readers;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{
     FrameTarget, MadeForm, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedShape,
@@ -69,7 +67,7 @@ impl<T> MaybeSend for T {}
 const STALLED_WRITE: Duration = Duration::from_secs(30);
 
 #[cfg(not(target_family = "wasm"))]
-pub(crate) const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
+pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
 
 const HAS_TIMER: bool = cfg!(not(target_family = "wasm"));
 
@@ -323,45 +321,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         spawn_reader(reader, reading);
         connection
     }
-
-    #[cfg(not(target_family = "wasm"))]
-    pub fn into_client_connection<T: FrameTransform + MaybeSend>(
-        self,
-        peer: Peer,
-        profile: &'static EndpointProfile,
-        transform: T,
-        own: ConnectionPackets,
-        frame_hook: Option<FrameHook>,
-        readers: &Readers<T>,
-    ) -> io::Result<RawConnection<T>>
-    where
-        S: ByteStream,
-    {
-        let inbound = Inbound::FromClient;
-        let own = Some(own);
-        let Some(admissions) = readers.admissions() else {
-            return Ok(self.into_raw_connection(peer, profile, inbound, transform, own, frame_hook));
-        };
-        let (stream, io) = self.replace_stream(());
-        match stream.into_tcp() {
-            Ok(stream) => {
-                let (socket, writer) = mcrs_socket_recv::split(stream)?;
-                let (_, io) = io.replace_stream(writer);
-                let (connection, reading) =
-                    io.start_writer(peer, profile, inbound, transform, own, frame_hook);
-                admissions.admit(socket, reading);
-                Ok(connection)
-            }
-            Err(stream) => {
-                let (_, io) = io.replace_stream(stream);
-                Ok(io.into_raw_connection(peer, profile, inbound, transform, own, frame_hook))
-            }
-        }
-    }
 }
 
 impl<S> PacketIo<S> {
-    fn replace_stream<N>(self, stream: N) -> (S, PacketIo<N>) {
+    pub fn replace_stream<N>(self, stream: N) -> (S, PacketIo<N>) {
         let Self {
             stream: old,
             enc,
@@ -389,7 +352,7 @@ impl<S> PacketIo<S> {
         (old, io)
     }
 
-    fn start_writer<T: FrameTransform + MaybeSend>(
+    pub fn start_writer<T: FrameTransform + MaybeSend>(
         self,
         peer: Peer,
         profile: &'static EndpointProfile,
@@ -512,7 +475,7 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
     mcrs_minecraft_protocol::wire::decode_whole(body).with_context(|| format!("reading {packet}"))
 }
 
-pub(crate) struct FrameReader<T: FrameTransform> {
+struct FrameReader<T: FrameTransform> {
     raw: BytesMut,
     state: InboundState,
     switches: flume::Receiver<InboundSwitch<T::InboundFact>>,
@@ -525,7 +488,7 @@ pub(crate) struct FrameReader<T: FrameTransform> {
     decoding: Option<Box<Decoding<T>>>,
 }
 
-pub(crate) struct Decoding<T: FrameTransform> {
+pub struct Decoding<T: FrameTransform> {
     dec: PacketDecoder,
     translated: Vec<PacketFrame>,
     pending: Option<Pending>,
@@ -548,10 +511,29 @@ impl<T: FrameTransform> Default for Decoding<T> {
     }
 }
 
-pub(crate) struct Reading<T: FrameTransform> {
-    pub(crate) frames: FrameReader<T>,
-    pub(crate) sender: InboundSender,
-    pub(crate) end: oneshot::Sender<EndReason>,
+pub struct Reading<T: FrameTransform> {
+    frames: FrameReader<T>,
+    sender: InboundSender,
+    end: oneshot::Sender<EndReason>,
+}
+
+impl<T: FrameTransform> Reading<T> {
+    pub fn receive(&mut self, bytes: &[u8]) {
+        self.frames.receive(bytes);
+    }
+
+    pub fn advance(&mut self, spare: &mut Option<Box<Decoding<T>>>) -> Result<Step, EndReason> {
+        self.frames.advance(&mut self.sender, spare)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn take_connection(&mut self) -> Option<oneshot::Receiver<()>> {
+        self.sender.take_receiver()
+    }
+
+    pub fn end(self, reason: EndReason) {
+        report_end(self.end, reason);
+    }
 }
 
 fn spawn_reader<R, T>(mut reader: R, reading: Reading<T>)
@@ -619,7 +601,7 @@ async fn reader_loop<R: AsyncRead + Unpin, T: FrameTransform>(
     report_end(end, reason);
 }
 
-pub(crate) fn report_end(end: oneshot::Sender<EndReason>, reason: EndReason) {
+fn report_end(end: oneshot::Sender<EndReason>, reason: EndReason) {
     if !matches!(reason, EndReason::PeerClosed) {
         warn!("the reader ends the session: {reason}");
     }
@@ -648,14 +630,14 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Step {
+pub enum Step {
     NeedsBytes,
     Held,
     Full,
 }
 
 impl<T: FrameTransform> FrameReader<T> {
-    pub(crate) fn advance(
+    fn advance(
         &mut self,
         sender: &mut InboundSender,
         spare: &mut Option<Box<Decoding<T>>>,
@@ -761,8 +743,7 @@ impl<T: FrameTransform> FrameReader<T> {
         Ok(())
     }
 
-    #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn receive(&mut self, bytes: &[u8]) {
+    fn receive(&mut self, bytes: &[u8]) {
         if self.raw.is_empty() {
             self.raw = BytesMut::new();
         }
