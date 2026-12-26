@@ -22,9 +22,7 @@ use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits,
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
-};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, Gait, Orientation, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -53,6 +51,7 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_motion_state::moves_as_living;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Pose;

@@ -398,7 +398,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
 - `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs, keyed random values and the path track
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
-- `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
+- `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores, and the motion row of an entity type
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_path`: The node and the path that a mob follows
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
@@ -676,7 +676,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
-- `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches
+- `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing

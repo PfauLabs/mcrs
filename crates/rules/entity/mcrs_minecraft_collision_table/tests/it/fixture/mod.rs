@@ -14,12 +14,7 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_physics_fixtures::armor_stand_row;
-use mcrs_minecraft_physics_fixtures::experience_orb_row;
-use mcrs_minecraft_physics_fixtures::falling_block_row;
-use mcrs_minecraft_physics_fixtures::item_row;
-use mcrs_minecraft_physics_fixtures::primed_tnt_row;
-use mcrs_minecraft_physics_fixtures::zombie_row;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;
@@ -144,21 +139,13 @@ pub fn state_of(text: &str) -> BlockStateId {
     state
 }
 
-fn row_of(kind: &str) -> Option<MotionRow> {
-    Some(match kind {
-        "armor_stand" => armor_stand_row(),
-        "item" => item_row(),
-        "falling_block" => falling_block_row(),
-        "tnt" => primed_tnt_row(),
-        "experience_orb" => experience_orb_row(),
-        "zombie" => zombie_row(),
-        _ => return None,
-    })
-}
-
-fn living_type(kind: &str) -> Option<EntityType> {
+fn simulated_type(kind: &str) -> Option<EntityType> {
     match kind {
         "armor_stand" => Some(EntityType::ArmorStand),
+        "item" => Some(EntityType::Item),
+        "falling_block" => Some(EntityType::FallingBlock),
+        "tnt" => Some(EntityType::Tnt),
+        "experience_orb" => Some(EntityType::ExperienceOrb),
         "zombie" => Some(EntityType::Zombie),
         _ => None,
     }
@@ -184,7 +171,7 @@ pub fn start_state(recorded: &Recorded, row: &MotionRow, sample: &Sample) -> Sta
         ..BodyState::default()
     };
     let no_gravity = recorded.nbt.contains("NoGravity:1b");
-    let instances = living_type(&recorded.kind)
+    let instances = simulated_type(&recorded.kind)
         .and_then(attribute_bases)
         .map(|bases| {
             let mut instances = AttributeInstances::new(bases);
@@ -258,7 +245,7 @@ pub fn simulated(fixture: &Fixture) -> impl Iterator<Item = (&Recorded, MotionRo
     fixture
         .entities
         .iter()
-        .filter_map(|recorded| Some((recorded, row_of(&recorded.kind)?)))
+        .filter_map(|recorded| Some((recorded, motion_row(simulated_type(&recorded.kind)?)?)))
 }
 
 pub fn report(fixture: &Fixture, runs: &[Vec<Failure>], failures: &mut String) -> usize {

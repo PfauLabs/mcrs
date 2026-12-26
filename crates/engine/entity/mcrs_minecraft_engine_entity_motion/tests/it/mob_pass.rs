@@ -63,8 +63,8 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_physics_fixtures::TestFixture;
-use mcrs_minecraft_physics_fixtures::zombie_row;
 
 #[derive(Resource)]
 struct Ground(TestFixture);
@@ -243,7 +243,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
             *key,
             body.state(),
             outcome.path,
-            &zombie_row(),
+            &motion_row(EntityType::Zombie).expect("a zombie has a motion row"),
             scale,
             id.0,
             flags,

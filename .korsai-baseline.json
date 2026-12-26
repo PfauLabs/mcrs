@@ -2423,11 +2423,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_motion_state::motion_row::MotionRow::other",
-      "fingerprint": "d29ce620cdb9e7b6"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper::read_boxed_slice",
       "fingerprint": "20e24e30452ea03d"
     },

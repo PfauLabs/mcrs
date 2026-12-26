@@ -24,11 +24,11 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::motion_row;
 
 use crate::Body;
 use crate::Gait;
 use crate::living_flags::{liveness, living_flags};
-use crate::motion_row::motion_row;
 
 const BATCHES_PER_THREAD: usize = 4;
 

@@ -1,9 +1,9 @@
-use mcrs_minecraft_entity_kind::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
+use mcrs_minecraft_entity_kind::{ClientMotion, EntitySize, UpdateInterval};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
-use crate::seat::{baby_box, buried_warden};
+use crate::seat::buried_warden;
 use crate::synced_data::{BodyData, SyncedData};
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
@@ -41,32 +41,28 @@ impl ClientEntity {
     }
 
     #[must_use]
-    pub fn dimensions(&self, data: &SyncedData) -> Option<Dimensions> {
+    pub fn dimensions(&self, data: &SyncedData) -> Dimensions {
         match data.body {
-            BodyData::Marker(true) => return Some(Dimensions::fixed(0.0, 0.0)),
+            BodyData::Marker(true) => return Dimensions::fixed(0.0, 0.0),
             BodyData::Interaction { width, height, .. } => {
-                return Some(Dimensions::fixed(width, height));
+                return Dimensions::fixed(width, height);
             }
             _ => {}
         }
-        let dimensions = if self.kind == EntityType::Player {
+        if let Some(buried) = buried_warden(self.kind, data.pose) {
+            return buried;
+        }
+        let dimensions = if matches!(self.kind, EntityType::Player | EntityType::Mannequin) {
             data.pose.player_dimensions()
-        } else if has_kind(self.kind) {
-            let size = EntitySize::of(self.kind);
-            if let Some(buried) = buried_warden(self.kind, data.pose) {
-                return Some(buried);
-            }
-            if data.baby {
-                let (width, height) = baby_box(self.kind);
-                Dimensions::scalable(width, height)
-                    .with_eye_height(size.eye_height * BabyScale::of(self.kind).0)
-            } else {
-                Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
-            }
         } else {
-            return None;
+            let size = if data.baby {
+                EntitySize::baby_of(self.kind)
+            } else {
+                EntitySize::of(self.kind)
+            };
+            Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
         };
-        Some(dimensions.scaled(data.scale as f32))
+        dimensions.scaled(data.scale as f32)
     }
 
     #[must_use]
@@ -74,13 +70,11 @@ impl ClientEntity {
         if let Some(height) = data.body.interaction_point_height() {
             return f64::from(INTERACTION_EYE_FACTOR * height);
         }
-        self.dimensions(data)
-            .map_or(0.0, |dimensions| f64::from(dimensions.eye_height))
+        f64::from(self.dimensions(data).eye_height)
     }
 
     #[must_use]
     pub fn box_height(&self, data: &SyncedData) -> f64 {
-        self.dimensions(data)
-            .map_or(0.0, |dimensions| f64::from(dimensions.height))
+        f64::from(self.dimensions(data).height)
     }
 }

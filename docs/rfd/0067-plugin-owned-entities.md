@@ -130,7 +130,7 @@ pub struct TextDisplay;
 | `width`, `height`, `eye_height` | `EntitySize` |
 | `tracking_range`, `update_interval`, `tracks_velocity` | `TrackingRange`, `UpdateInterval`, `TracksVelocity` |
 | `client_motion`, `fire_immune` | `ClientMotion`, `FireImmune` |
-| `baby_scale`, `walk_target_factor` | none: `BabyScale::of(EntityType)` and `WalkTargetFactor::of(EntityType)`, because no system reads them from an entity |
+| `baby_scale`, `walk_target_factor` | none: `BabyBaseScale::of(EntityType)` and `WalkTargetFactor::of(EntityType)`, because no system reads them from an entity |
 | `life` | `HeadLimits` for a mob; the rest are functions of the type: `is_living`, `is_mob` and `Tame::of` |
 | `variant_indices` | none: `VariantIndices::of(EntityType)` stays until the looks of mobs move |
 

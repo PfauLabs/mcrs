@@ -4,6 +4,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 
@@ -26,16 +27,11 @@ pub type Targets = (
 );
 
 const fn is_aimable(kind: EntityType) -> bool {
-    !matches!(
-        kind,
-        EntityType::Item
-            | EntityType::ExperienceOrb
-            | EntityType::TextDisplay
-            | EntityType::BlockDisplay
-            | EntityType::ItemDisplay
-            | EntityType::ItemFrame
-            | EntityType::GlowItemFrame
-    )
+    is_living(kind)
+        || matches!(
+            kind,
+            EntityType::FallingBlock | EntityType::Tnt | EntityType::Interaction
+        )
 }
 
 pub type Pickable = (Without<LocalPlayer>, Without<HostEntity>);
@@ -58,7 +54,7 @@ pub fn pick(
         if !is_aimable(client.kind) || data.is_dying() {
             return None;
         }
-        let size = client.dimensions(data)?;
+        let size = client.dimensions(data);
         let aabb = Aabb::of_body(motion.current.position, size.width, size.height);
         Some(EntityBox {
             entity,

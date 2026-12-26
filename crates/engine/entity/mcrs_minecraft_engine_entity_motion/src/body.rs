@@ -11,8 +11,7 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
-
-use crate::motion_row::moves_as_living;
+use mcrs_minecraft_motion_state::moves_as_living;
 
 #[derive(Component, Debug, PartialEq)]
 #[require(Age = Age::new(0))]

@@ -34,6 +34,7 @@ use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
@@ -41,11 +42,10 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
-use mcrs_minecraft_physics_fixtures::item_row;
-use mcrs_minecraft_physics_fixtures::zombie_row;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -190,7 +190,7 @@ fn bench_entities(c: &mut Criterion) {
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
     let key = EntityUuid::from_u128(0);
-    let walker_row = zombie_row();
+    let walker_row = motion_row(EntityType::Zombie).expect("a zombie has a motion row");
     let walker = BodyState {
         position: DVec3::new(20.5, f64::from(floor + 1), 20.5),
         velocity: DVec3::new(0.1, -0.0784, 0.05),
@@ -238,7 +238,7 @@ fn bench_entities(c: &mut Criterion) {
             )
         });
     });
-    let item_row = item_row();
+    let item_row = motion_row(EntityType::Item).expect("an item has a motion row");
     let item = BodyState {
         position: DVec3::new(32.5, 50.0, 32.5),
         velocity: DVec3::new(0.01, 0.2, -0.01),

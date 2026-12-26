@@ -270,8 +270,7 @@ impl ControlledClient<'_, '_> {
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
             .map(|(_, client, motion, data)| {
-                let height = client.dimensions(data).map_or(0.0, |size| size.height);
-                motion.current.position + DVec3::Y * f64::from(height) / 2.0
+                motion.current.position + DVec3::Y * client.box_height(data) / 2.0
             })
             .ok_or(Missing::Entity)?;
         self.look_at(center)

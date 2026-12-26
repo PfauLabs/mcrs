@@ -205,11 +205,10 @@ fn sitting_cat_in_box_above(
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
     cats.iter().any(|(client, data, motion)| {
+        let size = client.dimensions(data);
         client.kind == EntityType::Cat
             && data.is_sitting()
-            && client.dimensions(data).is_some_and(|size| {
-                Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
-            })
+            && Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
     })
 }
 

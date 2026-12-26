@@ -74,6 +74,7 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -92,7 +93,6 @@ use crate::Travel;
 use crate::crowd_candidates::CrowdList;
 use crate::living_flags::{liveness, living_flags};
 use crate::motion_collection::MoverQueues;
-use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]

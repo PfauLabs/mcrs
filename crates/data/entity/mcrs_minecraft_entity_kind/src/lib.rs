@@ -1,6 +1,7 @@
 #![no_std]
 
-mod baby_scale;
+mod age_scale;
+mod baby_base_scale;
 mod by_type;
 mod client_motion;
 mod entity_class;
@@ -16,7 +17,8 @@ mod tracking;
 mod variant_indices;
 mod walk_target_factor;
 
-pub use baby_scale::BabyScale;
+pub use age_scale::AgeScale;
+pub use baby_base_scale::BabyBaseScale;
 pub use client_motion::{ClientMotion, PreciseSync};
 pub use entity_class::{is_living, is_mob};
 pub use entity_size::EntitySize;

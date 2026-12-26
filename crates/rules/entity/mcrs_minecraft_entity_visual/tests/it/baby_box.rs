@@ -1,5 +1,6 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
+use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
 #[test]
@@ -8,26 +9,28 @@ fn cents_ride_010_a_baby_of_a_kind_has_the_baby_box_of_its_type() {
         baby: true,
         ..SyncedData::default()
     };
-    for (kind, width, height) in [
-        (EntityType::Zombie, 0.49, 0.98),
-        (EntityType::Husk, 0.49, 0.98),
-        (EntityType::Drowned, 0.49, 0.98),
-        (EntityType::ZombifiedPiglin, 0.49, 0.98),
-        (EntityType::Villager, 0.49, 0.98),
-        (EntityType::Mooshroom, 0.45, 0.7),
-        (EntityType::PolarBear, 0.7, 0.7),
-        (EntityType::Chicken, 0.3, 0.4),
-        (EntityType::Pig, 0.45, 0.45),
-        (EntityType::ArmorStand, 0.25, 0.9875),
+    for (kind, width, height, eye_height) in [
+        (EntityType::Zombie, 0.49, 0.98, 0.775),
+        (EntityType::Husk, 0.49, 0.98, 0.825),
+        (EntityType::Drowned, 0.49, 0.98, 0.775),
+        (EntityType::ZombifiedPiglin, 0.49, 0.98, 0.78),
+        (EntityType::Villager, 0.49, 0.98, 0.63),
+        (EntityType::Mooshroom, 0.45, 0.7, 0.69),
+        (EntityType::PolarBear, 0.7, 0.7, 0.34375),
+        (EntityType::Chicken, 0.3, 0.4, 0.28125),
+        (EntityType::Pig, 0.45, 0.45, 0.40625),
+        (EntityType::Camel, 0.95, 1.4, 1.38),
+        (EntityType::ArmorStand, 0.25, 0.9875, 0.9875),
+        (EntityType::Fox, 0.6 * 0.6, 0.7 * 0.6, 0.34375),
+        (EntityType::Horse, 1.396_484_4 * 0.7, 1.6 * 0.7, 1.52 * 0.7),
+        (EntityType::Bee, 0.55 * 0.5, 0.5 * 0.5, 0.3 * 0.5),
     ] {
         let entity = ClientEntity {
             network_id: 1,
             uuid: Uuid::nil(),
             kind,
         };
-        let shown = entity
-            .dimensions(&baby)
-            .map(|size| (size.width, size.height));
-        assert_eq!(shown, Some((width, height)), "{kind:?}");
+        let expected = Dimensions::scalable(width, height).with_eye_height(eye_height);
+        assert_eq!(entity.dimensions(&baby), expected, "{kind:?}");
     }
 }

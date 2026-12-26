@@ -18,6 +18,6 @@ pub use category::Category;
 pub use gait_state::GaitState;
 pub use living::{MotionEffects, MoveInput, Steering, TravelState, WantedRotation};
 pub use motion_attributes::MotionAttributes;
-pub use motion_row::MotionRow;
+pub use motion_row::{MotionRow, motion_row, moves_as_living};
 pub use orientation::OrientationState;
 pub use stuck_ignore::StuckIgnore;
