@@ -176,7 +176,7 @@ mod tests {
     }
 
     fn run(events: &[Event]) -> Result<Vec<WirePhase>, EndReason> {
-        let (link, _) = LinkState::channel();
+        let link = watch::Sender::<LinkState>::default();
         let (mut heartbeat, check) = heartbeat(link.clone());
         heartbeat.follow(WirePhase::Configuration);
         let mut state = ConnectionState::Configuration;

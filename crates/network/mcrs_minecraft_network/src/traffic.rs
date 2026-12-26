@@ -33,10 +33,6 @@ pub(crate) struct LinkState {
 }
 
 impl LinkState {
-    pub(crate) fn channel() -> (watch::Sender<Self>, watch::Receiver<Self>) {
-        watch::channel(Self::default())
-    }
-
     pub(crate) fn count_reader_wait(&mut self) {
         self.reader_waits = true;
         self.reader_wait_count = self.reader_wait_count.wrapping_add(1);

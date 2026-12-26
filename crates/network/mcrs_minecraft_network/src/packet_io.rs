@@ -303,7 +303,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     where
         S: ByteStream,
     {
-        let (link, link_state) = LinkState::channel();
+        let link = watch::Sender::<LinkState>::default();
+        let link_state = link.subscribe();
         let (incoming_sender, incoming_receiver) =
             inbound::channel(inbound.capacity(), inbound.payload_budget(), link.clone());
         let (outgoing_sender, outgoing_receiver) =
@@ -1146,7 +1147,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             inbound_switch: Some(flume::unbounded().0),
             play_switch: None,
             queue: WriterQueue::default(),
-            link: LinkState::channel().1,
+            link: watch::Sender::default().subscribe(),
         };
         (
             raw,
@@ -1920,7 +1921,7 @@ mod tests {
         let (mut sender, mut receiver) = inbound::channel(
             inbound.capacity(),
             inbound.payload_budget(),
-            LinkState::channel().0,
+            watch::Sender::default(),
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(threshold, switches);
@@ -1959,7 +1960,7 @@ mod tests {
             switches,
             transform: Identity,
             answers: None,
-            link: LinkState::channel().0,
+            link: watch::Sender::default(),
             wake: None,
         }
     }
@@ -2000,7 +2001,7 @@ mod tests {
         let (mut sender, mut receiver) = inbound::channel(
             inbound.capacity(),
             inbound.payload_budget(),
-            LinkState::channel().0,
+            watch::Sender::default(),
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
@@ -2032,7 +2033,7 @@ mod tests {
         let (mut sender, mut receiver) = inbound::channel(
             inbound.capacity(),
             inbound.payload_budget(),
-            LinkState::channel().0,
+            watch::Sender::default(),
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);

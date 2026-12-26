@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn byte_budget_allows_the_exact_boundary_and_reclaims_dequeued_payloads() {
-        let (mut sender, mut receiver) = channel(4, 8, LinkState::channel().0);
+        let (mut sender, mut receiver) = channel(4, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 4));
         send_now(&mut sender, packet(2, 4));
         let mut pending = Box::pin(sender.send(packet(3, 1)));
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn oversized_packets_wait_for_an_empty_queue_and_admit_no_following_payload() {
-        let (mut sender, mut receiver) = channel(4, 8, LinkState::channel().0);
+        let (mut sender, mut receiver) = channel(4, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 4));
         {
             let mut oversized = Box::pin(sender.send(packet(2, 12)));
@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn packet_capacity_still_bounds_empty_payloads() {
-        let (mut sender, mut receiver) = channel(2, 8, LinkState::channel().0);
+        let (mut sender, mut receiver) = channel(2, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 0));
         send_now(&mut sender, packet(2, 0));
         let mut pending = Box::pin(sender.send(packet(3, 0)));
@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn dropping_the_receiver_ends_sends_waiting_for_bytes_or_slots() {
         for size in [0, 8] {
-            let (mut sender, receiver) = channel(1, 8, LinkState::channel().0);
+            let (mut sender, receiver) = channel(1, 8, watch::Sender::default());
             send_now(&mut sender, packet(1, size));
             let mut pending = Box::pin(sender.send(packet(2, 1)));
             let woken = Arc::new(Woken::default());
@@ -283,7 +283,7 @@ mod tests {
     #[test]
     fn dequeue_wakes_a_send_waiting_for_bytes_or_slots() {
         for size in [0, 8] {
-            let (mut sender, mut receiver) = channel(1, 8, LinkState::channel().0);
+            let (mut sender, mut receiver) = channel(1, 8, watch::Sender::default());
             send_now(&mut sender, packet(1, size));
             let mut pending = Box::pin(sender.send(packet(2, 1)));
             let woken = Arc::new(Woken::default());
@@ -309,7 +309,7 @@ mod tests {
 
     #[test]
     fn cancelling_a_blocked_send_does_not_consume_the_remaining_budget() {
-        let (mut sender, mut receiver) = channel(4, 8, LinkState::channel().0);
+        let (mut sender, mut receiver) = channel(4, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 4));
         {
             let mut cancelled = Box::pin(sender.send(packet(2, 8)));
