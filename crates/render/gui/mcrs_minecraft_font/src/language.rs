@@ -3,8 +3,10 @@ use core::fmt;
 
 use crate::font::Span;
 use mcrs_minecraft_datapack::VANILLA_PACK;
-use mcrs_minecraft_lang::{DeprecatedKeys, EN_US, FormatError, Language, Piece, template_pieces};
-use mcrs_minecraft_resource_pack::{DEPRECATED_LANGUAGE, PackError, PackFiles, StackFile};
+use mcrs_minecraft_lang::{
+    DEPRECATED_LANGUAGE, DeprecatedKeys, EN_US, FormatError, Language, Piece, template_pieces,
+};
+use mcrs_minecraft_resource_pack::{PackError, PackFiles, StackFile};
 use mcrs_minecraft_text::{Text, TextTypes};
 use mcrs_minecraft_text_flatten::TextHost;
 
