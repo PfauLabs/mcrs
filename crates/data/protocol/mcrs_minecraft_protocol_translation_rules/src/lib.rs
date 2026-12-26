@@ -109,7 +109,6 @@ pub use item_packets::item_packet;
 pub use item_packets::item_route;
 pub use item_rules::Counting;
 pub use item_rules::components_down;
-pub use item_rules::default_counted;
 pub use item_rules::drop_attribute_modifiers;
 pub use item_rules::drop_effects;
 pub use item_rules::drop_source_only_effects;

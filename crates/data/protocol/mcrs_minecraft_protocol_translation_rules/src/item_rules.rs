@@ -58,8 +58,7 @@ pub fn source_only_component(layouts: Option<LayoutPair>, key: &str) -> bool {
     older_lacks && newer_has
 }
 
-#[must_use]
-pub fn default_counted(layouts: Option<LayoutPair>, item: &str, key: &str) -> bool {
+fn default_counted(layouts: Option<LayoutPair>, item: &str, key: &str) -> bool {
     layouts
         .and_then(|pair| pair.older.component_defaults)
         .is_some_and(|defaults| defaults.counted(item, key))

@@ -196,7 +196,7 @@ impl<'a, 'e> Editor<'a, 'e> {
         self.part((), start, end)
     }
 
-    pub fn edited<T>(&self, field: &Part<'a, T>) -> Result<bool, TranslateError> {
+    pub fn edited(&self, field: &Part<'a, ()>) -> Result<bool, TranslateError> {
         let end = self.owned(field)?;
         let own = self.edits.list.get(self.base..);
         Ok(own.is_some_and(|own| own.iter().any(|edit| overlaps(edit, field.start, end))))

@@ -584,12 +584,20 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             _ => return Err(ShapeError::Malformed),
         };
         if S::REWRITES {
-            let id = match map.get(ID) {
-                Some(NbtTag::String(id)) => Some(id.clone()),
-                _ => None,
-            };
-            if let (Some(id), Some(NbtTag::Compound(components))) = (id, child(map, COMPONENTS)) {
-                sink.stack(&id, components);
+            let (mut id, mut components) = (None, None);
+            for (name, child) in &mut map.child_tags {
+                match (name.as_str(), child) {
+                    (ID, NbtTag::String(item)) => {
+                        id.get_or_insert(item.as_str());
+                    }
+                    (COMPONENTS, NbtTag::Compound(map)) => {
+                        components.get_or_insert(map);
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((id, components)) = id.zip(components) {
+                sink.stack(id, components);
             }
         }
         let mut named = false;
