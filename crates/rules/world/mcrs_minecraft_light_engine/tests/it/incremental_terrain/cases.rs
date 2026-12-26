@@ -315,8 +315,12 @@ fn a_shaft_lights_a_tunnel_across_chunk_seams() {
         let mut profile = Vec::new();
         for x in SHAFT_X.start..COLUMNS * 16 - 8 {
             profile.push(
-                light_at(&pump.world, BlockPos::new(x, TUNNEL_LOW + 1, 25), LightLayer::Sky)
-                    .get(),
+                light_at(
+                    &pump.world,
+                    BlockPos::new(x, TUNNEL_LOW + 1, 25),
+                    LightLayer::Sky,
+                )
+                .get(),
             );
         }
         assert!(
