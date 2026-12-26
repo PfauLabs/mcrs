@@ -5,11 +5,9 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest, RunningDimensions};
-use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
-use mcrs_minecraft_engine_server::{
-    drain_dim_despawn_queue, drain_dim_spawn_queue, take_dim_outputs,
-};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::DimensionAction;
+use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
@@ -72,8 +70,8 @@ fn running_server() -> App {
 
 fn between_ticks(app: &mut App) {
     take_dim_outputs(app.world_mut());
-    drain_dim_despawn_queue(app);
-    drain_dim_spawn_queue(app);
+    close_dimensions(app);
+    open_dimensions(app);
 }
 
 fn tick(app: &mut App) {
@@ -82,21 +80,20 @@ fn tick(app: &mut App) {
 }
 
 fn ask_open(app: &mut App, dimension: &str) {
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(crate::support::spawn_request(
-            DimSpawnMode::Background,
-            dimension.parse().unwrap(),
-            dimension_type_keys::THE_NETHER,
-        ));
+    let template = crate::support::flat_template(dimension_type_keys::THE_NETHER);
+    let action = DimensionAction::OpenOrCreate(Box::new(template));
+    host_app::order_dimension(app, dimension, action);
 }
 
-fn ask_close(app: &mut App, dimension: &str) {
-    app.world_mut()
-        .resource_mut::<DimDespawnQueue>()
-        .0
-        .push(DimDespawnRequest::Key(dimension.parse().unwrap()));
+fn tick_until_answered(app: &mut App) {
+    let started = Instant::now();
+    while !host_app::orders_are_answered(app) {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "an order is not answered"
+        );
+        tick(app);
+    }
 }
 
 fn tick_until_open(app: &mut App, dimension: &str) {
@@ -144,12 +141,12 @@ fn two_requests_for_one_dimension_open_it_once() {
     let mut app = running_server();
     ask_open(&mut app, NETHER);
     ask_open(&mut app, NETHER);
-    between_ticks(&mut app);
+    tick(&mut app);
     ask_open(&mut app, NETHER);
     tick_until_open(&mut app, NETHER);
     ask_open(&mut app, NETHER);
     ask_open(&mut app, "test:last");
-    tick_until_open(&mut app, "test:last");
+    tick_until_answered(&mut app);
     assert_eq!(
         Visible::now(&mut app),
         Visible::of(&["minecraft:overworld", NETHER, "test:last"])
@@ -160,10 +157,10 @@ fn two_requests_for_one_dimension_open_it_once() {
 fn a_dimension_closed_while_it_opens_leaves_nothing_and_can_open_again() {
     let mut app = running_server();
     ask_open(&mut app, NETHER);
-    between_ticks(&mut app);
-    ask_close(&mut app, NETHER);
+    tick(&mut app);
+    host_app::order_dimension(&mut app, NETHER, DimensionAction::Close);
     ask_open(&mut app, "test:last");
-    tick_until_open(&mut app, "test:last");
+    tick_until_answered(&mut app);
     assert_eq!(
         Visible::now(&mut app),
         Visible::of(&["minecraft:overworld", "test:last"])

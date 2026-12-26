@@ -2,12 +2,9 @@ use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_save::{
-    LevelDat, SaveError, StartDimensions, WorldGenSettings, restore_level_dat_backup,
-    write_level_dat, write_world_gen_settings,
+    LevelDat, SaveError, WorldGenSettings, restore_level_dat_backup, write_level_dat,
+    write_world_gen_settings,
 };
-
-#[derive(Resource, Clone, Debug, Default)]
-pub struct SavedStartList(pub StartDimensions);
 
 #[derive(Clone, Debug, Default)]
 pub struct WorldFiles {

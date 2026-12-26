@@ -8,7 +8,7 @@ use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
     Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, With, Without, any_with_component,
-    on_message, resource_exists,
+    on_message,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy_ecs::system::ScheduleSystem;
@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
     add_pre_game_pass, compression_threshold,
 };
-use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::SelectedPacks;
 use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
@@ -70,7 +69,6 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_systems(
             Update,
             send_entries
-                .run_if(resource_exists::<DimensionList>)
                 .run_if(any_with_component::<EntrySnapshot>)
                 .after(crate::login::end_slow_logins),
         );
@@ -375,7 +373,7 @@ fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
         send_registries.run_if(any_waits_for_registries),
         request_joins,
-        place_joins.run_if(resource_exists::<DimensionList>),
+        place_joins,
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),
     )
         .chain()

@@ -8,6 +8,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{EntityCommands, Query, Res, Single};
 use bevy_log::info;
 use glam::DVec3;
+use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceLocationArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets, Invocation};
@@ -24,10 +25,12 @@ use mcrs_minecraft_engine_entity::{
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries, ResolveError, Resolver};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_save::Autosave;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 
@@ -149,6 +152,7 @@ enum Action {
     CreateIsland,
     CreateArena,
     CreateResource,
+    CreateSeeded,
     Open,
     Save,
     Evict,
@@ -158,10 +162,11 @@ enum Action {
     SetOpenAtStart(OpenAtStart),
 }
 
-const ACTIONS: [(&str, Action); 12] = [
+const ACTIONS: [(&str, Action); 13] = [
     ("create_island", Action::CreateIsland),
     ("create_arena", Action::CreateArena),
     ("create_resource", Action::CreateResource),
+    ("create_seeded", Action::CreateSeeded),
     ("open", Action::Open),
     ("save", Action::Save),
     ("evict", Action::Evict),
@@ -182,9 +187,13 @@ impl Input for Change<'_> {
     type At<'a> = Change<'a>;
 }
 
-fn change_dimension(call: Call<Change>, mut dimensions: Dimensions) -> CommandResult {
+fn change_dimension(
+    call: Call<Change>,
+    registries: Res<CurrentRegistries>,
+    mut dimensions: Dimensions,
+) -> CommandResult {
     let key = ResourceKeyBuf::from_location(call.input.key.to_buf());
-    let mut request = order(&mut dimensions, call.input.action, key)?;
+    let mut request = order(&mut dimensions, &registries, call.input.action, key)?;
     request
         .insert(AskedBy(call.invocation.clone()))
         .observe(tell_answer);
@@ -193,6 +202,7 @@ fn change_dimension(call: Call<Change>, mut dimensions: Dimensions) -> CommandRe
 
 fn order<'a>(
     dimensions: &'a mut Dimensions,
+    registries: &Registries,
     action: Action,
     key: ResourceKeyBuf<Dimension>,
 ) -> Result<EntityCommands<'a>, CommandFailure> {
@@ -226,6 +236,18 @@ fn order<'a>(
                 },
             )
         }
+        // The same terrain rules with no preset: the plugin names each part of the generator.
+        Action::CreateSeeded => {
+            let generator =
+                noise_overworld(registries).map_err(|error| failure(&error.to_string()))?;
+            dimensions.create(
+                key,
+                DimensionTemplate {
+                    seed: Some(WorldSeed(1234)),
+                    ..DimensionTemplate::from_generator(generator)
+                },
+            )
+        }
         Action::Open => dimensions.open(key),
         Action::Save => dimensions.save(key),
         Action::Evict => dimensions.evict(key),
@@ -234,6 +256,17 @@ fn order<'a>(
         Action::SetAutosave(autosave) => dimensions.set_autosave(key, autosave),
         Action::SetOpenAtStart(open_at_start) => dimensions.set_open_at_start(key, open_at_start),
     })
+}
+
+/// The biomes and the noise settings of the vanilla overworld.
+fn noise_overworld(registries: &Registries) -> Result<ChunkGenerator, ResolveError> {
+    let overworld = OVERWORLD.location();
+    Ok(ChunkGenerator::Noise(NoiseChunkGenerator {
+        biome_source: BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
+            registries.id(&ResourceKeyBuf::from_location(overworld.to_buf()))?,
+        )),
+        settings: registries.id(&ResourceKeyBuf::from_location(overworld.to_buf()))?,
+    }))
 }
 
 /// The command that made a request.

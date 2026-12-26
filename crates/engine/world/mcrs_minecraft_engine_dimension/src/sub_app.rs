@@ -10,15 +10,6 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DimensionLabel(pub Entity);
 
-#[derive(Resource, Default)]
-pub struct DimDespawnQueue(pub Vec<DimDespawnRequest>);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DimDespawnRequest {
-    Label(Entity),
-    Key(ResourceKeyBuf<Dimension>),
-}
-
 #[derive(Resource, Clone, Default)]
 pub struct DimensionPlugins(Vec<Arc<DimensionPluginEntry>>);
 

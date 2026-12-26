@@ -4,8 +4,6 @@ A server with one plugin that opens dimensions while the server runs and generat
 runs in offline mode on a flat world, so a vanilla client of the same version can join.
 
 Each command tells its answer when the engine has done the work, not when it takes the order.
-`create_resource` fails, because the noise generator is not in the table of the generator types
-yet.
 
 The island of `/island` closes when its last player leaves, and a closed island costs nothing.
 With a world folder, `create_island` makes an island that stays open and opens again at the next start.
@@ -29,6 +27,7 @@ cargo run -p mcrs_minecraft_dimensions -- 25565 my_world
 | `/dimensions create_island <dimension>` | Makes an island that opens at each start. |
 | `/dimensions create_arena <dimension>` | Makes an island that lives in memory only. |
 | `/dimensions create_resource <dimension>` | Makes a vanilla overworld with a seed of its own. |
+| `/dimensions create_seeded <dimension>` | Makes a dimension with the vanilla overworld generator and another seed. |
 | `/dimensions open <dimension>` | Opens a saved dimension. |
 | `/dimensions save <dimension>` | Saves an open dimension. |
 | `/dimensions evict <dimension>` | Moves the players out and closes the door. |

@@ -5,12 +5,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
-use crate::dim_cells::{DimCells, DimTicked};
-use crate::dim_opening::{Openings, dimension_pool};
+use crate::dim_cells::{ClosingDimensions, DimCells, DimTicked};
+use crate::dim_opening::dimension_pool;
 use crate::dim_tick::DimOutput;
 use crate::dimension_door::route;
 use crate::dimension_orders::hold_orders;
@@ -120,22 +119,18 @@ struct DimMerged {
 pub struct DimSubAppHandle;
 
 #[must_use = "the players of the dimensions that close are still connected"]
-pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
-    let Some(mut queue) = app.world_mut().get_resource_mut::<DimDespawnQueue>() else {
+pub fn close_dimensions(app: &mut App) -> Vec<Entity> {
+    let Some(mut queue) = app.world_mut().get_resource_mut::<ClosingDimensions>() else {
         return Vec::new();
     };
-    let requests = mem::take(&mut queue.0);
-    let closing: Vec<Entity> = requests
-        .into_iter()
-        .filter_map(|request| label_to_close(app.world_mut(), request))
-        .collect();
+    let closing = mem::take(&mut queue.0);
     for &entity in &closing {
         let world = app.world_mut();
         let removed = world
             .get_resource_mut::<DimCells>()
             .is_some_and(|mut dim_cells| dim_cells.remove(entity));
         if !removed && world.get_entity(entity).is_ok() {
-            warn!(?entity, "DimDespawnQueue entry names no dimension world");
+            warn!(?entity, "an entity that closes names no dimension world");
         }
         if let Some(mut running) = world.get_resource_mut::<RunningDimensions>() {
             running.remove(entity);
@@ -149,32 +144,9 @@ pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
         } else {
             debug!(
                 ?entity,
-                "DimDespawnQueue entity already absent from host world (expected on the OnRemove observer path)"
+                "the entity of a dimension that closes is already despawned"
             );
         }
     }
     closing
-}
-
-fn label_to_close(host: &mut World, request: DimDespawnRequest) -> Option<Entity> {
-    let key = match request {
-        DimDespawnRequest::Label(label) => return Some(label),
-        DimDespawnRequest::Key(key) => key,
-    };
-    let running = host
-        .get_resource::<RunningDimensions>()
-        .and_then(|running| {
-            let found = running.iter().find(|dimension| dimension.key == key)?;
-            Some(found.label)
-        });
-    if running.is_some() {
-        return running;
-    }
-    let cancelled = host
-        .get_resource_mut::<Openings>()
-        .is_some_and(|mut openings| openings.cancel(&key));
-    if !cancelled {
-        warn!(dimension = %key, "a request closes a dimension that is not open");
-    }
-    None
 }

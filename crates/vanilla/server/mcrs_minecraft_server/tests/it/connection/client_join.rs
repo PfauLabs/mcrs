@@ -12,7 +12,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -31,12 +30,7 @@ fn a_client_without_an_app_joins_the_embedded_server_offline() {
     plugins.core.asset_path = Some(assets().display().to_string());
     plugins.network.announce_on_lan = false;
     let mut app = App::new();
-    app.add_plugins(
-        plugins
-            .build()
-            .disable::<WorldGenPlugin>()
-            .disable::<LightingPlugin>(),
-    );
+    app.add_plugins(plugins.build().disable::<LightingPlugin>());
     let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
     let stopped = stop.0.clone();
     app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {

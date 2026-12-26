@@ -1,5 +1,4 @@
 use bevy_app::SubApp;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -18,8 +17,6 @@ pub struct DimensionBuild<'a> {
 pub type DimensionBuilder =
     fn(&DimensionSeed, &DimensionBuild<'_>, &mut SubApp) -> Result<(), NotInSeed>;
 
-pub type DimensionHostBuilder = fn(&mut World, Entity, &DimensionBuild<'_>, &World);
-
 fn share_resource<R: Resource + Clone>(
     seed: &DimensionSeed,
     _: &DimensionBuild<'_>,
@@ -35,7 +32,6 @@ fn share_resource<R: Resource + Clone>(
 pub struct DimensionBuilders {
     seeds: Vec<fn(&World, &mut DimensionSeed)>,
     cells: Vec<DimensionBuilder>,
-    hosts: Vec<DimensionHostBuilder>,
 }
 
 impl DimensionBuilders {
@@ -50,10 +46,6 @@ impl DimensionBuilders {
     pub fn share<R: Resource + Clone>(&mut self) {
         self.seed::<R>();
         self.add(share_resource::<R>);
-    }
-
-    pub fn add_host(&mut self, builder: DimensionHostBuilder) {
-        self.hosts.push(builder);
     }
 
     #[must_use]
@@ -74,10 +66,5 @@ impl DimensionBuilders {
         self.cells
             .iter()
             .try_for_each(|builder| builder(seed, dimension, sub_app))
-    }
-
-    #[must_use]
-    pub fn hosts(&self) -> &[DimensionHostBuilder] {
-        &self.hosts
     }
 }

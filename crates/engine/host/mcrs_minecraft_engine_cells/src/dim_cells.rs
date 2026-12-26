@@ -47,6 +47,9 @@ use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, Tic
 use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_minecraft_volume::ColumnLayout;
 
+#[derive(Resource, Debug, Default)]
+pub(crate) struct ClosingDimensions(pub(crate) Vec<Entity>);
+
 #[derive(Resource)]
 pub struct DimCells {
     worlds: SyncCell<Worlds>,

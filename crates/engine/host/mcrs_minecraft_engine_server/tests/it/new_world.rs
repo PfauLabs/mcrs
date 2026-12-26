@@ -1,9 +1,9 @@
+use crate::empty_noise::empty_noise;
 use bevy_app::{App, AppExit};
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_dimensions::FirstStart;
+use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
 use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
@@ -27,6 +27,7 @@ fn started(worlds: DimensionWorldsPlugin) -> App {
 }
 
 fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
+    app.insert_resource(empty_noise());
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,
@@ -62,10 +63,9 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
 
 fn dimension_keys(app: &App) -> Vec<String> {
     app.world()
-        .resource::<DimensionList>()
-        .keys()
+        .resource::<StartList>()
         .iter()
-        .map(|key| key.as_str().to_owned())
+        .map(|row| row.key.as_str().to_owned())
         .collect()
 }
 

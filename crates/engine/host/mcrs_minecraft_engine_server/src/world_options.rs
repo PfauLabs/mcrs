@@ -6,9 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave, WorldSource};
+use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
 use mcrs_minecraft_engine_dimensions::{
-    DimensionGenerators, FirstStart, SavedStartList, WorldFiles,
+    FirstStart, ListedRecipe, RecipeSource, StartList, WorldFiles,
 };
 use mcrs_minecraft_engine_host::{OpenedLevel, WorldOpenError, fail_start};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
@@ -69,13 +69,12 @@ pub(crate) fn bake_dimensions(
     match baked {
         Ok(BakedWorld {
             source,
-            list,
+            start_list,
             structures,
             level,
             first_start,
-            started,
         }) => {
-            info!(%source, dimensions = list.len(), ?structures, "dimension list");
+            info!(%source, dimensions = start_list.iter().count(), ?structures, "start list");
             commands.insert_resource(structures);
             commands.insert_resource(
                 level
@@ -91,14 +90,7 @@ pub(crate) fn bake_dimensions(
             if let Some(first_start) = first_start {
                 commands.insert_resource(first_start);
             }
-            commands.insert_resource(started);
-            commands.insert_resource(DimensionList::new(
-                list.iter()
-                    .map(|(key, entry)| (key.clone(), entry.dimension_type)),
-            ));
-            commands.insert_resource(DimensionGenerators(
-                list.into_iter().map(|(_, entry)| entry).collect(),
-            ));
+            commands.insert_resource(start_list);
         }
         Err(error) => fail_start(commands.reborrow(), error),
     }
@@ -106,11 +98,10 @@ pub(crate) fn bake_dimensions(
 
 struct BakedWorld {
     source: String,
-    list: Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>,
+    start_list: StartList,
     structures: StructureGeneration,
     level: Option<LevelDat>,
     first_start: Option<FirstStart>,
-    started: SavedStartList,
 }
 
 fn dimension_list(
@@ -170,6 +161,19 @@ fn dimension_list(
         .map(|WorldSource(dir)| read_start_dimensions(dir))
         .transpose()?
         .unwrap_or_default();
+    let base = match new_world.dimensions {
+        Some(_) => RecipeSource::ServerList,
+        None => RecipeSource::WorldSettings,
+    };
+    let listed = list.into_iter().map(|(key, entry)| {
+        let source = if has_dimension_file(registries, &key) {
+            RecipeSource::DimensionFile
+        } else {
+            base
+        };
+        (key, ListedRecipe { source, entry })
+    });
+    let start_list = StartList::new(listed, started);
     if let Some(opened) = &opened {
         seed.0 = opened.settings.seed.cast_unsigned();
     }
@@ -186,12 +190,17 @@ fn dimension_list(
     };
     Ok(BakedWorld {
         source,
-        list,
+        start_list,
         structures,
         level,
         first_start,
-        started: SavedStartList(started),
     })
+}
+
+fn has_dimension_file(registries: &Registries, key: &ResourceKeyBuf<Dimension>) -> bool {
+    registries
+        .registry::<DimensionEntry>()
+        .is_some_and(|files| files.by_name(key.location()).is_some())
 }
 
 fn preset_dimensions<'r>(

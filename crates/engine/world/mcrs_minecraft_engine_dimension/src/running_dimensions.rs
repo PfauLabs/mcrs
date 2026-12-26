@@ -7,8 +7,6 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension as DimensionKey, Dim
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 
-use crate::dimension_list::{DimensionList, find_world_spawn};
-
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct RunningDimensions(Arc<Vec<RunningDimension>>);
 
@@ -18,6 +16,7 @@ pub struct RunningDimension {
     pub key: ResourceKeyBuf<DimensionKey>,
     pub dimension_type: Id<DimensionType>,
     pub has_weather: bool,
+    pub leads_start_list: bool,
 }
 
 impl RunningDimensions {
@@ -34,9 +33,9 @@ impl RunningDimensions {
     pub fn world_spawn(
         &self,
         saved: Option<&ResourceKeyBuf<DimensionKey>>,
-        listed: Option<&DimensionList>,
     ) -> Option<&RunningDimension> {
-        find_world_spawn(saved, listed, |key| self.find(key))
+        let first = self.iter().find(|dimension| dimension.leads_start_list);
+        find_world_spawn(saved, first, |key| self.find(key))
     }
 
     pub fn insert(&mut self, dimension: RunningDimension) {
@@ -48,6 +47,17 @@ impl RunningDimensions {
     pub fn remove(&mut self, label: Entity) {
         Arc::make_mut(&mut self.0).retain(|dimension| dimension.label != label);
     }
+}
+
+pub fn find_world_spawn<T>(
+    saved: Option<&ResourceKeyBuf<DimensionKey>>,
+    first: Option<T>,
+    find: impl Fn(&ResourceKeyBuf<DimensionKey>) -> Option<T>,
+) -> Option<T> {
+    saved
+        .and_then(&find)
+        .or_else(|| find(&OVERWORLD.into()))
+        .or(first)
 }
 
 fn rank(key: &ResourceKeyBuf<DimensionKey>) -> (u8, &str) {
