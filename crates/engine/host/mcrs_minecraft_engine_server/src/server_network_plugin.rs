@@ -1,4 +1,5 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::num::NonZeroUsize;
 
 use bevy_app::{App, Plugin, SubApp};
 use mcrs_minecraft_engine_connection::InboundRateLimit;
@@ -40,6 +41,7 @@ pub struct ServerNetworkPlugin {
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
+    pub worker_threads: Option<NonZeroUsize>,
 }
 
 impl ServerNetworkPlugin {
@@ -74,6 +76,7 @@ impl Default for ServerNetworkPlugin {
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
+            worker_threads: None,
         }
     }
 }
@@ -97,6 +100,7 @@ impl Plugin for ServerNetworkPlugin {
             upstreams: self.upstreams.clone(),
             disconnect: self.disconnect.clone(),
             selector: self.selector.clone(),
+            worker_threads: self.worker_threads,
         });
         app.insert_resource(self.compression_threshold);
         app.add_plugins(LoginPlugin {

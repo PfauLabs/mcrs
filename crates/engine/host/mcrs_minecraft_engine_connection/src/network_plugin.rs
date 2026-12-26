@@ -16,7 +16,8 @@ use mcrs_minecraft_network_server::{
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
-use tokio::runtime::{Handle, Runtime};
+use std::num::NonZeroUsize;
+use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::watch;
 
@@ -35,6 +36,7 @@ pub struct NetworkPlugin {
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
+    pub worker_threads: Option<NonZeroUsize>,
 }
 
 impl Default for NetworkPlugin {
@@ -54,6 +56,7 @@ impl Default for NetworkPlugin {
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
+            worker_threads: None,
         }
     }
 }
@@ -91,7 +94,11 @@ impl Plugin for NetworkPlugin {
 }
 
 fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError> {
-    let runtime = Runtime::new()?;
+    let mut runtime = Builder::new_multi_thread();
+    if let Some(threads) = plugin.worker_threads {
+        runtime.worker_threads(threads.get());
+    }
+    let runtime = runtime.enable_all().build()?;
     add_pre_game_pass(app);
     let wake = Some(
         app.world_mut()
