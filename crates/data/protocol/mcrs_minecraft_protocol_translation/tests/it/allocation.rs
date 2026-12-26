@@ -166,6 +166,14 @@ fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
             ),
             "set_entity_data",
         ),
+        (
+            "cooldown of an item that keeps its key",
+            packet(
+                clientbound_v778::play_clientbound::COOLDOWN,
+                &[var_int(15), b"minecraft:stone".to_vec(), var_int(20)].concat(),
+            ),
+            "cooldown",
+        ),
     ];
     let specific = match hop {
         Hop::V777 => vec![

@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Part, Schema, source_only_sound,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_text::field_name::{
     ACTION, ATLAS, CLICK_EVENT, COMPONENTS, EXTRA, HAT, HOVER_EVENT, ID, KEYBIND, NAME, NBT,
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
@@ -49,12 +49,25 @@ impl KeySubstitute {
         table.get(start..end).unwrap_or_default()
     }
 
+    fn named<'a>(table: &'a [Self], key: &str) -> &'a [Self] {
+        let Some(name) = ResourceLocation::parse(key) else {
+            return &[];
+        };
+        let order = |row: &Self| {
+            let full = name.namespace().bytes().chain(*b":").chain(name.path().bytes());
+            row.key.bytes().cmp(full)
+        };
+        let start = table.partition_point(|row| order(row).is_lt());
+        let end = table.partition_point(|row| order(row).is_le());
+        table.get(start..end).unwrap_or_default()
+    }
+
     #[must_use]
     pub fn of<'a, R>(table: &'a [Self], key: &str, registry: R) -> Option<&'a Self>
     where
         R: PartialEq<&'static str>,
     {
-        let rows = Self::rows(table, &full_key(key));
+        let rows = Self::named(table, key);
         rows.iter()
             .find(|row| registry == row.registry)
             .or_else(|| {
@@ -743,13 +756,16 @@ pub fn substitute_entry(
     let NbtTag::String(key) = name else {
         return EntryChange::Kept;
     };
-    let full = full_key(key);
-    if table == NameTable::SoundEvent && older.is_some_and(|older| source_only_sound(older, &full))
+    if table == NameTable::SoundEvent
+        && let Some(older) = older
     {
-        *name = direct_sound(full);
-        return EntryChange::Direct;
+        let full = full_key(key);
+        if source_only_sound(older, &full) {
+            *name = direct_sound(full);
+            return EntryChange::Direct;
+        }
     }
-    let Some(row) = KeySubstitute::of(keys, &full, table.registry()) else {
+    let Some(row) = KeySubstitute::of(keys, key, table.registry()) else {
         return EntryChange::Kept;
     };
     *key = row.substitute.to_string();
