@@ -6,22 +6,28 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_cells::{DimSubAppHandle, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_cells::{
+    DimSubAppHandle, OpenListedDimensions, TickDimensions, TickDimensionsSet,
+};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
+use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_save::StartDimensions;
+use mcrs_minecraft_world_preset::dimension::DimensionEntry;
 
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 
@@ -262,6 +268,81 @@ fn a_joining_player_enters_its_saved_dimension_or_else_the_overworld() {
     ] {
         join_with_live_nether_end_and_overworld(saved, expected);
     }
+}
+
+#[test]
+fn a_player_whose_saved_dimension_opens_slowly_at_the_start_enters_it() {
+    use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
+    use mcrs_minecraft_save::{PlayerDat, write_player_dat};
+
+    let mut app = build_host_app();
+    let save = std::env::temp_dir().join(format!("mcrs-early-join-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&save).unwrap();
+    app.insert_resource(WorldSource(save.clone()));
+    app.insert_resource(WorldSave(save.clone()));
+    let nether =
+        ResourceKeyBuf::<Dimension>::from(mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER);
+    let listed = [
+        mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD,
+        mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER,
+    ]
+    .map(|name| {
+        let entry = DimensionEntry {
+            dimension_type: support::dimension_type("minecraft:overworld"),
+            generator: support::flat_without_layers(),
+            structures: Default::default(),
+        };
+        let source = RecipeSource::ServerList;
+        (name.into(), ListedRecipe { source, entry })
+    });
+    app.insert_resource(StartList::new(listed, StartDimensions::new()));
+    crate::host_app::drive_to_playing(&mut app);
+    app.world_mut().write_message(OpenListedDimensions);
+
+    let (connection, host_anchor) = spawn_accepted_connection(&mut app);
+    let uuid = app
+        .world()
+        .get::<GameProfile>(connection)
+        .expect("profile")
+        .id;
+    write_player_dat(&save, uuid, &{
+        let mut dat = PlayerDat::default();
+        dat.root.put_string("Dimension", nether.to_string());
+        dat
+    })
+    .unwrap();
+
+    app.world_mut()
+        .entity_mut(connection)
+        .insert(ConnectionState::Configuration);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        !app.world()
+            .entity(connection)
+            .contains::<ConfigurationStep>()
+    );
+
+    crate::host_app::carry_out_orders_until(&mut app, |app| support::start_list_is_open(app));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert!(
+        app.world()
+            .entity(connection)
+            .contains::<ConfigurationStep>()
+    );
+
+    enter_prepared_world(&mut app, connection, host_anchor);
+    assert_eq!(
+        app.world()
+            .get::<SessionPlacement>(host_anchor)
+            .expect("session present")
+            .place(),
+        Place::Joining(crate::host_app::label_of(&app, nether.as_str()))
+    );
+    std::fs::remove_dir_all(&save).unwrap();
 }
 
 fn no_live_dim_no_spawn() {

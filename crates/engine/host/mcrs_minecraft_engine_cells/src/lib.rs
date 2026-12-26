@@ -25,7 +25,7 @@ pub use dim_cells_plugin::DimCellsPlugin;
 pub use dim_opening::{GenerationClaim, StartError};
 pub use dim_tick::{DimOutput, TickDimensions, TickDimensionsSet};
 pub use dimension_door::{ClosedDoor, WorldSpawnDimension};
-pub use dimension_orders::{OpenListedDimensions, open_dimensions};
+pub use dimension_orders::{OpenListedDimensions, open_dimensions, start_dimensions_ended};
 pub use dimension_stats::{DimensionLoad, DimensionStat, DimensionStats};
 pub use roster::PlayerRoster;
 pub use sub_app_builder::{ChunkRecordCompression, SynchronousChunkWrites};

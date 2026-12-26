@@ -11,13 +11,14 @@ use bevy_ecs::prelude::{
     Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, With, Without, any_with_component,
     on_message,
 };
-use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs, SystemCondition};
 use bevy_ecs::system::ScheduleSystem;
 use bevy_ecs::system::{Local, Res};
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_cells::start_dimensions_ended;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
@@ -96,7 +97,7 @@ impl Plugin for ConfigurationStatePlugin {
 }
 
 pub fn start_configuration() -> ScheduleConfigs<ScheduleSystem> {
-    on_configuration_enter.run_if(in_state(AppState::Playing))
+    on_configuration_enter.run_if(in_state(AppState::Playing).and_then(start_dimensions_ended()))
 }
 
 #[derive(Resource)]
