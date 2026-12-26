@@ -1,3 +1,4 @@
+use std::mem;
 use std::time::Duration;
 
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet, common, configuration, game};
@@ -7,6 +8,7 @@ use tokio::time::{Interval, MissedTickBehavior, interval_at};
 use crate::Instant;
 use crate::outbound::WirePhase;
 use crate::session_end::EndReason;
+use crate::traffic::{LinkState, update};
 
 const STEP: Duration = Duration::from_secs(1);
 const CHALLENGE_STEPS: u32 = 15;
@@ -35,21 +37,15 @@ pub(crate) struct Heartbeat {
     phase: WirePhase,
     steps: u32,
     timer: Interval,
-    challenge: watch::Sender<Option<Challenge>>,
-    answer: watch::Receiver<Option<Answer>>,
-    reader_blocked: watch::Receiver<bool>,
+    link: watch::Sender<LinkState>,
+    seen_reader_waits: u32,
 }
 
 pub(crate) struct AnswerCheck {
-    challenge: watch::Receiver<Option<Challenge>>,
-    answer: watch::Sender<Option<Answer>>,
+    link: watch::Sender<LinkState>,
 }
 
-pub(crate) fn heartbeat(
-    answer: watch::Sender<Option<Answer>>,
-    reader_blocked: watch::Receiver<bool>,
-) -> (Heartbeat, AnswerCheck) {
-    let (challenge_sender, challenge) = watch::channel(None);
+pub(crate) fn heartbeat(link: watch::Sender<LinkState>) -> (Heartbeat, AnswerCheck) {
     let mut timer = interval_at(tokio::time::Instant::now() + STEP, STEP);
     timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
     (
@@ -57,11 +53,10 @@ pub(crate) fn heartbeat(
             phase: WirePhase::Login,
             steps: 0,
             timer,
-            challenge: challenge_sender,
-            answer: answer.subscribe(),
-            reader_blocked,
+            link: link.clone(),
+            seen_reader_waits: 0,
         },
-        AnswerCheck { challenge, answer },
+        AnswerCheck { link },
     )
 }
 
@@ -81,10 +76,11 @@ impl Heartbeat {
 
     pub(crate) fn challenge(&mut self) -> i64 {
         let payload = rand::random();
-        self.challenge.send_replace(Some(Challenge {
+        let challenge = Challenge {
             payload,
             sent: Instant::now(),
-        }));
+        };
+        update(&self.link, |link| link.challenge = Some(challenge));
         payload
     }
 
@@ -102,9 +98,7 @@ impl Heartbeat {
             return Beat::Wait;
         }
         self.steps = 0;
-        let challenged = self.challenge.borrow().map(|challenge| challenge.payload);
-        let answered = self.answer.borrow().map(|answer| answer.payload);
-        if self.phase == WirePhase::Entry || challenged != answered {
+        if self.phase == WirePhase::Entry || self.awaits_answer() {
             Beat::TimedOut
         } else {
             Beat::Challenge
@@ -112,8 +106,15 @@ impl Heartbeat {
     }
 
     fn application_stalls(&mut self) -> bool {
-        let blocked = self.reader_blocked.borrow_and_update();
-        *blocked && !blocked.has_changed()
+        let link = self.link.borrow();
+        let seen = mem::replace(&mut self.seen_reader_waits, link.reader_wait_count);
+        link.reader_waits && seen == link.reader_wait_count
+    }
+
+    fn awaits_answer(&self) -> bool {
+        let link = self.link.borrow();
+        let challenged = link.challenge.map(|challenge| challenge.payload);
+        challenged != link.answer.map(|answer| answer.payload)
     }
 }
 
@@ -139,17 +140,19 @@ impl AnswerCheck {
         let Ok(common::KeepAlive { payload }) = common::KeepAlive::decode(&mut rest) else {
             return Ok(());
         };
-        let last = *self.answer.borrow();
-        let awaited = self
-            .challenge
-            .borrow()
-            .filter(|challenge| Some(challenge.payload) != last.map(|last| last.payload));
+        let (challenge, last) = {
+            let link = self.link.borrow();
+            (link.challenge, link.answer)
+        };
+        let awaited =
+            challenge.filter(|challenge| Some(challenge.payload) != last.map(|last| last.payload));
         match awaited {
             Some(challenge) if challenge.payload == payload => {
                 let round_trip = at.saturating_duration_since(challenge.sent);
                 let previous = last.map_or(Duration::ZERO, |last| last.latency);
                 let latency = previous.saturating_mul(3).saturating_add(round_trip) / 4;
-                self.answer.send_replace(Some(Answer { payload, latency }));
+                let answer = Answer { payload, latency };
+                update(&self.link, |link| link.answer = Some(answer));
                 Ok(())
             }
             _ => Err(EndReason::UnexpectedKeepAlive),
@@ -173,8 +176,8 @@ mod tests {
     }
 
     fn run(events: &[Event]) -> Result<Vec<WirePhase>, EndReason> {
-        let (full, reader_blocked) = watch::channel(false);
-        let (mut heartbeat, check) = heartbeat(watch::channel(None).0, reader_blocked);
+        let (link, _) = LinkState::channel();
+        let (mut heartbeat, check) = heartbeat(link.clone());
         heartbeat.follow(WirePhase::Configuration);
         let mut state = ConnectionState::Configuration;
         let mut challenged = Vec::new();
@@ -189,7 +192,7 @@ mod tests {
                     continue;
                 }
                 Event::Answer | Event::Wrong => {
-                    let last = heartbeat.challenge.borrow().map_or(0, |last| last.payload);
+                    let last = link.borrow().challenge.map_or(0, |last| last.payload);
                     let payload = last ^ i64::from(matches!(event, Event::Wrong));
                     let id = match state {
                         ConnectionState::Game => game::ServerboundKeepAlive::ID,
@@ -199,10 +202,13 @@ mod tests {
                     continue;
                 }
             };
-            full.send_replace(!matches!(event, Event::Steps(_)));
+            match event {
+                Event::Steps(_) => update(&link, |link| link.reader_waits = false),
+                _ => update(&link, LinkState::count_reader_wait),
+            }
             for _ in 0..steps {
                 if matches!(event, Event::Flooded(_)) {
-                    full.send_replace(true);
+                    update(&link, LinkState::count_reader_wait);
                 }
                 match heartbeat.step() {
                     Beat::Wait => {}

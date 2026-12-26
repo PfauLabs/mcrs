@@ -14,6 +14,8 @@ use mcrs_minecraft_protocol::{
     translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
+#[cfg(not(target_family = "wasm"))]
+use tokio::sync::oneshot;
 use tracing::warn;
 
 use crate::frame_output::{FrameChunks, FrameHook, FrameIds, Hooked, packet_id};
@@ -980,14 +982,14 @@ fn append_packet(
 pub struct OutboundReceiver {
     batches: flume::Receiver<OutboundBatch>,
     frames: FrameWriter,
-    _end: tokio::sync::watch::Sender<Option<EndReason>>,
+    _end: oneshot::Sender<EndReason>,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
     pub(crate) fn new(
         batches: flume::Receiver<OutboundBatch>,
-        end: tokio::sync::watch::Sender<Option<EndReason>>,
+        end: oneshot::Sender<EndReason>,
     ) -> Self {
         Self {
             batches,
