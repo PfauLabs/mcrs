@@ -1,8 +1,8 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
-use bevy_ecs::system::ResMut;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_debug_value::DebugTypes;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -17,28 +17,38 @@ use serde::Deserialize;
 use serde::Serialize;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct DebugSubscription(pub(crate) DebugTypes);
+pub(crate) struct DebugSubscription {
+    pub(crate) current: DebugTypes,
+    #[serde(skip)]
+    pub(crate) lost: DebugTypes,
+}
 
 pub(crate) fn subscribe(
     event: On<Received<ServerboundDebugSubscriptionRequest>>,
-    players: Query<(&Replicated, &PlayerOpLevel)>,
-    mut events: ResMut<TileEvents>,
+    mut players: Query<&mut DebugSubscription>,
     mut commands: Commands,
 ) {
     let Some(request) = event.packet() else {
         return;
     };
-    let subscription = DebugSubscription(request.types.0.iter().copied().collect());
-    if let Ok((replicated, &level)) = players.get(event.entity) {
-        push_receiver(&mut events, replicated, subscription, level);
+    let current: DebugTypes = request.types.0.iter().copied().collect();
+    if let Ok(mut subscription) = players.get_mut(event.entity) {
+        let lost = subscription
+            .lost
+            .union(subscription.current.difference(current));
+        subscription.set_if_neq(DebugSubscription { current, lost });
+    } else {
+        commands.entity(event.entity).try_insert(DebugSubscription {
+            current,
+            lost: DebugTypes::NONE,
+        });
     }
-    commands.entity(event.entity).try_insert(subscription);
 }
 
 pub(crate) fn push_receiver(
     events: &mut TileEvents,
     replicated: &Replicated,
-    DebugSubscription(types): DebugSubscription,
+    types: DebugTypes,
     level: PlayerOpLevel,
 ) {
     let receiver = DebugReceiver {

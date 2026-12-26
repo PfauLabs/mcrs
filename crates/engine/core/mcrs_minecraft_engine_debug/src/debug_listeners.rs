@@ -42,7 +42,7 @@ pub(crate) fn gather_listeners(
         .iter()
         .filter(|&(_, &level)| operator_status(level) == OperatorStatus::Operator)
         .fold(DebugTypes::NONE, |types, (subscription, _)| {
-            types.union(subscription.0)
+            types.union(subscription.current)
         });
     listeners.set_if_neq(DebugListeners(types));
 }

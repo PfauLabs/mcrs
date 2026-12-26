@@ -1,6 +1,7 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::query::Added;
 use bevy_ecs::query::Changed;
 use bevy_ecs::query::Or;
@@ -11,6 +12,7 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_debug_value::DebugGoals;
+use mcrs_minecraft_debug_value::DebugTypes;
 use mcrs_minecraft_debug_value::PathRoute;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_player::Replicated;
@@ -76,13 +78,22 @@ impl Plugin for DebugDimensionPlugin {
 }
 
 fn publish_receivers(
-    players: Query<
-        (&Replicated, &DebugSubscription, &PlayerOpLevel),
-        Or<(Changed<PlayerOpLevel>, Added<Replicated>)>,
+    mut players: Query<
+        (&Replicated, &mut DebugSubscription, &PlayerOpLevel),
+        Or<(
+            Changed<DebugSubscription>,
+            Changed<PlayerOpLevel>,
+            Added<Replicated>,
+        )>,
     >,
     mut events: ResMut<TileEvents>,
 ) {
-    for (replicated, subscription, &level) in &players {
-        push_receiver(&mut events, replicated, *subscription, level);
+    for (replicated, mut subscription, &level) in &mut players {
+        let DebugSubscription { current, lost } = *subscription;
+        if !lost.is_empty() {
+            push_receiver(&mut events, replicated, current.difference(lost), level);
+            subscription.bypass_change_detection().lost = DebugTypes::NONE;
+        }
+        push_receiver(&mut events, replicated, current, level);
     }
 }

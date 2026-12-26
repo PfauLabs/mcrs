@@ -189,7 +189,7 @@ fn dbgv_val_003_each_request_of_a_tick_goes_out_in_order() {
         types: types.iter().copied().collect::<DebugTypes>(),
         operator: OperatorStatus::Operator,
     };
-    let cases: [(&str, fn(&mut Errands, Entity), Vec<DebugReceiver>); 4] = [
+    let cases: [(&str, fn(&mut Errands, Entity), Vec<DebugReceiver>); 5] = [
         ("before the player is replicated", |_, _| {}, vec![]),
         (
             "the player is replicated",
@@ -213,6 +213,20 @@ fn dbgv_val_003_each_request_of_a_tick_goes_out_in_order() {
                 subscribe(errands, player, &TYPES);
             },
             vec![receiver(&[]), receiver(&TYPES)],
+        ),
+        (
+            "a request, the loss of the operator status and a smaller tile",
+            |errands, player| {
+                subscribe(errands, player, &TYPES);
+                set_level(errands, player, 0);
+                let world = errands.scene.app.world_mut();
+                let mut replicated = world.get_mut::<Replicated>(player).unwrap();
+                replicated.tile = TileKey::new(-1, 0, 0);
+            },
+            vec![DebugReceiver {
+                types: TYPES.into_iter().collect(),
+                operator: OperatorStatus::NotOperator,
+            }],
         ),
     ];
     for (case, act, expected) in cases {
