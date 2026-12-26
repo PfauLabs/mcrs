@@ -1,7 +1,6 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
-use mcrs_minecraft_protocol_translation::Hop;
-use mcrs_minecraft_protocol_translation_core::Settings;
+use mcrs_minecraft_protocol_translation::{Hop, Selector};
 
 use crate::pipeline::{Pipeline, packet, registry_id, spawn, var_int};
 
@@ -159,6 +158,7 @@ fn entity_data(entries: &[Entry]) -> Vec<u8> {
 
 #[test]
 fn trk_data_014_the_type_entries_of_each_land_mob_take_the_form_of_each_older_protocol() {
+    let selector = Selector::default();
     for hop in [
         Hop::V777,
         Hop::V776,
@@ -171,7 +171,7 @@ fn trk_data_014_the_type_entries_of_each_land_mob_take_the_form_of_each_older_pr
         Hop::V769,
     ] {
         let protocol = hop.profile().unwrap().protocol();
-        let session = hop.session(Settings::default()).unwrap();
+        let session = selector.session(hop).unwrap();
         for (row, &kind) in ROWS
             .iter()
             .flat_map(|row| row.kinds.iter().map(move |kind| (row, kind)))
