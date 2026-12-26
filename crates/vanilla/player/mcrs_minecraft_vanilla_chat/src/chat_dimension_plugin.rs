@@ -60,7 +60,7 @@ fn handle_chat(
 
     if info.is_some_and(|info| info.chat_mode == ChatMode::Hidden) {
         let disabled: Text = Text::translate("chat.disabled.options", vec![]).color(Color::RED);
-        packet_writer.write_batch(system_message(owner.0, &disabled));
+        packet_writer.write(system_message(owner.0, &disabled));
         return;
     }
 

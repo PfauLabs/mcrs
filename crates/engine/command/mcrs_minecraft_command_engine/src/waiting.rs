@@ -91,7 +91,7 @@ pub(crate) fn can_continue(world: &mut World) -> bool {
         .unwrap_or(false)
 }
 
-pub(crate) fn failure_packet(player: PlayerSession) -> Option<OutboundPlayerPacket> {
+pub(crate) fn failure_packet(player: PlayerSession) -> OutboundPlayerPacket {
     system_message(player, &CommandFailure::failed().text())
 }
 
@@ -146,7 +146,7 @@ pub(crate) fn end_waits_of_player(
         reply_packet(player, open.id, nothing)
     });
     let failures = std::iter::repeat_with(|| failure_packet(player)).take(failed);
-    for packet in replies.chain(failures.flatten()) {
+    for packet in replies.chain(failures) {
         if !is_leaving {
             packets.write(packet);
         }
@@ -189,7 +189,7 @@ mod tests {
     fn failures(sessions: &[u32]) -> String {
         let packets: Vec<OutboundPlayerPacket> = sessions
             .iter()
-            .filter_map(|&session| failure_packet(PlayerSession(session)))
+            .map(|&session| failure_packet(PlayerSession(session)))
             .collect();
         format!("{packets:?}")
     }

@@ -65,8 +65,8 @@ fn seen(packets: Vec<PacketPayload>) -> Vec<Seen> {
     let mut out = Vec::new();
     for packet in packets {
         match &packet {
-            PacketPayload::SystemChat(chat) => {
-                out.push(Seen::Message(chat.content.to_text().unwrap()));
+            PacketPayload::SystemChat { content, .. } => {
+                out.push(Seen::Message(content.clone()));
             }
             PacketPayload::PlayerInfo(_) => {
                 for (id, body) in host_app::player_info(std::slice::from_ref(&packet)) {
@@ -101,7 +101,7 @@ fn received(session: PlayerSession, packets: Vec<OutboundPlayerPacket>) -> Vec<S
     let (connection, mut outgoing) = mock_connection::spawn_mock_connection(&mut bridge);
     let mut queue = bridge.get_mut::<OutboundQueue>(connection).unwrap();
     for packet in sent_to(session, packets) {
-        queue.push(to(session, packet));
+        queue.push(to(session, packet), None).unwrap();
     }
     mock_connection::run_system(&mut bridge, dispatch_encode);
     mock_connection::received_frames(&mut outgoing)
@@ -316,7 +316,7 @@ fn a_departure_reaches_every_dimension_and_removes_the_entity_and_the_entry_once
             .server
             .world_in(end)
             .resource_mut::<Messages<OutboundPlayerPacket>>()
-            .write_batch(system_message(receiver, &last_line));
+            .write(system_message(receiver, &last_line));
     }
     let packets = lobby.disconnect(joiner);
     let line = || Seen::Message(last_line.clone());
@@ -606,7 +606,7 @@ fn chat_to_all_after_login(mut packets: ResMut<Messages<OutboundPlayerPacket>>) 
         .iter_current_update_messages()
         .any(|packet| matches!(packet.data, PacketPayload::PlayerLogin(_)));
     if logged_in {
-        packets.write(announce_to(PacketTarget::AllPlayers, &Text::text("to all")).unwrap());
+        packets.write(announce_to(PacketTarget::AllPlayers, &Text::text("to all")));
     }
 }
 

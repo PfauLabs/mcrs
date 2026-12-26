@@ -421,6 +421,22 @@ impl NameLookup for Layouts {
         let key = self.names(table)?.get(usize::from(id))?;
         ResourceLocation::read(key).ok()
     }
+
+    fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
+        None
+    }
+
+    fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
+        None
+    }
+
+    fn lists_tags(&self) -> bool {
+        false
+    }
+
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }
 
 const SLOTS: usize = 10;

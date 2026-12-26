@@ -8,7 +8,7 @@ mod dispatch;
 mod equal_packets;
 mod inbound;
 mod latency;
-mod listed_payload;
+mod payload_text;
 mod player_chat_index;
 mod session;
 

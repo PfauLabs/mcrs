@@ -656,7 +656,7 @@ fn the_hidden_chat_holds(server: &mut PlayServer, anchor: Entity) {
         .iter()
         .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session))
         .filter_map(|packet| match &packet.data {
-            PacketPayload::SystemChat(chat) => match &chat.content.to_text().unwrap().content {
+            PacketPayload::SystemChat { content, .. } => match &content.content {
                 TextContent::Translate { translate, .. } => Some(translate.to_string()),
                 _ => None,
             },

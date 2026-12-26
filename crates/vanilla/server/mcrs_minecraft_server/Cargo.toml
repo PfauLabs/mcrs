@@ -112,6 +112,8 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_datapack.workspace = true
 base64.workspace = true
 mcrs_minecraft_engine_tab_list.workspace = true

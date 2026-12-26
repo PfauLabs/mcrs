@@ -507,11 +507,13 @@ pub struct ClientboundMoveEntityRot {
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
-pub struct ClientboundOpenScreen<'a> {
+pub struct OpenScreen<T> {
     pub container_id: VarInt,
     pub menu_type: MenuType,
-    pub title: RawText<'a>,
+    pub title: T,
 }
+
+pub type ClientboundOpenScreen<'a> = OpenScreen<RawText<'a>>;
 
 #[derive(Clone, Debug)]
 pub struct ClientboundPlayerInfoUpdate<'a> {

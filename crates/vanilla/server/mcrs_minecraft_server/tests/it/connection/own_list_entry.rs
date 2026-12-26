@@ -51,7 +51,7 @@ fn own_properties(
     let (connection, mut outgoing) = mock_connection::spawn_mock_connection(&mut bridge);
     let mut queue = bridge.get_mut::<OutboundQueue>(connection).unwrap();
     for packet in packets {
-        queue.push(to(session, packet));
+        queue.push(to(session, packet), None).unwrap();
     }
     mock_connection::run_system(&mut bridge, dispatch_encode);
 

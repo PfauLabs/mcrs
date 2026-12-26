@@ -44,7 +44,7 @@ impl PacketViewer {
             .get_mut::<OutboundQueue>(self.connection)
             .unwrap();
         for data in payloads {
-            queue.push(to(PlayerSession(0), data));
+            queue.push(to(PlayerSession(0), data), None).unwrap();
         }
         self.world.run_system_cached(dispatch_encode).unwrap();
         let mut received = 0;

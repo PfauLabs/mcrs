@@ -84,6 +84,22 @@ impl NameLookup for ItemsOnly {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         (table == NameTable::Item).then(|| IndexedNames.name(table, id))?
     }
+
+    fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
+        None
+    }
+
+    fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
+        None
+    }
+
+    fn lists_tags(&self) -> bool {
+        false
+    }
+
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }
 
 pub(super) fn hex(bytes: &[u8]) -> String {

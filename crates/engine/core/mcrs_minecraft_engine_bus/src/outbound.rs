@@ -1,5 +1,7 @@
 use crate::disconnect_cause::DisconnectCause;
+use crate::disguised_line::DisguisedLine;
 use crate::player_chat::UnsignedPlayerChat;
+use crate::typed_suggestions::TypedSuggestions;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
@@ -8,20 +10,19 @@ use bytes::{BufMut, Bytes, BytesMut};
 use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::{Encode, Packet};
+use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEntityData,
     ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundChangeDifficulty,
     ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundChunkCacheRadius,
-    ClientboundCommandSuggestions, ClientboundContainerClose, ClientboundContainerSetContent,
-    ClientboundContainerSetSlot, ClientboundDisguisedChat, ClientboundEntityEvent,
-    ClientboundEntityPositionSync, ClientboundForgetLevelChunk, ClientboundGameEvent,
-    ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin,
-    ClientboundOpenScreen, ClientboundPlayerAbilities, ClientboundPlayerCombatKill,
-    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundRespawn,
-    ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter, ClientboundSetCursorItem,
-    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
-    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetSlot,
+    ClientboundEntityEvent, ClientboundEntityPositionSync, ClientboundForgetLevelChunk,
+    ClientboundGameEvent, ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate,
+    ClientboundLogin, ClientboundPlayerAbilities, ClientboundPlayerLookAt,
+    ClientboundPlayerPosition, ClientboundRespawn, ClientboundSectionBlocksUpdate,
+    ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetHealth,
+    ClientboundSetHeldSlot, ClientboundSetTime, ClientboundTabList, ClientboundTickingState,
+    ClientboundTickingStep, OpenScreen,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -140,27 +141,33 @@ pub enum PacketPayload {
     PlayerLookAt(ClientboundPlayerLookAt),
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
-    SystemChat(ClientboundSystemChatPacket<'static>),
+    SystemChat {
+        content: Text,
+        overlay: bool,
+    },
     PlayerChat(Box<UnsignedPlayerChat>),
-    DisguisedChat(ClientboundDisguisedChat<'static>),
+    DisguisedChat(Box<DisguisedLine>),
     GameEvent(ClientboundGameEvent),
     Commands {
         packet: Bytes,
         life: PacketLife,
     },
-    CommandSuggestions(ClientboundCommandSuggestions<'static>),
+    CommandSuggestions(TypedSuggestions),
     SetTime(ClientboundSetTime),
     ChangeDifficulty(ClientboundChangeDifficulty),
     TickingState(ClientboundTickingState),
     TickingStep(ClientboundTickingStep),
     SetHealth(ClientboundSetHealth),
     HurtAnimation(ClientboundHurtAnimation),
-    PlayerCombatKill(ClientboundPlayerCombatKill<'static>),
+    PlayerCombatKill {
+        player_id: VarInt,
+        message: Text,
+    },
     SetHeldSlot(ClientboundSetHeldSlot),
     ContainerSetContent(ClientboundContainerSetContent),
     ContainerSetSlot(ClientboundContainerSetSlot),
     SetCursorItem(ClientboundSetCursorItem),
-    OpenScreen(ClientboundOpenScreen<'static>),
+    OpenScreen(OpenScreen<Text>),
     ContainerClose(ClientboundContainerClose),
     CustomPayload {
         channel: ResourceLocationBuf,

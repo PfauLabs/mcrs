@@ -1,4 +1,5 @@
 use alloc::string::ToString;
+use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{NameLookup, NameTable, ShapeError, TextTape, shapes::SHAPES};
@@ -6,8 +7,8 @@ use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
-use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_text::{RawText, Text, TextSerde};
+use mcrs_minecraft_wire::{Decode, Encode, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -25,6 +26,21 @@ pub fn list_tag_members<L: NameLookup>(compound: &mut NbtCompound, names: &L) {
     if names.lists_tags() {
         walk_compound(compound, names);
     }
+}
+
+pub fn write_text<'s, I: TextSerde, L: NameLookup>(
+    text: &Text<I>,
+    names: &L,
+    scratch: &'s mut Vec<u8>,
+) -> Result<RawText<'s>> {
+    scratch.clear();
+    text.encode(&mut *scratch)?;
+    if let Some(listed) = listed_nbt(scratch, names) {
+        scratch.clear();
+        listed.encode(&mut *scratch)?;
+    }
+    let mut bytes = scratch.as_slice();
+    RawText::decode(&mut bytes)
 }
 
 pub fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {

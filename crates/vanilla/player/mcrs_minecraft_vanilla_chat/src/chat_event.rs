@@ -1,10 +1,11 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat, to_target};
+use mcrs_minecraft_engine_bus::{
+    DisguisedLine, PacketPayload, PacketTarget, UnsignedPlayerChat, to_target,
+};
 use mcrs_minecraft_engine_shared::HiddenBy;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDisguisedChat;
-use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatSender {
@@ -40,13 +41,6 @@ pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
     if message.cancelled {
         return;
     }
-    let (Ok(content), Ok(sender_name)) = (
-        RawText::from_text(&message.content),
-        RawText::from_text(&message.sender.name),
-    ) else {
-        tracing::warn!("a chat message does not encode; it is dropped");
-        return;
-    };
     let unlisted = message
         .player
         .and_then(|player| world.get::<HiddenBy>(player))
@@ -58,17 +52,10 @@ pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
         .zip(message.sender.uuid)
         .map(|(body, uuid)| {
             let plain = message.content.collapse_to_string() == Some(body.text.as_str());
-            (body, uuid, (!plain).then(|| content.clone()))
+            (body, uuid, (!plain).then(|| message.content.clone()))
         });
     for delivery in &message.deliveries {
-        let target_name = match delivery.target_name.as_ref().map(RawText::from_text) {
-            Some(Ok(name)) => Some(name),
-            Some(Err(_)) => {
-                tracing::warn!("a target name of a chat message does not encode; it is dropped");
-                continue;
-            }
-            None => None,
-        };
+        let target_name = delivery.target_name.clone();
         let payload = match &player_body {
             Some((body, uuid, unsigned_content)) => {
                 PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
@@ -77,16 +64,16 @@ pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
                     timestamp: body.timestamp,
                     unsigned_content: unsigned_content.clone(),
                     chat_type: delivery.chat_type,
-                    sender_name: sender_name.clone(),
+                    sender_name: message.sender.name.clone(),
                     target_name,
                 }))
             }
-            None => PacketPayload::DisguisedChat(ClientboundDisguisedChat {
-                message: content.clone(),
+            None => PacketPayload::DisguisedChat(Box::new(DisguisedLine {
+                message: message.content.clone(),
                 chat_type: delivery.chat_type,
-                sender_name: sender_name.clone(),
+                sender_name: message.sender.name.clone(),
                 target_name,
-            }),
+            })),
         };
         world.write_message(to_target(delivery.recipient.clone(), payload));
     }

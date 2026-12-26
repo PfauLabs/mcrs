@@ -61,6 +61,22 @@ impl NameLookup for ComponentNames {
         }
         DataComponentType::ENTRIES.get(usize::from(id)).copied()
     }
+
+    fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
+        None
+    }
+
+    fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
+        None
+    }
+
+    fn lists_tags(&self) -> bool {
+        false
+    }
+
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }
 
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {

@@ -235,8 +235,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             }
         };
         let message: Text = failure.text();
-        if let Some(packet) = system_message(self.output, &message) {
-            self.world.write_message(packet);
-        }
+        self.world
+            .write_message(system_message(self.output, &message));
     }
 }

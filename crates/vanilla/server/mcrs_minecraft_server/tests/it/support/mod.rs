@@ -265,8 +265,8 @@ pub fn chats(packets: &[PacketPayload]) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter_map(|packet| match packet {
-            PacketPayload::SystemChat(chat) => {
-                Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap())
+            PacketPayload::SystemChat { content, .. } => {
+                Some(content.clone().map(&ItemHoverMap).unwrap())
             }
             _ => None,
         })

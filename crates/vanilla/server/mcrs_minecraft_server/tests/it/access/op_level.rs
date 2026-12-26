@@ -115,8 +115,8 @@ fn run(server: &mut PlayServer, source: Entity, target: Entity, line: &str) -> A
     let source = sent_to(session(source), packets.clone())
         .into_iter()
         .filter_map(|packet| match packet {
-            PacketPayload::SystemChat(chat) => {
-                Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap())
+            PacketPayload::SystemChat { content, .. } => {
+                Some(content.clone().map(&ItemHoverMap).unwrap())
             }
             _ => None,
         })

@@ -6,12 +6,12 @@ use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::{Bounded, EncodedBody};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_translation::Transform;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{RawText, Text};
 use tracing::warn;
 
 pub type ConnectionBuffers = FrameBuffers<Transform>;
@@ -36,6 +36,18 @@ impl ServerSideConnection {
 
     pub fn kick(&mut self, connection: EntityCommands, cause: DisconnectCause, reason: Text) {
         self.write_disconnect(reason);
+        self.end(connection, cause);
+    }
+
+    pub fn kick_written(
+        &mut self,
+        connection: EntityCommands,
+        cause: DisconnectCause,
+        reason: Option<&RawText<'_>>,
+    ) {
+        if let Some(reason) = reason {
+            self.write_raw_disconnect(reason);
+        }
         self.end(connection, cause);
     }
 
@@ -117,6 +129,31 @@ impl ServerSideConnection {
                     .append(&game::ClientboundDisconnect { reason }, &mut buffers)
             }
             ConnectionState::Handshaking | ConnectionState::Status => return,
+        };
+        if let Err(error) = written {
+            warn!("a disconnect could not be sent: {error}");
+        }
+    }
+
+    fn write_raw_disconnect(&mut self, reason: &RawText<'_>) {
+        let body = reason.as_bytes();
+        let mut buffers = ConnectionBuffers::default();
+        let written = match self.raw.client_state() {
+            Some(ConnectionState::Configuration) => self.raw.append(
+                &EncodedBody::<configuration::ClientboundDisconnect>::new(body),
+                &mut buffers,
+            ),
+            Some(ConnectionState::Game) => {
+                self.raw.fence();
+                self.raw.append(
+                    &EncodedBody::<game::ClientboundDisconnect>::new(body),
+                    &mut buffers,
+                )
+            }
+            Some(
+                ConnectionState::Handshaking | ConnectionState::Status | ConnectionState::Login,
+            )
+            | None => return,
         };
         if let Err(error) = written {
             warn!("a disconnect could not be sent: {error}");

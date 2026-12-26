@@ -730,9 +730,9 @@ pub fn kills(packets: &[PacketPayload]) -> Vec<Kill> {
     packets
         .iter()
         .filter_map(|payload| match payload {
-            PacketPayload::PlayerCombatKill(packet) => Some(Kill {
-                id: packet.player_id.0,
-                message: packet.message.to_text().unwrap(),
+            PacketPayload::PlayerCombatKill { player_id, message } => Some(Kill {
+                id: player_id.0,
+                message: message.clone(),
             }),
             _ => None,
         })

@@ -151,4 +151,12 @@ impl NameLookup for ReportNames {
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         Some(self.table(table)?.tags.get(usize::from(id))?.as_location())
     }
+
+    fn lists_tags(&self) -> bool {
+        false
+    }
+
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }

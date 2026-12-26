@@ -56,7 +56,7 @@ use mcrs_minecraft_replication::{
     AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
-use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
@@ -91,10 +91,14 @@ fn enqueue(world: &mut World, entity: Entity, count: usize) {
         .get_mut::<OutboundQueue>(entity)
         .expect("OutboundQueue present");
     for i in 0..count {
-        q.push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: mock_connection::marker(i as u32),
-        });
+        q.push(
+            OutboundPlayerPacket {
+                target: PacketTarget::AllPlayers,
+                data: mock_connection::marker(i as u32),
+            },
+            None,
+        )
+        .unwrap();
     }
 }
 
@@ -218,13 +222,17 @@ fn coalesce_single_write_per_tick() {
             .get_mut::<OutboundQueue>(socket)
             .expect("OutboundQueue");
         for i in 0..5u32 {
-            q.push(OutboundPlayerPacket {
-                target: PacketTarget::AllPlayers,
-                data: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
-                    block_pos: BlockPos::new(i as i32, 64, 0),
-                    block_state_id: BlockStateNumber(i as u16),
-                }),
-            });
+            q.push(
+                OutboundPlayerPacket {
+                    target: PacketTarget::AllPlayers,
+                    data: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
+                        block_pos: BlockPos::new(i as i32, 64, 0),
+                        block_state_id: BlockStateNumber(i as u16),
+                    }),
+                },
+                None,
+            )
+            .unwrap();
         }
     }
 
@@ -261,10 +269,14 @@ fn section_blocks_update_encodes() {
     world
         .get_mut::<OutboundQueue>(socket)
         .expect("OutboundQueue")
-        .push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: PacketPayload::SectionBlocksUpdate(packet),
-        });
+        .push(
+            OutboundPlayerPacket {
+                target: PacketTarget::AllPlayers,
+                data: PacketPayload::SectionBlocksUpdate(packet),
+            },
+            None,
+        )
+        .unwrap();
 
     run_dispatch(&mut world);
 
@@ -314,10 +326,14 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
         world
             .get_mut::<OutboundQueue>(*socket)
             .unwrap()
-            .push(OutboundPlayerPacket {
-                target: PacketTarget::AllPlayers,
-                data: column.clone(),
-            });
+            .push(
+                OutboundPlayerPacket {
+                    target: PacketTarget::AllPlayers,
+                    data: column.clone(),
+                },
+                None,
+            )
+            .unwrap();
     }
 
     run_dispatch(&mut world);
@@ -439,10 +455,15 @@ fn the_packets_of_a_tick_go_out_in_the_order_written() {
         .collect();
     let mut queue = world.get_mut::<OutboundQueue>(socket).unwrap();
     for wire in &written {
-        queue.push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: payload_of(wire),
-        });
+        queue
+            .push(
+                OutboundPlayerPacket {
+                    target: PacketTarget::AllPlayers,
+                    data: payload_of(wire),
+                },
+                None,
+            )
+            .unwrap();
     }
 
     run_dispatch(&mut world);
@@ -794,7 +815,7 @@ fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
     enqueue(&mut world, connection, 3);
     let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-    queue.push(kick());
+    queue.push(kick(), None).unwrap();
 
     let on_the_tick = log_of(|| {
         run_dispatch(&mut world);
@@ -831,7 +852,7 @@ fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
         enqueue(&mut world, connection, 3);
         if kicked {
             let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-            queue.push(kick());
+            queue.push(kick(), None).unwrap();
         }
 
         run_dispatch(&mut world);
@@ -949,10 +970,10 @@ fn chat_of(packet: &[u8]) -> PacketPayload {
     let mut body = packet;
     VarInt::decode(&mut body).unwrap();
     let chat = ClientboundSystemChatPacket::decode(&mut body).unwrap();
-    PacketPayload::SystemChat(ClientboundSystemChatPacket {
-        content: RawText::from_text(&chat.content.to_text().unwrap()).unwrap(),
+    PacketPayload::SystemChat {
+        content: chat.content.to_text().unwrap(),
         overlay: chat.overlay,
-    })
+    }
 }
 
 fn sprite_chat() -> Vec<u8> {
@@ -1362,7 +1383,7 @@ fn dispatched_uneven() -> Dispatched {
         if at % BUSY == 0 {
             for bundle in bundles.into_iter().take(GAINS as usize - at) {
                 let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-                queue.push_queued(PacketPayload::Replication(vec![bundle]).into());
+                queue.push_queued(QueuedPacket::Records(vec![bundle]));
                 enqueue(&mut world, connection, 1);
             }
         } else if at % BUSY < 3 {
@@ -1371,7 +1392,7 @@ fn dispatched_uneven() -> Dispatched {
     }
     let kicked = connections[BUSY * 2];
     let mut queue = world.get_mut::<OutboundQueue>(kicked).unwrap();
-    queue.push(kick());
+    queue.push(kick(), None).unwrap();
     leave(&mut world, &runtime, left, peer);
     dispatched(world, &runtime, &connections, clients)
 }
@@ -1432,10 +1453,15 @@ fn delivered(gained: [Bytes; GAINING.len()]) -> (Vec<Vec<u8>>, Vec<String>) {
     for (protocol, bundle) in GAINING.into_iter().zip(gained) {
         let (connection, peer) = spawn_playing_client(&mut world, &runtime, protocol);
         let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-        queue.push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: PacketPayload::Replication(vec![bundle]),
-        });
+        queue
+            .push(
+                OutboundPlayerPacket {
+                    target: PacketTarget::AllPlayers,
+                    data: PacketPayload::Replication(vec![bundle]),
+                },
+                None,
+            )
+            .unwrap();
         clients.push((connection, peer));
     }
     let mut wires = Vec::new();
@@ -1574,10 +1600,15 @@ fn dispatched_own_packets(
 fn queue_apart(world: &mut World, packets: &[(Entity, Bytes)]) {
     for (connection, packet) in packets {
         let mut queue = world.get_mut::<OutboundQueue>(*connection).unwrap();
-        queue.push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: PacketPayload::OwnEntityState(packet.clone()),
-        });
+        queue
+            .push(
+                OutboundPlayerPacket {
+                    target: PacketTarget::AllPlayers,
+                    data: PacketPayload::OwnEntityState(packet.clone()),
+                },
+                None,
+            )
+            .unwrap();
     }
 }
 

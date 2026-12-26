@@ -9,8 +9,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
-use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_text::Text;
 
 use crate::DeathMessage;
 
@@ -27,25 +26,17 @@ pub(crate) fn send_kill(
         let Ok(&Owner(session)) = players.get(death.target) else {
             continue;
         };
-        let text = recent
+        let message = recent
             .iter()
             .rev()
             .find(|message| message.player == death.target)
-            .map(|message| RawText::from_text(&message.text));
-        let Some(message) = text.and_then(Result::ok).or_else(empty_text) else {
-            continue;
-        };
+            .map_or_else(Text::default, |message| message.text.clone());
         writer.write(mcrs_minecraft_engine_bus::to(
             session,
-            PacketPayload::PlayerCombatKill(ClientboundPlayerCombatKill {
+            PacketPayload::PlayerCombatKill {
                 player_id: VarInt(player_network_id(session)),
                 message,
-            }),
+            },
         ));
     }
-}
-
-fn empty_text() -> Option<RawText<'static>> {
-    let empty: Text = Text::default();
-    RawText::from_text(&empty).ok()
 }

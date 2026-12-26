@@ -92,4 +92,12 @@ impl NameLookup for InternedNames {
     fn tag_name(&self, _table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         self.interned_name(id)
     }
+
+    fn lists_tags(&self) -> bool {
+        false
+    }
+
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }

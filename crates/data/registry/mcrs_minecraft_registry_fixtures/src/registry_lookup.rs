@@ -25,4 +25,12 @@ impl NameLookup for RegistryLookup {
                 .as_location(),
         )
     }
+
+    fn lists_tags(&self) -> bool {
+        false
+    }
+
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }
