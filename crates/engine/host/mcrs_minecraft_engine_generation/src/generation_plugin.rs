@@ -14,6 +14,8 @@ pub struct GenerationPlugin;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GenerationSet {
+    Collect,
+    Request,
     Deliver,
     Route,
 }

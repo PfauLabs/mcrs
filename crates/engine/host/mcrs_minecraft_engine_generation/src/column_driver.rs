@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use bevy_ecs::component::Component;
 use bevy_ecs::system::Query;
 use bevy_tasks::{AsyncComputeTaskPool, Task};
@@ -30,7 +32,7 @@ impl<G: ColumnGenerator> ColumnDriver<G> {
                 tables: Baked::new(tables),
             },
             drafts: Vec::new(),
-            wanted: Vec::new(),
+            wanted: VecDeque::new(),
             running: InFlight::default(),
             answers: Vec::new(),
         };
@@ -105,10 +107,12 @@ struct GeneratedColumn {
     answer: GenerationAnswer,
 }
 
+const TASKS_PER_THREAD: usize = 2;
+
 struct ColumnStage<G: ColumnGenerator> {
     inputs: ColumnInputs<G>,
     drafts: Vec<ColumnDraft>,
-    wanted: Vec<ColumnPos>,
+    wanted: VecDeque<ColumnPos>,
     running: InFlight<ColumnPos, Task<()>>,
     answers: Vec<GenerationAnswer>,
 }
@@ -117,6 +121,12 @@ impl<G: ColumnGenerator> ColumnStage<G> {
     fn take_back(&mut self, generated: GeneratedColumn) {
         self.drafts.push(generated.draft);
         self.answers.push(generated.answer);
+    }
+
+    fn has_room(&self) -> bool {
+        AsyncComputeTaskPool::try_get().is_none_or(|pool| {
+            self.running.len() < pool.thread_num().max(1).saturating_mul(TASKS_PER_THREAD)
+        })
     }
 }
 
@@ -128,7 +138,7 @@ impl<G: ColumnGenerator> Stage for ColumnStage<G> {
     type TaskOutput = GeneratedColumn;
 
     fn receive(&mut self, column: ColumnPos) {
-        self.wanted.push(column);
+        self.wanted.push_back(column);
     }
 
     fn finish(&mut self, outcome: TaskOutcome<GeneratedColumn>) {
@@ -145,7 +155,9 @@ impl<G: ColumnGenerator> Stage for ColumnStage<G> {
     }
 
     fn step(&mut self, step: &mut Step<'_, Self>) {
-        while let Some(column) = self.wanted.pop() {
+        while self.has_room()
+            && let Some(column) = self.wanted.pop_front()
+        {
             let draft = self
                 .drafts
                 .pop()
@@ -167,11 +179,11 @@ impl<G: ColumnGenerator> Stage for ColumnStage<G> {
     }
 
     fn has_work(&self) -> bool {
-        !self.wanted.is_empty() || !self.answers.is_empty()
+        (!self.wanted.is_empty() && self.has_room()) || !self.answers.is_empty()
     }
 
     fn is_idle(&self) -> bool {
-        !self.has_work() && self.running.is_empty()
+        self.wanted.is_empty() && self.answers.is_empty() && self.running.is_empty()
     }
 }
 

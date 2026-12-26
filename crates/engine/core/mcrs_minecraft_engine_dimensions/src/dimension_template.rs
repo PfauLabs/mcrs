@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use mcrs_minecraft_data_value::{DataValue, OpenEntry};
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -56,11 +56,8 @@ pub struct DimensionTemplate {
 impl DimensionTemplate {
     pub fn new<G: ColumnGenerator>(generator: G) -> Self {
         let generator = to_nbt_compound(&generator)
-            .map(|fields| {
-                ChunkGenerator::Plugin(OpenEntry {
-                    id: G::TYPE.to_buf(),
-                    fields: DataValue::from(NbtTag::Compound(fields)),
-                })
+            .and_then(|fields| {
+                ChunkGenerator::from_fields(G::TYPE, DataValue::from(NbtTag::Compound(fields)))
             })
             .map_err(|error| GeneratorFailure::new(G::TYPE, error));
         Self::with_generator(generator)

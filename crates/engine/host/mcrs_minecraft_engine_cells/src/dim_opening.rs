@@ -2,7 +2,7 @@ use std::mem;
 use std::pin::pin;
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, SubApp};
+use bevy_app::{App, AppExit, SubApp};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
@@ -16,7 +16,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_channel::DimOpened;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
-    DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionLabel, DimensionTypeId,
+    DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionLabel, DimensionList, DimensionTypeId,
     RunningDimension, RunningDimensions,
 };
 use mcrs_minecraft_engine_shared::Weather;
@@ -213,6 +213,7 @@ impl Landing {
             Ok(sub_app) => sub_app,
             Err(error) => {
                 report_failure(&facts.dimension, &error);
+                stop_a_failed_start(host, &facts.dimension);
                 return;
             }
         };
@@ -230,6 +231,7 @@ impl Landing {
             && let Err(error) = (generator.row.attach)(host, label, sub_app.world_mut())
         {
             error!(dimension = %facts.dimension, %error, "the generator was not attached");
+            stop_a_failed_start(host, &facts.dimension);
         }
         switch_generation(host, &facts, label, &mut sub_app);
         host.init_resource::<DimCells>();
@@ -238,6 +240,15 @@ impl Landing {
             cells.add(label, sub_app, unsent_from, hosts.cells, hosts.stores);
             cells.set_disk(label, disk, hosts.stores);
         });
+    }
+}
+
+fn stop_a_failed_start(host: &mut World, dimension: &ResourceKeyBuf<Dimension>) {
+    let in_start_list = host
+        .get_resource::<DimensionList>()
+        .is_some_and(|list| list.index_of(dimension).is_some());
+    if in_start_list {
+        host.write_message(AppExit::error());
     }
 }
 
