@@ -3138,11 +3138,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::look_at_player::LookAtPlayerGoal",
-      "fingerprint": "abe1eb2421328d79"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_mob_ai::look_at_player::nearest_player",
       "fingerprint": "b39ac5adbbcc06e7"
     },
@@ -3210,11 +3205,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_mob_ai::random_position::land_search",
       "fingerprint": "3793d05f63d72955"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::IDLE_RESET_RANGE",
-      "fingerprint": "93e86a84c6559bd2"
     },
     {
       "rule": "pub-without-workspace-user",
