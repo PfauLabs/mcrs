@@ -1,4 +1,3 @@
-use bevy_ecs::component::Component;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
@@ -17,9 +16,6 @@ use mcrs_minecraft_vanilla_item_launch::Thrower;
 use rustc_hash::FxHashSet;
 
 use crate::Owner;
-
-#[derive(Component, Clone, Copy, Debug)]
-pub(crate) struct FixedKey(pub(crate) EntityUuid);
 
 pub(crate) fn spawn_requested(
     mut requests: MessageReader<ItemSpawnRequest>,
@@ -49,7 +45,7 @@ pub(crate) fn spawn_requested(
                 }),
                 values: request.values,
             })
-            .insert(FixedKey(request.key));
+            .insert(request.key);
         if let Some(owner) = request.owner {
             stack.insert(Owner(owner));
         }
