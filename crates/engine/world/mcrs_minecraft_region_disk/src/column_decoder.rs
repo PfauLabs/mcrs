@@ -170,13 +170,26 @@ pub(crate) fn stored(
             continue;
         };
         let front = jigsaw_front(&column, chunk.pos, blocks, &compound);
-        apply_load_defaults(kind, &mut compound, front);
-        if GeneratedBlockEntity::kind_of(kind.as_static_str()).is_some() {
-            column
-                .block_entities
-                .push(GeneratedBlockEntity::from_compound(&compound)?);
-        } else {
+        if GeneratedBlockEntity::kind_of(kind.as_static_str()).is_none() {
+            apply_load_defaults(kind, &mut compound, front);
             column.unknown_block_entities.push(compound);
+            continue;
+        }
+        let mut loaded = compound.clone();
+        apply_load_defaults(kind, &mut loaded, front);
+        match GeneratedBlockEntity::from_compound(&loaded) {
+            Ok(entity) => column.block_entities.push(entity),
+            Err(error) => {
+                tracing::warn!(
+                    id = kind.as_static_str(),
+                    x = compound.get_int("x"),
+                    y = compound.get_int("y"),
+                    z = compound.get_int("z"),
+                    %error,
+                    "a block entity did not decode and is kept as it was saved"
+                );
+                column.unknown_block_entities.push(compound);
+            }
         }
     }
     column.retrogen = chunk.retrogen;

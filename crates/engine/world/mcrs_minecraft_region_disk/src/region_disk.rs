@@ -962,6 +962,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn a_block_entity_that_does_not_decode_is_written_again_as_it_was_saved() {
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+
+        let mut raw = NbtCompound::new();
+        raw.put_string("id", "minecraft:mob_spawner".to_owned());
+        raw.put_int("x", 1);
+        raw.put_int("y", 2);
+        raw.put_int("z", 3);
+        raw.put_int("SpawnData", 1);
+        let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
+        chunk.unknown_block_entities.push(raw.clone());
+
+        for save in ["undecodable_first", "undecodable_again"] {
+            let dir = temp_dir(save);
+            let _ = std::fs::remove_dir_all(&dir);
+            write(
+                &mut disk_in(dir.clone()),
+                ColumnPos::new(0, 0),
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk,
+                },
+            )
+            .unwrap();
+            chunk = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
+            assert_eq!(chunk.block_entities, []);
+            assert_eq!(chunk.unknown_block_entities, std::slice::from_ref(&raw));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
     fn disk_in(dir: PathBuf) -> RegionDisk {
         RegionDisk::new(
             dir,
