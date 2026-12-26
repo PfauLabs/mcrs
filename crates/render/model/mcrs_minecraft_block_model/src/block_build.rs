@@ -178,6 +178,7 @@ pub(crate) fn build_one(
     quads.extend(shapes);
 
     Ok(BlockInfo {
+        translucent: is_translucent(own.cube.as_ref(), &quads, variants.as_deref()),
         cube: own.cube,
         faces,
         drop: own.drop,
@@ -191,6 +192,35 @@ pub(crate) fn build_one(
         tint_position: tint_position(state),
         variants,
     })
+}
+
+fn is_translucent(
+    cube: Option<&[CubeFace; 6]>,
+    quads: &[ModelQuad],
+    variants: Option<&StateVariants>,
+) -> bool {
+    let cube_translucent = |cube: Option<&[CubeFace; 6]>| {
+        cube.is_some_and(|faces| {
+            faces
+                .iter()
+                .any(|face| face.pass == Pass::Translucent as u8)
+        })
+    };
+    let quads_translucent =
+        |quads: &[ModelQuad]| quads.iter().any(|quad| quad.pass == Pass::Translucent);
+    if cube_translucent(cube) || quads_translucent(quads) {
+        return true;
+    }
+    match variants.map(|variants| &variants.shapes) {
+        Some(VariantShapes::Whole(shapes)) => shapes
+            .iter()
+            .any(|shape| cube_translucent(shape.cube.as_ref()) || quads_translucent(&shape.quads)),
+        Some(VariantShapes::Parts(parts)) => parts
+            .iter()
+            .flatten()
+            .any(|variant| quads_translucent(variant)),
+        None => false,
+    }
 }
 
 struct Geometry {

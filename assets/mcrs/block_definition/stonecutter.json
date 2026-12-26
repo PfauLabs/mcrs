@@ -38,6 +38,7 @@
       "minecraft:instrument_sound": {
         "down": "basedrum"
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "item_specific_speeds": [
           {

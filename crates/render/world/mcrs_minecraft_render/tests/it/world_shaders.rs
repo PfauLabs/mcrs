@@ -294,3 +294,17 @@ fn the_world_text_shaders_compile_and_gbuffer_views_drops_unread_groups() {
         }
     }
 }
+
+#[test]
+fn the_block_outline_shader_compiles_for_webgl2_and_matches_its_bindings() {
+    for path in BOTH {
+        let source = wgsl_at(&["shaders", "block_outline"], world_shader_defs(*path));
+        let module = naga::front::wgsl::parse_str(&source)
+            .unwrap_or_else(|error| panic!("block_outline parses: {error}"));
+        let info = Validator::new(ValidationFlags::all(), Capabilities::default())
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("block_outline validates: {error}"));
+        assert_writes_for_webgl2("block_outline", &module, &info);
+        assert_bindings(&module, &[(0, 0), (0, 1)]);
+    }
+}

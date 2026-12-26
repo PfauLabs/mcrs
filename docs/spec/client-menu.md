@@ -179,6 +179,7 @@ Out of scope:
 | Fullscreen: default | OFF | MENU-VAL-011 |
 | Improved Transparency: default | OFF | MENU-VAL-012 |
 | Improved Fog: default | ON | MENU-VAL-014 |
+| High Contrast Block Outlines: default | OFF | MENU-VAL-016 |
 | Menu Background Blur: range, default | [0, 10], 5 | MENU-VAL-013 |
 | Draw test of the client: margin | 1 column | MENU-DIST-001 |
 | Render-distance fog: end, length | `16 · r` blocks, `clamp(16 · r / 10, 4, 64)` blocks | MENU-DIST-001 |
@@ -792,17 +793,17 @@ Confidence: medium.
 
 - **Behavior:**
   1. The screen keeps the title, the form and the order of MENU-ACC-001.
-  2. The list holds two rows. Row 0 holds "Controls..." alone, at the index 0. "Narrator" does
+  2. The list holds three rows. Row 0 holds "Controls..." alone, at the index 0. "Narrator" does
      not show. Row 1 holds "Menu Background Blur" at the index 0 and "FOV Effects" at the
-     index 1.
+     index 1. Row 2 holds "High Contrast Block Outlines" alone, at the index 0.
   3. "Controls..." keeps the caption, the size and the action of MENU-ACC-001, step 2.
   4. The row of the footer (WID-LAY-006) holds only "Done". "Done" keeps its vanilla size,
      150 × 20. The footer frame places the row with its one child (WID-LAY-011). Escape and
      "Done" act as MENU-SUB-002 states.
 - **Postconditions:** at W = 427 and H = 240:
   - "Controls..." is at (58, 37). "Menu Background Blur" is at (58, 62). "FOV Effects" is at
-    (218, 62). "Done" is at (138, 214).
-  - The content height is 54, so the list does not scroll.
+    (218, 62). "High Contrast Block Outlines" is at (58, 87). "Done" is at (138, 214).
+  - The content height is 79, so the list does not scroll.
 
 Provenance: `design` for the set of widgets, as MENU-PAUSE-006 states. "Controls..." is in the
 set because mcrs has the "Controls" screen (MENU-DEV-002). `source_suggested` for the
@@ -831,6 +832,7 @@ The options are on these screens:
 | Menu Background Blur | "Video Settings", section "Quality & Performance", and "Accessibility Settings" | MENU-VAL-013 |
 | Improved Fog | "Video Settings", section "Quality & Performance" | MENU-VAL-014 |
 | Biome Blend | "Video Settings", section "Quality & Performance" | MENU-VAL-015 |
+| High Contrast Block Outlines | "Accessibility Settings" | MENU-VAL-016 |
 
 The rules MENU-DIST-001 to MENU-DIST-005 state the effect of Render Distance and Simulation
 Distance. The rules MENU-DISP-001 to MENU-DISP-005 state the effect of Max Framerate, VSync and
@@ -1337,8 +1339,8 @@ Confidence: medium.
      U+000A (`client-tooltip.md`, section 0.3).
   3. Each change applies from the next frame. `client-fog.md` states the effect of each value.
      A change does not build the chunk meshes again.
-  4. Each change writes the options file (MENU-SAVE-001). The options file stores the value
-     under the key `improvedFog`.
+  4. Each change writes the options file (MENU-SAVE-001). The vanilla options file stores the
+     value under the key `improvedFog`. mcrs stores it under the key `improved_fog`.
 - **Postconditions:**
   - The captions are "Improved Fog: ON" and "Improved Fog: OFF".
   - In the frame after a change to ON, the terrain at the end of the render distance has the
@@ -1360,6 +1362,24 @@ chunk meshes is `source_suggested` with confidence medium.
 
 Provenance: `source_suggested`; `black_box_confirmed` for the English texts. Kind: semantic.
 Confidence: medium.
+
+### MENU-VAL-016: High Contrast Block Outlines
+
+- **Behavior:**
+  1. The widget is a Boolean cycle button (WID-CYC-001, step 4), with the caption form "name
+     and value". Its name is `options.accessibility.high_contrast_block_outline`. The default is
+     OFF.
+  2. For each value, the tooltip is
+     `options.accessibility.high_contrast_block_outline.tooltip`.
+  3. Each change applies from the next frame. `client-block-visuals.md`, CBV-OUT-004 and
+     CBV-OUT-005, state the look of the outline for each value.
+  4. Each change writes the options file (MENU-SAVE-001). The vanilla options file stores the
+     value under the key `highContrastBlockOutline`. mcrs stores it under the key
+     `high_contrast_block_outline`.
+- **Postconditions:** after a change to ON, the outline of the aimed block is cyan with a black
+  border.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## 5. GUI scale
 
@@ -1438,6 +1458,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 ### MENU-SAVE-001: When the client writes the options file
 
 - **Observer:** the options file, as the client reads it at the next start.
+- **Keys:** the options file of mcrs is `options.json`, and its keys are its own. A rule that
+  gives a key of the vanilla options file says "vanilla options file".
 - **Behavior:** the client writes the options file at these moments:
   1. after each change of the value of an option cycle button by an activation. An option cycle
      button is a cycle button that shows an option, for example Smooth Lighting;

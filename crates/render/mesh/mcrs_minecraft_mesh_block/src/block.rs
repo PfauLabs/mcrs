@@ -66,6 +66,7 @@ pub struct BlockInfo {
     pub ambient_occlusion: bool,
     pub tint_position: TintPosition,
     pub variants: Option<Box<StateVariants>>,
+    pub translucent: bool,
 }
 
 pub static AIR: BlockInfo = BlockInfo {
@@ -81,6 +82,7 @@ pub static AIR: BlockInfo = BlockInfo {
     ambient_occlusion: false,
     tint_position: TintPosition::Own,
     variants: None,
+    translucent: false,
 };
 
 impl BlockInfo {
