@@ -6,8 +6,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave, WorldSource};
-use mcrs_minecraft_engine_dimensions::DimensionGenerators;
+use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
+use mcrs_minecraft_engine_dimensions::{
+    FirstStart, ListedRecipe, RecipeSource, StartList, WorldFiles,
+};
 use mcrs_minecraft_engine_host::{OpenedLevel, WorldOpenError, fail_start};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
@@ -17,18 +19,17 @@ use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{
     LevelDat, LevelVersion, RespawnData, SaveError, WorldGenSettings, read_level_dat_or_backup,
-    read_level_data_version, read_world_gen_settings, restore_level_dat_backup, write_level_dat,
-    write_world_gen_settings,
+    read_level_data_version, read_start_dimensions, read_world_gen_settings,
 };
 use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, Dimensions, StructureGeneration, bake, bake_list,
+    DimensionEntries, DimensionEntry, StructureGeneration, bake, bake_list,
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use tracing::info;
 
 #[derive(Resource, Clone)]
-pub(crate) struct PluginDimensions(pub Dimensions);
+pub(crate) struct PluginDimensions(pub DimensionEntries);
 
 #[derive(Resource)]
 pub(crate) struct StartGameMode(pub GameMode);
@@ -68,11 +69,13 @@ pub(crate) fn bake_dimensions(
     match baked {
         Ok(BakedWorld {
             source,
-            list,
+            start_list,
             structures,
             level,
+            first_start,
         }) => {
-            info!(%source, dimensions = list.len(), ?structures, "dimension list");
+            info!(%source, dimensions = start_list.iter().count(), ?structures, "start list");
+            commands.insert_resource(structures);
             commands.insert_resource(
                 level
                     .as_ref()
@@ -84,13 +87,10 @@ pub(crate) fn bake_dimensions(
             if let Some(level) = level {
                 commands.insert_resource(OpenedLevel(level));
             }
-            commands.insert_resource(DimensionList::new(
-                list.iter()
-                    .map(|(key, entry)| (key.clone(), entry.dimension_type)),
-            ));
-            commands.insert_resource(DimensionGenerators(
-                list.into_iter().map(|(_, entry)| entry).collect(),
-            ));
+            if let Some(first_start) = first_start {
+                commands.insert_resource(first_start);
+            }
+            commands.insert_resource(start_list);
         }
         Err(error) => fail_start(commands.reborrow(), error),
     }
@@ -98,9 +98,10 @@ pub(crate) fn bake_dimensions(
 
 struct BakedWorld {
     source: String,
-    list: Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>,
+    start_list: StartList,
     structures: StructureGeneration,
     level: Option<LevelDat>,
+    first_start: Option<FirstStart>,
 }
 
 fn dimension_list(
@@ -136,6 +137,7 @@ fn dimension_list(
         .as_ref()
         .map_or(new_world.structures, OpenedWorld::structures);
     let preset = new_world.preset;
+    let source_dir = source;
     let (source, list) = if let Some(given) = new_world.dimensions {
         ("plugin".to_owned(), bake_list(given, registries))
     } else if let Some(opened) = &opened {
@@ -155,24 +157,56 @@ fn dimension_list(
             entry.structures = StructureGeneration::Off;
         }
     }
+    let started = source_dir
+        .map(|WorldSource(dir)| read_start_dimensions(dir))
+        .transpose()?
+        .unwrap_or_default();
+    let base = match new_world.dimensions {
+        Some(_) => RecipeSource::ServerList,
+        None => RecipeSource::WorldSettings,
+    };
+    let listed = list.into_iter().map(|(key, entry)| {
+        let source = if has_dimension_file(registries, &key) {
+            RecipeSource::DimensionFile
+        } else {
+            base
+        };
+        (key, ListedRecipe { source, entry })
+    });
+    let start_list = StartList::new(listed, started);
     if let Some(opened) = &opened {
-        if let Some(save) = save {
-            persist_world(save, registries, opened)?;
-        }
         seed.0 = opened.settings.seed.cast_unsigned();
     }
+    let level = opened.as_ref().map(|opened| opened.level.clone());
+    let first_start = match opened.map(OpenedWorld::into_files) {
+        None => Some(FirstStart::default()),
+        Some((StartOfWorld::First, files)) => Some(FirstStart(files)),
+        Some((StartOfWorld::Later, files)) => {
+            if let Some(save) = save {
+                files.write(save, registries)?;
+            }
+            None
+        }
+    };
     Ok(BakedWorld {
         source,
-        list,
+        start_list,
         structures,
-        level: opened.map(|opened| opened.level),
+        level,
+        first_start,
     })
+}
+
+fn has_dimension_file(registries: &Registries, key: &ResourceKeyBuf<Dimension>) -> bool {
+    registries
+        .registry::<DimensionEntry>()
+        .is_some_and(|files| files.by_name(key.location()).is_some())
 }
 
 fn preset_dimensions<'r>(
     registries: &'r Registries,
     preset: &str,
-) -> Result<&'r Dimensions, WorldOpenError> {
+) -> Result<&'r DimensionEntries, WorldOpenError> {
     registries
         .registry::<WorldPreset>()
         .and_then(|presets| presets.get(presets.by_name(&ResourceLocationBuf::read(preset).ok()?)?))
@@ -186,13 +220,20 @@ fn preset_dimensions<'r>(
 }
 
 struct NewWorld<'a> {
-    dimensions: Option<&'a Dimensions>,
+    dimensions: Option<&'a DimensionEntries>,
     preset: &'a str,
     seed: i64,
     structures: StructureGeneration,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StartOfWorld {
+    First,
+    Later,
+}
+
 struct OpenedWorld {
+    start: StartOfWorld,
     settings: WorldGenSettings,
     new_settings: bool,
     level: LevelDat,
@@ -206,6 +247,14 @@ impl OpenedWorld {
         } else {
             StructureGeneration::Off
         }
+    }
+
+    fn into_files(self) -> (StartOfWorld, WorldFiles) {
+        let files = WorldFiles {
+            settings: self.new_settings.then_some(self.settings),
+            level: self.changed_level.then_some(self.level),
+        };
+        (self.start, files)
     }
 }
 
@@ -246,32 +295,23 @@ fn open_world(
     if let Some(mode) = stated_mode {
         level.game_type = mode.id();
     }
-    if !level.initialized {
+    let start = if level.initialized {
+        StartOfWorld::Later
+    } else {
+        StartOfWorld::First
+    };
+    if start == StartOfWorld::First {
         level.spawn = RespawnData::default();
         level.initialized = true;
     }
     level.singleplayer_uuid = host.or(level.singleplayer_uuid);
     Ok(OpenedWorld {
+        start,
         settings,
         new_settings,
         changed_level: read.as_ref() != Some(&level),
         level,
     })
-}
-
-fn persist_world(
-    WorldSave(dir): &WorldSave,
-    registries: &Registries,
-    opened: &OpenedWorld,
-) -> Result<(), SaveError> {
-    restore_level_dat_backup(dir)?;
-    if opened.new_settings {
-        write_world_gen_settings(dir, &opened.settings, registries)?;
-    }
-    if opened.changed_level {
-        write_level_dat(dir, &opened.level)?;
-    }
-    Ok(())
 }
 
 fn version_error(dir: &Path, found: Option<i32>) -> WorldOpenError {
@@ -312,6 +352,7 @@ mod tests {
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
     use mcrs_minecraft_registry_fixtures::test_registries;
+    use mcrs_minecraft_save::write_level_dat;
     use std::path::PathBuf;
 
     fn open(dir: &Path) -> Result<BakedWorld, WorldOpenError> {
@@ -333,7 +374,10 @@ mod tests {
     }
 
     fn created(dir: &Path) {
-        open(dir).unwrap();
+        let FirstStart(files) = open(dir).unwrap().first_start.unwrap();
+        files
+            .write(&WorldSave(dir.to_owned()), test_registries())
+            .unwrap();
     }
 
     fn level_with_data(dir: &Path, data: NbtCompound) {

@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_atomic_file.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
@@ -36,3 +37,6 @@ libc.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 serde_json.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
+
+[features]
+bevy = ["dep:bevy_ecs"]

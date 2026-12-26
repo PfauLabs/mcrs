@@ -187,12 +187,14 @@ In scope:
 - the join request and the has-joined request, and the source of the access token;
 - the texts of a close by the server, in each state (LOGIN-OTH-005);
 - the order of the steps of CONFIGURATION, the spawn preparation and the entry to PLAY, up to the
-  `login` packet.
+  `login` packet;
+- the list of dimension names in `login`.
 
 Out of scope:
 
 - the STATUS state;
 - the content of the registry packets of CONFIGURATION (`registry.md`, section 8);
+- the other fields of `login`;
 - the fields and the order of the PLAY packets that follow `login`;
 - the way in which an embedder gets or renews an access token, for example the launcher
   sign-in;
@@ -806,6 +808,9 @@ Provenance: `source_suggested`. Confidence: high.
   - the steps 1 to 4 of LOGIN-JOIN-001;
   - the start of the spawn preparation and the read of the player file (LOGIN-JOIN-002, step 1);
   - the steps 1 to 3 of LOGIN-JOIN-004, and the read of the player file for step 4.
+- **Behavior:** at the start of the server, the steps of LOGIN-JOIN-001 also wait for the start list.
+  They are ready when each dimension of that list is open or cannot open (`persistence.md`,
+  SAVE-PLAYER-001). The wait has no time limit, and the keep-alive of the connection continues.
 - **Behavior:** the permission also covers the answers of the STATUS state. `status.md` states no
   tick for them.
 - **Behavior:** these actions must occur in a tick:
@@ -1657,16 +1662,17 @@ Confidence: high.
 - **Behavior:** the server does the spawn preparation for each join. A player with a saved
   position also gets it.
 - **Behavior:** the spawn preparation has these steps:
-  1. The server reads the player file. SAVE-PLAYER-001 of `persistence.md`, paragraph "Default
-     position", gives the prepared dimension and the prepared rotation.
+  1. The server reads the player file. SAVE-PLAYER-001 of `persistence.md`, paragraphs "Default
+     position" and "Closed dimension", gives the prepared dimension and the prepared rotation.
   2. The server finds the prepared position. It is `Pos` of the player file. When `Pos` is
-     absent, it is the result of the spawn placement (`player-death.md`, PLD-RSP-005).
+     absent, it is the result of the spawn placement (`player-death.md`, PLD-RSP-005). `Pos` also
+     counts as absent when the saved dimension is closed or evicted.
   3. The server loads the entry columns from the save. It generates each entry column that the
      save does not hold.
   4. The spawn preparation ends when each entry column has the status `minecraft:full`
      (`generation-stages.md`) and has its light.
-- **Behavior:** a saved `Pos` is the prepared position with no change. The server does not test
-  it against the blocks or the world border.
+- **Behavior:** a saved `Pos` of an open dimension is the prepared position with no change. The
+  server does not test it against the blocks or the world border.
 - **Behavior:** the entry columns are a square of 7 by 7 columns. The column of the prepared
   position is its centre. The view distance does not change the size.
 - **Extension:** the join distance `N` sets the size of the square. The square has `2N + 1` by
@@ -1674,15 +1680,16 @@ Confidence: high.
   the game.
 - **Behavior:** the wait has no time limit. The server continues to answer the other connections
   and to run its ticks during the wait.
-- **Edge cases:** a dimension of an embedder can have no world generator. A column that the save does
-  not hold is then a column of air (`persistence.md`, SAVE-COLUMN-002), so the wait ends. When `Pos`
-  is absent in such a dimension, the prepared position is the result of the spawn placement.
-  PLD-DEV-010 of `player-death.md` states the result when the world spawn has no block.
+- **Edge cases:** the flat generator with no layer makes columns of air. Such a column is a
+  generated column with the status `minecraft:full`, so the wait ends as in each other dimension.
+  When `Pos` is absent there, the height fix of the spawn placement applies. For a world spawn
+  above the minimum height, it gives the minimum height plus 1 (`player-death.md`, PLD-RSP-006).
 
 Provenance: `source_suggested_black_box_confirmed` for the saved position, the absent `Pos` and the
-size of the square: experiments LOGIN-JOIN-E1, LOGIN-JOIN-E2 and LOGIN-JOIN-E3. `source_suggested`
-for the light and the time limit. `design` for the edge case. Reason: no later event gives a column
-to a dimension with no world generator, so a wait for a generated column would not end. Kind: semantic. Confidence: high.
+size of the square: experiments LOGIN-JOIN-E1, LOGIN-JOIN-E2 and LOGIN-JOIN-E3. `design` for a
+saved dimension that is closed or evicted (`persistence.md`, SAVE-DEV-022). `source_suggested`
+for the light and the time limit. The edge case follows from PLD-RSP-006 and its experiment PLD-E7.
+Kind: semantic. Confidence: high.
 
 ### LOGIN-JOIN-003: Entry columns stay loaded
 
@@ -1741,7 +1748,8 @@ a column. Kind: semantic. Confidence: medium.
   connection counts too, because the client can keep that queue full. A packet of the
   server before this close has the kind unspecified.
 - **Extension:** a dimension of mcrs can close while the server runs. When the prepared dimension
-  closes before step 4, the server does the spawn preparation again in another dimension. It does
+  closes or is evicted before step 4, the server does the spawn preparation again. The join then
+  uses the world spawn (`persistence.md`, SAVE-PLAYER-001, paragraph "Closed dimension"). It does
   not send `finish_configuration` again. A client that gave its answer waits for step 4. The limit
   of 20 ticks does not apply to this wait. The limit of 30 seconds applies.
 - **Extension:** when the dimension of a player closes after step 4, the server sends `disconnect`
@@ -1865,6 +1873,28 @@ Kind: semantic. Confidence: high.
 Provenance: `source_suggested`. `registry.md`, REG-NET-001, states the repeat of the registry
 packets. Kind: semantic. Confidence: medium. The game has no command in a release that starts this
 return, so section 14 has no experiment for it.
+
+### LOGIN-JOIN-010: The dimension names of `login`
+
+- **Observer:** the vanilla client. It suggests these names for a dimension argument
+  (`argument-resource.md`, ARG-RES-004).
+- **Behavior:** the packet `login` has a list of dimension names. The list is a VarInt count and
+  that number of Identifiers. It holds the key of each dimension that is open when the server sends
+  the packet (LOGIN-JOIN-004, step 5).
+- **Behavior:** the list always holds the prepared dimension. An evicted dimension stays in the
+  list until it closes. A dimension that stayed closed at the start (`dimension-generator.md`,
+  DIM-GEN-006) is not in the list. A dimension that opens now and is not open yet is not in it
+  either.
+- **Behavior:** each key is in the list one time. The order has the kind unspecified.
+- **Behavior:** the server sends the list only in `login`. Thus the list of a client in PLAY does
+  not change when a dimension opens or closes. The player can change to a dimension that is not in
+  its list, and `respawn` then names it (DIM-CHG-004). The next `login` has a new list.
+- **Example:** the server has the overworld, the Nether and the End, and `plots:island/1` is
+  closed. Player A joins and gets three names. A plugin opens `plots:island/1`. Player B joins and
+  gets four names. Player A keeps three names.
+
+Provenance: `design`. The game opens no dimension after its start, so the moment has no effect
+there. Kind: wire for the form; semantic for the content. Confidence: high.
 
 ---
 

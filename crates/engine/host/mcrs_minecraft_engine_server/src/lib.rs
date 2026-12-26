@@ -20,8 +20,8 @@ pub use mcrs_minecraft_engine_connection::InboundRateLimit;
 pub use mcrs_minecraft_engine_world::spawn_server_thread;
 pub use mcrs_minecraft_region_file::RecordCompression;
 pub use runner::{
-    DEFAULT_TPS, drain_dim_despawn_queue, drain_dim_spawn_queue, run_server_loop,
-    run_server_loop_with, take_dim_outputs,
+    DEFAULT_TPS, close_dimensions, open_dimensions, run_server_loop, run_server_loop_with,
+    take_dim_outputs,
 };
 pub use server_core_plugin::ServerCorePlugin;
 pub use server_network_plugin::ServerNetworkPlugin;

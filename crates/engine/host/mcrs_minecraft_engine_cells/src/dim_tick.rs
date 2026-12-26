@@ -3,7 +3,9 @@ use std::{mem, time::Instant};
 use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageCursor, Messages};
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
@@ -13,12 +15,13 @@ use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
 };
-use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
+use crate::dimension_door::WorldSpawn;
 use crate::dimension_stats::{DimensionSample, Measure, take_sample};
 use crate::own_players::{OwnPlayers, OwnRow};
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
@@ -34,6 +37,7 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{DimensionAnswer, DimensionOrder, DimensionOrders};
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
@@ -78,6 +82,8 @@ pub struct DimInput {
     pub(crate) column_requests: Vec<ColumnRequest>,
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
     pub(crate) generated_answers: Vec<GenerationAnswer>,
+    pub(crate) dimension_answers: Vec<DimensionAnswer>,
+    pub(crate) evict_to: Option<WorldSpawn>,
     pub(crate) measure: Measure,
 }
 
@@ -96,6 +102,7 @@ pub struct DimOutput {
     pub(crate) ops_edits: Vec<EditOps>,
     pub(crate) server_edits: Vec<ServerEdit>,
     pub(crate) shutdown_requests: Vec<ShutdownRequest>,
+    pub(crate) dimension_orders: Vec<DimensionOrder>,
     pub(crate) store_inputs: Vec<ColumnStoreInput>,
     pub(crate) generation_asks: Vec<ColumnWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
@@ -115,6 +122,7 @@ impl DimOutput {
         self.ops_edits.extend(other.ops_edits);
         self.server_edits.extend(other.server_edits);
         self.shutdown_requests.extend(other.shutdown_requests);
+        self.dimension_orders.extend(other.dimension_orders);
         self.player_save_failed |= other.player_save_failed;
     }
 }
@@ -274,6 +282,28 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     {
         store.receive_generated(input.generated_answers);
     }
+    for answer in input.dimension_answers {
+        answer.deliver(world);
+    }
+    if let Some(spawn) = input.evict_to {
+        evict_players(world, &spawn);
+    }
+}
+
+fn evict_players(world: &mut World, spawn: &WorldSpawn) {
+    let Some(mut players) = world.try_query_filtered::<Entity, With<Player>>() else {
+        return;
+    };
+    let evicted: Vec<ChangeDimensionRequest> = players
+        .iter(world)
+        .map(|player| ChangeDimensionRequest {
+            player,
+            to: spawn.dimension.clone(),
+            transform: spawn.transform,
+            cause: DimensionChangeCause::Eviction,
+        })
+        .collect();
+    world.write_message_batch(evicted);
 }
 
 fn queue<T>(held: &mut Vec<T>, arrived: Vec<T>) {
@@ -336,6 +366,9 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         output.ops_edits = mem::take(&mut mail.ops_edits);
         output.server_edits = mem::take(&mut mail.server_edits);
         output.client.handoffs = mem::take(&mut mail.handoffs);
+    }
+    if let Some(mut orders) = world.get_resource_mut::<DimensionOrders>() {
+        output.dimension_orders = std::mem::take(&mut orders.0);
     }
     drain_into(world, &mut output.shutdown_requests);
     drain_into(world, &mut output.client.views);
@@ -473,6 +506,8 @@ pub(crate) mod tests {
             column_requests: Vec::new(),
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
+            dimension_answers: Vec::new(),
+            evict_to: None,
             measure: Measure::Nothing,
         }
     }

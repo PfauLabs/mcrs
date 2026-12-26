@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{
-    BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
+    BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
@@ -40,7 +40,9 @@ use mcrs_minecraft_server::{
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::{Captured, Out, WATCHER, capture, hears, rows_hold, run_case, ticks};
+use crate::support::{
+    Captured, Out, WATCHER, air_section, capture, hears, rows_hold, run_case, ticks,
+};
 
 const BREAKER: Uuid = Uuid::from_u128(1);
 const STONE: &str = "minecraft:stone";

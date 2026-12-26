@@ -1,7 +1,6 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_shared::{
@@ -12,9 +11,11 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant as WallInstant};
 
-use bevy_app::{App, PluginsState, SubApp, TaskPoolPlugin};
+use bevy_app::{App, Last, PluginsState, SubApp, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -38,17 +39,17 @@ use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
-};
+use mcrs_minecraft_engine_dimension::LevelEntropy;
+use mcrs_minecraft_engine_dimensions::{DimensionAction, DimensionOrder, DimensionOrders};
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
+use mcrs_minecraft_engine_generation::{ColumnRequests, GenerationPlugin};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_section::ColumnIndex;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_engine_server::open_dimensions;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
     Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionAnchors, SessionPlacement,
@@ -69,6 +70,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_voxel::ColumnPos;
 
 pub fn add_assets(app: &mut App) {
@@ -119,11 +121,10 @@ pub fn make_host_app() -> App {
     app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
+    app.add_plugins((GenerationPlugin, FlatWorldgenPlugin));
     app.add_plugins(DimInputsPlugin);
     app.add_plugins(TabListPlugin);
     app.add_plugins(DisconnectProtocolPlugin);
-    app.init_resource::<DimSpawnQueue>();
-    app.init_resource::<DimDespawnQueue>();
     app.insert_resource(LevelEntropy(0));
     app.insert_resource(mcrs_minecraft_random::WorldSeed(0));
     app.insert_resource(crate::support::selected_packs());
@@ -156,17 +157,46 @@ pub fn drive_to_playing(app: &mut App) {
     app.update();
 }
 
-pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
+#[derive(Component)]
+struct Unanswered;
+
+pub fn order_dimension(app: &mut App, id: &str, action: DimensionAction) {
+    let world = app.world_mut();
+    let request = world.spawn(Unanswered).id();
+    world
+        .resource_mut::<DimensionOrders>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: id
+        .push(DimensionOrder {
+            request,
+            key: id
                 .parse()
                 .expect("a test dimension id is a valid identifier"),
-            dimension_type: crate::support::dimension_type(dimension_type),
+            action,
         });
+}
+
+pub fn orders_are_answered(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut unanswered = world.query_filtered::<(), With<Unanswered>>();
+    unanswered.iter(world).next().is_none()
+}
+
+pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
+    let template = crate::support::flat_template(dimension_type);
+    order_dimension(app, id, DimensionAction::Create(Box::new(template)));
+}
+
+pub fn carry_out_orders_until(app: &mut App, done: impl Fn(&mut App) -> bool) {
+    let deadline = WallInstant::now() + Duration::from_secs(60);
+    while !done(app) {
+        assert!(
+            WallInstant::now() < deadline,
+            "the orders of the dimensions never ended"
+        );
+        app.world_mut().run_schedule(Last);
+        open_dimensions(app);
+        std::thread::yield_now();
+    }
 }
 
 pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {
@@ -178,7 +208,7 @@ pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {
 
 pub fn spawn_enqueued(app: &mut App) {
     finish(app);
-    drain_dim_spawn_queue(app);
+    carry_out_orders_until(app, orders_are_answered);
 }
 
 pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
@@ -204,9 +234,7 @@ fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
 }
 
 pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
-    world(app, label)
-        .resource_mut::<ColumnStoreLink>()
-        .generate_through_world();
+    app.world_mut().entity_mut(label).remove::<ColumnRequests>();
 }
 
 pub fn sub_apps(app: &mut App) -> Vec<&mut SubApp> {

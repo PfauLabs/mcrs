@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
+use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
@@ -34,8 +34,8 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{
-    Captured, Out, WATCHER, add_placing_plugins, capture, chats, hears, placing_app_with,
-    rows_hold, run_case, stone_items, ticks, write_block,
+    Captured, Out, WATCHER, add_placing_plugins, air_section, capture, chats, hears,
+    placing_app_with, rows_hold, run_case, stone_items, ticks, write_block,
 };
 
 const PLACER: Uuid = Uuid::from_u128(1);

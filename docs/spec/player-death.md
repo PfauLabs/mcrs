@@ -1232,12 +1232,11 @@ empty. A player that keeps its inventory (PLD-DRP-001) sends no such packet.
   respawn does not wait for such a column, and the column is not a valid candidate. When no
   candidate is valid and the column of `S` has no blocks, the result is the bottom centre of `S`. The
   server does no height fix there. It does not find the position again when the column loads.
-- **Behavior:** in a dimension with no world generator, an absent column is a column of air
-  (`persistence.md`, SAVE-COLUMN-002). When no candidate is valid and each block at the x and z of
-  `S` is air, the result is also the bottom centre of `S`, with no height fix.
+- **Scope:** a generated column of air has blocks, and each of them is air. An example is a column
+  of a flat generator with no layer. This deviation does not apply to it. The height
+  fix of PLD-RSP-006 applies, as in the game.
 - **Reason:** a height fix without blocks gives the minimum height of the dimension. The player is
-  then inside the terrain when the column loads. In a dimension with no world generator, the player
-  falls out of the world after each respawn.
+  then inside the terrain when the column loads.
 - **Visible to the client:** yes. The player stands at the world spawn in an empty column.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not use a save with an unreadable column at the world spawn.

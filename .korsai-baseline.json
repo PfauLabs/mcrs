@@ -3553,16 +3553,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::element",
-      "fingerprint": "a648cef5edc08003"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::pool",
-      "fingerprint": "0861d7ad8fd8f927"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_worldgen_structure::frozen::FrozenStructures::template_id",
       "fingerprint": "15001d17d946ac35"
     },
@@ -5245,11 +5235,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_damage::pending_hits::PendingHits::retain",
       "fingerprint": "977c4c1350f2a815"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_dimension::dimension_list::DimensionList::is_empty",
-      "fingerprint": "15354e08890674f5"
     },
     {
       "rule": "unwired-code",

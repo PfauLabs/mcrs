@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: prediscussion
 - Labels: engine
+- Superseded in part by: RFD 86 (the items `DimensionList` and `dimension_generators`)
 
 This page proposes to split the crate `mcrs_minecraft_engine` into six crates and a facade. It
 gives each module of the crate one target crate, the dependency graph between the new crates,
@@ -227,6 +228,9 @@ whichever merges first.
 The first sketch placed the shared crate below `mcrs_minecraft_engine_world`. The code says
 that this does not hold. The shared modules use these items of `mcrs_minecraft_engine_world`:
 
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `DimensionList` and `DimensionGenerators` go away. The rows
+and the text that name them record the earlier state.
+
 | Item | Used by | Part of `engine_world` after its split |
 |---|---|---|
 | `session::PlayerSession` | `bus`, `ability`, `block_action_ack`, `column_change`, `player_view` | session |
@@ -410,6 +414,9 @@ crate group.
   crate only when a dependency forces it. Turned down by the maintainer's choice of six crates.
 
 ## Open questions
+
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `DimensionList` goes away, so the move in question 1 does not
+occur.
 
 1. **Resolved: the shared crate and `mcrs_minecraft_engine_world`.** The vocabulary sits
    above `mcrs_minecraft_engine_world`, and the generic shared state sits below it in

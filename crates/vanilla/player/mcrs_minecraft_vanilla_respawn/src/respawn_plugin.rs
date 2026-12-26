@@ -4,11 +4,11 @@ use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_channel::PrepareJoin;
 use mcrs_minecraft_engine_damage::{DamageSet, RespawnRequest};
-use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
+use mcrs_minecraft_engine_player_flow::{InboundPlayerSpawnSet, PendingSpawnSearch};
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::TickSet;
 
-use crate::pending_spawn_search::{PendingSpawnSearch, cancel_spawn_search, finish_spawn_searches};
+use crate::pending_spawn_search::{cancel_spawn_search, finish_spawn_searches};
 use crate::prepare_joins::{
     JoinDistance, JoinPreparation, begin_preparations, cancel_preparations, keep_spawn_resident,
     load_preparations, place_preparations, release_entered, spawn_site_changed,

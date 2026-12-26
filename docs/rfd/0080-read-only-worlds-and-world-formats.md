@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: persistence, engine, plugin, architecture
+- Extended by: RFD 86 (the source and the write right can belong to one dimension)
 
 This RFD states how a server opens a saved world and never writes to it. It also states where a
 crate outside the repository will add its own world format. Read it before you add a way to open a
@@ -73,6 +74,8 @@ The maintainer accepted these points on 2026-12-25.
 7. **`DiskStore` is the place for another world format.** A plugin will claim the store of one
    dimension with its own disk, in the form of `claim_generation`. The claim is not built until
    a user of it exists, as RFD 51 defines a user.
+   **Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `claim_generation` goes away, so the form of the store claim is
+   open.
 8. **No trait covers the whole storage of a world.** The columns, the world state, the player files
    and the lock have different keys, owners and lifetimes.
 
@@ -118,4 +121,12 @@ These questions are open. The first format that writes must answer them.
 - A crate outside the repository, or an accepted issue, needs a world format. Then the claim of
   determination 7 is built.
 - One process must open several maps, or several dimensions from one map. Then the source belongs
-  to a dimension and not to the server.
+  to a dimension and not to the server. This condition is met:
+  [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), section "Storage", gives each created
+  dimension its own source and write right.
+
+## Notes
+
+2026-12-26, RFD 86 meets the last condition of "What would reopen this" and extends this RFD. The
+storage of a created dimension selects its `Backing`. The determinations of this RFD stay for the
+world of the server.

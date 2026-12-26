@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_cells"
-description = "The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the chunk write settings and the autosave cadence"
+description = "The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the orders for a dimension and the locks of their folders, the chunk write settings and the autosave cadence"
 version.workspace = true
 edition.workspace = true
 
@@ -18,7 +18,9 @@ bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true
 bevy_platform.workspace = true
+bevy_math.workspace = true
 bevy_tasks.workspace = true
+flume.workspace = true
 mcrs_engine_cell.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_engine_store.workspace = true
@@ -38,6 +40,7 @@ mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
@@ -55,8 +58,9 @@ mcrs_minecraft_region_disk.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_save = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_volume.workspace = true
-mcrs_minecraft_worldgen_key.workspace = true
+mcrs_minecraft_world_preset = { workspace = true, features = ["bevy"] }
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true

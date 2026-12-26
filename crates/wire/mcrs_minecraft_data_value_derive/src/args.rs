@@ -7,6 +7,7 @@ pub(crate) struct RegistryArgs {
     pub(crate) key: LitStr,
     pub(crate) unsupported: Vec<Ident>,
     pub(crate) only: bool,
+    pub(crate) open: Option<Ident>,
     pub(crate) key_last: bool,
     pub(crate) mode: Option<Type>,
 }
@@ -23,6 +24,7 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
     let mut key = None;
     let mut unsupported = Vec::new();
     let mut only = false;
+    let mut open = None;
     let mut key_last = false;
     let mut mode = None;
     let mut text = None;
@@ -41,6 +43,8 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
             })?;
         } else if meta.path.is_ident("only") {
             only = true;
+        } else if meta.path.is_ident("open") {
+            open = Some(meta.value()?.parse()?);
         } else if meta.path.is_ident("key_last") {
             key_last = true;
         } else if meta.path.is_ident("mode") {
@@ -51,7 +55,7 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
             text = Some(meta.value()?.parse()?);
         } else {
             return Err(meta.error(
-                "expected `registry`, `key`, `unsupported`, `only`, `key_last`, `mode`, `refuse_null` or `text`",
+                "expected `registry`, `key`, `unsupported`, `only`, `open`, `key_last`, `mode`, `refuse_null` or `text`",
             ));
         }
         Ok(())
@@ -66,6 +70,7 @@ pub(crate) fn args(tokens: TokenStream) -> Result<Args> {
             key: key.unwrap_or_else(|| LitStr::new("type", Span::call_site())),
             unsupported,
             only,
+            open,
             key_last,
             mode,
         }))),

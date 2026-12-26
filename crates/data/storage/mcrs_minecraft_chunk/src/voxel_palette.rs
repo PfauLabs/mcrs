@@ -139,5 +139,16 @@ impl std::ops::Deref for VoxelId {
 pub type BlockPalette = VoxelPalette<VoxelId, { SectionPos::SIZE }>;
 pub type BiomePalette = VoxelPalette<u8, { SectionPos::SIZE }>;
 
+pub fn section_states(
+    blocks: &BlockPalette,
+    state_count: usize,
+) -> VoxelPalette<BlockStateId, { SectionPos::SIZE }> {
+    VoxelPalette(
+        blocks
+            .0
+            .map(|voxel| BlockStateId::checked(voxel.0, state_count).unwrap_or(BlockStateId::AIR)),
+    )
+}
+
 const _: () = assert!(BlockPalette::SIZE == 1 << Blocks::AXIS_BITS);
 const _: () = assert!(BiomePalette::SIZE == 1 << Biomes::AXIS_BITS);

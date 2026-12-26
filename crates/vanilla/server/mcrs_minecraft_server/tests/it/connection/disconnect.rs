@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_edge::{disconnect_players, receive_dim_outputs};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
@@ -33,7 +32,6 @@ fn build_app(dim: Entity) -> App {
     app.init_resource::<BridgeFrames>();
     app.init_resource::<PendingConnections>();
     app.init_resource::<DimInputs>();
-    app.init_resource::<DimDespawnQueue>();
     app.add_plugins(DisconnectProtocolPlugin);
     app.init_resource::<Leaves>();
     app.add_observer(

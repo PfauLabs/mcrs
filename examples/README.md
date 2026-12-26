@@ -19,6 +19,8 @@ without Bevy or the engine.
 edge of the inventory (`mcrs_minecraft_inventory_server` and its sync and decode crates) and without the click and
 client view crates. The engine still links the network crates today.
 [Loot validate](loot_validate/) checks the loot tables of a data pack without the engine.
+[Dimensions](dimensions/) is a server with one plugin that asks for dimensions at run time and generates
+their terrain with a generator type of its own.
 [Hologram](hologram/) is a server with one plugin that owns still entities: displays, an item
 frame, an armor stand, a static pig and an interaction.
 [Pets](pets/) is a server with one plugin that gives goals to single mobs: a pig that follows a

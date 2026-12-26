@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: discussion
 - Labels: engine, performance, memory
+- Superseded in part by: RFD 86 (step 5: the proposed messages to open and to close a dimension)
 
 A server lets each player create a world. It must hold hundreds of dimensions, and up to a
 thousand. A dimension opens and closes while the server runs. This RFD states what one dimension
@@ -151,6 +152,12 @@ Steps 1 and 2 come first, because they remove most of the work of the build.
 
 ## Step 5: closed dimensions
 
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), section "The
+call". Its calls `open`, `create` and `close` replace the two messages that this step proposes, and
+the two queues go away. These points stay: a plugin decides when a dimension closes, the engine
+closes no dimension by itself, and an event tells that a dimension has no player. The text below
+records the earlier proposal.
+
 The engine already opens a dimension through `DimSpawnQueue` and closes it through
 `DimDespawnQueue`. *Proposed:* a public message to open a dimension and a public message to close
 it, each with an answer, and an event when a dimension has no player. A plugin holds the rule, for
@@ -204,3 +211,9 @@ The allocator keeps these pages and uses them again.
 
 - The memory for each open dimension stays above 6 MiB after step 2.
 - The tick time of a dimension with players grows when its stages share the pool.
+
+## Notes
+
+2026-12-26, RFD 86 supersedes the proposed messages of step 5. One API opens, creates and closes a
+dimension, at the start and while the server runs. The event for a dimension with no player stays a
+part of this RFD.

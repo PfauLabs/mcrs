@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use bevy_app::{App, FixedFirst, FixedMainScheduleOrder, FixedUpdate, Last, Plugin};
 use bevy_ecs::lifecycle::{Discard, Insert};
-use bevy_ecs::prelude::{on_message, resource_exists};
+use bevy_ecs::prelude::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel, SingleThreadedExecutor, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_block_entity, mark_changed_sections, report_cold_columns,
+    columns_save, mark_block_entity, mark_changed_sections, report_cold_columns,
     save_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
@@ -124,7 +124,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_systems(
             Last,
             save_loaded_columns
-                .run_if(resource_exists::<SaveRequest>)
+                .run_if(columns_save)
                 .in_set(ColumnSaveSet),
         );
     }

@@ -16,7 +16,6 @@ bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
-bevy_state.workspace = true
 bevy_tasks.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_anvil.workspace = true
@@ -31,14 +30,12 @@ mcrs_minecraft_command_argument.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
-mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_generation.workspace = true
-mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_keys.workspace = true
@@ -64,6 +61,7 @@ rustc-hash.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true

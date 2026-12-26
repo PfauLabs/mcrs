@@ -248,8 +248,9 @@ mod tests {
     use super::*;
     use crate::simulation::SectionSimulation;
     use bevy_ecs::message::Messages;
-    use mcrs_minecraft_engine_section::Ticking;
-    use mcrs_voxel::ColumnPos;
+    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_engine_section::{SectionStates, Ticking};
+    use mcrs_voxel::{BlockStateId, ColumnPos};
     use std::ops::RangeInclusive;
 
     fn app_with_dimension(section_y: RangeInclusive<i32>) -> (App, Entity) {
@@ -285,7 +286,7 @@ mod tests {
             index.land(
                 pos,
                 section,
-                mcrs_minecraft_engine_section::air_section(),
+                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
                 None,
                 Ticking::Static,
             );

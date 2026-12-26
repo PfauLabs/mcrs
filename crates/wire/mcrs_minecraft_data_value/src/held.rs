@@ -51,6 +51,44 @@ impl<'de, A: SeqAccess<'de>> Held<A> {
             Ok(false)
         }
     }
+
+    pub(crate) fn text_at(&mut self, key: &str) -> Result<Option<String>, A::Error> {
+        if self.kind == DataKind::Map {
+            self.read_seed(TextAt(key))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+struct TextAt<'a>(&'a str);
+
+impl<'de> DeserializeSeed<'de> for TextAt<'_> {
+    type Value = Option<String>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for TextAt<'_> {
+    type Value = Option<String>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a map")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut text = None;
+        while let Some(key) = map.next_key::<String>()? {
+            if key == self.0 {
+                text = Some(map.next_value()?);
+            } else {
+                map.next_value::<IgnoredAny>()?;
+            }
+        }
+        Ok(text)
+    }
 }
 
 struct HasKey<'a>(&'a str);

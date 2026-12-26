@@ -1,35 +1,40 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_engine_cells::OpenListedDimensions;
 use mcrs_minecraft_engine_dimension::{
-    DimensionList, DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
+    DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
-use mcrs_minecraft_engine_host::enqueue_dim_spawns;
+use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_save::StartDimensions;
+use mcrs_minecraft_vanilla_worldgen_noise::NoiseWorldgenPlugin;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::support::{row, rows_hold};
 use crate::{host_app, support};
 
-fn host_spawning(dimensions: &Dimensions) -> App {
+fn host_spawning(dimensions: &DimensionEntries) -> App {
     let mut app = host_app::make_host_app();
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_message::<InboundPlayerSpawn>();
-    app.insert_resource(DimensionList::new(
-        support::baked(dimensions, test_registries())
-            .into_iter()
-            .map(|(key, entry)| (key, entry.dimension_type)),
-    ));
-    app.world_mut()
-        .run_system_once(enqueue_dim_spawns)
-        .expect("the spawn requests are enqueued");
-    crate::host_app::spawn_enqueued(&mut app);
+    app.add_plugins(NoiseWorldgenPlugin::default());
+    let listed = support::baked(dimensions, test_registries())
+        .into_iter()
+        .map(|(key, entry)| {
+            let source = RecipeSource::ServerList;
+            (key, ListedRecipe { source, entry })
+        });
+    app.insert_resource(StartList::new(listed, StartDimensions::new()));
+    host_app::finish(&mut app);
+    app.world_mut().write_message(OpenListedDimensions);
+    host_app::carry_out_orders_until(&mut app, |app| support::start_list_is_open(app));
     app
 }
 
@@ -63,7 +68,7 @@ fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(app: &mut App) {
 
 fn every_shipped_preset_dimension_spawns_with_its_entry_type(
     name: &str,
-    dimensions: &Dimensions,
+    dimensions: &DimensionEntries,
     app: &mut App,
 ) {
     let types = test_registries()
@@ -130,7 +135,12 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
             continue;
         }
         ran = true;
-        let dimensions = support::preset(name);
+        let mut dimensions = support::preset(name);
+        for entry in dimensions.values_mut() {
+            if entry.generator == ChunkGenerator::Debug {
+                entry.generator = support::flat_without_layers();
+            }
+        }
         let mut app = host_spawning(&dimensions);
         row(
             failed,

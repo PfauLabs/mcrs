@@ -6,14 +6,17 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_cells::{DimSubAppHandle, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_cells::{
+    DimSubAppHandle, OpenListedDimensions, TickDimensions, TickDimensionsSet,
+};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{DimSpawnMode, DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
+use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
@@ -21,8 +24,11 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_player_file_fixtures::test_profile;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_save::StartDimensions;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 
@@ -30,11 +36,9 @@ use crate::mock_connection;
 use crate::support::{self, row, rows_hold};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_profile::ProfileProperties;
-use std::sync::Arc;
 
 fn build_host_app() -> App {
     let mut app = crate::host_app::make_host_app();
-    app.insert_resource(support::dimension_list_with_extra());
 
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
@@ -100,7 +104,16 @@ fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) 
 }
 
 fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {
-    let label = app.world_mut().spawn((DimSubAppHandle, key)).id();
+    let label = app.world_mut().spawn((DimSubAppHandle, key.clone())).id();
+    app.world_mut()
+        .resource_mut::<RunningDimensions>()
+        .insert(RunningDimension {
+            label,
+            key,
+            dimension_type: support::dimension_type("minecraft:overworld"),
+            has_weather: false,
+            leads_start_list: false,
+        });
     app.world_mut().resource_mut::<DimInputs>().insert(label);
     label
 }
@@ -259,6 +272,81 @@ fn a_joining_player_enters_its_saved_dimension_or_else_the_overworld() {
     }
 }
 
+#[test]
+fn a_player_whose_saved_dimension_opens_slowly_at_the_start_enters_it() {
+    use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
+    use mcrs_minecraft_save::{PlayerDat, write_player_dat};
+
+    let mut app = build_host_app();
+    let save = std::env::temp_dir().join(format!("mcrs-early-join-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&save).unwrap();
+    app.insert_resource(WorldSource(save.clone()));
+    app.insert_resource(WorldSave(save.clone()));
+    let nether =
+        ResourceKeyBuf::<Dimension>::from(mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER);
+    let listed = [
+        mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD,
+        mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER,
+    ]
+    .map(|name| {
+        let entry = DimensionEntry {
+            dimension_type: support::dimension_type("minecraft:overworld"),
+            generator: support::flat_without_layers(),
+            structures: StructureGeneration::default(),
+        };
+        let source = RecipeSource::ServerList;
+        (name.into(), ListedRecipe { source, entry })
+    });
+    app.insert_resource(StartList::new(listed, StartDimensions::new()));
+    crate::host_app::drive_to_playing(&mut app);
+    app.world_mut().write_message(OpenListedDimensions);
+
+    let (connection, host_anchor) = spawn_accepted_connection(&mut app);
+    let uuid = app
+        .world()
+        .get::<GameProfile>(connection)
+        .expect("profile")
+        .id;
+    write_player_dat(&save, uuid, &{
+        let mut dat = PlayerDat::default();
+        dat.root.put_string("Dimension", nether.to_string());
+        dat
+    })
+    .unwrap();
+
+    app.world_mut()
+        .entity_mut(connection)
+        .insert(ConnectionState::Configuration);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        !app.world()
+            .entity(connection)
+            .contains::<ConfigurationStep>()
+    );
+
+    crate::host_app::carry_out_orders_until(&mut app, |app| support::start_list_is_open(app));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert!(
+        app.world()
+            .entity(connection)
+            .contains::<ConfigurationStep>()
+    );
+
+    enter_prepared_world(&mut app, connection, host_anchor);
+    assert_eq!(
+        app.world()
+            .get::<SessionPlacement>(host_anchor)
+            .expect("session present")
+            .place(),
+        Place::Joining(crate::host_app::label_of(&app, nether.as_str()))
+    );
+    std::fs::remove_dir_all(&save).unwrap();
+}
+
 fn no_live_dim_no_spawn() {
     let mut app = build_host_app();
 
@@ -285,17 +373,10 @@ fn no_duplicate_spawn_on_reread() {
     let mut app = build_host_app();
 
     crate::host_app::drive_to_playing(&mut app);
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            dimension_type: crate::support::dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-        });
-    crate::host_app::spawn_enqueued(&mut app);
+    crate::host_app::materialise_sub_apps(
+        &mut app,
+        &[("minecraft:overworld", "minecraft:overworld")],
+    );
 
     let dim_label = {
         let mut q = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
@@ -337,10 +418,10 @@ fn no_duplicate_spawn_on_reread() {
     );
 }
 
-fn joining_players_share_the_baked_dimension_list(
+fn joining_players_get_the_running_dimensions(
     app: &mut App,
     dim_label: Entity,
-    baked: &Arc<[ResourceKeyBuf<Dimension>]>,
+    running: &[ResourceKeyBuf<Dimension>],
 ) {
     for _ in 0..2 {
         let (connection, host_anchor) = spawn_accepted_connection(app);
@@ -353,12 +434,12 @@ fn joining_players_share_the_baked_dimension_list(
         .collect();
     assert_eq!(lists.len(), 2);
     for sent in &lists {
-        assert!(Arc::ptr_eq(sent, baked));
+        assert_eq!(**sent, *running);
     }
 }
 
 #[test]
-fn entering_the_game_spawns_the_player_once_and_shares_the_baked_dimension_list() {
+fn entering_the_game_spawns_the_player_once_and_sends_the_running_dimensions() {
     let mut failed = Vec::new();
     row(
         &mut failed,
@@ -372,20 +453,16 @@ fn entering_the_game_spawns_the_player_once_and_shares_the_baked_dimension_list(
     );
 
     let mut app = build_host_app();
-    let list = support::dimension_list_with_extra();
-    let baked = Arc::clone(list.keys());
-    app.insert_resource(list);
-    let dim_label = live_dimension(
-        &mut app,
-        mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-    );
+    let overworld =
+        ResourceKeyBuf::<Dimension>::from(mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD);
+    let dim_label = live_dimension(&mut app, overworld.clone());
     row(&mut failed, "the transition sends one spawn", || {
         game_transition_emits_initial_spawn(&mut app, dim_label);
     });
     row(
         &mut failed,
-        "joining players share the baked dimension list",
-        || joining_players_share_the_baked_dimension_list(&mut app, dim_label, &baked),
+        "joining players get the running dimensions",
+        || joining_players_get_the_running_dimensions(&mut app, dim_label, &[overworld]),
     );
     rows_hold(failed);
 }
@@ -551,7 +628,6 @@ fn registry_resources_changed_since(world: &World, since: Tick) -> bool {
 
 #[test]
 fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
-    use mcrs_minecraft_engine_dimension::DimDespawnQueue;
     use mcrs_minecraft_engine_entity::Player;
 
     let mut app = build_host_app();
@@ -581,7 +657,10 @@ fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
     }
 
     assert!(
-        app.world().resource::<DimDespawnQueue>().0.is_empty(),
+        app.world()
+            .resource::<RunningDimensions>()
+            .iter()
+            .any(|running| running.label == dim_label),
         "a burst of joins is no reason to tear the dimension down"
     );
     let world = crate::host_app::world(&mut app, dim_label);

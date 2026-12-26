@@ -20,7 +20,7 @@ use mcrs_minecraft_registries::{Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{Dimensions, bake};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
@@ -29,9 +29,10 @@ use mcrs_minecraft_worldgen_feature::template::decode_template;
 use mcrs_minecraft_worldgen_generator::stages::{DimensionWorldgen, FeatureDecoration};
 use mcrs_minecraft_worldgen_generator::structures::Templates;
 use mcrs_minecraft_worldgen_generator::world_tables::{
-    DimensionInputs, StructureSource, WorldTables, freeze_dimension_structures,
+    DimensionInputs, StructureSource, WorldStructures, WorldTables,
 };
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
+use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_terrain::{TerrainContext, TerrainInputs, TerrainTables};
 
 use crate::arguments::Arguments;
@@ -73,14 +74,6 @@ impl GameData {
             .registry::<DimensionTypeFile>()
             .and_then(|types| types.get(entry.dimension_type))
             .context("the dimension names a dimension type the registry does not hold")?;
-        let sources = match &entry.generator {
-            ChunkGenerator::Noise(generator) => vec![StructureSource {
-                dimension: &arguments.dimension,
-                biomes: &generator.biome_source,
-                structures: entry.structures,
-            }],
-            ChunkGenerator::Flat(_) | ChunkGenerator::Debug => Vec::new(),
-        };
         let files = template_files(&packs, &stack)?;
         let builtin = mcrs_minecraft_worldgen_builtin::templates()?;
         let unreadable = Cell::new(None);
@@ -90,15 +83,27 @@ impl GameData {
                 Templates::new()
             })
         };
-        let structures = freeze_dimension_structures(&registries, &blocks, &sources, &templates);
+        let structures = WorldStructures::freeze(&registries, &blocks, &templates);
         if let Some(error) = unreadable.take() {
             return Err(error);
         }
-        let mut structures = structures?;
+        let structures = match &entry.generator {
+            ChunkGenerator::Noise(generator) => structures?.dimension(
+                &registries,
+                &StructureSource {
+                    dimension: &arguments.dimension,
+                    biomes: &generator.biome_source,
+                    structures: entry.structures,
+                },
+            )?,
+            ChunkGenerator::Flat(_) | ChunkGenerator::Debug | ChunkGenerator::Plugin(_) => {
+                DimensionStructureTables::default()
+            }
+        };
         let dimension = DimensionInputs {
             name: &arguments.dimension,
             generator: &entry.generator,
-            structures: structures.remove(&arguments.dimension).unwrap_or_default(),
+            structures,
             min_y: dimension_type.min_y,
             section_count: dimension_type.height >> 4,
         };
@@ -168,7 +173,7 @@ fn load_registries(packs: &DirectoryPacks) -> anyhow::Result<(Registries, PackSt
     Ok((registries, stack))
 }
 
-fn preset_dimensions(registries: &Registries) -> anyhow::Result<&Dimensions> {
+fn preset_dimensions(registries: &Registries) -> anyhow::Result<&DimensionEntries> {
     let presets = registries
         .registry::<WorldPreset>()
         .context("the registries hold no world presets")?;

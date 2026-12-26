@@ -2,7 +2,7 @@ use bevy_app::App;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
-use mcrs_minecraft_engine_dimension::DimSpawnQueue;
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
@@ -12,20 +12,19 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
-use crate::support::preset;
+use crate::support::{flat_without_layers, preset};
 
-fn debug_dimension(dimension_type: &str) -> DimensionEntry {
+fn layerless_dimension(dimension_type: &str) -> DimensionEntry {
     DimensionEntry {
         dimension_type: crate::support::dimension_type(dimension_type),
-        generator: ChunkGenerator::Debug,
+        generator: flat_without_layers(),
         structures: StructureGeneration::On,
     }
 }
 
-fn scratch_world(tag: &str) -> std::path::PathBuf {
+pub(crate) fn scratch_world(tag: &str) -> std::path::PathBuf {
     let world = std::env::temp_dir().join(format!("mcrs-dimension-list-{tag}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&world).unwrap();
     world
@@ -36,7 +35,7 @@ fn save_supplies_dimension_list_and_startup_builds_tables() {
     let mut dimensions = preset("minecraft:normal");
     dimensions.insert(
         "test:extra".parse().unwrap(),
-        debug_dimension("minecraft:overworld"),
+        layerless_dimension("minecraft:overworld"),
     );
     let world = scratch_world("save");
     write_world_gen_settings(
@@ -129,11 +128,10 @@ fn the_startup_tables_and_clocks_exist_after_the_first_update(app: &App) {
 }
 
 fn spawned_dimensions(mut app: App) -> Vec<String> {
-    crate::support::update_until_playing(&mut app);
+    crate::support::update_until_open(&mut app);
     app.world()
-        .resource::<DimSpawnQueue>()
-        .0
+        .resource::<RunningDimensions>()
         .iter()
-        .map(|request| request.dimension.as_str().to_owned())
+        .map(|dimension| dimension.key.as_str().to_owned())
         .collect()
 }

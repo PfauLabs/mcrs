@@ -1,7 +1,9 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, unknown_entry};
+use mcrs_minecraft_resource::{
+    DEFAULT_NAMESPACE, ResourceLocation, ResourceLocationBuf, unknown_entry,
+};
 use serde::de::{
     DeserializeSeed, EnumAccess, Error as _, IntoDeserializer, SeqAccess, Unexpected,
     VariantAccess, Visitor,
@@ -185,6 +187,12 @@ pub struct Lookup {
 }
 
 impl Lookup {
+    pub(crate) fn is_open(self, id: &ResourceLocationBuf) -> bool {
+        id.namespace() != DEFAULT_NAMESPACE
+            && !(self.is_known)(id.as_str())
+            && (self.variant)(id.as_str()).is_none()
+    }
+
     fn find<E: serde::de::Error>(self, name: &str) -> Result<&'static str, E> {
         if let Some(variant) = (self.variant)(name) {
             return Ok(variant);

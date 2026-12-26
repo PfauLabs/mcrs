@@ -62,7 +62,7 @@ mod connection {
 }
 mod dimension {
     mod dimension_change;
-    mod dimension_list;
+    pub(crate) mod dimension_list;
     mod dimension_plugins;
     mod dimension_type;
 }

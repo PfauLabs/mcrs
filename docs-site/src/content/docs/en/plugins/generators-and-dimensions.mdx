@@ -1,0 +1,137 @@
+---
+title: Generate chunks and open dimensions
+description: Add your own chunk generator, name it in a world preset, and create, save, close and delete dimensions while the server runs.
+sidebar:
+  order: 8.5
+kind: how-to
+audience: [jvm, rust]
+stability: changing
+tracking: [281, 546]
+sources:
+  - examples/dimensions/src/sky_island.rs
+  - examples/dimensions/src/void_world.rs
+  - examples/dimensions/src/dimensions_plugin.rs
+  - examples/dimensions/README.md
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_column/src/column_generator.rs
+  - crates/data/world/mcrs_minecraft_world_preset/src/chunk_generator.rs
+  - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimensions.rs
+  - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimension_template.rs
+  - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimension_answer.rs
+  - crates/engine/host/mcrs_minecraft_engine_generation/src/generator_app_ext.rs
+  - docs/rfd/0086-dimensions-and-generators-of-a-plugin.md
+  - issue:281
+  - issue:546
+verified:
+  snapshot: 26.4-snapshot-7
+  commit: dda27a57b2
+  date: 2026-12-26
+---
+
+import Status from '~/components/Status.astro';
+import Example from '~/components/Example.astro';
+
+This page shows how a plugin makes its own terrain and how it opens a dimension for it, at start or while the server runs. A lobby, a plot world, an island for each player and an arena for a match all work this way.[^281][^546]
+
+The code comes from `examples/dimensions`, a server with one plugin that you can run with `cargo run -p mcrs_minecraft_dimensions -- 25565 my_world`. It runs in offline mode and makes every player an operator, so do not open its port to the internet.
+
+## A generator is its settings
+
+A generator is a type that holds its settings. A world preset, a data pack and a save store that value under the name of the type. The type implements two traits, and neither needs Bevy:
+
+- `GeneratorSettings`, from `mcrs_minecraft_world_preset`, gives the name `TYPE` and requires `serde` in both directions.
+- `ColumnGenerator`, from `mcrs_minecraft_worldgen_column`, turns the settings into columns.
+
+`plan` runs once each time a dimension opens. It gets the seed, the height of the dimension, the blocks and the registries, turns names into ids and returns your own error type. `column` then runs on the task pool for each column and writes blocks into the `ColumnDraft` that the engine lends. A write outside the column makes that column fail, and the log names the position.
+
+The island of the example is a half ball of one block:
+
+<Example file="examples/dimensions/src/sky_island.rs" title="examples/dimensions/src/sky_island.rs" />
+
+The shortest generator makes an empty world. The engine gives each column as air, so `column` does nothing:
+
+<Example file="examples/dimensions/src/void_world.rs" title="examples/dimensions/src/void_world.rs" />
+
+`column` sees only its own column. A generator that needs the columns around it, or a scheduler of its own, uses the lower door `add_generator_type`, which takes a `GeneratorType` row of three functions. The vanilla noise generator uses it.
+
+## Register the type
+
+One line in the `build` of your plugin adds the type to the server:
+
+<Example file="examples/dimensions/src/dimensions_plugin.rs" from="app.add_generator::<SkyIsland>();" title="Add the generator type" />
+
+`add_generator` comes from the trait `GeneratorAppExt` of `mcrs_minecraft_engine_generation`. Two types with one name stop the server at start.
+
+## Name it in a world preset
+
+A data pack names your type where it names a vanilla one, in the `generator` of a dimension. This preset, `data/example/worldgen/world_preset/islands.json`, gives the overworld your islands:
+
+```json
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "minecraft:overworld",
+      "generator": { "type": "example:sky_island", "radius": 12, "ground": "minecraft:grass_block" }
+    }
+  }
+}
+```
+
+The file `data/example/dimension/islands.json`, with one object of `type` and `generator`, adds the dimension `example:islands` to any world, with no preset of its own.
+
+Choose the preset with the field `preset` of `DimensionWorldsPlugin`. The server writes the generator into a new world, so the next start reads the same settings. The vanilla game cannot open a save that names the type of a plugin.
+
+If you remove the plugin later, its dimension stays closed, its files stay as they are, and the log says why. The server does not start when that dimension holds the world spawn, or when the world is at its first start.
+
+## Ask for a dimension while the server runs
+
+`Dimensions` is a system parameter that works in a system of the server app and of a dimension world. It only queues your order, and the engine does the work between ticks. The command `/island` opens the island of a player, or creates it:
+
+<Example file="examples/dimensions/src/dimensions_plugin.rs" from="fn visit_island(" title="Open or create an island" />
+
+`DimensionTemplate::new` takes a generator. The other fields have defaults: the overworld dimension type, the seed and the structure option of the world, the storage in the world folder, autosave on, and no opening at the next start. `from_generator` takes a `ChunkGenerator`, such as a vanilla one.
+
+Each call returns a request entity. Add your components to it and an observer for `DimensionAnswer`, which the engine triggers once and then despawns the entity. The island example waits for the answer and only then moves the player:
+
+<Example file="examples/dimensions/src/dimensions_plugin.rs" from="fn enter_island(" title="Move the player when the dimension is open" />
+
+| Call | Result | Refuses |
+|---|---|---|
+| `create(key, template)` | a new dimension is open | a key that is open or saved, with an error |
+| `open(key)` | the saved dimension is open | a key with no saved recipe |
+| `open_or_create(key, template)` | the dimension is open | another storage than the saved one |
+| `save(key)` | the changes are on the disk | a dimension that writes nothing |
+| `evict(key)` | the players inside go to the world spawn, and nobody can enter until the dimension closes | the dimension of the world spawn |
+| `close(key)` | the dimension is saved and closed | players inside, or the world spawn |
+| `delete(key)` | the dimension is closed and its files are gone | a key with no recipe file of its own, a dimension with players inside, and the dimension of the world spawn |
+
+`set_autosave` and `set_open_at_start` change those two settings of a dimension later. `set_open_at_start` refuses a dimension that you did not create, such as one of a data pack. `open` and `open_or_create` succeed on an open dimension. An evicted dimension refuses both until it closes.
+
+The saved recipe wins over the template. If you change `radius` in your code, an old island opens with the old value, and the answer is `LoadedOther` with the first field that differs. Delete the island and create it again to get the new settings.
+
+The example creates islands, arenas and a vanilla overworld with a seed of its own. `template` reads a dimension of a world preset, and you change the fields you want:
+
+<Example file="examples/dimensions/src/dimensions_plugin.rs" from="fn order<'a>(" title="Every order" />
+
+A plugin can also close a dimension that its last player left. The example does it from the dimension world itself:
+
+<Example file="examples/dimensions/src/dimensions_plugin.rs" from="fn close_empty_island(" title="Close an empty island" />
+
+## Choose where a dimension is stored
+
+The field `storage` of the template takes a `DimensionStorage`:
+
+| Value | Reads from | Writes to |
+|---|---|---|
+| `World` | the folder of the key in the world save | the same folder |
+| `Folder(path)` | the folder you name | the same folder |
+| `ReadOnly(path)` | the folder you name | memory only |
+| `Memory` | nothing | memory only |
+
+A named folder holds the `region` folder of one dimension. It must not be inside the save of the server. Many dimensions can use one `ReadOnly` folder, so many arenas can share one map. A dimension with `ReadOnly` or `Memory` cannot open at the next start, because it writes no file.
+
+`autosave` off stops only the periodic save. A close and a stop still save. To throw changes away, use `Memory` or `ReadOnly`.
+
+Next: [Remove and replace vanilla parts](/docs/en/plugins/customize-server/).
+
+[^281]: <Status issue={281} /> Plans the chunk source as a replaceable plugin point, with empty and flat sources.
+[^546]: <Status issue={546} /> Plans to create and remove dimension worlds at run time and move players between them.

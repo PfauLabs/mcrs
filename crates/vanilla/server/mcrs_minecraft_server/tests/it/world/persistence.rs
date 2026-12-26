@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave, WorldSource};
+use mcrs_minecraft_engine_dimensions::DimensionAction;
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
@@ -53,13 +54,14 @@ use mcrs_minecraft_worldgen_structure::piece::OceanMonumentPiece;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use serde::{Deserialize, Serialize};
 
+use crate::dimension::dimension_list;
 use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
 use crate::mock_connection;
-use crate::support::{dimension_list_with_extra, preset, row, rows_hold, slot_stack};
+use crate::support::{preset, row, rows_hold, slot_stack};
 use crate::world::player_file::a_vanilla_player_file_writes_back_equal;
 use crate::world::world_server::{
     OVERWORLD, WorldServer, block_state, dimension_of, place, place_block_entity, spawn_viewer,
-    tick_until, wait_for_generation,
+    tick_host_until, tick_until, wait_for_generation,
 };
 
 const EDITED: BlockPos = BlockPos::new(8, 64, 8);
@@ -288,8 +290,12 @@ fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
         if let Reopen::NextFrame = reopen {
             host_app::tick(&mut app);
         }
-        host_app::enqueue_spawn(&mut app, OVERWORLD, OVERWORLD);
-        host_app::tick(&mut app);
+        host_app::order_dimension(&mut app, OVERWORLD, DimensionAction::Open);
+        tick_host_until(
+            &mut app,
+            "the answer of the opening",
+            host_app::orders_are_answered,
+        );
         label = label_of(&app, OVERWORLD);
         assert_ne!(
             label, closed,
@@ -492,7 +498,7 @@ const SCORE_KEYS: &[&str] = &["test:score"];
 
 #[test]
 fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dimensions() {
-    let save_dir = scratch_world("host-codec");
+    let save_dir = dimension_list::scratch_world("host-codec");
     let profile = GameProfile {
         id: Uuid::new_v4(),
         username: "Scorer".into(),
@@ -507,7 +513,6 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
         .unwrap();
     app.insert_resource(WorldSource(save_dir.clone()))
         .insert_resource(WorldSave(save_dir.clone()))
-        .insert_resource(dimension_list_with_extra())
         .init_resource::<SessionAnchors>()
         .add_plugins(ConfigurationStatePlugin);
     let mut server = PlayServer::start_in(

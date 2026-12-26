@@ -14,10 +14,11 @@ use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::DimensionChangeError;
 use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
+use crate::pending_spawn_search::PendingSpawnSearch;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
 use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
+use mcrs_minecraft_engine_player_state::{Arrival, ArrivalSpot, TeleportSync};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
@@ -41,10 +42,14 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
                 tracing::error!(to = %request.to, "a dimension change names its own dimension");
                 return None;
             }
-            let mut arrival = Arrival::absolute(request.transform);
-            if request.cause == DimensionChangeCause::Respawn {
-                arrival.kept = KeptPlayerData::new();
-            }
+            let arrival = match request.cause {
+                DimensionChangeCause::Travel => Arrival::absolute(request.transform),
+                DimensionChangeCause::Respawn => Arrival {
+                    kept: KeptPlayerData::new(),
+                    ..Arrival::absolute(request.transform)
+                },
+                DimensionChangeCause::Eviction => Arrival::at_world_spawn(request.transform),
+            };
             Some(DepartureRequest {
                 player: request.player,
                 to: request.to,
@@ -163,6 +168,9 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
     let arrived = place(world, session, arrival.transform, carried)?;
     if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
         teleport.arrived();
+    }
+    if arrival.spot == ArrivalSpot::WorldSpawn {
+        world.entity_mut(arrived).insert(PendingSpawnSearch);
     }
     take_over_write(world, write);
     world.write_message(EnterLevel {

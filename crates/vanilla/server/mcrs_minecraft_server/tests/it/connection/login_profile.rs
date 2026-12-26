@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Login;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
@@ -70,7 +71,7 @@ use std::slice;
 
 use crate::host_app::session_of;
 use crate::mock_connection;
-use crate::support::{self, chats, dimension_list_with_extra};
+use crate::support::{self, chats};
 
 const OPERATOR: Uuid = Uuid::from_u128(0x0bad_cafe_0000_4000_8000_0000_0000_0001);
 
@@ -88,6 +89,7 @@ fn server(host: Option<WorldHost>) -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<DimInputs>();
+    app.init_resource::<RunningDimensions>();
     app.init_resource::<BridgeFrames>();
     app.init_resource::<PendingConnections>();
     app.register_required_components::<ServerSideConnection, OutboundQueue>();
@@ -521,7 +523,6 @@ fn hide_guest_leave(mut leave: On<LeaveAnnouncement>) {
 fn an_observer_changes_or_removes_the_join_and_leave_messages() {
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     app.add_plugins((JoinAnnouncerPlugin, LeaveAnnouncerPlugin));
     app.add_observer(greet_steve_and_hide_guest);
     app.add_observer(hide_guest_leave);
@@ -731,7 +732,6 @@ fn finish_configuration(app: &mut App, dim: Entity, username: &str, id: Uuid) ->
 fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused() {
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     let dim = dimension(&mut app);
     let mut clients = [
         finish_configuration(&mut app, dim, "Steve", STEVE),
@@ -779,7 +779,6 @@ struct Logins(Vec<Entity>);
 fn a_configuration_acknowledgement_without_a_request_ends_the_session() {
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     app.init_resource::<Logins>();
     app.add_observer(|login: On<Login>, mut logins: ResMut<Logins>| logins.0.push(login.entity));
     let dim = dimension(&mut app);

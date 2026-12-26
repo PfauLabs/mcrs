@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_generation"
-description = "The plugin point of a column generator: the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column"
+description = "The plugin point of a column generator: the registration of a generator type and the driver of its columns, the column requests and answers of a dimension, its claim, and the routing and the delivery systems"
 version.workspace = true
 edition.workspace = true
 
@@ -13,14 +13,25 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-mcrs_minecraft_anvil.workspace = true
-mcrs_minecraft_block_entity.workspace = true
-mcrs_minecraft_chunk_key.workspace = true
+bevy_tasks.workspace = true
+mcrs_engine_link.workspace = true
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_heightmap.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_world_preset.workspace = true
+mcrs_minecraft_worldgen_column.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
+tracing.workspace = true

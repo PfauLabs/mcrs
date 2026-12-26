@@ -1,8 +1,8 @@
-use crate::DimensionPlans;
+use crate::NoiseWorldgenPlugin;
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::{GenerationStage, InFlightStage, fill_group_span, top_of_ladder};
-use crate::plan_dimensions::{DimensionStructures, build_dimension_plans};
-use bevy_app::{App, TaskPoolPlugin, Update};
+use crate::plan_dimensions::{NoisePlan, plan};
+use bevy_app::{App, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
 use bevy_math::IVec3;
 use bevy_tasks::{TaskPool, TaskPoolBuilder, block_on};
@@ -14,13 +14,14 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_dimensions::DimensionGenerators;
+use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_session::ChunkTrackingView;
+use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::WorldSeed;
@@ -31,15 +32,14 @@ use mcrs_minecraft_registry_fixtures::{blocks, test_registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
-use mcrs_minecraft_worldgen_generator::world_tables::{
-    StructureSource, freeze_dimension_structures,
-};
+use mcrs_minecraft_worldgen_generator::world_tables::WorldStructures;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
@@ -1363,25 +1363,11 @@ fn normal_dimensions() -> Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)> {
     bake(&normal.dimensions, registries).unwrap()
 }
 
-fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> Baked<DimensionPlans> {
+fn normal_plans(
+    structures: impl Fn(&str) -> StructureGeneration,
+) -> BTreeMap<ResourceLocationBuf, DimensionWorldgen> {
     let registries = test_registries();
-    let mut list = normal_dimensions();
-    for (key, entry) in &mut list {
-        entry.structures = structures(key.as_str());
-    }
-    let sources: Vec<_> = list
-        .iter()
-        .filter_map(|(key, entry)| match &entry.generator {
-            ChunkGenerator::Noise(generator) => Some(StructureSource {
-                dimension: key.location(),
-                biomes: &generator.biome_source,
-                structures: entry.structures,
-            }),
-            _ => None,
-        })
-        .collect();
-    let tables =
-        freeze_dimension_structures(registries, blocks(), &sources, &template_files).unwrap();
+    let world_structures = WorldStructures::freeze(registries, blocks(), &template_files).unwrap();
     let mut app = App::new();
     register_pack_sources(
         &mut app,
@@ -1398,18 +1384,37 @@ fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> Baked<Dimen
         .insert_resource(CurrentRegistries::new(registries.clone()))
         .insert_resource(Blocks(Arc::clone(&blocks().0)))
         .insert_resource(WorldSeed(7))
-        .insert_resource(DimensionStructures(tables))
-        .insert_resource(DimensionList::new(
-            list.iter()
-                .map(|(key, entry)| (key.clone(), entry.dimension_type)),
-        ))
-        .insert_resource(DimensionGenerators(
-            list.into_iter().map(|(_, entry)| entry).collect(),
-        ))
-        .add_plugins(HeightmapPredicatesPlugin)
-        .add_systems(Update, build_dimension_plans);
-    app.update();
-    app.world_mut().remove_resource().unwrap()
+        .insert_resource(Baked::new(world_structures))
+        .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
+    app.finish();
+    normal_dimensions()
+        .into_iter()
+        .map(|(key, entry)| {
+            let config = registries
+                .registry::<DimensionTypeFile>()
+                .and_then(|types| types.get(entry.dimension_type))
+                .map(DimensionTypeConfig::of)
+                .unwrap();
+            let recipe = DimensionRecipe {
+                dimension_type: entry.dimension_type,
+                generator: entry.generator,
+                seed: 7,
+                structures: structures(key.as_str()),
+            };
+            let build = DimensionBuild {
+                dimension: &key,
+                type_config: config,
+                has_sky_light: false,
+            };
+            plan(&recipe, &build, app.world_mut()).unwrap();
+            let worldgen = app
+                .world_mut()
+                .remove_resource::<NoisePlan>()
+                .unwrap()
+                .worldgen;
+            (key.location().clone(), worldgen)
+        })
+        .collect()
 }
 
 #[test]
@@ -1422,7 +1427,6 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
             continue;
         };
         let worldgen = plans
-            .0
             .get(key.location())
             .unwrap_or_else(|| panic!("{} has no plan", key.location()));
         let router = &worldgen.terrain.terrain.router;
@@ -1440,13 +1444,25 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
         checked += 1;
     }
     assert_eq!(checked, 3, "the normal preset has three noise dimensions");
+    let block_of = |name: &str| {
+        let router = &plans[&ResourceLocationBuf::read(name).unwrap()]
+            .terrain
+            .terrain
+            .router;
+        (router.default_block_state, router.default_fluid_state)
+    };
+    assert_ne!(
+        block_of("minecraft:overworld"),
+        block_of("minecraft:the_nether"),
+        "the overworld and the nether were given the same terrain block and fluid"
+    );
 }
 
 #[test]
 fn the_nether_places_the_same_structures_when_the_other_dimensions_place_none() {
     let nether = ResourceLocationBuf::read("minecraft:the_nether").unwrap();
     let bastion = ResourceLocationBuf::read("minecraft:bastion_remnant").unwrap();
-    let every = normal_plans(|_| StructureGeneration::On).0[&nether].clone();
+    let every = normal_plans(|_| StructureGeneration::On)[&nether].clone();
     let others_off = normal_plans(|key| {
         if key == nether.as_str() {
             StructureGeneration::On
@@ -1454,10 +1470,9 @@ fn the_nether_places_the_same_structures_when_the_other_dimensions_place_none() 
             StructureGeneration::Off
         }
     });
-    let alone = others_off.0[&nether].clone();
+    let alone = others_off[&nether].clone();
     assert!(
         others_off
-            .0
             .iter()
             .filter(|(dimension, _)| **dimension != nether)
             .all(|(_, plan)| plan.decoration.structures.live.is_empty())

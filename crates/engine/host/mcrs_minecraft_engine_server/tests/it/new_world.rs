@@ -1,9 +1,12 @@
+use crate::empty_noise::empty_noise;
 use bevy_app::{App, AppExit};
+use bevy_state::state::State;
+use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
-use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
 use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
 use mcrs_minecraft_engine_server::{
-    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder,
+    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
 };
 use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
@@ -14,14 +17,17 @@ use mcrs_minecraft_save::{
     LevelDat, RespawnData, SaveError, SaveLock, WorldGenSettings, read_level_dat, write_level_dat,
     write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use std::path::Path;
+use std::time::{Duration, Instant};
+
 fn started(worlds: DimensionWorldsPlugin) -> App {
     started_in(App::new(), worlds)
 }
 
 fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
+    app.insert_resource(empty_noise());
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,
@@ -43,16 +49,23 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
     ));
     app.finish();
     app.cleanup();
-    app.update();
-    app
+    let deadline = Instant::now() + Duration::from_secs(45);
+    loop {
+        app.update();
+        runner::between_ticks(&mut app);
+        let plays = *app.world().resource::<State<AppState>>().get() == AppState::Playing;
+        if app.should_exit().is_some() || plays && !app.world().contains_resource::<FirstStart>() {
+            return app;
+        }
+        assert!(Instant::now() < deadline, "the start did not end");
+    }
 }
 
 fn dimension_keys(app: &App) -> Vec<String> {
     app.world()
-        .resource::<DimensionList>()
-        .keys()
+        .resource::<StartList>()
         .iter()
-        .map(|key| key.as_str().to_owned())
+        .map(|row| row.key.as_str().to_owned())
         .collect()
 }
 
@@ -86,7 +99,7 @@ fn written_by_a_creator(dir: &Path) {
     .unwrap();
 }
 
-fn preset_dimensions() -> Dimensions {
+fn preset_dimensions() -> DimensionEntries {
     test_registries()
         .registry::<WorldPreset>()
         .and_then(|presets| {

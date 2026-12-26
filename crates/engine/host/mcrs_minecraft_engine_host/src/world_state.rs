@@ -1,4 +1,5 @@
-use bevy_app::{App, FixedFirst, Plugin, Startup};
+use bevy_app::{App, First, FixedFirst, Plugin, Startup};
+use bevy_ecs::message::MessageUpdateSystems;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_dimension::{GameRules, WorldSave, WorldSource};
@@ -18,6 +19,7 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_cells::{
     AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due,
 };
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 use crate::birth_clock::advance_birth_clock;
@@ -41,9 +43,19 @@ impl Plugin for WorldStatePlugin {
         app.init_resource::<BirthClock>();
         app.add_systems(
             Startup,
-            (load_world_state, load_birth_clock, reserve_birth_ticks)
+            (
+                load_world_state,
+                load_birth_clock,
+                reserve_birth_ticks.run_if(not(resource_exists::<FirstStart>)),
+            )
                 .chain()
                 .run_if(world_opened),
+        );
+        app.add_systems(
+            First,
+            reserve_birth_ticks
+                .run_if(resource_removed::<FirstStart>)
+                .after(MessageUpdateSystems),
         );
         app.add_systems(
             FixedFirst,
@@ -52,7 +64,8 @@ impl Plugin for WorldStatePlugin {
                 autosave_world_state
                     .after(advance_autosave_cadence)
                     .after(advance_birth_clock)
-                    .run_if(autosave_due),
+                    .run_if(autosave_due)
+                    .run_if(not(resource_exists::<FirstStart>)),
             )
                 .chain(),
         );
@@ -312,6 +325,7 @@ impl WorldStateWriter {
 #[derive(SystemParam)]
 pub struct WorldStateSources<'w> {
     save: Option<Res<'w, WorldSave>>,
+    first_start: Option<Res<'w, FirstStart>>,
     time: Option<Res<'w, GameTime>>,
     difficulty: Option<Res<'w, WorldDifficulty>>,
     weather: Option<Res<'w, Weather>>,
@@ -324,7 +338,7 @@ pub struct WorldStateSources<'w> {
 impl WorldStateSources<'_> {
     #[must_use]
     pub fn snapshot(&self) -> Option<WorldStateWrite> {
-        let save = self.save.as_ref()?;
+        let save = self.save.as_ref().filter(|_| self.first_start.is_none())?;
         let time = self.time.as_deref().copied().unwrap_or_default();
         let weather = self.weather.as_deref().map(|weather| WeatherData {
             clear_weather_time: weather.clear_ticks.cast_signed(),

@@ -6,9 +6,9 @@ use bevy_ecs::system::{Commands, Local, Query};
 use mcrs_minecraft_engine_damage::{Health, RespawnRequest};
 use mcrs_minecraft_engine_entity::Player;
 
-use crate::pending_spawn_search::PendingSpawnSearch;
 use crate::respawn_command::RespawnCommand;
 use crate::spawn_site::{SpawnSearch, SpawnSite};
+use mcrs_minecraft_engine_player_flow::PendingSpawnSearch;
 
 pub(crate) fn request_respawns(
     mut commands: MessageReader<RespawnCommand>,

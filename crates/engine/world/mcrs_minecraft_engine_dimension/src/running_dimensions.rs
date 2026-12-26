@@ -16,11 +16,26 @@ pub struct RunningDimension {
     pub key: ResourceKeyBuf<DimensionKey>,
     pub dimension_type: Id<DimensionType>,
     pub has_weather: bool,
+    pub leads_start_list: bool,
 }
 
 impl RunningDimensions {
     pub fn iter(&self) -> impl Iterator<Item = &RunningDimension> {
         self.0.iter()
+    }
+
+    #[must_use]
+    pub fn find(&self, key: &ResourceKeyBuf<DimensionKey>) -> Option<&RunningDimension> {
+        self.iter().find(|dimension| dimension.key == *key)
+    }
+
+    #[must_use]
+    pub fn world_spawn(
+        &self,
+        saved: Option<&ResourceKeyBuf<DimensionKey>>,
+    ) -> Option<&RunningDimension> {
+        let first = self.iter().find(|dimension| dimension.leads_start_list);
+        find_world_spawn(saved, first, |key| self.find(key))
     }
 
     pub fn insert(&mut self, dimension: RunningDimension) {
@@ -32,6 +47,17 @@ impl RunningDimensions {
     pub fn remove(&mut self, label: Entity) {
         Arc::make_mut(&mut self.0).retain(|dimension| dimension.label != label);
     }
+}
+
+pub fn find_world_spawn<T>(
+    saved: Option<&ResourceKeyBuf<DimensionKey>>,
+    first: Option<T>,
+    find: impl Fn(&ResourceKeyBuf<DimensionKey>) -> Option<T>,
+) -> Option<T> {
+    saved
+        .and_then(&find)
+        .or_else(|| find(&OVERWORLD.into()))
+        .or(first)
 }
 
 fn rank(key: &ResourceKeyBuf<DimensionKey>) -> (u8, &str) {

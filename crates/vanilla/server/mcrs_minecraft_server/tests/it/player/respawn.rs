@@ -9,7 +9,9 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
+use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
@@ -541,35 +543,74 @@ fn a_player_without_a_saved_position_waits_for_the_spawn_columns_and_enters_on_t
     }
 }
 
+fn fail_generation(server: &mut PlayServer, dim: Entity) {
+    let mut cells = server.app.world_mut().resource_mut::<DimCells>();
+    let asked: Vec<ColumnPos> = cells
+        .take_generation_asks(dim)
+        .map(|ask| ask.column)
+        .collect();
+    for column in asked {
+        let outcome = GenerationOutcome::Failed;
+        cells.deliver_generated(dim, GenerationAnswer { column, outcome });
+    }
+}
+
 #[test]
-fn a_player_enters_at_the_world_spawn_of_an_empty_dimension_without_a_generator() {
-    let mut server = PlayServer::start(respawn_app(), &[], 0);
-    let dim = server.dim;
-    server.world().insert_resource(SavedSpawn(RespawnData {
-        pos: [0, 64, 0],
-        ..RespawnData::default()
-    }));
-    let arrival = Arrival {
-        uuid: PLAYER,
-        name: "player",
-        position: DVec3::ZERO,
-        view_distance: 2,
-    };
-    let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
-    let session = server.session_of(anchor).unwrap();
-    server.land_stored_columns(SPAWN_COLUMNS);
+fn a_player_enters_an_empty_dimension_by_the_blocks_of_its_spawn_columns() {
+    for (failed, y, rule) in [
+        (
+            true,
+            64.0,
+            "PLD-DEV-010: a column with no blocks gives the bottom centre of the world spawn",
+        ),
+        (
+            false,
+            -63.0,
+            "PLD-RSP-006: a generated column of air takes the height fix",
+        ),
+    ] {
+        let mut server = PlayServer::start(respawn_app(), &[], 0);
+        let dim = server.dim;
+        server.world().insert_resource(SavedSpawn(RespawnData {
+            pos: [0, 64, 0],
+            ..RespawnData::default()
+        }));
+        if failed {
+            server.leave_missing_columns_unanswered(dim);
+        }
+        let arrival = Arrival {
+            uuid: PLAYER,
+            name: "player",
+            position: DVec3::ZERO,
+            view_distance: 2,
+        };
+        let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
+        let session = server.session_of(anchor).unwrap();
+        if failed {
+            let (_, before) = ticks_with_joins(&mut server, 3);
+            assert_eq!(before, [], "the join waits for the spawn columns");
+        } else {
+            server.land_stored_columns(SPAWN_COLUMNS);
+        }
 
-    let (_, prepared) = ticks_with_joins(&mut server, 5);
+        let mut prepared = Vec::new();
+        for _ in 0..10 {
+            if failed {
+                fail_generation(&mut server, dim);
+            }
+            prepared.extend(ticks_with_joins(&mut server, 1).1);
+        }
 
-    assert_eq!(
-        prepared,
-        [JoinPrepared {
-            dim,
-            session,
-            pose: JoinPose::At(Transform::from_translation(DVec3::new(0.5, 64.0, 0.5))),
-        }],
-        "PLD-DEV-010: a column of air gives the bottom centre of the world spawn"
-    );
+        assert_eq!(
+            prepared,
+            [JoinPrepared {
+                dim,
+                session,
+                pose: JoinPose::At(Transform::from_translation(DVec3::new(0.5, y, 0.5))),
+            }],
+            "{rule}"
+        );
+    }
 }
 
 #[test]
