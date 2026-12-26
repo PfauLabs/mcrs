@@ -3,6 +3,8 @@
 This document states what the server keeps in a save and how it reads that save. It does not state
 an upgrade path from another world version. The vanilla game must be able to open a save that the
 server writes. Thus each rule about a file format states the layout that the game reads and writes.
+One exception exists: a `world_gen_settings.dat` with the generator type of a plugin
+(SAVE-DATA-001).
 The label `design` marks a rule that states a choice of mcrs where the game states nothing.
 
 ## Terms
@@ -10,6 +12,10 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
 - **Save directory**: the directory of one world.
 - **Dimension directory**: `dimensions/<namespace>/<path>` below the save directory. The namespace
   and the path are the two parts of the dimension key.
+- **Created dimension**, **recipe**, **structure option**, **template**, **server list**, **start
+  list**, **spawn dimension**: the terms of `dimension-generator.md`, section 0.1.
+- **Named folder**: a directory with the columns of one dimension that a user of the library names
+  in a template (SAVE-DIM-001). It is not in the save directory of the server.
 - **Column**: one 16 by 16 chunk column.
 - **Region**: the 32 by 32 group of columns that one `r.<x>.<z>.mca` file holds.
 - **Stored column**: the form of a column while it is cold or on disk.
@@ -78,20 +84,24 @@ A save uses these paths:
 <save>/data/minecraft/world_clocks.dat
 <save>/data/minecraft/world_gen_settings.dat
 <save>/data/mcrs/birth_clock.dat
+<save>/data/mcrs/start_dimensions.dat
 <save>/players/data/<uuid>.dat
 <save>/dimensions/<namespace>/<path>/region/r.<x>.<z>.mca
+<save>/dimensions/<namespace>/<path>/data/mcrs/dimension.dat
 <save>/quarantine/<namespace>/<path>/r.<x>.<z>/attempt-<n>/
+<save>/deleted/<n>/
 ```
 
 `level.dat`, the saved data files and the player files are gzip-compressed NBT. A region file uses
 the Anvil sector format (SAVE-REGION-001). The file name of a player is the UUID in the lowercase
 form with hyphens.
 
-The vanilla game uses these paths too, except `data/mcrs/` and `quarantine/`. The game ignores
-`data/mcrs/birth_clock.dat`, because the game has no saved data with that name. The game creates
-the files that the server does not write, for example `players/stats/`, `players/advancements/`
-and the directories `entities` and `poi` of a dimension. The server writes none of these
-(SAVE-LIMITS-001). `session.lock` is the lock of the save directory (SAVE-LOCK-001).
+The vanilla game uses these paths too, except each `data/mcrs/`, `quarantine/` and `deleted/`. The
+game ignores the files in `data/mcrs/`, because the game has no saved data with these names. The
+rules SAVE-DIM-002 to SAVE-DIM-004 state `dimension.dat`, `start_dimensions.dat` and `deleted/`.
+The game creates the files that the server does not write, for example `players/stats/`,
+`players/advancements/` and the directories `entities` and `poi` of a dimension. The server writes
+none of these (SAVE-LIMITS-001). `session.lock` is the lock of the save directory (SAVE-LOCK-001).
 
 A dimension key whose path is empty or leaves the dimension directory is refused. The server does
 not map it to a path outside the save.
@@ -193,6 +203,7 @@ must have the key `minecraft:overworld`, as a world preset must. These are all t
 | `generator`, `minecraft:noise` | `biome_source`, `settings` |
 | `generator`, `minecraft:flat` | `settings`, with the fields of `flat-generator.md`, FLAT-SET-001 |
 | `generator`, `minecraft:debug` | none |
+| `generator`, the type of a plugin | the fields that the plugin reads (`dimension-generator.md`, DIM-GEN-003) |
 | `biome_source` | `type`, and the fields of that type |
 | `biome_source`, `minecraft:multi_noise` | `preset`, or `biomes`: a list of compounds with `biome` and `parameters` |
 | `parameters` | `temperature`, `humidity`, `continentalness`, `erosion`, `depth`, `weirdness`, `offset` |
@@ -209,8 +220,14 @@ The saved form has no field that the data pack form does not have. The two forms
 which optional fields are present. The save always writes `lakes`, `features` and `biome` of the flat
 settings. It leaves out `scale` when the value is 2, the default value.
 
+The game does not know the generator type of a plugin. For the game, a `world_gen_settings.dat` with
+such a type is unreadable. The file has such a type only when the world preset or the server list of
+the first start has it. A created dimension is not in this file (SAVE-DIM-002).
+
 `data/mcrs/birth_clock.dat`. Only the server uses this file. The compound `data` has the required
 long `tick`, the value of the birth clock. The game does not read the file.
+
+`data/mcrs/start_dimensions.dat` is in SAVE-DIM-003.
 
 If a file is missing, the game uses the default content. If `world_gen_settings.dat` is missing or
 unreadable, the game uses a random seed. Thus a damaged seed file changes the terrain that the game
@@ -235,13 +252,16 @@ server keeps no raw bag of unknown fields, and it does not write an unknown fiel
 decision #388. Three exceptions exist: the compounds of block entities (SAVE-CHUNK-001), the entity
 save compounds in a player file (SAVE-PLAYER-001) and the part `dimensions` (below). Issue #738
 removes the first two. The known field
-set of each file is in SAVE-LEVEL-001, SAVE-DATA-001, SAVE-CHUNK-001 and SAVE-PLAYER-001.
+set of each file is in SAVE-LEVEL-001, SAVE-DATA-001, SAVE-CHUNK-001, SAVE-PLAYER-001,
+SAVE-DIM-002 and SAVE-DIM-003.
 
 The part `dimensions` of `world_gen_settings.dat` has another rule. It has the format of a data pack
 file, and the reader ignores an unknown field in it, as the game does. The server writes this file
 only when it creates a world. Thus an unknown field stays in the file, and it has no effect. Such a
 field comes only from a tool or an edit by hand, because the `DataVersion` of the save is exact. The
-other fields of `world_gen_settings.dat` keep the strict rule.
+other fields of `world_gen_settings.dat` keep the strict rule. The compound `generator` of
+`dimension.dat` has the same rule as the part `dimensions`. The plugin of a generator type states
+the result of an unknown field of its own generator.
 
 A file that exists and does not read back is not replaced with defaults. In the list `attributes` of
 a player file, only an unknown key is such a failure; the other rows of ATR-SAV-002 of `attributes.md`
@@ -381,6 +401,60 @@ Provenance: `design`. Reason: a reader must stop a writer, because a writer can 
 while the server reads it. A reader must not stop another reader. Kind: semantic. Confidence:
 medium. On macOS, two processes show steps 3 and 4.
 
+## SAVE-LOCK-004: The lock of a named folder
+
+A dimension with the storage "folder" or "read-only folder" uses a named folder (SAVE-DIM-001).
+
+1. The lock of a named folder is on the file `<named folder>/session.lock`. The storage selects the
+   lock:
+
+| Storage | Lock | `session.lock` does not exist |
+| --- | --- | --- |
+| folder | exclusive, as SAVE-LOCK-002, steps 1, 3 and 4, state | the server makes the file |
+| read-only folder | shared, as SAVE-LOCK-003, steps 1 to 3, state | the server makes no file. It writes a warning and uses no lock |
+
+2. The enclosing save is the nearest directory that holds a `level.dat` or a `level.dat_old`. The
+   search begins with the named folder and goes to its parent directories. A named folder can have
+   no enclosing save.
+3. When the named folder has an enclosing save, the server also takes the lock on
+   `<enclosing save>/session.lock`. The table of step 1 also applies to this lock. The server takes
+   it before the lock of the named folder. When the enclosing save is the named folder, the two
+   locks are one lock.
+4. The server holds one lock for each enclosing save. All its dimensions with named folders in that
+   save use this lock.
+5. The server takes the locks before it reads or writes another file of the named folder.
+6. Two dimensions of the server can use one named folder only when both have the storage "read-only
+   folder". Two dimensions with one enclosing save must have the same storage, "folder" or
+   "read-only folder".
+7. The dimension does not open in each of these cases, and the error names the path:
+   - another process holds a lock that conflicts;
+   - another dimension of the server breaks step 6.
+   The server then releases each lock that it took for this dimension. No `session.lock` changes
+   its content.
+8. The server releases the lock of a named folder after the dimension closed and its flush is
+   complete (SAVE-IO-011). It releases the lock of an enclosing save after the last such dimension
+   of that save. It does not remove `session.lock`.
+9. A closed dimension whose flush is not complete does not break step 6. A dimension that opens
+   with the same named folder takes the lock over, and the lock has no gap. A change from a shared
+   lock to an exclusive lock, or back, waits for the release.
+
+The server resolves each symbolic link of a path before it applies these steps. The resolved path of
+a named folder must not be the save directory of the server or a path in it. In the other case, the
+call gets an error.
+
+Examples:
+
+- `/maps/arena/dimensions/minecraft/overworld` is a named folder, and `/maps/arena/level.dat`
+  exists. The storage is "read-only folder". The server holds a shared lock on
+  `/maps/arena/session.lock`, and a shared lock on the `session.lock` of the named folder when that
+  file exists. The game cannot open `/maps/arena` during this time.
+- Ten arenas use that folder with the storage "read-only folder". All of them open. A dimension
+  with the storage "folder" for that path does not open.
+- `/maps/plot` holds only `region`. It has no enclosing save, and the server takes one lock.
+
+Provenance: `design`. Reason: the game and each server lock a save at its root, so the lock of the
+named folder alone does not stop them. Kind: semantic. Confidence: medium.
+
 ## SAVE-NEW-001: A new world in the game
 
 "Create New World" of the vanilla client makes a world folder. `client-world-screens.md`,
@@ -437,9 +511,10 @@ A world has its first start when its `initialized` is 0. A new world of SAVE-NEW
 first start.
 
 1. At the first start, before the first player joins, the server sets `spawn` and sets
-   `initialized` to 1. The spawn is the default of SAVE-LEVEL-001: the overworld, `0 0 0`, yaw 0
-   and pitch 0 (SAVE-DEV-002). A join then places a new player as SAVE-PLAYER-001, "Default
-   position", states for `S` at `0 0 0`.
+   `initialized` to 1. SAVE-NEW-003, paragraph "The first writes", states the moment of this
+   write. The spawn is the default of SAVE-LEVEL-001: the overworld, `0 0 0`, yaw 0 and pitch 0
+   (SAVE-DEV-002). A join then places a new player as SAVE-PLAYER-001, "Default position", states
+   for `S` at `0 0 0`.
 2. Each write of `level.dat` after the first start writes `initialized` 1.
 3. In a local world, the client plugin gives the UUID of the host to the server. The server then
    writes that UUID as `singleplayer_uuid` at each write of `level.dat`. The player file of the
@@ -482,7 +557,8 @@ then uses the `level.dat` that SAVE-LEVEL-002 restores.
 | missing | present | makes a new world. It reads the seed and the dimensions from the file. |
 | missing | missing | makes a new world. It first writes `world_gen_settings.dat`. |
 
-For a new world, the server writes these files before its first tick:
+For a new world, the server writes these files before its first tick, at the moment that the
+paragraph "The first writes" states:
 
 1. When `world_gen_settings.dat` is missing, the server writes it with the seed of its plugin
    configuration, the dimensions that the plugin gives or the dimensions of the world preset of
@@ -501,6 +577,32 @@ For a new world, the server writes these files before its first tick:
 The order makes a stop between the two writes harmless: the next start finds a new world with its
 seed, not a world with a missing file.
 
+**The first writes.** This paragraph applies to each first start (SAVE-NEW-002). The start list is
+that of `dimension-generator.md`, DIM-GEN-004.
+
+1. The server makes each dimension of the start list ready to open, with the tables of its
+   generator. Until then it changes no file of the save directory, except the content of
+   `session.lock` (SAVE-LOCK-002, step 1). The rename of SAVE-LEVEL-002, step 2, also waits. It
+   then comes before step 3.
+2. When a dimension of the start list cannot open (DIM-GEN-006), the server does not start. It
+   changes no file. The start returns an error that names the dimension and the cause.
+3. When each dimension is ready, the server writes `world_gen_settings.dat`, when it is missing.
+4. Then the server writes `level.dat` with `initialized` 1.
+5. Each other write comes after these two. Examples are `birth_clock.dat`, the other saved data
+   files, `dimension.dat`, a region file and a player file.
+
+A world that the mcrs client made has the two files before its first start, and its `initialized` is
+0 (`client-world-screens.md`, WORLD-WRITE-002, step 3). Step 3 then writes nothing, and step 4
+replaces `level.dat`. When the start fails, the two files stay as the client wrote them. The next
+start is a first start again.
+
+| Event at the first start | Files after it | The next start |
+| --- | --- | --- |
+| a dimension fails, and the server made the world | `session.lock` | makes a new world |
+| a dimension fails, and the client made the world | `session.lock`, the two files of the client | is a first start with the same seed |
+| a stop between steps 3 and 4, and the server made the world | also `world_gen_settings.dat` | makes a new world with the same seed |
+| a stop after step 4 | also `level.dat` | opens the world |
+
 The plugin configuration can state a default game mode. When the server opens a world with a
 `level.dat`, it writes the stated mode to `GameType` before the first tick. When the configuration
 states no mode, the server keeps the `GameType` of the world. The local server of the client states
@@ -508,7 +610,9 @@ no mode.
 
 Provenance: `design`. The reason for the refusal: a world with a `level.dat` and no seed is a
 damaged world, and a random seed changes its terrain at each column that the world generates
-again. `source_suggested` for the keys of a new world: the vanilla server writes the name of the
+again. The reason for the moment of the first writes: a generator that does not work must not get
+into the save, because then the next start fails too. `source_suggested` for the keys of a new
+world: the vanilla server writes the name of the
 world folder, the game mode of its configuration and commands off. Kind: semantic. Confidence:
 medium.
 
@@ -1629,6 +1733,11 @@ The server gives a column to the data layer with a write request at these moment
 4. At the save-all of a dimension that closes while the server runs. The host then sends a flush
    request to that dimension only. It does not wait for the answer (SAVE-IO-011).
 
+A user of the library can turn off item 2 for one dimension (SAVE-DIM-003, "Autosave"). The other
+items stay. A user can also save one dimension with a call. The server then runs the periodic write
+of SAVE-COLUMN-002 in that dimension and sends a flush request to it. The call gets its answer after
+the answer of the data layer. No tick waits for it.
+
 The server can offer the command `save-all`. For the columns, `save-all` runs the periodic write of
 SAVE-COLUMN-002 in each dimension. It sends no flush request. The command `save-all flush` also
 sends a flush request to each dimension. Its message of success comes after each dimension answered.
@@ -1948,8 +2057,8 @@ layer about the column holds its damage. The pause of SAVE-QUARANTINE-001 does n
 **Close.** When a dimension closes, its changes are lost. A dimension that opens again with the same
 dimension key gets the columns of the region files.
 
-**World state.** The server reads the weather, the game rules, the world clocks and the birth clock
-at the start. It never writes them.
+**World state.** The server reads the weather, the game rules, the world clocks, the birth clock and
+`start_dimensions.dat` at the start. It never writes them.
 
 **Players.** The server reads and writes no player file. Each join is the join of a player with no
 player file.
@@ -1964,6 +2073,227 @@ Results:
 
 Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high.
 
+## SAVE-DIM-001: The storage of a created dimension
+
+- **Observer:** a save file, and a user of the library.
+- **Behavior:** a template has one of these storages:
+
+| Storage | The server reads columns from | The server writes columns to | `dimension.dat` |
+| --- | --- | --- | --- |
+| world | the dimension directory | the dimension directory | yes |
+| folder | the named folder | the named folder | yes, with the key `folder` |
+| read-only folder | the named folder | memory only | no |
+| memory | nothing | memory only | no |
+
+- **Named folder:** a named folder has the layout of a dimension directory. The server uses only
+  its directory `region` and its `session.lock`. It ignores each other file, also a `dimension.dat`.
+  The generator of the template makes each column that the folder does not have.
+- **Memory:** in the storages "read-only folder" and "memory", the paragraphs "Columns", "Damage"
+  and "Close" of SAVE-READONLY-001 apply to the dimension. The other dimensions still write.
+- **Quarantine:** a dimension with the storage "folder" has its quarantine in the save directory of
+  the server (SAVE-QUARANTINE-001).
+- **Absent folder:** a create with the storage "folder" makes the named folder when it does not
+  exist. An open of the saved dimension does not make it, and the dimension cannot open. A
+  dimension with the storage "read-only folder" cannot open either when its folder does not exist.
+  A create that fails after the lock leaves the folder and its `session.lock`.
+- **Read-only world:** the storage "world" keeps the changes in memory, and the server writes no
+  `dimension.dat`. Such a dimension does not exist after its close.
+- **Errors:** in each of these cases, the call gets an error, and no file changes:
+
+| Case | Call |
+| --- | --- |
+| A part of the path of the key, between two `/`, is `region`, `entities`, `poi` or `data`. | create |
+| A source of DIM-GEN-004 has the key. | create |
+| The key has a `dimension.dat`, and the storage of the template is not the saved storage. The error names both. | create when the dimension does not exist |
+| The storage is "world", no source has the key, and `region` of the dimension directory has a region file. | create |
+| The dimension opens at the start, and its storage is "read-only folder" or "memory". | create; a change of the setting |
+| The path of the storage "folder" is not valid Unicode. | create |
+| The path is in the save directory of the server (SAVE-LOCK-004). | create |
+| The world is read-only, and the storage is "folder". | create |
+| The world is read-only, and the dimension opens at the start. | create; a change of the setting |
+| The world is read-only, or the storage is "read-only folder" or "memory". | a save of the dimension |
+| The world is read-only. | a delete |
+
+A row for "create" also applies to the call that creates a dimension only when it does not exist.
+The second row does not apply to that call, because it opens the saved dimension.
+
+Two storages are equal when they are the same row of the first table and have the same resolved
+path.
+
+Provenance: `design`. Reason for the key: the directory of the key `a:island/data` is in the
+dimension directory of `a:island`, so a delete of `a:island` also moves it (SAVE-DIM-004). Reason
+for the region file: nothing says which generator made its columns. Kind: semantic. Confidence:
+high.
+
+## SAVE-DIM-002: The file `dimension.dat`
+
+- **Observer:** a save file, and a user of the library.
+- **Path:** `<save>/dimensions/<namespace>/<path>/data/mcrs/dimension.dat`. The path is the same
+  for the storage "folder". The file is a saved data file with the layout of SAVE-DATA-001. The
+  compound `data` has these keys:
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | yes | The key of the dimension type. An inline dimension type is not permitted. |
+| `generator` | compound | yes | The generator, in the form of `generator` in `world_gen_settings.dat` (SAVE-DATA-001). |
+| `seed` | long | yes | The seed of the dimension. |
+| `generate_structures` | byte, 0 or 1 | yes | The structure option of the dimension. |
+| `folder` | string | no | The named folder of the storage "folder". When the key is absent, the storage is "world". |
+
+- **Values:** the server writes the seed and the structure option also when the template has none.
+  It then writes the values of the world. `folder` is the path as the user gave it. A relative path
+  starts at the working directory of the server.
+- **Seed:** the seed of the file is the seed of the whole dimension, not only of its generator.
+- **Example:** this is the content for the dimension `plots:island/1`, in the file
+  `<save>/dimensions/plots/island/1/data/mcrs/dimension.dat`. The value of `DataVersion` is the
+  world version of this game version. The provider selects the types of `plot_size` and `road`.
+
+```text
+{
+  DataVersion: <world version>,
+  data: {
+    type: "minecraft:overworld",
+    generator: {type: "plots:grid", plot_size: 42b, road: "minecraft:stone"},
+    seed: 42L,
+    generate_structures: 0b
+  }
+}
+```
+
+- **Write:** the server writes the file one time, for a create with the storage "world" or "folder".
+  The write occurs after the generator made its tables with no error. It occurs before the dimension
+  answers a call, runs a tick or writes a column. When the write fails, the call gets the error, and
+  the dimension does not open. The server never changes the file after this write.
+- **Missing file:** the dimension is not a created dimension.
+- **Damaged file:** the dimension cannot open (`dimension-generator.md`, DIM-GEN-006), and the file
+  does not change. The file is damaged in each of these cases:
+  - It does not read as gzip NBT.
+  - A required key is absent, or a key has another type.
+  - The root, or the compound `data`, has a key that this rule does not list.
+  - `DataVersion` is not the world version of this game version.
+  - `type` is not a dimension type of the server, or `generator` does not decode.
+- **Saved key:** a key with a damaged file is still a saved key. A create gets an error. A delete
+  works (SAVE-DIM-004).
+
+Provenance: `design`. The start reads this file only for the keys of the start list, so a closed
+dimension costs nothing. Kind: file format. Confidence: high.
+
+## SAVE-DIM-003: The file `start_dimensions.dat`
+
+- **Observer:** a save file, and a user of the library.
+- **Path:** `<save>/data/mcrs/start_dimensions.dat`. The file is a saved data file with the layout
+  of SAVE-DATA-001. The compound `data` has one key:
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `dimensions` | compound | yes | One compound for each created dimension that opens at the start. The key is the dimension key. The order has no meaning. |
+
+Each compound in `dimensions` has one key:
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `autosave` | byte, 0 or 1 | yes | Whether the periodic write runs in the dimension. |
+
+- **Example:**
+
+```text
+{
+  DataVersion: <world version>,
+  data: {
+    dimensions: {
+      "plots:main": {autosave: 1b},
+      "plots:island/1": {autosave: 0b}
+    }
+  }
+}
+```
+
+- **Autosave:** the value 0 stops only the periodic write of SAVE-IO-006, item 2, in that
+  dimension. The unload, the close, the shutdown and the command `save-all` still write its columns.
+  A dimension that is not in this file starts with the periodic write on, unless its template states
+  another value.
+- **Content:** the file holds only created dimensions with the storage "world" or "folder". Each
+  other dimension of the start list opens at each start without an entry.
+- **Write:** the server writes the file each time its content changes:
+  - A call creates or opens a dimension with a template. The template states whether the dimension
+    opens at the start, also for a saved dimension. The key then comes in or goes out, and the entry
+    gets the `autosave` of the template.
+  - A call changes one of the two settings of a dimension. A change of `autosave` for a key with
+    no entry does not change the file.
+  - A delete removes the entry (SAVE-DIM-004).
+- **No write:** a call that opens a saved dimension with no template does not change the file. The
+  close of a dimension and a failure to open do not change it either.
+- **Order:** for a create, this write comes after the write of `dimension.dat` and before the
+  dimension opens. When this write fails, the call gets the error and the dimension does not open.
+  `dimension.dat` stays, so the dimension is saved.
+- **Missing file:** the list is empty. The server does not make the file until the list changes.
+  When the last entry goes out, the file stays with an empty `dimensions`.
+- **Damaged file:** the server does not start, and the start returns an error that names the file.
+  It changes no file of the save directory. The cases are the first four cases of SAVE-DIM-002,
+  "Damaged file", and a key in `dimensions` that is not an identifier.
+- **Read-only world:** the server reads the file and opens its dimensions. It never writes the file.
+- **Missing recipe:** a key with no recipe in a source is a dimension that cannot open
+  (DIM-GEN-006). The entry stays.
+
+Provenance: `design`. Reason for the refusal of a damaged file: with an empty list, the next change
+replaces the file, and each other entry is lost. Kind: file format. Confidence: high.
+
+## SAVE-DIM-004: The delete of a dimension
+
+- **Observer:** a save file, and a user of the library.
+- **Behavior:** a user of the library can delete a dimension that has a `dimension.dat`, also when
+  the file is damaged. The dimension can be open or closed. The call has these steps:
+  1. The server removes the key from `start_dimensions.dat`, when the file has it.
+  2. When the dimension is open, the server closes it. The server waits until no record write of
+     the dimension can follow. It can drop the dirty columns.
+  3. The server makes the directory `<save>/deleted/<n>/`. `n` is a decimal number, 1 or more. It is
+     larger than each number that is in `deleted/`.
+  4. The server moves the directories `region`, `entities` and `poi` of the dimension directory, in
+     this order, into `<save>/deleted/<n>/`. It skips a directory that does not exist.
+  5. The server moves the directory `data` of the dimension directory in the same way. This move
+     takes `dimension.dat` away, so it is the last move.
+  6. The call gets its answer. The key has no `dimension.dat`, and a create can use it again.
+- **Move:** each move is one rename. The server forces the two parent directories before the next
+  step, as SAVE-REGION-007 states for a directory.
+- **What stays:** the server does not move or remove the dimension directory. The directory can
+  hold the directories of other dimensions, for example `cave` for the key `a:island/cave`. The
+  quarantine of the dimension also stays.
+- **Named folder:** for a `dimension.dat` with the key `folder`, the server skips step 4. It never
+  moves or removes a file of a named folder.
+- **Errors:** in each of these cases the call gets an error, and nothing changes:
+  - A player is in the dimension.
+  - The dimension is the spawn dimension.
+  - The key has no `dimension.dat`.
+  - A dimension file, the server list or the save has a key whose dimension directory is in one of
+    the four directories. An example is the key `a:island/data/x` for a delete of `a:island`.
+- **Failed step:** when a step fails, the call gets the error. The server does not undo the steps
+  before it. The dimension stays closed after step 2. A second delete completes the work.
+- **Later calls:** the server handles a later call for the same key after the delete.
+- **Next start:** the server removes each entry that is in `deleted/` at its start. It does this
+  while it holds the lock of SAVE-LOCK-002. When it cannot remove an entry, it writes a warning and
+  starts. A server with a read-only world removes nothing.
+
+A crash leaves one of these states:
+
+| The last complete step | State of the save | After the next start |
+| --- | --- | --- |
+| 1 or 2 | the dimension with all its files, and no entry in `start_dimensions.dat` | The dimension is closed. An open gives its saved columns. |
+| 3, or a part of 4 | `dimension.dat`, and some of the directories of step 4 | The dimension is closed. A second delete works. An open works too, and the generator makes the absent columns. |
+| 5 | no `dimension.dat` and no columns | The key is free. |
+
+Example: the files for a delete of `plots:island/1`, after step 5 and before the next start:
+
+```text
+<save>/deleted/1/region/r.0.0.mca
+<save>/deleted/1/data/mcrs/dimension.dat
+```
+
+When a source 2 to 4 of DIM-GEN-004 also has the key, the next open uses the recipe of that source.
+
+Provenance: `design`. Reason for the order: columns with no recipe block the key (SAVE-DIM-001), so
+the recipe goes last. Reason for the move: one rename is fast and atomic, and a removal of many
+files is not. Kind: durability. Confidence: high.
+
 ## SAVE-SHUTDOWN-001: Shutdown
 
 A shutdown request does these steps:
@@ -1976,7 +2306,8 @@ A shutdown request does these steps:
    flushed every dimension. This includes each dimension that closed earlier and whose flush is
    not complete (SAVE-IO-011).
 4. It writes `level.dat`, the weather, the game rules and the world clocks. Then it releases the
-   lock of the save directory (SAVE-LOCK-002) and exits.
+   lock of the save directory (SAVE-LOCK-002) and each lock of a named folder (SAVE-LOCK-004), and
+   exits.
 
 The chunk save happens before the write of the host state. A player that departs writes its player
 file before the shutdown completes. The server waits for each player that departs. The embedder handles a second signal. The server then exits
@@ -2036,12 +2367,32 @@ finite is an error. For a player the game replaces `UUID` with the UUID of the p
 
 Default position: a join reads `Dimension`, `Pos` and `Rotation` of the player file one by one.
 Each missing key takes its own default. A missing `Dimension` gives the dimension of `spawn`. When
-the server does not have that dimension, the join uses the overworld. A missing `Rotation` gives
+the dimension of `spawn` is not open, the join uses the overworld. A missing `Rotation` gives
 the yaw and pitch of `spawn`. A missing `Pos` gives the result of the spawn placement
 (`player-death.md`, PLD-RSP-005) in the dimension that the join uses. The start block `S` is the
 `S` of PLD-RSP-004, with the world border of that dimension (SAVE-DEV-006). Thus a player with no
 player file gets the position of a respawn with no respawn point. The x and z of the position are
 those of a block plus 0.5, and the y is a whole number.
+
+Closed dimension: a dimension can be closed when its player joins. The join then uses the world
+spawn, as if `Dimension`, `Pos` and `Rotation` were missing from the player file (SAVE-DEV-021).
+This applies when the dimension of `Dimension` is in one of these states:
+
+- It does not exist, it is closed, or it opens now and is not open yet.
+- A user of the library evicted it. An evicted dimension is open, but no player can enter it until
+  it closes and opens again.
+
+Each other key of the player file keeps its value, for example the inventory and the game mode. The
+server logs the player and the dimension key. The next save of the player writes the new
+dimension and position. A later open of the closed dimension does not move the player back.
+
+| Player file | State of `plots:island/1` | Join |
+| --- | --- | --- |
+| `Dimension` `plots:island/1`, `Pos` 100, 64, 100 | open | `plots:island/1` at 100, 64, 100 |
+| the same | closed or evicted | the world spawn: the dimension, the result of the spawn placement, and the yaw and pitch of `spawn` |
+| `Dimension` `plots:island/1`, no `Pos` | closed or evicted | the same as the row before |
+
+Provenance of this paragraph: `design`. Kind: deviation.
 
 With the default `spawn` of SAVE-LEVEL-001, `S` is `0 0 0` in the overworld. The default game
 mode of the world then gives these positions:
@@ -2552,3 +2903,16 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Bug reference:** `none`.
 - **Test:** a differential test uses a disk that keeps up with the write requests. It does not
   compare the tick in which a column loads or unloads under a slow disk.
+
+### SAVE-DEV-021: A join from a closed dimension uses the position of the world spawn
+
+- **Rule:** SAVE-PLAYER-001, paragraph "Closed dimension".
+- **Reference:** when the server does not have the dimension of `Dimension`, a join uses the
+  dimension of `spawn`. It keeps `Pos` and `Rotation` of the player file. Thus the player enters the
+  dimension of `spawn` at the coordinates of another dimension. The game never closes a dimension
+  while the server runs, so this occurs only after a data pack leaves the world.
+- **Reason:** the coordinates have no meaning in another dimension. The player can enter inside a
+  block, in the void or far from each other player. In mcrs, dimensions close in normal use.
+- **Visible to the client:** yes. The first position of the player is near the world spawn.
+- **Bug reference:** `none`.
+- **Test:** a differential test uses no player file with a dimension that the server does not have.
