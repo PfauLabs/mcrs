@@ -5,7 +5,7 @@ use std::io::Write;
 use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
-use mcrs_minecraft_codec::{ArgbInt, CutIntArray, IntArray};
+use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -881,7 +881,7 @@ fn read_uuid<E: de::Error>(fields: DataValueRef<'_>) -> Result<Uuid, E> {
         Some(v) => parse_hyphenated_uuid(v)
             .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
         None => required::<CutIntArray<4>, E>(fields, field_name::UUID)
-            .map(|CutIntArray(ints)| mcrs_minecraft_profile::ints_uuid(IntArray(ints))),
+            .map(mcrs_minecraft_profile::ints_uuid),
     }
 }
 
