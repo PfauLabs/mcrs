@@ -5,6 +5,7 @@ use crate::boss_bars::{self, WorldDarkness};
 use crate::eye_in_water::{EyeInWater, EyeInWaterSystems, probe_eye_in_water};
 use crate::frame_target::{FrameTarget, FrameTargetSystems, aim_frame};
 use crate::hotbar_sync::ApplySelectedSlot;
+use crate::online_players::{self, OnlinePlayers};
 use crate::player_killed::{self, PlayerKilled};
 use crate::request_respawn::{self, RequestRespawn};
 use crate::send_chat::{SendChat, send_chat};
@@ -23,6 +24,7 @@ impl Plugin for ClientWorldPlugin {
             .register_required_components::<LocalPlayer, EyeInWater>()
             .init_resource::<WheelInput>()
             .init_resource::<WorldDarkness>()
+            .init_resource::<OnlinePlayers>()
             .add_message::<ConnectionEnded>()
             .add_message::<PlayerKilled>()
             .add_message::<RequestRespawn>()
@@ -41,10 +43,13 @@ impl Plugin for ClientWorldPlugin {
             )
             .add_observer(player_killed::on_player_combat_kill)
             .add_observer(boss_bars::on_boss_event)
+            .add_observer(online_players::on_player_info_update)
+            .add_observer(online_players::on_player_info_remove)
             .add_systems(
                 Update,
                 (
                     boss_bars::clear_boss_bars.run_if(session_boundary),
+                    online_players::clear_online_players.run_if(session_boundary),
                     boss_bars::reset_world_darkness.run_if(on_message::<ConnectionEnded>),
                 )
                     .in_set(SessionSet::Clear),

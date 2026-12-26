@@ -13,6 +13,7 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::block_target::{EntityBox, Reach, Target, contains, target};
+use crate::online_players::OnlinePlayers;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, local_dimensions};
 use mcrs_minecraft_client_session::{LocalPlayer, look_direction};
@@ -39,6 +40,7 @@ pub struct Targets<'w, 's> {
     player: Query<'w, 's, Entity, With<LocalPlayer>>,
     riding: Query<'w, 's, &'static Riding>,
     equipment: Query<'w, 's, &'static Equipment>,
+    online: Res<'w, OnlinePlayers>,
     registries: Option<Res<'w, CurrentRegistries>>,
 }
 
@@ -61,6 +63,9 @@ impl Targets<'_, '_> {
         self.bodies
             .iter()
             .filter_map(move |(entity, client, motion, data, ticks)| {
+                if client.kind == EntityType::Player && self.online.is_spectator(client.uuid) {
+                    return None;
+                }
                 let radius = client.pick_radius(data, |kind| {
                     redirectable
                         .as_ref()
