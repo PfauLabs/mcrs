@@ -7,7 +7,7 @@
   between players)
 
 This RFD states the order in which the edge sends columns, scenery and map data to all players. It
-also states the limit for the bytes in flight. Read it before you change `ColumnViews`, `LinkWindow`
+also states how the players take turns. Read it before you change `ColumnViews`, `Slots`
 or `HeldScenery`, or before you write a plugin that shows its own entities to a player.
 
 ## Terms
@@ -23,8 +23,10 @@ or `HeldScenery`, or before you write a plugin that shows its own entities to a 
   respawn and a change of dimension each start a join.
 - **Answer**: the reply of a client that shows that it read a batch of columns or a group of scenery.
 - **In flight**: sent, not answered, and sent less than 20 ticks ago.
-- **Window**: the limit for the bytes in flight of all players together.
-- **Floor**: the smallest size of the window.
+- **Slot**: the right of one joining player to get its near maps and its far columns now.
+- **Probe**: a `ping` that measures how fast a client answers.
+- **Window** (superseded): the limit for the bytes in flight of all players together.
+- **Floor** (superseded): the smallest size of the window.
 
 ## Problem
 
@@ -43,11 +45,12 @@ A wall of map pictures makes this worse. The wall of the measured lobby has 44 m
 The maintainer made these choices:
 
 - the order of section 1;
-- the size of the window is not a constant for one link;
+- the size of the window is not a constant for one link (superseded: there is no window);
+- the engine gets no send speed and no limit in bytes for the link, as a constant or as a setting;
 - the rule uses no numbers of TCP from the kernel, because a simple rule in safe code is enough.
 
-The rule of section 2, its constants and the interface of section 3 come from the measurements and from
-the code.
+The rule of section 4, its constants and the interface of section 3 come from the measurements and from
+the code. Section 4 supersedes section 2.
 
 ### 1. The order
 
@@ -56,10 +59,9 @@ In each tick, the edge serves all players in this order:
 1. the near columns;
 2. the scenery of the near columns, item frames included;
 3. the map data of the near columns, and map data without a column;
-4. the far columns of each player that waited 5 seconds for the window;
-5. the other far columns;
-6. the scenery of the far columns, and of columns that are not in the view;
-7. the map data of these columns.
+4. the far columns;
+5. the scenery of the far columns, and of columns that are not in the view;
+6. the map data of these columns.
 
 The first version of this RFD had all map data in the last step. A player then saw empty frames on the
 walls around it until the full view was there. The maintainer thus moved the map data of the near columns
@@ -70,9 +72,11 @@ player, because each client and each column has its own pace.
 
 These rules apply to the columns, also after the join:
 
-- The near columns and the columns of step 4 have no shared limit. Only the pacing of the player and the
-  limit of one batch, 16 MiB, apply.
-- The other steps share the window. The scenery of the near columns is also one of them.
+- Steps 1, 2 and 5 have no shared limit. Only the pacing of the player and the limit of one batch,
+  16 MiB, apply to the columns.
+- During a join, steps 3, 4 and 6 need a slot. Section 4 gives the rule. A player that got a slot goes
+  through these steps at its own pace. The order between players applies to the players without a slot.
+- After the join, far columns need no slot.
 - The order uses the current position of the player. It thus applies also to a player that moves.
 - One tick can give a player two batches, one with near columns and one with far columns. A client that
   answers slowly can thus have one batch more than its limit, for example 11 instead of 10. This can
@@ -82,8 +86,9 @@ The order of scenery and map data applies only during a join:
 
 - The bridge holds scenery and its map data until the column is sent. It holds map data without a column
   until all near columns are sent.
-- A join ends when the player got all columns of its view once, and the window has room
-  for all that the bridge still holds. It ends after 100 ticks, which is 5 seconds, in any case.
+- A join ends when the player got all columns of its view once, and a slot is free for all that the
+  bridge still holds. It also ends after 100 ticks, which is 5 seconds. A tick in which the player waits
+  for a slot starts this count again.
 - At the end, the bridge sends all that it still holds, in the order in which it came.
 - After the join, scenery and map data go at once, as before this RFD. The bridge then holds nothing,
   reports nothing and sends no ping. A walk of the player starts no new join.
@@ -91,11 +96,14 @@ The order of scenery and map data applies only during a join:
 A respawn packet releases all that the bridge holds for the player. These packets go before the respawn
 packet and outside the order. The respawn then starts a new join.
 
-The bridge adds the released packets after the other packets of the same tick. The far columns of a
-player can thus go before the scenery of its near columns when one tick releases both. The order between
-two players for the room in the window does not change.
+The bridge adds the released packets after the other packets of the same tick. The edge thus sends no far
+column to a player while the bridge holds near scenery or near map data for it. It also sends none in the
+tick in which it releases them. A player thus always gets the maps of its near columns before its far
+columns, except after the 5 seconds.
 
-### 2. The window
+### 2. The window (superseded by section 4)
+
+This section is not in the code. It stays because the measurements below used it.
 
 The window is 9/8 of the highest recent answer rate, and at least the floor. The edge calculates it in
 each tick:
@@ -119,7 +127,7 @@ The answer to columns is the batch answer that each client sends. The answer to 
 a `pong`. The edge sends at most one `ping` for each player and tick, after the last group of that tick.
 Its answer is for all groups up to that tick. The id of the `ping` holds the tick, so a late answer from
 an earlier dimension never confirms a later group. The edge sends these pings only during a join. RFD 73 says that the server sends no play ping until a check reads the answers. This ping has a
-different reader, the window. It amends determination 1 of RFD 73 for the time of a join.
+different reader. It amends determination 1 of RFD 73 for the time of a join.
 
 An entry without an answer leaves the count after 20 ticks. Its bytes do not count as answered. A client
 that never answers thus cannot hold the window. When a player leaves a dimension or the server, its entries
@@ -155,19 +163,77 @@ go behind the removal until the end of the join. The removal thus never overtake
 Any other packet in an `OwnEntityState` goes at once, as before. The shared frames of RFD 83 work for
 both forms. A run of scenery has one target and one place in the order.
 
+The edge also sends probes during a join. See section 4.
+
 The edge and the bridge talk through `SceneryReport` and `SceneryRelease`. These are not payloads, and a
 plugin does not write them.
+
+### 4. The slots
+
+Bytes in the link have an order that no server can change. They also delay the packets of each player
+who already stands in the lobby. The bytes must thus wait in the server. The window did not do this: its
+floor of 128 MiB was larger than the queue of the link, and the link stayed full for the whole wave.
+
+The slots count players, not bytes:
+
+1. The players without a slot take the free slots in the order in which they joined.
+2. A player with a slot gets its near maps. From the next tick, it gets all its far columns.
+3. The player gives the slot back when its client answered all of this.
+4. A client that answers nothing for 20 ticks loses the slot. It can take a slot again.
+5. The held packets of step 6 take a slot only when no player waits for one.
+
+The number of slots comes only from the answers:
+
+1. The edge sends a probe before the first near columns of a join. It sends one more probe when the
+   player takes a slot, before the maps and the far columns. A probe is small. The slow start of TCP thus
+   does not make it late, as it does with the answer to a large batch.
+2. The edge compares an answer with the fastest answer of the same player in this join. The answer is late
+   when it needs 2 ticks more, or more than 2. A probe without an answer is late as soon as this time ends.
+3. When more answers are late than fast, the number falls by 1/8, but at least by 1. After that, only
+   probes that the edge sent later count. The number thus falls once for each round trip.
+4. In all other cases, the number grows, but only when a player waits for a slot. It grows by 1 for each
+   fast answer. It thus doubles in each round trip.
+5. After the first fall, it grows by 1 for each 8 fast answers. It thus grows by 1/8 in each round trip.
+6. When no player has a slot for 20 ticks, the fast growth of step 4 starts again. The number stays.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| First number of slots | 1 | also the smallest number |
+| Late limit | 2 ticks | the queue that the link can have |
+| Step | 1/8 | the fall and the growth |
+| Answer time | 20 ticks | a silent client loses its slot; an idle time starts the fast growth |
+| End of a join | 100 ticks | a player that does not wait for a slot gets all that the bridge holds |
+
+None of these values is a speed or a number of bytes.
 
 ## Open weaknesses
 
 - **The entities that the engine replicates are not in this order.** They go as before. A lobby that
   shows many of them does not get the full gain.
-- **A slow link can pass the limit.** An answer can need more than 20 ticks. The edge then stops the
-  count of bytes that still wait in the queue of the link.
+- **The first probe can wait in a full link.** The fastest answer of this player is then too slow, and the
+  rule can keep a longer queue.
+- **A player after its join has no slot.** A player that moves far in one step gets its far columns at once.
 - **The end of a join after 5 seconds has no order.** A player whose view is not complete then gets its
-  scenery and its map data together, outside the window. A client that never answers is such a player.
+  scenery and its map data together, without a slot. A client that never answers is such a player.
 
 ## Result
+
+The next table has the first run of the code of section 4, with 2300 players at 900 Mbit/s. Each value is a
+median in seconds. Each case has one run. "Window" is the rule of section 2 with the order of section 1.
+The standing delay is the time from an action of a player who already stands in the lobby to its answer. It
+is in milliseconds, as median / 95th percentile, and it includes the wait for the tick.
+
+| Rule | 25 columns | 44 maps | Full view | Standing delay |
+|---|---|---|---|---|
+| window | 0.99 | 1.66 | 4.96 | 104 / 169 |
+| slots | 0.79 | 3.71 | 3.98 | 86 / 138 |
+
+The maps of one player now come together with its far columns. In a wave, they thus come later than with
+the window, and the full view comes earlier. The other cases are not complete.
+
+### Results of the window
+
+All values below are from the rule of section 2, which the slots replace.
 
 The next table compares the two orders of the map data. Each value is the mean of the medians of two
 runs, in seconds. "Late maps" is the first version, with all map data in the last step. "Near maps" is
@@ -236,8 +302,8 @@ with one value gives only the median.
 ### What gets worse
 
 - **A large wall of maps delays the far columns of a wave.** The first table of this section shows it.
-- **The last players of a wave wait longest for the far columns.** They get their near columns early, but
-  the far columns wait for room in the window.
+- **The last players of a wave wait longest for the near maps and the far columns.** They get their near
+  columns early, but the other steps wait for a slot.
 
 ### What is not measured
 
@@ -266,25 +332,23 @@ with one value gives only the median.
   |---|---|---|---|---|
   | 25 columns, seconds | 0.61 | 0.72 | 1.06 | 1.18 |
 
-- **A queue of players.** RFD 83 rejects it. A queue gives the view distance a second meaning and delays
-  the full view by seconds.
+- **A queue of players** (superseded). RFD 83 rejects it, because a queue delays the full view by seconds.
+  This is only true for a queue with a fixed size. Section 4 has a queue that takes its size from the
+  answers, and that never delays the near columns.
 
 ## What reopens this decision
 
 - A lobby behind a proxy shows late near columns, because the narrow link is behind the proxy.
 - A lobby shows that the replicated entities delay the near columns. They then need a place in the order.
 - A real server shows that the late far columns disturb its players more than late map pictures.
-- A link of a real server is idle, and players still wait for the window. The floor is then too small.
-- A link of a real server is much slower than 300 Mbit/s. The floor is then possibly too large.
+- A link of a real server is idle, and many players still wait for a slot.
 
 ## Objections
 
 A second agent reviewed the first version of the code and of this text. Objections 4 to 9 come from it.
 
-1. **The floor is also a constant.** This stands. The window grows above the floor by a measurement. Below
-   the floor, one number applies to each link.
-2. **The bytes are counted before compression.** This stands. The link carries compressed bytes. The
-   answers are counted in the same unit, but the floor has no fixed size on the link.
+1. **The floor is also a constant.** This was correct. The slots have no floor.
+2. **The bytes are counted before compression.** This was correct. The slots count no bytes.
 3. **Most cases have one run.** This stands. The large differences are clear. The small ones are not.
 4. **Scenery of a column that never comes stays in memory without a limit.** This was correct. A hold now
    ends after 5 seconds and has a limit of 16 MiB for each player.
