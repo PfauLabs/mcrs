@@ -12,6 +12,7 @@ use tracing::{debug, warn};
 use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_opening::{Openings, dimension_pool};
 use crate::dim_tick::DimOutput;
+use crate::dimension_orders::hold_orders;
 use crate::dimension_stats::DimensionStats;
 use crate::roster::{CellPlayers, PlayerRoster};
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
@@ -51,6 +52,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
     let mut rest = DimOutput::default();
     for DimMerged { label, mut output } in merged {
         output.client.tiles.coalesce();
+        hold_orders(world, label, mem::take(&mut output.dimension_orders));
         let running = world.get_resource::<RunningDimensions>();
         let departures: Vec<RoutedDeparture> = mem::take(&mut output.departures)
             .into_iter()

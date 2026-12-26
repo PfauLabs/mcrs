@@ -1,0 +1,105 @@
+use std::path::PathBuf;
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
+use bevy_ecs::world::World;
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_save::SaveError;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+
+use crate::dimension_template::DimensionStorage;
+use crate::generator_types::GeneratorFailure;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecipeField {
+    DimensionType,
+    Generator,
+    Seed,
+    Structures,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DimensionOutcome {
+    Created,
+    Loaded,
+    LoadedOther(RecipeField),
+    AlreadyOpen,
+    Done,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum DimensionError {
+    #[error("the dimension is open")]
+    Open,
+    #[error("the dimension is not open")]
+    NotOpen,
+    #[error("the dimension is saved")]
+    Saved,
+    #[error("the dimension has no recipe")]
+    NoRecipe,
+    #[error("the dimension is evicted and not yet closed")]
+    Evicted,
+    #[error("the dimension is saved in {saved}, and the template asks for {asked}")]
+    OtherStorage {
+        saved: DimensionStorage,
+        asked: DimensionStorage,
+    },
+    #[error("the server has no right to write the world")]
+    NoWriteRight,
+    #[error("the dimension holds the world spawn")]
+    HoldsWorldSpawn,
+    #[error("players are inside the dimension")]
+    PlayersInside,
+    #[error("a part of the path of the dimension key is the name of a data folder")]
+    ReservedPath,
+    #[error("a dimension with no file cannot open at the start")]
+    NoFileToOpenAtStart,
+    #[error("the folder {0} is inside the save of the server")]
+    InsideSave(PathBuf),
+    #[error("the save {0} already has a dimension with the other write right")]
+    MixedWriteRights(PathBuf),
+    #[error("the folder of the dimension holds columns and no recipe")]
+    ColumnsWithoutRecipe,
+    #[error("the dimension key leaves the world save")]
+    OutsideSave,
+    #[error("no dimension type {0}")]
+    NoDimensionType(ResourceKeyBuf<DimensionType>),
+    #[error("no plugin adds the generator type {}", .0.location())]
+    NoGeneratorType(ChunkGenerator),
+    #[error(transparent)]
+    Generator(#[from] GeneratorFailure),
+    #[error("no world preset {preset} with the dimension {dimension}")]
+    NoPresetDimension {
+        preset: ResourceLocationBuf,
+        dimension: ResourceKeyBuf<Dimension>,
+    },
+    #[error("the registries are not loaded")]
+    NoRegistries,
+    #[error(transparent)]
+    Save(#[from] SaveError),
+    #[error("the engine does not carry out this order yet")]
+    NotCarriedOut,
+}
+
+#[derive(EntityEvent, Debug)]
+pub struct DimensionAnswer {
+    #[event_target]
+    pub request: Entity,
+    pub key: ResourceKeyBuf<Dimension>,
+    pub result: Result<DimensionOutcome, DimensionError>,
+}
+
+impl DimensionAnswer {
+    pub fn deliver(self, world: &mut World) {
+        let request = self.request;
+        if world.get_entity(request).is_err() {
+            return;
+        }
+        world.trigger(self);
+        if let Ok(request) = world.get_entity_mut(request) {
+            request.despawn();
+        }
+    }
+}

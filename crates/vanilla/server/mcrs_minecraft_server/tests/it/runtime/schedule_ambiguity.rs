@@ -2,7 +2,9 @@ use bevy_app::App;
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, StructureGeneration};
+use mcrs_minecraft_world_preset::dimension::{
+    DimensionEntries, DimensionEntry, StructureGeneration,
+};
 use mcrs_schedule_fixtures::ambiguous_schedules;
 
 #[test]
@@ -17,7 +19,7 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
             .to_string(),
     );
     plugins.network.announce_on_lan = false;
-    plugins.worlds.dimensions = Some(Dimensions::from([(
+    plugins.worlds.dimensions = Some(DimensionEntries::from([(
         "mcrs:ambiguity".parse().expect("a valid identifier"),
         DimensionEntry {
             dimension_type: crate::support::dimension_type("minecraft:overworld"),

@@ -1,0 +1,220 @@
+use bevy_app::{App, Plugin};
+use bevy_ecs::component::Component;
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::{EntityCommands, Query, Res};
+use glam::DVec3;
+use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command_argument::ResourceLocationArgument;
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets, Invocation};
+use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimensions::{
+    DimensionAnswer, DimensionStorage, DimensionTemplate, Dimensions, OpenAtStart,
+};
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_generation::GeneratorAppExt;
+use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
+use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_save::Autosave;
+use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
+use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
+
+use crate::sky_island::{SkyIsland, TOP};
+
+pub(crate) struct DimensionsPlugin;
+
+impl Plugin for DimensionsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_generator::<SkyIsland>();
+
+        app.add_command("island", |island| {
+            island.runs(visit_island);
+        });
+        app.add_command("dimensions", |mut dimensions| {
+            for (name, action) in ACTIONS {
+                dimensions
+                    .literal(name)
+                    .requires(CommandLevel::Gamemasters)
+                    .arg("dimension", ResourceLocationArgument)
+                    .runs_with(change_dimension, move |(key,), _| Change { action, key });
+            }
+        });
+    }
+}
+
+/// The player who enters when the island is open.
+#[derive(Component)]
+struct Visitor(PlayerSession);
+
+fn failure(text: &str) -> CommandFailure {
+    CommandFailure(text.to_owned().into_text())
+}
+
+fn visit_island(
+    call: Call,
+    targets: Res<CommandTargets>,
+    mut dimensions: Dimensions,
+) -> CommandResult {
+    let player = call
+        .invocation
+        .source
+        .player
+        .ok_or_else(|| failure("Only a player can do this"))?;
+    let uuid = targets
+        .players
+        .get(player)
+        .ok_or_else(CommandFailure::failed)?
+        .uuid;
+    let key = ResourceLocationBuf::new("example", &format!("island/{uuid}"))
+        .map_err(|_| CommandFailure::failed())?;
+    dimensions
+        .open_or_create(
+            ResourceKeyBuf::from_location(key),
+            DimensionTemplate::new(SkyIsland::of_radius(12)),
+        )
+        .insert((Visitor(player), AskedBy(call.invocation.clone())))
+        .observe(enter_island)
+        .observe(tell_answer);
+    Ok(1)
+}
+
+fn enter_island(
+    answer: On<DimensionAnswer>,
+    visitors: Query<&Visitor>,
+    players: Res<DimPlayerIndex>,
+    mut changes: MessageWriter<ChangeDimensionRequest>,
+) {
+    if answer.result.is_err() {
+        return;
+    }
+    // The player can leave this dimension before the answer comes.
+    let player = visitors
+        .get(answer.request)
+        .ok()
+        .and_then(|visitor| players.0.get(&visitor.0));
+    if let Some(&player) = player {
+        changes.write(ChangeDimensionRequest {
+            player,
+            to: answer.key.clone(),
+            transform: Transform {
+                translation: DVec3::new(0.5, f64::from(TOP) + 1.0, 0.5),
+                ..Transform::IDENTITY
+            },
+            cause: DimensionChangeCause::Travel,
+        });
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Action {
+    CreateIsland,
+    CreateArena,
+    CreateResource,
+    Open,
+    Save,
+    Evict,
+    Close,
+    Delete,
+    SetAutosave(Autosave),
+    SetOpenAtStart(OpenAtStart),
+}
+
+const ACTIONS: [(&str, Action); 12] = [
+    ("create_island", Action::CreateIsland),
+    ("create_arena", Action::CreateArena),
+    ("create_resource", Action::CreateResource),
+    ("open", Action::Open),
+    ("save", Action::Save),
+    ("evict", Action::Evict),
+    ("close", Action::Close),
+    ("delete", Action::Delete),
+    ("autosave_on", Action::SetAutosave(Autosave::On)),
+    ("autosave_off", Action::SetAutosave(Autosave::Off)),
+    ("start_on", Action::SetOpenAtStart(OpenAtStart::Yes)),
+    ("start_off", Action::SetOpenAtStart(OpenAtStart::No)),
+];
+
+struct Change<'a> {
+    action: Action,
+    key: ResourceLocation<'a>,
+}
+
+impl Input for Change<'_> {
+    type At<'a> = Change<'a>;
+}
+
+fn change_dimension(call: Call<Change>, mut dimensions: Dimensions) -> CommandResult {
+    let key = ResourceKeyBuf::from_location(call.input.key.to_buf());
+    let mut request = order(&mut dimensions, call.input.action, key)?;
+    request
+        .insert(AskedBy(call.invocation.clone()))
+        .observe(tell_answer);
+    Ok(1)
+}
+
+fn order<'a>(
+    dimensions: &'a mut Dimensions,
+    action: Action,
+    key: ResourceKeyBuf<Dimension>,
+) -> Result<EntityCommands<'a>, CommandFailure> {
+    Ok(match action {
+        Action::CreateIsland => dimensions.create(
+            key,
+            DimensionTemplate {
+                open_at_start: OpenAtStart::Yes,
+                ..DimensionTemplate::new(SkyIsland::of_radius(24))
+            },
+        ),
+        // Nothing of an arena stays after it closes.
+        Action::CreateArena => dimensions.create(
+            key,
+            DimensionTemplate {
+                structures: Some(StructureGeneration::Off),
+                storage: DimensionStorage::Memory,
+                ..DimensionTemplate::new(SkyIsland::of_radius(32))
+            },
+        ),
+        // The overworld of the default preset with a seed of its own.
+        Action::CreateResource => {
+            let template = dimensions
+                .template(NORMAL, &OVERWORLD.to_buf())
+                .map_err(|error| failure(&error.to_string()))?;
+            dimensions.create(
+                key,
+                DimensionTemplate {
+                    seed: Some(WorldSeed(42)),
+                    ..template
+                },
+            )
+        }
+        Action::Open => dimensions.open(key),
+        Action::Save => dimensions.save(key),
+        Action::Evict => dimensions.evict(key),
+        Action::Close => dimensions.close(key),
+        Action::Delete => dimensions.delete(key),
+        Action::SetAutosave(autosave) => dimensions.set_autosave(key, autosave),
+        Action::SetOpenAtStart(open_at_start) => dimensions.set_open_at_start(key, open_at_start),
+    })
+}
+
+/// The command that made a request.
+#[derive(Component)]
+struct AskedBy(Invocation);
+
+fn tell_answer(answer: On<DimensionAnswer>, asked: Query<&AskedBy>, mut reply: CommandAnswer) {
+    let Ok(AskedBy(invocation)) = asked.get(answer.request) else {
+        return;
+    };
+    match &answer.result {
+        Ok(outcome) => {
+            let message = format!("{}: {outcome:?}", answer.key).into_text();
+            reply.success(invocation, message, Feedback::Source);
+        }
+        Err(error) => reply.fail(invocation, failure(&format!("{}: {error}", answer.key))),
+    }
+}

@@ -3,12 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::pin::pin;
 
-use bevy_app::{App, Last, MainScheduleOrder, Plugin, SubApp};
+use bevy_app::SubApp;
 use bevy_ecs::change_detection::{DetectChanges, Mut};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
@@ -27,56 +26,24 @@ use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
 use crate::autosave::AutosaveCadence;
-use crate::dim_opening::Openings;
 use crate::dim_tick;
-use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensionsSet};
+use crate::dim_tick::{DimInput, DimOutput, DimWorld};
 use crate::dimension_stats::{DimensionStats, Measure};
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
-use mcrs_minecraft_engine_channel::{
-    DimClosed, DimDelivered, DimOpened, JoinPrepared, OnlinePlayers, RosterRow, RoutedInput,
-};
+use mcrs_minecraft_engine_channel::{OnlinePlayers, RosterRow, RoutedInput};
 use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
     SaveRequest, WantKind,
 };
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
+use mcrs_minecraft_engine_dimensions::DimensionAnswer;
 use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_minecraft_volume::ColumnLayout;
-
-pub struct DimCellsPlugin;
-
-impl Plugin for DimCellsPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_plugins(PlayerPersistencePlugin);
-        app.init_resource::<DimCells>();
-        app.init_resource::<Openings>();
-        app.init_resource::<PlayerRoster>();
-        app.init_resource::<RunningDimensions>();
-        app.init_resource::<WallClockStart>();
-        app.add_message::<DimOpened>();
-        app.add_message::<DimClosed>();
-        app.add_message::<JoinPrepared>();
-        app.add_message::<DimDelivered>();
-        app.add_message::<RoutedInput>();
-        if let Some(mut order) = app.world_mut().get_resource_mut::<MainScheduleOrder>() {
-            order.insert_after(Last, TickDimensions);
-        }
-        app.configure_sets(
-            TickDimensions,
-            (TickDimensionsSet::Route, TickDimensionsSet::Tick).chain(),
-        );
-        app.add_systems(
-            TickDimensions,
-            tick_dimensions.in_set(TickDimensionsSet::Tick),
-        );
-    }
-}
 
 #[derive(Resource)]
 pub struct DimCells {
@@ -150,6 +117,7 @@ struct Dim {
     layout: ColumnLayout,
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<GenerationAnswer>,
+    dimension_answers: Vec<DimensionAnswer>,
     store: SharedStore<RegionDisk>,
     pending: Option<PendingDisk>,
 }
@@ -185,6 +153,7 @@ impl Dim {
             layout,
             store_answers: Vec::new(),
             generated: Vec::new(),
+            dimension_answers: Vec::new(),
             store: SharedStore::new(Backing::None, store),
             pending: None,
         }
@@ -497,6 +466,13 @@ impl DimCells {
         }
     }
 
+    pub(crate) fn deliver_dimension_answer(&mut self, label: Entity, answer: DimensionAnswer) {
+        if let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label) {
+            dim.dimension_answers.push(answer);
+            self.awake.insert(label);
+        }
+    }
+
     pub fn put_generated(&mut self, label: Entity, answer: GenerationAnswer) {
         let GenerationAnswer { column, outcome } = answer;
         if self.save != SavePhase::Closed
@@ -607,6 +583,7 @@ impl DimCells {
             dim.unsent_from = next_tick;
             input.store_answers = mem::take(&mut dim.store_answers);
             input.generated_answers = mem::take(&mut dim.generated);
+            input.dimension_answers = mem::take(&mut dim.dimension_answers);
             input
         }));
         self.tick = next_tick;
@@ -863,6 +840,7 @@ impl<'h> Globals<'h> {
             column_requests,
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
+            dimension_answers: Vec::new(),
             measure: self.measure,
         }
     }

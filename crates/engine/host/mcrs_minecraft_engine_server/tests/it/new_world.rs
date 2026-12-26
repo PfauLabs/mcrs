@@ -14,7 +14,7 @@ use mcrs_minecraft_save::{
     LevelDat, RespawnData, SaveError, SaveLock, WorldGenSettings, read_level_dat, write_level_dat,
     write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use std::path::Path;
 fn started(worlds: DimensionWorldsPlugin) -> App {
@@ -86,7 +86,7 @@ fn written_by_a_creator(dir: &Path) {
     .unwrap();
 }
 
-fn preset_dimensions() -> Dimensions {
+fn preset_dimensions() -> DimensionEntries {
     test_registries()
         .registry::<WorldPreset>()
         .and_then(|presets| {

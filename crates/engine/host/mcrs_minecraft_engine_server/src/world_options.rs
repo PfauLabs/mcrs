@@ -21,14 +21,14 @@ use mcrs_minecraft_save::{
     write_world_gen_settings,
 };
 use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, Dimensions, StructureGeneration, bake, bake_list,
+    DimensionEntries, DimensionEntry, StructureGeneration, bake, bake_list,
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use tracing::info;
 
 #[derive(Resource, Clone)]
-pub(crate) struct PluginDimensions(pub Dimensions);
+pub(crate) struct PluginDimensions(pub DimensionEntries);
 
 #[derive(Resource)]
 pub(crate) struct StartGameMode(pub GameMode);
@@ -172,7 +172,7 @@ fn dimension_list(
 fn preset_dimensions<'r>(
     registries: &'r Registries,
     preset: &str,
-) -> Result<&'r Dimensions, WorldOpenError> {
+) -> Result<&'r DimensionEntries, WorldOpenError> {
     registries
         .registry::<WorldPreset>()
         .and_then(|presets| presets.get(presets.by_name(&ResourceLocationBuf::read(preset).ok()?)?))
@@ -186,7 +186,7 @@ fn preset_dimensions<'r>(
 }
 
 struct NewWorld<'a> {
-    dimensions: Option<&'a Dimensions>,
+    dimensions: Option<&'a DimensionEntries>,
     preset: &'a str,
     seed: i64,
     structures: StructureGeneration,
