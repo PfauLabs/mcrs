@@ -2,6 +2,7 @@ use crate::frame_output::FrameHook;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
+use crate::inbound::Refused;
 use crate::keep_alive::{AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
@@ -10,6 +11,8 @@ use crate::outbound::{
     WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
+#[cfg(not(target_family = "wasm"))]
+use crate::readers::Readers;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{
     FrameTarget, MadeForm, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedShape,
@@ -66,15 +69,20 @@ impl<T> MaybeSend for T {}
 const STALLED_WRITE: Duration = Duration::from_secs(30);
 
 #[cfg(not(target_family = "wasm"))]
-const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
 
 const HAS_TIMER: bool = cfg!(not(target_family = "wasm"));
 
-pub trait ByteStream: AsyncRead + AsyncWrite + Unpin + MaybeSend + 'static {
+pub trait ByteStream: Sized + AsyncRead + AsyncWrite + Unpin + MaybeSend + 'static {
     type Reader: AsyncRead + Unpin + MaybeSend + 'static;
     type Writer: AsyncWrite + Unpin + MaybeSend + 'static;
 
     fn split_stream(self) -> (Self::Reader, Self::Writer);
+
+    #[cfg(not(target_family = "wasm"))]
+    fn into_tcp(self) -> Result<tokio::net::TcpStream, Self> {
+        Err(self)
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -84,6 +92,10 @@ impl ByteStream for tokio::net::TcpStream {
 
     fn split_stream(self) -> (Self::Reader, Self::Writer) {
         self.into_split()
+    }
+
+    fn into_tcp(self) -> Result<tokio::net::TcpStream, Self> {
+        Ok(self)
     }
 }
 
@@ -303,6 +315,92 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     where
         S: ByteStream,
     {
+        let (stream, io) = self.replace_stream(());
+        let (reader, writer) = stream.split_stream();
+        let (_, io) = io.replace_stream(writer);
+        let (connection, reading) =
+            io.start_writer(peer, profile, inbound, transform, own, frame_hook);
+        spawn_reader(reader, reading);
+        connection
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn into_client_connection<T: FrameTransform + MaybeSend>(
+        self,
+        peer: Peer,
+        profile: &'static EndpointProfile,
+        transform: T,
+        own: ConnectionPackets,
+        frame_hook: Option<FrameHook>,
+        readers: &Readers<T>,
+    ) -> io::Result<RawConnection<T>>
+    where
+        S: ByteStream,
+    {
+        let inbound = Inbound::FromClient;
+        let own = Some(own);
+        let Some(admissions) = readers.admissions() else {
+            return Ok(self.into_raw_connection(peer, profile, inbound, transform, own, frame_hook));
+        };
+        let (stream, io) = self.replace_stream(());
+        match stream.into_tcp() {
+            Ok(stream) => {
+                let (socket, writer) = mcrs_socket_recv::split(stream)?;
+                let (_, io) = io.replace_stream(writer);
+                let (connection, reading) =
+                    io.start_writer(peer, profile, inbound, transform, own, frame_hook);
+                admissions.admit(socket, reading);
+                Ok(connection)
+            }
+            Err(stream) => {
+                let (_, io) = io.replace_stream(stream);
+                Ok(io.into_raw_connection(peer, profile, inbound, transform, own, frame_hook))
+            }
+        }
+    }
+}
+
+impl<S> PacketIo<S> {
+    fn replace_stream<N>(self, stream: N) -> (S, PacketIo<N>) {
+        let Self {
+            stream: old,
+            enc,
+            dec,
+            buf,
+            inbound,
+            outbound,
+            announced,
+            inbound_cipher,
+            outbound_cipher,
+            wake,
+        } = self;
+        let io = PacketIo {
+            stream,
+            enc,
+            dec,
+            buf,
+            inbound,
+            outbound,
+            announced,
+            inbound_cipher,
+            outbound_cipher,
+            wake,
+        };
+        (old, io)
+    }
+
+    fn start_writer<T: FrameTransform + MaybeSend>(
+        self,
+        peer: Peer,
+        profile: &'static EndpointProfile,
+        inbound: Inbound,
+        transform: T,
+        own: Option<ConnectionPackets>,
+        frame_hook: Option<FrameHook>,
+    ) -> (RawConnection<T>, Reading<T>)
+    where
+        S: AsyncWrite + Unpin + MaybeSend + 'static,
+    {
         let link = watch::Sender::<LinkState>::default();
         let link_state = link.subscribe();
         let (incoming_sender, incoming_receiver) =
@@ -317,7 +415,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (writer_end_sender, writer_end) = oneshot::channel();
         let (end_sender, reader_end) = oneshot::channel();
         let (release, released) = oneshot::channel();
-        let (reader, writer) = self.stream.split_stream();
         let (inbound_switch, switches) = flume::unbounded();
         let beats = own
             .as_ref()
@@ -326,7 +423,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (heartbeat, answers) = beats.then(|| heartbeat(link.clone())).unzip();
         let writer = WriterTask {
             writer: PacedWriter {
-                sink: writer,
+                sink: self.stream,
                 stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
                 link: link.clone(),
             },
@@ -356,11 +453,18 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             answers,
             link,
             wake: self.wake,
+            last: None,
+            sources: 0,
+            decoding: None,
         };
-        spawn_reader(reader, frames, incoming_sender, end_sender);
+        let reading = Reading {
+            frames,
+            sender: incoming_sender,
+            end: end_sender,
+        };
         spawn_writer(writer, batches, writer_end_sender, released);
 
-        RawConnection {
+        let connection = RawConnection {
             outgoing: outgoing_sender,
             rest: Some(rest_sender),
             release: Some(release),
@@ -379,7 +483,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             play_switch: None,
             queue,
             link: link_state,
-        }
+        };
+        (connection, reading)
     }
 }
 
@@ -407,7 +512,7 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
     mcrs_minecraft_protocol::wire::decode_whole(body).with_context(|| format!("reading {packet}"))
 }
 
-struct FrameReader<T: FrameTransform> {
+pub(crate) struct FrameReader<T: FrameTransform> {
     raw: BytesMut,
     state: InboundState,
     switches: flume::Receiver<InboundSwitch<T::InboundFact>>,
@@ -415,12 +520,21 @@ struct FrameReader<T: FrameTransform> {
     answers: Option<AnswerCheck>,
     link: watch::Sender<LinkState>,
     wake: Option<flume::Sender<()>>,
+    last: Option<Instant>,
+    sources: u32,
+    decoding: Option<Box<Decoding<T>>>,
 }
 
-struct Decoding<T: FrameTransform> {
+pub(crate) struct Decoding<T: FrameTransform> {
     dec: PacketDecoder,
     translated: Vec<PacketFrame>,
+    pending: Option<Pending>,
     buffers: T::Buffers,
+}
+
+struct Pending {
+    packet: ReceivedPacket,
+    pre_game: bool,
 }
 
 impl<T: FrameTransform> Default for Decoding<T> {
@@ -428,30 +542,38 @@ impl<T: FrameTransform> Default for Decoding<T> {
         Self {
             dec: PacketDecoder::new(),
             translated: Vec::new(),
+            pending: None,
             buffers: T::Buffers::default(),
         }
     }
 }
 
-fn spawn_reader<R, T>(
-    mut reader: R,
-    mut frames: FrameReader<T>,
-    mut incoming_sender: InboundSender,
-    end: oneshot::Sender<EndReason>,
-) where
+pub(crate) struct Reading<T: FrameTransform> {
+    pub(crate) frames: FrameReader<T>,
+    pub(crate) sender: InboundSender,
+    pub(crate) end: oneshot::Sender<EndReason>,
+}
+
+fn spawn_reader<R, T>(mut reader: R, reading: Reading<T>)
+where
     R: AsyncRead + Unpin + MaybeSend + 'static,
     T: FrameTransform + MaybeSend,
 {
+    let Reading {
+        mut frames,
+        mut sender,
+        end,
+    } = reading;
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
-        read_until_closed(&mut reader, &mut frames, &mut incoming_sender, end).await;
+        read_until_closed(&mut reader, &mut frames, &mut sender, end).await;
         drop(frames);
-        drop(incoming_sender);
+        drop(sender);
         drain(&mut reader).await;
     });
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        reader_loop(&mut reader, &mut frames, &mut incoming_sender, end).await;
+        reader_loop(&mut reader, &mut frames, &mut sender, end).await;
     });
 }
 
@@ -462,7 +584,12 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
     incoming_sender: &mut InboundSender,
     end: oneshot::Sender<EndReason>,
 ) {
-    let receiver_dropped = incoming_sender.receiver_dropped();
+    let receiver = incoming_sender.take_receiver();
+    let receiver_dropped = async {
+        if let Some(receiver) = receiver {
+            let _ = receiver.await;
+        }
+    };
     tokio::select! {
         () = reader_loop(reader, frames, incoming_sender, end) => {}
         () = receiver_dropped => {}
@@ -489,6 +616,10 @@ async fn reader_loop<R: AsyncRead + Unpin, T: FrameTransform>(
     end: oneshot::Sender<EndReason>,
 ) {
     let reason = read_frames(reader, frames, incoming_sender).await;
+    report_end(end, reason);
+}
+
+pub(crate) fn report_end(end: oneshot::Sender<EndReason>, reason: EndReason) {
     if !matches!(reason, EndReason::PeerClosed) {
         warn!("the reader ends the session: {reason}");
     }
@@ -500,117 +631,172 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
 ) -> EndReason {
-    let FrameReader {
-        raw,
-        state,
-        switches,
-        transform,
-        answers,
-        link,
-        wake,
-    } = frames;
-    let mut last: Option<Instant> = None;
-    let mut decoding: Option<Box<Decoding<T>>> = None;
-    let mut sources = 0u32;
     loop {
-        if let Err(reason) = state.sync(switches, raw, transform).await {
-            return reason;
-        }
-        let Decoding {
-            dec,
-            translated,
-            buffers,
-        } = &mut **decoding.get_or_insert_default();
-        let frame = match dec.try_next_packet(state.compression) {
-            Ok(Some(frame)) => frame,
-            Ok(None) => {
-                if let Some(end) = frame_end(raw) {
-                    dec.queue_bytes(raw.split_to(end));
-                    continue;
-                }
-                decoding = None;
-                if let Err(reason) = read_more(reader, raw, state, link).await {
-                    return reason;
-                }
-                continue;
-            }
-            Err(error) => return EndReason::Frame(error),
+        let next = match frames.advance(incoming_sender, &mut None) {
+            Ok(Step::NeedsBytes) => frames.read_more(reader).await,
+            Ok(Step::Held) => frames.next_switch().await,
+            Ok(Step::Full) => incoming_sender
+                .room()
+                .await
+                .map_err(|_| EndReason::Internal),
+            Err(reason) => Err(reason),
         };
-        count(link, |traffic| {
-            traffic.received_frames = traffic.received_frames.saturating_add(1);
-        });
-        sources = sources.saturating_add(1);
-        match transform.inbound(&frame, translated, buffers) {
-            Ok(Translated::Unchanged) => translated.push(frame),
-            Ok(Translated::Written) if translated.is_empty() => {
-                if sources > MAX_SOURCES_WITHOUT_OUTPUT {
-                    return EndReason::Budget(Budget::Sources { count: sources });
-                }
-                continue;
-            }
-            Ok(Translated::Written) => {}
-            Err(fault) => return EndReason::Transform(fault),
-        }
-        for frame in translated.drain(..) {
-            state.frame_done(frame.id, raw);
-            let now = Instant::now();
-            let timestamp = last
-                .and_then(|last| last.checked_add(Duration::from_nanos(1)))
-                .map_or(now, |next| next.max(now));
-            last = Some(timestamp);
-            if let (Some(answers), Some(client_state)) = (answers.as_ref(), state.client_state)
-                && let Err(reason) =
-                    answers.received(client_state, frame.id, &frame.body, timestamp)
-            {
-                return reason;
-            }
-            let pre_game = state
-                .client_state
-                .is_some_and(|state| state != ConnectionState::Game);
-            let verdict = state.judge(frame.id, &frame.body);
-            let packet = ReceivedPacket {
-                timestamp,
-                id: frame.id,
-                payload: frame.body,
-                verdict,
-                sources: mem::take(&mut sources),
-            };
-            if incoming_sender.send(packet).await.is_err() {
-                return EndReason::Internal;
-            }
-            if pre_game && let Some(wake) = wake.as_ref() {
-                let _ = wake.try_send(());
-            }
+        if let Err(reason) = next {
+            return reason;
         }
     }
 }
 
-async fn read_more<R: AsyncRead + Unpin>(
-    reader: &mut R,
-    raw: &mut BytesMut,
-    state: &mut InboundState,
-    link: &watch::Sender<LinkState>,
-) -> Result<(), EndReason> {
-    let start = raw.len();
-    let read = if raw.is_empty() {
-        *raw = BytesMut::new();
-        read_idle(reader, raw).await
-    } else {
-        if raw.capacity() - raw.len() < MIN_READ_SIZE {
-            raw.reserve(READ_BUF_SIZE);
-        }
-        reader.read_buf(raw).await
-    };
-    match read {
-        Ok(0) => Err(EndReason::PeerClosed),
-        Ok(read) => {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    NeedsBytes,
+    Held,
+    Full,
+}
+
+impl<T: FrameTransform> FrameReader<T> {
+    pub(crate) fn advance(
+        &mut self,
+        sender: &mut InboundSender,
+        spare: &mut Option<Box<Decoding<T>>>,
+    ) -> Result<Step, EndReason> {
+        let Self {
+            raw,
+            state,
+            switches,
+            transform,
+            answers,
+            link,
+            wake,
+            last,
+            sources,
+            decoding,
+        } = self;
+        loop {
+            let Decoding {
+                dec,
+                translated,
+                pending,
+                buffers,
+            } = &mut **decoding.get_or_insert_with(|| spare.take().unwrap_or_default());
+            if let Some(Pending { packet, pre_game }) = pending.take() {
+                match sender.try_send(packet) {
+                    Ok(()) => {}
+                    Err(Refused::Full(packet)) => {
+                        *pending = Some(Pending { packet, pre_game });
+                        return Ok(Step::Full);
+                    }
+                    Err(Refused::Closed) => return Err(EndReason::Internal),
+                }
+                if pre_game && let Some(wake) = wake.as_ref() {
+                    let _ = wake.try_send(());
+                }
+            }
+            if let Some(frame) = translated.pop() {
+                state.frame_done(frame.id, raw);
+                let now = Instant::now();
+                let timestamp = last
+                    .and_then(|last| last.checked_add(Duration::from_nanos(1)))
+                    .map_or(now, |next| next.max(now));
+                *last = Some(timestamp);
+                if let (Some(answers), Some(client_state)) = (answers.as_ref(), state.client_state)
+                {
+                    answers.received(client_state, frame.id, &frame.body, timestamp)?;
+                }
+                let pre_game = state
+                    .client_state
+                    .is_some_and(|state| state != ConnectionState::Game);
+                let verdict = state.judge(frame.id, &frame.body);
+                *pending = Some(Pending {
+                    packet: ReceivedPacket {
+                        timestamp,
+                        id: frame.id,
+                        payload: frame.body,
+                        verdict,
+                        sources: mem::take(sources),
+                    },
+                    pre_game,
+                });
+                continue;
+            }
+            if !state.sync(switches, raw, transform)? {
+                return Ok(Step::Held);
+            }
+            let frame = match dec.try_next_packet(state.compression) {
+                Ok(Some(frame)) => frame,
+                Ok(None) => {
+                    if let Some(end) = frame_end(raw) {
+                        dec.queue_bytes(raw.split_to(end));
+                        continue;
+                    }
+                    *spare = decoding.take();
+                    return Ok(Step::NeedsBytes);
+                }
+                Err(error) => return Err(EndReason::Frame(error)),
+            };
             count(link, |traffic| {
-                traffic.received_bytes = traffic.received_bytes.saturating_add(read as u64);
+                traffic.received_frames = traffic.received_frames.saturating_add(1);
             });
-            state.decrypt_from(raw, start);
-            Ok(())
+            *sources = sources.saturating_add(1);
+            match transform.inbound(&frame, translated, buffers) {
+                Ok(Translated::Unchanged) => translated.push(frame),
+                Ok(Translated::Written) if translated.is_empty() => {
+                    if *sources > MAX_SOURCES_WITHOUT_OUTPUT {
+                        return Err(EndReason::Budget(Budget::Sources { count: *sources }));
+                    }
+                }
+                Ok(Translated::Written) => translated.reverse(),
+                Err(fault) => return Err(EndReason::Transform(fault)),
+            }
         }
-        Err(error) => Err(EndReason::Io(error.kind())),
+    }
+
+    async fn next_switch(&mut self) -> Result<(), EndReason> {
+        let switch = self
+            .switches
+            .recv_async()
+            .await
+            .map_err(|_| EndReason::Internal)?;
+        self.state.apply(switch, &mut self.raw, &mut self.transform);
+        Ok(())
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn receive(&mut self, bytes: &[u8]) {
+        if self.raw.is_empty() {
+            self.raw = BytesMut::new();
+        }
+        self.raw.extend_from_slice(bytes);
+        self.received(bytes.len());
+    }
+
+    fn received(&mut self, read: usize) {
+        count(&self.link, |traffic| {
+            traffic.received_bytes = traffic.received_bytes.saturating_add(read as u64);
+        });
+        let start = self.raw.len().saturating_sub(read);
+        self.state.decrypt_from(&mut self.raw, start);
+    }
+
+    async fn read_more<R: AsyncRead + Unpin>(&mut self, reader: &mut R) -> Result<(), EndReason> {
+        let raw = &mut self.raw;
+        let read = if raw.is_empty() {
+            *raw = BytesMut::new();
+            read_idle(reader, raw).await
+        } else {
+            if raw.capacity() - raw.len() < MIN_READ_SIZE {
+                raw.reserve(READ_BUF_SIZE);
+            }
+            reader.read_buf(raw).await
+        };
+        match read {
+            Ok(0) => Err(EndReason::PeerClosed),
+            Ok(read) => {
+                self.received(read);
+                Ok(())
+            }
+            Err(error) => Err(EndReason::Io(error.kind())),
+        }
     }
 }
 
@@ -668,25 +854,19 @@ impl InboundState {
         }
     }
 
-    async fn sync<T: FrameTransform>(
+    fn sync<T: FrameTransform>(
         &mut self,
         switches: &flume::Receiver<InboundSwitch<T::InboundFact>>,
         raw: &mut BytesMut,
         transform: &mut T,
-    ) -> Result<(), EndReason> {
+    ) -> Result<bool, EndReason> {
         loop {
-            let message = if self.held {
-                switches
-                    .recv_async()
-                    .await
-                    .map_err(|_| EndReason::Internal)?
-            } else {
-                let Ok(message) = switches.try_recv() else {
-                    return Ok(());
-                };
-                message
-            };
-            self.apply(message, raw, transform);
+            match switches.try_recv() {
+                Ok(switch) => self.apply(switch, raw, transform),
+                Err(_) if !self.held => return Ok(true),
+                Err(flume::TryRecvError::Empty) => return Ok(false),
+                Err(flume::TryRecvError::Disconnected) => return Err(EndReason::Internal),
+            }
         }
     }
 
@@ -1962,6 +2142,9 @@ mod tests {
             answers: None,
             link: watch::Sender::default(),
             wake: None,
+            last: None,
+            sources: 0,
+            decoding: None,
         }
     }
 

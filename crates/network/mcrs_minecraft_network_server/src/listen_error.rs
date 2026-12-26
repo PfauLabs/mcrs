@@ -1,5 +1,6 @@
 use std::io;
 
+use mcrs_minecraft_network::ReaderStartError;
 use mcrs_minecraft_protocol::PacketError;
 use thiserror::Error;
 use wtransport::tls::error::InvalidSan;
@@ -27,6 +28,8 @@ pub enum ListenError {
     Encode(#[from] EncodeError),
     #[error(transparent)]
     Identity(#[from] InvalidSan),
+    #[error(transparent)]
+    Reader(#[from] ReaderStartError),
     #[error("the self-signed identity holds no certificate")]
     NoCertificate,
 }

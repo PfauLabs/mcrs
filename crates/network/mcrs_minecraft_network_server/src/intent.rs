@@ -4,8 +4,10 @@ use crate::forwarding::ForwardedIdentity;
 use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
-use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
-use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
+use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
+use mcrs_minecraft_network::{
+    ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection, Readers,
+};
 use mcrs_minecraft_protocol::frame::{CloseClass, FrameTransform, TransformSelector};
 use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -30,6 +32,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) selector: S,
     pub(crate) wake: Option<flume::Sender<()>>,
     pub(crate) bungeecord: Option<BungeeCordTrust>,
+    pub(crate) readers: Readers<S::Transform>,
 }
 
 pub struct AcceptedConnection<T: FrameTransform> {
@@ -204,14 +207,14 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
             };
             let raw = io
                 .with_pre_game_wake(settings.wake.clone())
-                .into_raw_connection(
+                .into_client_connection(
                     peer,
                     profile,
-                    Inbound::FromClient,
                     transform,
-                    Some(settings.own),
+                    settings.own,
                     frame_hook,
-                );
+                    &settings.readers,
+                )?;
             settings
                 .connections
                 .send(AcceptedConnection {

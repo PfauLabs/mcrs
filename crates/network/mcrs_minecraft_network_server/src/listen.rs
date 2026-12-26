@@ -8,7 +8,7 @@ use crate::upstream::Upstream;
 use crate::webtransport::WebTransportEndpoint;
 use crate::{lan, webtransport};
 use bytes::Bytes;
-use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource};
+use mcrs_minecraft_network::{ConnectionPackets, KeepAliveSource, ReadMode, Readers};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::SocketAddr;
@@ -35,6 +35,7 @@ pub struct ListenSettings<S: TransformSelector> {
     pub keep_alive: KeepAliveSource,
     pub selector: S,
     pub wake: Option<flume::Sender<()>>,
+    pub read_mode: ReadMode,
 }
 
 pub struct Listening<S: TransformSelector> {
@@ -149,6 +150,7 @@ pub fn listen<S: TransformSelector>(
         selector: settings.selector,
         wake: settings.wake,
         bungeecord: settings.bungeecord,
+        readers: Readers::start(settings.read_mode)?,
     };
     status.publish(&StatusPlayers::default())?;
 

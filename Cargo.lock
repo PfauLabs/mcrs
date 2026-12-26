@@ -3932,6 +3932,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "io-uring"
+version = "0.7.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42a8b27af47f173c8ccb750868620435d2afc8190ca314356f9dc29470274123"
+dependencies = [
+ "bitflags 2.10.0",
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10650,6 +10661,7 @@ dependencies = [
  "mcrs_minecraft_session",
  "mcrs_minecraft_text",
  "mcrs_minecraft_wire",
+ "mcrs_socket_recv",
  "mcrs_test_alloc",
  "rand 0.10.0",
  "rustc-hash 2.1.1",
@@ -14572,6 +14584,15 @@ name = "mcrs_schedule_fixtures"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+]
+
+[[package]]
+name = "mcrs_socket_recv"
+version = "0.6.0"
+dependencies = [
+ "io-uring",
+ "rustix 1.1.4",
+ "tokio",
 ]
 
 [[package]]
