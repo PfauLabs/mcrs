@@ -12626,7 +12626,6 @@ dependencies = [
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_voxel",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -12708,7 +12707,6 @@ dependencies = [
  "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
- "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_player_death",
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_player_state",
