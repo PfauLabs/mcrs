@@ -5,6 +5,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_debug_value::DebugChange;
+use mcrs_minecraft_debug_value::DebugType;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -27,6 +28,9 @@ pub(crate) fn publish_values(
             continue;
         };
         let Some(tile) = published.tile() else {
+            waiting.retain(|held: &SetDebugValue| {
+                held.entity != value.entity || !replaces(&value.change, &held.change)
+            });
             waiting.push(value);
             continue;
         };
@@ -37,4 +41,18 @@ pub(crate) fn publish_values(
         );
     }
     values.write_batch(waiting);
+}
+
+fn replaces(new: &DebugChange, old: &DebugChange) -> bool {
+    match new {
+        DebugChange::Update(update) => update.kind() == kind_of(old),
+        DebugChange::Countdown(_) => matches!(old, DebugChange::Countdown(_)),
+    }
+}
+
+fn kind_of(change: &DebugChange) -> DebugType {
+    match change {
+        DebugChange::Update(update) => update.kind(),
+        DebugChange::Countdown(_) => DebugType::EntityPaths,
+    }
 }
