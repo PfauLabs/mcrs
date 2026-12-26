@@ -1,3 +1,5 @@
+use mcrs_minecraft_worldgen_column::ReadyColumnError;
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum FlatSettingsError {
@@ -17,4 +19,6 @@ pub enum FlatSettingsError {
     NoFallbackBiome,
     #[error("the flat biome has the id {0}, which does not fit a biome container")]
     BiomeId(u16),
+    #[error(transparent)]
+    Column(#[from] ReadyColumnError),
 }

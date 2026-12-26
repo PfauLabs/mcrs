@@ -26,6 +26,7 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_heightmap.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

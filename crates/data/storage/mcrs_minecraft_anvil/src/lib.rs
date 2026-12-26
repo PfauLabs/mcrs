@@ -18,7 +18,7 @@ pub use column_ticks::{ColumnTicks, StoredTick};
 pub use palette::{PaletteLookup, Properties};
 pub use record::{BlendingData, Heightmaps, UpgradeData};
 pub use retrogen::RetroGen;
-pub use stored_column::{StoredColumn, StoredSection};
+pub use stored_column::{StoredColumn, StoredSection, stored_column};
 pub use structures::{ChunkStructures, DroppedStructure, StructureStart};
 pub use ticks::{SavedBlockTick, SavedFluidTick, SavedTick};
 pub use write::{PaletteId, PaletteNames, write_chunk};

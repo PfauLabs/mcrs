@@ -1,7 +1,7 @@
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_world_preset::chunk_generator::FlatChunkGenerator;
-use mcrs_minecraft_worldgen_column::{ColumnDraft, ColumnGenerator, DraftSection, PlanInputs};
+use mcrs_minecraft_worldgen_column::{ColumnDraft, ColumnGenerator, PlanInputs, ReadyColumn};
 use mcrs_voxel::ColumnPos;
 use serde::{Deserialize, Serialize};
 
@@ -15,25 +15,21 @@ pub struct FlatGenerator(pub FlatChunkGenerator);
 impl ColumnGenerator for FlatGenerator {
     const TYPE: ResourceLocation<'static> = rl!("minecraft:flat");
 
-    type Plan = Vec<DraftSection>;
+    type Plan = ReadyColumn;
     type Error = FlatSettingsError;
 
-    fn plan(&self, inputs: &PlanInputs<'_>) -> Result<Vec<DraftSection>, FlatSettingsError> {
+    fn plan(&self, inputs: &PlanInputs<'_>) -> Result<ReadyColumn, FlatSettingsError> {
         let settings = FlatSettings::read(&self.0, inputs.blocks, inputs.registries)?;
         let biomes = BiomePalette::homogeneous(settings.biome);
-        Ok(settings
-            .layers
-            .block_palettes(inputs.layout)
-            .into_iter()
-            .map(|blocks| Some((blocks, biomes.clone())))
-            .collect())
+        let palettes = settings.layers.block_palettes(inputs.layout);
+        Ok(inputs.ready_column(|draft| {
+            for (section_y, blocks) in draft.layout().section_ys().zip(palettes) {
+                draft.set_section(section_y, blocks, biomes.clone());
+            }
+        })?)
     }
 
-    fn column(plan: &Vec<DraftSection>, _: ColumnPos, out: &mut ColumnDraft) {
-        for (section_y, section) in out.layout().section_ys().zip(plan) {
-            if let Some((blocks, biomes)) = section {
-                out.set_section(section_y, blocks.clone(), biomes.clone());
-            }
-        }
+    fn column(plan: &ReadyColumn, _: ColumnPos, out: &mut ColumnDraft) {
+        out.copy(plan);
     }
 }

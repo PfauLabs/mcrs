@@ -1,23 +1,21 @@
-use std::collections::VecDeque;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+use std::time::{Duration, Instant};
 
 use bevy_ecs::component::Component;
 use bevy_ecs::system::Query;
-use bevy_tasks::{AsyncComputeTaskPool, Task};
-use mcrs_engine_link::{InFlight, Link, Placement, Stage, Step, TaskOutcome};
-use mcrs_minecraft_anvil::{ChunkStructures, ColumnTicks, StoredColumn, StoredSection};
-use mcrs_minecraft_chunk::ChunkBlocks;
+use bevy_tasks::{AsyncComputeTaskPool, Task, TaskPool};
+use mcrs_engine_link::{InFlight, Link, Stage, StageHost, Step, TaskOutcome};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
-use mcrs_minecraft_engine_section::section_states;
-use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
+use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_worldgen_column::{ColumnDraft, ColumnGenerator, OutsideColumn};
+use mcrs_minecraft_worldgen_column::{ColumnDraft, ColumnGenerator};
 use mcrs_voxel::ColumnPos;
 use tracing::error;
 
 use crate::column_answers::ColumnAnswers;
 use crate::column_requests::ColumnRequests;
-use crate::stored_column::stored_column;
 
 #[derive(Component)]
 pub(crate) struct ColumnDriver<G: ColumnGenerator> {
@@ -25,19 +23,22 @@ pub(crate) struct ColumnDriver<G: ColumnGenerator> {
 }
 
 impl<G: ColumnGenerator> ColumnDriver<G> {
-    pub(crate) fn new(plan: G::Plan, tables: ColumnTables) -> Self {
+    pub(crate) fn new(plan: G::Plan, tables: ColumnTables, host: StageHost<'_>) -> Self {
         let stage = ColumnStage {
             inputs: ColumnInputs {
                 plan: Baked::new(plan),
                 tables: Baked::new(tables),
             },
-            drafts: Vec::new(),
-            wanted: VecDeque::new(),
+            wanted: BinaryHeap::new(),
+            received: 0,
             running: InFlight::default(),
+            dealt: Vec::new(),
+            spare: Vec::new(),
+            held: Vec::new(),
             answers: Vec::new(),
         };
         Self {
-            link: Link::new(stage, Placement::Inline),
+            link: Link::new(stage, host),
         }
     }
 }
@@ -62,71 +63,117 @@ impl<G: ColumnGenerator> ColumnInputs<G> {
         }
     }
 
-    fn generate(&self, column: ColumnPos, mut draft: ColumnDraft) -> GeneratedColumn {
+    fn generate(&self, column: ColumnPos, draft: &mut ColumnDraft) -> GenerationAnswer {
         draft.begin(column, self.tables.biome);
-        G::column(&self.plan, column, &mut draft);
-        let outcome = match self.tables.store(&mut draft) {
-            Ok(stored) => GenerationOutcome::Generated(Box::new(stored)),
-            Err(outside) => {
-                error!(generator = %G::TYPE, ?column, %outside, "a column was not generated");
+        G::column(&self.plan, column, draft);
+        let outcome = match draft.finish(self.tables.states, &self.tables.predicates) {
+            Ok(stored) => GenerationOutcome::Generated(stored),
+            Err(error) => {
+                error!(generator = %G::TYPE, ?column, %error, "a column was not generated");
                 GenerationOutcome::Failed
             }
         };
-        GeneratedColumn {
-            draft,
-            answer: GenerationAnswer { column, outcome },
-        }
+        GenerationAnswer { column, outcome }
     }
 }
 
-impl ColumnTables {
-    fn store(&self, draft: &mut ColumnDraft) -> Result<StoredColumn, OutsideColumn> {
-        let sections = draft.finish()?;
-        let heightmaps = build_column_heightmaps(sections, self.layout, &self.predicates);
-        let sections = sections
-            .drain(..)
-            .flatten()
-            .map(|(blocks, biomes)| {
-                let blocks = ChunkBlocks::new(section_states(&blocks, self.states));
-                StoredSection::new(blocks, biomes, None, None)
-            })
-            .collect();
-        Ok(stored_column(
-            self.layout.min_section_y(),
-            sections,
-            heightmaps,
-            Vec::new(),
-            ChunkStructures::default(),
-            ColumnTicks::default(),
-        ))
-    }
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Wanted {
+    order: u64,
+    column: ColumnPos,
 }
 
-struct GeneratedColumn {
+struct Batch {
     draft: ColumnDraft,
-    answer: GenerationAnswer,
+    wanted: Vec<Wanted>,
+    answers: Vec<GenerationAnswer>,
 }
 
+impl Batch {
+    fn run<G: ColumnGenerator>(&mut self, inputs: &ColumnInputs<G>) {
+        let started = Instant::now();
+        let mut done = 0;
+        for wanted in &self.wanted {
+            self.answers
+                .push(inputs.generate(wanted.column, &mut self.draft));
+            done += 1;
+            if started.elapsed() >= TASK_BUDGET {
+                break;
+            }
+        }
+        self.wanted.drain(..done);
+    }
+}
+
+const TASK_BUDGET: Duration = Duration::from_millis(4);
 const TASKS_PER_THREAD: usize = 2;
 
 struct ColumnStage<G: ColumnGenerator> {
     inputs: ColumnInputs<G>,
-    drafts: Vec<ColumnDraft>,
-    wanted: VecDeque<ColumnPos>,
-    running: InFlight<ColumnPos, Task<()>>,
+    wanted: BinaryHeap<Reverse<Wanted>>,
+    received: u64,
+    running: InFlight<Vec<Wanted>, Task<()>>,
+    dealt: Vec<Batch>,
+    spare: Vec<Batch>,
+    held: Vec<Vec<Wanted>>,
     answers: Vec<GenerationAnswer>,
 }
 
 impl<G: ColumnGenerator> ColumnStage<G> {
-    fn take_back(&mut self, generated: GeneratedColumn) {
-        self.drafts.push(generated.draft);
-        self.answers.push(generated.answer);
+    fn batch(&mut self) -> Batch {
+        self.spare.pop().unwrap_or_else(|| Batch {
+            draft: ColumnDraft::new(self.inputs.tables.layout),
+            wanted: Vec::new(),
+            answers: Vec::new(),
+        })
     }
 
-    fn has_room(&self) -> bool {
-        AsyncComputeTaskPool::try_get().is_none_or(|pool| {
-            self.running.len() < pool.thread_num().max(1).saturating_mul(TASKS_PER_THREAD)
-        })
+    fn take_back(&mut self, mut batch: Batch) {
+        self.wanted.extend(batch.wanted.drain(..).map(Reverse));
+        self.answers.append(&mut batch.answers);
+        self.spare.push(batch);
+    }
+
+    fn free_tasks(&self, pool: &TaskPool) -> usize {
+        let limit = pool.thread_num().max(1).saturating_mul(TASKS_PER_THREAD);
+        limit.saturating_sub(self.running.len())
+    }
+
+    fn share_out(&mut self, pool: &TaskPool, step: &mut Step<'_, Self>) {
+        let tasks = self.free_tasks(pool).min(self.wanted.len());
+        for _ in 0..tasks {
+            let batch = self.batch();
+            self.dealt.push(batch);
+        }
+        while !self.dealt.is_empty() && !self.wanted.is_empty() {
+            for batch in &mut self.dealt {
+                batch
+                    .wanted
+                    .extend(self.wanted.pop().map(|Reverse(wanted)| wanted));
+            }
+        }
+        for mut batch in self.dealt.drain(..) {
+            let mut held = self.held.pop().unwrap_or_default();
+            held.extend_from_slice(&batch.wanted);
+            let inputs = self.inputs.share();
+            let end = step.begin_task();
+            let id = end.id();
+            let task = pool.spawn(async move {
+                batch.run(&inputs);
+                end.finish(batch);
+            });
+            self.running.push(id, held, task);
+        }
+    }
+
+    fn generate_here(&mut self) {
+        let mut batch = self.batch();
+        while let Some(Reverse(wanted)) = self.wanted.pop() {
+            batch
+                .answers
+                .push(self.inputs.generate(wanted.column, &mut batch.draft));
+        }
+        self.take_back(batch);
     }
 }
 
@@ -135,43 +182,39 @@ impl<G: ColumnGenerator> Stage for ColumnStage<G> {
 
     type Input = ColumnPos;
     type Output = GenerationAnswer;
-    type TaskOutput = GeneratedColumn;
+    type TaskOutput = Batch;
 
     fn receive(&mut self, column: ColumnPos) {
-        self.wanted.push_back(column);
+        self.wanted.push(Reverse(Wanted {
+            order: self.received,
+            column,
+        }));
+        self.received = self.received.wrapping_add(1);
     }
 
-    fn finish(&mut self, outcome: TaskOutcome<GeneratedColumn>) {
-        let column = self.running.retire(outcome.id());
-        match outcome {
-            TaskOutcome::Finished { output, .. } => self.take_back(output),
-            TaskOutcome::Dropped { .. } => {
-                self.answers.extend(column.map(|column| GenerationAnswer {
-                    column,
-                    outcome: GenerationOutcome::Failed,
-                }));
+    fn finish(&mut self, outcome: TaskOutcome<Batch>) {
+        let held = self.running.retire(outcome.id());
+        let dropped = matches!(outcome, TaskOutcome::Dropped { .. });
+        if let TaskOutcome::Finished { output, .. } = outcome {
+            self.take_back(output);
+        }
+        if let Some(mut held) = held {
+            if dropped {
+                self.answers
+                    .extend(held.iter().map(|wanted| GenerationAnswer {
+                        column: wanted.column,
+                        outcome: GenerationOutcome::Failed,
+                    }));
             }
+            held.clear();
+            self.held.push(held);
         }
     }
 
     fn step(&mut self, step: &mut Step<'_, Self>) {
-        while self.has_room()
-            && let Some(column) = self.wanted.pop_front()
-        {
-            let draft = self
-                .drafts
-                .pop()
-                .unwrap_or_else(|| ColumnDraft::new(self.inputs.tables.layout));
-            let Some(pool) = AsyncComputeTaskPool::try_get() else {
-                let generated = self.inputs.generate(column, draft);
-                self.take_back(generated);
-                continue;
-            };
-            let inputs = self.inputs.share();
-            let end = step.begin_task();
-            let id = end.id();
-            let task = pool.spawn(async move { end.finish(inputs.generate(column, draft)) });
-            self.running.push(id, column, task);
+        match AsyncComputeTaskPool::try_get() {
+            Some(pool) => self.share_out(pool, step),
+            None => self.generate_here(),
         }
         for answer in self.answers.drain(..) {
             step.emit(answer);
@@ -179,7 +222,8 @@ impl<G: ColumnGenerator> Stage for ColumnStage<G> {
     }
 
     fn has_work(&self) -> bool {
-        (!self.wanted.is_empty() && self.has_room()) || !self.answers.is_empty()
+        let has_room = AsyncComputeTaskPool::try_get().is_none_or(|pool| self.free_tasks(pool) > 0);
+        (!self.wanted.is_empty() && has_room) || !self.answers.is_empty()
     }
 
     fn is_idle(&self) -> bool {
