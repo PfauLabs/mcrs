@@ -31,7 +31,6 @@ const STALE_ROW_MARGIN: f64 = 4.0;
 
 type LivePlayer<'a> = (
     &'a EntityUuid,
-    &'a Transform,
     PlayerBody,
     Option<&'a PlayerGameMode>,
     Option<&'a Dying>,
@@ -42,6 +41,7 @@ type LiveBody<'a> = (&'a Body, &'a EntityType, Option<&'a Attributes>);
 pub struct LiveBodies<'w, 's> {
     grid: Option<Res<'w, BodyGrid>>,
     ids: Option<Res<'w, NetworkIds>>,
+    positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
     bodies: Query<'w, 's, LiveBody<'static>>,
 }
@@ -65,11 +65,14 @@ impl LiveBodies<'_, '_> {
         let reach = f64::from(largest.width) / 2.0;
         let low = area.min - DVec3::new(reach, f64::from(largest.height), reach);
         let high = area.max + DVec3::new(reach, 0.0, reach);
-        for (&key, transform, body, mode, dying) in &self.players {
+        for (player, transform) in &self.positions {
             let at = transform.translation;
             if at.cmplt(low).any() || at.cmpgt(high).any() {
                 continue;
             }
+            let Ok((&key, body, mode, dying)) = self.players.get(player) else {
+                continue;
+            };
             if key == except
                 || mode.is_some_and(|mode| mode.0 == GameMode::Spectator)
                 || dying.is_some_and(|dying| dying.state().corpse_removed())

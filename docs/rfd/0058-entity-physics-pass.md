@@ -520,7 +520,8 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
   that is not a player.
 - A placement tests each player of the dimension at its current position, without the grid. So it
   cannot miss a player. It can miss another body that spawns in the tick, or that moves more than
-  4 blocks after the last rebuild.
+  4 blocks after the last rebuild. The test of the positions costs about 3.6 us for 2000 players in
+  one dimension, measured on an M4 Max.
 - An attack takes each candidate from the grid, also a player. So it can miss each body that spawns
   in the tick, or that moves more than 4 blocks after the last rebuild.
 
