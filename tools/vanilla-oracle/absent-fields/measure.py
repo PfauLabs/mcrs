@@ -108,6 +108,9 @@ def groups(table):
                     wanted = [default]
                 asked = [with_field(full, place.key, name, value) for value in (*wanted, ABSENT)]
                 group.ask("field", name, {**field, "wanted": wanted}, asked)
+                if isinstance(holder[name], dict):
+                    asked = [{name: {}}, {}]
+                    group.ask("empty", name, field, [with_holder(full, place.key, one) for one in asked])
                 if place.inner[-1:] == ("1",):
                     continue
                 forms = [("value", holder[name])]
@@ -186,6 +189,9 @@ def measure(protocol, work):
                     found = {"absent": "default", "default": field[0]}
                 if kinds.setdefault((shape, name if shape != "tag" else "tag"), found) != found:
                     raise SystemExit(f"two meanings of {name} of {shape} in {table.release}")
+            elif kind == "empty":
+                if same and fields[address(place, name)][3] == {"absent": "required"}:
+                    fields[address(place, name)][3].update(absent="empty_bare")
             else:
                 known = bare.get((address(place, name), kind), (place, name, kind))
                 bare[address(place, name), kind] = known if same else None
@@ -249,8 +255,10 @@ def write(sections):
 
 
 def differences(results):
-    for key, (_, _, field, found) in results["fields"].items():
+    for key, (place, name, field, found) in results["fields"].items():
         table = stated(field)
+        if found == {"absent": "empty_bare"} and bare_of(results["table"], place) == name:
+            continue
         if table != found:
             yield f"{key}: the table says {json.dumps(table)}, the game says {json.dumps(found)}"
     for key, (place, name, _) in results["bare"].items():

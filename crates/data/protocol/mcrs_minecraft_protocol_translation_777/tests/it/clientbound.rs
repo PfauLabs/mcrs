@@ -1324,7 +1324,10 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             game,
             source::SYSTEM_CHAT,
             chat(&shown_item("minecraft:stone", invalid)),
-            (target::SYSTEM_CHAT, chat(&show_item("minecraft:stone", &[]))),
+            (
+                target::SYSTEM_CHAT,
+                chat(&show_item("minecraft:stone", &[])),
+            ),
             1,
         ),
         (

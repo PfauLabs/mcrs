@@ -144,7 +144,8 @@ impl ShapeFile {
         let (shape, stated) = (field.shape, field.default.is_some());
         let optional = stated || matches!(self.resolve(shape)?, Node::Optional(_));
         let unstated = match (row.absent, optional) {
-            (Meaning::Required, false) | (Meaning::None | Meaning::Default, true) => false,
+            (Meaning::Required | Meaning::EmptyBare, false)
+            | (Meaning::None | Meaning::Default, true) => false,
             (Meaning::Default, false) => {
                 let constant = match &row.default {
                     Some(Json::Object(_)) => false,
@@ -160,7 +161,7 @@ impl ShapeFile {
                 true
             }
             (Meaning::OtherForm, _) => false,
-            (Meaning::Required, true) | (Meaning::None, false) => {
+            (Meaning::Required | Meaning::EmptyBare, true) | (Meaning::None, false) => {
                 return Err(KeysError::AbsentDisagrees);
             }
         };
@@ -329,6 +330,7 @@ impl RowPlace {
 #[serde(rename_all = "snake_case")]
 enum Meaning {
     Required,
+    EmptyBare,
     None,
     Default,
     OtherForm,

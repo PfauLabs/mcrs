@@ -19,6 +19,7 @@ LEAVES = {
     "double": 2.5,
     "name": "mcrs:a",
     "tag": "#mcrs:a",
+    "tag_name": "#mcrs:a",
     "position": [1, 2, 3],
 }
 WORLD_ENTRIES = {

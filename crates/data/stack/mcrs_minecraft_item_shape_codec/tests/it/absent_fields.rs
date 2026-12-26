@@ -433,8 +433,12 @@ fn every_row_of_the_absent_fields_walks_as_the_game_reads_it() {
                 failures.push(format!("{label}: no field in {absent:?}"));
                 continue;
             }
-            if builder.walks(root, absent.clone()) == (row.absent == "required") {
+            let empty_bare = row.absent == "empty_bare";
+            if builder.walks(root, absent.clone()) == (empty_bare || row.absent == "required") {
                 failures.push(format!("{label}: {} {absent:?}", row.absent));
+            }
+            if empty_bare && !builder.walks(root, compound([])) {
+                failures.push(format!("{label}: the empty map"));
             }
         }
         for row in &file.bare {

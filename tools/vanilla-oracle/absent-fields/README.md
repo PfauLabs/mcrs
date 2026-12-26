@@ -18,6 +18,9 @@ python3 tools/vanilla-oracle/absent-fields/measure.py WORK_DIR
 - `AbsentFields.java` runs in the game. It reads each value with the saved codec of the component,
   and then writes it to NBT and to the wire. `../no-registry/run.sh` builds and starts it.
 
+For a field that holds a map, the program also reads `{}`. A necessary field has the meaning
+`empty_bare` when `{}` and `{<field>: {}}` are equal.
+
 The absent field has a default when the two values are equal and have equal NBT and an equal wire
 form. A field without a known default stops the program. Add a candidate, and start it again.
 

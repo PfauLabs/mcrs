@@ -3182,6 +3182,19 @@ Two fields have this key:
 - `range` of an inline sound event, with no default (STK-SHP-029);
 - `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044).
 
+The shape `tag_name` holds the identifier of a tag. Its saved form is a String with the prefix `#`
+before the identifier.
+
+A field can have an unstated default. The file gives no key `default` for such a field, and the
+field is not `optional`. A release of STK-SHP-086 nevertheless takes a value for the absent field,
+for example a sound or an empty map. The fixture of STK-SHP-086 states that value. The writer of the
+saved form always writes such a field.
+
+The key `bare` of a `record` names one field. The value of that field can stand in place of the
+map. A release can also have a bare element: one element of that field, which is a list, stands in
+place of the map. The list `bare` of the fixture of STK-SHP-086 states each release and each bare
+element.
+
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
 the saved form tries the cases in a fixed order and takes the first case that accepts the value.
@@ -3652,6 +3665,7 @@ The key `absent` states the meaning:
 | `absent` | The reader gives |
 |----------|------------------|
 | `required` | an error, because the field is necessary |
+| `empty_bare` | an error, because the field is necessary. The exception is the map `{}`. It is the bare form with no entry |
 | `none` | a value in which the field has no value |
 | `default` | the value of the key `default`, which has the notation of STK-SHP-065. For a sound, it is a key of the registry `minecraft:sound_event` |
 | `other_form` | a value of another form of the component: another case of the `choice`, or the bare form |
@@ -3753,6 +3767,7 @@ to 8.12 that states the wire form of a type gives the same bytes as this table.
 | `double` | 8 bytes, IEEE 754, big-endian | none | STK-SHP-002 |
 | `string` | String (`m`) of `login.md`, section 0.2, with `m` the value of `max`, or 32767 without `max` | `max`; `chars` changes only the saved reader | STK-SHP-032 |
 | `name` | an identifier: String (32767) | none | STK-SHP-002 |
+| `tag_name` | the identifier of a tag: String (32767), without the `#` | none | STK-SHP-002, STK-SHP-065 |
 | `text` | one network NBT of the saved form | none | STK-SHP-002, STK-SHP-004 |
 | `nbt` | one network NBT of the compound | none; `saved` changes only the saved form | STK-SHP-043, STK-SHP-065 |
 | `unit` | no byte | none | this rule |
