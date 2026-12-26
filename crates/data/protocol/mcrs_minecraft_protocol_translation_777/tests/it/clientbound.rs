@@ -1006,13 +1006,22 @@ fn player_entry() -> Vec<u8> {
 pub(crate) fn show_item(id: &str, components: &[&str]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for key in components {
-        compound.put(key, NbtTag::Compound(NbtCompound::new()));
+        let value = if *key == "minecraft:rarity" {
+            NbtTag::from("rare")
+        } else {
+            NbtTag::Compound(NbtCompound::new())
+        };
+        compound.put(key, value);
     }
+    shown_item(id, compound)
+}
+
+fn shown_item(id: &str, components: NbtCompound) -> NbtTag {
     hovered(
         "show_item",
         &[
             ("id", NbtTag::from(id)),
-            ("components", NbtTag::Compound(compound)),
+            ("components", NbtTag::Compound(components)),
         ],
     )
 }
@@ -1279,6 +1288,8 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
     let rarity = ["minecraft:rarity"];
     let dispense = ["minecraft:dispense_behavior", "minecraft:rarity"];
     let kept = chat(&show_item("minecraft:stone", &rarity));
+    let mut invalid = NbtCompound::new();
+    invalid.put("minecraft:rarity", NbtTag::Compound(NbtCompound::new()));
     for (session, id, expected_id, (body, expected)) in layout_rows() {
         let mut session = session();
         assert_eq!(
@@ -1288,7 +1299,7 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
         );
         assert_eq!(session.counters().dropped, 0, "{id}");
     }
-    let table: [HoverRow; 9] = [
+    let table: [HoverRow; 10] = [
         (
             game,
             source::SYSTEM_CHAT,
@@ -1307,6 +1318,13 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
                 target::SYSTEM_CHAT,
                 chat(&show_item("minecraft:stone", &rarity)),
             ),
+            1,
+        ),
+        (
+            game,
+            source::SYSTEM_CHAT,
+            chat(&shown_item("minecraft:stone", invalid)),
+            (target::SYSTEM_CHAT, chat(&show_item("minecraft:stone", &[]))),
             1,
         ),
         (
