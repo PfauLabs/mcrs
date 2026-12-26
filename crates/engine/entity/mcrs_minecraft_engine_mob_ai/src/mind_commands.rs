@@ -5,6 +5,7 @@ use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_control::MobControl;
@@ -98,12 +99,17 @@ pub(crate) fn give_goal_mind(mob: &mut EntityWorldMut) {
 fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, mind: A) {
     release_mind(mob);
     edit_goals(mob, |goals| {
-        if goals.set_mind_goals(mind.goals()).is_err() {
-            tracing::error!(
+        goals.set_mind_goals(mind.goals(), |refusal| match refusal {
+            GoalRefusal::ListFull => tracing::error!(
                 mind = type_name::<A>(),
                 "the mob does not get each goal of its mind: its goal list is full"
-            );
-        }
+            ),
+            GoalRefusal::NameTaken(goal) => tracing::error!(
+                mind = type_name::<A>(),
+                goal = goal.name(),
+                "the mob does not get the goal of its mind: a plugin goal has this name"
+            ),
+        });
     });
     mob.insert((
         AiMemory::default(),

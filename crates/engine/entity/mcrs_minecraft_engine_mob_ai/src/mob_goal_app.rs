@@ -10,6 +10,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
@@ -67,11 +68,16 @@ impl MobGoalAppExt for App {
 
 fn give_goal(mob: &mut EntityWorldMut, goal: KeyedGoal, registration: u32) {
     edit_goals(mob, |goals| {
-        if goals.insert_system_goal(goal, registration).is_err() {
-            tracing::error!(
+        match goals.insert_system_goal(goal, registration) {
+            Ok(()) => {}
+            Err(GoalRefusal::ListFull) => tracing::error!(
                 goal = goal.key.name(),
                 "the mob does not get the goal: its goal list is full"
-            );
+            ),
+            Err(GoalRefusal::NameTaken(_)) => tracing::error!(
+                goal = goal.key.name(),
+                "the mob does not get the goal: a goal of its mind has this name"
+            ),
         }
     });
     give_goal_mind(mob);

@@ -51,7 +51,10 @@ struct Rank {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct GoalListFull;
+pub enum GoalRefusal {
+    ListFull,
+    NameTaken(GoalKey),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ListedGoal {
@@ -90,24 +93,33 @@ impl MobGoals {
         self.entries
             .iter()
             .enumerate()
-            .filter(|(_, entry)| !(entry.is_of_mind() && self.removed.contains(&entry.goal.key)))
-            .map(|(at, entry)| ListedGoal {
+            .map(|(at, entry)| (entry, self.selector.is_running(at)))
+            .filter(|(entry, running)| {
+                *running || !(entry.is_of_mind() && self.removed.contains(&entry.goal.key))
+            })
+            .map(|(entry, running)| ListedGoal {
                 goal: entry.goal,
-                running: self.selector.is_running(at),
+                running,
             })
     }
 
-    pub fn set_mind_goals(&mut self, goals: &[KeyedGoal]) -> Result<(), GoalListFull> {
+    pub fn set_mind_goals(&mut self, goals: &[KeyedGoal], mut refuse: impl FnMut(GoalRefusal)) {
         self.clear_mind_goals();
         let mut after = 0;
         for (index, &goal) in goals.iter().enumerate() {
+            if self.system_goal(goal.key).is_some() {
+                refuse(GoalRefusal::NameTaken(goal.key));
+                continue;
+            }
             let entry = GoalEntry {
                 goal,
                 body: GoalBody::Mind(index),
             };
-            after = self.insert(after, entry)? + 1;
+            match self.insert(after, entry) {
+                Ok(at) => after = at + 1,
+                Err(refusal) => return refuse(refusal),
+            }
         }
-        Ok(())
     }
 
     pub fn clear_mind_goals(&mut self) {
@@ -120,9 +132,12 @@ impl MobGoals {
         &mut self,
         goal: KeyedGoal,
         registration: u32,
-    ) -> Result<(), GoalListFull> {
+    ) -> Result<(), GoalRefusal> {
         if self.system_goal(goal.key).is_some() {
             return Ok(());
+        }
+        if self.entries.iter().any(|entry| entry.goal.key == goal.key) {
+            return Err(GoalRefusal::NameTaken(goal.key));
         }
         let entry = GoalEntry {
             goal,
@@ -248,9 +263,9 @@ impl MobGoals {
             .position(|entry| entry.is_of_system(key))
     }
 
-    fn insert(&mut self, first: usize, entry: GoalEntry) -> Result<usize, GoalListFull> {
+    fn insert(&mut self, first: usize, entry: GoalEntry) -> Result<usize, GoalRefusal> {
         if self.entries.len() >= Selector::CAPACITY {
-            return Err(GoalListFull);
+            return Err(GoalRefusal::ListFull);
         }
         let rank = entry.rank();
         let at = self

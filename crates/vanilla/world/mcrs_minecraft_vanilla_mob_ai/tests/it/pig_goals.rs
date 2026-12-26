@@ -68,9 +68,13 @@ fn decide<A: MobAi + Default>(
     let mut intents = Intents::default();
     let mut mind = A::default();
     let mut goals = MobGoals::default();
-    goals
-        .set_mind_goals(mind.goals())
-        .expect("the goals of a farm animal fit in the list of a mob");
+    goals.set_mind_goals(mind.goals(), |refusal| {
+        assert_eq!(
+            None,
+            Some(refusal),
+            "the goals of a farm animal fit in the list of a mob"
+        );
+    });
     mind.evaluate(&turn, &mut goals, &mut intents);
     intents
 }

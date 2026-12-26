@@ -1,6 +1,10 @@
+use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::Interrupt;
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_goals::Selector;
 use mcrs_minecraft_mob_view::ControlFlags;
 
@@ -152,4 +156,35 @@ fn a_goal_with_no_flag_runs_beside_the_holders() {
     let mut selector = Selector::default();
     selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert!(selector.is_running(0) && selector.is_running(1));
+}
+
+#[test]
+fn plg_001_the_goal_that_takes_a_name_second_gets_no_place() {
+    let goal = |name: &'static str, priority| KeyedGoal {
+        key: GoalKey::new(name),
+        spec: GoalSpec::new(priority, ControlFlags::MOVE),
+    };
+    let first = goal("test:first", 1);
+    let taken = goal("test:taken", 2);
+    let last = goal("test:last", 3);
+    let listed = |goals: &MobGoals| goals.listed().map(|listed| listed.goal).collect::<Vec<_>>();
+    for plugin_first in [false, true] {
+        let mut goals = MobGoals::default();
+        let mut refusals = Vec::new();
+        if plugin_first {
+            goals.insert_system_goal(taken, 0).unwrap();
+        }
+        goals.set_mind_goals(&[first, taken, last], |refusal| refusals.push(refusal));
+        if !plugin_first {
+            refusals.extend(goals.insert_system_goal(taken, 0).err());
+        }
+        assert_eq!(
+            (refusals, listed(&goals)),
+            (
+                vec![GoalRefusal::NameTaken(taken.key)],
+                vec![first, taken, last]
+            ),
+            "plugin first: {plugin_first}"
+        );
+    }
 }
