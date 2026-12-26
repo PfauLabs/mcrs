@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -231,24 +232,6 @@ pub fn creative(protocol: i32, key: &str, values: &Values) -> Vec<u8> {
 
 pub fn tag(json: &str) -> NbtTag {
     json_to_text(json).unwrap()
-}
-
-pub fn sorted(mut tag: NbtTag) -> NbtTag {
-    match &mut tag {
-        NbtTag::Compound(compound) => {
-            for (_, child) in &mut compound.child_tags {
-                *child = sorted(child.clone());
-            }
-            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-        }
-        NbtTag::List(list) => {
-            for child in list {
-                *child = sorted(child.clone());
-            }
-        }
-        _ => {}
-    }
-    tag
 }
 
 pub fn chat(run: &mut Run, text: &str) -> NbtTag {

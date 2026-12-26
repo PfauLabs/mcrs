@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity::variant::ChickenSoundVariant;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_sound::BlockSoundSet;
@@ -90,17 +90,4 @@ fn an_entity_sound_variant_may_leave_out_any_sound() {
     assert!(
         read_named::<ChickenSoundVariant>(test_registries(), r#"{"adult_sounds": {}}"#).is_err()
     );
-}
-
-fn sorted(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(mut compound) => {
-            compound.child_tags.sort_by(|(a, _), (b, _)| a.cmp(b));
-            for (_, child) in &mut compound.child_tags {
-                *child = sorted(std::mem::replace(child, NbtTag::End));
-            }
-            NbtTag::Compound(compound)
-        }
-        other => other,
-    }
 }

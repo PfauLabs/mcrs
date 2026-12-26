@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -734,24 +735,6 @@ fn a_piece_the_frozen_set_cannot_resolve_is_refused() {
     }
 }
 
-fn sorted_tag(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut entries: Vec<_> = compound
-                .child_tags
-                .iter()
-                .map(|(key, value)| (key.clone(), sorted_tag(value)))
-                .collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(NbtCompound {
-                child_tags: entries,
-            })
-        }
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted_tag).collect()),
-        other => other.clone(),
-    }
-}
-
 fn saved_piece(id: &str, keys: Vec<(&str, NbtTag)>) -> NbtCompound {
     let mut piece = NbtCompound::new();
     piece.put_string("id", format!("minecraft:{id}"));
@@ -978,8 +961,8 @@ fn every_piece_type_loads_and_writes_the_same_compound() {
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         let written = to_nbt_compound(&saved).unwrap();
         assert_eq!(
-            sorted_tag(&NbtTag::Compound(written)),
-            sorted_tag(&NbtTag::Compound(piece)),
+            sorted(NbtTag::Compound(written)),
+            sorted(NbtTag::Compound(piece)),
             "{id}"
         );
     }

@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -16,24 +17,6 @@ fn temp_world(name: &str) -> std::path::PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("players/data")).unwrap();
     dir
-}
-
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut entries: Vec<(String, NbtTag)> = compound
-                .child_tags
-                .iter()
-                .map(|(key, value)| (key.clone(), sorted(value)))
-                .collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(NbtCompound {
-                child_tags: entries,
-            })
-        }
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
 }
 
 #[test]
@@ -126,8 +109,8 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     let original: NbtCompound = from_gzip_bytes(VANILLA.as_slice()).unwrap();
     let ours: NbtCompound = from_gzip_bytes(rewritten.as_slice()).unwrap();
     assert_eq!(
-        sorted(&NbtTag::Compound(original.clone())),
-        sorted(&NbtTag::Compound(ours.clone()))
+        sorted(NbtTag::Compound(original.clone())),
+        sorted(NbtTag::Compound(ours.clone()))
     );
 
     let again = read_player_dat(&world, other).unwrap().unwrap();

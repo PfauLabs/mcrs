@@ -1,35 +1,21 @@
+use mcrs_minecraft_data_value::{DataValue, DataValueRef};
+use mcrs_minecraft_registry_fixtures::sorted_json;
 use std::fs;
 
-use mcrs_minecraft_data_value::{DataValue, DataValueRef};
 use mcrs_minecraft_loot_condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-fn sorted(json: &str) -> String {
-    let value: DataValue = serde_json::from_str(json).expect("the text is JSON");
-    render(value.as_ref())
-}
-
-fn render(view: DataValueRef<'_>) -> String {
-    if let Some(entries) = view.entries() {
-        let mut fields: Vec<_> = entries
-            .map(|(key, value)| format!("{key:?}:{}", render(value)))
-            .collect();
-        fields.sort();
-        format!("{{{}}}", fields.join(","))
-    } else if let Some(items) = view.items() {
-        format!("[{}]", items.map(render).collect::<Vec<_>>().join(","))
-    } else {
-        format!("{view:?}")
-    }
-}
-
 fn check<T: DeserializeOwned + Serialize>(cases: &[(&str, &str)]) {
     for (read, written) in cases {
         let file: T = serde_json::from_str(read).unwrap_or_else(|error| panic!("{read}: {error}"));
         let text = serde_json::to_string(&file).unwrap_or_else(|error| panic!("{read}: {error}"));
-        assert_eq!(sorted(&text), sorted(written), "{read}");
+        assert_eq!(
+            sorted_json(&text).expect("JSON"),
+            sorted_json(written).expect("JSON"),
+            "{read}"
+        );
         let tag = to_nbt_tag(&file).unwrap_or_else(|error| panic!("{read}: {error}"));
         let back: T = from_tag(tag.clone()).unwrap_or_else(|error| panic!("{read}: {error}"));
         let rewritten = to_nbt_tag(&back).unwrap_or_else(|error| panic!("{read}: {error}"));
