@@ -22,30 +22,14 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
 use crate::batch_pacing::BatchPacing;
+use crate::edge_ping::{EdgePing, ping_tick};
 use crate::edge_stats::EdgeStats;
-use crate::link_window::{LinkWindow, Sent};
+use crate::slots::{Sent, Slots, Turn, is_since};
 use mcrs_minecraft_engine_bridge::{ReleasedPart, SceneryPlace, SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
     PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
 };
-
-const SCENERY_PING: i32 = 0x5CE4_0000;
-
-const PING_TICK_MASK: i32 = 0xFFFF;
-
-pub(crate) fn is_scenery_ping(id: i32) -> bool {
-    id & !PING_TICK_MASK == SCENERY_PING
-}
-
-fn scenery_ping(tick: u32) -> i32 {
-    SCENERY_PING | (tick.cast_signed() & PING_TICK_MASK)
-}
-
-fn ping_tick(id: i32, now: u32) -> u32 {
-    let age = now.wrapping_sub(id.cast_unsigned()) & PING_TICK_MASK.cast_unsigned();
-    now.wrapping_sub(age)
-}
 
 const NEAR_COLUMNS: u32 = 2;
 
@@ -65,7 +49,8 @@ pub struct ColumnViews {
     sessions: Vec<PlayerSession>,
     nearest: Vec<ColumnPos>,
     picks: Picks,
-    window: LinkWindow,
+    slots: Slots,
+    probe_answers: Vec<ProbeAnswer>,
     joins: BTreeMap<u32, Join>,
     releases: Vec<SceneryRelease>,
     closed: SortedVec<ViewerId, Itself>,
@@ -74,16 +59,18 @@ pub struct ColumnViews {
     acks: Vec<BlockActionAck>,
 }
 
+struct ProbeAnswer {
+    session: PlayerSession,
+    tick: u32,
+}
+
 struct Join {
     number: u32,
     since: u32,
-    held: Vec<HeldScenery>,
+    held: Vec<SceneryPlace>,
+    near_released: Option<u32>,
+    is_probed: bool,
     awaits_ping: bool,
-}
-
-struct HeldScenery {
-    place: SceneryPlace,
-    bytes: usize,
 }
 
 impl Join {
@@ -92,24 +79,28 @@ impl Join {
             number,
             since,
             held: Vec::new(),
+            near_released: None,
+            is_probed: false,
             awaits_ping: false,
         }
     }
 
-    fn hold(&mut self, place: SceneryPlace, bytes: usize) {
-        match self.held.iter_mut().find(|held| held.place == place) {
-            Some(held) => held.bytes = held.bytes.saturating_add(bytes),
-            None => self.held.push(HeldScenery { place, bytes }),
+    fn hold(&mut self, place: SceneryPlace) {
+        if !self.held.contains(&place) {
+            self.held.push(place);
         }
+    }
+
+    fn holds_near(&self, player: &PlayerColumns) -> bool {
+        self.held.iter().any(|&place| player.is_near_place(place))
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Turn {
+enum SceneryStep {
     Near,
     NearMaps,
     Far,
-    FarMaps,
 }
 
 struct DimChange {
@@ -270,7 +261,7 @@ struct PlayerColumns {
     queued: FxHashSet<ColumnPos>,
     wanted: FxHashSet<ColumnPos>,
     pacing: BatchPacing,
-    window_wait: u32,
+    fastest_answer: Option<u32>,
     answered_scenery: Option<u32>,
 }
 
@@ -290,7 +281,7 @@ impl PlayerColumns {
             queued: FxHashSet::default(),
             wanted: FxHashSet::default(),
             pacing: BatchPacing::default(),
-            window_wait: 0,
+            fastest_answer: None,
             answered_scenery: None,
         }
     }
@@ -326,12 +317,12 @@ impl PlayerColumns {
         self.queued.is_empty() && self.wanted.is_empty()
     }
 
-    fn is_answered(&self, sent: Sent, tick: u32) -> bool {
+    fn is_answered(&self, sent: Sent) -> bool {
         match sent {
             Sent::Columns(batch) => self.pacing.is_answered(batch),
-            Sent::Scenery => self
+            Sent::Scenery(tick) => self
                 .answered_scenery
-                .is_some_and(|answered| answered.wrapping_sub(tick) <= u32::MAX / 2),
+                .is_some_and(|answered| is_since(answered, tick)),
         }
     }
 
@@ -340,20 +331,32 @@ impl PlayerColumns {
         !waiting.any(|&column| self.is_near(column))
     }
 
-    fn scenery_turn(&self, place: SceneryPlace) -> Option<Turn> {
-        let (column, near, far) = match place {
-            SceneryPlace::Column(column) => (column, Turn::Near, Turn::Far),
-            SceneryPlace::Map(Some(column)) => (column, Turn::NearMaps, Turn::FarMaps),
-            SceneryPlace::Map(None) => {
-                return self.are_near_columns_sent().then_some(Turn::NearMaps);
+    fn is_near_place(&self, place: SceneryPlace) -> bool {
+        match place {
+            SceneryPlace::Column(column) | SceneryPlace::Map(Some(column)) => {
+                self.view.reaches(column, 0) && self.is_near(column)
             }
-            SceneryPlace::AfterView => return None,
-        };
-        match self.state(column) {
-            Some(ColumnState::Queued | ColumnState::Wanted) => None,
-            Some(ColumnState::Sent) if self.is_near(column) => Some(near),
-            Some(ColumnState::Sent) | None => Some(far),
+            SceneryPlace::Map(None) => true,
+            SceneryPlace::AfterView => false,
         }
+    }
+
+    fn scenery_step(&self, place: SceneryPlace) -> Option<SceneryStep> {
+        let is_near = self.is_near_place(place);
+        let is_sent = match place {
+            SceneryPlace::Column(column) | SceneryPlace::Map(Some(column)) => {
+                matches!(self.state(column), Some(ColumnState::Sent) | None)
+            }
+            SceneryPlace::Map(None) => self.are_near_columns_sent(),
+            SceneryPlace::AfterView => false,
+        };
+        let step = match place {
+            SceneryPlace::Column(_) if is_near => SceneryStep::Near,
+            SceneryPlace::Column(_) => SceneryStep::Far,
+            SceneryPlace::Map(_) if is_near => SceneryStep::NearMaps,
+            SceneryPlace::Map(_) | SceneryPlace::AfterView => return None,
+        };
+        is_sent.then_some(step)
     }
 
     fn center(&self) -> ColumnPos {
@@ -374,21 +377,20 @@ fn take_out(columns: &mut FxHashSet<ColumnPos>, column: ColumnPos) -> bool {
     held
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Limit {
-    Unlimited,
-    Window { ticks: u32 },
-}
-
 struct Picked {
     session: PlayerSession,
     at: DimColumn,
 }
 
+impl Picked {
+    fn is_same_player(&self, other: &Self) -> bool {
+        self.session == other.session
+    }
+}
+
 #[derive(Default)]
 struct Picks {
     near: Vec<Picked>,
-    late: Vec<Picked>,
     far: Vec<Picked>,
 }
 
@@ -437,53 +439,122 @@ impl ColumnViews {
         }
     }
 
-    pub(crate) fn acknowledge_scenery(&mut self, session: PlayerSession, ping: i32) {
-        if let Some(player) = self.players.get_mut(&session) {
-            player.answered_scenery = Some(ping_tick(ping, self.window.now()));
+    pub(crate) fn acknowledge_ping(&mut self, session: PlayerSession, ping: i32) {
+        let tick = ping_tick(ping, self.slots.now());
+        match EdgePing::of(ping) {
+            Some(EdgePing::Scenery) => {
+                if let Some(player) = self.players.get_mut(&session) {
+                    player.answered_scenery = Some(tick);
+                }
+            }
+            Some(EdgePing::Probe) => self.probe_answers.push(ProbeAnswer { session, tick }),
+            None => {}
         }
     }
 
     pub(crate) fn take_report(&mut self, session: PlayerSession, report: SceneryReport) {
         match report {
             SceneryReport::Joined { join } => {
-                let join = Join::new(join, self.window.now());
+                let join = Join::new(join, self.slots.now());
                 self.joins.insert(session.0, join);
+                if let Some(player) = self.players.get_mut(&session) {
+                    player.fastest_answer = None;
+                }
             }
-            SceneryReport::Held { place, bytes } => {
+            SceneryReport::Held { place } => {
                 if let Some(join) = self.joins.get_mut(&session.0) {
-                    join.hold(place, bytes);
+                    join.hold(place);
                 }
             }
         }
     }
 
-    fn release_scenery(&mut self, turn: Turn, blocked: &FxHashSet<PlayerSession>) {
+    fn begin_ticks(&mut self, ticks: u32) {
+        self.slots.begin_ticks(ticks);
+        let now = self.slots.now();
+        for ProbeAnswer { session, tick } in self.probe_answers.drain(..) {
+            let Some(player) = self.players.get_mut(&session) else {
+                continue;
+            };
+            let age = now.wrapping_sub(tick);
+            let fastest = player
+                .fastest_answer
+                .map_or(age, |fastest| fastest.min(age));
+            player.fastest_answer = Some(fastest);
+            self.slots.answer_probe(session, tick, fastest);
+        }
+        let players = &self.players;
+        let joins = &self.joins;
+        self.slots.settle(
+            |session, sent| {
+                players
+                    .get(&session)
+                    .is_some_and(|player| player.is_answered(sent))
+            },
+            |session| {
+                let player = players.get(&session);
+                let join = joins.get(&session.0);
+                player
+                    .zip(join)
+                    .is_some_and(|(player, join)| !player.is_view_sent() || join.holds_near(player))
+            },
+            |session| {
+                players
+                    .get(&session)
+                    .and_then(|player| player.fastest_answer)
+            },
+        );
+    }
+
+    fn release_scenery(
+        &mut self,
+        step: SceneryStep,
+        blocked: &FxHashSet<PlayerSession>,
+        out: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let now = self.slots.now();
         for (&session, join) in &mut self.joins {
             let session = PlayerSession(session);
             let Some(player) = self.players.get(&session) else {
                 continue;
             };
-            if blocked.contains(&session) {
+            let is_ready = |place: &SceneryPlace| player.scenery_step(*place) == Some(step);
+            if blocked.contains(&session) || !join.held.iter().any(is_ready) {
                 continue;
             }
-            join.held.retain(|&HeldScenery { place, bytes }| {
-                if self.window.room() == 0 || player.scenery_turn(place) != Some(turn) {
-                    return true;
+            if step == SceneryStep::NearMaps {
+                match self.slots.take(session) {
+                    Turn::Held => {}
+                    Turn::Taken => out.push(probe(session, now)),
+                    Turn::Refused => {
+                        join.since = now;
+                        continue;
+                    }
                 }
-                self.releases.push(SceneryRelease {
-                    session,
-                    join: join.number,
-                    part: ReleasedPart::Place(place),
-                });
-                self.window.sent(session, Sent::Scenery, bytes);
-                join.awaits_ping = true;
-                false
-            });
+            }
+            let number = join.number;
+            self.releases.extend(
+                join.held
+                    .extract_if(.., |place| is_ready(place))
+                    .map(|place| SceneryRelease {
+                        session,
+                        join: number,
+                        part: ReleasedPart::Place(place),
+                    }),
+            );
+            if step != SceneryStep::Far {
+                join.near_released = Some(now);
+            }
+            join.awaits_ping |= self.slots.sent(session, Sent::Scenery(now));
         }
     }
 
-    fn end_joins(&mut self, blocked: &FxHashSet<PlayerSession>) {
-        let now = self.window.now();
+    fn end_joins(
+        &mut self,
+        blocked: &FxHashSet<PlayerSession>,
+        out: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let now = self.slots.now();
         self.joins.retain(|&session, join| {
             let session = PlayerSession(session);
             let number = join.number;
@@ -498,23 +569,31 @@ impl ColumnViews {
                 .players
                 .get(&session)
                 .filter(|_| !blocked.contains(&session));
-            let has_view = player.is_some_and(PlayerColumns::is_view_sent);
-            let has_room = join.held.is_empty() || self.window.room() > 0;
-            let ends = has_view && has_room || now.wrapping_sub(join.since) >= MAX_WAIT_TICKS;
+            let mut ends = false;
+            if player.is_some_and(PlayerColumns::is_view_sent) {
+                ends = join.held.is_empty();
+                if !ends {
+                    match self.slots.take_spare(session) {
+                        Turn::Held => ends = true,
+                        Turn::Taken => {
+                            out.push(probe(session, now));
+                            ends = true;
+                        }
+                        Turn::Refused => join.since = now,
+                    }
+                }
+            }
+            ends |= now.wrapping_sub(join.since) >= MAX_WAIT_TICKS;
             if ends {
                 release(ReleasedPart::All);
+                if !join.held.is_empty() {
+                    join.awaits_ping |= self.slots.sent(session, Sent::Scenery(now));
+                }
             }
-            if player.is_some() {
-                if ends && !join.held.is_empty() {
-                    let bytes = join.held.iter().map(|held| held.bytes).sum();
-                    self.window.sent(session, Sent::Scenery, bytes);
-                    join.awaits_ping = true;
-                }
-                if mem::take(&mut join.awaits_ping) {
-                    release(ReleasedPart::Ping(ClientboundPing {
-                        id: scenery_ping(now),
-                    }));
-                }
+            if player.is_some() && mem::take(&mut join.awaits_ping) {
+                release(ReleasedPart::Ping(ClientboundPing {
+                    id: EdgePing::Scenery.id(now),
+                }));
             }
             !ends
         });
@@ -582,7 +661,7 @@ impl ColumnViews {
             return;
         }
         let closed = mem::take(&mut self.closed);
-        self.window
+        self.slots
             .forget(|session| closed.contains(&viewer(session)));
         let mut left = mem::take(&mut self.left);
         for at in left.drain() {
@@ -593,7 +672,7 @@ impl ColumnViews {
 
     pub fn close_dim(&mut self, dim: Entity) {
         let players = &self.players;
-        self.window.forget(|session| {
+        self.slots.forget(|session| {
             players
                 .get(&session)
                 .is_some_and(|player| player.dim == dim)
@@ -766,12 +845,7 @@ impl ColumnViews {
         let mut sessions = mem::take(&mut self.sessions);
         let mut nearest = mem::take(&mut self.nearest);
         let mut picks = mem::take(&mut self.picks);
-        let players = &self.players;
-        self.window.begin_ticks(ticks, |session, sent, tick| {
-            players
-                .get(&session)
-                .is_some_and(|player| player.is_answered(sent, tick))
-        });
+        self.begin_ticks(ticks);
         sessions.extend(
             self.players
                 .keys()
@@ -784,17 +858,18 @@ impl ColumnViews {
             self.raise_queued(session, &mut nearest);
             self.pick(session, &mut nearest, &mut picks);
         }
-        self.send_batches(&picks.near, Limit::Unlimited, out);
-        self.release_scenery(Turn::Near, blocked);
-        self.release_scenery(Turn::NearMaps, blocked);
-        self.send_batches(&picks.late, Limit::Unlimited, out);
-        self.send_batches(&picks.far, Limit::Window { ticks }, out);
-        self.release_scenery(Turn::Far, blocked);
-        self.release_scenery(Turn::FarMaps, blocked);
-        self.end_joins(blocked);
+        for batch in picks.near.chunk_by(Picked::is_same_player) {
+            self.send_near(batch, out);
+        }
+        self.release_scenery(SceneryStep::Near, blocked, out);
+        self.release_scenery(SceneryStep::NearMaps, blocked, out);
+        for batch in picks.far.chunk_by(Picked::is_same_player) {
+            self.send_far(batch, out);
+        }
+        self.release_scenery(SceneryStep::Far, blocked, out);
+        self.end_joins(blocked, out);
         sessions.clear();
         picks.near.clear();
-        picks.late.clear();
         picks.far.clear();
         self.sessions = sessions;
         self.nearest = nearest;
@@ -845,12 +920,9 @@ impl ColumnViews {
                 .is_some_and(ChunkStream::is_ready)
         }));
         keep_nearest(nearest, player.center(), allowed);
-        let is_late = player.window_wait >= MAX_WAIT_TICKS;
         for column in nearest.drain(..) {
             let picked = if player.is_near(column) {
                 &mut picks.near
-            } else if is_late {
-                &mut picks.late
             } else {
                 &mut picks.far
             };
@@ -861,65 +933,85 @@ impl ColumnViews {
         }
     }
 
-    fn send_batches(
-        &mut self,
-        picked: &[Picked],
-        limit: Limit,
-        out: &mut Vec<OutboundPlayerPacket>,
-    ) {
-        for batch in picked.chunk_by(|left, right| left.session == right.session) {
-            let Some(first) = batch.first() else {
-                continue;
-            };
-            let session = first.session;
-            let max_bytes = match limit {
-                Limit::Unlimited => MAX_BATCH_BYTES,
-                Limit::Window { .. } => self.window.room().min(MAX_BATCH_BYTES),
-            };
-            let mut sends = 0u32;
-            let mut batch_bytes = 0usize;
-            for picked in batch {
-                if batch_bytes >= max_bytes {
-                    break;
-                }
-                let first = sends == 0;
-                let handed = self.feeds.hand_over(picked.at, viewer(session), |version| {
-                    let column = picked.at.column;
-                    batch_bytes = batch_bytes.saturating_add(version.byte_len());
-                    send_version(session, column, version, first, out);
-                });
-                if !handed {
-                    continue;
-                }
-                if let Some(player) = self.players.get_mut(&session) {
-                    take_out(&mut player.wanted, picked.at.column);
-                }
-                sends = sends.saturating_add(1);
+    fn send_near(&mut self, batch: &[Picked], out: &mut Vec<OutboundPlayerPacket>) {
+        let now = self.slots.now();
+        if let Some(&Picked { session, .. }) = batch.first()
+            && let Some(join) = self.joins.get_mut(&session.0)
+            && !mem::replace(&mut join.is_probed, true)
+        {
+            out.push(probe(session, now));
+        }
+        self.send_batch(batch, out);
+    }
+
+    fn send_far(&mut self, batch: &[Picked], out: &mut Vec<OutboundPlayerPacket>) {
+        let now = self.slots.now();
+        if let Some(&Picked { session, .. }) = batch.first()
+            && let Some(join) = self.joins.get_mut(&session.0)
+            && let Some(player) = self.players.get(&session)
+        {
+            if join.near_released == Some(now) || join.holds_near(player) {
+                return;
             }
-            if sends == 0 {
-                if let Limit::Window { ticks } = limit
-                    && max_bytes == 0
-                    && let Some(player) = self.players.get_mut(&session)
-                {
-                    player.window_wait = player.window_wait.saturating_add(ticks);
+            match self.slots.take(session) {
+                Turn::Held => {}
+                Turn::Taken => out.push(probe(session, now)),
+                Turn::Refused => {
+                    join.since = now;
+                    return;
                 }
-                continue;
-            }
-            out.push(to(
-                session,
-                PacketPayload::ChunkBatchFinished(ClientboundChunkBatchFinished {
-                    batch_size: VarInt(i32::try_from(sends).unwrap_or(i32::MAX)),
-                }),
-            ));
-            if let Some(player) = self.players.get_mut(&session) {
-                if !player.is_near(first.at.column) {
-                    player.window_wait = 0;
-                }
-                let batch = player.pacing.sent_batch(sends);
-                self.window.sent(session, Sent::Columns(batch), batch_bytes);
             }
         }
+        self.send_batch(batch, out);
     }
+
+    fn send_batch(&mut self, picked: &[Picked], out: &mut Vec<OutboundPlayerPacket>) {
+        let Some(&Picked { session, .. }) = picked.first() else {
+            return;
+        };
+        let mut sends = 0u32;
+        let mut batch_bytes = 0usize;
+        for picked in picked {
+            if batch_bytes >= MAX_BATCH_BYTES {
+                break;
+            }
+            let first = sends == 0;
+            let handed = self.feeds.hand_over(picked.at, viewer(session), |version| {
+                let column = picked.at.column;
+                batch_bytes = batch_bytes.saturating_add(version.byte_len());
+                send_version(session, column, version, first, out);
+            });
+            if !handed {
+                continue;
+            }
+            if let Some(player) = self.players.get_mut(&session) {
+                take_out(&mut player.wanted, picked.at.column);
+            }
+            sends = sends.saturating_add(1);
+        }
+        if sends == 0 {
+            return;
+        }
+        out.push(to(
+            session,
+            PacketPayload::ChunkBatchFinished(ClientboundChunkBatchFinished {
+                batch_size: VarInt(i32::try_from(sends).unwrap_or(i32::MAX)),
+            }),
+        ));
+        if let Some(player) = self.players.get_mut(&session) {
+            let batch = player.pacing.sent_batch(sends);
+            self.slots.sent(session, Sent::Columns(batch));
+        }
+    }
+}
+
+fn probe(session: PlayerSession, tick: u32) -> OutboundPlayerPacket {
+    to(
+        session,
+        PacketPayload::Ping(ClientboundPing {
+            id: EdgePing::Probe.id(tick),
+        }),
+    )
 }
 
 fn logged_bytes(change: &ColumnChange) -> usize {
@@ -1557,17 +1649,17 @@ mod tests {
     }
 
     #[test]
-    fn the_near_columns_of_a_new_player_go_before_the_late_columns_of_an_old_player() {
+    fn the_near_columns_of_a_player_go_while_another_player_waits_for_a_slot() {
         let dim = dim();
-        let (old, new) = (PlayerSession(1), PlayerSession(2));
+        let (old, new, holder) = (PlayerSession(1), PlayerSession(2), PlayerSession(3));
         let (far, near) = (ColumnPos::new(3, 0), ColumnPos::new(100, 0));
         let mut views = ColumnViews::default();
         let join = |views: &mut ColumnViews, session, x| {
             let view = Some(ChunkTrackingView::new(ColumnPos::new(x, 0), 4, 1));
             report(views, dim, vec![PlayerView { session, view }]);
+            views.take_report(session, SceneryReport::Joined { join: 1 });
         };
         let send_columns = |views: &mut ColumnViews| -> Vec<(PacketTarget, ColumnPos)> {
-            views.window.sent(old, Sent::Scenery, usize::MAX);
             let sent = send(views).into_iter();
             sent.filter_map(|packet| match packet.data {
                 PacketPayload::ChunkLoad { column, .. } => Some((packet.target, column)),
@@ -1580,18 +1672,20 @@ mod tests {
             send_columns(&mut views);
         }
         publish(&mut views, dim, far, b"column");
-        for _ in 1..MAX_WAIT_TICKS {
-            assert_eq!(send_columns(&mut views), [], "the window has no room");
-        }
+        assert_eq!(views.slots.take(holder), Turn::Taken);
+        views.slots.sent(holder, Sent::Columns(0));
+        assert_eq!(send_columns(&mut views), [], "the only slot is taken");
         join(&mut views, new, 100);
-        assert_eq!(send_columns(&mut views), [], "the window has no room");
+        assert_eq!(send_columns(&mut views), [], "the only slot is taken");
         publish(&mut views, dim, near, b"column");
         assert_eq!(
             send_columns(&mut views),
-            [
-                (PacketTarget::SinglePlayer(new), near),
-                (PacketTarget::SinglePlayer(old), far),
-            ]
+            [(PacketTarget::SinglePlayer(new), near)]
+        );
+        views.slots.forget(|session| session == holder);
+        assert_eq!(
+            send_columns(&mut views),
+            [(PacketTarget::SinglePlayer(old), far)]
         );
     }
 

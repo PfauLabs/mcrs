@@ -23,18 +23,7 @@ pub struct PendingConnections {
 
 impl PendingConnections {
     fn report(&mut self, connection: Entity, report: SceneryReport) {
-        if let SceneryReport::Held { place, bytes } = report
-            && let Some((
-                last,
-                SceneryReport::Held {
-                    place: held,
-                    bytes: sum,
-                },
-            )) = self.scenery.last_mut()
-            && (*last, *held) == (connection, place)
-        {
-            *sum = sum.saturating_add(bytes);
-        } else {
+        if self.scenery.last() != Some(&(connection, report)) {
             self.scenery.push((connection, report));
         }
     }
@@ -509,8 +498,7 @@ fn push_to_connection(
         return;
     };
     if let Some(place) = kind.and_then(|kind| queue.scenery.place_of(kind)) {
-        let bytes = packet.byte_len();
-        pending.report(connection, SceneryReport::Held { place, bytes });
+        pending.report(connection, SceneryReport::Held { place });
         queue.scenery.hold(place, packet);
         if queue.scenery.is_full() {
             if queue.is_empty() {

@@ -17,7 +17,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections, report_scenery};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
-use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
+use crate::column_views::{DimColumns, DimRequests};
+use crate::edge_ping::EdgePing;
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use mcrs_minecraft_engine_connection::TickWake;
@@ -229,7 +230,7 @@ pub fn acknowledge_batch(
     }
 }
 
-pub fn acknowledge_scenery(
+pub fn acknowledge_ping(
     on: On<Received<ServerboundPong>>,
     connections: Query<&HostAnchorRef>,
     sessions: Query<&Session>,
@@ -239,14 +240,13 @@ pub fn acknowledge_scenery(
         return;
     };
     let ping = pong.payload;
-    if !is_scenery_ping(ping) {
+    if EdgePing::of(ping).is_none() {
         return;
     }
     if let Ok(&HostAnchorRef(anchor)) = connections.get(on.entity)
         && let Ok(&Session(session)) = sessions.get(anchor)
     {
-        link.link
-            .send(MuxerCall::AcknowledgeScenery { session, ping });
+        link.link.send(MuxerCall::AcknowledgePing { session, ping });
     }
 }
 
