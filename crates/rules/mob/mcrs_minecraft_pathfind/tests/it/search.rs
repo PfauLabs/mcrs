@@ -746,3 +746,61 @@ fn req_002_a_solid_column_up_to_the_highest_position_has_no_ground_target() {
     let top = BlockPos::new(0, i32::MAX, 0);
     assert_eq!(ground_target(&Rock, &TYPES, 0..=i32::MAX, top), None);
 }
+
+#[test]
+fn dbgv_pth_003_search_data_has_the_open_nodes_and_the_popped_nodes() {
+    struct Case {
+        target: i32,
+        budget: usize,
+        open: &'static [(i32, i32)],
+        closed: &'static [(i32, i32)],
+    }
+    let mut world = corridor();
+    world.set(BlockPos::new(0, 0, -1), BLOCKS.stone);
+    world.set(BlockPos::new(0, 1, 1), BLOCKS.fence);
+    world.build_masks(&TABLES.collision);
+    let inputs = inputs();
+    let region = SearchRegion::new(inputs.path.block_position, 16.0, -64..=319);
+    let at = |&(x, z): &(i32, i32)| BlockPos::new(x, 1, z);
+    let mut scratch = SearchScratch::default();
+    for case in [
+        Case {
+            target: 2,
+            budget: 50,
+            open: &[(0, -1)],
+            closed: &[(0, 0), (1, 0)],
+        },
+        Case {
+            target: 3,
+            budget: 3,
+            open: &[(2, 0), (0, -1)],
+            closed: &[(0, 0), (1, 0)],
+        },
+    ] {
+        let mut evaluator =
+            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
+                .expect("evaluator");
+        let mut path = Path::default();
+        find_path(
+            &mut evaluator,
+            &[BlockPos::new(case.target, 1, 0)],
+            0,
+            SearchLimits {
+                length: 16.0,
+                budget: case.budget,
+            },
+            &mut path,
+        )
+        .expect("path");
+        let probed = scratch
+            .nodes()
+            .iter()
+            .find(|node| node.position == at(&(0, 1)));
+        assert_eq!(probed.map(|node| node.closed), Some(true));
+        let open: Vec<_> = scratch.open_nodes().map(|node| node.position).collect();
+        let mut closed: Vec<_> = scratch.expanded_nodes().map(|node| node.position).collect();
+        closed.sort_by_key(|at| (at.x, at.z));
+        assert_eq!(open, case.open.iter().map(at).collect::<Vec<_>>());
+        assert_eq!(closed, case.closed.iter().map(at).collect::<Vec<_>>());
+    }
+}
