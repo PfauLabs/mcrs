@@ -18,6 +18,7 @@ use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
+use mcrs_minecraft_mob_control::ShapeChanges;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
@@ -81,7 +82,7 @@ fn mobs() -> Vec<Mob> {
                 movement_speed: 0.25,
                 feet_block_top: None,
             };
-            walk.begin_tick(&mut navigation, position, &[], 0);
+            walk.begin_tick(&mut navigation, position, &ShapeChanges::default(), 0);
             let mut route = Path::default();
             route.nodes.push(Node::new(target));
             route.target = target;

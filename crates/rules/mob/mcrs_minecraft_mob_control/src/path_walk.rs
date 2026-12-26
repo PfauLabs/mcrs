@@ -1,7 +1,9 @@
 use crate::follower::{STUCK_TICKS, stuck_reach};
 use crate::move_control::mob_speed;
 use crate::navigation::{Command, HeldOrder};
-use crate::{ControlInput, Follower, FollowerStep, Navigation, PathAcceptance, PathEnd};
+use crate::{
+    ControlInput, Follower, FollowerStep, Navigation, PathAcceptance, PathEnd, ShapeChanges,
+};
 use glam::DVec3;
 use mcrs_minecraft_mob_view::{PathFailure, PathTarget, Progress};
 use mcrs_minecraft_path::{Path, PathStatus};
@@ -59,7 +61,7 @@ impl PathWalk {
         &mut self,
         navigation: &mut Navigation,
         position: DVec3,
-        changed: &[BlockPos],
+        changed: &ShapeChanges,
         tick: u64,
     ) {
         if navigation.held().is_none() {
@@ -108,7 +110,7 @@ impl PathWalk {
         }
     }
 
-    fn notice_changes(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
+    fn notice_changes(&mut self, position: DVec3, changed: &ShapeChanges, tick: u64) {
         if self.recompute.is_some() {
             return;
         }
@@ -120,11 +122,7 @@ impl PathWalk {
         };
         let middle = (position + end.position.as_dvec3()) / 2.0;
         let left = path.nodes.len().saturating_sub(path.next) as f64;
-        let near = |at: &BlockPos| {
-            let centre = at.as_dvec3() + DVec3::splat(0.5);
-            centre.distance_squared(middle) < left * left
-        };
-        if changed.iter().any(near) {
+        if changed.any_within(left, middle) {
             self.recompute = Some(tick.max(self.recomputed.saturating_add(RECOMPUTE_PAUSE + 1)));
         }
     }

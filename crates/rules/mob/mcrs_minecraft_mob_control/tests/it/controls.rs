@@ -9,6 +9,7 @@ use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
+use mcrs_minecraft_mob_control::ShapeChanges;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathOrder;
@@ -50,8 +51,12 @@ impl Walker {
         let mut order = PathOrder::to(PathTarget::Block(target));
         order.speed_modifier = speed_modifier;
         self.order = self.navigation.go(order);
-        self.walk
-            .begin_tick(&mut self.navigation, self.input.position, &[], tick);
+        self.walk.begin_tick(
+            &mut self.navigation,
+            self.input.position,
+            &ShapeChanges::default(),
+            tick,
+        );
         if self
             .walk
             .compare(&mut self.navigation, Ok(target), tick)

@@ -26,6 +26,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
+use mcrs_minecraft_mob_control::ShapeChanges;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_voxel::BlockPos;
 
@@ -33,7 +34,6 @@ use crate::MobBlocks;
 use crate::path_targets::PathTargets;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
-use crate::shape_changes::ShapeChanges;
 use crate::steer::steer;
 use crate::walker::MissingPart;
 use crate::walker::Walker;
@@ -51,7 +51,7 @@ struct WalkPass<'a> {
     tick: u64,
     blocks: MobBlocks<'a>,
     targets: PathTargets<'a>,
-    changes: &'a [BlockPos],
+    changes: &'a ShapeChanges,
     requests: &'a Parallel<Vec<QueuedSearch>>,
 }
 
@@ -105,7 +105,7 @@ pub(crate) fn navigate_mobs(
             bodies: &targets.bodies,
             blocks,
         },
-        changes: &changes.0,
+        changes: &changes,
         requests: &requests,
     };
     walkers

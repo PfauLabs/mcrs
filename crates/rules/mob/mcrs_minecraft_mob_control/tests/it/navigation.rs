@@ -4,6 +4,7 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::SearchRequest;
+use mcrs_minecraft_mob_control::ShapeChanges;
 use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
@@ -51,8 +52,10 @@ impl Rig {
     }
 
     fn begin_tick(&mut self, changed: &[BlockPos], tick: u64) {
+        let mut changes = ShapeChanges::default();
+        changes.add(changed.iter().copied());
         self.walk
-            .begin_tick(&mut self.navigation, self.input.position, changed, tick);
+            .begin_tick(&mut self.navigation, self.input.position, &changes, tick);
     }
 
     fn compare(&mut self, target: BlockPos) -> Option<SearchRequest> {
@@ -304,6 +307,39 @@ fn rcp_001_a_block_near_the_rest_of_the_path_triggers_a_recompute() {
             near,
             "{at:?}"
         );
+    }
+}
+
+#[test]
+fn rcp_001_the_changes_near_a_point_are_those_of_a_test_of_each_change() {
+    let mut changed: Vec<BlockPos> = (-6..=6)
+        .rev()
+        .flat_map(|x| [(3, 0), (0, 4), (0, 0)].map(|(y, z)| BlockPos::new(x, y, z)))
+        .collect();
+    changed.push(BlockPos::new(0, 0, 0));
+    for changed in [
+        &[],
+        &changed[..],
+        &changed[..3],
+        &changed[changed.len() - 4..],
+    ] {
+        let mut changes = ShapeChanges::default();
+        changes.add(changed.iter().copied());
+        for x in [-9.5, -7.5, -5.5, -1.0, 0.5, 1.25, 5.5, 8.5, 11.5] {
+            for distance in [0.0, 1.0, 3.0, 5.0, 5.5] {
+                let point = DVec3::new(x, 0.5, 0.5);
+                let near = |at: &BlockPos| {
+                    let centre = at.as_dvec3() + DVec3::splat(0.5);
+                    centre.distance_squared(point) < distance * distance
+                };
+                assert_eq!(
+                    changes.any_within(distance, point),
+                    changed.iter().any(near),
+                    "{} changes, x {x}, distance {distance}",
+                    changed.len()
+                );
+            }
+        }
     }
 }
 
