@@ -21,11 +21,11 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -38,6 +38,8 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -54,18 +56,17 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::PigGoals;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
+use mcrs_minecraft_vanilla_mob_ai::PANIC;
+
+use crate::pig_mind::pig_mind;
 
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 5_226_708_738_624_037_837;
-
-fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
-    (entity_type == EntityType::Pig).then(PigGoals::default)
-}
+const SHORT_GOLDEN: u64 = 431_927_346_050_227_913;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -78,9 +79,8 @@ struct Seen {
     panic: Option<Panic>,
 }
 
-#[derive(Default)]
 struct Watched {
-    goals: PigGoals,
+    goals: FarmAnimalGoals,
     seen: Vec<Seen>,
 }
 
@@ -89,26 +89,33 @@ impl MobAi for Watched {
         self.goals.rules()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        self.goals.goals()
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.goals.evaluate(turn, intents);
+        self.goals.evaluate(turn, goals, intents);
         self.seen.push(Seen {
             tick: turn.tick,
             idle_time: turn.view.idle_time,
             in_panic: turn.view.flags.contains(MobFlags::IN_PANIC),
             path: turn.view.path,
             damage_tick: turn.view.damage.map(|damage| damage.tick),
-            walk: matches!(intents.path, Some(PathIntent::Walk { .. })),
+            walk: matches!(intents.path, Some(PathIntent::Go(_))),
             panic: intents.panic,
         });
     }
 }
 
 fn watched(entity_type: EntityType) -> Option<Watched> {
-    (entity_type == EntityType::Pig).then(Watched::default)
+    pig_mind(entity_type).map(|goals| Watched {
+        goals,
+        seen: Vec::new(),
+    })
 }
 
 fn seen(scene: &TestScene, pig: Entity) -> Vec<Seen> {
@@ -145,7 +152,7 @@ struct Run {
 
 impl Run {
     fn new(order: &[u32]) -> Self {
-        Self::starting_at(order, 1, pig_goals)
+        Self::starting_at(order, 1, pig_mind)
     }
 
     fn starting_at<A>(order: &[u32], game_time: i64, ai_for: fn(EntityType) -> Option<A>) -> Self
@@ -158,7 +165,6 @@ impl Run {
             .add_plugins(MobAiPlugin::new(ai_for, PANIC_CAUSES));
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<A>::new([CACTUS]));
-        world.insert_resource(AiDriver::new(ai_for));
         world.insert_resource(WorldSeed(42));
         world.insert_resource(GameTime(game_time));
         world.spawn((
@@ -248,12 +254,18 @@ impl Run {
             .hash(&mut hasher);
         }
         let world = self.scene.app.world_mut();
-        let mut query = world.query::<(&EntityUuid, &MotionId, &MobAiState<PigGoals>)>();
+        let mut query = world.query::<(
+            &EntityUuid,
+            &MotionId,
+            &MobAiState<FarmAnimalGoals>,
+            &MobGoals,
+        )>();
         let mut entries: Vec<_> = query.iter(world).collect();
         entries.sort_unstable_by_key(|(key, ..)| **key);
-        for (_, id, ai) in entries {
+        for (_, id, ai, goals) in entries {
             id.0.hash(&mut hasher);
             ai.0.hash(&mut hasher);
+            goals.hash(&mut hasher);
         }
         hasher.finish()
     }
@@ -320,24 +332,28 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
     ));
 }
 
-struct SecondAi(PigGoals);
+struct SecondAi(FarmAnimalGoals);
 
 impl MobAi for SecondAi {
     fn rules(&self) -> &'static AiRules {
         self.0.rules()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        self.0.goals()
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.0.evaluate(turn, intents);
+        self.0.evaluate(turn, goals, intents);
     }
 }
 
 fn second_ai(entity_type: EntityType) -> Option<SecondAi> {
-    (entity_type == EntityType::Pig).then(|| SecondAi(PigGoals::default()))
+    pig_mind(entity_type).map(SecondAi)
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
@@ -371,8 +387,6 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
         .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
-        .insert_resource(AiDriver::new(second_ai))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
@@ -402,7 +416,6 @@ fn a_host_without_a_world_seed_still_thinks() {
     scene
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
     for tick in 1..=3 {
@@ -420,7 +433,6 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     scene
         .app
         .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(watched))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, true);
@@ -521,8 +533,8 @@ impl Run {
             .iter()
             .map(|&pig| PigSample {
                 panicking: world
-                    .get::<MobAiState<Watched>>(pig)
-                    .is_some_and(|ai| ai.0.goals.selector().is_running(0)),
+                    .get::<MobGoals>(pig)
+                    .is_some_and(|goals| goals.is_running(PANIC)),
                 position: body_of(world, pig).map_or(DVec3::ZERO, |body| body.position),
             })
             .collect()
@@ -554,7 +566,7 @@ fn assert_each_pig_that_starts_to_panic_moves(
                 .is_some_and(|next| next.tick <= HIT_TICK + 4 && next.path == Progress::Running);
             if at.tick > HIT_TICK + 2
                 || at.in_panic
-                || at.path != Progress::Ended
+                || at.path == Progress::Running
                 || at.panic != Some(Panic::Panicking)
                 || !at.walk
                 || !has_path
@@ -579,6 +591,9 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
     use_threads(1);
     let order: Vec<u32> = (0..1_000).collect();
     let mut run = Run::starting_at(&order, 1, watched);
+    run.scene.app.insert_resource(PathBudget {
+        nodes_per_tick: usize::MAX,
+    });
     run.all_pigs();
     let pigs = run.struck.len();
     let mut history = vec![run.samples()];
@@ -628,7 +643,7 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
             let followed = before.path == Progress::Running || before.walk;
             if !(HIT_TICK + 1..=HIT_TICK + 38).contains(&at.tick)
                 || !at.in_panic
-                || at.path != Progress::Ended
+                || at.path == Progress::Running
                 || !followed
             {
                 continue;

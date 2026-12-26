@@ -1,5 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
@@ -8,23 +7,25 @@ use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_voxel::BlockPos;
 
-use crate::PANIC_SEARCH;
-use crate::SearchRange;
+use crate::parts::PANIC_SEARCH;
 use crate::random_position;
+use crate::random_position::SearchRange;
 
-pub const PANIC_FRESH_TICKS: u64 = 40;
+const PANIC_FRESH_TICKS: u64 = 40;
 
 const PANIC_SEARCH_RANGE: SearchRange = SearchRange::new(5, 4);
 const WATER_REACH: i32 = 5;
 
 #[must_use]
-pub fn panic_record_fresh(view: &MobView, tick: u64) -> bool {
+pub(crate) fn panic_record_fresh(view: &MobView, tick: u64) -> bool {
     view.damage.is_some_and(|record| {
         record.cause == DamageCause::Panic && tick.saturating_sub(record.tick) <= PANIC_FRESH_TICKS
     })
 }
 
-pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
+pub(crate) fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(
+    turn: &Turn<'_, W, P>,
+) -> Option<DVec3> {
     let view = turn.view;
     let block = BlockPos::from(view.position);
     if view.flags.contains(MobFlags::ON_FIRE)
@@ -45,7 +46,7 @@ pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>
         turn.world,
         view.position,
         PANIC_SEARCH_RANGE,
-        &mut KeyedRandom::of_turn(turn, PANIC_SEARCH),
+        &mut turn.random(PANIC_SEARCH),
     )
 }
 

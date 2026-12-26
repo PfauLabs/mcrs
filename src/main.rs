@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
 };
+use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_server::{
     DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, WorldFolder,
 };
@@ -164,6 +165,9 @@ fn serve() -> AppExit {
             answers: ConsoleAnswers::Log(english()),
         },
     ));
+    if settings.debug_views {
+        app.add_plugins(MobDebugPlugin);
+    }
     export_metrics(&mut app, settings.metrics_address);
     forward_shutdown_signal(&mut app);
     mcrs_minecraft_engine_server::run_server_loop_with(app, log_console_answers)

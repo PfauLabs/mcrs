@@ -61,7 +61,7 @@ scripts are in `tools/vanilla-server/experiments/translation-776/` and in
   3. Decode each `session.cap` with `decode.py`.
 
   The console lines set blocks, block entities, entities, particles, sounds and advancements. The
-  bot of `bot.py` joins in survival mode, digs two blocks, uses a dragon egg and uses a cushion.
+  bot of `tools/vanilla-server/experiments/bot.py` joins in survival mode, digs two blocks, uses a dragon egg and uses a cushion.
 - **Client capture:** run `run.sh` for each release with `client-commands.txt` and
   `CLIENT_INPUT=client-input.txt`. The vanilla client of that release plays behind the frame tee
   of `tools/mcrs_minecraft_client_recorder`. The client attacks a pig, uses an item on a block,

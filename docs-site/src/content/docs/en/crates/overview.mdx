@@ -83,12 +83,16 @@ sources:
   - crates/wire/core/mcrs_minecraft_core/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_creative_report/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_damage/Cargo.toml
+  - crates/data/entity/mcrs_minecraft_debug_value/Cargo.toml
+  - crates/engine/core/mcrs_minecraft_engine_debug/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_mob_debug/Cargo.toml
   - crates/data/registry/mcrs_minecraft_datapack/Cargo.toml
   - crates/data/world/mcrs_minecraft_dimension/Cargo.toml
   - crates/data/world/mcrs_minecraft_dimension_environment/Cargo.toml
   - crates/data/item/mcrs_minecraft_enchantment/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/think_mobs.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_damage/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/Cargo.toml
@@ -417,6 +421,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_creative_report` | The creative report: the stacks of each items tab of the creative screen and the feature flags of each item |
 | `mcrs_minecraft_damage` | The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death and the hit record |
 | `mcrs_minecraft_datapack` | The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes |
+| `mcrs_minecraft_debug_value` | The debug values of an entity: the types of a debug subscription, the path and the goals of a mob, and the change of a value, with their wire codecs |
 | `mcrs_minecraft_dimension` | The dimension and dimension type registry values |
 | `mcrs_minecraft_enchantment` | The enchantment file and the keys of the enchantment registries |
 | `mcrs_minecraft_entity` | Plain identity types of the entity domain registries and the type data table of the entity types |
@@ -428,7 +433,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_font` | The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app |
 | `mcrs_minecraft_game_registries` | The vanilla registry declarations and their loader: banner patterns, block transformers, chat types, decorated pot patterns, villager trades, world presets, test instances, enchantment providers and their keys |
 | `mcrs_minecraft_game_rule` | Game rules, their categories, value types, defaults and bounds |
-| `mcrs_minecraft_goals` | The goal machinery of a mob: the goal selector with its control flags, the goal specs, keyed random values and the path a goal tracks |
+| `mcrs_minecraft_goals` | The goal machinery of a mob: the goal selector with its control flags, the goal specs and keyed random values |
 | `mcrs_minecraft_heightmap` | The four column heightmaps, the block state predicates they test, and the descent that builds them |
 | `mcrs_minecraft_instrument` | The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage. |
 | `mcrs_minecraft_inventory_click` | The operations of a Java Edition menu click: pick up, quick move, swap with a hotbar key, clone, throw, drag and pick up all |
@@ -459,7 +464,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_menu_geometry` | The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer |
 | `mcrs_minecraft_menu_key` | The keys of the menu registry |
 | `mcrs_minecraft_mob_ai` | What a host gives the AI of a mob without Bevy: the `MobAi` trait, the turn with its tick count, seed and players, the full-evaluation cadence, and the reads of the world and of the players by a goal |
-| `mcrs_minecraft_mob_control` | The per-tick controls of a mob without Bevy: the path follower of a straight route, the move control, the jump control, the look control and the body rotation |
+| `mcrs_minecraft_mob_control` | The per-tick controls of a mob without Bevy: the path follower, the move control, the jump control, the look control and the body rotation |
 | `mcrs_minecraft_move_predict` | The movement checks with a world: the prediction of each client tick of a player from the physics model |
 | `mcrs_minecraft_move_validate` | The movement checks without a world: one serverbound packet, and the stream of one connection |
 | `mcrs_minecraft_noise` | Perlin, simplex, normal and blended noise and the interval and grid types they sample over |
@@ -529,13 +534,15 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension |
 | `mcrs_minecraft_engine_block` | The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels |
 | `mcrs_minecraft_engine_block_update` | The block set request, the voxel update and the block drops |
-| `mcrs_minecraft_engine_mob_ai` | The AI of the mobs of a dimension world: one system that observes each mob, evaluates its goals, applies the intents and steers it in the same tick |
+| `mcrs_minecraft_engine_mob_ai` | The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob |
+| `mcrs_minecraft_engine_mob_navigation` | The navigation of the mobs of a dimension world: the systems that search and follow the paths of each mob with a `Navigation`, the node budget of a tick and the phases of the mob tick |
 | `mcrs_minecraft_engine_cells` | The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the chunk write settings and the autosave cadence |
 | `mcrs_minecraft_engine_channel` | The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows |
 | `mcrs_minecraft_engine_column_lifecycle` | The loading, the tickets, the simulation area, the light gate and the trace of a column |
 | `mcrs_minecraft_engine_column_streams` | The column streams of a dimension world: the column packets, the light codec, held light and hot tickets |
 | `mcrs_minecraft_engine_columns` | The column store of a dimension world: cold and stored columns, column production, column light, the column tick exchange and heightmap upkeep |
 | `mcrs_minecraft_engine_damage` | The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry |
+| `mcrs_minecraft_engine_debug` | The debug views of a server: the debug subscription of each player, the check of the operator and the publisher of the debug value components of an entity |
 | `mcrs_minecraft_engine_dimension` | The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app |
 | `mcrs_minecraft_engine_edge` | The network edge of the host: the bridge between the connections and the dimension worlds, sessions, dimension inputs and outputs, entity replication and column views |
 | `mcrs_minecraft_engine_entity` | The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request |
@@ -546,8 +553,9 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_engine_inventory_click` | The driver of the Java click kernel over menu entities: the plan of a click against the open menu of a viewer and the drag of each menu |
 | `mcrs_minecraft_engine_inventory_menu` | Menus as entities of a viewer: layout, parts and buttons, with the commands that open and close them |
 | `mcrs_minecraft_engine_item` | Item stacks as entities: their components, their placement in slots or in the world, inventory requests and the equipped marker |
-| `mcrs_minecraft_engine_mob` | The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables |
+| `mcrs_minecraft_engine_mob` | The mob of a dimension world as other crates read it: the mob components, the entity index, the mob changes and the spawn request |
 | `mcrs_minecraft_engine_mob_attributes` | The attribute instances of the mob entities of a dimension world: the apply system of their edits and the motion values of their bodies |
+| `mcrs_minecraft_engine_mob_debug` | The debug values of the mobs: the plugin that shows the path and the goals of each mob of a dimension world to the players that subscribe to them |
 | `mcrs_minecraft_engine_physics` | The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components |
 | `mcrs_minecraft_engine_player` | The player flow of a dimension world: spawn and despawn, persistence, movement, teleport, dimension transfer and player tiles |
 | `mcrs_minecraft_engine_player_death` | The health state of the players of a dimension world: each player gets its health, hit record and defence when it spawns |

@@ -1,6 +1,6 @@
 # translation-774
 
-Inputs for the experiments of `docs/spec/translation-774.md`. The runs use `run.sh`, `bot.py`,
+Inputs for the experiments of `docs/spec/translation-774.md`. The runs use `../bot.py`, and `run.sh`,
 `decode.py` and `inject.py` of `../translation-776/`. A file with the suffix `-774` is for 1.21.11, and a
 file with the suffix `-775` is for 26.1.2. A file with no suffix serves both releases. The player
 name of a client is `spec774`, so give `VANILLA_CLIENT_NAME=spec774` to a client run.

@@ -6,7 +6,7 @@ The experiment of `docs/spec/command-stop.md`. Run it from this directory:
     MINECRAFT_EULA=true ./run.sh OUT player
 
 The script starts the 26.4 server with the scripted clients `Obs` and `Bot` of
-`../translation-776/bot.py`. `Bot` becomes an operator. The console puts a gold block at
+`../bot.py`. `Bot` becomes an operator. The console puts a gold block at
 `5 -60 5` and moves `Bot` to `5 -59 7`. Then the console (`console`) or `Bot` (`player`, through
 `actions-stop.txt`) runs `stop`.
 

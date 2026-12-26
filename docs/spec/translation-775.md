@@ -140,7 +140,7 @@ compare the bodies of each packet name with the report `body`.
   `update_attributes`, `section_blocks_update`, `block_update` and `level_particles` with the
   report `body`. Run `tree.py` of `translation-775/` with the parser id 16.
 - **Pack answer:** run `run.sh` for 26.2 with `--known-packs`, and again with no flag. Then let
-  the bot of `translation-776/` answer a 26.2 server with `minecraft:core` of version `26.1.2`.
+  the bot of `experiments/bot.py` answer a 26.2 server with `minecraft:core` of version `26.1.2`.
   Decode `select_known_packs` and `registry_data` of each capture.
 - **Client pack answer:** run `run.sh` for 26.1.2 with `commands-hover-client.txt` of
   `translation-775/`, `CLIENT_INPUT=client-hover-input.txt`, `NO_TEE=1`, an empty `INJECT` file,

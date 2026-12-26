@@ -23,6 +23,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "custom_chat_completions" => ClientboundCustomChatCompletions<'a>,
         "custom_payload" => ClientboundCustomPayload<'a>,
         "damage_event" => ClientboundDamageEvent,
+        "debug/entity_value" => ClientboundDebugEntityValue,
         "disguised_chat" => ClientboundDisguisedChat<'a>,
         "entity_event" => ClientboundEntityEvent,
         "entity_position_sync" => ClientboundEntityPositionSync,

@@ -5,6 +5,7 @@ use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_mob_effect::MobEffectSet;
+use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 use mcrs_minecraft_engine_player::PublishPlayerEntries;
@@ -28,6 +29,9 @@ pub(crate) fn build_dimension_mobs(
 ) -> Result<(), NotInSeed> {
     if !sub_app.is_plugin_added::<EntityPhysicsPlugin>() {
         sub_app.add_plugins(EntityPhysicsPlugin);
+    }
+    if !sub_app.is_plugin_added::<MobNavigationPlugin>() {
+        sub_app.add_plugins(MobNavigationPlugin);
     }
     add_entity_motion(sub_app);
     sub_app.configure_sets(

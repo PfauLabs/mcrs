@@ -109,7 +109,7 @@ For client column ingestion, `Column::decode` in `mcrs_minecraft_client_column` 
 
 For text, `mcrs_minecraft_text_flatten::flatten` takes `Projection::Drawn` or `Projection::Plain` and a `TextHost`; `NoHost` supplies the empty host. `mcrs_minecraft_lang::template_pieces` returns a `Result` for translation templates.
 
-Several lower-layer APIs are usable before their engine integration: `GameRulePreset` and `McrsGameRule` provide game-rule values; `mcrs_minecraft_pathfind` provides path-type tables and queries. The server does not yet use these for rule presets or path search.
+`GameRulePreset` and `McrsGameRule` provide game-rule values and are usable before their engine integration: the server does not yet use them for rule presets. `mcrs_minecraft_pathfind` provides path-type queries and the ground path search over any `CollisionWorld`; the mob navigation of the engine uses it.
 
 ## What does not work yet
 

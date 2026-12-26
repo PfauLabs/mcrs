@@ -26,11 +26,10 @@ use mcrs_minecraft_engine_entity_motion::{
     Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
-use mcrs_minecraft_engine_mob_ai::MobAiSet;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
@@ -519,7 +518,6 @@ impl TestScene {
     fn add_still_ai(&mut self) {
         self.app
             .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
-            .insert_resource(AiDriver::new(still_ai))
             .insert_resource(WorldSeed(0))
             .insert_resource(GameTime(0))
             .add_systems(
@@ -527,7 +525,7 @@ impl TestScene {
                 count_game_tick
                     .after(TickSet::DomainInput)
                     .before(TickSet::ClientInput)
-                    .before(MobAiSet)
+                    .before(MobSet::Think)
                     .run_if(tick_runs_normally),
             );
     }

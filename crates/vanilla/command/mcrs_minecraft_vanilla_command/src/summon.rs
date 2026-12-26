@@ -238,7 +238,7 @@ fn summon_entity(
 }
 
 fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool {
-    if context.lookup().body_by_uuid(uuid).is_some() {
+    if context.lookup().is_uuid_taken(uuid) {
         order.uuids.remove(&uuid);
         return true;
     }

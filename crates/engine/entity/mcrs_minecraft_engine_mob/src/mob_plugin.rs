@@ -1,6 +1,6 @@
-use crate::mob_index::MobIndex;
-use crate::mob_index::forget_mob;
-use crate::mob_index::index_mob;
+use crate::entity_index::EntityIndex;
+use crate::entity_index::forget_entity;
+use crate::entity_index::index_entity;
 use crate::mob_messages::MobSpawned;
 use crate::mob_messages::MobSwung;
 use bevy_app::App;
@@ -15,11 +15,11 @@ pub struct MobPlugin;
 
 impl Plugin for MobPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<MobIndex>();
+        app.init_resource::<EntityIndex>();
         app.add_message::<MobSpawned>();
         app.add_message::<MobSwung>();
-        app.add_observer(index_mob);
-        app.add_observer(forget_mob);
+        app.add_observer(index_entity);
+        app.add_observer(forget_entity);
         app.configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project));
     }
 }

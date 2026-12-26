@@ -1,25 +1,27 @@
+use crate::block_path_type::{path_type_among_neighbours, path_type_over_floor};
 use crate::malus_table::TYPES;
-use crate::path_type_table::PathState;
-use crate::{MobFlags, PathInputs, PathScratch, PathTypeTable, SearchRegion};
-use mcrs_minecraft_collision_shape::PathType;
+use crate::{MobFlags, PathInputs, PathScratch, SearchRegion, SectionCache};
+use mcrs_minecraft_collision_shape::{CollisionTable, PathType, StateCollision};
 use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 pub struct PathQueries<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) world: &'w W,
-    pub(crate) types: &'a PathTypeTable,
+    pub(crate) table: &'a CollisionTable,
     pub(crate) mob: &'a PathInputs,
     pub(crate) region: &'a SearchRegion,
-    pub(crate) scratch: &'a mut PathScratch<W::Section<'w>>,
+    pub(crate) scratch: &'a mut PathScratch,
+    pub(crate) sections: &'a mut SectionCache<W::Section<'w>>,
 }
 
 impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
     pub fn new(
         world: &'w W,
-        types: &'a PathTypeTable,
+        table: &'a CollisionTable,
         mob: &'a PathInputs,
         region: &'a SearchRegion,
-        scratch: &'a mut PathScratch<W::Section<'w>>,
+        scratch: &'a mut PathScratch,
+        sections: &'a mut SectionCache<W::Section<'w>>,
     ) -> Option<Self> {
         if !mob.width.is_finite()
             || mob.width <= 0.0
@@ -34,44 +36,21 @@ impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
         scratch.clear();
         Some(Self {
             world,
-            types,
+            table,
             mob,
             region,
             scratch,
+            sections,
         })
     }
 
-    pub(crate) fn load_section(&mut self, at: SectionPos) -> usize {
-        let holds =
-            |entry: &Option<(SectionPos, _)>| entry.as_ref().is_some_and(|(pos, _)| *pos == at);
-        let last = self.scratch.last_section;
-        if self.scratch.sections.get(last).is_some_and(holds) {
-            return last;
-        }
-        let slot = if let Some(slot) = self.scratch.sections.iter().position(holds) {
-            slot
-        } else {
-            let slot = self.scratch.next_section;
-            self.scratch.next_section = (slot + 1) % 64;
-            if let Some(entry) = self.scratch.sections.get_mut(slot) {
-                *entry = Some((at, self.world.section(at)));
-            }
-            slot
-        };
-        self.scratch.last_section = slot;
-        slot
-    }
-
-    pub(crate) fn state(&mut self, at: BlockPos) -> PathState {
+    pub(crate) fn state(&mut self, at: BlockPos) -> StateCollision {
         if !self.region.contains(at) {
-            return PathState::AIR;
+            return StateCollision::AIR;
         }
-        let slot = self.load_section(SectionPos::from(at));
-        match self.scratch.sections.get(slot) {
-            Some(Some((_, SectionLookup::Loaded(section)))) => {
-                self.types.state(section.state(LocalPos::from(at)))
-            }
-            _ => PathState::AIR,
+        match self.sections.load(self.world, SectionPos::from(at)) {
+            SectionLookup::Loaded(section) => self.table.state(section.state(LocalPos::from(at))),
+            _ => StateCollision::AIR,
         }
     }
 }
@@ -85,28 +64,14 @@ impl<W: CollisionWorld> PathQueries<'_, '_, W> {
         kind
     }
     fn compute_block_type(&mut self, at: BlockPos) -> PathType {
-        let kind = self.state(at).kind;
-        if kind != PathType::Open || at.y == self.region.min_y {
-            return kind;
-        }
-        if let Some(kind) = PathType::over(self.state(at.below()).kind) {
+        let lowest_y = self.region.min_y;
+        if let Some(kind) = path_type_over_floor(at, lowest_y, |at| self.state(at).path) {
             return kind;
         }
         if self.columns_around_are_safe(at) {
             return PathType::Walkable;
         }
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                for dz in -1..=1 {
-                    if (dx != 0 || dz != 0)
-                        && let Some(kind) = self.state(at.offset(dx, dy, dz)).kind.as_neighbour()
-                    {
-                        return kind;
-                    }
-                }
-            }
-        }
-        PathType::Walkable
+        path_type_among_neighbours(at, |at| self.state(at).path)
     }
     fn columns_around_are_safe(&mut self, at: BlockPos) -> bool {
         for dx in -1..=1 {
@@ -124,7 +89,7 @@ impl<W: CollisionWorld> PathQueries<'_, '_, W> {
         }
         let safe = (-1..=1).all(|dy| {
             self.state(at.offset(0, dy, 0))
-                .kind
+                .path
                 .as_neighbour()
                 .is_none()
         });

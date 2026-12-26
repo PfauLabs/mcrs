@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
@@ -15,12 +16,12 @@ use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::ChickenGoals;
-use mcrs_minecraft_vanilla_mob_ai::CowGoals;
-use mcrs_minecraft_vanilla_mob_ai::PigGoals;
-use mcrs_minecraft_vanilla_mob_ai::SheepGoals;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_voxel::BlockPos;
 
 const HIT_TICK: u64 = 19;
@@ -31,7 +32,6 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         .is_some_and(|pond| pond.holds(BlockPos::from(position)));
     let flags = MobFlags::ALIVE.union(MobFlags::ON_GROUND);
     MobView {
-        mob: EntityId(0),
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.0,
@@ -43,11 +43,12 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         idle_time: 0,
         damage: None,
         disabled: ControlFlags::NONE,
-        path: Progress::Ended,
+        path: Progress::Idle,
     }
 }
 
-fn decide<A: MobAi + Default>(
+fn decide(
+    animal: FarmAnimal,
     view: &MobView,
     tick: u64,
     players: &[PlayerRow],
@@ -62,16 +63,29 @@ fn decide<A: MobAi + Default>(
         world: ground,
     };
     let mut intents = Intents::default();
-    A::default().evaluate(&turn, &mut intents);
+    let mut mind = FarmAnimalGoals::new(animal);
+    let mut goals = MobGoals::default();
+    goals.set_mind_goals(mind.goals(), None, |refusal| {
+        assert_eq!(
+            None,
+            Some(refusal),
+            "the goals of a farm animal fit in the list of a mob"
+        );
+    });
+    mind.evaluate(&turn, &mut goals, &mut intents);
     intents
 }
 
-fn walk(intents: &Intents) -> Option<(DVec3, f32)> {
+fn walk(intents: &Intents) -> Option<(BlockPos, f32)> {
     match intents.path {
-        Some(PathIntent::Walk {
-            target,
-            speed_modifier,
-        }) => Some((target, speed_modifier)),
+        Some(PathIntent::Go(
+            order @ PathOrder {
+                target: PathTarget::Block(target),
+                reach: 1,
+                length: None,
+                ..
+            },
+        )) => Some((target, order.speed_modifier)),
         _ => None,
     }
 }
@@ -96,7 +110,7 @@ fn an_idle_pig_starts_a_stroll_in_one_examination_of_sixty() {
     let turns = 30_000u64;
     let strolls = (0..turns)
         .filter(|&tick| {
-            walk(&decide::<PigGoals>(&view, tick, &[], &ground))
+            walk(&decide(FarmAnimal::Pig, &view, tick, &[], &ground))
                 .is_some_and(|(_, speed)| speed == 1.0)
         })
         .count() as f64;
@@ -123,7 +137,7 @@ fn player(key: u128, position: DVec3) -> PlayerRow {
 
 fn look_point(view: &MobView, players: &[PlayerRow], ground: &FlatGround) -> Option<DVec3> {
     (0..1_000).find_map(
-        |tick| match decide::<PigGoals>(view, tick, players, ground).look {
+        |tick| match decide(FarmAnimal::Pig, view, tick, players, ground).look {
             Some(LookIntent::At { point, .. }) => Some(point),
             _ => None,
         },
@@ -186,16 +200,14 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
     let start = DVec3::new(32.5, 0.0, 32.5);
     let view = pig(1, start, &ground);
     let target = (0..3_000)
-        .find_map(|tick| walk(&decide::<PigGoals>(&view, tick, &[], &ground)))
+        .find_map(|tick| walk(&decide(FarmAnimal::Pig, &view, tick, &[], &ground)))
         .map(|(target, speed)| {
             assert_eq!(speed, 1.0, "only the stroll walks without a hit");
             target
         });
     let target = target.expect("the pig strolls out of the pond");
-    let block = (target.x.floor() as i32, target.z.floor() as i32);
-    let in_pond = (pond.min_x..=pond.max_x).contains(&block.0)
-        && (pond.min_z..=pond.max_z).contains(&block.1);
-    assert!(!in_pond, "the stroll ends on land: {target}");
+    assert!(!pond.holds(target), "the stroll ends on land: {target:?}");
+    let target = target.bottom_centre();
     let reach = (target.x - start.x).abs().max((target.z - start.z).abs());
     assert!(
         (10.5..=15.5).contains(&reach),
@@ -220,30 +232,30 @@ fn a_burning_pig_panics_into_the_nearest_water() {
         ..view
     };
     assert_eq!(
-        walk(&decide::<PigGoals>(&view, HIT_TICK + 1, &[], &ground)),
-        Some((DVec3::new(13.5, 0.0, 32.5), 1.25)),
+        walk(&decide(FarmAnimal::Pig, &view, HIT_TICK + 1, &[], &ground)),
+        Some((BlockPos::new(13, 0, 32), 1.25)),
         "the panic walks into the water 3 blocks east at once"
     );
 }
 
-fn panic_modifier<A: MobAi + Default>() -> Option<f32> {
+fn panic_modifier(animal: FarmAnimal) -> Option<f32> {
     let ground = FlatGround {
         side: 64,
         pond: None,
     };
     (0..32u128).find_map(|key| {
         let view = hurt(pig(key, DVec3::new(32.5, 0.0, 32.5), &ground));
-        walk(&decide::<A>(&view, HIT_TICK + 1, &[], &ground)).map(|(_, speed)| speed)
+        walk(&decide(animal, &view, HIT_TICK + 1, &[], &ground)).map(|(_, speed)| speed)
     })
 }
 
 #[test]
 fn each_farm_animal_panics_at_the_speed_of_its_goal_list() {
     let cases = [
-        ("pig", panic_modifier::<PigGoals>(), 1.25),
-        ("cow", panic_modifier::<CowGoals>(), 2.0),
-        ("sheep", panic_modifier::<SheepGoals>(), 1.25),
-        ("chicken", panic_modifier::<ChickenGoals>(), 1.4),
+        ("pig", panic_modifier(FarmAnimal::Pig), 1.25),
+        ("cow", panic_modifier(FarmAnimal::Cow), 2.0),
+        ("sheep", panic_modifier(FarmAnimal::Sheep), 1.25),
+        ("chicken", panic_modifier(FarmAnimal::Chicken), 1.4),
     ];
     for (animal, modifier, expected) in cases {
         assert_eq!(modifier, Some(expected), "{animal}");

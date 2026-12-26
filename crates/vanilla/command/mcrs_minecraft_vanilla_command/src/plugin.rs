@@ -7,6 +7,7 @@ use crate::{
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_mob::MobPlugin;
 
 pub struct VanillaCommandsPlugin;
 
@@ -53,6 +54,9 @@ struct SummonOrderPlugin;
 
 impl Plugin for SummonOrderPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MobPlugin>() {
+            app.add_plugins(MobPlugin);
+        }
         app.init_resource::<SummonOrder>();
     }
 }

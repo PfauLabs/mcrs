@@ -3,8 +3,8 @@ use bevy_ecs::message::Messages;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
@@ -35,7 +35,7 @@ pub fn spawn(scene: &mut TestScene, entity_type: EntityType, uuid: u128) -> Enti
     scene
         .app
         .world()
-        .resource::<MobIndex>()
+        .resource::<EntityIndex>()
         .get(EntityUuid::from_u128(uuid))
         .expect("the mob is spawned")
 }

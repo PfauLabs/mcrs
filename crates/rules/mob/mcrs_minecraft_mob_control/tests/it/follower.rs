@@ -4,13 +4,13 @@ use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
-use mcrs_minecraft_mob_control::PathResult;
-use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_path::Node;
 use mcrs_test_alloc::allocations;
 use mcrs_voxel::BlockPos;
 
 use super::fixture;
 use super::fixture::path;
+use super::fixture::step;
 
 #[test]
 fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body_width() {
@@ -18,24 +18,18 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body
         let mut input = fixture::input(DVec3::new(0.5, 0.0, 0.5));
         input.body.width = width;
         let mut follower = Follower::default();
-        let route = path([
+        let mut route = path([
             BlockPos::new(0, 0, 0),
             BlockPos::new(1, 0, 0),
             BlockPos::new(2, 1, 0),
         ]);
         assert_eq!(
-            follower.accept(
-                PathResult::Search(route.clone()),
-                1.5,
-                &input,
-                |_| false,
-                |_| false
-            ),
+            follower.accept(&mut route.clone(), 1.5, &input, |_| false, |_| false),
             PathAcceptance::Changed
         );
         let offset = if width < 1.0 { 0.5 } else { 1.5 };
         let wanted = follower
-            .step_with(
+            .step(
                 &input,
                 |_| false,
                 |point| {
@@ -53,18 +47,16 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body
         assert_eq!(wanted.speed_modifier, 1.5);
         input.position = DVec3::new(1.5, 0.0, 0.5);
         assert_eq!(
-            follower.step(&input).wanted.unwrap().position,
+            step(&mut follower, &input).wanted.unwrap().position,
             DVec3::new(2.0 + offset, 1.0, offset)
         );
         input.position = DVec3::new(2.5, 1.0, 0.5);
-        assert_eq!(follower.step(&input).ended, Some(PathEnd::Done));
-        assert_eq!(follower.end_reason(), Some(PathEnd::Done));
+        assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::Done));
         assert_eq!(
-            follower.accept(PathResult::Search(route), 1.0, &input, |_| false, |_| false),
+            follower.accept(&mut route, 1.0, &input, |_| false, |_| false),
             PathAcceptance::Changed
         );
         assert_eq!(follower.path().unwrap().next, 0);
-        assert_eq!(follower.end_reason(), None);
     }
 }
 
@@ -122,7 +114,7 @@ fn fol_002_corner_cutting_obeys_path_types_distances_and_normalization() {
             let mut route = path([BlockPos::new(0, 0, 0), BlockPos::new(case.after_x, 0, 0)]);
             route.nodes[0].kind = kind;
             let mut follower = fixture::following(route, &input);
-            follower.step(&input);
+            step(&mut follower, &input);
             let advances = case.advances && kind == PathType::Walkable;
             assert_eq!(
                 follower.path().unwrap().next,
@@ -146,7 +138,7 @@ fn fol_002_reaching_uses_strict_width_and_height_limits_and_the_raw_mob_height()
             input.body.width = width;
             let mut follower = fixture::following(path([BlockPos::new(0, 0, 0)]), &input);
             assert_eq!(
-                follower.step(&input).ended,
+                step(&mut follower, &input).ended,
                 reaches.then_some(PathEnd::Done)
             );
         }
@@ -165,7 +157,7 @@ fn fol_001_airborne_advances_use_rounded_temporary_height_and_the_width_adjusted
                 path([BlockPos::new(0, 0, 0), BlockPos::new(10, 0, 0)]),
                 &input,
             );
-            follower.step(&input);
+            step(&mut follower, &input);
             assert_eq!(follower.path().unwrap().next, usize::from(y == 0.5));
         }
     }
@@ -221,23 +213,23 @@ fn fol_001_floatable_columns_supply_temporary_height_with_a_sixteen_block_scan_l
         };
         let mut follower = Follower::default();
         follower.accept(
-            PathResult::Search(path([BlockPos::new(3, 4, 0)])),
+            &mut path([BlockPos::new(3, 4, 0)]),
             1.0,
             &input,
             |_| false,
             fluid,
         );
-        assert_eq!(follower.step_with(&input, fluid, |_| None).ended, None);
+        assert_eq!(follower.step(&input, fluid, |_| None).ended, None);
         input.tick = case.last_tick;
         assert_eq!(
-            follower.step_with(&input, fluid, |_| None).ended,
+            follower.step(&input, fluid, |_| None).ended,
             None,
             "fluid height {}",
             case.fluid_height
         );
         input.tick += 1;
         assert_eq!(
-            follower.step_with(&input, fluid, |_| None).ended,
+            follower.step(&input, fluid, |_| None).ended,
             Some(PathEnd::TimedOut),
             "fluid height {}",
             case.fluid_height
@@ -257,29 +249,27 @@ fn fol_004_a_new_next_node_restarts_the_timeout_including_the_origin() {
             ]),
             &input,
         );
-        follower.step(&input);
+        step(&mut follower, &input);
         input.tick = 59;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(step(&mut follower, &input).ended, None);
         input.tick = 60;
         input.position.x += 1.0;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(step(&mut follower, &input).ended, None);
         assert_eq!(follower.path().unwrap().next, 1);
         for tick in [119, 120] {
             input.tick = tick;
+            let mut same = path([
+                BlockPos::new(first_x, 0, 0),
+                BlockPos::new(first_x + 1, 0, 0),
+            ]);
             assert_eq!(
-                follower.accept(
-                    PathResult::Current,
-                    2.0,
-                    &input,
-                    |_| panic!("current paths skip the cauldron rule"),
-                    |_| false
-                ),
+                follower.accept(&mut same, 2.0, &input, |_| false, |_| false),
                 PathAcceptance::Same
             );
-            assert_eq!(follower.step(&input).ended, None);
+            assert_eq!(step(&mut follower, &input).ended, None);
         }
         input.tick = 121;
-        assert_eq!(follower.step(&input).ended, Some(PathEnd::TimedOut));
+        assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::TimedOut));
     }
 }
 
@@ -293,54 +283,36 @@ fn fol_003_advancing_at_tick_101_keeps_the_next_node_and_restarts_the_stuck_wind
     );
     for tick in 0..100 {
         input.tick = tick;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(step(&mut follower, &input).ended, None);
     }
     input.position.x = 10.5;
-    assert_eq!(follower.step(&input).ended, None);
+    assert_eq!(step(&mut follower, &input).ended, None);
     assert_eq!(follower.path().unwrap().next, 1);
     for tick in 101..201 {
         input.tick = tick;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(step(&mut follower, &input).ended, None);
     }
-    assert_eq!(follower.step(&input).ended, Some(PathEnd::Stuck));
+    assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::Stuck));
 }
 
 #[test]
-fn warm_straight_routes_and_multi_node_steps_reuse_their_buffers_without_allocations() {
+fn warm_acceptances_and_multi_node_steps_reuse_their_buffers_without_allocations() {
     let input = fixture::input(DVec3::new(0.5, 0.0, 0.5));
-    let intent = PathIntent::Walk {
-        target: DVec3::new(10.5, 0.0, 0.5),
-        speed_modifier: 1.0,
-    };
-    let mut follower = Follower::default();
-    follower.apply(&intent, input.position);
+    let ends = [BlockPos::new(11, 0, 0), BlockPos::new(10, 0, 1)];
+    let mut found = path([BlockPos::new(10, 0, 0), ends[1]]);
+    let mut follower = fixture::following(path([BlockPos::new(10, 0, 0), ends[0]]), &input);
     let before = allocations();
-    for _ in 0..1000 {
-        follower.apply(&intent, input.position);
-        std::hint::black_box(follower.step(&input));
-        follower.apply(&PathIntent::Clear, input.position);
+    for index in 0..1000 {
+        found.clear();
+        found.nodes.push(Node::new(BlockPos::new(10, 0, 0)));
+        found.nodes.push(Node::new(ends[index / 2 % 2]));
+        follower.accept(&mut found, 1.0, &input, |_| false, |_| false);
+        std::hint::black_box(step(&mut follower, &input));
     }
     assert_eq!(
         allocations() - before,
         0,
-        "straight routes must reuse their warmed node buffer"
-    );
-    follower.accept(
-        PathResult::Search(path([BlockPos::new(10, 0, 0), BlockPos::new(11, 0, 0)])),
-        1.0,
-        &input,
-        |_| false,
-        |_| false,
-    );
-    let before = allocations();
-    for _ in 0..1000 {
-        follower.accept(PathResult::Current, 1.0, &input, |_| false, |_| false);
-        std::hint::black_box(follower.step_with(&input, |_| false, |_| None));
-    }
-    assert_eq!(
-        allocations() - before,
-        0,
-        "following and reusing a multi-node path must not allocate"
+        "a changed path must swap its buffer with the path it replaces"
     );
     assert!(
         follower.is_running(),

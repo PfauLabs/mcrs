@@ -1,10 +1,10 @@
-mod mob_index;
+mod entity_index;
 mod mob_messages;
 mod mob_plugin;
 mod mob_spawn_request;
 mod mobs;
 
-pub use mob_index::MobIndex;
+pub use entity_index::EntityIndex;
 pub use mob_messages::MobSpawned;
 pub use mob_messages::MobSwung;
 pub use mob_plugin::MobPlugin;

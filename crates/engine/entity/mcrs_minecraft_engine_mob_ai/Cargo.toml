@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob_ai"
-description = "The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, evaluates the goals, applies the intents and steers each mob in the same tick"
+description = "The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob"
 version.workspace = true
 edition.workspace = true
 
@@ -20,6 +20,7 @@ mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_goals = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_ai.workspace = true
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
@@ -27,20 +28,17 @@ mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
-mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
-mcrs_minecraft_attribute_key.workspace = true
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_mob_control.workspace = true
+mcrs_minecraft_mob_control = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_mob_navigation.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
-mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_pathfind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
@@ -49,3 +47,7 @@ mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_section.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_engine_physics_fixtures.workspace = true

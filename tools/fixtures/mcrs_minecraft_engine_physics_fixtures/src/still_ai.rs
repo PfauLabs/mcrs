@@ -1,5 +1,6 @@
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -18,7 +19,7 @@ impl MobAi for StillAi {
         &STILL_RULES
     }
 
-    fn evaluate<W, P>(&mut self, _turn: &Turn<'_, W, P>, _intents: &mut Intents)
+    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
@@ -26,6 +27,7 @@ impl MobAi for StillAi {
     }
 }
 
-pub(crate) fn still_ai(entity_type: EntityType) -> Option<StillAi> {
+#[must_use]
+pub fn still_ai(entity_type: EntityType) -> Option<StillAi> {
     HeadLimits::of(entity_type).map(|_| StillAi)
 }

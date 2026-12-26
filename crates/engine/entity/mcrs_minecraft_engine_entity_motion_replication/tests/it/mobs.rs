@@ -16,8 +16,8 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_mob::SpawnSetup;
@@ -103,7 +103,7 @@ fn summon(scene: &mut TestScene, position: DVec3) -> Entity {
     scene
         .app
         .world()
-        .resource::<MobIndex>()
+        .resource::<EntityIndex>()
         .get(EntityUuid::from_u128(PIG))
         .expect("the pig is indexed")
 }
@@ -189,7 +189,7 @@ fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_stat
         extras: MobExtras::default(),
     });
     let first = tick(&mut scene);
-    let pig = (scene.app.world().resource::<MobIndex>())
+    let pig = (scene.app.world().resource::<EntityIndex>())
         .get(EntityUuid::from_u128(PIG))
         .expect("the pig is indexed");
     let body = scene.body(pig).expect("the pig has a body");

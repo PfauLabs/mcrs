@@ -12,6 +12,7 @@ use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
 use mcrs_minecraft_core::{Difficulty, Look, LookAnchor, RelativeFlags};
+use mcrs_minecraft_debug_value::DebugUpdate;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode};
@@ -157,6 +158,12 @@ pub struct ClientboundDamageEvent {
     pub cause_entity_id: VarInt,
     pub direct_entity_id: VarInt,
     pub source_position: Option<DVec3>,
+}
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundDebugEntityValue {
+    pub entity_id: VarInt,
+    pub update: DebugUpdate,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

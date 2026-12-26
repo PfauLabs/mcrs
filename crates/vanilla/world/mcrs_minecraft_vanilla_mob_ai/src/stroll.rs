@@ -1,37 +1,35 @@
 use glam::DVec3;
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::MobFlags;
 
-use crate::STROLL_SEARCH;
-use crate::STROLL_WAIT;
-use crate::SearchRange;
+use crate::parts::STROLL_SEARCH;
+use crate::parts::STROLL_WAIT;
 use crate::random_position;
+use crate::random_position::SearchRange;
 
-pub const STROLL_CHANCE: f64 = 1.0 / 60.0;
+const STROLL_CHANCE: f64 = 1.0 / 60.0;
 
-pub const STROLL_IDLE_LIMIT: u32 = 100;
+const STROLL_IDLE_LIMIT: u32 = 100;
 
-pub const IDLE_RESET_RANGE: f64 = 32.0;
+pub(crate) const IDLE_RESET_RANGE: f64 = 32.0;
 
-#[must_use]
-pub fn stroll_is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
+fn stroll_is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
     let view = turn.view;
     !view.flags.contains(MobFlags::CONTROLLED) && view.idle_time < STROLL_IDLE_LIMIT
 }
 
-pub fn stroll_start_destination<W: GoalWorld + ?Sized, P: ?Sized>(
+pub(crate) fn stroll_start_destination<W: GoalWorld + ?Sized, P: ?Sized>(
     turn: &Turn<'_, W, P>,
 ) -> Option<DVec3> {
-    if !stroll_is_eligible(turn) || !KeyedRandom::of_turn(turn, STROLL_WAIT).chance(STROLL_CHANCE) {
+    if !stroll_is_eligible(turn) || !turn.random(STROLL_WAIT).chance(STROLL_CHANCE) {
         return None;
     }
     stroll_destination(turn)
 }
 
 #[must_use]
-pub fn stroll_can_continue<W: ?Sized, P: ?Sized>(
+pub(crate) fn stroll_can_continue<W: ?Sized, P: ?Sized>(
     turn: &Turn<'_, W, P>,
     path_running: bool,
 ) -> bool {
@@ -39,7 +37,7 @@ pub fn stroll_can_continue<W: ?Sized, P: ?Sized>(
 }
 
 fn stroll_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
-    let mut random = KeyedRandom::of_turn(turn, STROLL_SEARCH);
+    let mut random = turn.random(STROLL_SEARCH);
     let world = turn.world;
     let feet = turn.view.position;
     if turn.view.flags.contains(MobFlags::IN_WATER) {

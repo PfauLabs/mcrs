@@ -281,7 +281,6 @@ fn sweep(seeds: Range<u64>) -> Sweep {
         let (popped, written) = match GroundEvaluator::new(
             &generated.world,
             &SPECIAL.tables,
-            &SPECIAL.types,
             &generated.mob,
             &region,
             &mut scratch,
@@ -303,7 +302,7 @@ fn sweep(seeds: Range<u64>) -> Sweep {
         let outcome = match (written, path.status) {
             (false, _) => Outcome::Empty,
             (true, PathStatus::Reached) => Outcome::Reached,
-            (true, PathStatus::Partial) => Outcome::Partial,
+            (true, PathStatus::NoWay | PathStatus::SearchLimit) => Outcome::Partial,
         };
         match outcome {
             Outcome::Empty => result.counts.empty += 1,

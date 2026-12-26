@@ -32,7 +32,7 @@ const _: () = assert!(size_of::<StateCollision>() == 44);
 impl StateCollision {
     pub const AIR: StateCollision = StateCollision {
         class: ShapeClass::Empty,
-        flags: BlockFlags::empty(),
+        flags: BlockFlags::AIR,
         inside: InsideEffect::None,
         inside_shape: InsideShape::FullCube,
         motion: BlockMotion::DEFAULT,
@@ -145,6 +145,11 @@ impl CollisionTable {
             ShapeClass::OneBox(id) | ShapeClass::Compound(id) => self.shape(id),
             ShapeClass::Scaffolding { .. } => self.shape(self.scaffolding_top),
         }
+    }
+
+    #[must_use]
+    pub fn top_without_context(&self, class: ShapeClass) -> f64 {
+        self.shape_without_context(class).map_or(0.0, Shape::top)
     }
 
     #[must_use]

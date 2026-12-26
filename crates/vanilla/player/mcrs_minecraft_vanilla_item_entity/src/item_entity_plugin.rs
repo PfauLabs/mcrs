@@ -9,6 +9,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_block_update::ItemDropped;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -48,6 +49,9 @@ pub struct ItemEntitySet;
 
 impl Plugin for ItemEntityPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MobPlugin>() {
+            app.add_plugins(MobPlugin);
+        }
         app.init_resource::<Stepped>()
             .init_resource::<Released>()
             .init_resource::<Takes>()

@@ -16,9 +16,9 @@ use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSpawned;
@@ -32,6 +32,7 @@ use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
@@ -66,9 +67,9 @@ fn steer(scene: &mut TestScene, entity: Entity, steering: Steering) {
     scene.app.world_mut().entity_mut(entity).insert(steering);
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum DecayCase {
-    NoAi,
+    NoNavigation,
     Frozen,
     Held,
     StillAi,
@@ -84,7 +85,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
     };
     let cases = [
         (
-            DecayCase::NoAi,
+            DecayCase::NoNavigation,
             full,
             MoveInput {
                 sideways: 0.5 * DECAY,
@@ -113,14 +114,14 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             .query_filtered::<Entity, With<MobAiState<StillAi>>>()
             .single(world)
             .expect("the scene has one mob with an AI");
+        if case == DecayCase::NoNavigation {
+            world.entity_mut(mob).remove::<Navigation>();
+        }
         world.entity_mut(mob).insert(Steering {
             input: start,
             ..Steering::default()
         });
         match case {
-            DecayCase::NoAi => {
-                world.entity_mut(mob).remove::<MobAiState<StillAi>>();
-            }
             DecayCase::Frozen => {
                 let mut pace = TickPace::new(20);
                 pace.edit(PaceEdit::Freeze);
@@ -130,7 +131,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
             DecayCase::Held => {
                 world.entity_mut(mob).insert(MotionHold);
             }
-            DecayCase::StillAi => {}
+            DecayCase::NoNavigation | DecayCase::StillAi => {}
         }
         scene.step();
         let steering = scene
@@ -253,7 +254,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     }
     scene.step();
 
-    let index = scene.app.world().resource::<MobIndex>();
+    let index = scene.app.world().resource::<EntityIndex>();
     let [first, second] = [3, 9].map(|uuid| {
         index
             .get(EntityUuid::from_u128(uuid))
@@ -297,7 +298,9 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         "the dead mob is despawned"
     );
     assert_eq!(
-        world.resource::<MobIndex>().get(EntityUuid::from_u128(3)),
+        world
+            .resource::<EntityIndex>()
+            .get(EntityUuid::from_u128(3)),
         None,
         "its UUID is free"
     );
@@ -307,7 +310,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         scene
             .app
             .world()
-            .resource::<MobIndex>()
+            .resource::<EntityIndex>()
             .get(EntityUuid::from_u128(9)),
         None,
         "a mob despawned from outside the pass frees its UUID too"
@@ -410,7 +413,7 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
     for _ in 0..21 {
         scene.step();
     }
-    let index = scene.app.world().resource::<MobIndex>();
+    let index = scene.app.world().resource::<EntityIndex>();
     let entities: Vec<Entity> = (1..=rows.len() as u128)
         .map(|uuid| {
             index

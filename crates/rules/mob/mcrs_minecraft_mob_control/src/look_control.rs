@@ -12,7 +12,7 @@ pub struct LookDefaults {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct LookControl {
+pub(crate) struct LookControl {
     target: Option<LookAt>,
     around: Option<Direction>,
 }
@@ -32,7 +32,7 @@ struct Direction {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Head {
+pub(crate) struct Head {
     pub head_yaw: f32,
     pub pitch: f32,
 }

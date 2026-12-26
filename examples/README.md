@@ -23,6 +23,8 @@ client view crates. The engine still links the network crates today.
 their terrain with a generator type of its own.
 [Hologram](hologram/) is a server with one plugin that owns still entities: displays, an item
 frame, an armor stand, a static pig and an interaction.
+[Pets](pets/) is a server with one plugin that gives goals to single mobs: a pig that follows a
+player, a pig that does not stroll and an ordinary pig.
 [Homes](homes/) is a server with one plugin that adds commands: argument types of its own, homes
 that load on a background task and suggestions that depend on an earlier argument.
 [Tab menu](tab_menu/) is a server with one plugin that owns the tab list: columns, a rank, a list
