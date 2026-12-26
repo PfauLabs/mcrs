@@ -744,7 +744,8 @@ Kind: wire. Confidence: medium.
   keys in both versions.
 - **References by key:** the NBT of a block entity names an entry by a String key, not by a numeric
   id. The down hop finds such a reference by its value, as `translation-775.md`, TR775-CFG-007,
-  states for its hop. TR777-CFG-006, item "Shapes first", applies.
+  states for its hop. TR777-CFG-006, item "Shapes first", applies. The values of
+  `translation-nbt.md`, TRN-NBT-002, never change.
   1. **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
      `minecraft:sound_event` and `minecraft:particle_type`. No key of the mapped set is a key of
      1.21.11 in another registry.

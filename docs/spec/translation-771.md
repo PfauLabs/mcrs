@@ -366,6 +366,7 @@ contents. Kind: wire. Confidence: high.
   TR771-SUB-008. These values name an entry by a String key, not by a numeric id. The down hop
   finds a reference by its value, as TR777-CFG-006 states.
 - **Shapes first:** as TR777-CFG-006, item "Shapes first". An item predicate maps by TR771-SUB-011.
+  The values of `translation-nbt.md`, TRN-NBT-002, never change.
 - **Mapped set:** the source-only keys of `minecraft:item` and `minecraft:sound_event`.
 - **Behavior:** a String value that is the key of the new disc maps to `minecraft:music_disc_13`
   (TR771-SUB-001). This applies to a String in a compound and to a String element of a list.

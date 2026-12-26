@@ -1,0 +1,9 @@
+{
+  "dialog-text": {"state": "configuration", "packet": "show_dialog", "value": {"type": "minecraft:notice", "title": "t"}},
+  "dialog-item": {"state": "configuration", "packet": "show_dialog", "value": {"type": "minecraft:notice", "title": "t", "body": {"type": "minecraft:item", "item": {"id": "minecraft:stone"}}}},
+  "dialog-key": {"state": "configuration", "packet": "show_dialog", "value": {"type": "minecraft:notice", "title": "t", "action": {"label": "l", "action": {"type": "show_dialog", "dialog": "minecraft:server_links"}}}},
+  "configuration-plain": {"state": "configuration", "packet": "disconnect", "value": {"text": "the reason", "hover_event": {"action": "show_item", "id": "minecraft:stone"}}},
+  "configuration-enchanted": {"state": "configuration", "packet": "disconnect", "value": {"text": "the reason", "hover_event": {"action": "show_item", "id": "minecraft:stone", "components": {"minecraft:enchantments": {"minecraft:sharpness": 1}}}}},
+  "login-plain": {"state": "login", "packet": "login_disconnect", "value": {"text": "the reason", "hover_event": {"action": "show_item", "id": "minecraft:stone"}}},
+  "login-enchanted": {"state": "login", "packet": "login_disconnect", "value": {"text": "the reason", "hover_event": {"action": "show_item", "id": "minecraft:stone", "components": {"minecraft:enchantments": {"minecraft:sharpness": 1}}}}}
+}

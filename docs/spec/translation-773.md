@@ -1536,7 +1536,8 @@ in the hop of `translation-772.md`. Kind: wire. Confidence: high.
   - `minecraft:map_decorations`: `type` of a decoration is a key of
     `minecraft:map_decoration_type`. This registry is equal in both versions.
   - `minecraft:debug_stick_state`: each key is a block key, and its value is a property name of
-    that block. The blocks and their properties are equal in both versions (TR773-SUB-001).
+    that block. The blocks and their properties are equal in both versions (TR773-SUB-001). Thus
+    `translation-nbt.md`, TRN-NBT-005, changes no entry in this hop.
   - `minecraft:recipes`: a List of recipe keys.
   - `minecraft:container_loot`: a Compound with the loot table key `loot_table` and the Long
     `seed`.

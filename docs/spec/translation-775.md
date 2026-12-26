@@ -542,7 +542,8 @@ Kind: wire. Confidence: high.
 - **Scope:** each body of TR775-CFG-004, each NBT value of TR775-CHK-002 and each NBT compound of
   TR775-SUB-014. These values name an entry by a String key, not by a numeric id. The down hop
   finds a reference by its value, as TR777-CFG-006 states.
-- **Shapes first:** as TR777-CFG-006, item "Shapes first".
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change.
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event` and `minecraft:particle_type`.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute (section 3).

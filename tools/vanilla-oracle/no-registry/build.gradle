@@ -1,0 +1,13 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${release}"
+}
+
+tasks.register('texts', JavaExec) {
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'mcrs.noregistry.NoRegistryTexts'
+	args = [release, project.property('cases'), project.property('out')]
+}

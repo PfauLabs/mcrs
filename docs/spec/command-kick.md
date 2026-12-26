@@ -99,6 +99,8 @@ experiment of the search. Kind: client agreement. Confidence: high.
   - Each source that passes the check of KICK-001 holds the selector permission. Thus the parse
     always reads the selector parts. `kick A go @s now` from the player `Op` gives the reason
     with the text `go `, the display name of `Op` and the text ` now`.
+- **Hover in the reason:** the server changes the reason by `login.md`, LOGIN-OTH-006. The
+  change removes or shortens some item hovers and some click events.
 
 Provenance: `source_suggested_black_box_confirmed` (experiment KICK-E1: `kick-admin-reason`,
 `kick-admin-default`; experiment KICK-E2: `kick-empty-reason`, `kick-reason-257`). Kind: client

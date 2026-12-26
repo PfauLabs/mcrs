@@ -468,7 +468,7 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 | TR772-ITEM-005 | a lock with no 772 form in an exact component list, or in a compound `components` of an item predicate or of a stack in NBT | `degraded` | each lock |
 | TR772-TXT-002; `translation-nbt.md`, TRN-NBT-004 | a key of a compound `components` in NBT, with a value that has no 772 form | `degraded` | each key that is not a lock; a key with the prefix `!` adds nothing |
 | TR772-TXT-002 | a hover whose `id`, `count` or `uuid` has no 772 form | `degraded` | each hover; its values add nothing |
-| TR772-ITEM-007 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
+| `translation-nbt.md`, TRN-NBT-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
 
 - **Other counters:** these cases add to the other counters of TR777-GEN-004.
 
@@ -1482,7 +1482,7 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   adds to `degraded` as in TR772-ITEM-001. An object content adds as in TR772-TXT-001.
 - **Count of a removal:** as TRN-NBT-004. A key with the prefix `!` adds nothing, because the two
   versions have the same component types (TR777-GEN-004, item "Same meaning"). An entry of
-  `minecraft:debug_stick_state` counts by TR772-ITEM-007.
+  `minecraft:debug_stick_state` counts by TRN-NBT-005.
 - **Where:** the rule applies at each place of TR772-TXT-001, item "Where". The items "Depth",
   "Dialog in a click event", "Style", "Chat", "Chat type" and "Signed parts" of
   `translation-775.md`, TR775-SUB-015, apply also. 772 has dialogs, so a dialog in a click event
@@ -1846,31 +1846,12 @@ no persistent form. Kind: wire. Confidence: high.
 ### TR772-ITEM-007: State of a debug stick
 
 - **Observer:** the client of 772, and a player in creative mode.
-- **Form:** the value of `minecraft:debug_stick_state` is one network NBT with a Compound, in both
-  versions. Each key of the Compound is a block key. Its value is a String, the name of a property
-  of that block.
-- **Client agreement:** the client of 772 decodes the Compound against its own blocks. A block key
-  that 772 does not have closes the session at the packet. A property name that the block of 772
-  does not have also closes the session.
+- **Behavior:** `translation-nbt.md`, TRN-NBT-005, applies in both directions.
+- **Rename:** the block `minecraft:iron_chain` of 773 is the block `minecraft:chain` of 772. 773 has
+  no block `minecraft:chain`, so the new key is not a duplicate.
 - **Blocks:** each block key of 773 that is not a source-only key has a block of 772 with the same
-  properties. For `minecraft:iron_chain`, this is the block `minecraft:chain` of 772.
-- **Down hop:**
-  1. It writes `minecraft:chain` for the key `minecraft:iron_chain`, with the same property name.
-     773 has no block `minecraft:chain`, so the new key is not a duplicate.
-  2. It removes each entry whose key is a source-only key of `minecraft:block`. It does not use the
-     substitute of TR772-SUB-001.
-  3. The other entries do not change. A Compound with no entry stays as an empty Compound.
-- **Where:** the rule applies to each value of the type, in the network form and in the persistent
-  form. This includes a nested stack, a stack in entity data, an entry of an exact component list,
-  the compound `components` of a hover and the compound `components` of an item predicate in NBT.
-- **Count:** each removed entry adds 1 to `degraded` (TR772-GEN-004). The rename of step 1 adds to
-  no counter (TR777-GEN-004, step 7).
-- **Result for a player:** the debug stick of the client of 772 has no selected property for a
-  block that only 773 has. The server uses its own stack when the player uses the debug stick. In
-  creative mode, the client can send its stack back to the server. The server stack then loses
-  the entry.
-- **Up hop:** in a stack from the client, the hop writes `minecraft:iron_chain` for the key
-  `minecraft:chain`. Each other block key of 772 is also a block key of 773 (TR772-SB-003).
+  properties. Thus the down hop removes only the entries of the source-only keys of
+  `minecraft:block`.
 - **Experiment, saved components:** the client of 1.21.8 stays in the session after a stone with
   `{"minecraft:oak_log": "axis"}`. It closes the session at a stone with
   `{"minecraft:copper_chest": "facing"}`, and at a stone with `{"minecraft:stone": "axis"}`. Each
@@ -1878,10 +1859,8 @@ no persistent form. Kind: wire. Confidence: high.
   key, and the second names a property that the block does not have.
 
 Provenance: `black_box_confirmed` (`blocks.json` of both versions) for the blocks and their
-properties, `black_box_confirmed` (saved components) for the client agreement, `design` for the
-removal. Reason: a substitute block can lack the property of the source block, and two source keys
-can have one substitute. The same change of each value keeps two equal values equal, for example a
-stack and the exact component list that tests it. Kind: wire. Confidence: high.
+properties, `black_box_confirmed` (saved components) for the client. TRN-NBT-005 gives the rest. Kind:
+wire. Confidence: high.
 
 ---
 
@@ -1990,7 +1969,7 @@ wire. Confidence: medium.
   - each component whose value holds a key with a substitute of section 3. Examples are an item of
     `minecraft:container` and an item key of `minecraft:lock` (TR772-ITEM-005).
   - each component that loses a lock by TR772-ITEM-005, item "Lock in other places".
-  - `minecraft:debug_stick_state` with an entry that TR772-ITEM-007 removes or renames.
+  - `minecraft:debug_stick_state` with an entry that TR772-ITEM-007 changes.
 - **Different defaults of this hop:** TR772-ITEM-002.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003, TRC-CLM-004).

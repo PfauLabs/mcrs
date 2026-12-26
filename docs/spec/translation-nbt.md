@@ -116,9 +116,15 @@ String that is equal to a key has no known meaning there. Kind: wire. Confidence
   2. A sound with no substitute becomes the compound `{sound_id: <key>}`. In a list, each sound of
      that list gets this form. It adds to no counter.
   3. A name with no substitute goes away with the value that the wire rule removes. For an
-     attribute, it is the modifier. For a component type, it is the key with its value.
-- **Count:** each removal of step 3 adds 1 to `degraded`. TR777-GEN-004, item "Same meaning", gives
-  the one exception: a removed type of a patch for which the item has no default.
+     attribute, it is the modifier. For a component type, it is the key with its value. For a type in
+     `hidden_components` of `minecraft:tooltip_display`, it is the entry of the list. The hop
+     removes this entry also in the network form of a stack.
+- **List with no entry:** the list or the set stays when its last entry goes away. An empty set
+  matches nothing, and an absent field can match each value.
+- **Exception:** a block key of `minecraft:debug_stick_state` follows TRN-NBT-005, not step 1.
+- **Count:** each removal of step 3 adds 1 to `degraded`. The exceptions are the cases of
+  TR777-GEN-004, item "Same meaning". Examples are a removed type of a patch for which the item has
+  no default, and an entry of `hidden_components`.
 - **Test:** the removal of an entry of a test always adds 1 to `degraded`.
 - **Two names with one substitute:** a list can then hold the same key two times. The hop keeps both.
 - **Tag name:** a tag name stays. The hop keeps each tag of the server in the update tags packet.
@@ -164,6 +170,40 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
 Provenance: `design`. Reason: an owner decision prefers a lost value to a closed session. The nearest
 key is the smallest part that the client can lose. Kind: wire. Confidence: high.
 
+### TRN-NBT-005: State of a debug stick
+
+- **Observer:** the client, and a player in creative mode.
+- **Form:** the value of `minecraft:debug_stick_state` is one Compound in NBT. The network form and
+  the persistent form are equal. Each key is a block key. Its value is a String, the name of a
+  property of that block.
+- **Client:** each client from protocol 769 to protocol 778 checks each entry against its own blocks.
+  An unknown block key or an unknown property name makes the full component fail, also when another
+  entry is correct. An empty Compound decodes. TRN-CLS-001 gives the result in each carrier. In a
+  stack in the network form, the session closes.
+- **Down hop:** the hop makes these changes to each entry, in this order:
+  1. A block that has another key in the lower version gets that key. The property name stays.
+  2. A property that has another name in the lower version gets that name.
+  3. An entry whose block the lower version does not have goes away. The hop does not write the
+     substitute of the block.
+  4. An entry whose property the block of the lower version does not have goes away.
+  5. An empty Compound stays as an empty Compound.
+- **Renames:** the hop document lists each rename of a block or of a property. A block with a
+  substitute is not a rename.
+- **Where:** the rule applies in each hop from 769 to 777, in the network form and in each carrier, at
+  each depth. This includes an exact component list and the compound `components` of an item
+  predicate.
+- **Count:** each entry that goes away adds 1 to `degraded`. A rename adds to no counter.
+- **Up hop:** in a stack from the client, the hop applies the inverse of each rename. Each other entry
+  stays, because each block of the lower version is also in the upper version.
+- **Result for a player:** the debug stick has no selected property for a block that the client does
+  not have. The server uses its own stack for the click. In creative mode, the client can send its
+  stack back, and the stack of the server then loses the entry.
+
+Provenance: `black_box_confirmed` (TRN-EXP-002) for the form and the client of each release.
+`design` for the changes. Reason: a substitute block can lack the property of the source block, and
+two source keys can have one substitute. A lost entry costs less than a closed session. Kind: wire.
+Confidence: high.
+
 ---
 
 ## 2. The client
@@ -187,17 +227,18 @@ key is the smallest part that the client can lose. Kind: wire. Confidence: high.
 
 - **Block entity data:** the client writes an error to its log and loses the value. The other fields
   of the block entity stay. In a list of stacks, the other stacks stay.
-- **No registry in CONFIGURATION:** the text of `disconnect` and of `resource_pack_push`, and an
-  inline dialog, decode in CONFIGURATION without the synchronized registries. A key of such a
-  registry then closes the session, also when it is correct. The same applies to the text of
-  `server_data` in PLAY. A client of the upper version has the same result, so a hop does nothing.
+- **No registry:** the client decodes some packets with no registries, for example `disconnect`.
+  Each key that it must read through a registry then makes the packet fail, also when the key is
+  correct. This applies also to the key of a block or of an item. `login.md`, LOGIN-OTH-006, lists the
+  packets, the components and the work of the server. The client of each version has the same result,
+  so a hop has no more work there.
 
 Provenance: `black_box_confirmed` (TR775-SUB-015 and TR775-SUB-016, hover injection and carrier
 injection; TR776-SUB-013; TR777-SUB-011; `translation-772.md`, TR772-ITEM-005, lock injection) for
 the hover, the texts, the inline dialog and the lock. `black_box_confirmed` (`translation-771.md`,
-TR771-CFG-005, pot injection) for block entity data at 771. `source_suggested` for a dialog in the
-registry data, for block entity data at the other versions and for the text with no registry. Kind:
-semantic. Confidence: medium.
+TR771-CFG-005, pot injection) for block entity data at 771. `black_box_confirmed` (LOGIN-OTH-006) for
+the packets with no registry. `source_suggested` for a dialog in the registry data and for block
+entity data at the other versions. Kind: semantic. Confidence: medium.
 
 ### TRN-CLS-002: Result for each registry
 
@@ -238,7 +279,8 @@ semantic. Confidence: medium.
 - **Cost:** an unknown name in a hover, a dialog or a lock costs the session. An unknown name in block
   entity data costs one value.
 
-Provenance: `black_box_confirmed` (TRN-EXP-001) for the decode of each row, except the two
+Provenance: `black_box_confirmed` (TRN-EXP-001; TRN-EXP-002 for `debug_stick_state` in each release)
+for the decode of each row, except the two
 components of 26.3, `kinetic_weapon`, `piercing_weapon` and the inline instrument, with the label
 `source_suggested`. TRN-CLS-001 gives the provenance of each column. `source_suggested` for the
 clients of 770 to 774, where no run gives each row. Kind: semantic. Confidence: high for 26.1 to
@@ -261,10 +303,10 @@ clients of 770 to 774, where no run gives each row. Kind: semantic. Confidence: 
 | 775 | `sulfur_cube_content` goes away; `block_entity_data` of `potent_sulfur` goes away | maps by value |
 | 774 | six component types go away; the partial predicate `villager/variant` goes away; an entry set with a list becomes no tag key | stays |
 | 773 | eight component types go away; a component type as a key of `predicates` goes away; the animation `trident` has another name | `block_entity_data` maps by field, `entity_data` stays |
-| 772 | the skin patch of `profile` goes away; an entry of `debug_stick_state` with an unknown block goes away; a text with an object content changes | stays, and `id` keeps the key of the upper version |
+| 772 | the skin patch of `profile` goes away; the key `iron_chain` of `debug_stick_state` becomes `chain`; a text with an object content changes | stays, and `id` keeps the key of the upper version |
 | 771 | none; one item has a substitute, and one sound has the direct form | stays |
 | 770 | a click event `show_dialog` or `custom` goes away; a partial predicate of an unknown attribute goes away; the client has no dialogs | stays |
-| 769 | each type of the table of TR769-ITEM-006 has another form; a text in NBT is a JSON text, and its hover goes away with no count; the tests in a block predicate go away | stays |
+| 769 | each type of the table of TR769-ITEM-006 has another form; a text in NBT is a JSON text, and its hover goes away with no count; the tests in a block predicate go away; a property of `creaking_heart` in `debug_stick_state` has another name | stays |
 
 - **"Stays":** the hop does not map the compound. The client does not close the session for a name in
   it. The clients of the hops 773 to 777 check the `id` of the compound, so the `id` maps in these
@@ -291,6 +333,16 @@ accept each row with "stays". A stone with the unknown key in `custom_data` deco
 26.1.2 and 26.2 reject the 26.3 form of a potion predicate in `can_break`, in `lock`, in a hover and
 in a lock of a hover. They accept the 26.2 form there, and 26.3 rejects it.
 
+### TRN-EXP-002: State of a debug stick
+
+1. Run `tools/vanilla-oracle/no-registry/run.sh` for each release: 1.21.4, 1.21.5, 1.21.6, 1.21.8,
+   1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4. Give it `cases.json` of the same directory.
+2. Read the field `registries` of each row of `debug_stick_state`.
+
+Result: each release accepts `{"minecraft:oak_log": "axis"}` and `{}`. Each release rejects an unknown
+property of `minecraft:oak_log`, the block key `mcrs:none`, and a Compound with a correct entry and
+the key `mcrs:none`. The errors name the unknown key and the unknown property.
+
 ---
 
 ## 5. Degradations
@@ -300,6 +352,7 @@ in a lock of a hover. They accept the 26.2 form there, and 26.3 rejects it.
 | the client does not get a component with no valid value | TRN-NBT-004 |
 | the client does not get a value with an unknown name that has no substitute | TRN-NBT-003 |
 | a test is true for more stacks in the client | TRN-NBT-003, TRN-NBT-004 |
+| a debug stick in a creative inventory loses its selected property for a block that the client does not have | TRN-NBT-005 |
 
 ## 6. Intentional deviations
 

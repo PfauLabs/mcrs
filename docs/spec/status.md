@@ -379,6 +379,8 @@ close comes after the handshake or after that packet (section 6).
 - **Values:** the description is the value of `description` of the response document
   (STATUS-JSON-002). The icon is the bytes of the PNG file of STATUS-JSON-007, with no Base64. A
   server with no icon writes the Boolean `00` and no Byte Array.
+- **No registries:** the client decodes the description with no registries. The server changes a text
+  with a hover or a click event by `login.md`, LOGIN-OTH-006.
 - **Time:** the vanilla server sends the packet to a player when the player joins.
 - **Versions:** the fields are the same from protocol 772 to protocol 778. The hops of
   `translation-<v>.md` change only the text, by their section on text.

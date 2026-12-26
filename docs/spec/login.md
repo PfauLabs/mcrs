@@ -1022,6 +1022,88 @@ Provenance: `design`. Reason: the game has no translation key for these two caus
 short literal text tells the player the cause and shows no details of the server. Kind:
 semantic. Confidence: medium.
 
+### LOGIN-OTH-006: Text with no registries
+
+- **Observer:** a player, through the text of the disconnect screen.
+- **Scope:** each protocol version from `769` to `778`. This rule applies to the client of 26.4 also,
+  not only to a translated session.
+- **Packets:** the client decodes the text of these packets with no registries. It also uses no
+  static registry there, for example that of the blocks.
+
+| Packet | State | Form | Protocol version |
+|--------|-------|------|------------------|
+| `disconnect`: the reason | CONFIGURATION, PLAY | NBT | each |
+| `resource_pack_push`: the prompt | CONFIGURATION, PLAY | NBT | each |
+| `server_links`: the text of a link | CONFIGURATION, PLAY | NBT | each |
+| `server_data`: the description | PLAY | NBT | each |
+| `show_dialog`: the inline dialog | CONFIGURATION | NBT | `771` and later |
+| `login_disconnect`: the reason | LOGIN | JSON | each |
+| `status_response`: the description | STATUS | JSON | each |
+
+- **Other packets:** each other packet with a text or a dialog decodes with the registries. An
+  example is `show_dialog` in PLAY.
+- **Values that fail:** a value fails when it holds a key or a tag that the client must read through a
+  registry. The key can be correct. The table lists each component type with such a value. "From"
+  is the first protocol version in which the client rejects it.
+
+| From | Component types |
+|------|-----------------|
+| `769` | `enchantments`, `stored_enchantments`, `can_break`, `can_place_on`, `tool`, `equippable`, `repairable`, `consumable`, `death_protection`, `instrument`, `trim`, `banner_patterns`, `jukebox_playable`, `lock` |
+| `770` | `break_sound`, `blocks_attacks`, `provides_trim_material`, `painting/variant`, `villager/variant`, `wolf/variant`, `wolf/sound_variant`, `pig/variant`, `cow/variant`, `chicken/variant`, `frog/variant`, `cat/variant` |
+| `774` | `damage_type`, `piercing_weapon`, `kinetic_weapon`, `zombie_nautilus/variant` |
+| `775` | `damage_resistant`, `provides_banner_patterns`, `cat/sound_variant`, `chicken/sound_variant`, `cow/sound_variant`, `pig/sound_variant` |
+| `777` | `mob_visibility`, `block_transformer`, `provides_pottery_pattern` |
+| `778` | `dispense_behavior` |
+
+- **Values that decode:** these values decode in each packet of the first table:
+  - a value of a type of the table with no key and no tag, for example `consumable` `{}`;
+  - each type that is not in the table, for example `custom_name`, `attribute_modifiers` and
+    `potion_contents`;
+  - a removed type with the prefix `!`, and a hover `show_item` with no components;
+  - a hover `show_entity`, a click event `custom`, a key binding, and an object content from `773`.
+- **Nested values:** a component with a stack or with a text fails only through its content: the
+  inner stack or the inner hover has a value that fails. Examples are `container`, `bundle_contents` and
+  `custom_name`. A hover in `extra`, in `with` or in the text of `show_text` fails in the same way.
+- **Click event `show_dialog`:** a dialog key fails in each packet. In JSON, an inline dialog fails
+  from `771` to `776`.
+- **Client, failed decode:** the client closes the session. The player sees a decode error in place of
+  the reason. In STATUS, the client shows an empty description, and the other fields stay.
+- **Client, hover before the registries:** from `775`, an item has its default components only from
+  the end of the first CONFIGURATION. The client cannot make the stack of a hover `show_item` before
+  that time. The packet decodes, but the tooltip of the disconnect screen fails.
+- **Server:** the server changes a text of the first table before it encodes the packet:
+  1. In STATUS, LOGIN and CONFIGURATION, it removes each hover `show_item`. The text and its other
+     fields stay.
+  2. In PLAY, it removes each type of the table from the `components` of each hover `show_item`. It
+     removes the type also when the value has no key. The hover stays.
+  3. In each state, it removes each click event `show_dialog`.
+- **Depth:** the three steps apply at each depth: in `extra`, in `with` and in a separator. They apply
+  also in the text of a `show_text` hover and in the name of a `show_entity` hover. In PLAY, they apply also in a
+  stack and in a text of a component.
+- **One list:** the server uses the full table for each protocol version. It makes the change before
+  the first translation hop.
+- **Hop:** a hop does not add a type of the table to a text of the first table. An example is the
+  default value that `translation-769.md`, TR769-ITEM-004, step 4, adds. A hop of a version from
+  `769` to `777` has no other work for this rule.
+- **Count:** the change adds to no counter of `translation-777.md`, TR777-GEN-004.
+- **Dialog:** `dialog.md`, DLG-SRV-002, states the inline dialog of CONFIGURATION.
+- **Result for a player:** the disconnect screen shows the full reason. In PLAY, the tooltip of an
+  item shows its name and its lore, but not its enchantments.
+- **Experiment, no registry:** run `tools/vanilla-oracle/no-registry/run.sh` for each of the ten
+  releases from 1.21.4 to 26.4. Give it `cases.json` of the same directory, and then
+  `tools/item-component-samples/cases.json`. A row fails with no registry when `registries` is `ok`
+  and `nbt` or `json` is not. Result: the two tables above.
+- **Experiment, no registry texts:** run
+  `tools/vanilla-server/experiments/no-registry-texts/run.sh` for 26.1.2 and for 26.4 with the cases
+  `configuration-plain` and `configuration-enchanted`. Result: the client reports a decode error
+  only for the hover with an enchantment.
+
+Provenance: `black_box_confirmed` (no registry, no registry texts) for the values and the closed
+session. `source_suggested` for the list of the packets, for the description of STATUS and for the
+hover before the registries. `design` for the server. Reason: a lost tooltip line costs less than a
+lost reason. One list for each version keeps the texts equal, and a value with no key is rare. Kind:
+wire. Confidence: high.
+
 ## 8. Errors and edge cases
 
 ### LOGIN-ERR-001: Packet in the wrong state
@@ -1966,6 +2048,18 @@ return, so section 14 has no experiment for it.
 - **Bug reference:** none.
 - **Test:** no test can compare it, because the game has no command that starts the return.
 
+### LOGIN-OTH-DEV-001: The hover of a disconnect reason
+
+- **Rule:** LOGIN-OTH-006, item "Server".
+- **Reference:** the server does not change the text of a disconnect packet. It cannot encode most of
+  the values of the table, and the player then gets no reason. It encodes some other values, for
+  example the key of an instrument or of a song. The client then rejects the packet.
+- **Reason:** a player must always see why the session ended.
+- **Visible to the client:** yes. The client shows the reason in place of a decode error or a lost
+  connection. The hover of the item shows fewer lines.
+- **Bug reference:** none.
+- **Test:** a differential test does not use a disconnect reason with an item hover.
+
 ---
 
 ## 14. Experiments
@@ -2000,6 +2094,10 @@ in each of the columns that are 3, 4 and 5 columns away from it on both axes.
   decided which text form of an IPv6 address the session server accepts in `ip`. The
   sources read for this document do not state it. An IPv4 address is four decimal numbers
   with dots.
+- **LQ-06: Item tooltip before the first CONFIGURATION ends** (LOGIN-OTH-006). Start a vanilla client
+  of 26.1.2 and of 26.4. Send `login_disconnect` with a hover `show_item` of a stone and no
+  components. Move the pointer over the text of the disconnect screen. It is not known whether the
+  client shows no tooltip or stops with a crash report.
 - **LQ-05: Failed secret decryption in 26.3** (LOGIN-ERR-005). The first row says that the
   frame is encrypted when a decryption fails. The server has no shared secret when the
   decryption of the secret fails or gives a wrong length. It is not stated which frame the
