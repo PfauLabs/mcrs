@@ -56,9 +56,10 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::PANIC;
+
+use crate::pig_mind::pig_mind;
 
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
@@ -66,10 +67,6 @@ const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 431_927_346_050_227_913;
-
-fn pig_goals(entity_type: EntityType) -> Option<FarmAnimalGoals> {
-    (entity_type == EntityType::Pig).then(|| FarmAnimalGoals::new(FarmAnimal::Pig))
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -115,8 +112,8 @@ impl MobAi for Watched {
 }
 
 fn watched(entity_type: EntityType) -> Option<Watched> {
-    (entity_type == EntityType::Pig).then(|| Watched {
-        goals: FarmAnimalGoals::new(FarmAnimal::Pig),
+    pig_mind(entity_type).map(|goals| Watched {
+        goals,
         seen: Vec::new(),
     })
 }
@@ -155,7 +152,7 @@ struct Run {
 
 impl Run {
     fn new(order: &[u32]) -> Self {
-        Self::starting_at(order, 1, pig_goals)
+        Self::starting_at(order, 1, pig_mind)
     }
 
     fn starting_at<A>(order: &[u32], game_time: i64, ai_for: fn(EntityType) -> Option<A>) -> Self
@@ -356,7 +353,7 @@ impl MobAi for SecondAi {
 }
 
 fn second_ai(entity_type: EntityType) -> Option<SecondAi> {
-    (entity_type == EntityType::Pig).then(|| SecondAi(FarmAnimalGoals::new(FarmAnimal::Pig)))
+    pig_mind(entity_type).map(SecondAi)
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {

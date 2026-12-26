@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
@@ -25,13 +24,14 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_pathfind::MalusTable;
-use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AROUND;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AT_PLAYER;
 use mcrs_minecraft_vanilla_mob_ai::PANIC;
 use mcrs_minecraft_vanilla_mob_ai::STROLL;
 use mcrs_voxel::BlockStateId;
+
+use crate::pig_mind::pig_mind;
 
 const ERRAND: GoalKey = GoalKey::new("test:errand");
 const CACTUS: u32 = 7;
@@ -53,10 +53,7 @@ fn run_errands(mut mobs: Query<(&mut Errand, &mut MobGoals, &mut Navigation)>) {
 }
 
 fn pig_minds(app: &mut App) {
-    app.add_plugins(MobAiPlugin::new(
-        |kind| (kind == EntityType::Pig).then(|| FarmAnimalGoals::new(FarmAnimal::Pig)),
-        PANIC_CAUSES,
-    ));
+    app.add_plugins(MobAiPlugin::new(pig_mind, PANIC_CAUSES));
 }
 
 fn scene(minds: fn(&mut App), flags: ControlFlags) -> (Errands, Entity) {
