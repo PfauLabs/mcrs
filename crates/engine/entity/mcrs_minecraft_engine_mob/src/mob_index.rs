@@ -33,11 +33,18 @@ impl MobIndex {
 
 pub(crate) fn index_mob(
     add: On<Add<Mob>>,
-    mobs: Query<&EntityUuid, With<Mob>>,
+    mobs: Query<Option<&EntityUuid>, With<Mob>>,
     index: Option<ResMut<MobIndex>>,
 ) {
     let entity = add.event().entity;
-    if let (Some(mut index), Ok(&key)) = (index, mobs.get(entity)) {
+    let Ok(key) = mobs.get(entity) else {
+        return;
+    };
+    let Some(&key) = key else {
+        tracing::warn!(%entity, "a mob has no UUID; it gets no network id");
+        return;
+    };
+    if let Some(mut index) = index {
         index.claim(key, entity);
     }
 }

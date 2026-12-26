@@ -7221,6 +7221,7 @@ dependencies = [
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_swing",
  "rustc-hash 2.1.1",
+ "tracing",
 ]
 
 [[package]]
