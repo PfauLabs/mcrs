@@ -17,8 +17,10 @@ use mcrs_minecraft_worldgen_feature::placer::{
 };
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
+use mcrs_minecraft_worldgen_structure::PoolAlias;
 use mcrs_minecraft_worldgen_structure::frozen::{
-    ElementId, FrozenElement, FrozenStructure, FrozenStructures, StructureId, StructureKind,
+    DimensionStructureTables, ElementId, FrozenElement, FrozenStructure, FrozenStructures, PoolId,
+    StructureId, StructureKind,
 };
 use mcrs_minecraft_worldgen_structure_place::buried_treasure::BuriedTreasureBlocks;
 use mcrs_minecraft_worldgen_structure_place::end_city::EndCityChains;
@@ -96,7 +98,7 @@ pub struct FeatureProgram {
     slots: Vec<SlotTables>,
     biome_slot: [Option<u16>; 256],
     moss_patch: Option<Box<Generator>>,
-    elements: Vec<CompiledElement>,
+    elements: Vec<Option<CompiledElement>>,
     structures: Vec<Option<CompiledStructure>>,
     rungs: Arc<[Range<usize>]>,
 }
@@ -167,7 +169,7 @@ impl FeatureProgram {
         blocks: &BlockDefinitions,
         registries: &Registries,
         world_seed: i64,
-        structures: Option<&FrozenStructures>,
+        structures: Option<(&FrozenStructures, &[StructureId])>,
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
         let biomes = registries
@@ -224,19 +226,25 @@ impl FeatureProgram {
             })
             .transpose()?;
 
-        let elements = match structures {
-            Some(frozen) => compile_elements(frozen, &trees, &resolver, world, corpus)?,
-            None => Vec::new(),
-        };
-        let compiled_structures = match structures {
-            Some(frozen) => compile_structures(frozen, &resolver, world)?,
-            None => Vec::new(),
+        let (elements, compiled_structures) = match structures {
+            Some((frozen, placed)) => (
+                compile_elements(
+                    frozen,
+                    &reachable_elements(frozen, placed),
+                    &trees,
+                    &resolver,
+                    world,
+                    corpus,
+                )?,
+                compile_structures(frozen, placed, &resolver, world)?,
+            ),
+            None => (Vec::new(), Vec::new()),
         };
 
         Ok(FeatureProgram {
             rungs: rungs_of(
                 &steps,
-                structures.map_or(&[][..], |f| f.structures.as_slice()),
+                structures.map_or(&[][..], |(frozen, _)| frozen.structures.as_slice()),
             ),
             features: steps,
             token: tables.features.token.clone(),
@@ -249,7 +257,7 @@ impl FeatureProgram {
     }
 
     pub fn element(&self, id: ElementId) -> Option<&CompiledElement> {
-        self.elements.get(id.0 as usize)
+        self.elements.get(id.0 as usize).and_then(Option::as_ref)
     }
 
     pub fn structure(&self, id: StructureId) -> Option<&CompiledStructure> {
@@ -341,13 +349,88 @@ impl FeatureProgram {
     }
 }
 
+pub(crate) fn placed_of(tables: &DimensionStructureTables) -> Vec<StructureId> {
+    tables
+        .live
+        .iter()
+        .flat_map(|(_, structures)| structures.iter().copied())
+        .collect()
+}
+
+pub(crate) fn reachable_elements(frozen: &FrozenStructures, placed: &[StructureId]) -> FixedBitSet {
+    let mut pools = Vec::new();
+    for structure in placed.iter().filter_map(|id| frozen.structure(*id)) {
+        if let StructureKind::Jigsaw { start_pool, config } = &structure.kind {
+            pools.push(*start_pool);
+            push_alias_targets(frozen, &config.pool_aliases, &mut pools);
+        }
+    }
+    let mut seen = FixedBitSet::with_capacity(frozen.pools.len());
+    let mut reached = FixedBitSet::with_capacity(frozen.elements.len());
+    let mut elements = Vec::new();
+    loop {
+        while let Some(element) = elements.pop() {
+            let ElementId(index) = element;
+            if reached.put(index as usize) {
+                continue;
+            }
+            match frozen.element(element) {
+                Some(FrozenElement::Single { template, .. }) => {
+                    let jigsaws = frozen
+                        .manifest(*template)
+                        .into_iter()
+                        .flat_map(|manifest| manifest.jigsaws.iter().flatten());
+                    pools.extend(
+                        jigsaws.filter_map(|jigsaw| frozen.pool_ids.get(&jigsaw.pool).copied()),
+                    );
+                }
+                Some(FrozenElement::List { elements: list, .. }) => {
+                    elements.extend_from_slice(list);
+                }
+                _ => {}
+            }
+        }
+        let Some(id) = pools.pop() else {
+            return reached;
+        };
+        if let Some(pool) = frozen.pool(id)
+            && !seen.put(usize::from(id.0))
+        {
+            pools.push(pool.fallback);
+            elements.extend_from_slice(&pool.expanded);
+        }
+    }
+}
+
+fn push_alias_targets(frozen: &FrozenStructures, aliases: &[PoolAlias], pools: &mut Vec<PoolId>) {
+    for alias in aliases {
+        match alias {
+            PoolAlias::Direct { target, .. } => {
+                pools.extend(frozen.pool_ids.get(target).copied());
+            }
+            PoolAlias::Random { targets, .. } => pools.extend(
+                targets
+                    .0
+                    .iter()
+                    .filter_map(|target| frozen.pool_ids.get(&target.data).copied()),
+            ),
+            PoolAlias::RandomGroup { groups } => {
+                for group in &groups.0 {
+                    push_alias_targets(frozen, &group.data, pools);
+                }
+            }
+        }
+    }
+}
+
 fn compile_elements(
     frozen: &FrozenStructures,
+    reached: &FixedBitSet,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
     world: &WorldStates,
     corpus: &LoadedFeatures,
-) -> Compiled<Vec<CompiledElement>> {
+) -> Compiled<Vec<Option<CompiledElement>>> {
     type ChainEntry<'a> = ((&'a Holder<ProcessorList>, ChainKind), Arc<CompiledChain>);
     let mut chains: Vec<ChainEntry<'_>> = Vec::new();
     frozen
@@ -355,9 +438,12 @@ fn compile_elements(
         .iter()
         .enumerate()
         .map(|(index, element)| {
+            if !reached.contains(index) {
+                return Ok(None);
+            }
             let within =
                 |error: FeatureCompileError| error.within(format!("template pool element {index}"));
-            Ok(match element {
+            Ok(Some(match element {
                 FrozenElement::Single {
                     template,
                     legacy,
@@ -415,20 +501,25 @@ fn compile_elements(
                     compile_nested(feature, trees, resolver, world, corpus).map_err(within)?,
                 ),
                 FrozenElement::Empty => CompiledElement::Empty,
-            })
+            }))
         })
         .collect()
 }
 
 fn compile_structures(
     frozen: &FrozenStructures,
+    placed: &[StructureId],
     resolver: &Resolver<'_>,
     world: &WorldStates,
 ) -> Compiled<Vec<Option<CompiledStructure>>> {
     frozen
         .structures
         .iter()
-        .map(|structure| {
+        .zip(0..=u16::MAX)
+        .map(|(structure, number)| {
+            if !placed.contains(&StructureId(number)) {
+                return Ok(None);
+            }
             Ok(match &structure.kind {
                 StructureKind::DesertPyramid => Some(CompiledStructure::DesertPyramid(Box::new(
                     DesertPyramidBlocks::compile(resolver, world, resolver.world_seed)

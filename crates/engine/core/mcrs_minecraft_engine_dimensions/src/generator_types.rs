@@ -6,6 +6,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -28,7 +29,7 @@ impl GeneratorFailure {
 pub struct GeneratorType {
     pub id: ResourceLocation<'static>,
     pub read: fn(&ChunkGenerator) -> Result<ChunkGenerator, GeneratorFailure>,
-    pub plan: fn(&ChunkGenerator, &DimensionBuild<'_>, &mut World) -> Result<(), GeneratorFailure>,
+    pub plan: fn(&DimensionRecipe, &DimensionBuild<'_>, &mut World) -> Result<(), GeneratorFailure>,
     pub attach: fn(&mut World, Entity, &mut World) -> Result<(), GeneratorFailure>,
 }
 
