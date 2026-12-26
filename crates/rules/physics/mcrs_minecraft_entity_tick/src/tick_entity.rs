@@ -37,6 +37,7 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -188,6 +189,8 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
             jump: steering.jump,
             omnidirectional,
             climbs_powder_snow: gait.in_powder_snow && living.walks_on_powder_snow,
+            climb_rule: row.climb,
+            wall_contact: gait.climbing,
             player: false,
         };
         let moved = travel::travel(view, &input, body, scratch);
@@ -207,6 +210,7 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         weaving: effects.weaving,
     };
     block_effects::apply(view, &context, body, Some(gait), actions);
+    gait.climbing = row.climb == ClimbRule::Wall && body.flags.horizontal_collision;
     TickOutcome::default()
 }
 

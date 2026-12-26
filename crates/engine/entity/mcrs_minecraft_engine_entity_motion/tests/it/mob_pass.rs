@@ -18,6 +18,7 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_body_grid::grid_row;
+use mcrs_minecraft_body_grid::pushable_flags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
@@ -27,6 +28,7 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -60,11 +62,15 @@ use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Pushable;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_voxel::BlockPos;
+use mcrs_voxel::BlockStateId;
 
 #[derive(Resource)]
 struct Ground(TestFixture);
@@ -117,17 +123,16 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
 }
 
 fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
+    spawn_kind(app, EntityType::Zombie, index, start)
+}
+
+fn spawn_kind(app: &mut App, entity_type: EntityType, index: u32, start: BodyStart) -> Entity {
     let key = EntityUuid::from_u128(u128::from(index));
     let id = MotionId(EntityId(index));
     let world = app.world_mut();
     let entity = world.spawn((id, Age::new(0))).id();
-    spawn_server_body(
-        world.commands().entity(entity),
-        key,
-        EntityType::Zombie,
-        start,
-    );
-    if let Some(bases) = mcrs_minecraft_entity::attribute_bases(EntityType::Zombie) {
+    spawn_server_body(world.commands().entity(entity), key, entity_type, start);
+    if let Some(bases) = mcrs_minecraft_entity::attribute_bases(entity_type) {
         spawn_attributes(
             world.commands().entity(entity),
             AttributeInstances::new(bases),
@@ -151,6 +156,46 @@ fn tick(app: &mut App) {
 
 fn body(app: &App, entity: Entity) -> BodyState {
     *app.world().get::<Body>(entity).expect("a mob").state()
+}
+
+#[test]
+fn phy_grv_020_a_spider_climbs_the_wall_it_touches_and_stops_when_the_wall_is_gone() {
+    let mut app = app(Crowding::default());
+    let wall = [BlockPos::new(-2, 64, 2), BlockPos::new(2, 80, 2)];
+    let mut ground = app.world_mut().resource_mut::<Ground>();
+    let stone = ground.0.blocks.stone;
+    ground
+        .0
+        .world
+        .fill(BlockPos::new(-2, 63, -2), BlockPos::new(2, 63, 4), stone);
+    ground.0.world.fill(wall[0], wall[1], stone);
+    let spider = spawn_kind(
+        &mut app,
+        EntityType::Spider,
+        1,
+        BodyStart::at(DVec3::new(0.5, 64.0, 1.2)),
+    );
+    app.world_mut().entity_mut(spider).insert(Steering {
+        input: MoveInput {
+            forward: 1.0,
+            ..MoveInput::default()
+        },
+        speed: 0.3,
+        ..Steering::default()
+    });
+    for _ in 0..20 {
+        tick(&mut app);
+    }
+    let climbed = body(&app, spider).position.y;
+    assert!(climbed > 65.0, "{climbed}");
+    assert_eq!(app.world().get::<Climbing>(spider), Some(&Climbing(true)));
+    app.world_mut()
+        .resource_mut::<Ground>()
+        .0
+        .world
+        .fill(wall[0], wall[1], BlockStateId::AIR);
+    tick(&mut app);
+    assert_eq!(app.world().get::<Climbing>(spider), Some(&Climbing(false)));
 }
 
 #[test]
@@ -246,7 +291,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
             &motion_row(EntityType::Zombie).expect("a zombie has a motion row"),
             scale,
             id.0,
-            liveness,
+            pushable_flags(Pushable::Living, liveness, &GaitState::default()),
         )
     })
     .collect();

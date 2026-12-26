@@ -8,6 +8,7 @@ use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
+use bevy_ecs::system::ParallelCommands;
 use bevy_ecs::system::Populated;
 use bevy_ecs::system::ReadOnlySystemParam;
 use bevy_ecs::system::Res;
@@ -26,6 +27,7 @@ use mcrs_minecraft_body_grid::PushOutcome;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_body_grid::push_entity;
+use mcrs_minecraft_body_grid::pushable_flags;
 use mcrs_minecraft_body_grid::pushes;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
@@ -43,6 +45,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_damage::Seat;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
+use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -167,6 +170,7 @@ pub(crate) struct PassParts<'w, 's> {
     grid: Res<'w, BodyGrid>,
     crowding: Res<'w, Crowding>,
     crowds: ResMut<'w, CrowdCandidates>,
+    commands: ParallelCommands<'w, 's>,
 }
 
 type ServerBodies<'w, 's> = Populated<
@@ -318,6 +322,7 @@ impl PassParts<'_, '_> {
             crowding: &self.crowding,
             grid: &self.grid,
             crowds: self.crowds.queues(),
+            commands: &self.commands,
         };
         (pass, buffers)
     }
@@ -343,6 +348,7 @@ struct PassInput<'a, W> {
     crowding: &'a Crowding,
     grid: &'a BodyGrid,
     crowds: &'a PassQueue<CrowdList>,
+    commands: &'a ParallelCommands<'a, 'a>,
 }
 
 impl<'a, W> DriftInput<'a, W> {
@@ -458,6 +464,7 @@ fn step<W: CollisionWorld>(
     let attributes = attributes.map_or_else(MotionAttributes::default, |attributes| {
         MotionAttributes::of(attributes.instances())
     });
+    let flags = pushable_flags(row.pushable, liveness, gait.state());
     let path = outcome.path;
     let at = Stepping {
         entity,
@@ -465,7 +472,7 @@ fn step<W: CollisionWorld>(
         kind: &row,
         dying,
         liveness,
-        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, liveness)),
+        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, flags)),
         start,
         looked,
         steering,
@@ -539,6 +546,12 @@ fn advance<W: CollisionWorld>(
     }
     if !gait.state().same_bits(&gait_before) {
         gait.set_changed();
+    }
+    let climbing = gait.state().climbing;
+    if climbing != gait_before.climbing {
+        pass.commands.command_scope(|mut commands| {
+            commands.entity(at.entity).try_insert(Climbing(climbing));
+        });
     }
     if !rest.state().same_bits(&rest_before) {
         rest.set_changed();

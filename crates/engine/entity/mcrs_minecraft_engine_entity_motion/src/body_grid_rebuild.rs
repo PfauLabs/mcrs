@@ -25,6 +25,7 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::Pushable;
 use mcrs_minecraft_motion_state::motion_row;
 
@@ -65,18 +66,16 @@ pub(crate) fn rebuild_pending(bodies: Query<(), Bodies>, grid: Res<BodyGrid>) ->
 
 pub(crate) fn rebuild_body_grid(
     mut grid: ResMut<BodyGrid>,
-    bodies: Query<
-        (
-            &EntityUuid,
-            &Body,
-            &StepOutcome,
-            &EntityType,
-            &MotionId,
-            &Attributes,
-            Option<&Dying>,
-        ),
-        With<Gait>,
-    >,
+    bodies: Query<(
+        &EntityUuid,
+        &Body,
+        &StepOutcome,
+        &EntityType,
+        &MotionId,
+        &Attributes,
+        Option<&Dying>,
+        &Gait,
+    )>,
     players: GridPlayers,
     mut buffers: Local<RebuildParts>,
 ) {
@@ -85,7 +84,7 @@ pub(crate) fn rebuild_body_grid(
     let gathering = &*gathered;
     bodies.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, body, outcome, &entity_type, id, attributes, dying)| {
+        |part, (key, body, outcome, &entity_type, id, attributes, dying, gait)| {
             let Some(motion) = motion_row(entity_type) else {
                 return;
             };
@@ -97,7 +96,7 @@ pub(crate) fn rebuild_body_grid(
                 &motion,
                 scale,
                 id.0,
-                liveness(dying),
+                pushable_flags(motion.pushable, liveness(dying), gait.state()),
             );
             located.stage(part, row);
         },
@@ -128,7 +127,9 @@ pub(crate) fn rebuild_body_grid(
                 id,
                 root_vehicle: id,
                 team: TeamSlot::default(),
-                flags: GridFlags::PLAYER | mode | pushable_flags(Pushable::Living, liveness(dying)),
+                flags: GridFlags::PLAYER
+                    | mode
+                    | pushable_flags(Pushable::Living, liveness(dying), &GaitState::default()),
                 push_targets,
             };
             located.stage(part, row);

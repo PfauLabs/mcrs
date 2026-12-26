@@ -16,6 +16,7 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MoveInput;
@@ -36,6 +37,8 @@ pub struct TravelInput<'a> {
     pub jump: bool,
     pub omnidirectional: bool,
     pub climbs_powder_snow: bool,
+    pub climb_rule: ClimbRule,
+    pub wall_contact: bool,
     pub player: bool,
 }
 
@@ -58,7 +61,11 @@ pub fn travel<W: CollisionWorld, B: BodyView>(
         input.air_speed
     };
     accelerate(body, input.input, speed, input.yaw);
-    let climb = climbable(view, body.position);
+    let climb = match input.climb_rule {
+        ClimbRule::Block => climbable(view, body.position),
+        ClimbRule::Wall => input.wall_contact.then_some(Climb::Other),
+        ClimbRule::Never => None,
+    };
     if let Some(block) = climb {
         let limit = f64::from(CLIMB_SPEED);
         body.velocity.x = body.velocity.x.clamp(-limit, limit);

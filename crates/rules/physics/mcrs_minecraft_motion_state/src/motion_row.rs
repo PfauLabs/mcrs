@@ -1,4 +1,5 @@
 use crate::Category;
+use crate::ClimbRule;
 use crate::Pushable;
 use crate::StuckIgnore;
 use crate::TravelGate;
@@ -23,6 +24,7 @@ pub struct MotionRow {
     pub travel_gate: TravelGate,
     pub pushable: Pushable,
     pub push_targets: PushTargets,
+    pub climb: ClimbRule,
     pub water_drag: f32,
     pub lifetime: Option<u32>,
     pub head_yaw_limit: Option<f32>,
@@ -41,6 +43,7 @@ impl MotionRow {
             travel_gate: TravelGate::Saved,
             pushable: Pushable::Living,
             push_targets: PushTargets::Each,
+            climb: ClimbRule::Block,
             water_drag: WATER_DRAG,
             lifetime: None,
             head_yaw_limit: None,
@@ -59,6 +62,7 @@ impl MotionRow {
             travel_gate: TravelGate::Saved,
             pushable: Pushable::Never,
             push_targets: PushTargets::None,
+            climb: ClimbRule::Block,
             water_drag: WATER_DRAG,
             lifetime: None,
             head_yaw_limit: None,
@@ -103,6 +107,7 @@ pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
             travel_gate: living_travel_gate(entity_type),
             pushable: living_pushable(entity_type),
             push_targets: living_push_targets(entity_type),
+            climb: living_climb(entity_type),
             water_drag: living_water_drag(entity_type),
             head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
             ..MotionRow::living(Category::Walker, dimensions)
@@ -147,6 +152,25 @@ fn living_push_targets(entity_type: EntityType) -> PushTargets {
         EntityType::ArmorStand | EntityType::Bat => PushTargets::None,
         EntityType::Parrot => PushTargets::NotPlayers,
         _ => PushTargets::Each,
+    }
+}
+
+fn living_climb(entity_type: EntityType) -> ClimbRule {
+    match entity_type {
+        EntityType::Spider | EntityType::CaveSpider => ClimbRule::Wall,
+        EntityType::Horse
+        | EntityType::Donkey
+        | EntityType::Mule
+        | EntityType::SkeletonHorse
+        | EntityType::ZombieHorse
+        | EntityType::Llama
+        | EntityType::TraderLlama
+        | EntityType::Camel
+        | EntityType::CamelHusk
+        | EntityType::HappyGhast
+        | EntityType::Ghast
+        | EntityType::Phantom => ClimbRule::Never,
+        _ => ClimbRule::Block,
     }
 }
 
