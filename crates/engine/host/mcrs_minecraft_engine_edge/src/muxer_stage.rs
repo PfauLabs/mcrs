@@ -27,7 +27,7 @@ pub enum MuxerCall {
         session: PlayerSession,
         report: SceneryReport,
     },
-    AcknowledgeScenery {
+    AcknowledgePing {
         session: PlayerSession,
         ping: i32,
     },
@@ -81,8 +81,8 @@ impl MuxerStage {
                 .views
                 .acknowledge_batch(session, desired_columns_per_tick),
             MuxerCall::Scenery { session, report } => self.views.take_report(session, report),
-            MuxerCall::AcknowledgeScenery { session, ping } => {
-                self.views.acknowledge_scenery(session, ping);
+            MuxerCall::AcknowledgePing { session, ping } => {
+                self.views.acknowledge_ping(session, ping);
             }
             MuxerCall::CloseDim { dim } => self.views.close_dim(dim),
             MuxerCall::Send { blocked } => {

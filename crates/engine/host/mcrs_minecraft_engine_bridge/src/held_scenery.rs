@@ -21,7 +21,7 @@ pub enum SceneryPlace {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneryReport {
     Joined { join: u32 },
-    Held { place: SceneryPlace, bytes: usize },
+    Held { place: SceneryPlace },
 }
 
 #[derive(Message, Clone, Debug, PartialEq, Eq)]
