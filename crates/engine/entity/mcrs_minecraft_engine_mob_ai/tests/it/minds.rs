@@ -281,6 +281,9 @@ fn ord_010_a_change_of_the_mind_takes_away_the_order_of_the_old_mind_and_no_othe
         ("another mind", |mob| {
             mob.set_mind(Stare);
         }),
+        ("no goals", |mob| {
+            mob.remove::<MobGoals>();
+        }),
     ] {
         let mut errands = errands_with(|app| {
             app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))

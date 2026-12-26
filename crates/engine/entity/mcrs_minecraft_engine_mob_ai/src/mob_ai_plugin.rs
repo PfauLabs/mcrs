@@ -30,6 +30,7 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
+use crate::ai_memory::end_orders;
 use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::mind_commands::AiSlot;
@@ -85,6 +86,7 @@ where
         app.add_observer(admit_ai::<A>);
         if slot == 0 {
             app.add_observer(forget_orders);
+            app.add_observer(end_orders);
         }
         app.add_systems(
             FixedUpdate,

@@ -91,3 +91,12 @@ pub(crate) fn forget_orders(discard: On<Discard<Navigation>>, mut mobs: Query<&m
         goals.forget_orders();
     }
 }
+
+pub(crate) fn end_orders(
+    discard: On<Discard<MobGoals>>,
+    mut mobs: Query<(&mut MobGoals, &mut Navigation)>,
+) {
+    if let Ok((mut goals, mut navigation)) = mobs.get_mut(discard.event().entity) {
+        goals.end_orders(&mut navigation);
+    }
+}

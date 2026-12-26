@@ -67,11 +67,10 @@ impl MobGoals {
         navigation: Option<&mut Navigation>,
         mut refuse: impl FnMut(GoalRefusal),
     ) {
-        if let Some(id) = self.mind_order.take()
-            && let Some(navigation) = navigation
-        {
-            navigation.end(id);
+        if let Some(navigation) = navigation {
+            self.end_mind_order(navigation);
         }
+        self.mind_order = None;
         while let Some(at) = self.entries.iter().position(GoalEntry::is_of_mind) {
             self.take(at);
         }
@@ -213,14 +212,7 @@ impl MobGoals {
             self.evaluate(&mut NoGoals, disabled);
         }
         self.selection = Selection::Due;
-        for (at, entry) in self.entries.iter_mut().enumerate() {
-            if let GoalBody::System { order, .. } = &mut entry.body
-                && !self.selector.is_running(at)
-                && let Some(id) = order.take()
-            {
-                navigation.end(id);
-            }
-        }
+        self.end_system_orders(navigation, Selector::is_running);
         let held = self.system_flags();
         let path = intents.path.take();
         match if held.contains(ControlFlags::MOVE) {
@@ -229,11 +221,7 @@ impl MobGoals {
             path
         } {
             Some(PathIntent::Go(order)) => self.mind_order = Some(navigation.go(order)),
-            Some(PathIntent::Stop) => {
-                if let Some(id) = self.mind_order {
-                    navigation.end(id);
-                }
-            }
+            Some(PathIntent::Stop) => self.end_mind_order(navigation),
             None => {}
         }
         if held.contains(ControlFlags::LOOK) && intents.look != Some(LookIntent::EndAround) {
@@ -246,6 +234,32 @@ impl MobGoals {
         for entry in &mut self.entries {
             if let GoalBody::System { order, .. } = &mut entry.body {
                 *order = None;
+            }
+        }
+    }
+
+    pub fn end_orders(&mut self, navigation: &mut Navigation) {
+        self.end_mind_order(navigation);
+        self.end_system_orders(navigation, |_, _| false);
+    }
+
+    fn end_mind_order(&self, navigation: &mut Navigation) {
+        if let Some(id) = self.mind_order {
+            navigation.end(id);
+        }
+    }
+
+    fn end_system_orders(
+        &mut self,
+        navigation: &mut Navigation,
+        keeps: impl Fn(&Selector, usize) -> bool,
+    ) {
+        for (at, entry) in self.entries.iter_mut().enumerate() {
+            if let GoalBody::System { order, .. } = &mut entry.body
+                && !keeps(&self.selector, at)
+                && let Some(id) = order.take()
+            {
+                navigation.end(id);
             }
         }
     }
