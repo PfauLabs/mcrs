@@ -25,16 +25,3 @@ impl CellFlags {
         self.0 & other.0 == other.0
     }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct BuildHeight {
-    pub min: i32,
-    pub max: i32,
-}
-
-impl BuildHeight {
-    #[must_use]
-    pub const fn contains(&self, y: i32) -> bool {
-        self.min <= y && y <= self.max
-    }
-}

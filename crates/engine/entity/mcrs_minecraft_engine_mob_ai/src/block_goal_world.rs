@@ -1,9 +1,10 @@
+use core::ops::RangeInclusive;
+
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
-use mcrs_minecraft_mob_ai::BuildHeight;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
@@ -46,9 +47,8 @@ impl BlockGoalWorld<'_> {
 }
 
 impl GoalWorld for BlockGoalWorld<'_> {
-    fn build_height(&self) -> BuildHeight {
-        let (min, max) = self.0.build_height().into_inner();
-        BuildHeight { min, max }
+    fn build_height(&self) -> RangeInclusive<i32> {
+        self.0.build_height()
     }
 
     fn cell(&self, at: BlockPos) -> GroundCell {

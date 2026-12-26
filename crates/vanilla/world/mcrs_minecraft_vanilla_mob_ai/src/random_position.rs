@@ -30,7 +30,7 @@ pub(crate) fn default_search<W: GoalWorld + ?Sized>(
 ) -> Option<DVec3> {
     best_of_tries(feet, range, random, |candidate| {
         let cell = world.cell(candidate);
-        let valid = world.build_height().contains(candidate.y)
+        let valid = world.build_height().contains(&candidate.y)
             && cell.flags.contains(CellFlags::STABLE_FLOOR)
             && cell.malus == 0.0;
         valid.then_some((candidate, cell.walk_value))
@@ -45,14 +45,14 @@ pub(crate) fn land_search<W: GoalWorld + ?Sized>(
 ) -> Option<DVec3> {
     let height = world.build_height();
     best_of_tries(feet, range, random, |mut candidate| {
-        if !height.contains(candidate.y) {
+        if !height.contains(&candidate.y) {
             return None;
         }
         let mut cell = world.cell(candidate);
         if !cell.flags.contains(CellFlags::STABLE_FLOOR) {
             return None;
         }
-        while cell.flags.contains(CellFlags::LEGACY_SOLID) && candidate.y <= height.max {
+        while cell.flags.contains(CellFlags::LEGACY_SOLID) && candidate.y <= *height.end() {
             candidate = candidate.offset(0, 1, 0);
             cell = world.cell(candidate);
         }

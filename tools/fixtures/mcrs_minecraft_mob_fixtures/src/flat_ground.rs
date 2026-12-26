@@ -1,5 +1,6 @@
+use core::ops::RangeInclusive;
+
 use glam::DVec3;
-use mcrs_minecraft_mob_ai::BuildHeight;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
@@ -33,8 +34,8 @@ impl Pond {
 }
 
 impl GoalWorld for FlatGround {
-    fn build_height(&self) -> BuildHeight {
-        BuildHeight { min: -64, max: 319 }
+    fn build_height(&self) -> RangeInclusive<i32> {
+        -64..=319
     }
 
     fn cell(&self, at: BlockPos) -> GroundCell {

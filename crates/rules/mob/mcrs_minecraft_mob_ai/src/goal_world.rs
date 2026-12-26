@@ -1,11 +1,12 @@
+use core::ops::RangeInclusive;
+
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::BuildHeight;
 use crate::GroundCell;
 
 pub trait GoalWorld {
-    fn build_height(&self) -> BuildHeight;
+    fn build_height(&self) -> RangeInclusive<i32>;
 
     fn cell(&self, at: BlockPos) -> GroundCell;
 
