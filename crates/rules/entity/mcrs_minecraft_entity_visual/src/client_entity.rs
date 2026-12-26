@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::motion::InterpolationForm;
 use crate::seat::{BodyTicks, EntityBox, is_boat_or_minecart};
-use crate::synced_data::{BodyData, SyncedData};
+use crate::synced_data::{BodyData, PaintingPicture, SyncedData};
 
 const FIXED_INTERPOLATION_TICKS: u32 = 3;
 const PROJECTILE_PICK_RADIUS: f64 = 1.0;
@@ -100,12 +100,12 @@ impl ClientEntity {
                 Some(hanging_box(position, front, DVec3::ZERO, size))
             }
             BodyData::Painting { front, variant } => {
-                let paintings = paintings?;
-                let value = match variant {
-                    Some(id) => paintings.get(id),
-                    None => paintings.values().first(),
-                }?;
-                let (width, height) = (value.width.0, value.height.0);
+                let size = |value: &PaintingVariantValue| (value.width.0, value.height.0);
+                let (width, height) = match variant {
+                    Some(PaintingPicture::Inline { width, height }) => (width, height),
+                    Some(PaintingPicture::Entry(id)) => size(paintings?.get(id)?),
+                    None => size(paintings?.values().first()?),
+                };
                 let normal = front.normal().as_dvec3();
                 let left = DVec3::new(normal.z, 0.0, -normal.x);
                 let even_shift = |length: i32| if length % 2 == 0 { 0.5 } else { 0.0 };

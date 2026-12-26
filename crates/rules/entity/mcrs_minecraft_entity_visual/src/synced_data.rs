@@ -40,6 +40,12 @@ impl VariantId {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaintingPicture {
+    Entry(Id<PaintingVariantValue>),
+    Inline { width: i32, height: i32 },
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum BodyData {
     #[default]
@@ -70,7 +76,7 @@ pub enum BodyData {
     },
     Painting {
         front: Direction,
-        variant: Option<Id<PaintingVariantValue>>,
+        variant: Option<PaintingPicture>,
     },
 }
 

@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as t
 use mcrs_minecraft_protocol_field::EntityDataKind;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Records, Remaps, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -106,16 +106,6 @@ pub(crate) fn add_entity(
     })
 }
 
-fn written_serializer(down: &Remaps, kind: EntityDataKind) -> Option<i32> {
-    match kind {
-        EntityDataKind::PaintingVariant => down
-            .to
-            .entity_data
-            .id(EntityDataKind::InlinePaintingVariant),
-        kind => down.to.entity_data.id(kind),
-    }
-}
-
 fn removed(kind: Option<EntityType>, index: u8) -> bool {
     match kind {
         Some(EntityType::Mannequin) => index >= MANNEQUIN_PROFILE_773,
@@ -167,8 +157,11 @@ pub(crate) fn entity_data(
             let serializer_field = e.read::<VarInt>()?;
             let source = serializer_field.value().0;
             let source_kind = down.from.entity_data.kind(source).ok_or(MALFORMED)?;
-            let Some(written) =
-                written_serializer(down, source_kind).filter(|_| !removed(kind, index))
+            let Some(written) = down
+                .to
+                .entity_data
+                .id(source_kind)
+                .filter(|_| !removed(kind, index))
             else {
                 let lost = removed_loss(kind, index, source_kind, e, &mut data.properties)?;
                 stacks.count(lost);

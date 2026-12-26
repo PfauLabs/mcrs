@@ -1,10 +1,13 @@
 use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::{is_living, is_mob, is_tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
+use mcrs_minecraft_entity_visual::{
+    BodyData, PaintingPicture, SyncedData, UPSIDE_DOWN_NAMES, VariantId,
+};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_protocol_field::entity::{
     ArmadilloState, MetaDataValue, MetadataEntry, SnifferState,
 };
@@ -14,7 +17,8 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
     LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE, SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS,
     TICKS_FROZEN,
 };
-use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registries::{Named, Ref, Wire};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::TextContent;
 
 const PIGLIN_BABY: u8 = 17;
@@ -145,10 +149,10 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
             },
             _ => return false,
         },
-        (T::Painting, 9, MetaDataValue::PaintingVariant(id)) => match body {
+        (T::Painting, 9, MetaDataValue::PaintingVariant(variant)) => match body {
             BodyData::Painting { front, .. } => BodyData::Painting {
                 front,
-                variant: Some(*id),
+                variant: painting_picture(variant),
             },
             _ => return false,
         },
@@ -192,6 +196,20 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
     };
     synced.body = next;
     true
+}
+
+fn painting_picture(
+    variant: &Ref<Wire, PaintingVariantValue, mcrs_minecraft_item::PaintingVariantValue<Wire>>,
+) -> Option<PaintingPicture> {
+    match variant {
+        Ref::Id(id) => {
+            Id::checked(id.number(), usize::from(u16::MAX) + 1).map(PaintingPicture::Entry)
+        }
+        Ref::Inline(value) => Some(PaintingPicture::Inline {
+            width: value.width.0,
+            height: value.height.0,
+        }),
+    }
 }
 
 fn is_upside_down_name(name: &Text<Named>) -> bool {
