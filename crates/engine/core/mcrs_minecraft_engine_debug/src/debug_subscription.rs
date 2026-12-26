@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde::Serialize;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[component(storage = "SparseSet")]
 pub(crate) struct DebugSubscription {
     pub(crate) current: DebugTypes,
     #[serde(skip)]
