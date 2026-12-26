@@ -3,6 +3,8 @@ use mcrs_minecraft_entity_kind::{is_living, is_mob, is_tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol_field::entity::{
     ArmadilloState, MetaDataValue, MetadataEntry, SnifferState,
 };
@@ -16,6 +18,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::TextContent;
 
 const PIGLIN_BABY: u8 = 17;
+const MAP_ID: ComponentType = ComponentType(DataComponentType::MapId.id().number());
 
 pub fn apply_entity_data<'a>(
     synced: &mut SyncedData,
@@ -130,6 +133,25 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
         (T::Armadillo, 18, MetaDataValue::ArmadilloState(state)) => {
             BodyData::RolledUp(*state != ArmadilloState::Idle)
         }
+        (T::ItemFrame | T::GlowItemFrame | T::Painting, 8, MetaDataValue::Direction(front)) => {
+            body.facing(*front)
+        }
+        (T::ItemFrame | T::GlowItemFrame, 9, MetaDataValue::Slot(stack)) => match body {
+            BodyData::ItemFrame { front, .. } => BodyData::ItemFrame {
+                front,
+                holds_map: stack
+                    .added_types()
+                    .is_ok_and(|types| types.contains(&MAP_ID)),
+            },
+            _ => return false,
+        },
+        (T::Painting, 9, MetaDataValue::PaintingVariant(id)) => match body {
+            BodyData::Painting { front, .. } => BodyData::Painting {
+                front,
+                variant: Some(*id),
+            },
+            _ => return false,
+        },
         (T::Arrow | T::SpectralArrow | T::Trident, 10, MetaDataValue::Boolean(in_ground)) => {
             BodyData::InGround(*in_ground)
         }

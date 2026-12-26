@@ -2,13 +2,13 @@ use bevy::ecs::system::SystemParam;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::entity_type_tag_keys::REDIRECTABLE_PROJECTILE;
 use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Equipment, Motion, SyncedData};
+use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -54,6 +54,10 @@ impl Targets<'_, '_> {
             let tag = tags.id(REDIRECTABLE_PROJECTILE)?;
             Some((tags, tag))
         });
+        let paintings = self
+            .registries
+            .as_ref()
+            .and_then(|registries| registries.registry::<PaintingVariantValue>());
         self.bodies
             .iter()
             .filter_map(move |(entity, client, motion, data, ticks)| {
@@ -62,8 +66,8 @@ impl Targets<'_, '_> {
                         .as_ref()
                         .is_some_and(|(tags, tag)| tags.contains(*tag, kind.id()))
                 })?;
-                let size = client.dimensions(data, *ticks);
-                let bounds = Aabb::of_body(motion.current.position, size.width, size.height)
+                let bounds = client
+                    .bounds(data, *ticks, motion.current.position, paintings)?
                     .inflate(DVec3::splat(radius));
                 let is_hit = if contains(eye, bounds.min, bounds.max) {
                     !self.is_filled_cube(entity, client.kind)

@@ -1,6 +1,11 @@
+use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_kind::{ClientMotion, UpdateInterval, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_registries::Registry;
 use uuid::Uuid;
 
 use crate::motion::InterpolationForm;
@@ -9,6 +14,10 @@ use crate::synced_data::{BodyData, SyncedData};
 
 const FIXED_INTERPOLATION_TICKS: u32 = 3;
 const PROJECTILE_PICK_RADIUS: f64 = 1.0;
+const HANGING_DEPTH: f64 = 0.0625;
+const HANGING_WALL_OFFSET: f64 = 0.46875;
+const FRAME_SPAN: f64 = 0.75;
+const MAP_FRAME_SPAN: f64 = 1.0;
 
 #[cfg_attr(
     feature = "bevy",
@@ -72,6 +81,48 @@ impl ClientEntity {
     }
 
     #[must_use]
+    pub fn bounds(
+        &self,
+        data: &SyncedData,
+        ticks: BodyTicks,
+        position: DVec3,
+        paintings: Option<&Registry<PaintingVariantValue>>,
+    ) -> Option<Aabb> {
+        match data.body {
+            BodyData::ItemFrame { front, holds_map } => {
+                let span = if holds_map {
+                    MAP_FRAME_SPAN
+                } else {
+                    FRAME_SPAN
+                };
+                let along = front.normal().as_dvec3().abs();
+                let size = DVec3::splat(span) - along * (span - HANGING_DEPTH);
+                Some(hanging_box(position, front, DVec3::ZERO, size))
+            }
+            BodyData::Painting { front, variant } => {
+                let paintings = paintings?;
+                let value = match variant {
+                    Some(id) => paintings.get(id),
+                    None => paintings.values().first(),
+                }?;
+                let (width, height) = (value.width.0, value.height.0);
+                let normal = front.normal().as_dvec3();
+                let left = DVec3::new(normal.z, 0.0, -normal.x);
+                let even_shift = |length: i32| if length % 2 == 0 { 0.5 } else { 0.0 };
+                let shift = left * even_shift(width) + DVec3::Y * even_shift(height);
+                let size = left.abs() * f64::from(width)
+                    + normal.abs() * HANGING_DEPTH
+                    + DVec3::Y * f64::from(height);
+                Some(hanging_box(position, front, shift, size))
+            }
+            _ => {
+                let size = self.dimensions(data, ticks);
+                Some(Aabb::of_body(position, size.width, size.height))
+            }
+        }
+    }
+
+    #[must_use]
     pub fn is_simulated(&self) -> bool {
         matches!(ClientMotion::of(self.kind), ClientMotion::Simulated(_))
     }
@@ -90,4 +141,10 @@ impl ClientEntity {
     pub fn box_height(&self, data: &SyncedData, ticks: BodyTicks) -> f64 {
         f64::from(self.dimensions(data, ticks).height)
     }
+}
+
+fn hanging_box(position: DVec3, front: Direction, shift: DVec3, size: DVec3) -> Aabb {
+    let cell_centre = position.floor() + DVec3::splat(0.5);
+    let centre = cell_centre - front.normal().as_dvec3() * HANGING_WALL_OFFSET + shift;
+    Aabb::new(centre - size * 0.5, centre + size * 0.5)
 }

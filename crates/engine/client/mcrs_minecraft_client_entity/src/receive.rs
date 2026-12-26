@@ -102,7 +102,7 @@ fn on_add_entity(
         Motion::new(placement, packet.pos),
         Age::new(0),
         SyncedData {
-            body: BodyData::initial(client.kind),
+            body: BodyData::initial(client.kind).facing_id(packet.data.0),
             ..SyncedData::default()
         },
     ));
