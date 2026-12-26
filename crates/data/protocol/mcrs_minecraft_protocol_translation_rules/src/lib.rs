@@ -52,7 +52,6 @@ pub use configuration::map_tags;
 pub use configuration::no_before;
 pub use configuration::no_claim;
 pub use configuration::registry_data;
-pub use configuration::tags;
 pub use configuration::translate_registry;
 pub use configuration::update_tags;
 pub use dispatch::Ctx;
