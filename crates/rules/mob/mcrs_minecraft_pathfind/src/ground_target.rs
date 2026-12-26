@@ -1,8 +1,8 @@
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_collision_shape::{BlockFlags, CollisionTable, StateCollision};
-use mcrs_minecraft_collision_world::{CollisionWorld, SectionLookup, state_at};
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_minecraft_collision_shape::{BlockFlags, CollisionTable};
+use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 pub fn ground_target<W: CollisionWorld>(
     world: &W,
@@ -14,17 +14,24 @@ pub fn ground_target<W: CollisionWorld>(
     if low > high {
         return None;
     }
-    let level = SectionPos::from(at_level(target, target.y.clamp(low, high)));
-    if !matches!(world.section(level), SectionLookup::Loaded(_)) {
+    let mut level = SectionPos::from(at_level(target, target.y.clamp(low, high)));
+    let mut section = world.section(level);
+    if !matches!(section, SectionLookup::Loaded(_)) {
         return None;
     }
-    let holds = |y: i32, flag: BlockFlags| {
-        let state = if (low..=high).contains(&y) {
-            table.state(state_at(world, at_level(target, y)))
-        } else {
-            StateCollision::AIR
+    let mut holds = |y: i32, flag: BlockFlags| {
+        let at = at_level(target, y);
+        if level != SectionPos::from(at) {
+            level = SectionPos::from(at);
+            section = world.section(level);
+        }
+        let state = match &section {
+            SectionLookup::Loaded(section) if (low..=high).contains(&y) => {
+                section.state(LocalPos::from(at))
+            }
+            _ => BlockStateId::AIR,
         };
-        state.flags.contains(flag)
+        table.state(state).flags.contains(flag)
     };
     let mut y = target.y;
     if holds(y, BlockFlags::AIR) {
