@@ -298,8 +298,11 @@ The settings type of the plugin is the generator. It needs no Bevy, so a tool ca
 #[derive(Serialize, Deserialize)]
 struct PlotGrid { plot_size: u8, road: ResourceLocationBuf }
 
-impl ColumnGenerator for PlotGrid {
+impl GeneratorSettings for PlotGrid {
     const TYPE: ResourceLocation<'static> = rl!("plots:grid");
+}
+
+impl ColumnGenerator for PlotGrid {
     type Plan = PlotPlan;
     type Error = UnknownName;
 
@@ -310,9 +313,11 @@ impl ColumnGenerator for PlotGrid {
 app.add_generator::<PlotGrid>();
 ```
 
-- The trait requires `Serialize` and `DeserializeOwned`. `DimensionTemplate::new` takes such a type, and
-  `DimensionTemplate::from_generator` takes a `ChunkGenerator`. Settings that do not serialize give an
-  error in the answer.
+- `GeneratorSettings` holds `TYPE` and requires `Serialize` and `DeserializeOwned`. `ColumnGenerator`
+  has it as a supertrait and holds `Plan`, `Error`, `plan` and `column`.
+- `DimensionTemplate::new` takes a `GeneratorSettings`, and `DimensionTemplate::from_generator` takes a
+  `ChunkGenerator`. Settings that do not serialize give an error in the answer. A template needs only the
+  type name and the serialized settings. Thus the engine does not link a world generation crate.
 - `plan` runs once for each open, on the compute pool. It receives the seed, the height of the dimension,
   the blocks and the registries. It turns names into ids and returns a typed error.
 - `column` runs on the pool for each column. The engine lends the `ColumnDraft` and uses it again. A
@@ -392,6 +397,7 @@ A pack file that does not decode for another reason, such as a missing field, st
 |---|---|---|
 | the open variant of `ChunkGenerator` | `mcrs_minecraft_world_preset` | 4, data |
 | the file `dimension.dat` | the crate of the other world files | 4, data |
+| `GeneratorSettings` | `mcrs_minecraft_world_preset` | 4, data |
 | `ColumnGenerator`, `PlanInputs`, `ColumnDraft` | `mcrs_minecraft_worldgen_column`, new | 4, rules |
 | `Dimensions`, `DimensionTemplate`, `DimensionStorage`, `DimensionAnswer` | `mcrs_minecraft_engine_dimensions` | 5 |
 | `add_generator`, `add_generator_type` | `mcrs_minecraft_engine_generation` | 5 |
