@@ -1,4 +1,5 @@
 use mcrs_minecraft_loot::registry_keys::LootTable;
+use mcrs_minecraft_random::fnv1a;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
@@ -13,9 +14,7 @@ pub struct KeyedSeed {
 }
 
 pub fn name_key(name: &str) -> u64 {
-    name.bytes().fold(0xCBF2_9CE4_8422_2325, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3)
-    })
+    fnv1a(name.as_bytes())
 }
 
 pub(crate) fn stream(seed: KeyedSeed, name_key: u64) -> XoroshiroRandom {

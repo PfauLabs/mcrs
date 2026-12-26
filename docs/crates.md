@@ -23,7 +23,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_metrics`: Counts by label, histograms with fixed bounds, and the page of metrics in the Prometheus text format
 - `mcrs_minecraft_numeric`: Bit-exact numeric operations and panic-free helpers: integer and NonZero division, comparisons, powers, interpolation, checked Vec removal and sorted Vec edits
-- `mcrs_minecraft_random`: The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle, the worldgen random splitters and the biome zoom
+- `mcrs_minecraft_random`: The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle, the worldgen random splitters, the biome zoom and the FNV-1a hash
 - `mcrs_minecraft_trig`: Bit-exact trigonometry: the sine tables and their three index paths, the arctangent and angle wrap
 - `mcrs_voxel`: Owns the block, section, local and column positions, the block box and the block state id of a voxel world; the chunk position type is ColumnPos
 

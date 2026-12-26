@@ -1,8 +1,7 @@
 use core::hash::Hash;
 use core::hash::Hasher;
 
-const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
-const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
+use mcrs_minecraft_random::fnv1a;
 
 #[derive(Clone, Copy, Debug)]
 pub struct GoalKey {
@@ -13,13 +12,10 @@ pub struct GoalKey {
 impl GoalKey {
     #[must_use]
     pub const fn new(name: &'static str) -> Self {
-        let mut hash = FNV_OFFSET;
-        let mut left = name.as_bytes();
-        while let [byte, rest @ ..] = left {
-            hash = (hash ^ *byte as u64).wrapping_mul(FNV_PRIME);
-            left = rest;
+        Self {
+            hash: fnv1a(name.as_bytes()),
+            name,
         }
-        Self { hash, name }
     }
 
     #[must_use]
