@@ -2,6 +2,7 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_translation_rules::never_changes;
 
 use crate::body::{Preferred, block_state, keys};
 
@@ -48,6 +49,9 @@ fn walk(tag: &mut NbtTag, way: Way) {
 
 fn walk_compound(compound: &mut NbtCompound, way: Way) {
     for (name, child) in &mut compound.child_tags {
+        if never_changes(name) {
+            continue;
+        }
         if name == SHERDS {
             match way {
                 Way::Down => sherds(child),

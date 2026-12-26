@@ -26,6 +26,13 @@ use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
 const SOUND_ID: &str = "sound_id";
 pub const CUSTOM_DATA: &str = "minecraft:custom_data";
+const PAYLOAD: &str = "payload";
+const ADDITIONS: &str = "additions";
+
+#[must_use]
+pub fn never_changes(name: &str) -> bool {
+    same_key(CUSTOM_DATA, name) || name == PAYLOAD || name == ADDITIONS
+}
 
 const ITEM: &str = "minecraft:item";
 const SIGNATURE_BYTES: usize = 256;
@@ -653,10 +660,21 @@ impl<H: Copy> KeyWalk<H> {
         child: &mut NbtTag,
         compound: &mut impl FnMut(&mut NbtCompound) -> u64,
     ) -> u64 {
-        if same_key(CUSTOM_DATA, name) {
+        if never_changes(name) {
             return 0;
         }
         let hint = (self.hint)(name);
+        match child {
+            NbtTag::String(_) if name == TEXT || name == TRANSLATE => return 0,
+            NbtTag::List(list) if name == WITH => {
+                return list
+                    .iter_mut()
+                    .filter(|child| !matches!(child, NbtTag::String(_)))
+                    .map(|child| self.tag(child, hint, compound))
+                    .fold(0, u64::saturating_add);
+            }
+            _ => {}
+        }
         let NbtTag::String(key) = child else {
             return self.tag(child, hint, compound);
         };
