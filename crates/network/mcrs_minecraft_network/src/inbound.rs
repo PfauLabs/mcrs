@@ -26,7 +26,7 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
     let (packet_sender, packet_receiver) = flume::bounded(capacity);
     #[cfg(not(target_family = "wasm"))]
     let (alive, receiver) = oneshot::channel();
-    let (credit_sender, credit_receiver) = flume::bounded(capacity.saturating_add(1));
+    let (credit_sender, credit_receiver) = flume::unbounded();
     (
         InboundSender {
             packets: packet_sender,
