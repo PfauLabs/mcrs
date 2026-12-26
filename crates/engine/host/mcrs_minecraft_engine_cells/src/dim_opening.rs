@@ -35,7 +35,7 @@ use tracing::{error, warn};
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::DimCells;
 use crate::sub_app_builder::{
-    CollectedDimension, DimSpawnError, DimensionFacts, NewDimensionFile, build_dimension,
+    CollectedDimension, DimSpawnError, DimensionFacts, FirstWrites, build_dimension,
     collect_dimension, world_placement,
 };
 
@@ -57,7 +57,7 @@ pub(crate) enum OpeningCause {
 pub(crate) struct AskedOpening {
     pub(crate) cause: OpeningCause,
     pub(crate) request: DimSpawnRequest,
-    pub(crate) new_file: Option<NewDimensionFile>,
+    pub(crate) first_writes: FirstWrites,
 }
 
 pub(crate) struct EndedOpening {
@@ -160,7 +160,7 @@ impl Openings {
             self.ask(AskedOpening {
                 cause: OpeningCause::Queue,
                 request,
-                new_file: None,
+                first_writes: FirstWrites::default(),
             });
         }
     }
@@ -176,12 +176,12 @@ impl Openings {
             let AskedOpening {
                 cause,
                 request,
-                new_file,
+                first_writes,
             } = asked;
             let unsent_from = host
                 .get_resource::<DimCells>()
                 .map_or_else(Tick::default, DimCells::next_tick);
-            let collected = collect_dimension(host, &request, new_file);
+            let collected = collect_dimension(host, &request, first_writes);
             let CollectedDimension { facts, disk, parts } = match collected {
                 Ok(collected) => collected,
                 Err(error) => {
@@ -290,6 +290,7 @@ impl Landing {
                 DimensionTypeId(facts.recipe.dimension_type),
                 facts.recipe.clone(),
                 facts.autosave,
+                facts.storage.clone(),
             ))
             .id();
         sub_app.insert_resource(DimensionLabel(label));

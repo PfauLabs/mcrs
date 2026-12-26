@@ -12,6 +12,8 @@ use tracing::warn;
 
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::own_players::{OwnPlayers, report_own_players};
+use crate::start_list::StartListUpdate;
+use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -62,6 +64,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) dimension: ResourceKeyBuf<Dimension>,
     pub(crate) recipe: DimensionRecipe,
     pub(crate) autosave: Autosave,
+    pub(crate) storage: DimensionStorage,
     pub(crate) type_config: DimensionTypeConfig,
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
@@ -86,6 +89,7 @@ impl DimensionFacts {
             dimension: request.dimension.clone(),
             recipe: request.recipe.clone(),
             autosave: request.autosave,
+            storage: request.storage.clone(),
             type_config,
             layout: type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?,
             has_sky: dimension_type.has_skylight,
@@ -123,8 +127,8 @@ pub(crate) struct DimensionParts {
     seed: DimensionSeed,
     builders: DimensionBuilders,
     plugins: DimensionPlugins,
+    first_writes: FirstWrites,
     executor: DimensionExecutor,
-    new_file: Option<NewDimensionFile>,
 }
 
 #[derive(Debug)]
@@ -142,10 +146,28 @@ impl NewDimensionFile {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct FirstWrites {
+    pub(crate) dimension: Option<NewDimensionFile>,
+    pub(crate) start_list: Option<StartListUpdate>,
+}
+
+impl FirstWrites {
+    async fn write(self) -> Result<(), SaveError> {
+        if let Some(dimension) = self.dimension {
+            dimension.write().await?;
+        }
+        if let Some(start_list) = self.start_list {
+            start_list.write().await?;
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn collect_dimension(
     host: &mut World,
     request: &DimSpawnRequest,
-    new_file: Option<NewDimensionFile>,
+    first_writes: FirstWrites,
 ) -> Result<CollectedDimension, DimSpawnError> {
     let facts = DimensionFacts::read(host, request)?;
     let rules = host.get_resource::<DimensionBlockRules>().copied();
@@ -168,11 +190,11 @@ pub(crate) fn collect_dimension(
             .get_resource::<DimensionPlugins>()
             .cloned()
             .unwrap_or_default(),
+        first_writes,
         executor: host
             .get_resource::<DimensionExecutor>()
             .copied()
             .unwrap_or_default(),
-        new_file,
     };
     Ok(CollectedDimension { facts, disk, parts })
 }
@@ -211,8 +233,8 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
         seed,
         builders,
         plugins,
+        first_writes,
         executor,
-        new_file,
     } = parts;
     add_engine_parts(&mut sub_app, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
@@ -227,9 +249,7 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     if executor == DimensionExecutor::Single {
         run_schedules_on_one_thread(sub_app.world_mut());
     }
-    if let Some(new_file) = new_file {
-        new_file.write().await?;
-    }
+    first_writes.write().await?;
     Ok(sub_app)
 }
 

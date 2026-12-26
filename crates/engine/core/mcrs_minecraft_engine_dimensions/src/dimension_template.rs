@@ -1,6 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
+use bevy_ecs::component::Component;
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
@@ -15,13 +16,23 @@ use mcrs_minecraft_worldgen_column::ColumnGenerator;
 
 use crate::generator_types::GeneratorFailure;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Component, Clone, Debug, Default, PartialEq, Eq)]
 pub enum DimensionStorage {
     #[default]
     World,
     Folder(PathBuf),
     ReadOnly(PathBuf),
     Memory,
+}
+
+impl DimensionStorage {
+    #[must_use]
+    pub fn is_saved(&self) -> bool {
+        match self {
+            Self::World | Self::Folder(_) => true,
+            Self::ReadOnly(_) | Self::Memory => false,
+        }
+    }
 }
 
 impl fmt::Display for DimensionStorage {

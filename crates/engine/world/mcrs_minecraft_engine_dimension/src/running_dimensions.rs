@@ -23,6 +23,21 @@ impl RunningDimensions {
         self.0.iter()
     }
 
+    #[must_use]
+    pub fn find(&self, key: &ResourceKeyBuf<DimensionKey>) -> Option<&RunningDimension> {
+        self.iter().find(|dimension| dimension.key == *key)
+    }
+
+    #[must_use]
+    pub fn world_spawn(
+        &self,
+        saved: Option<&ResourceKeyBuf<DimensionKey>>,
+    ) -> Option<&RunningDimension> {
+        saved
+            .and_then(|saved| self.find(saved))
+            .or_else(|| self.iter().find(|dimension| dimension.key == OVERWORLD))
+    }
+
     pub fn insert(&mut self, dimension: RunningDimension) {
         let rows = Arc::make_mut(&mut self.0);
         rows.push(dimension);

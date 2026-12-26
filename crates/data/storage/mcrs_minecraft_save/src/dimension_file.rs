@@ -54,7 +54,7 @@ impl From<&DimensionFile> for DimensionData {
     }
 }
 
-fn dimension_file_path(dimension: &Path) -> PathBuf {
+pub(crate) fn dimension_file_path(dimension: &Path) -> PathBuf {
     dimension.join("data/mcrs/dimension.dat")
 }
 

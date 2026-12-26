@@ -12,6 +12,7 @@ use tracing::{debug, warn};
 use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_opening::{Openings, dimension_pool};
 use crate::dim_tick::DimOutput;
+use crate::dimension_door::route;
 use crate::dimension_orders::hold_orders;
 use crate::dimension_stats::DimensionStats;
 use crate::folder_claims::FolderClaims;
@@ -54,18 +55,9 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
     for DimMerged { label, mut output } in merged {
         output.client.tiles.coalesce();
         hold_orders(world, label, mem::take(&mut output.dimension_orders));
-        let running = world.get_resource::<RunningDimensions>();
         let departures: Vec<RoutedDeparture> = mem::take(&mut output.departures)
             .into_iter()
-            .map(|departure| RoutedDeparture {
-                destination: running.and_then(|running| {
-                    running
-                        .iter()
-                        .find(|found| found.key == departure.to && found.label != label)
-                        .map(|found| found.label)
-                }),
-                departure,
-            })
+            .map(|departure| route(world, label, departure))
             .collect();
         world.write_message(DimDelivered {
             dim: label,
@@ -142,7 +134,7 @@ pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
         let removed = world
             .get_resource_mut::<DimCells>()
             .is_some_and(|mut dim_cells| dim_cells.remove(entity));
-        if !removed {
+        if !removed && world.get_entity(entity).is_ok() {
             warn!(?entity, "DimDespawnQueue entry names no dimension world");
         }
         if let Some(mut running) = world.get_resource_mut::<RunningDimensions>() {

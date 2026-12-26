@@ -1,4 +1,3 @@
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
@@ -6,17 +5,13 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, HotTicket};
-use mcrs_minecraft_engine_player_flow::TeleportOrdered;
+use mcrs_minecraft_engine_player_flow::{PendingSpawnSearch, TeleportOrdered};
 use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest};
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::prepare_joins::hold_spawn;
 use crate::spawn_site::{ArrivedSpawn, SpawnSite};
-
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub(crate) struct PendingSpawnSearch;
 
 #[derive(Component, Debug)]
 pub(crate) struct SearchedSpawn;

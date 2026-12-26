@@ -3,16 +3,24 @@
 A server with one plugin that opens dimensions while the server runs and generates their terrain. It
 runs in offline mode on a flat world, so a vanilla client of the same version can join.
 
-The engine carries out `create`, `open` and `open_or_create`. `save`, `evict`, `close`, `delete`,
-`autosave_*` and `start_*` answer with an error that says that the engine does not do it yet.
-`create_resource` fails too, because the noise generator is not in the table of the generator types
-yet. `create_island` opens its island, but the island does not open at the next start yet.
+Each command tells its answer when the engine has done the work, not when it takes the order.
+`create_resource` fails, because the noise generator is not in the table of the generator types
+yet.
+
+The island of `/island` closes when its last player leaves, and a closed island costs nothing.
+With a world folder, `create_island` makes an island that stays open and opens again at the next start.
+
+A dimension with players inside does not close. Run `evict` first: it moves the players to the
+world spawn, and nobody can enter until the dimension closes.
 
 Every player is an operator, so that you can run `/dimensions`. Do not let this example face
 the internet.
 
+The last argument is the folder of the world. With no folder the world lives in memory: `save`,
+`start_on` and `delete` then answer with an error, and nothing opens at the next start.
+
 ```sh
-cargo run -p mcrs_minecraft_dimensions -- 25565
+cargo run -p mcrs_minecraft_dimensions -- 25565 my_world
 ```
 
 | Command | What it does |

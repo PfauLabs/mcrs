@@ -24,4 +24,5 @@ pub enum DimensionChangeCause {
     #[default]
     Travel,
     Respawn,
+    Eviction,
 }
