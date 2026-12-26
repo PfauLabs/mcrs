@@ -1,6 +1,7 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
 use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_text::field_name::COMPONENTS;
@@ -9,8 +10,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
-    apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects,
-    retain_counted,
+    apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects, keeps_member,
+    retain_counted, same_key,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
@@ -54,6 +55,7 @@ const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
 const PREDICATES: &str = "predicates";
+const ATTRIBUTE: &str = "attribute";
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const BLOCK_ENTITY_DATA: &str = "minecraft:block_entity_data";
 const ID: &str = "id";
@@ -122,6 +124,11 @@ pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
             }
             NbtTag::Compound(predicates) if name == PREDICATES => {
                 dropped = dropped.saturating_add(predicates_down(predicates));
+                for (key, predicate) in &mut predicates.child_tags {
+                    if same_key(ATTRIBUTE_MODIFIERS, key) {
+                        dropped = dropped.saturating_add(attribute_sets(predicate));
+                    }
+                }
             }
             _ => {}
         }
@@ -158,6 +165,32 @@ fn predicates_down(predicates: &mut NbtCompound) -> u64 {
     retain_counted(&mut predicates.child_tags, |(key, _)| {
         !source_only_component(HOVERS.layouts, key)
     })
+}
+
+fn attribute_sets(tag: &mut NbtTag) -> u64 {
+    let kept = |member: &NbtTag| keeps_member(HOVERS.layouts, NameTable::Attribute, member);
+    match tag {
+        NbtTag::Compound(compound) => {
+            let mut dropped = 0u64;
+            for (field, child) in &mut compound.child_tags {
+                dropped = dropped.saturating_add(match child {
+                    NbtTag::List(members) if field == ATTRIBUTE => {
+                        retain_counted(members, |member| kept(member))
+                    }
+                    NbtTag::String(_) if field == ATTRIBUTE && !kept(child) => {
+                        *child = NbtTag::List(Vec::new());
+                        1
+                    }
+                    _ => attribute_sets(child),
+                });
+            }
+            dropped
+        }
+        NbtTag::List(list) => list.iter_mut().fold(0u64, |dropped, child| {
+            dropped.saturating_add(attribute_sets(child))
+        }),
+        _ => 0,
+    }
 }
 
 fn source_only_block_entity(data: &NbtTag) -> bool {

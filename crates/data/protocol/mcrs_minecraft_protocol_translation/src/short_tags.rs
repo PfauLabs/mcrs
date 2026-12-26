@@ -18,7 +18,11 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use crate::known_packs::{PacketIds, put_packet};
 use crate::transform::fault_of;
 
-const WHOLE_REGISTRIES: [&str; 2] = ["minecraft:banner_pattern", "minecraft:damage_type"];
+const WHOLE_REGISTRIES: [&str; 3] = [
+    "minecraft:banner_pattern",
+    "minecraft:damage_type",
+    "minecraft:dialog",
+];
 const VANILLA: &str = "minecraft:";
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]

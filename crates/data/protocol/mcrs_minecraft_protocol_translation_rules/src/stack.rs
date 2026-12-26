@@ -14,7 +14,7 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
-use mcrs_minecraft_item_shape_codec::{SavedPlace, SavedSink, walk_saved};
+use mcrs_minecraft_item_shape_codec::{Rejected, SavedPlace, SavedSink, walk_saved};
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultHistory;
@@ -30,6 +30,7 @@ use mcrs_minecraft_protocol::configuration::Entry;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -45,7 +46,10 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
+use crate::chunk::child_mut;
+use crate::chunk::retain_counted;
 use crate::source_only::keeps_member;
+use crate::source_only::source_only_component;
 use crate::text::{EntryChange, Hovers, substitute_entry};
 
 use crate::text::same_key;
@@ -1138,6 +1142,8 @@ impl StackRules {
     }
 }
 
+const PREDICATES: &str = "predicates";
+
 struct Sets<'h> {
     hovers: &'h Hovers,
     older: Option<Schema>,
@@ -1160,6 +1166,29 @@ impl SavedSink for Sets<'_> {
         }
         kept
     }
+
+    fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
+        match key {
+            Rejected::Unknown | Rejected::Check(_) => {
+                self.changed = true;
+                self.lost = self.lost.saturating_add(1);
+                Ok(())
+            }
+            Rejected::Value(_) | Rejected::Removal => Err(error),
+        }
+    }
+}
+
+fn source_only_predicates(layouts: Option<LayoutPair>, lock: &mut NbtTag) -> u64 {
+    let NbtTag::Compound(lock) = lock else {
+        return 0;
+    };
+    let Some(NbtTag::Compound(predicates)) = child_mut(lock, PREDICATES) else {
+        return 0;
+    };
+    retain_counted(&mut predicates.child_tags, |(key, _)| {
+        !source_only_component(layouts, key)
+    })
 }
 
 pub fn nbt_sets_down<'a>(
@@ -1173,7 +1202,7 @@ pub fn nbt_sets_down<'a>(
     }
     let remaps = core.remaps();
     let (from, to) = (remaps.from, remaps.to);
-    let Some((_, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
+    let Some((place, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
         return Ok(());
     };
     let mut tag = core.saved_tag(nbt)?;
@@ -1183,8 +1212,15 @@ pub fn nbt_sets_down<'a>(
         changed: false,
         lost: 0,
     };
+    if place == SavedPlace::Lock {
+        sets.lost = source_only_predicates(hovers.layouts, &mut tag);
+        sets.changed = sets.lost > 0;
+    }
     if walk_saved(to.stacks, root, &mut tag, to, &mut sets).is_err() {
-        return Ok(());
+        return match place {
+            SavedPlace::Lock => core.remove_later(nbt.at),
+            SavedPlace::Predicate => Ok(()),
+        };
     }
     core.count(sets.lost);
     if sets.changed {
