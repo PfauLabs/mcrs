@@ -1677,16 +1677,16 @@ Confidence: high.
   the game.
 - **Behavior:** the wait has no time limit. The server continues to answer the other connections
   and to run its ticks during the wait.
-- **Edge cases:** a dimension of an embedder can have no world generator. A column that the save does
-  not hold is then a column of air (`persistence.md`, SAVE-COLUMN-002), so the wait ends. When `Pos`
-  is absent in such a dimension, the prepared position is the result of the spawn placement.
-  PLD-DEV-010 of `player-death.md` states the result when the world spawn has no block.
+- **Edge cases:** the flat generator with no layer makes columns of air. Such a column is a
+  generated column with the status `minecraft:full`, so the wait ends as in each other dimension.
+  When `Pos` is absent there, the height fix of the spawn placement applies. For a world spawn
+  above the minimum height, it gives the minimum height plus 1 (`player-death.md`, PLD-RSP-006).
 
 Provenance: `source_suggested_black_box_confirmed` for the saved position, the absent `Pos` and the
 size of the square: experiments LOGIN-JOIN-E1, LOGIN-JOIN-E2 and LOGIN-JOIN-E3. `design` for a
 saved dimension that is closed or evicted (`persistence.md`, SAVE-DEV-021). `source_suggested`
-for the light and the time limit. `design` for the edge case. Reason: no later event gives a column
-to a dimension with no world generator, so a wait for a generated column would not end. Kind: semantic. Confidence: high.
+for the light and the time limit. The edge case follows from PLD-RSP-006 and its experiment PLD-E7.
+Kind: semantic. Confidence: high.
 
 ### LOGIN-JOIN-003: Entry columns stay loaded
 

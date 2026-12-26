@@ -684,9 +684,7 @@ column is written.
 
 A saved column whose status is below `minecraft:full` reads as a missing column. The server does
 not quarantine the region for it. The world can generate the column. The server does not write over
-the saved bytes of that column until the world produces a full column at that position. In a
-dimension with no world generator, a changed column of air is such a full column
-(SAVE-COLUMN-002). A region
+the saved bytes of that column until the world produces a full column at that position. A region
 write that writes other columns of the region keeps the record of that column unchanged.
 
 The game runs a datafixer for a file of an older version. Thus the server writes the world version of this game version
@@ -1292,14 +1290,11 @@ from the data layer unchanged. Such a column obeys all these conditions:
 - no section changed since it landed;
 - no scheduled block or fluid tick changed since the last record of the column.
 
-A dimension with no world generator uses a column of air for each column with no record. This column
-counts as a column that came back from the data layer unchanged. Thus only a change writes it.
-Reason: a later start with a world generator can then generate it. A column with a status below
-`minecraft:full` reads as a column with no record (SAVE-VERSION-001), so it is also a column of air.
-A change of that column of air replaces the saved bytes of the partial column with a full column. A
-later start with a world generator then does not generate that column. The biome of the column is
-`minecraft:the_void`. When that biome has no id below 256, the biome is the biome with the id 0, and
-the server writes a warning.
+Each open dimension has a world generator (`dimension-generator.md`, DIM-GEN-003). A dimension with
+no provider for its generator type does not open (DIM-GEN-006), and its files do not change. A flat
+generator with no layer makes columns of air. Such a column is a generated column, so the server
+writes it as each other generated column. A later start with another generator does not generate it
+again.
 
 Every `6000` host ticks, the dimension writes the loaded columns that have a changed section or
 changed scheduled ticks. The write copies their scheduled ticks and does not take them out of the
@@ -1935,11 +1930,9 @@ structures as the unlit column. Only the light is new. The dirty column follows 
 The light pass runs for an unlit column only when the world loads it or a read gets it. An unlit
 column that nobody loads and nobody reads stays unlit in the data layer.
 
-A dimension with no world generator does the light pass, but it does not write the lit column. The
-light at the edge of the saved map comes from columns of air (SAVE-COLUMN-002). After a later start
-with a world generator, that light is wrong.
+A column of air of a flat generator with no layer follows this rule too.
 
-Results, for a dimension with a world generator:
+Results:
 
 - A read after the second write gets the lit column and needs no light pass.
 - A column goes through the light pass one time while the data layer keeps its lit column.
@@ -2288,7 +2281,8 @@ Example: the files for a delete of `plots:island/1`, after step 5 and before the
 <save>/deleted/1/data/mcrs/dimension.dat
 ```
 
-When a source 2 to 4 of DIM-GEN-004 also has the key, the next open uses the recipe of that source.
+When one of the sources 2 to 4 of DIM-GEN-004 also has the key, the next open uses the recipe of the
+first of them.
 
 Provenance: `design`. Reason for the order: columns with no recipe block the key (SAVE-DIM-001), so
 the recipe goes last. Reason for the move: one rename is fast and atomic, and a removal of many
