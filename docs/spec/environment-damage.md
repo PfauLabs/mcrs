@@ -261,7 +261,7 @@ Rain at a block means all these conditions:
 
 - the dimension has weather, and its rain strength is more than 0.2 (`command-weather.md`);
 - the block can see the sky;
-- no block with the property "blocks motion" is above the block;
+- the block and each block above it do not have the property "blocks motion" and hold no fluid;
 - the biome gives rain, and not snow, at that position.
 
 A negative value stays unchanged, so the clear does not remove the grace of ENV-FIR-005. When the

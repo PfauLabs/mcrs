@@ -80,7 +80,7 @@ impl Rain<'_, '_> {
         self.climate(view, at).is_some_and(|climate| {
             climate.has_precipitation && temperature(climate, at, sea_level) >= RAIN_TEMPERATURE
         }) && is_under_open_sky(view, &self.tables.lights.0, at, |state| {
-            motion.0.get(state.into()).contains(HeightmapKinds::SOLID)
+            motion.0.get(state.into()).contains(HeightmapKinds::MOTION)
         })
     }
 

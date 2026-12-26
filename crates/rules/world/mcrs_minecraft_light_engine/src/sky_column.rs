@@ -31,7 +31,7 @@ pub fn is_under_open_sky(
         for y in first..=last {
             let state = section.get(LocalPos::new(local.x(), y, local.z()));
             let above = VoxelId::from(state);
-            if below.is_some_and(|below| covers(state) || lights.breaks_sky_column(above, below)) {
+            if covers(state) || below.is_some_and(|below| lights.breaks_sky_column(above, below)) {
                 return false;
             }
             below = Some(above);
