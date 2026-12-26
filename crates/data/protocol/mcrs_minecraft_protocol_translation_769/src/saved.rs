@@ -2,6 +2,7 @@ use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameTable, ShapeError};
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
@@ -20,8 +21,8 @@ use crate::text::{self, Conversion, entity_type_up, take};
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_4);
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
-const PREDICATES: &str = "predicates";
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
+const PREDICATES: &str = "predicates";
 const COUNT: &str = "count";
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
@@ -92,17 +93,17 @@ fn walked_lock(lock: &mut NbtTag, side: Side<'_>) -> Conversion {
     let (Some(pair), NbtTag::Compound(predicate)) = (PAIR, &mut *lock) else {
         return Conversion::Failed;
     };
-    let tests = predicate
-        .child_tags
-        .iter()
-        .position(|(name, _)| name == PREDICATES)
-        .zip(take(predicate, PREDICATES));
+    let tests = match side {
+        Side::Down(_) => None,
+        Side::Up => predicate
+            .child_tags
+            .iter()
+            .position(|(name, _)| name == PREDICATES)
+            .zip(take(predicate, PREDICATES)),
+    };
     let mut keys = Keys::new(pair, side);
     let source = keys.source();
-    let node = source
-        .component_id(DataComponentType::Lock)
-        .and_then(|id| source.stacks.component_root(ComponentType(id)));
-    let Some(node) = node else {
+    let Some(node) = source.stacks.root_node(ITEM_PREDICATE_ROOT) else {
         return Conversion::Failed;
     };
     if walk_saved(source.stacks, node, lock, source, &mut keys).is_err() {

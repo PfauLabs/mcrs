@@ -1275,20 +1275,6 @@ const GAPS: &[Row] = &[
     ),
     (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=772),
     (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
-    (
-        Kind::Leak,
-        "item",
-        "can_break.predicates.container.items.contains[].items",
-        &[L],
-        769..=769,
-    ),
-    (
-        Kind::Leak,
-        "item",
-        "can_break.predicates.container.items.count[].test.items",
-        &[L],
-        769..=769,
-    ),
     (Kind::Leak, "item", "id", &[D], 769..=770),
     (
         Kind::Leak,
