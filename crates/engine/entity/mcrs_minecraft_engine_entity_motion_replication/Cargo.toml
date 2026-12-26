@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity_motion_replication"
-description = "The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer"
+description = "The replication of the moving entities, such as mobs, items and falling blocks: their network ids, their tile events for the muxer and the current boxes of the bodies near an area"
 version.workspace = true
 edition.workspace = true
 

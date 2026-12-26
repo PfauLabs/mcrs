@@ -867,8 +867,8 @@ Provenance: `documentation`. Kind: semantic. Confidence: low.
   attack packet of the same tick reads the counter 0.
 - **mcrs:** the reset occurs in the same tick, after the last packet and after the block writes of
   the tick. An attack packet of the same tick reads the counter from before the reset.
-- **Reason:** the swing of a placement starts only after the server writes the block
-  (`block-placing.md`, DEV-11).
+- **Reason:** the swing of an interaction or a drop is a message. The server applies it after the
+  packets of the tick.
 - **Visible to the client:** yes, only when an attack packet follows the interaction or the drop in
   one tick. That attack can have a larger amount.
 - **Bug reference:** none.

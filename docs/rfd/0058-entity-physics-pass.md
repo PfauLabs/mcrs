@@ -52,8 +52,10 @@ The design before this RFD had these faults.
 Each statement is a read of the code unless it says otherwise.
 
 - The kernel reads the block storage in place, through `BlockWorld` over `WorldView`.
-- A block write of the tick is a `BlockSetRequest`. `run_block_simulation` applies it in
-  `TickSet::WorldWrite`. So the pass and the AI read the blocks of the end of the previous tick.
+- A block write is a `BlockSetRequest` or a `BlockPlaceRequest`. A placement or a break of a player
+  is in the world before the next packet of the dimension ([RFD 65](0065-block-rules-and-placement-writes.md)).
+  `run_block_simulation` applies the other writes in `TickSet::WorldWrite`. So the pass and the AI
+  read the blocks of the end of the previous tick with the writes of the players of this tick.
 - The AI applies a decision in the tick in which it makes it. It runs after `TickSet::ClientInput`
   and before `TickSet::Simulate` (AIT-LAG-013).
 - No crate has a passenger or a vehicle relation.
@@ -509,8 +511,11 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A body outside the grid, such as an item, has no own row and gets no push.
 - The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
   no body. A mob that touches a player gets the push and counts the player in its crowd.
-- A packet handler runs before the rebuild, so it reads the rows of the previous tick. It takes the
-  bounds from the components of the entity and grows its query by a margin.
+- A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
+  placement and an attack thus read `LiveBodies` of
+  `mcrs_minecraft_engine_entity_motion_replication`. The grid gives the candidates within 4 blocks of
+  the area, and the box of each candidate comes from its components. A body that spawns in the tick,
+  or that moves more than 4 blocks after the last rebuild, can be missed.
 
 ### Blocks of a side
 

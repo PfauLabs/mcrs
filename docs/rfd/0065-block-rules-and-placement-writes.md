@@ -13,11 +13,13 @@ holds the reasons.
 
 The maintainer decided these points:
 
-- A placement is its own kernel message. The kernel runs every step that reads a block at the turn
-  of the request, and it reports the result.
-- The placement plugin runs the steps that read no block when it handles the request.
+- A placement is its own kernel message. The kernel runs every step of the target and the placed
+  state at the turn of the request, and it reports the result.
+- Each placement and each break of a player completes with its cascade before the server handles the
+  next packet of the dimension.
+- The kernel has one ingress for each player action and one block tick for each server tick.
 - The kernel completes the cascade of each write before the next write.
-- The overlay of pending writes serves the break systems only.
+- The overlay of pending writes serves the break systems only (superseded, see below).
 - The engine block simulation plugin owns the bake of the block rules (superseded, see below).
 - The bake stays per dimension (superseded, see below).
 
@@ -43,6 +45,38 @@ applies them later in the tick. These defects followed:
   follow a new bake. The bake, the rebuild and the derived tables had two owners in two layers.
 
 ## Decisions
+
+### Each player action runs before the next packet
+
+The turn of a placement or a break request is the handling of its packet. The packet observer queues
+`run_block_ingress` of `mcrs_minecraft_engine_block`. A dig that finishes in a tick queues the same
+ingress at its own turn, in `TickSet::ClientInput`. One ingress does these steps:
+
+1. It rolls the drops of the broken blocks.
+2. It applies the pending writes and placements with their cascades. This is the phase `Ingress` of
+   the kernel.
+3. It removes each replaced block entity.
+4. It sends `BlockPlaced`, `BlockWriteOutcome` and the drops of the cascades.
+
+The block tick runs once in each server tick, in `TickSet::WorldWrite`: the scheduled block ticks,
+the fluid ticks, the random ticks and the block events. It also applies each write that no player
+action applied. It sends one broadcast of the changed blocks for the tick. A pending write of another
+sender also applies at the next ingress.
+
+An ingress runs at the game time of the previous tick while the world runs
+(`block-simulation.md`, SIM-TICK-001). Thus a tick that the action schedules with a delay of 1 runs
+in the same server tick.
+
+The reasons:
+
+- The game completes each request with its cascades before the next request (PLC-TCK-001,
+  BRK-TCK-001). One ingress for each action gives this order with no second model of the world.
+- The order is the order of the packets. Breaks and placements need no shared sequence number.
+- Each later read, such as the next packet or a dig, reads the world. No reader needs an overlay.
+- The item of a placement changes with the result of its turn (PLC-TCK-007), so no item returns.
+
+The cost of one ingress is about 1.5 us for a placement and 1 us for a break. The measurement used
+an Apple M4 Max and 2000 players without sockets.
 
 ### A placement is a kernel message
 
@@ -129,29 +163,28 @@ The reasons:
 - A bit for a concept of mcrs in a value that mirrors the game makes each reader mask it.
 
 Sets and placements share one queue and one stamp order. The engine stamps the sets first, then the
-placements, each kind in the order of arrival. The break systems write their sets before the
-placement plugin runs, so a break of the tick reaches the kernel before each placement of the tick.
-This order is not the request order of PLC-TCK-001: a break request that arrives after a placement
-request still has its turn first. The inbound packets carry no sequence that the break systems and the
-placement plugin share, and a break still reads the world at the handling. See "What would reopen
-this".
+placements, each kind in the order of arrival. The ingress of a player action holds the writes of that
+action only, with the writes of other senders that wait. Thus this stamp order does not change the
+order of the player requests.
+
+The earlier text ordered the breaks of a tick before the placements of the tick. **Superseded** by the
+section "Each player action runs before the next packet".
 
 ### Placement checks and the write outcome
 
-The steps of PLC-ORD-001 have two places (PLC-ORD-002):
+The steps of PLC-ORD-001 have two places. Both run at the turn of the request (PLC-ORD-002):
 
-- At the handling, `BlockPlacePlugin` of `mcrs_minecraft_vanilla_block_place` runs the steps that
-  read no block: the reach, the cursor, the clicked height, an open teleport, the held item, the
-  block item, the game mode and the operator blocks. In adventure mode it also runs the test of
-  `minecraft:can_place_on` against the clicked block, through the overlay. The specification puts that
-  test at the turn; see "What would reopen this".
-- At the turn, the kernel runs steps 10 and 12 to 15 through `BlockBehaviour::place`.
+- `BlockPlacePlugin` of `mcrs_minecraft_vanilla_block_place` runs the steps that need no target: the
+  reach, the cursor, the clicked height, an open teleport, the held item, the block item, the game
+  mode and the operator blocks. In adventure mode it also runs the test of `minecraft:can_place_on`
+  against the clicked block.
+- The kernel runs steps 10 and 12 to 15 through `BlockBehaviour::place`.
 
 The method `BodyView::occupants` returns the boxes of the blockers that overlap a box, except the
 body with the UUID that the caller names. The kernel adds the box of the placer from the request
 (PLC-TCK-004) and asks the view for the other blockers. A kernel without entities takes `NoBodies`.
-The engine gives a view over the players that are not spectators and the living entities of
-`BodyGrid`.
+The engine gives `LiveBodies`, a view of the players that are not spectators and of the other bodies
+of `BodyGrid`, with their current boxes ([RFD 58](0058-entity-physics-pass.md)).
 
 A writer that needs the result of a write puts a `WriteId` in its request. The kernel then adds
 one `WriteOutcome { id, pos, result }` to `StepOutput::outcomes`, with the target position. The result
@@ -162,31 +195,34 @@ readable but this shard does not write it), `NotPlaceable`, `Unsupported` and `O
 `BlockWriteOutcome` of `mcrs_minecraft_engine_block_update`. Each sender takes its ids from the
 resource `WriteIds` of that crate, so an id is unique across the senders of a tick.
 
-The plugin has one observer and one system in one tick:
+The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 
-1. The observer of `UseItemOnRequest`: the handling, when the packet arrives. A request that passes takes one item
-   from the held stack outside creative mode, and it sends a `BlockPlaceRequest` with an id of
-   `WriteIds`. A later packet of the tick reads the stack without that item (PLC-TCK-007), and a
-   later change of the selected slot does not change the item of the request.
-2. `TickSet::WorldWrite`, after `BlockSimulationSet`: the answer. For `Written { changed: true }`, it
-   writes the swing. For `Written { changed: false }`, a refusal, or when no outcome arrives, it gives the item back: to the stack of the hand slot,
-   or to an empty hand slot, else by the insert rule, else as an item entity at the placer. It also
-   sends the message of PLC-HGT-004 when its conditions are true. In each case it then sends the
-   refresh, with the states of the world after the turn and its cascades (PLC-TCK-005).
+1. The observer checks the request. A request that passes sends a `BlockPlaceRequest` with an id of
+   `WriteIds`.
+2. A queued command runs the ingress.
+3. The command then runs the answer. For `Written { changed: true }`, it writes the swing and takes
+   one item from the held stack outside creative mode. It also sends the message of PLC-HGT-004 when
+   its conditions are true. In each case it then sends the refresh, with the states of the world after
+   the turn and its cascades (PLC-TCK-005).
 
-The answer of the fill command runs before the answer of the placement (`WriteAnswerSet::Fill`, then
-`WriteAnswerSet::Placement`), and `BlockSimulationPlugin` configures that order once. A request with no outcome is answered as a refusal. This is true when a dimension has no block rules,
-so the kernel does not run. The engine sends the acknowledgement of each request.
+The answer of the fill command runs in `TickSet::WorldWrite`, after `BlockSimulationSet`. A request
+with no outcome is answered as a refusal. This is true when a dimension has no block rules, so the
+kernel does not run. The engine sends the acknowledgement of each request.
 
 The reasons:
 
-- Each step that reads a block gives the result of the game only after the turns of the earlier
-  requests. Only the kernel sees that world.
-- The steps at the handling read only the request and the placer. They can run before the turn, and a
-  refusal there sends no request.
-- The item leaves the stack at the handling, so two requests of one tick cannot use one item.
+- Each step of the target and the placed state gives the result of the game only in the world at the
+  turn. The kernel owns those steps.
+- The other steps read the request, the placer and the clicked block. A refusal there sends no
+  request.
+- The item changes only with the result, so a refused request keeps its item.
 - An outcome keyed by an id of `WriteIds` lets another writer, such as a command, read its results
   with no new message.
+
+**Superseded** by the section "Each player action runs before the next packet": the earlier text took
+the item when the packet arrived and returned it after a refusal. It gave the answer in
+`TickSet::WorldWrite`, after all requests of the tick, and it ordered that answer after the answer of
+the fill command.
 
 ### The cascade of each write completes before the next write
 
@@ -195,6 +231,10 @@ next message. This is the semantics of one set outside a chain in the game (`blo
 SIM-NBR-003). The result of a write then does not depend on the writes after it in the same tick.
 
 ### The overlay of pending writes serves the breaks
+
+**Superseded** by the section "Each player action runs before the next packet". A write is in the
+world before the next reader, so the overlay is removed. The text below records the earlier decision
+and its reasons.
 
 `PendingWrites` in `mcrs_minecraft_engine_block` holds the direct writes of the break systems in the
 tick. `BlockWrites` is its one public handle. A placement records nothing in it. These are the
@@ -266,6 +306,8 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
   of the earlier writes (PLC-TCK-002).
 - The overlay holds the cascades too. The overlay then runs the kernel a second time, outside the
   kernel.
+- One ingress for all player actions of a tick. A later packet then reads the world before the earlier
+  requests, and it needs an overlay again.
 - The plugin selects the target and the kernel compares it with the target at the write. A request
   after an earlier request of the tick then refuses where the game places the block at the next
   position (PLC-TCK-001).
@@ -282,9 +324,13 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
   delay that a player sees at a registry reload or at the start of a dimension. The measurement names
   its command and its numbers. RFD 6, section "Baked tables", supersedes
   this condition.
-- A decision on U15 that commands record their writes in the overlay.
+- A decision on U15 that gives a command a turn in the request order.
+- A measurement of a large server in which the cost of one ingress for each player action makes the
+  tick too long.
 - A behaviour that needs the placed state before the kernel applies the write.
-- A shared arrival sequence for break requests and placement requests, with a break hook in the
-  kernel. Then a break has its turn in the request order (PLC-TCK-001, BRK-TCK-001), and the overlay
-  goes.
-- A form of `minecraft:can_place_on` that the kernel can test at the turn (PLC-ORD-002).
+
+These conditions were met, and the section "Each player action runs before the next packet" records
+the result:
+
+- A turn of each break in the request order (PLC-TCK-001, BRK-TCK-001), with no overlay.
+- The test of `minecraft:can_place_on` at the turn (PLC-ORD-002).
