@@ -500,7 +500,7 @@ Every engine path that changes the content of a slot writes `SlotChanged`:
 - the hooks of `InSlot`: a stack enters or leaves a slot (`put_at`, `put_in`, `swap_with`,
   `drop_at`, a despawn, `load_inventory`);
 - the commit of a request, for each entry of the plan;
-- `give` and `give_or_drop` on a holder;
+- `give` on a holder;
 - `consume`, `set`, `unset` and `reset` on a stack that has `InSlot`;
 - `touch`, for a system that writes `Count` or an item component in place.
 
