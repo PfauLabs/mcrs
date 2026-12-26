@@ -15,7 +15,9 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     PlayerChatBody,
 };
 use mcrs_minecraft_protocol_field::CommandSuggestion;
+use mcrs_minecraft_text::{RawText, Text};
 use std::borrow::Cow;
+use tracing::warn;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encoding {
@@ -118,14 +120,14 @@ impl Texts<'_> {
             PacketPayload::PlayerCombatKill { player_id, message } => {
                 sink.write_packet_fallible(&ClientboundPlayerCombatKill {
                     player_id,
-                    message: write_text(&message, names, first)?,
+                    message: written_or_empty(&message, names, first, second)?,
                 })
             }
             PacketPayload::OpenScreen(screen) => {
                 sink.write_packet_fallible(&ClientboundOpenScreen {
                     container_id: screen.container_id,
                     menu_type: screen.menu_type,
-                    title: write_text(&screen.title, names, first)?,
+                    title: written_or_empty(&screen.title, names, first, second)?,
                 })
             }
             PacketPayload::CommandSuggestions(list) => {
@@ -139,11 +141,11 @@ impl Texts<'_> {
                 )
                 .encode(&mut *first)?;
                 for entry in &list.suggestions {
-                    let tooltip = entry
-                        .tooltip
-                        .as_ref()
-                        .map(|tooltip| write_text(tooltip, names, second))
-                        .transpose()?;
+                    let tooltip = entry.tooltip.as_ref().and_then(|tooltip| {
+                        write_text(tooltip, names, second)
+                            .inspect_err(|error| warn!("a tooltip did not encode: {error:#}"))
+                            .ok()
+                    });
                     CommandSuggestion {
                         text: Cow::Borrowed(&entry.text),
                         tooltip,
@@ -191,6 +193,18 @@ impl Texts<'_> {
         body.encode(&mut *out)?;
         Ok(Bytes::copy_from_slice(out))
     }
+}
+
+fn written_or_empty<'s>(
+    text: &Text,
+    names: &Option<RegistryNames<'_>>,
+    scratch: &'s mut Vec<u8>,
+    empty: &'s mut Vec<u8>,
+) -> mcrs_minecraft_protocol::Result<RawText<'s>> {
+    write_text(text, names, scratch).or_else(|error| {
+        warn!("a text did not encode: {error:#}");
+        write_text(&<Text>::default(), names, empty)
+    })
 }
 
 #[derive(Default)]

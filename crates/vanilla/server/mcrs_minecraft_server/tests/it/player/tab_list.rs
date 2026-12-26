@@ -336,6 +336,30 @@ fn a_default_list_gives_the_columns_and_the_header_of_its_author() {
 }
 
 #[test]
+fn a_header_that_does_not_encode_shows_the_header_of_the_list() {
+    let mut watched = Watched::start();
+    let near = watched.lobby.near;
+    let near = watched.lobby.server.player(near);
+    let world = watched.lobby.server.world();
+    world
+        .entity_mut(near)
+        .insert(TabHeader(Text::text("a".repeat(70_000))));
+    watched.lobby.server.app.world_mut().spawn((
+        TabList,
+        DefaultTabList,
+        TabHeader(Text::text("Server")),
+        children![(TabColumn, children![row("Players"), TabPlayers::Everyone])],
+    ));
+
+    let headers: Vec<_> = watched
+        .tables()
+        .into_iter()
+        .map(|table| table.header)
+        .collect();
+    assert_eq!(headers, vec![Text::text("Server"); 3]);
+}
+
+#[test]
 fn a_list_of_an_arena_shows_its_viewers_until_its_despawn() {
     let mut watched = Watched::start();
     let world = watched.lobby.server.world();

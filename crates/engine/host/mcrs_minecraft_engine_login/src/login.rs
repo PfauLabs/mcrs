@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_connection::{
     add_pre_game_pass,
 };
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingRefusal, forwarding_query};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
@@ -151,7 +152,8 @@ pub(crate) fn handle_hello_packet(
         con.kick(
             commands.entity(event.entity),
             DisconnectCause::InvalidName,
-            invalid_player_name_reason(),
+            &invalid_player_name_reason(),
+            &NoNames,
         );
         return;
     }
@@ -180,7 +182,8 @@ pub(crate) fn handle_hello_packet(
             con.kick(
                 commands.entity(event.entity),
                 DisconnectCause::Forwarding,
-                refusal.reason(),
+                &refusal.reason(),
+                &NoNames,
             );
             return;
         }
@@ -192,7 +195,8 @@ pub(crate) fn handle_hello_packet(
                 Err(reason) => con.kick(
                     commands.entity(event.entity),
                     DisconnectCause::Internal,
-                    reason,
+                    &reason,
+                    &NoNames,
                 ),
             }
             return;
@@ -205,7 +209,8 @@ pub(crate) fn handle_hello_packet(
             con.kick(
                 commands.entity(event.entity),
                 DisconnectCause::NotVerified,
-                reason,
+                &reason,
+                &NoNames,
             );
         }
     }
@@ -232,7 +237,8 @@ pub(crate) fn handle_custom_query_answer(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::Forwarding,
-                refusal.reason(),
+                &refusal.reason(),
+                &NoNames,
             );
             return;
         }
@@ -279,7 +285,8 @@ pub(crate) fn end_slow_logins(
         con.kick(
             commands.entity(connection),
             DisconnectCause::LoginTimedOut,
-            slow_login_reason(),
+            &slow_login_reason(),
+            &NoNames,
         );
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
@@ -337,7 +344,8 @@ pub(crate) fn handle_login_acknowledged(
         con.kick(
             commands.entity(event.entity),
             DisconnectCause::UnexpectedPacket,
-            premature_acknowledgement_reason(),
+            &premature_acknowledgement_reason(),
+            &NoNames,
         );
         return;
     }

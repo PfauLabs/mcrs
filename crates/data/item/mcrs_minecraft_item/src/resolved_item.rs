@@ -72,18 +72,6 @@ impl<C: Namer> NameLookup for NamerNames<'_, C> {
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         self.0.tag_name_in(table.registry(), id)
     }
-
-    fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
-        None
-    }
-
-    fn lists_tags(&self) -> bool {
-        false
-    }
-
-    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
-        None
-    }
 }
 
 pub(crate) struct ResolverNames<'a, C>(&'a C);
@@ -99,18 +87,6 @@ impl<C: Resolver> NameLookup for ResolverNames<'_, C> {
 
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.0.tag_number_in(table.registry(), name)
-    }
-
-    fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-
-    fn lists_tags(&self) -> bool {
-        false
-    }
-
-    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
-        None
     }
 }
 
@@ -131,13 +107,5 @@ impl<C: Resolver + Namer> NameLookup for RegistryNames<'_, C> {
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         self.0.tag_name_in(table.registry(), id)
-    }
-
-    fn lists_tags(&self) -> bool {
-        false
-    }
-
-    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
-        None
     }
 }

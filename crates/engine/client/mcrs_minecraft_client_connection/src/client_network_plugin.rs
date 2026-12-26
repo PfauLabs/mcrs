@@ -87,7 +87,7 @@ pub(crate) fn add_packet_observers(app: &mut App) {
     );
     app.add_observer(on_configuration_packet::<configuration::ClientboundUpdateTags<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundKeepAlive>);
-    app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect>);
+    app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundFinishConfiguration>);
     app.add_observer(on_disconnect);
     app.add_observer(on_start_configuration);
@@ -110,6 +110,7 @@ mod tests {
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_engine_packet_events::Received;
+    use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_network::join::Configuration;
     use mcrs_minecraft_network::{Instant, OutboundReceiver, RawConnection, ReceivedPacket};
     use mcrs_minecraft_protocol::CompressionThreshold;
@@ -217,7 +218,8 @@ mod tests {
             &runtime,
             &inbound,
             &ClientboundDisconnect {
-                reason: Text::text("the server is restarting"),
+                reason: raw_text(&<Text>::text("the server is restarting"))
+                    .expect("the text encodes"),
             },
         );
         app.update();
@@ -235,7 +237,8 @@ mod tests {
             &runtime,
             &inbound,
             &ConfigurationDisconnect {
-                reason: Text::text("the server is restarting"),
+                reason: raw_text(&<Text>::text("the server is restarting"))
+                    .expect("the text encodes"),
             },
         );
         app.update();
@@ -266,7 +269,7 @@ mod tests {
         let mut server = Server::log_in(&listener).unwrap();
         server
             .send(&ConfigurationDisconnect {
-                reason: Text::text("You are banned"),
+                reason: raw_text(&<Text>::text("You are banned")).expect("the text encodes"),
             })
             .unwrap();
         let end = app

@@ -20,6 +20,8 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network_server = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true

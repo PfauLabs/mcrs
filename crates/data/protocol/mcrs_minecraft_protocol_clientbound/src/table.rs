@@ -1,5 +1,5 @@
 mcrs_minecraft_protocol::extend_packet_table! {
-    game_clientbound: ClientboundGamePacket<'a> extends mcrs_minecraft_protocol::table::game_clientbound in (crate::clientbound) {
+    game_clientbound: ClientboundGamePacket<'a> extends mcrs_minecraft_protocol::table::game_clientbound<'a> in (crate::clientbound) {
         "add_entity" => ClientboundAddEntity,
         "add_entity_motion" => ClientboundAddEntityMotion,
         "animate" => ClientboundAnimate,

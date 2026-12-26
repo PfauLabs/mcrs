@@ -1,4 +1,4 @@
-use crate::common::raw_text;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use std::borrow::Cow;
 use std::fs;
 
@@ -125,7 +125,7 @@ enum Expected {
 }
 
 fn text(value: &str) -> RawText<'static> {
-    raw_text(&Text::<ItemHover>::text(value.to_owned()))
+    raw_text(&Text::<ItemHover>::text(value.to_owned())).expect("the text encodes")
 }
 
 fn team_update(prefix: &str, color: NamedColor) -> ClientboundGamePacket<'static> {

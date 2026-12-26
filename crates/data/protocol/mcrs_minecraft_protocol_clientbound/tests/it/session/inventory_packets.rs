@@ -1,5 +1,5 @@
 use crate::common::encoded;
-use crate::common::raw_text;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -222,7 +222,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
         ClientboundOpenScreen {
             container_id: VarInt(1),
             menu_type: MenuType::Generic9x3,
-            title: raw_text(&<ItemText>::text("Chest")),
+            title: raw_text(&<ItemText>::text("Chest")).expect("the text encodes"),
         },
     );
     check(

@@ -362,12 +362,19 @@ fn disconnect_reason(state: ConnectionState, body: &[u8]) -> serde_json::Value {
         ConnectionState::Configuration => serde_json::to_value(
             configuration::ClientboundDisconnect::decode(body)
                 .unwrap()
-                .reason,
+                .reason
+                .to_text()
+                .unwrap(),
         )
         .unwrap(),
-        ConnectionState::Game => {
-            serde_json::to_value(game::ClientboundDisconnect::decode(body).unwrap().reason).unwrap()
-        }
+        ConnectionState::Game => serde_json::to_value(
+            game::ClientboundDisconnect::decode(body)
+                .unwrap()
+                .reason
+                .to_text()
+                .unwrap(),
+        )
+        .unwrap(),
         ConnectionState::Handshaking | ConnectionState::Status => unreachable!(),
     }
 }

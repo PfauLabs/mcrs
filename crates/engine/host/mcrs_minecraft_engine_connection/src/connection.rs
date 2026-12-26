@@ -5,6 +5,8 @@ use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
+use mcrs_minecraft_item_shape::{NameLookup, NoNames};
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -34,8 +36,23 @@ impl ServerSideConnection {
         self.raw.peer()
     }
 
-    pub fn kick(&mut self, connection: EntityCommands, cause: DisconnectCause, reason: Text) {
-        self.write_disconnect(reason);
+    pub fn kick<L: NameLookup>(
+        &mut self,
+        connection: EntityCommands,
+        cause: DisconnectCause,
+        reason: &Text,
+        names: &L,
+    ) {
+        match self.raw.client_state() {
+            Some(ConnectionState::Login) => self.write_login_disconnect(reason),
+            Some(ConnectionState::Configuration | ConnectionState::Game) => {
+                match write_text(reason, names, &mut Vec::new()) {
+                    Ok(reason) => self.write_disconnect(&reason),
+                    Err(error) => warn!("a disconnect reason did not encode: {error:#}"),
+                }
+            }
+            Some(ConnectionState::Handshaking | ConnectionState::Status) | None => {}
+        }
         self.end(connection, cause);
     }
 
@@ -46,7 +63,7 @@ impl ServerSideConnection {
         reason: Option<&RawText<'_>>,
     ) {
         if let Some(reason) = reason {
-            self.write_raw_disconnect(reason);
+            self.write_disconnect(reason);
         }
         self.end(connection, cause);
     }
@@ -90,7 +107,8 @@ impl ServerSideConnection {
             ReadStop::Flood => self.kick(
                 connection,
                 DisconnectCause::Flood,
-                InboundRateLimit::reason(),
+                &InboundRateLimit::reason(),
+                &NoNames,
             ),
             ReadStop::Ended(end) => self.close(connection, end),
         }
@@ -101,41 +119,23 @@ impl ServerSideConnection {
         self.end(connection, cause_of(end));
     }
 
-    fn write_disconnect(&mut self, reason: Text) {
-        let Some(state) = self.raw.client_state() else {
-            return;
-        };
-        let mut buffers = ConnectionBuffers::default();
-        let written = match state {
-            ConnectionState::Login => match serde_json::to_string(&reason) {
-                Ok(reason) => self.raw.append(
-                    &ClientboundLoginDisconnect {
-                        reason: Bounded(&reason),
-                    },
-                    &mut buffers,
-                ),
-                Err(error) => {
-                    warn!("a disconnect reason has no JSON form: {error}");
-                    return;
-                }
-            },
-            ConnectionState::Configuration => self.raw.append(
-                &configuration::ClientboundDisconnect { reason },
-                &mut buffers,
-            ),
-            ConnectionState::Game => {
-                self.raw.fence();
-                self.raw
-                    .append(&game::ClientboundDisconnect { reason }, &mut buffers)
+    fn write_login_disconnect(&mut self, reason: &Text) {
+        let reason = match serde_json::to_string(reason) {
+            Ok(reason) => reason,
+            Err(error) => {
+                warn!("a disconnect reason has no JSON form: {error}");
+                return;
             }
-            ConnectionState::Handshaking | ConnectionState::Status => return,
         };
-        if let Err(error) = written {
+        let packet = ClientboundLoginDisconnect {
+            reason: Bounded(&reason),
+        };
+        if let Err(error) = self.raw.append(&packet, &mut ConnectionBuffers::default()) {
             warn!("a disconnect could not be sent: {error}");
         }
     }
 
-    fn write_raw_disconnect(&mut self, reason: &RawText<'_>) {
+    fn write_disconnect(&mut self, reason: &RawText<'_>) {
         let body = reason.as_bytes();
         let mut buffers = ConnectionBuffers::default();
         let written = match self.raw.client_state() {
@@ -167,7 +167,8 @@ impl ServerSideConnection {
         self.kick(
             connection,
             DisconnectCause::MalformedPacket,
-            malformed.reason(),
+            &malformed.reason(),
+            &NoNames,
         );
     }
 }

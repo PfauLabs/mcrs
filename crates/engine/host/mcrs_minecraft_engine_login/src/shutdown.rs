@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_connection::{
     NetworkSet, PreGamePass, ServerSideConnection, add_pre_game_pass,
 };
 use mcrs_minecraft_engine_host::{WorldStateSources, WorldStateWriter};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_text::Text;
 use tokio::sync::oneshot;
 
@@ -115,7 +116,7 @@ fn shutdown_system(
     }
     let cause = DisconnectCause::Shutdown;
     for (entity, mut stranger) in &mut strangers {
-        stranger.kick(commands.entity(entity), cause, shutdown_reason());
+        stranger.kick(commands.entity(entity), cause, &shutdown_reason(), &NoNames);
     }
     if !players.is_empty() {
         packets.write(to_target(

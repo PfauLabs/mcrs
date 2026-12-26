@@ -1,4 +1,3 @@
-use bevy::log::warn;
 use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -75,9 +74,7 @@ fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<
 }
 
 fn read_name(raw: &RawText<'_>) -> Option<NameText> {
-    NameText::decode(&mut raw.as_bytes())
-        .inspect_err(|error| warn!("the custom name of an entity did not decode: {error}"))
-        .ok()
+    NameText::decode(&mut raw.as_bytes()).ok()
 }
 
 fn baby_index(kind: EntityType) -> Option<u8> {

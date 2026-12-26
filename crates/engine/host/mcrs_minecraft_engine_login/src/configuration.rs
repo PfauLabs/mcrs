@@ -28,6 +28,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::SelectedPacks;
 use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
@@ -296,7 +297,8 @@ fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut Serv
     con.kick(
         commands.entity(connection),
         DisconnectCause::UnexpectedPacket,
-        Text::translate("disconnect.packetError", Vec::new()),
+        &Text::translate("disconnect.packetError", Vec::new()),
+        &NoNames,
     );
 }
 
@@ -353,7 +355,8 @@ fn begin_entry(
         con.kick(
             commands.entity(due.connection),
             DisconnectCause::DuplicateLogin,
-            duplicate_login_reason(),
+            &duplicate_login_reason(),
+            &NoNames,
         );
         return;
     }

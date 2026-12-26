@@ -1,4 +1,4 @@
-use crate::common::raw_text;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -12,7 +12,7 @@ use uuid::Uuid;
 static GLOBAL: CountingAllocator = CountingAllocator;
 
 fn raw(json: &str) -> RawText<'static> {
-    raw_text(&serde_json::from_str::<Text>(json).unwrap())
+    raw_text(&serde_json::from_str::<Text>(json).unwrap()).expect("the text encodes")
 }
 
 fn encoded(packet: &impl Encode) -> Vec<u8> {

@@ -14,7 +14,7 @@ mod session;
 
 pub use bridge::{BridgeFrames, OutboundFlush, PendingConnections, bridge_outbound};
 pub use bridge_plugin::BridgePlugin;
-pub use bridge_queue::{OutboundQueue, PacketRun, QueuedPacket};
+pub use bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket};
 pub use crowd_batches::CrowdBatches;
 pub use dim_inputs::{DimInputs, DimInputsPlugin};
 pub use disconnect::{Departing, DisconnectProtocolPlugin, LeaveUnreported};

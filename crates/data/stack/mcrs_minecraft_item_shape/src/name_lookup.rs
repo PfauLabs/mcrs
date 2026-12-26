@@ -8,13 +8,21 @@ pub trait NameLookup {
 
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
 
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16>;
+    fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
+        None
+    }
 
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
+    fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
+        None
+    }
 
-    fn lists_tags(&self) -> bool;
+    fn lists_tags(&self) -> bool {
+        false
+    }
 
-    fn tag_members(&self, table: NameTable, id: u16) -> Option<&[u16]>;
+    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
+        None
+    }
 }
 
 impl<L: NameLookup> NameLookup for Option<L> {
@@ -51,22 +59,6 @@ impl NameLookup for NoNames {
     }
 
     fn name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-
-    fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
-        None
-    }
-
-    fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-
-    fn lists_tags(&self) -> bool {
-        false
-    }
-
-    fn tag_members(&self, _table: NameTable, _id: u16) -> Option<&[u16]> {
         None
     }
 }

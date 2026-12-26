@@ -13,6 +13,7 @@ use mcrs_minecraft_text::Text;
 use crate::tab_nodes::{Faults, ListId, Node, TabNodes, TabWorld};
 use crate::tab_player::{TabPlayer, player_of};
 use crate::tab_texts::{HeldLook, TabTexts};
+use mcrs_minecraft_item_shape::NameLookup;
 
 const ONLINE_PLAYERS: PlaceId = PlaceId(0);
 
@@ -42,7 +43,7 @@ pub(crate) struct Fill<'a> {
 }
 
 impl Fill<'_> {
-    pub(crate) fn write(mut self, content: &mut TabContent) -> Faults {
+    pub(crate) fn write(mut self, content: &mut TabContent, names: &impl NameLookup) -> Faults {
         self.sources.clear();
         let list = match self.list {
             ListId::Vanilla => None,
@@ -64,15 +65,15 @@ impl Fill<'_> {
                 source: TabSource::Set(TabPlayers::Everyone),
                 limit: usize::MAX,
             };
-            self.write_players(online, &mut content.run());
+            self.write_players(online, &mut content.run(), names);
             return Faults::default();
         };
         let nodes = self.nodes;
         let is_column = |node: &Node| matches!(node.kind, TabNodeKind::Column { .. });
         let mut faults = if nodes.children(id.world, children).any(is_column) {
-            self.write_columns(id.world, children, look.ping(), content.columns())
+            self.write_columns(id.world, children, look.ping(), content.columns(), names)
         } else {
-            self.write_run(id.world, children, None, &mut content.run());
+            self.write_run(id.world, children, None, &mut content.run(), names);
             Faults::default()
         };
         faults.no_dimension = id.world == TabWorld::Host
@@ -88,6 +89,7 @@ impl Fill<'_> {
         children: &[Entity],
         ping: Option<i32>,
         mut columns: ColumnWriter<'_>,
+        names: &impl NameLookup,
     ) -> Faults {
         let mut faults = Faults::default();
         let nodes = self.nodes;
@@ -100,7 +102,7 @@ impl Fill<'_> {
                     };
                     match columns.column(blank) {
                         Ok(mut places) => {
-                            self.write_run(world, children, child.only_for, &mut places);
+                            self.write_run(world, children, child.only_for, &mut places, names);
                         }
                         Err(TooManyColumns) => faults.extra_columns = true,
                     }
@@ -120,10 +122,11 @@ impl Fill<'_> {
         children: &[Entity],
         column_viewer: Option<Uuid>,
         places: &mut PlaceWriter<'_>,
+        names: &impl NameLookup,
     ) {
         let nodes = self.nodes;
         for child in nodes.children(world, children) {
-            self.write_place(child, column_viewer, places);
+            self.write_place(child, column_viewer, places, names);
         }
     }
 
@@ -132,6 +135,7 @@ impl Fill<'_> {
         child: &Node,
         column_viewer: Option<Uuid>,
         places: &mut PlaceWriter<'_>,
+        names: &impl NameLookup,
     ) {
         let audience = match (child.only_for, column_viewer) {
             (None, None) => Audience::Everyone,
@@ -139,7 +143,7 @@ impl Fill<'_> {
             (Some(viewer), _) | (None, Some(viewer)) => Audience::Only(viewer),
         };
         match &child.kind {
-            TabNodeKind::Text(text) => self.write_text(child, audience, text, places),
+            TabNodeKind::Text(text) => self.write_text(child, audience, text, places, names),
             &TabNodeKind::Players { source, limit } => {
                 let place = PlayersPlace {
                     id: child.place,
@@ -148,11 +152,11 @@ impl Fill<'_> {
                     source,
                     limit: limit.unwrap_or(usize::MAX),
                 };
-                self.write_players(place, places);
+                self.write_players(place, places, names);
                 if let (TabSource::One(player), Some(name)) = (source, child.look.name())
                     && player_of(self.players, player).is_none()
                 {
-                    self.write_text(child, audience, name, places);
+                    self.write_text(child, audience, name, places, names);
                 }
             }
             TabNodeKind::List { .. } | TabNodeKind::Column { .. } => {}
@@ -165,9 +169,10 @@ impl Fill<'_> {
         audience: Audience,
         text: &Text,
         places: &mut PlaceWriter<'_>,
+        names: &impl NameLookup,
     ) {
         let look = Look {
-            name: self.texts.text_name(&child.look, text),
+            name: self.texts.text_name(&child.look, text, names),
             skin: child.look.skin(),
             latency: fixed(child.look.ping()),
             game_mode: child.look.game_mode().unwrap_or_default(),
@@ -178,7 +183,12 @@ impl Fill<'_> {
         }
     }
 
-    fn write_players(&mut self, place: PlayersPlace<'_>, places: &mut PlaceWriter<'_>) {
+    fn write_players(
+        &mut self,
+        place: PlayersPlace<'_>,
+        places: &mut PlaceWriter<'_>,
+        names: &impl NameLookup,
+    ) {
         let source = place.source;
         if !self.sources.contains(&source) {
             self.sources.push(source);
@@ -188,7 +198,7 @@ impl Fill<'_> {
         let shown = players.iter().filter(|player| shows(source, list, player));
         self.rows.clear();
         self.rows.extend(shown.map(|player| SortedRow {
-            row: player.row(place.look, self.texts),
+            row: player.row(place.look, self.texts, names),
             name_place: player.name_place,
         }));
         if self.rows.is_empty() {

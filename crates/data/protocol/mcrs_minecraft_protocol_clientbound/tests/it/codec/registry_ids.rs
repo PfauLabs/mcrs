@@ -1,7 +1,7 @@
-use crate::common::raw_text;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode};
@@ -130,7 +130,8 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
         menu_type: *MenuType::ALL.last().unwrap(),
         title: raw_text(
             &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text("Chest"),
-        ),
+        )
+        .expect("the text encodes"),
     };
     refused_past_the_table(
         "minecraft:menu",

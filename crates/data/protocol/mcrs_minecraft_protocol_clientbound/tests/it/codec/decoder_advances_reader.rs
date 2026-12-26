@@ -1,5 +1,5 @@
-use crate::common::raw_text;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 
@@ -14,7 +14,7 @@ fn every_decoder_stops_after_its_own_bytes() {
     {
         let content = Text::text("hello");
         let packet = ClientboundSystemChatPacket {
-            content: raw_text(&content),
+            content: raw_text(&content).expect("the text encodes"),
             overlay: true,
         };
 

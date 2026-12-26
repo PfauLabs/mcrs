@@ -6,10 +6,9 @@ use bytes::Bytes;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 
-use crate::payload_text::{Encoding, PacketBuffer, Texts};
+use crate::payload_text::{PacketBuffer, Texts};
 use crate::player_chat_index::PlayerChatIndex;
-use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, PacketPayload};
 use mcrs_minecraft_item_shape_codec::write_text;
 use tracing::warn;
 
@@ -21,30 +20,6 @@ pub struct OutboundQueue {
 }
 
 impl OutboundQueue {
-    pub fn push(
-        &mut self,
-        pkt: OutboundPlayerPacket,
-        names: Option<RegistryNames<'_>>,
-    ) -> mcrs_minecraft_protocol::Result<()> {
-        let mut data = pkt.data;
-        let mut scratch = <[Vec<u8>; 3]>::default();
-        let mut texts = Texts {
-            names: &names,
-            scratch: &mut scratch,
-        };
-        let packet = match texts.list(&mut data) {
-            Encoding::AtWrite => QueuedPacket::unencoded(data),
-            Encoding::AtOnce => encode_once(
-                &mut PacketBuffer::default(),
-                data,
-                &mut texts,
-                &mut BridgeTelemetry::default(),
-            )?,
-        };
-        self.push_queued(packet);
-        Ok(())
-    }
-
     pub fn push_queued(&mut self, packet: QueuedPacket) {
         self.packets.push_back(packet);
     }

@@ -74,7 +74,6 @@ impl HeldLook {
 #[derive(Debug, Default)]
 pub(crate) struct TabTexts {
     texts: FxHashMap<TextId, RawText<'static>>,
-    unwritten: FxHashMap<TextId, Text>,
     scratch: Vec<u8>,
     skins: FxHashMap<SkinId, ProfileProperties>,
     names: FxHashMap<NameKey, Option<TextId>>,
@@ -87,30 +86,27 @@ impl TabTexts {
         self.texts.get(&id)
     }
 
-    pub(crate) fn write<L: NameLookup>(&mut self, names: &L) {
-        for (id, text) in self.unwritten.drain() {
-            if let Some(raw) = encoded(&text, names, &mut self.scratch) {
-                self.texts.insert(id, raw);
-            }
-        }
-    }
-
     pub(crate) fn skin(&self, id: SkinId) -> Option<&ProfileProperties> {
         self.skins.get(&id)
     }
 
-    pub(crate) fn hold(&mut self, parts: &TabLook) -> HeldLook {
+    pub(crate) fn hold<L: NameLookup>(&mut self, parts: &TabLook, names: &L) -> HeldLook {
         let mut look = HeldLook {
             name: NameId(self.next()),
             parts: None,
             skin: None,
             frame: Frame::default(),
         };
-        self.replace(&mut look, parts);
+        self.replace(&mut look, parts, names);
         look
     }
 
-    pub(crate) fn replace(&mut self, look: &mut HeldLook, parts: &TabLook) -> bool {
+    pub(crate) fn replace<L: NameLookup>(
+        &mut self,
+        look: &mut HeldLook,
+        parts: &TabLook,
+        names: &L,
+    ) -> bool {
         let default = TabLook::default();
         let held = look.parts.as_deref().unwrap_or(&default);
         if held == parts {
@@ -123,11 +119,17 @@ impl TabTexts {
             || held.game_mode != parts.game_mode;
         if held.header != parts.header {
             self.remove(look.frame.header);
-            look.frame.header = self.add(parts.header.as_ref().map(|header| header.0.clone()));
+            look.frame.header = parts
+                .header
+                .as_ref()
+                .and_then(|header| self.add(&header.0, names));
         }
         if held.footer != parts.footer {
             self.remove(look.frame.footer);
-            look.frame.footer = self.add(parts.footer.as_ref().map(|footer| footer.0.clone()));
+            look.frame.footer = parts
+                .footer
+                .as_ref()
+                .and_then(|footer| self.add(&footer.0, names));
         }
         if reskinned {
             self.remove_skin(look.skin);
@@ -169,7 +171,6 @@ impl TabTexts {
         }
         let Self {
             texts,
-            unwritten,
             names,
             ended,
             ..
@@ -181,26 +182,31 @@ impl TabTexts {
                 .all(|name| !ended.contains(name));
             if !lives && let Some(text) = text {
                 texts.remove(text);
-                unwritten.remove(text);
             }
             lives
         });
         ended.clear();
     }
 
-    pub(crate) fn text_name(&mut self, child: &HeldLook, text: &Text) -> Option<TextId> {
+    pub(crate) fn text_name<L: NameLookup>(
+        &mut self,
+        child: &HeldLook,
+        text: &Text,
+        names: &L,
+    ) -> Option<TextId> {
         let key = NameKey {
             child: Some(child.name),
             player: None,
         };
-        self.name(key, child.prefix(), child.name().unwrap_or(text))
+        self.name(key, child.prefix(), child.name().unwrap_or(text), names)
     }
 
-    pub(crate) fn player_name(
+    pub(crate) fn player_name<L: NameLookup>(
         &mut self,
         child: Option<&HeldLook>,
         player: &HeldLook,
         username: &RawText<'static>,
+        names: &L,
     ) -> Option<TextId> {
         let child_prefix = child.and_then(HeldLook::prefix);
         let child_name = child.and_then(HeldLook::name);
@@ -219,7 +225,7 @@ impl TabTexts {
             return *held;
         }
         if let Some(name) = name {
-            return self.name(key, prefix, name);
+            return self.name(key, prefix, name, names);
         }
         let username = username
             .to_text()
@@ -227,34 +233,42 @@ impl TabTexts {
                 tracing::warn!("a tab list name did not decode: {error:#}");
             })
             .ok()?;
-        self.name(key, prefix, &username)
+        self.name(key, prefix, &username, names)
     }
 
-    fn name(&mut self, key: NameKey, prefix: Option<&Text>, name: &Text) -> Option<TextId> {
+    fn name<L: NameLookup>(
+        &mut self,
+        key: NameKey,
+        prefix: Option<&Text>,
+        name: &Text,
+        names: &L,
+    ) -> Option<TextId> {
         if let Some(held) = self.names.get(&key) {
             return *held;
         }
-        let id = self.add(Some(match prefix {
-            None => name.clone(),
-            Some(prefix) => Text::text("")
-                .add_child(prefix.clone())
-                .add_child(name.clone()),
-        }));
+        let id = match prefix {
+            None => self.add(name, names),
+            Some(prefix) => {
+                let joined = Text::text("")
+                    .add_child(prefix.clone())
+                    .add_child(name.clone());
+                self.add(&joined, names)
+            }
+        };
         self.names.insert(key, id);
         id
     }
 
-    fn add(&mut self, text: Option<Text>) -> Option<TextId> {
-        let text = text?;
+    fn add<L: NameLookup>(&mut self, text: &Text, names: &L) -> Option<TextId> {
+        let raw = encoded(text, names, &mut self.scratch)?;
         let id = TextId(self.next());
-        self.unwritten.insert(id, text);
+        self.texts.insert(id, raw);
         Some(id)
     }
 
     fn remove(&mut self, id: Option<TextId>) {
         if let Some(id) = id {
             self.texts.remove(&id);
-            self.unwritten.remove(&id);
         }
     }
 

@@ -5,7 +5,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, Query};
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_bridge::{OutboundQueue, SessionConnection, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{SessionConnection, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, announce_to, system_message, to,
 };
@@ -22,7 +22,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::client_information;
 use mcrs_minecraft_protocol::client_information::{ClientInformation, DisplayedSkinParts};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundRemoveEntities,
@@ -99,10 +99,12 @@ fn replicated_packet(id: i32, body: &[u8]) -> Option<Seen> {
 fn received(session: PlayerSession, packets: Vec<OutboundPlayerPacket>) -> Vec<Seen> {
     let mut bridge = mock_connection::build_bridge_world();
     let (connection, mut outgoing) = mock_connection::spawn_mock_connection(&mut bridge);
-    let mut queue = bridge.get_mut::<OutboundQueue>(connection).unwrap();
+    bridge.entity_mut(connection).insert(ConnectionState::Game);
+    mock_connection::register_session(&mut bridge, session, connection);
     for packet in sent_to(session, packets) {
-        queue.push(to(session, packet), None).unwrap();
+        bridge.write_message(to(session, packet));
     }
+    mock_connection::run_system(&mut bridge, bridge_outbound);
     mock_connection::run_system(&mut bridge, dispatch_encode);
     mock_connection::received_frames(&mut outgoing)
         .iter()

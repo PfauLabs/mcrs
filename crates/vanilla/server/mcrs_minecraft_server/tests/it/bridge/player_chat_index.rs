@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, UnsignedPlayerChat,
 };
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::OutboundReceiver;
@@ -65,18 +66,18 @@ fn login() -> PacketPayload {
         .expect("a join sends login")
 }
 
-fn push(world: &mut World, entity: Entity, payload: PacketPayload) {
-    world
-        .get_mut::<OutboundQueue>(entity)
-        .unwrap()
-        .push(
-            OutboundPlayerPacket {
-                target: PacketTarget::AllPlayers,
-                data: payload,
-            },
-            None,
-        )
-        .unwrap();
+fn push(world: &mut World, session: PlayerSession, payload: PacketPayload) {
+    world.write_message(OutboundPlayerPacket {
+        target: PacketTarget::SinglePlayer(session),
+        data: payload,
+    });
+    mock_connection::run_system(world, bridge_outbound);
+}
+
+fn playing(world: &mut World, socket: Entity) -> PlayerSession {
+    let dim = world.spawn_empty().id();
+    world.entity_mut(socket).insert(ConnectionState::Game);
+    mock_connection::register_player(world, socket, dim).1
 }
 
 fn indexes(rx: &mut OutboundReceiver) -> Vec<i32> {
@@ -92,6 +93,8 @@ fn chat_chain_index_counts_each_connection_from_zero_and_restarts_on_login() {
     let mut world = mock_connection::build_bridge_world();
     let (a, mut a_rx) = mock_connection::spawn_mock_connection(&mut world);
     let (b, mut b_rx) = mock_connection::spawn_mock_connection(&mut world);
+    let a = playing(&mut world, a);
+    let b = playing(&mut world, b);
     let run = |world: &mut World| mock_connection::run_system(world, dispatch_encode);
 
     push(&mut world, a, chat());
@@ -131,9 +134,9 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
                 ConnectionState::Game,
             ))
             .id();
-        mock_connection::register_player(&mut world, entity, dim);
+        let (_, session) = mock_connection::register_player(&mut world, entity, dim);
         for _ in 0..earlier {
-            push(&mut world, entity, chat());
+            push(&mut world, session, chat());
         }
         clients.push((entity, rx, earlier));
     }
@@ -231,9 +234,9 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
                 ConnectionState::Game,
             ))
             .id();
-        mock_connection::register_player(&mut world, entity, dim);
+        let (_, session) = mock_connection::register_player(&mut world, entity, dim);
         for _ in 0..earlier {
-            push(&mut world, entity, chat());
+            push(&mut world, session, chat());
         }
         clients.push((rx, earlier));
     }

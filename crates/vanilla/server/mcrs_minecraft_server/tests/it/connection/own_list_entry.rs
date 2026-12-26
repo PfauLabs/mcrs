@@ -2,13 +2,16 @@ use crate::host_app::{self, PlayServer};
 use crate::mock_connection;
 
 use bevy_math::{DVec3, Vec2};
-use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, SessionBundle, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{
+    HostAnchorRef, SessionBundle, bridge_outbound, dispatch_encode,
+};
 use mcrs_minecraft_engine_bus::to;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_profile::{ProfileProperties, Property};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
@@ -49,10 +52,12 @@ fn own_properties(
 
     let mut bridge = mock_connection::build_bridge_world();
     let (connection, mut outgoing) = mock_connection::spawn_mock_connection(&mut bridge);
-    let mut queue = bridge.get_mut::<OutboundQueue>(connection).unwrap();
+    bridge.entity_mut(connection).insert(ConnectionState::Game);
+    mock_connection::register_session(&mut bridge, session, connection);
     for packet in packets {
-        queue.push(to(session, packet), None).unwrap();
+        bridge.write_message(to(session, packet));
     }
+    mock_connection::run_system(&mut bridge, bridge_outbound);
     mock_connection::run_system(&mut bridge, dispatch_encode);
 
     mock_connection::received_frames(&mut outgoing)

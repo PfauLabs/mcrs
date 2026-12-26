@@ -151,10 +151,11 @@ pub(crate) fn change_players(
         return;
     }
     with_lists(world, |world, lists| {
+        let names = RegistryNames::listed_in(world);
         for report in reports {
-            lists.change(dimension, report);
+            lists.change(dimension, report, &names);
         }
-        lists.flush(&RegistryNames::listed_in(world), packets);
+        lists.flush(&names, packets);
     });
     write(world, packets);
 }
@@ -163,11 +164,12 @@ pub(crate) fn change_nodes(world: &mut World, dimension: Entity, nodes: Vec<Outb
     if nodes.is_empty() {
         return;
     }
-    if let Some(mut lists) = world.get_resource_mut::<TabLists>() {
+    with_lists(world, |world, lists| {
+        let names = RegistryNames::listed_in(world);
         for node in nodes {
-            lists.change_node(TabWorld::Dimension(dimension), node);
+            lists.change_node(TabWorld::Dimension(dimension), node, &names);
         }
-    }
+    });
 }
 
 pub(crate) fn close_dimension(world: &mut World, dimension: Entity) {
@@ -199,9 +201,14 @@ fn leave(leave: On<Leave>, mut lists: ResMut<TabLists>) {
     lists.leave(leave.profile.id);
 }
 
-fn receive_nodes(mut nodes: ResMut<Messages<OutboundTabNode>>, mut lists: ResMut<TabLists>) {
+fn receive_nodes(
+    mut nodes: ResMut<Messages<OutboundTabNode>>,
+    mut lists: ResMut<TabLists>,
+    listed: ListedNames,
+) {
+    let names = listed.get();
     for node in nodes.drain() {
-        lists.change_node(TabWorld::Host, node);
+        lists.change_node(TabWorld::Host, node, &names);
     }
 }
 

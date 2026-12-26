@@ -1,19 +1,19 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bridge::{OutboundQueue, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::split_frame;
 use mcrs_minecraft_protocol::table::Decoded;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
 
-use crate::mock_connection::{build_bridge_world, make_mock_raw_connection};
+use crate::mock_connection::{build_bridge_world, make_mock_raw_connection, register_session};
 
 pub struct PacketViewer {
     world: World,
-    connection: Entity,
     frames: OutboundReceiver,
 }
 
@@ -25,13 +25,11 @@ impl PacketViewer {
             .spawn((
                 ServerSideConnection { raw: Box::new(raw) },
                 OutboundQueue::default(),
+                ConnectionState::Game,
             ))
             .id();
-        Self {
-            world,
-            connection,
-            frames,
-        }
+        register_session(&mut world, PlayerSession(0), connection);
+        Self { world, frames }
     }
 
     pub fn receive(
@@ -39,13 +37,10 @@ impl PacketViewer {
         payloads: impl IntoIterator<Item = PacketPayload>,
         mut see: impl FnMut(ClientboundGamePacket<'_>),
     ) -> usize {
-        let mut queue = self
-            .world
-            .get_mut::<OutboundQueue>(self.connection)
-            .unwrap();
         for data in payloads {
-            queue.push(to(PlayerSession(0), data), None).unwrap();
+            self.world.write_message(to(PlayerSession(0), data));
         }
+        self.world.run_system_cached(bridge_outbound).unwrap();
         self.world.run_system_cached(dispatch_encode).unwrap();
         let mut received = 0;
         while let Ok(frames) = self.frames.try_recv() {

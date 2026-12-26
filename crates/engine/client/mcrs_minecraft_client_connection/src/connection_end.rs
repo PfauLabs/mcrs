@@ -5,6 +5,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network::PacketIoError;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_text::Text;
 use std::fmt;
@@ -73,13 +74,19 @@ pub(crate) fn configuration_end(error: PacketIoError) -> ConnectionEnd {
     }
 }
 
-pub(crate) fn on_disconnect(event: On<Received<ClientboundDisconnect>>, mut commands: Commands) {
+pub(crate) fn on_disconnect(
+    event: On<Received<ClientboundDisconnect<'static>>>,
+    mut commands: Commands,
+) {
     let Some(disconnect) = event.packet() else {
         return;
     };
-    close_connection_later(
-        commands.reborrow(),
-        event.entity,
-        ConnectionEnd::Kicked(disconnect.reason),
-    );
+    let end = match disconnect.reason.to_text() {
+        Ok(reason) => ConnectionEnd::Kicked(reason),
+        Err(error) => ConnectionEnd::PacketError {
+            packet: ClientboundDisconnect::NAME,
+            cause: error.to_string(),
+        },
+    };
+    close_connection_later(commands.reborrow(), event.entity, end);
 }

@@ -2,13 +2,15 @@ use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::WireLookup;
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_registries::{CurrentRegistries, Named};
 
 pub struct EntityDataPlugin;
 
@@ -42,6 +44,20 @@ fn on_set_entity_data(
     let Some(data) = event.packet() else {
         return;
     };
+    let unreadable = data.metadata.0.iter().find_map(|entry| match &entry.value {
+        MetaDataValue::Text(raw) | MetaDataValue::OptionalText(Some(raw)) => {
+            Text::<Named>::decode(&mut raw.as_bytes()).err()
+        }
+        _ => None,
+    });
+    if let Some(error) = unreadable {
+        refuse(
+            commands,
+            event.entity,
+            format!("a text did not decode: {error}"),
+        );
+        return;
+    }
     let checked = registries
         .as_deref()
         .zip(blocks.as_deref())
@@ -65,9 +81,13 @@ fn on_set_entity_data(
         Some(Err(error)) => format!("{UNKNOWN_ID}: {error}"),
         None => UNKNOWN_ID.to_owned(),
     };
+    refuse(commands, event.entity, cause);
+}
+
+fn refuse(mut commands: Commands, entity: Entity, cause: String) {
     close_connection_later(
         commands.reborrow(),
-        event.entity,
+        entity,
         ConnectionEnd::PacketError {
             packet: ClientboundSetEntityData::NAME,
             cause,

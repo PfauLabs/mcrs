@@ -18,8 +18,8 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, OutboundQueue, PendingConnections, QueuedPacket, bridge_inbound, bridge_outbound,
-    dispatch_encode, run_pending_flush,
+    DimInputs, EncodedPacket, OutboundQueue, PendingConnections, QueuedPacket, bridge_inbound,
+    bridge_outbound, dispatch_encode, run_pending_flush,
 };
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -97,14 +97,7 @@ fn enqueue(world: &mut World, entity: Entity, count: usize) {
         .get_mut::<OutboundQueue>(entity)
         .expect("OutboundQueue present");
     for i in 0..count {
-        q.push(
-            OutboundPlayerPacket {
-                target: PacketTarget::AllPlayers,
-                data: mock_connection::marker(i as u32),
-            },
-            None,
-        )
-        .unwrap();
+        q.push_queued(QueuedPacket::Payload(mock_connection::marker(i as u32)));
     }
 }
 
@@ -228,17 +221,12 @@ fn coalesce_single_write_per_tick() {
             .get_mut::<OutboundQueue>(socket)
             .expect("OutboundQueue");
         for i in 0..5u32 {
-            q.push(
-                OutboundPlayerPacket {
-                    target: PacketTarget::AllPlayers,
-                    data: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
-                        block_pos: BlockPos::new(i as i32, 64, 0),
-                        block_state_id: BlockStateNumber(i as u16),
-                    }),
+            q.push_queued(QueuedPacket::Payload(PacketPayload::BlockUpdate(
+                ClientboundBlockUpdate {
+                    block_pos: BlockPos::new(i as i32, 64, 0),
+                    block_state_id: BlockStateNumber(i as u16),
                 },
-                None,
-            )
-            .unwrap();
+            )));
         }
     }
 
@@ -275,14 +263,9 @@ fn section_blocks_update_encodes() {
     world
         .get_mut::<OutboundQueue>(socket)
         .expect("OutboundQueue")
-        .push(
-            OutboundPlayerPacket {
-                target: PacketTarget::AllPlayers,
-                data: PacketPayload::SectionBlocksUpdate(packet),
-            },
-            None,
-        )
-        .unwrap();
+        .push_queued(QueuedPacket::Payload(PacketPayload::SectionBlocksUpdate(
+            packet,
+        )));
 
     run_dispatch(&mut world);
 
@@ -328,19 +311,16 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     let mut expected = &packet[..];
     let expected_id = VarInt::decode(&mut expected).unwrap().0;
     let expected_body = expected.to_vec();
+    let dim = world.spawn_empty().id();
     for (socket, _, _) in &sockets {
-        world
-            .get_mut::<OutboundQueue>(*socket)
-            .unwrap()
-            .push(
-                OutboundPlayerPacket {
-                    target: PacketTarget::AllPlayers,
-                    data: column.clone(),
-                },
-                None,
-            )
-            .unwrap();
+        world.entity_mut(*socket).insert(ConnectionState::Game);
+        mock_connection::register_player(&mut world, *socket, dim);
     }
+    world.write_message(OutboundPlayerPacket {
+        target: PacketTarget::AllPlayers,
+        data: column.clone(),
+    });
+    mock_connection::run_system(&mut world, bridge_outbound);
 
     run_dispatch(&mut world);
 
@@ -447,6 +427,17 @@ fn wire_of(frames: &[PacketFrame]) -> Vec<Wire> {
     wire
 }
 
+fn queued(payload: PacketPayload) -> QueuedPacket {
+    match payload {
+        PacketPayload::OwnEntityState(packet) => QueuedPacket::Encoded(EncodedPacket {
+            kind: PacketKind::Other,
+            life: PacketLife::Dispatch,
+            packet,
+        }),
+        payload => QueuedPacket::Payload(payload),
+    }
+}
+
 #[test]
 fn the_packets_of_a_tick_go_out_in_the_order_written() {
     let mut world = build_bridge_world();
@@ -461,15 +452,7 @@ fn the_packets_of_a_tick_go_out_in_the_order_written() {
         .collect();
     let mut queue = world.get_mut::<OutboundQueue>(socket).unwrap();
     for wire in &written {
-        queue
-            .push(
-                OutboundPlayerPacket {
-                    target: PacketTarget::AllPlayers,
-                    data: payload_of(wire),
-                },
-                None,
-            )
-            .unwrap();
+        queue.push_queued(queued(payload_of(wire)));
     }
 
     run_dispatch(&mut world);
@@ -800,6 +783,16 @@ fn kick() -> OutboundPlayerPacket {
     }
 }
 
+fn queued_kick() -> QueuedPacket {
+    let mut scratch = Vec::new();
+    let reason =
+        write_text(&<Text>::text("Goodbye."), &NoNames, &mut scratch).expect("the reason encodes");
+    QueuedPacket::Disconnect {
+        cause: DisconnectCause::Kicked,
+        reason: Some(Bytes::copy_from_slice(reason.as_bytes())),
+    }
+}
+
 fn ends(world: &World) -> Vec<(DisconnectCause, u64)> {
     world
         .resource::<BridgeTelemetry>()
@@ -821,7 +814,7 @@ fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
     enqueue(&mut world, connection, 3);
     let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-    queue.push(kick(), None).unwrap();
+    queue.push_queued(queued_kick());
 
     let on_the_tick = log_of(|| {
         run_dispatch(&mut world);
@@ -874,6 +867,41 @@ fn a_kick_reaches_a_client_without_the_tag_as_the_members() {
 }
 
 #[test]
+fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, PROTOCOL_26_3);
+    world.entity_mut(connection).insert(ConnectionState::Game);
+    let dim = Entity::from_raw_u32(700).unwrap();
+    let (_, session) = mock_connection::register_player(&mut world, connection, dim);
+    world.write_message(OutboundPlayerPacket {
+        target: PacketTarget::SinglePlayer(session),
+        data: PacketPayload::PlayerCombatKill {
+            player_id: VarInt(7),
+            message: Text::text("a".repeat(70_000)),
+        },
+    });
+
+    mock_connection::run_system(&mut world, bridge_outbound);
+    run_dispatch(&mut world);
+    world.entity_mut(connection).despawn();
+    let mut wire = Vec::new();
+    runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+
+    let mut scratch = Vec::new();
+    let mut expected = Vec::new();
+    VarInt(7).encode(&mut expected).unwrap();
+    write_text(&<Text>::default(), &NoNames, &mut scratch)
+        .expect("the empty text encodes")
+        .encode(&mut expected)
+        .unwrap();
+    assert_eq!(last_body(&wire), expected);
+}
+
+#[test]
 fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -892,7 +920,7 @@ fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
         enqueue(&mut world, connection, 3);
         if kicked {
             let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-            queue.push(kick(), None).unwrap();
+            queue.push_queued(queued_kick());
         }
 
         run_dispatch(&mut world);
@@ -1432,7 +1460,7 @@ fn dispatched_uneven() -> Dispatched {
     }
     let kicked = connections[BUSY * 2];
     let mut queue = world.get_mut::<OutboundQueue>(kicked).unwrap();
-    queue.push(kick(), None).unwrap();
+    queue.push_queued(queued_kick());
     leave(&mut world, &runtime, left, peer);
     dispatched(world, &runtime, &connections, clients)
 }
@@ -1493,15 +1521,9 @@ fn delivered(gained: [Bytes; GAINING.len()]) -> (Vec<Vec<u8>>, Vec<String>) {
     for (protocol, bundle) in GAINING.into_iter().zip(gained) {
         let (connection, peer) = spawn_playing_client(&mut world, &runtime, protocol);
         let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
-        queue
-            .push(
-                OutboundPlayerPacket {
-                    target: PacketTarget::AllPlayers,
-                    data: PacketPayload::Replication(vec![bundle]),
-                },
-                None,
-            )
-            .unwrap();
+        queue.push_queued(QueuedPacket::Payload(PacketPayload::Replication(vec![
+            bundle,
+        ])));
         clients.push((connection, peer));
     }
     let mut wires = Vec::new();
@@ -1640,15 +1662,7 @@ fn dispatched_own_packets(
 fn queue_apart(world: &mut World, packets: &[(Entity, Bytes)]) {
     for (connection, packet) in packets {
         let mut queue = world.get_mut::<OutboundQueue>(*connection).unwrap();
-        queue
-            .push(
-                OutboundPlayerPacket {
-                    target: PacketTarget::AllPlayers,
-                    data: PacketPayload::OwnEntityState(packet.clone()),
-                },
-                None,
-            )
-            .unwrap();
+        queue.push_queued(queued(PacketPayload::OwnEntityState(packet.clone())));
     }
 }
 

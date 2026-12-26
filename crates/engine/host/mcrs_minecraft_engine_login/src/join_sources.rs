@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerSpawn, PersistedError, PersistedRegistry, PersistedSnapshot,
     SavedSpawn, SpawnOverride,
 };
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};
@@ -226,6 +227,7 @@ pub(crate) fn enter_world(
     >,
     sessions: Query<(&SessionPlacement, &PreparedJoin)>,
     sources: JoinSources,
+    listed: ListedNames,
     mut commands: Commands,
 ) {
     let Ok((profile, &HostAnchorRef(anchor), mut state, mut con, info)) =
@@ -257,7 +259,7 @@ pub(crate) fn enter_world(
         }
         Err(LoginRefusal { cause, reason }) => {
             tracing::info!(name = %profile.username, "refused at the entry to the world: {reason:?}");
-            con.kick(commands.entity(connection), cause, reason);
+            con.kick(commands.entity(connection), cause, &reason, &listed.get());
         }
     }
 }

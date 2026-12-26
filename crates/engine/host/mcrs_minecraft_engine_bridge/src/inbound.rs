@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_connection::{
 use mcrs_minecraft_engine_packet_events::{Fault, Malformed, PacketDispatcher, Trigger};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
 use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 use mcrs_minecraft_text::Text;
@@ -231,7 +232,8 @@ impl End {
                 Some(key) => conn.kick(
                     connection,
                     DisconnectCause::IllegalMove,
-                    Text::translate(key, []),
+                    &Text::translate(key, []),
+                    &NoNames,
                 ),
                 None => conn.reject(
                     connection,
