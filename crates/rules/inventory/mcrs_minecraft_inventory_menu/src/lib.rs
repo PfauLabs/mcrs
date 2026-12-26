@@ -12,4 +12,4 @@ pub use menu_range::MenuOrder;
 pub use menu_range::MenuRange;
 pub use menu_range::MenuRangeIter;
 pub use route::{Route, RouteWhen};
-pub use worn_slot::worn_slot;
+pub use worn_slot::{inventory_index, worn_slot};

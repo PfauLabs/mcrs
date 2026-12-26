@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -59,6 +60,7 @@ pub(crate) fn advance_digs(
         &ClientOnGround,
         &mut BreakSession,
     )>,
+    hands: Query<(&Slots, &Selected)>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -150,7 +152,13 @@ pub(crate) fn advance_digs(
                         &mut changes,
                         &mut blocks,
                     );
-                    broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, player));
+                    broken_blocks.write_batch(harvest(
+                        &definitions,
+                        &hit,
+                        &replaced,
+                        &hands,
+                        player,
+                    ));
                 }
             }
         }

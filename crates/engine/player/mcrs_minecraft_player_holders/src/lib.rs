@@ -13,7 +13,7 @@ mod player_inventory_action;
 mod player_policy;
 mod restore_holders;
 
-pub use enchantment_effects::{EnchantmentEffects, EnchantmentEffectsPlugin};
+pub use enchantment_effects::EnchantmentEffectsPlugin;
 pub use hand_action::HandAction;
 pub use held_slot_resend::HeldSlotResend;
 pub use pick_block_request::PickBlockRequest;

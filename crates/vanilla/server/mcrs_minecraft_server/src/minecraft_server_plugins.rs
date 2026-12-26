@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_chat::{
@@ -19,6 +20,7 @@ use mcrs_minecraft_vanilla_chat::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
+use mcrs_minecraft_vanilla_enchantment::EnchantmentPlugin;
 use mcrs_minecraft_vanilla_environment_damage::DrowningPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
@@ -104,10 +106,12 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaDeathMessagesPlugin)
             .add(VanillaEnvironmentDamagePlugin)
             .add(VanillaSprintAttributePlugin)
+            .add(EnchantmentPlugin)
             .add(VanillaCreativeRangePlugin)
             .add(VanillaItemEntityPlugin)
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin::default())
+            .add(EnchantmentEffectsPlugin)
             .add(VanillaMobAiPlugin)
             .add(InventoryPersistencePlugin)
             .add(VanillaBlockPlacePlugin)

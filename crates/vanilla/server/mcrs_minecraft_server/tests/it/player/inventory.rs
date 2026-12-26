@@ -1,28 +1,35 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use bevy_app::{FixedUpdate, Update};
+use bevy_app::{App, FixedUpdate, Plugin, Update};
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::{Commands, Query};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_columns::SaveRequest;
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, WorldSave};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimDespawnQueue, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased, PersistedRegistry,
     PersistedSnapshot,
 };
 use mcrs_minecraft_engine_slots::{Selected, Slots};
+use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_entity_attribute::Instance;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
@@ -33,6 +40,7 @@ use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -44,6 +52,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::{PlayerDat, player_dat_path, read_player_dat};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
+use mcrs_minecraft_vanilla_enchantment::EnchantmentPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
@@ -93,6 +102,24 @@ const fn pick_up(slot: i16, button: u8) -> Sent {
     }
 }
 
+#[derive(Component)]
+struct EmptiesHandLate;
+
+#[derive(Clone)]
+struct EmptiesHandLatePlugin;
+
+impl Plugin for EmptiesHandLatePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(FixedUpdate, empty_hand_late.in_set(TickSet::Output));
+    }
+}
+
+fn empty_hand_late(players: Query<&Slots, With<EmptiesHandLate>>, mut commands: Commands) {
+    for stack in players.iter().filter_map(|slots| slots.get(0)) {
+        commands.entity(stack).despawn();
+    }
+}
+
 fn start(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
@@ -100,7 +127,10 @@ fn start(dimensions: &[(&str, &str)]) -> PlayServer {
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
+        EnchantmentPlugin,
+        EnchantmentEffectsPlugin,
     ));
+    app.add_dimension_plugin(EmptiesHandLatePlugin);
     let mut server = PlayServer::start_in(app, dimensions, &[], 0);
     load_stone_column(&mut server);
     server
@@ -338,6 +368,28 @@ fn inv_sel_002_a_pickup_in_the_tick_of_a_selection_fills_the_new_selected_slot()
     );
 }
 
+fn leave(server: &mut PlayServer, anchor: Entity, uuid: Uuid) -> PlayerDat {
+    let save_dir = std::env::temp_dir().join(format!("mcrs-inventory-rejoin-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&save_dir).unwrap();
+    server.world().insert_resource(WorldSave(save_dir.clone()));
+    let session = server.session_of(anchor).unwrap();
+    let dim = server.dim;
+    server.submit_to(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let dat = loop {
+        server.ticks_all(1);
+        if let Some(dat) = read_player_dat(&save_dir, uuid).unwrap() {
+            break dat;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the leave never wrote the player file"
+        );
+    };
+    let _ = std::fs::remove_dir_all(save_dir);
+    dat
+}
+
 #[test]
 fn inv_sav_003_a_rejoin_holds_the_inventory_of_the_leave() {
     let mut server = start(&[OVERWORLD]);
@@ -359,24 +411,7 @@ fn inv_sav_003_a_rejoin_holds_the_inventory_of_the_leave() {
     );
     server.ticks(anchor, 2);
 
-    let save_dir = std::env::temp_dir().join(format!("mcrs-inventory-rejoin-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&save_dir).unwrap();
-    server.world().insert_resource(WorldSave(save_dir.clone()));
-    let session = server.session_of(anchor).unwrap();
-    let dim = server.dim;
-    server.submit_to(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let dat = loop {
-        server.ticks_all(1);
-        if let Some(dat) = read_player_dat(&save_dir, uuid).unwrap() {
-            break dat;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the leave never wrote the player file"
-        );
-    };
-    let _ = std::fs::remove_dir_all(save_dir);
+    let dat = leave(&mut server, anchor, uuid);
 
     let anchor = join(&mut server, uuid, &dat);
     let player = server.player(anchor);
@@ -685,4 +720,73 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
             "{at_close:?}"
         );
     }
+}
+
+fn efficiency(world: &World, player: Entity) -> (f64, usize) {
+    let instances = world.get::<Attributes>(player).unwrap().instances();
+    let modifiers = (instances.set().instances())
+        .filter(|instance| instance.attribute() == Attribute::MiningEfficiency)
+        .flat_map(Instance::modifiers)
+        .count();
+    (
+        instances.value(Attribute::MiningEfficiency).unwrap(),
+        modifiers,
+    )
+}
+
+#[test]
+fn the_held_enchantment_gives_its_modifier_once_and_no_save_holds_it() {
+    let mut levels = NbtCompound::new();
+    levels.put_int("minecraft:efficiency", 5);
+    let mut components = NbtCompound::new();
+    components.put("minecraft:enchantments", levels);
+    let mut pickaxe = NbtCompound::new();
+    pickaxe.put_string("id", Item::DiamondPickaxe.as_static_str().to_owned());
+    pickaxe.put_int("count", 1);
+    pickaxe.put_byte("Slot", 0);
+    pickaxe.put("components", components);
+    let mut dat = PlayerDat::default();
+    dat.root
+        .put_list("Inventory", vec![NbtTag::Compound(pickaxe)]);
+
+    let mut server = start(&[OVERWORLD, THE_END]);
+    let uuid = Uuid::new_v4();
+    let anchor = join(&mut server, uuid, &dat);
+    let player = server.player(anchor);
+    assert_eq!(efficiency(server.world(), player), (26.0, 1));
+
+    send(&mut server, anchor, Sent::Select(1));
+    server.ticks(anchor, 1);
+    assert_eq!(efficiency(server.world(), player), (0.0, 0));
+    send(&mut server, anchor, Sent::Select(0));
+    server.ticks(anchor, 1);
+
+    let dat = leave(&mut server, anchor, uuid);
+    assert!(
+        dat.root
+            .get_list("attributes")
+            .is_none_or(<[NbtTag]>::is_empty)
+    );
+
+    let anchor = join(&mut server, uuid, &dat);
+    let player = server.player(anchor);
+    assert_eq!(efficiency(server.world(), player), (26.0, 1));
+
+    server.world().entity_mut(player).insert(EmptiesHandLate);
+    let end = label_of(&server.app, THE_END.0);
+    let transform = *server.world().get::<Transform>(player).unwrap();
+    server
+        .world()
+        .resource_mut::<Messages<ChangeDimensionRequest>>()
+        .write(ChangeDimensionRequest {
+            player,
+            to: THE_END.0.parse().unwrap(),
+            transform,
+            cause: DimensionChangeCause::Travel,
+        });
+    server.ticks_all(3);
+    let arrived = server
+        .player_in(end, anchor)
+        .expect("the player is in the End");
+    assert_eq!(efficiency(server.world_in(end), arrived), (0.0, 0));
 }

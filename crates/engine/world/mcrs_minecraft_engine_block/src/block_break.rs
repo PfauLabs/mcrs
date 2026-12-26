@@ -32,6 +32,7 @@ use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{DimensionView, WorldView};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -309,6 +310,7 @@ pub(crate) fn harvest(
     definitions: &BlockDefinitions,
     hit: &Hit,
     replaced: &[Replaced],
+    hands: &Query<(&Slots, &Selected)>,
     player: Entity,
 ) -> Option<BlockBroken> {
     let left = replaced.iter().find(|part| part.pos == hit.pos)?.new;
@@ -322,6 +324,8 @@ pub(crate) fn harvest(
         left,
         other,
         harvests: harvests(definitions, hit.state),
+        main_hand: (hands.get(player).ok())
+            .and_then(|(slots, selected)| slots.get(usize::from(selected.0))),
         breaker: player,
     })
 }
@@ -341,6 +345,7 @@ pub(crate) fn break_requested_block(
         &ClientOnGround,
         &mut BreakSession,
     )>,
+    hands: Query<(&Slots, &Selected)>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
     world: WorldView,
@@ -484,7 +489,13 @@ pub(crate) fn break_requested_block(
         &mut blocks,
     );
     if mode.0 == GameMode::Survival {
-        broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, request.entity));
+        broken_blocks.write_batch(harvest(
+            &definitions,
+            &hit,
+            &replaced,
+            &hands,
+            request.entity,
+        ));
     }
 }
 

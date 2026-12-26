@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use bevy_app::App;
 use bevy_app::Last;
+use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
@@ -44,6 +45,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -95,6 +97,7 @@ pub fn gameplay_app() -> App {
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .insert_resource(*TABLE)
         .add_plugins((ItemPlugin, VanillaInventoryPlugin));
+    EnchantmentEffectsPlugin.finish(&mut app);
     app
 }
 

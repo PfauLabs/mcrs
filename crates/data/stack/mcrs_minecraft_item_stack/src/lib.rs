@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod damage;
+mod durability;
 mod item_stack;
 mod item_template;
 mod max_damage;
@@ -17,6 +18,7 @@ mod unbreakable;
 mod undecoded_wire_value;
 
 pub use damage::Damage;
+pub use durability::Durability;
 pub use item_stack::ItemStack;
 pub use item_template::Count;
 pub use item_template::ItemTemplate;

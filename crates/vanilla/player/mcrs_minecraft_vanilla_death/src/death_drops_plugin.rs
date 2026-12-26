@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
-use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 
 use crate::close_menu_at_death::close_menu_at_death;
 use crate::drop_held_stacks::drop_held_at_departure;
@@ -23,9 +22,6 @@ pub struct DeathDropsPlugin;
 
 impl Plugin for DeathDropsPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<EnchantmentEffectsPlugin>() {
-            app.add_plugins(EnchantmentEffectsPlugin);
-        }
         app.add_message::<Died>()
             .add_message::<RespawnRequest>()
             .add_message::<InboundPlayerDespawn>()

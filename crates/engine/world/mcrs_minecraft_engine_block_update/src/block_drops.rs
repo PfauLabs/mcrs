@@ -42,5 +42,6 @@ pub struct BlockBroken {
     pub left: BlockStateId,
     pub other: Option<(BlockPos, BlockStateId)>,
     pub harvests: bool,
+    pub main_hand: Option<Entity>,
     pub breaker: Entity,
 }

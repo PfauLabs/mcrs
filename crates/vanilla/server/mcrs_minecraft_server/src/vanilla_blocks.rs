@@ -1,4 +1,4 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, AppExit, Plugin};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
@@ -10,7 +10,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_loot_table_bake::{add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
@@ -40,6 +40,35 @@ impl Plugin for VanillaBlocksPlugin {
             },
         });
         add_loot_tables(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
+    }
+
+    fn finish(&self, app: &mut App) {
+        let world = app.world();
+        let (Some(registries), Some(blocks), Some(items)) = (
+            world.get_resource::<CurrentRegistries>(),
+            world.get_resource::<Blocks>(),
+            world.get_resource::<ItemTable>(),
+        ) else {
+            return;
+        };
+        if refuses_loot(blocks, registries, items) {
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
+}
+
+fn refuses_loot(blocks: &Blocks, registries: &Registries, items: &ItemTable) -> bool {
+    match bake_loot_tables(blocks, registries, items) {
+        Ok((_, issues)) => {
+            for issue in &issues {
+                tracing::error!("{issue}");
+            }
+            !issues.is_empty()
+        }
+        Err(error) => {
+            tracing::error!("{error}");
+            true
+        }
     }
 }
 

@@ -1,0 +1,226 @@
+use core::fmt;
+
+use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_enchantment_file::{ConditionalEffect, EnchantmentFile, ValueEffect};
+use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_item_equipment::SlotGroup;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot_condition::NamedEntries;
+use mcrs_minecraft_loot_condition_bake::{
+    ConditionBaker, ConditionRejection, LootRegistriesMissing,
+};
+use mcrs_minecraft_loot_condition_file::{ConditionFile, NoReference};
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::ResourceLocationBuf;
+
+use crate::table::{BakedConditional, BakedEnchantment, EnchantmentEffects};
+
+#[derive(Clone, Copy, Debug)]
+pub struct LootSources<'a> {
+    pub definitions: &'a BlockDefinitions,
+    pub items: &'a ItemTable,
+    pub named: &'a NamedEntries,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnchantmentIssue {
+    pub enchantment: ResourceLocationBuf,
+    pub component: EnchantmentEffectComponentType,
+    pub problem: ConditionRejection,
+}
+
+impl fmt::Display for EnchantmentIssue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "enchantment {}, {:?}: {}",
+            self.enchantment, self.component, self.problem
+        )
+    }
+}
+
+impl core::error::Error for EnchantmentIssue {}
+
+pub fn bake_enchantment_effects(
+    registries: &Registries,
+    loot: Option<LootSources<'_>>,
+) -> (
+    EnchantmentEffects,
+    Result<Vec<EnchantmentIssue>, LootRegistriesMissing>,
+) {
+    let mut issues = Vec::new();
+    let Some(registry) = registries.registry::<EnchantmentFile>() else {
+        return (EnchantmentEffects::default(), Ok(issues));
+    };
+    let names = loot.map(|loot| RegistryNames::new(registries, loot.items));
+    let (mut baker, missing) = match loot
+        .zip(names.as_ref())
+        .map(|(loot, names)| ConditionBaker::new(loot.definitions, registries, names, loot.named))
+    {
+        Some(Ok(baker)) => (Some(baker), None),
+        Some(Err(missing)) => (None, Some(missing)),
+        None => (None, None),
+    };
+    let by_enchantment = registry
+        .iter()
+        .map(|(_, name, file)| {
+            if let Some(baker) = baker.as_mut() {
+                check_requirements(baker, name, file, &mut issues);
+            }
+            BakedEnchantment {
+                slots: SlotGroup::matched_slots(&file.slots).collect(),
+                components: EnchantmentEffectComponentType::ALL
+                    .iter()
+                    .copied()
+                    .filter(|&component| file.effects.contains(component))
+                    .collect(),
+                item_damage: file
+                    .effects
+                    .item_damage
+                    .iter()
+                    .flatten()
+                    .filter_map(|conditional| bake_conditional(baker.as_mut(), conditional))
+                    .collect(),
+                attributes: file.effects.attributes.clone().unwrap_or_default(),
+            }
+        })
+        .collect();
+    (
+        EnchantmentEffects { by_enchantment },
+        missing.map_or(Ok(issues), Err),
+    )
+}
+
+fn check_requirements(
+    baker: &mut ConditionBaker<'_>,
+    enchantment: &ResourceLocationBuf,
+    file: &EnchantmentFile,
+    issues: &mut Vec<EnchantmentIssue>,
+) {
+    for &component in EnchantmentEffectComponentType::ALL {
+        let Some(key_set) = key_set_of(component) else {
+            continue;
+        };
+        for condition in requirements_of(file, component) {
+            if let Err(problem) = baker.validate(condition, key_set) {
+                issues.push(EnchantmentIssue {
+                    enchantment: enchantment.clone(),
+                    component,
+                    problem,
+                });
+            }
+        }
+    }
+}
+
+fn bake_conditional(
+    baker: Option<&mut ConditionBaker<'_>>,
+    conditional: &ConditionalEffect<ValueEffect>,
+) -> Option<BakedConditional> {
+    let requirements = match &conditional.requirements {
+        None => None,
+        Some(file) => Some(baker?.condition(file).value),
+    };
+    Some(BakedConditional {
+        requirements,
+        effect: conditional.effect.clone(),
+    })
+}
+
+fn requirements_of(
+    file: &EnchantmentFile,
+    component: EnchantmentEffectComponentType,
+) -> Vec<&ConditionFile<NoReference>> {
+    use EnchantmentEffectComponentType as Component;
+    let effects = &file.effects;
+    match component {
+        Component::DamageProtection => conditional(&effects.damage_protection),
+        Component::DamageImmunity => conditional(&effects.damage_immunity),
+        Component::Damage => conditional(&effects.damage),
+        Component::SmashDamagePerFallenBlock => conditional(&effects.smash_damage_per_fallen_block),
+        Component::Knockback => conditional(&effects.knockback),
+        Component::ArmorEffectiveness => conditional(&effects.armor_effectiveness),
+        Component::PostAttack => effects
+            .post_attack
+            .iter()
+            .flatten()
+            .filter_map(|targeted| targeted.requirements.as_ref())
+            .collect(),
+        Component::PostPiercingAttack => conditional(&effects.post_piercing_attack),
+        Component::HitBlock => conditional(&effects.hit_block),
+        Component::ItemDamage => conditional(&effects.item_damage),
+        Component::EquipmentDrops => effects
+            .equipment_drops
+            .iter()
+            .flatten()
+            .filter_map(|drop| drop.requirements.as_ref())
+            .collect(),
+        Component::LocationChanged => conditional(&effects.location_changed),
+        Component::Tick => conditional(&effects.tick),
+        Component::AmmoUse => conditional(&effects.ammo_use),
+        Component::ProjectilePiercing => conditional(&effects.projectile_piercing),
+        Component::ProjectileSpawned => conditional(&effects.projectile_spawned),
+        Component::ProjectileSpread => conditional(&effects.projectile_spread),
+        Component::ProjectileCount => conditional(&effects.projectile_count),
+        Component::TridentReturnAcceleration => conditional(&effects.trident_return_acceleration),
+        Component::FishingTimeReduction => conditional(&effects.fishing_time_reduction),
+        Component::FishingLuckBonus => conditional(&effects.fishing_luck_bonus),
+        Component::BlockExperience => conditional(&effects.block_experience),
+        Component::MobExperience => conditional(&effects.mob_experience),
+        Component::RepairWithXp => conditional(&effects.repair_with_xp),
+        Component::Attributes
+        | Component::CrossbowChargeTime
+        | Component::CrossbowChargingSounds
+        | Component::TridentSound
+        | Component::PreventEquipmentDrop
+        | Component::PreventArmorChange
+        | Component::TridentSpinAttackStrength => Vec::new(),
+    }
+}
+
+fn conditional<E>(effects: &Option<Vec<ConditionalEffect<E>>>) -> Vec<&ConditionFile<NoReference>> {
+    effects
+        .iter()
+        .flatten()
+        .filter_map(|conditional| conditional.requirements.as_ref())
+        .collect()
+}
+
+fn key_set_of(component: EnchantmentEffectComponentType) -> Option<ContextKeySet> {
+    use EnchantmentEffectComponentType as Component;
+    match component {
+        Component::DamageProtection
+        | Component::DamageImmunity
+        | Component::Damage
+        | Component::SmashDamagePerFallenBlock
+        | Component::Knockback
+        | Component::ArmorEffectiveness
+        | Component::PostAttack
+        | Component::EquipmentDrops => Some(ContextKeySet::EnchantedDamage),
+        Component::ItemDamage
+        | Component::AmmoUse
+        | Component::ProjectilePiercing
+        | Component::BlockExperience
+        | Component::RepairWithXp => Some(ContextKeySet::EnchantedItem),
+        Component::PostPiercingAttack
+        | Component::Tick
+        | Component::ProjectileSpawned
+        | Component::ProjectileSpread
+        | Component::ProjectileCount
+        | Component::TridentReturnAcceleration
+        | Component::FishingTimeReduction
+        | Component::FishingLuckBonus
+        | Component::MobExperience => Some(ContextKeySet::EnchantedEntity),
+        Component::LocationChanged => Some(ContextKeySet::EnchantedLocation),
+        Component::HitBlock => Some(ContextKeySet::HitBlock),
+        Component::Attributes
+        | Component::CrossbowChargeTime
+        | Component::CrossbowChargingSounds
+        | Component::TridentSound
+        | Component::PreventEquipmentDrop
+        | Component::PreventArmorChange
+        | Component::TridentSpinAttackStrength => None,
+    }
+}
