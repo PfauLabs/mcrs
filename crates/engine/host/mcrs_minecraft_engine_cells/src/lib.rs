@@ -22,10 +22,10 @@ pub use autosave::{
 pub use dim::{DimSubAppHandle, apply_dim_edits, drain_dim_despawn_queue, take_dim_outputs};
 pub use dim_cells::DimCells;
 pub use dim_cells_plugin::DimCellsPlugin;
-pub use dim_opening::{GenerationClaim, drain_dim_spawn_queue};
+pub use dim_opening::{GenerationClaim, StartError};
 pub use dim_tick::{DimOutput, TickDimensions, TickDimensionsSet};
 pub use dimension_door::{ClosedDoor, WorldSpawnDimension};
-pub use dimension_orders::OpenListedDimensions;
+pub use dimension_orders::{OpenListedDimensions, drain_dim_spawn_queue};
 pub use dimension_stats::{DimensionLoad, DimensionStat, DimensionStats};
 pub use roster::PlayerRoster;
 pub use sub_app_builder::{ChunkRecordCompression, SynchronousChunkWrites};

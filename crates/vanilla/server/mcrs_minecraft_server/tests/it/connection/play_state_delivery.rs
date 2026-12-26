@@ -34,6 +34,10 @@ fn build_host_app() -> App {
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_plugins(mcrs_minecraft_engine_cells::DimCellsPlugin);
+    app.add_plugins((
+        mcrs_minecraft_engine_generation::GenerationPlugin,
+        mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin,
+    ));
     app.add_plugins(mcrs_minecraft_engine_bridge::DimInputsPlugin);
     app.add_message::<OutboundPlayerPacket>();
     app.add_message::<InboundPlayerSpawn>();

@@ -1,7 +1,6 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_shared::{
@@ -41,6 +40,7 @@ use mcrs_minecraft_engine_dimension::{DimDespawnQueue, LevelEntropy};
 use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
+use mcrs_minecraft_engine_generation::{ColumnRequests, GenerationPlugin};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
@@ -66,6 +66,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_voxel::ColumnPos;
 
 pub fn add_assets(app: &mut App) {
@@ -116,6 +117,7 @@ pub fn make_host_app() -> App {
     app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
+    app.add_plugins((GenerationPlugin, FlatWorldgenPlugin));
     app.add_plugins(DimInputsPlugin);
     app.add_plugins(TabListPlugin);
     app.add_plugins(DisconnectProtocolPlugin);
@@ -200,9 +202,7 @@ fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
 }
 
 pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
-    world(app, label)
-        .resource_mut::<ColumnStoreLink>()
-        .generate_through_world();
+    app.world_mut().entity_mut(label).remove::<ColumnRequests>();
 }
 
 pub fn sub_apps(app: &mut App) -> Vec<&mut SubApp> {

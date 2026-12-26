@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Login;
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
@@ -87,6 +88,7 @@ fn server(host: Option<WorldHost>) -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<DimInputs>();
+    app.init_resource::<RunningDimensions>();
     app.init_resource::<BridgeFrames>();
     app.init_resource::<PendingConnections>();
     app.register_required_components::<ServerSideConnection, OutboundQueue>();

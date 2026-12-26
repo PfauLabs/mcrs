@@ -90,7 +90,7 @@ fn a_server_thread_saves_and_finishes_on_request() {
         let mut thread = ServerThread::start(move || build(folder)).unwrap();
         let deadline = Instant::now() + Duration::from_secs(60);
         let finished = loop {
-            if thread.address().is_some() {
+            if thread.address().is_some() && world.join("level.dat").exists() {
                 thread.request_shutdown();
             }
             if let Some(finished) = thread.try_finish() {

@@ -14,7 +14,7 @@ pub use dimension::DimensionTypeId;
 pub use dimension::HasSkyLight;
 pub use dimension::HasWeather;
 pub use dimension::InDimension;
-pub use dimension_list::DimensionList;
+pub use dimension_list::{DimensionList, find_world_spawn};
 pub use entity_births::EntityBirths;
 pub use entity_ids::EntityIdCounter;
 pub use game_rules::GameRules;

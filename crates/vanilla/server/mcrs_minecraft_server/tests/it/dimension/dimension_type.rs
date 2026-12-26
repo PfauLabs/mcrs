@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_host::enqueue_dim_spawns;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
@@ -135,7 +136,12 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
             continue;
         }
         ran = true;
-        let dimensions = support::preset(name);
+        let mut dimensions = support::preset(name);
+        for entry in dimensions.values_mut() {
+            if entry.generator == ChunkGenerator::Debug {
+                entry.generator = support::flat_without_layers();
+            }
+        }
         let mut app = host_spawning(&dimensions);
         row(
             failed,

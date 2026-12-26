@@ -7,6 +7,8 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension as DimensionKey, Dim
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 
+use crate::dimension_list::{DimensionList, find_world_spawn};
+
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct RunningDimensions(Arc<Vec<RunningDimension>>);
 
@@ -32,10 +34,9 @@ impl RunningDimensions {
     pub fn world_spawn(
         &self,
         saved: Option<&ResourceKeyBuf<DimensionKey>>,
+        listed: Option<&DimensionList>,
     ) -> Option<&RunningDimension> {
-        saved
-            .and_then(|saved| self.find(saved))
-            .or_else(|| self.iter().find(|dimension| dimension.key == OVERWORLD))
+        find_world_spawn(saved, listed, |key| self.find(key))
     }
 
     pub fn insert(&mut self, dimension: RunningDimension) {

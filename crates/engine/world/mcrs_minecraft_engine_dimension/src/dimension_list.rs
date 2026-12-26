@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
@@ -45,4 +46,15 @@ impl DimensionList {
     pub fn is_empty(&self) -> bool {
         self.keys.is_empty()
     }
+}
+
+pub fn find_world_spawn<T>(
+    saved: Option<&ResourceKeyBuf<Dimension>>,
+    listed: Option<&DimensionList>,
+    find: impl Fn(&ResourceKeyBuf<Dimension>) -> Option<T>,
+) -> Option<T> {
+    saved
+        .and_then(&find)
+        .or_else(|| find(&OVERWORLD.into()))
+        .or_else(|| find(listed?.keys.first()?))
 }

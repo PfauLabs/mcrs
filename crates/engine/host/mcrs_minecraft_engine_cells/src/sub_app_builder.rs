@@ -33,8 +33,8 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, HasSkyLight,
-    HasWeather, LevelEntropy, WorldSave, WorldSource,
+    DimensionList, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
+    HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_dimensions::{
     DimSpawnRequest, DimensionError, DimensionOrders, DimensionStorage, GeneratorFailure,
@@ -60,6 +60,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_save::{Autosave, DimensionFile, SaveError, write_dimension_file};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::DimensionRecipe;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
 #[derive(Clone)]
 pub(crate) struct DimensionFacts {
@@ -101,9 +102,7 @@ impl DimensionFacts {
                 &environment,
             )
             .can_have_weather,
-            generator: host
-                .get_resource::<GeneratorTypes>()
-                .and_then(|types| types.get(request.recipe.generator.location())),
+            generator: generator_row(host, &request.recipe.generator)?,
         })
     }
 
@@ -114,6 +113,23 @@ impl DimensionFacts {
             has_sky_light: self.has_sky,
         }
     }
+}
+
+fn generator_row(
+    host: &World,
+    generator: &ChunkGenerator,
+) -> Result<Option<GeneratorType>, DimSpawnError> {
+    let row = host
+        .get_resource::<GeneratorTypes>()
+        .and_then(|types| types.get(generator.location()));
+    if row.is_none() && !is_claimed_without_a_row(generator) {
+        return Err(DimSpawnError::NoGeneratorType(generator.clone()));
+    }
+    Ok(row)
+}
+
+fn is_claimed_without_a_row(generator: &ChunkGenerator) -> bool {
+    matches!(generator, ChunkGenerator::Noise(_))
 }
 
 pub(crate) struct CollectedDimension {
@@ -406,21 +422,21 @@ pub(crate) enum DimSpawnError {
     TwoFolders,
     #[error(transparent)]
     NotInSeed(#[from] NotInSeed),
+    #[error("no plugin adds the generator type {}", .0.location())]
+    NoGeneratorType(ChunkGenerator),
     #[error(transparent)]
     Generator(#[from] GeneratorFailure),
     #[error(transparent)]
     Save(#[from] SaveError),
-    #[error("the dimension was closed while it opened")]
-    Closed,
 }
 
 impl From<DimSpawnError> for DimensionError {
     fn from(error: DimSpawnError) -> Self {
         match error {
+            DimSpawnError::NoGeneratorType(generator) => Self::NoGeneratorType(generator),
             DimSpawnError::Generator(error) => Self::Generator(error),
             DimSpawnError::Save(error) => Self::Save(error),
             DimSpawnError::DimensionOutsideSave => Self::OutsideSave,
-            DimSpawnError::Closed => Self::ClosedWhileOpening,
             error => Self::NotBuilt(error.to_string()),
         }
     }
@@ -447,6 +463,9 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
     }
     if let Some(save) = host.get_resource::<WorldSave>() {
         sub_app.insert_resource(save.clone());
+    }
+    if let Some(list) = host.get_resource::<DimensionList>() {
+        sub_app.insert_resource(list.clone());
     }
     if let Some(spawn) = host.get_resource::<mcrs_minecraft_engine_shared::SpawnOverride>() {
         sub_app.insert_resource(*spawn);

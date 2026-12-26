@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_cells::{DimSubAppHandle, TickDimensions, TickDimension
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::LoginState;
@@ -28,7 +29,6 @@ use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use crate::mock_connection;
 use crate::support::{self, row, rows_hold};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use std::sync::Arc;
 
 fn build_host_app() -> App {
     let mut app = crate::host_app::make_host_app();
@@ -98,7 +98,15 @@ fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) 
 }
 
 fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {
-    let label = app.world_mut().spawn((DimSubAppHandle, key)).id();
+    let label = app.world_mut().spawn((DimSubAppHandle, key.clone())).id();
+    app.world_mut()
+        .resource_mut::<RunningDimensions>()
+        .insert(RunningDimension {
+            label,
+            key,
+            dimension_type: support::dimension_type("minecraft:overworld"),
+            has_weather: false,
+        });
     app.world_mut().resource_mut::<DimInputs>().insert(label);
     label
 }
@@ -334,10 +342,10 @@ fn no_duplicate_spawn_on_reread() {
     );
 }
 
-fn joining_players_share_the_baked_dimension_list(
+fn joining_players_get_the_running_dimensions(
     app: &mut App,
     dim_label: Entity,
-    baked: &Arc<[ResourceKeyBuf<Dimension>]>,
+    running: &[ResourceKeyBuf<Dimension>],
 ) {
     for _ in 0..2 {
         let (connection, host_anchor) = spawn_accepted_connection(app);
@@ -350,12 +358,12 @@ fn joining_players_share_the_baked_dimension_list(
         .collect();
     assert_eq!(lists.len(), 2);
     for sent in &lists {
-        assert!(Arc::ptr_eq(sent, baked));
+        assert_eq!(**sent, *running);
     }
 }
 
 #[test]
-fn entering_the_game_spawns_the_player_once_and_shares_the_baked_dimension_list() {
+fn entering_the_game_spawns_the_player_once_and_sends_the_running_dimensions() {
     let mut failed = Vec::new();
     row(
         &mut failed,
@@ -369,20 +377,16 @@ fn entering_the_game_spawns_the_player_once_and_shares_the_baked_dimension_list(
     );
 
     let mut app = build_host_app();
-    let list = support::dimension_list_with_extra();
-    let baked = Arc::clone(list.keys());
-    app.insert_resource(list);
-    let dim_label = live_dimension(
-        &mut app,
-        mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-    );
+    let overworld =
+        ResourceKeyBuf::<Dimension>::from(mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD);
+    let dim_label = live_dimension(&mut app, overworld.clone());
     row(&mut failed, "the transition sends one spawn", || {
         game_transition_emits_initial_spawn(&mut app, dim_label);
     });
     row(
         &mut failed,
-        "joining players share the baked dimension list",
-        || joining_players_share_the_baked_dimension_list(&mut app, dim_label, &baked),
+        "joining players get the running dimensions",
+        || joining_players_get_the_running_dimensions(&mut app, dim_label, &[overworld]),
     );
     rows_hold(failed);
 }

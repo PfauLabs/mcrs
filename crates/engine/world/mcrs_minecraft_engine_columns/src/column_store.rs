@@ -14,13 +14,8 @@ use crate::column_generation::{
     ColumnWant, GenerationAnswer, GenerationOutcome, GenerationPin, WantKind,
 };
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer};
-use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-use mcrs_minecraft_engine_section::air_section;
 use mcrs_minecraft_engine_session::min_column_distance;
-use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-use mcrs_minecraft_volume::ColumnLayout;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
@@ -105,25 +100,6 @@ enum Generation {
     #[default]
     Off,
     World,
-    Air {
-        layout: ColumnLayout,
-        biome: u8,
-    },
-}
-
-impl Generation {
-    fn fill_missing(self, answer: ColumnStoreOutput) -> ColumnStoreOutput {
-        match (self, answer) {
-            (Self::Air { layout, biome }, StoreOutput::Missing { key }) => StoreOutput::Found {
-                key,
-                chunk: VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: air_column(layout, biome),
-                },
-            },
-            (_, answer) => answer,
-        }
-    }
 }
 
 pub(crate) struct ColumnRead {
@@ -295,30 +271,13 @@ pub(crate) enum NoColumn {
     Refused,
 }
 
-fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
-    let mut column = StoredColumn::new(
-        ChunkStatus::Full,
-        layout.min_section_y(),
-        ColumnHeightmapSet::new(layout),
-    );
-    let section = StoredSection::new(air_section(), BiomePalette::homogeneous(biome), None, None);
-    column
-        .sections
-        .extend(layout.section_ys().map(|_| section.clone()));
-    column
-}
-
 impl ColumnStoreLink {
     pub fn generate_through_world(&mut self) {
         self.generation = Generation::World;
     }
 
-    pub fn fill_missing_with_air(&mut self, layout: ColumnLayout, biome: u8) {
-        self.generation = Generation::Air { layout, biome };
-    }
-
     #[must_use]
-    pub fn generates(&self) -> bool {
+    pub(crate) fn generates(&self) -> bool {
         self.generation == Generation::World
     }
 
@@ -388,11 +347,10 @@ impl ColumnStoreLink {
             .store_answers
             .saturating_add(count(answers.len()));
         self.gets_in_flight = self.gets_in_flight.saturating_sub(answers.len());
-        let generation = self.generation;
         self.arrive(
             answers
                 .into_iter()
-                .map(|answer| Answer::Stored(Box::new(generation.fill_missing(answer)))),
+                .map(|answer| Answer::Stored(Box::new(answer))),
         );
     }
 

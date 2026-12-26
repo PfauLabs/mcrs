@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::install_registries;
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
+use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{loot_registries, replies, rows_hold, run_case};
+use crate::support::{air_section, loot_registries, replies, rows_hold, run_case};
 
 pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);

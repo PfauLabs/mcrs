@@ -11,12 +11,12 @@ use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_shared::WallClockStart;
 
 use crate::dim_cells::{DimCells, tick_dimensions};
-use crate::dim_opening::Openings;
+use crate::dim_opening::{Openings, StartFailures};
 use crate::dim_tick::{TickDimensions, TickDimensionsSet};
 use crate::dimension_orders::{
-    CalledOrders, OpenListedDimensions, RunningOrders, StartFolders, advance_orders,
-    answer_ended_openings, carry_out_orders, open_listed_dimensions, openings_ended, orders_run,
-    orders_wait, read_start_folders, start_list_arrives,
+    CalledOrders, DeletedFolder, OpenListedDimensions, RunningOrders, advance_orders,
+    answer_ended_openings, carry_out_orders, deleted_folder_waits, empty_deleted_folder,
+    open_listed_dimensions, openings_ended, orders_run, orders_wait,
 };
 use crate::folder_claims::FolderClaims;
 use crate::roster::PlayerRoster;
@@ -35,15 +35,16 @@ impl Plugin for DimCellsPlugin {
         app.init_resource::<CalledOrders>();
         app.init_resource::<FolderClaims>();
         app.init_resource::<RunningOrders>();
-        app.init_resource::<StartFolders>();
+        app.init_resource::<DeletedFolder>();
         app.init_resource::<StartListWriter>();
+        app.init_resource::<StartFailures>();
         app.init_resource::<DimDespawnQueue>();
         app.add_message::<OpenListedDimensions>();
         app.add_systems(
             Last,
             (
-                read_start_folders.run_if(on_message::<OpenListedDimensions>),
-                open_listed_dimensions.run_if(start_list_arrives),
+                open_listed_dimensions.run_if(on_message::<OpenListedDimensions>),
+                empty_deleted_folder.run_if(deleted_folder_waits),
                 answer_ended_openings.run_if(openings_ended),
                 advance_orders.run_if(orders_run),
                 carry_out_orders.run_if(orders_wait),

@@ -7,8 +7,10 @@ use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::{
+    Dimension, DimensionLabel, DimensionList, DimensionTypeConfig, GameRules, RunningDimension,
+    RunningDimensions,
+};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
@@ -58,6 +60,7 @@ impl SpawnColumns {
 pub(crate) struct SpawnSite<'w, 's> {
     saved: Option<Res<'w, SavedSpawn>>,
     running: Option<Res<'w, RunningDimensions>>,
+    listed: Option<Res<'w, DimensionList>>,
     own: Option<Res<'w, DimensionLabel>>,
     default_mode: Option<Res<'w, DefaultGameMode>>,
     rules: Option<Res<'w, GameRules>>,
@@ -184,9 +187,10 @@ impl SpawnSite<'_, '_> {
     }
 
     fn respawn_dimension(&self, saved: Option<&SavedSpawn>) -> Option<&RunningDimension> {
-        self.running
-            .as_deref()?
-            .world_spawn(saved.map(|saved| &saved.0.dimension))
+        self.running.as_deref()?.world_spawn(
+            saved.map(|saved| &saved.0.dimension),
+            self.listed.as_deref(),
+        )
     }
 
     fn default_mode(&self) -> GameMode {
@@ -212,13 +216,7 @@ impl SpawnSite<'_, '_> {
             min_y: config.min_y,
             max_y: config.max_y(),
         };
-        let height_fix = || {
-            if self.spawns_over_void(index, spawn, config.min_y) {
-                None
-            } else {
-                blocks.height_fix(spawn)
-            }
-        };
+        let height_fix = || blocks.height_fix(spawn);
         if self.default_mode() == GameMode::Adventure {
             return height_fix().unwrap_or(centre);
         }
@@ -231,15 +229,6 @@ impl SpawnSite<'_, '_> {
             })
             .or_else(height_fix)
             .unwrap_or(centre)
-    }
-
-    fn spawns_over_void(&self, index: &ColumnIndex, spawn: BlockPos, min_y: i32) -> bool {
-        self.store
-            .as_deref()
-            .is_some_and(|store| !store.generates())
-            && self
-                .heights(index, spawn.x, spawn.z)
-                .is_some_and(|heights| heights.surface < min_y)
     }
 
     fn search_radius(&self) -> u32 {
