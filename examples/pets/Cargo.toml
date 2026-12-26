@@ -1,0 +1,37 @@
+[package]
+name = "mcrs_minecraft_pets"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "mcrs_minecraft_pets"
+path = "src/main.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bevy_log.workspace = true
+glam.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_engine_mob_navigation.workspace = true
+mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_goals.workspace = true
+mcrs_minecraft_mob_control.workspace = true
+mcrs_minecraft_mob_view.workspace = true
+mcrs_minecraft_server.workspace = true
+mcrs_minecraft_vanilla_mob_ai.workspace = true
+tokio.workspace = true
