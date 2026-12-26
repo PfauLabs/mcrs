@@ -11,9 +11,9 @@ use mcrs_minecraft_collision_shape::BlockMotion;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
 use mcrs_minecraft_collision_shape::ContextShape;
+use mcrs_minecraft_collision_shape::FLUID_WALLS;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::StateSpec;
-use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::TagKey;
 use mcrs_voxel::BlockStateId;
@@ -50,13 +50,6 @@ const TAG_FLAGS: [(TagKey<'static, Block>, BlockFlags); 15] = [
         block_tag_keys::BLOCKS_FLUID_FLOW,
         BlockFlags::BLOCKS_FLUID_FLOW,
     ),
-];
-
-const FLUID_WALLS: [(Direction, BlockFlags); 4] = [
-    (Direction::North, BlockFlags::FLUID_WALL_NORTH),
-    (Direction::South, BlockFlags::FLUID_WALL_SOUTH),
-    (Direction::West, BlockFlags::FLUID_WALL_WEST),
-    (Direction::East, BlockFlags::FLUID_WALL_EAST),
 ];
 
 const SOURCE_AMOUNT: u8 = 8;

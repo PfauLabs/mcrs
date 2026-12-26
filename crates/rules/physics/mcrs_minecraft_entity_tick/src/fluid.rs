@@ -5,13 +5,14 @@ use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::FLUID_WALLS;
 use mcrs_minecraft_collision_shape::StateCollision;
+use mcrs_minecraft_collision_shape::normalized;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::any_section;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
-use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::fluid_level_height;
 use mcrs_minecraft_core::fluid_surface_height;
 use mcrs_minecraft_motion_state::BodyState;
@@ -31,13 +32,6 @@ pub const LAVA_CURRENT: f64 = 0.002_333_333_333_333_333_5;
 pub const FAST_LAVA_CURRENT: f64 = 0.007;
 const SLOW_SQUARED: f64 = 9.0e-6;
 const LEAST_PUSH: f64 = 0.004_500_000_000_000_000_5;
-
-const SIDES: [(Direction, BlockFlags); 4] = [
-    (Direction::North, BlockFlags::FLUID_WALL_NORTH),
-    (Direction::South, BlockFlags::FLUID_WALL_SOUTH),
-    (Direction::West, BlockFlags::FLUID_WALL_WEST),
-    (Direction::East, BlockFlags::FLUID_WALL_EAST),
-];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Immersion {
@@ -180,15 +174,6 @@ pub(crate) fn surface_height<W: CollisionWorld, B: BodyView>(
     ))
 }
 
-pub(crate) fn normalized(vector: DVec3) -> DVec3 {
-    let length = vector.length();
-    if length < CLIP {
-        DVec3::ZERO
-    } else {
-        vector / length
-    }
-}
-
 fn flow<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     cell: &StateCollision,
@@ -198,7 +183,7 @@ fn flow<W: CollisionWorld, B: BodyView>(
     let falls = cell.flags.contains(BlockFlags::FALLING_FLUID);
     let mut sum = DVec3::ZERO;
     let mut beside_wall = false;
-    for (side, wall) in SIDES {
+    for (side, wall) in FLUID_WALLS {
         let side = side.normal();
         let beside_at = at + side;
         let beside = state(view, beside_at);

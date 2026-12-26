@@ -2,6 +2,7 @@ use crate::{BodyFlags, ControlInput, PathEnd};
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_shape::normalized;
 use mcrs_minecraft_path::{Node, Path, PathStatus};
 use mcrs_voxel::BlockPos;
 
@@ -308,15 +309,6 @@ fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
     (position.x - (f64::from(node.x) + 0.5)).abs() < limit
         && (position.z - (f64::from(node.z) + 0.5)).abs() < limit
         && (position.y - f64::from(node.y)).abs() < 1.0
-}
-
-fn normalized(vector: DVec3) -> DVec3 {
-    let length = vector.length();
-    if length < f64::from(1.0e-5_f32) {
-        DVec3::ZERO
-    } else {
-        vector / length
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

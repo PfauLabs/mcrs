@@ -15,6 +15,7 @@ use mcrs_minecraft_collision_query::intersects;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::ShapeClass;
+use mcrs_minecraft_collision_shape::normalized;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
@@ -269,7 +270,7 @@ pub(crate) fn accelerate(body: &mut BodyState, input: MoveInput, speed: f32, yaw
         return;
     }
     if squared > 1.0 {
-        vector = fluid::normalized(vector);
+        vector = normalized(vector);
     }
     vector *= f64::from(speed);
     let angle = trig::radians_from_degrees(yaw);
