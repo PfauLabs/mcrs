@@ -81,19 +81,11 @@ The carried state holds only the player components that are registered for persi
 
 The same document describes how commands work across worlds. A command runs in one world. Its effects on other worlds are messages, and the host forwards them between ticks. The page [Add a command](/docs/en/plugins/commands/) shows how a handler writes such an effect.
 
-## You cannot create a dimension at run time yet
+## Create and close dimensions while the server runs
 
-<Aside type="caution" title="WIP">
-The dimension list is fixed when the server starts. A lobby or a minigame cannot create a world for a match and remove it afterwards.
+The dimension list is not fixed at start. A plugin creates, opens, saves, closes and deletes dimensions with the system parameter `Dimensions`, and gives each new dimension a chunk generator.[^546] [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) shows the calls.
 
-The plan has three messages:[^546]
-
-- A public message adds a dimension world with a name, a dimension type, a chunk source and its plugins.[^281]
-- One message removes a dimension world and moves its players first.
-- One message moves a player to a named world and position, and a plugin can cancel it.[^283]
-
-The plan needs players that arrive in the target dimension as full players, user plugins inside every dimension world and the chunk source above.[^142][^280] It sets a direction without a promise.
-</Aside>
+A public way for the server app to move a player, and an event that a plugin can cancel for it, are planned.[^283]
 
 Next: [Remove and replace vanilla parts](/docs/en/plugins/customize-server/).
 
@@ -101,7 +93,5 @@ Next: [Remove and replace vanilla parts](/docs/en/plugins/customize-server/).
 [^280]: <Status issue={280} /> Lets user plugins run inside every dimension world.
 [^357]: <Status issue={357} /> The decision that global mutable state has one writer.
 [^159]: <Status issue={159} /> One registry of persisted components for saving, handover and dimension travel.
-[^546]: <Status issue={546} /> Plans to create and remove dimension worlds at run time and move players between them.
-[^281]: <Status issue={281} /> Plans the chunk source as a replaceable plugin point, with empty and flat sources.
+[^546]: <Status issue={546} /> Tracks how to create and remove dimension worlds at run time and move players between them.
 [^283]: <Status issue={283} /> Tracks public player events that a plugin can cancel.
-[^142]: <Status issue={142} /> Tracks that players arrive in the target dimension as full players.
