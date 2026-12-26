@@ -1,5 +1,5 @@
 use crate::SlotView;
-use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
+use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
 
 const UNKNOWN: &SlotView = &SlotView::Unknown;
 const EMPTY: &SlotView = &SlotView::Stack(None);
@@ -8,18 +8,8 @@ const EMPTY: &SlotView = &SlotView::Stack(None);
 pub struct ClientView {
     len: usize,
     rest: Rest,
-    differing: SortedVec<(usize, SlotView), ByIndex>,
+    differing: SortedVec<(usize, SlotView), ByFirst>,
     cursor: SlotView,
-}
-
-struct ByIndex;
-
-impl SortKey<'_, (usize, SlotView)> for ByIndex {
-    type Key = usize;
-
-    fn key(&(index, _): &(usize, SlotView)) -> usize {
-        index
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -73,20 +63,16 @@ impl ClientView {
 
     pub fn fill_empty(&mut self) {
         self.rest = Rest::Empty;
-        self.differing.clear();
+        self.differing = SortedVec::new();
         self.cursor = SlotView::Stack(None);
     }
 
     #[must_use]
     pub fn entry(&self, slot: ViewSlot) -> Option<&SlotView> {
         match slot {
-            ViewSlot::Menu(index) if index < self.len => Some(match self.find(index) {
-                Ok(at) => self
-                    .differing
-                    .get(at)
-                    .map_or(self.rest.view(), |(_, view)| view),
-                Err(_) => self.rest.view(),
-            }),
+            ViewSlot::Menu(index) if index < self.len => {
+                Some((self.differing.find(&index)).map_or(self.rest.view(), |(_, view)| view))
+            }
             ViewSlot::Menu(_) => None,
             ViewSlot::Cursor => Some(&self.cursor),
         }
@@ -105,15 +91,8 @@ impl ClientView {
             self.differing.remove(&index);
             return true;
         }
-        if self.find(index).is_err() {
-            self.differing.reserve_exact(1);
-        }
-        self.differing.insert((index, view), OnEqual::Replace);
+        self.differing.insert_exact((index, view), OnEqual::Replace);
         true
-    }
-
-    fn find(&self, index: usize) -> Result<usize, usize> {
-        self.differing.binary_search_by_key(&index, |&(at, _)| at)
     }
 }
 

@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use bevy_ecs::component::Component;
 use mcrs_minecraft_engine_item::SLOT_LIMIT;
-use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
+use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
 
 use crate::Gate;
 use crate::SlotAccess;
@@ -10,18 +10,8 @@ use crate::SlotAccess;
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct SlotPolicy {
     rest: SlotAccess,
-    exceptions: SortedVec<(u16, SlotAccess), ByIndex>,
+    exceptions: SortedVec<(u16, SlotAccess), ByFirst>,
     settable: u32,
-}
-
-struct ByIndex;
-
-impl SortKey<'_, (u16, SlotAccess)> for ByIndex {
-    type Key = u16;
-
-    fn key(&(index, _): &(u16, SlotAccess)) -> u16 {
-        index
-    }
 }
 
 impl SlotPolicy {
@@ -45,7 +35,7 @@ impl SlotPolicy {
 
     #[must_use]
     pub fn access(&self, index: u16) -> SlotAccess {
-        let entry = self.find(index).ok().and_then(|at| self.exceptions.get(at));
+        let entry = self.exceptions.find(&index);
         entry.map_or(self.rest, |&(_, access)| access).clamped()
     }
 
@@ -57,14 +47,8 @@ impl SlotPolicy {
             self.exceptions.remove(&index);
             return;
         }
-        if self.find(index).is_err() {
-            self.exceptions.reserve_exact(1);
-        }
-        self.exceptions.insert((index, access), OnEqual::Replace);
-    }
-
-    fn find(&self, index: u16) -> Result<usize, usize> {
-        self.exceptions.binary_search_by_key(&index, |&(at, _)| at)
+        self.exceptions
+            .insert_exact((index, access), OnEqual::Replace);
     }
 }
 
