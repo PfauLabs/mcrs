@@ -3053,16 +3053,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Chicken",
-      "fingerprint": "6898c209435fd88f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Cow",
-      "fingerprint": "c74ede655ec93527"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::FarmAnimal",
       "fingerprint": "86ea32d78b18bbe4"
     },
@@ -3070,16 +3060,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::PIG_GOALS",
       "fingerprint": "76333b210ff0e863"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Pig",
-      "fingerprint": "2503b3650382a8ec"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Sheep",
-      "fingerprint": "1509bc35856e18c7"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6033,11 +6013,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::control_flags::ControlFlags::contains",
-      "fingerprint": "47f45fb6fc153a69"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_mob_view::control_flags::ControlFlags::is_empty",
       "fingerprint": "9bd97a4d9ff5d70e"
     },
@@ -6460,11 +6435,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_vanilla_light::cold_light::ColdLightLink::answered",
       "fingerprint": "fb8fba2209efbb7f"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::FarmAnimalGoals::selector",
-      "fingerprint": "43f5900dde652477"
     },
     {
       "rule": "unwired-code",
