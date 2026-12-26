@@ -7,7 +7,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{NameLookup, NameTable};
-use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Saved};
+use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, InternedNames, Saved};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -216,58 +216,25 @@ fn shaped<'a>(
 
 #[derive(Default)]
 pub struct ScratchNames {
-    interned: Vec<ResourceLocationBuf>,
+    interned: InternedNames,
 }
 
 impl ScratchNames {
     #[must_use]
     pub fn of<'a>(saved: impl IntoIterator<Item = DataValueRef<'a>>) -> Self {
-        let mut interned = Vec::new();
-        for value in saved {
-            collect(value, &mut interned);
+        Self {
+            interned: InternedNames::of([], saved),
         }
-        interned.sort();
-        interned.dedup();
-        Self { interned }
     }
 
     fn of_components(components: &NbtCompound) -> Self {
-        let mut interned = Vec::new();
-        for (key, value) in &components.child_tags {
-            interned.extend(ResourceLocationBuf::read(key));
-            collect(value.into(), &mut interned);
+        let entries = &components.child_tags;
+        Self {
+            interned: InternedNames::of(
+                entries.iter().map(|(key, _)| key.as_str()),
+                entries.iter().map(|(_, value)| value.into()),
+            ),
         }
-        interned.sort();
-        interned.dedup();
-        Self { interned }
-    }
-
-    fn interned_id(&self, name: ResourceLocation<'_>) -> Option<u16> {
-        let index = self
-            .interned
-            .binary_search_by(|candidate| candidate.as_location().cmp(&name))
-            .ok()?;
-        u16::try_from(index).ok()
-    }
-
-    fn interned_name(&self, id: u16) -> Option<ResourceLocation<'_>> {
-        self.interned
-            .get(usize::from(id))
-            .map(ResourceLocationBuf::as_location)
-    }
-}
-
-fn collect(value: DataValueRef<'_>, names: &mut Vec<ResourceLocationBuf>) {
-    if let Some(text) = value.as_str() {
-        let text = text.strip_prefix('#').unwrap_or(text);
-        names.extend(ResourceLocationBuf::read(text));
-    }
-    for item in value.items().into_iter().flatten() {
-        collect(item, names);
-    }
-    for (key, value) in value.entries().into_iter().flatten() {
-        names.extend(ResourceLocationBuf::read(key));
-        collect(value, names);
     }
 }
 
@@ -284,23 +251,23 @@ impl NameLookup for ScratchNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         match listed(table) {
             Some(names) => u16::try_from(names.iter().position(|known| *known == name)?).ok(),
-            None => self.interned_id(name),
+            None => self.interned.id(table, name),
         }
     }
 
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         match listed(table) {
             Some(names) => names.get(usize::from(id)).copied(),
-            None => self.interned_name(id),
+            None => self.interned.name(table, id),
         }
     }
 
-    fn tag_id(&self, _table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        self.interned_id(name)
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.interned.tag_id(table, name)
     }
 
-    fn tag_name(&self, _table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.interned_name(id)
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.interned.tag_name(table, id)
     }
 }
 

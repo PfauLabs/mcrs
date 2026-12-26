@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod interned_names;
 mod number_seed;
 mod page_bound;
 mod saved;
@@ -15,6 +16,7 @@ mod value_reader;
 mod wire_writer;
 mod written;
 
+pub use interned_names::InternedNames;
 pub use saved::Saved;
 pub use saved_place::SavedPlace;
 pub use saved_seed::SavedSeed;

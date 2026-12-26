@@ -8,12 +8,12 @@ use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
     MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
 };
-use mcrs_minecraft_item_shape::{NameLookup, NameTable, RootId, TextTape};
+use mcrs_minecraft_item_shape::{NameLookup, RootId, TextTape};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::de::{self, DeserializeSeed};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::interned_names::InternedNames;
 use crate::saved::Saved;
 use crate::saved_seed::SavedSeed;
 
@@ -74,7 +74,7 @@ struct Canonical {
 
 impl Canonical {
     fn read(root: RootId, file: DataValueRef<'_>) -> Result<Self, de::value::Error> {
-        let names = InternedNames::of(file);
+        let names = InternedNames::of([], [file]);
         let bytes = read_shaped(root, &names, file.into_deserializer())
             .map_err(<de::value::Error as de::Error>::custom)?;
         let saved = Saved::at_root(SHAPES, root, &bytes, &names).ok_or_else(|| {
@@ -115,7 +115,7 @@ impl<'de> Deserialize<'de> for ComponentPatchFile {
 }
 
 fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
-    let names = InternedNames::of(patch);
+    let names = InternedNames::of([], [patch]);
     let mut bytes = Vec::new();
     for (name, value) in patch.entries().into_iter().flatten() {
         let Some(kind) = DataComponentType::read(name) else {
@@ -128,58 +128,4 @@ fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
         }
     }
     Ok(())
-}
-
-struct InternedNames(Vec<ResourceLocationBuf>);
-
-impl InternedNames {
-    fn of(value: DataValueRef<'_>) -> Self {
-        let mut names = Vec::new();
-        collect(value, &mut names);
-        names.sort();
-        names.dedup();
-        Self(names)
-    }
-}
-
-fn collect(value: DataValueRef<'_>, names: &mut Vec<ResourceLocationBuf>) {
-    if let Some(text) = value.as_str() {
-        collect_name(text, names);
-    }
-    for item in value.items().into_iter().flatten() {
-        collect(item, names);
-    }
-    for (key, value) in value.entries().into_iter().flatten() {
-        collect_name(key, names);
-        collect(value, names);
-    }
-}
-
-fn collect_name(text: &str, names: &mut Vec<ResourceLocationBuf>) {
-    let text = text.strip_prefix('#').unwrap_or(text);
-    names.extend(ResourceLocationBuf::read(text));
-}
-
-impl NameLookup for InternedNames {
-    fn id(&self, _table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        let index = self
-            .0
-            .binary_search_by(|candidate| candidate.as_location().cmp(&name))
-            .ok()?;
-        u16::try_from(index).ok()
-    }
-
-    fn name(&self, _table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.0
-            .get(usize::from(id))
-            .map(ResourceLocationBuf::as_location)
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        self.id(table, name)
-    }
-
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.name(table, id)
-    }
 }
