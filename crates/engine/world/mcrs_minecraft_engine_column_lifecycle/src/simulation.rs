@@ -220,6 +220,7 @@ fn shift_coverage(
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[component(storage = "SparseSet")]
 pub struct SimulationTicket {
     dim: Entity,
     area: SimulationArea,
