@@ -1395,6 +1395,8 @@ off, REG-NET-008 states the content.
   - When a data pack adds a recipe that the server does not send, the tags of the recipe do not stay
     by condition 3.
   - A left-out tag has no members on the client (REG-NET-009). Each test of it is false.
+    The exception is a later packet that has no record of the registry. The client then keeps the
+    former tags of that registry (REG-NET-009).
 - **Postconditions:** the client joins. Its prediction, sounds, render, tooltips, recipes and
   screens are the same as with the full packet. REG-DEV-005 lists the differences that a player can
   see.
