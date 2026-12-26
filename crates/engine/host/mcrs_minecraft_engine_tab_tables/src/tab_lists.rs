@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to, to_targe
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tab_list::{OutboundTabNode, OutboundTabPlayer, TabPlayers, TabSource};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication_codec::remove_packet;
 use mcrs_minecraft_tab_list::{
@@ -155,6 +156,7 @@ impl TabLists {
         &mut self,
         joiners: impl Iterator<Item = NewTabPlayer>,
         name_order: impl Iterator<Item = Uuid>,
+        names: &impl NameLookup,
         own: &mut Vec<OutboundPlayerPacket>,
         packets: &mut Vec<OutboundPlayerPacket>,
     ) {
@@ -167,7 +169,7 @@ impl TabLists {
             entered.extend(TabPlayer::new(joiner, &mut self.texts));
         }
         if !entered.is_empty() {
-            self.admit(&mut entered, name_order, own, packets);
+            self.admit(&mut entered, name_order, names, own, packets);
         }
         entered.shrink_to(MAX_HELD_JOINERS);
         self.work.entered = entered;
@@ -177,6 +179,7 @@ impl TabLists {
         &mut self,
         entered: &mut Vec<TabPlayer>,
         name_order: impl Iterator<Item = Uuid>,
+        names: &impl NameLookup,
         own: &mut Vec<OutboundPlayerPacket>,
         packets: &mut Vec<OutboundPlayerPacket>,
     ) {
@@ -184,12 +187,13 @@ impl TabLists {
             .iter()
             .any(|player| self.departed.contains(&player.uuid))
         {
-            self.finish(packets);
+            self.finish(names, packets);
         }
         let mut greeted = mem::take(&mut self.work.greeted);
         greeted.extend(entered.iter().map(|player| player.uuid));
         self.enter(entered, name_order);
         self.recompute();
+        self.texts.write(names);
         self.greet(&greeted, own);
         greeted.clear();
         self.work.greeted = greeted;
@@ -258,8 +262,8 @@ impl TabLists {
         self.changed = true;
     }
 
-    pub fn finish(&mut self, packets: &mut Vec<OutboundPlayerPacket>) {
-        self.flush(packets);
+    pub fn finish(&mut self, names: &impl NameLookup, packets: &mut Vec<OutboundPlayerPacket>) {
+        self.flush(names, packets);
         if self.departed.is_empty() {
             return;
         }
@@ -358,9 +362,10 @@ impl TabLists {
         }
     }
 
-    pub fn flush(&mut self, packets: &mut Vec<OutboundPlayerPacket>) {
+    pub fn flush(&mut self, names: &impl NameLookup, packets: &mut Vec<OutboundPlayerPacket>) {
         if self.changed {
             self.recompute();
+            self.texts.write(names);
             self.send(Occasion::Change, packets);
             self.send_own_game_modes(packets);
             self.reveal(packets);

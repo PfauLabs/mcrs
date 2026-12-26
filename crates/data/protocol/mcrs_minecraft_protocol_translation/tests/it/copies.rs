@@ -840,7 +840,7 @@ fn encoded(value: &impl Encode) -> Vec<u8> {
 }
 
 fn plain(value: &str) -> RawText<'static> {
-    RawText::from_text(&Text::<ItemHover>::text(value.to_owned())).unwrap()
+    raw_text(&Text::<ItemHover>::text(value.to_owned()))
 }
 
 fn hovered(entity: &str) -> RawText<'static> {
@@ -850,7 +850,12 @@ fn hovered(entity: &str) -> RawText<'static> {
         uuid: Uuid::from_u128(0x00000001_00000002_00000003_00000004),
         name: None,
     });
-    RawText::from_text(&text).unwrap()
+    raw_text(&text)
+}
+
+fn raw_text(text: &Text) -> RawText<'static> {
+    let bytes = encoded(text);
+    RawText::decode(&mut bytes.as_slice()).unwrap().into_owned()
 }
 
 fn sound(protocol: i32, key: &str) -> i32 {

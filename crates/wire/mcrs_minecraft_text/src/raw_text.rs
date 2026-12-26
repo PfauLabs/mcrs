@@ -2,21 +2,12 @@ use std::borrow::Cow;
 use std::io::Write;
 
 use mcrs_minecraft_nbt::{COMPOUND_ID, LIST_ID, STRING_ID, split_wire};
-use mcrs_minecraft_nbt_serde::encode_wire_bytes;
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
 
-use crate::{ItemHover, Text, TextSerde};
+use crate::{ItemHover, Text};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawText<'a>(Cow<'a, [u8]>);
-
-impl RawText<'static> {
-    pub fn from_text<I: TextSerde>(text: &Text<I>) -> Result<RawText<'static>> {
-        let mut bytes = Vec::new();
-        encode_wire_bytes(text, &mut bytes).map_err(Error::other)?;
-        Ok(RawText(Cow::Owned(bytes)))
-    }
-}
 
 impl RawText<'_> {
     pub fn to_text(&self) -> Result<Text<ItemHover>> {

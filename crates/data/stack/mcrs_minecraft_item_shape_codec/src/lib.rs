@@ -33,8 +33,6 @@ pub use shaped_value::ItemPredicateFile;
 pub use shaped_value::MobEffectsFile;
 pub use shaped_value::read_shaped;
 pub use text_writer::list_tag_members;
-pub use text_writer::listed_nbt;
-pub use text_writer::listed_value;
 pub use text_writer::write_text;
 pub use value_reader::read_wire;
 pub use wire_writer::write_wire;

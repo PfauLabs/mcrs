@@ -1,12 +1,12 @@
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{PacketPayload, UnsignedPlayerChat};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape_codec::{list_tag_members, listed_nbt, write_text};
+use mcrs_minecraft_item_shape_codec::{list_tag_members, write_text};
 use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
 use mcrs_minecraft_protocol::{
-    Bounded, Decode, Encode, EncodedBody, ErrorKind, Packet, RawBytes, VarInt, WritePacket,
+    Bounded, Encode, EncodedBody, ErrorKind, Packet, RawBytes, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol_clientbound::chat::FilterMask;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -15,9 +15,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     PlayerChatBody,
 };
 use mcrs_minecraft_protocol_field::CommandSuggestion;
-use mcrs_minecraft_text::RawText;
 use std::borrow::Cow;
-use tracing::warn;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encoding {
@@ -40,10 +38,6 @@ impl Texts<'_> {
             | PacketPayload::Disconnect { .. }
             | PacketPayload::OpenScreen(_)
             | PacketPayload::CommandSuggestions(_) => return Encoding::AtOnce,
-            PacketPayload::TabList(packet) => {
-                self.list_raw(&mut packet.header);
-                self.list_raw(&mut packet.footer);
-            }
             PacketPayload::BlockEntityData(packet) => {
                 if let Some((_, data)) = &mut packet.data {
                     list_tag_members(data, self.names);
@@ -69,6 +63,7 @@ impl Texts<'_> {
             | PacketPayload::SetChunkCacheCenter(_)
             | PacketPayload::SetChunkCacheRadius(_)
             | PacketPayload::PlayerInfo(_)
+            | PacketPayload::TabList(_)
             | PacketPayload::PlayerPosition(_)
             | PacketPayload::PlayerLookAt(_)
             | PacketPayload::PlayerAbilities(_)
@@ -89,21 +84,6 @@ impl Texts<'_> {
             | PacketPayload::CustomPayload { .. } => {}
         }
         Encoding::AtWrite
-    }
-
-    fn list_raw(&mut self, raw: &mut RawText<'static>) {
-        let Some(listed) = listed_nbt(raw.as_bytes(), self.names) else {
-            return;
-        };
-        let [scratch, ..] = &mut *self.scratch;
-        scratch.clear();
-        let listed = listed
-            .encode(&mut *scratch)
-            .and_then(|()| RawText::decode(&mut scratch.as_slice()));
-        match listed {
-            Ok(listed) => raw.copy_from(&listed),
-            Err(error) => warn!("the tags of a text stay named: {error}"),
-        }
     }
 
     pub(crate) fn write_packet<W: WritePacket>(

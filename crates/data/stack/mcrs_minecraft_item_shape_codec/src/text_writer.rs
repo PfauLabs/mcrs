@@ -43,22 +43,12 @@ pub fn write_text<'s, I: TextSerde, L: NameLookup>(
     RawText::decode(&mut bytes)
 }
 
-pub fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
+fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
     if !may_list(bytes, names) {
         return None;
     }
     let mut tag = without_nbt_budget(|| NbtTag::decode(&mut bytes)).ok()?;
     walk_tag(&mut tag, names).then_some(tag)
-}
-
-pub fn listed_value<T: Serialize + DeserializeOwned, L: NameLookup>(
-    value: &T,
-    names: &L,
-) -> Option<T> {
-    if !names.lists_tags() {
-        return None;
-    }
-    relisted(value, names)
 }
 
 pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text> {

@@ -1,5 +1,7 @@
 use mcrs_minecraft_engine_tab_list::{TabLook, TabSkin};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_tab_list::{SkinId, TextId};
 use mcrs_minecraft_text::{IntoText, RawText, Text};
@@ -72,6 +74,8 @@ impl HeldLook {
 #[derive(Debug, Default)]
 pub(crate) struct TabTexts {
     texts: FxHashMap<TextId, RawText<'static>>,
+    unwritten: FxHashMap<TextId, Text>,
+    scratch: Vec<u8>,
     skins: FxHashMap<SkinId, ProfileProperties>,
     names: FxHashMap<NameKey, Option<TextId>>,
     ended: FxHashSet<NameId>,
@@ -81,6 +85,14 @@ pub(crate) struct TabTexts {
 impl TabTexts {
     pub(crate) fn get(&self, id: TextId) -> Option<&RawText<'static>> {
         self.texts.get(&id)
+    }
+
+    pub(crate) fn write<L: NameLookup>(&mut self, names: &L) {
+        for (id, text) in self.unwritten.drain() {
+            if let Some(raw) = encoded(&text, names, &mut self.scratch) {
+                self.texts.insert(id, raw);
+            }
+        }
     }
 
     pub(crate) fn skin(&self, id: SkinId) -> Option<&ProfileProperties> {
@@ -111,11 +123,11 @@ impl TabTexts {
             || held.game_mode != parts.game_mode;
         if held.header != parts.header {
             self.remove(look.frame.header);
-            look.frame.header = self.add(parts.header.as_ref().map(|header| &header.0));
+            look.frame.header = self.add(parts.header.as_ref().map(|header| header.0.clone()));
         }
         if held.footer != parts.footer {
             self.remove(look.frame.footer);
-            look.frame.footer = self.add(parts.footer.as_ref().map(|footer| &footer.0));
+            look.frame.footer = self.add(parts.footer.as_ref().map(|footer| footer.0.clone()));
         }
         if reskinned {
             self.remove_skin(look.skin);
@@ -157,6 +169,7 @@ impl TabTexts {
         }
         let Self {
             texts,
+            unwritten,
             names,
             ended,
             ..
@@ -168,6 +181,7 @@ impl TabTexts {
                 .all(|name| !ended.contains(name));
             if !lives && let Some(text) = text {
                 texts.remove(text);
+                unwritten.remove(text);
             }
             lives
         });
@@ -220,28 +234,27 @@ impl TabTexts {
         if let Some(held) = self.names.get(&key) {
             return *held;
         }
-        let id = match prefix {
-            None => self.add(Some(name)),
-            Some(prefix) => self.add(Some(
-                &Text::text("")
-                    .add_child(prefix.clone())
-                    .add_child(name.clone()),
-            )),
-        };
+        let id = self.add(Some(match prefix {
+            None => name.clone(),
+            Some(prefix) => Text::text("")
+                .add_child(prefix.clone())
+                .add_child(name.clone()),
+        }));
         self.names.insert(key, id);
         id
     }
 
-    fn add(&mut self, text: Option<&Text>) -> Option<TextId> {
-        let text = encoded(text?)?;
+    fn add(&mut self, text: Option<Text>) -> Option<TextId> {
+        let text = text?;
         let id = TextId(self.next());
-        self.texts.insert(id, text);
+        self.unwritten.insert(id, text);
         Some(id)
     }
 
     fn remove(&mut self, id: Option<TextId>) {
         if let Some(id) = id {
             self.texts.remove(&id);
+            self.unwritten.remove(&id);
         }
     }
 
@@ -263,8 +276,13 @@ impl TabTexts {
     }
 }
 
-pub(crate) fn encoded(text: &Text) -> Option<RawText<'static>> {
-    RawText::from_text(text)
+pub(crate) fn encoded<L: NameLookup>(
+    text: &Text,
+    names: &L,
+    scratch: &mut Vec<u8>,
+) -> Option<RawText<'static>> {
+    write_text(text, names, scratch)
+        .map(RawText::into_owned)
         .inspect_err(|error| tracing::warn!("a tab list text did not encode: {error:#}"))
         .ok()
 }

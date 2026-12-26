@@ -209,6 +209,8 @@ mod tests {
     use mcrs_minecraft_boss_bar::{BossBarColor, BossBarLook, BossBarStyle};
     use mcrs_minecraft_client_session::LocalPlayer;
     use mcrs_minecraft_client_session_fixtures::TestSession;
+    use mcrs_minecraft_item_shape::NoNames;
+    use mcrs_minecraft_item_shape_codec::write_text;
     use mcrs_minecraft_server_ticking::{ServerTicking, WorldTicksPlugin};
     use uuid::Uuid;
 
@@ -230,7 +232,7 @@ mod tests {
 
     fn add(progress: f32, flags: BossBarFlags) -> BossBarOperation<'static> {
         BossBarOperation::Add {
-            name: RawText::from_text(&Text::text("bar")).unwrap(),
+            name: raw_text("bar"),
             progress,
             look: BossBarLook {
                 color: BossBarColor::Red,
@@ -330,5 +332,13 @@ mod tests {
 
         session.app.insert_resource(ServerTicking::default());
         assert_eq!(tick(&mut session), [0.05, 0.1]);
+    }
+
+    fn raw_text(value: &'static str) -> RawText<'static> {
+        let mut scratch = Vec::new();
+        let text = mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text(value);
+        write_text(&text, &NoNames, &mut scratch)
+            .expect("the text encodes")
+            .into_owned()
     }
 }

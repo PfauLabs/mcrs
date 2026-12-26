@@ -98,11 +98,13 @@ impl Plugin for EntityMotionReplicationPlugin {
                     ParamBuilder,
                     ParamBuilder,
                     ParamBuilder,
+                    ParamBuilder,
                 )
                     .build_system(publish_entity_data)
                     .run_if(entries_changed),
                 (
                     QueryParamBuilder::new(read_entry_components),
+                    ParamBuilder,
                     ParamBuilder,
                     ParamBuilder,
                     ParamBuilder,

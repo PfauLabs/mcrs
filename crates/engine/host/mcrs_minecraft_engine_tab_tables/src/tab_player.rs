@@ -11,6 +11,7 @@ use mcrs_minecraft_text::{RawText, Text};
 
 use crate::tab_nodes::{ListId, Views};
 use crate::tab_texts::{Frame, HeldLook, TabTexts, encoded};
+use mcrs_minecraft_item_shape::NoNames;
 
 #[derive(Debug)]
 pub struct NewTabPlayer {
@@ -72,7 +73,7 @@ impl TabPlayer {
             session_list,
             report,
         } = joiner;
-        let plain_name = encoded(&Text::text(username))?;
+        let plain_name = encoded(&Text::text(username), &NoNames, &mut Vec::new())?;
         Some(Self {
             uuid,
             session: report.session,

@@ -1,4 +1,5 @@
 use crate::common::encoded;
+use crate::common::raw_text;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -30,7 +31,6 @@ use mcrs_minecraft_protocol_clientbound::trade::MerchantOffer;
 use mcrs_minecraft_protocol_serverbound::serverbound::*;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_text::Text as ItemText;
 use mcrs_voxel::BlockPos;
 
@@ -222,7 +222,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
         ClientboundOpenScreen {
             container_id: VarInt(1),
             menu_type: MenuType::Generic9x3,
-            title: RawText::from_text(&<ItemText>::text("Chest")).unwrap(),
+            title: raw_text(&<ItemText>::text("Chest")),
         },
     );
     check(

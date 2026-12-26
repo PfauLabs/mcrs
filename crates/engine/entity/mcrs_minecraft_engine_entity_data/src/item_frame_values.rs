@@ -2,7 +2,7 @@ use bevy_ecs::component::Component;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 
-use crate::entry_value::{EntryValue, entry_value, var_int};
+use crate::entry_value::{EntryData, EntryValue, entry_value, var_int};
 
 entry_value!(Front(Direction) = Direction::South => MetaDataValue::Direction);
 
@@ -24,7 +24,7 @@ impl ItemRotation {
 }
 
 impl EntryValue for ItemRotation {
-    fn entry(&self) -> MetaDataValue<'static> {
-        var_int(i32::from(self.0))
+    fn entry(&self) -> EntryData {
+        EntryData::Value(var_int(i32::from(self.0)))
     }
 }

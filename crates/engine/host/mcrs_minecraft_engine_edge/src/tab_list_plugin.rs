@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_tab_list::{
 };
 use mcrs_minecraft_engine_tab_tables::{NewTabPlayer, TabLists, TabWorld};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_registries::registry_names::{ListedNames, RegistryNames};
 use mcrs_minecraft_replication_codec::ListedProfile;
 use smallvec::SmallVec;
 
@@ -88,7 +89,8 @@ pub(crate) fn join(
             .get_resource::<OnlinePlayers>()
             .into_iter()
             .flat_map(|online| online.iter().map(|(uuid, _)| uuid));
-        lists.join(joiners, name_order, own, packets);
+        let names = RegistryNames::listed_in(world);
+        lists.join(joiners, name_order, &names, own, packets);
     });
 }
 
@@ -148,11 +150,11 @@ pub(crate) fn change_players(
     if reports.is_empty() {
         return;
     }
-    with_lists(world, |_, lists| {
+    with_lists(world, |world, lists| {
         for report in reports {
             lists.change(dimension, report);
         }
-        lists.flush(packets);
+        lists.flush(&RegistryNames::listed_in(world), packets);
     });
     write(world, packets);
 }
@@ -175,7 +177,9 @@ pub(crate) fn close_dimension(world: &mut World, dimension: Entity) {
 }
 
 pub(crate) fn finish(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
-    with_lists(world, |_, lists| lists.finish(packets));
+    with_lists(world, |world, lists| {
+        lists.finish(&RegistryNames::listed_in(world), packets);
+    });
     write(world, packets);
 }
 
@@ -237,10 +241,11 @@ fn lists_changed(lists: Res<TabLists>) -> bool {
 
 fn send_changes(
     mut lists: ResMut<TabLists>,
+    listed: ListedNames,
     mut packets: Local<Vec<OutboundPlayerPacket>>,
     mut writer: MessageWriter<OutboundPlayerPacket>,
 ) {
-    lists.flush(&mut packets);
+    lists.flush(&listed.get(), &mut packets);
     writer.write_batch(packets.drain(..));
 }
 

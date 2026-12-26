@@ -256,6 +256,8 @@ fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_item_shape::NoNames;
+    use mcrs_minecraft_item_shape_codec::write_text;
     use mcrs_minecraft_profile::Property;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_text::Text;
@@ -280,7 +282,7 @@ mod tests {
             })
             .collect();
         let name: Text = Text::text("A name");
-        let name = RawText::from_text(&name).unwrap();
+        let name = raw_text(&name);
         let rows: Vec<ListedRow<'_>> = profiles
             .iter()
             .zip(0_i32..)
@@ -336,5 +338,12 @@ mod tests {
             }
         }
         assert_eq!(next, 50);
+    }
+
+    fn raw_text(text: &Text) -> RawText<'static> {
+        let mut scratch = Vec::new();
+        write_text(text, &NoNames, &mut scratch)
+            .expect("the text encodes")
+            .into_owned()
     }
 }

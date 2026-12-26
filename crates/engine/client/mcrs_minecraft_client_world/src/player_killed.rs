@@ -52,7 +52,8 @@ mod tests {
     use bevy::math::DVec3;
     use mcrs_minecraft_engine_damage::{Dying, Health, InitialHealth, spawn_health};
     use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_item::Text;
+    use mcrs_minecraft_item_shape::NoNames;
+    use mcrs_minecraft_item_shape_codec::write_text;
     use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -104,7 +105,7 @@ mod tests {
             connection,
             &ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: RawText::from_text(&Text::text("fell")).unwrap(),
+                message: raw_text("fell"),
             },
         )
         .unwrap();
@@ -132,7 +133,7 @@ mod tests {
         session
             .receive(ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: RawText::from_text(&Text::text("fell")).unwrap(),
+                message: raw_text("fell"),
             })
             .unwrap();
         session.app.update();
@@ -141,5 +142,13 @@ mod tests {
             (Some(20.0), false),
             "the kill packet does not change the health of the own player"
         );
+    }
+
+    fn raw_text(value: &'static str) -> RawText<'static> {
+        let mut scratch = Vec::new();
+        let text = mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text(value);
+        write_text(&text, &NoNames, &mut scratch)
+            .expect("the text encodes")
+            .into_owned()
     }
 }
