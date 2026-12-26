@@ -1,4 +1,3 @@
-use std::num::NonZeroU32;
 use std::path::PathBuf;
 
 use anyhow::{Context, ensure};
@@ -137,8 +136,6 @@ pub struct ServerSetup {
     pub visible_turn_seconds: Option<f64>,
     pub listed_players: Option<usize>,
     pub join_messages: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub full_views_per_second: Option<NonZeroU32>,
     pub mob_ai: bool,
     pub compute_threads: Option<usize>,
     pub log: String,
@@ -156,7 +153,6 @@ impl Default for ServerSetup {
             visible_turn_seconds: None,
             listed_players: None,
             join_messages: true,
-            full_views_per_second: None,
             mob_ai: true,
             compute_threads: None,
             log: "error".to_owned(),

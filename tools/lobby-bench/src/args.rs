@@ -182,9 +182,6 @@ fn scenario_option(
         "--visible" => scenario.server.visible_players = Some(words.value(option)?),
         "--visible-turn" => scenario.server.visible_turn_seconds = Some(words.value(option)?),
         "--listed" => scenario.server.listed_players = Some(words.value(option)?),
-        "--full-views" => {
-            scenario.server.full_views_per_second = Some(words.value(option)?);
-        }
         "--compression" => scenario.server.compression_threshold = words.value(option)?,
         "--no-join-messages" => scenario.server.join_messages = false,
         "--log" => scenario.server.log = words.value(option)?,
