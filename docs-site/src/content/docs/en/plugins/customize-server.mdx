@@ -103,7 +103,7 @@ The server then builds no generation table and reads no structure template. A di
 }
 ```
 
-The saved columns load as before, and a column that the world folder does not have is air. Keep `FlatWorldgenPlugin`, which is a separate member. The Nether and the End of the map stay closed, their files do not change, and the log names the absent generator. A new world needs a generator for each of its dimensions, or the server does not start.
+The saved columns load as before, and a column that the world folder does not have is air. The server saves such a column as a generated one, so it stays air when you add the noise generator again. Open the map as `WorldFolder::ReadOnly` to keep its files as they are. Keep `FlatWorldgenPlugin`, which is a separate member. The Nether and the End of the map stay closed, their files do not change, and the log names the absent generator. A new world needs a generator for each of its dimensions, or the server does not start.
 
 ### A server without structures
 
@@ -177,7 +177,7 @@ A lobby that needs none of them writes this in its `Cargo.toml`. `client-jar` is
 mcrs_minecraft_server = { git = "https://github.com/PfauLabs/mcrs", default-features = false, features = ["client-jar"] }
 ```
 
-The server then does not link, load or start these parts. Without `worldgen`, the group has no `world_gen` field, and a column that the world folder does not have is air. The registries that a client needs stay the same.
+The server then does not link, load or start these parts. Without `worldgen`, the group has no `world_gen` field and no generator, and a dimension with no generator does not open. Add your own generator type, or the crate `mcrs_minecraft_vanilla_worldgen_flat` with its `FlatWorldgenPlugin`, and give your overworld that generator as in [the lobby without world generation](#a-lobby-without-world-generation). The registries that a client needs stay the same.
 
 ## Replace death, respawn or swing rules
 

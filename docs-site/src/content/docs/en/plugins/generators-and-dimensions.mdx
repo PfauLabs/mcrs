@@ -17,7 +17,7 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimension_template.rs
   - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimension_answer.rs
   - crates/engine/host/mcrs_minecraft_engine_generation/src/generator_app_ext.rs
-  - docs/rfd/0084-dimensions-and-generators-of-a-plugin.md
+  - docs/rfd/0086-dimensions-and-generators-of-a-plugin.md
   - issue:281
   - issue:546
 verified:
@@ -95,11 +95,11 @@ Each call returns a request entity. Add your components to it and an observer fo
 | `open(key)` | the saved dimension is open | a key with no saved recipe |
 | `open_or_create(key, template)` | the dimension is open | another storage than the saved one |
 | `save(key)` | the changes are on the disk | a dimension that writes nothing |
-| `evict(key)` | nobody can enter, and you move the players out | the dimension of the world spawn |
+| `evict(key)` | the players inside go to the world spawn, and nobody can enter until the dimension closes | the dimension of the world spawn |
 | `close(key)` | the dimension is saved and closed | players inside, or the world spawn |
-| `delete(key)` | the dimension is closed and its files are gone | a key with no recipe file of its own |
+| `delete(key)` | the dimension is closed and its files are gone | a key with no recipe file of its own, a dimension with players inside, and the dimension of the world spawn |
 
-`set_autosave` and `set_open_at_start` change those two settings of a dimension later. `open` and `open_or_create` succeed on an open dimension. An evicted dimension refuses both until it closes.
+`set_autosave` and `set_open_at_start` change those two settings of a dimension later. `set_open_at_start` refuses a dimension that you did not create, such as one of a data pack. `open` and `open_or_create` succeed on an open dimension. An evicted dimension refuses both until it closes.
 
 The saved recipe wins over the template. If you change `radius` in your code, an old island opens with the old value, and the answer is `LoadedOther` with the first field that differs. Delete the island and create it again to get the new settings.
 
