@@ -88,8 +88,10 @@ The reasons:
 - Each later read, such as the next packet or a dig, reads the world. No reader needs an overlay.
 - The item of a placement changes with the result of its turn (PLC-TCK-007), so no item returns.
 
-The cost of one turn is about 1.5 us for a placement and 1 us for a break. The measurement used
-an Apple M4 Max and 2000 players without sockets.
+One placement costs about 2.8 us and one break about 2.7 us, from the packet to the broadcast. The
+earlier batch took 1.8 us and 1.3 us. With 2000 players in the dimension, a placement costs 4 us more,
+because it tests the position of each player. The measurement used an Apple M4 Max, no sockets and no
+mobs.
 
 ### A placement is a kernel message
 

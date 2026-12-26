@@ -522,7 +522,7 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
   - each player of the dimension is tested at its current position, without the grid;
   - the bodies with the marker `BlocksPlacement` that have no row, such as a falling block. An attack
     does not need them.
-- The test of the positions of the players costs about 3.6 us for 2000 players in one dimension,
+- The test of the positions of the players costs about 4 us for 2000 players in one dimension,
   measured on an M4 Max.
 
 ### Blocks of a side
