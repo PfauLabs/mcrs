@@ -596,3 +596,31 @@ fn ord_001_a_repeated_order_with_a_speed_that_is_no_number_makes_no_request() {
     rig.go(order);
     assert_eq!(rig.compare(target), None);
 }
+
+#[test]
+fn rcp_002_an_order_that_reuses_the_path_leaves_the_recompute_to_search() {
+    let target = BlockPos::new(20, 0, 0);
+    let change = [BlockPos::new(10, 0, 0)];
+    for order_tick in [45, 31] {
+        let mut rig = Rig::new();
+        rig.order(PathTarget::Block(target), 0);
+        rig.compare(target);
+        rig.accept(Some(&mut line(20)));
+        rig.input.tick = 30;
+        rig.begin_tick(&change, 30);
+        assert!(rig.compare(target).is_some());
+        rig.accept(Some(&mut line(20)));
+        let searched = (31..=60).find(|&tick| {
+            rig.input.tick = tick;
+            if tick == order_tick {
+                let mut order = PathOrder::to(PathTarget::Block(target));
+                order.length = Some(32);
+                rig.go(order);
+            }
+            let changed: &[BlockPos] = if tick == 31 { &change } else { &[] };
+            rig.begin_tick(changed, tick);
+            rig.compare(target).is_some()
+        });
+        assert_eq!(searched, Some(51), "order at tick {order_tick}");
+    }
+}

@@ -17,7 +17,8 @@ const COMPARE_PAUSE: u64 = 10;
 pub struct PathWalk {
     follower: Follower,
     searched: u64,
-    request: Option<Request>,
+    request: Option<u64>,
+    recompute: Option<u64>,
     window: Option<Window>,
     recomputed: u64,
 }
@@ -26,18 +27,6 @@ pub struct PathWalk {
 struct Window {
     start: DVec3,
     ticks: u64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Request {
-    since: u64,
-    cause: Cause,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Cause {
-    Order,
-    BlockChange,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,12 +46,15 @@ impl PathWalk {
         self.follower.stuck_countdown()
     }
 
-    fn due_request(&self, tick: u64) -> Option<Request> {
-        self.request.filter(|request| request.since <= tick)
+    fn due_recompute(&self, tick: u64) -> Option<u64> {
+        self.recompute.filter(|&from| from <= tick)
     }
 
-    fn waiting_since(&self, tick: u64) -> u64 {
-        self.due_request(tick).map_or(tick, |waiting| waiting.since)
+    fn waiting_since(&self, tick: u64) -> Option<u64> {
+        self.request
+            .into_iter()
+            .chain(self.due_recompute(tick))
+            .min()
     }
 
     pub fn begin_tick(
@@ -97,14 +89,11 @@ impl PathWalk {
                 navigation.hold(order);
                 return;
             }
-            since = self.waiting_since(tick);
+            since = self.waiting_since(tick).unwrap_or(tick);
         }
         navigation.hold(order);
         self.searched = tick;
-        self.request = Some(Request {
-            since,
-            cause: Cause::Order,
-        });
+        self.request = Some(since);
         self.window = None;
     }
 
@@ -117,15 +106,12 @@ impl PathWalk {
     ) {
         if navigation.held().is_some() && self.follower.is_off_path(position, width) {
             self.follower.drop_path();
-            self.request = Some(Request {
-                since: self.waiting_since(tick),
-                cause: Cause::Order,
-            });
+            self.request = Some(self.waiting_since(tick).unwrap_or(tick));
         }
     }
 
     fn notice_changes(&mut self, position: DVec3, changed: &[BlockPos], tick: u64) {
-        if self.request.is_some() {
+        if self.recompute.is_some() {
             return;
         }
         let Some(path) = self.follower.path() else {
@@ -141,17 +127,14 @@ impl PathWalk {
             centre.distance_squared(middle) < left * left
         };
         if changed.iter().any(near) {
-            self.request = Some(Request {
-                since: tick.max(self.recomputed.saturating_add(RECOMPUTE_PAUSE + 1)),
-                cause: Cause::BlockChange,
-            });
+            self.recompute = Some(tick.max(self.recomputed.saturating_add(RECOMPUTE_PAUSE + 1)));
         }
     }
 
     #[must_use]
     pub fn target_to_compare(&self, navigation: &Navigation, tick: u64) -> Option<PathTarget> {
         let held = navigation.held()?;
-        let due = self.due_request(tick).is_some()
+        let due = self.waiting_since(tick).is_some()
             || matches!(held.target, PathTarget::Entity(_))
                 && (!self.follower.is_running()
                     || tick.saturating_sub(self.searched) >= COMPARE_PAUSE);
@@ -176,16 +159,14 @@ impl PathWalk {
         let reuses = |path: &Path| {
             path.status == PathStatus::Reached && path.target == target && path.reach <= reach
         };
-        let since = match self.due_request(tick) {
-            Some(request)
-                if request.cause == Cause::Order && self.follower.path().is_some_and(reuses) =>
-            {
-                self.request = None;
-                self.searched = tick;
-                self.follower.set_speed_modifier(held.speed_modifier);
-                return None;
-            }
-            Some(request) => request.since,
+        if self.request.is_some() && self.follower.path().is_some_and(reuses) {
+            self.request = None;
+            self.searched = tick;
+            self.follower.set_speed_modifier(held.speed_modifier);
+            self.due_recompute(tick)?;
+        }
+        let since = match self.waiting_since(tick) {
+            Some(since) => since,
             None if self.follower.leads_to(target, reach) => {
                 if !self.follower.is_running() {
                     self.end_at_goal(navigation);
@@ -198,10 +179,7 @@ impl PathWalk {
                 return None;
             }
             None => {
-                self.request = Some(Request {
-                    since: tick,
-                    cause: Cause::Order,
-                });
+                self.request = Some(tick);
                 tick
             }
         };
@@ -219,14 +197,14 @@ impl PathWalk {
         let Some(&held) = navigation.held() else {
             return;
         };
-        let cause = self.request.take().map(|request| request.cause);
+        let ordered = self.request.take().is_some();
+        let recompute = self.recompute.take();
         self.searched = input.tick;
-        if cause == Some(Cause::BlockChange) {
+        if !ordered && recompute.is_some() {
             self.recomputed = input.tick;
         }
-        let keeps_path = cause == Some(Cause::Order)
-            && matches!(held.target, PathTarget::Entity(_))
-            && self.follower.is_running();
+        let keeps_path =
+            ordered && matches!(held.target, PathTarget::Entity(_)) && self.follower.is_running();
         let result = match found {
             Some(path) => PathResult::Search(path),
             None if keeps_path => PathResult::NoPathToEntity,
@@ -255,13 +233,11 @@ impl PathWalk {
         let Some(&held) = navigation.held() else {
             return followed;
         };
-        let replaced = self
-            .request
-            .is_some_and(|request| request.cause == Cause::Order);
+        let replaced = self.request.is_some();
         match followed.ended {
-            Some(PathEnd::Done) if !replaced => {
-                self.request = None;
-                if matches!(held.target, PathTarget::Block(_)) {
+            Some(PathEnd::Done) => {
+                self.recompute = None;
+                if !replaced && matches!(held.target, PathTarget::Block(_)) {
                     self.end_at_goal(navigation);
                 }
             }
@@ -285,7 +261,7 @@ impl PathWalk {
             return false;
         };
         let reach = stuck_reach(mob_speed(held.speed_modifier, input.movement_speed));
-        let waits = self.due_request(input.tick).is_some();
+        let waits = self.waiting_since(input.tick).is_some();
         let window = self.window.get_or_insert(Window {
             start: input.position,
             ticks: 0,
@@ -319,6 +295,7 @@ impl PathWalk {
     fn reset(&mut self) {
         self.follower.drop_path();
         self.request = None;
+        self.recompute = None;
         self.window = None;
     }
 }
