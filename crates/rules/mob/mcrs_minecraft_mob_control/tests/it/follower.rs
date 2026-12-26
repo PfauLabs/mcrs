@@ -167,45 +167,58 @@ fn fol_001_airborne_advances_use_rounded_temporary_height_and_the_width_adjusted
 fn fol_001_floatable_columns_supply_temporary_height_with_a_sixteen_block_scan_limit() {
     struct Case {
         can_float: bool,
+        in_fluid: bool,
         fluid_height: i32,
         last_tick: u64,
     }
     for case in [
         Case {
             can_float: false,
+            in_fluid: true,
             fluid_height: 4,
             last_tick: 254,
         },
         Case {
             can_float: true,
+            in_fluid: false,
             fluid_height: 0,
             last_tick: 254,
         },
         Case {
             can_float: true,
+            in_fluid: true,
+            fluid_height: 0,
+            last_tick: 300,
+        },
+        Case {
+            can_float: true,
+            in_fluid: true,
             fluid_height: 1,
             last_tick: 254,
         },
         Case {
             can_float: true,
+            in_fluid: true,
             fluid_height: 4,
             last_tick: 180,
         },
         Case {
             can_float: true,
+            in_fluid: true,
             fluid_height: 16,
             last_tick: 742,
         },
         Case {
             can_float: true,
+            in_fluid: true,
             fluid_height: 17,
             last_tick: 300,
         },
     ] {
         let mut input = fixture::input(DVec3::new(0.5, 0.6, 0.5));
         input.speed = 1.0;
-        if case.can_float {
-            input.flags = input.flags.union(BodyFlags::CAN_FLOAT);
+        if case.can_float && case.in_fluid {
+            input.flags = input.flags.union(BodyFlags::FLOATS);
         }
         let fluid = |at: BlockPos| {
             assert_eq!((at.x, at.z), (0, 0));

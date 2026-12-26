@@ -78,8 +78,8 @@ pub(crate) fn control_input(
         (walker.body.flags.on_ground, BodyFlags::ON_GROUND),
         (walker.in_liquid(), BodyFlags::IN_LIQUID),
         (
-            walker.path_flags.contains(MobFlags::FLOAT),
-            BodyFlags::CAN_FLOAT,
+            walker.path_flags.contains(MobFlags::FLOAT) && walker.body.fluid.in_water(),
+            BodyFlags::FLOATS,
         ),
     ];
     ControlInput {

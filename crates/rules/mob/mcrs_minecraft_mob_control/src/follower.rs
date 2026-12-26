@@ -269,19 +269,13 @@ fn temporary_position(
 ) -> DVec3 {
     let position = input.position;
     let block = BlockPos::from(position);
-    let mut y = (position.y + 0.5).floor();
-    if input.flags.contains(BodyFlags::CAN_FLOAT) && has_floatable_fluid(block) {
-        y = f64::from(block.y);
-        for offset in 1..=16 {
-            let Some(next_y) = block.y.checked_add(offset) else {
-                break;
-            };
-            if !has_floatable_fluid(BlockPos::new(block.x, next_y, block.z)) {
-                y = f64::from(next_y);
-                break;
-            }
-        }
-    }
+    let y = if input.flags.contains(BodyFlags::FLOATS) {
+        let surface = (block.y..=block.y.saturating_add(16))
+            .find(|&y| !has_floatable_fluid(BlockPos::new(block.x, y, block.z)));
+        f64::from(surface.unwrap_or(block.y))
+    } else {
+        (position.y + 0.5).floor()
+    };
     DVec3::new(position.x, y, position.z)
 }
 
