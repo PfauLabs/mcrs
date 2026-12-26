@@ -203,7 +203,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             };
             let gone = newer.key(id).is_some_and(|key| {
                 older.id(key).is_none()
-                    && KeySubstitute::of(&KEY_SUBSTITUTES, key.as_static_str(), ENTITY_TYPE).is_none()
+                    && KeySubstitute::of(&KEY_SUBSTITUTES, key.as_static_str(), ENTITY_TYPE)
+                        .is_none()
             });
             if gone {
                 return Ok(None);

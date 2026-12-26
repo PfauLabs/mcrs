@@ -31,7 +31,6 @@ use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform, TranslationB
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 
 use crate::allocation::{level_configuration, mixed_biome_chunk_with};
 use crate::capture::{records_of, split};

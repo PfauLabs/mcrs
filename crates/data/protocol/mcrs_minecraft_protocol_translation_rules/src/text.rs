@@ -970,7 +970,7 @@ pub enum ObjectContent {
     Literal,
 }
 
-pub fn literal_object(text: &mut NbtCompound) -> bool {
+fn literal_object(text: &mut NbtCompound) -> bool {
     let has = |key: &str| text.child_tags.iter().any(|(name, _)| name == key);
     let object = match text.get_string(TYPE) {
         Some(kind) => kind == OBJECT,
@@ -1257,14 +1257,14 @@ pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EntryChange {
+enum EntryChange {
     Kept,
     Substituted,
     Direct,
 }
 
 #[must_use]
-pub fn substitute_entry(
+fn substitute_entry(
     table: NameTable,
     name: &mut NbtTag,
     keys: &[KeySubstitute],
