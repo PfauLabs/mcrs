@@ -171,8 +171,9 @@ version. If a translated packet does not fit, the entry keeps it as a record. Th
 client of that version with the cause `OverBudget`.
 
 1. The native records have two forms: with all data, and with the entries of the known packs by
-   reference. The answer of the client to the known packs selects the form. The first hop empties the
-   answer of a translated client. So a translated client gets all data, which the translation reads.
+   reference. The answer of the client to the known packs selects the form. A translated client gets the
+   offer of the core pack of its own version, see RFD 85, "The core pack of the client". The
+   translation always reads all data. It then removes the data that the client has.
 2. The entry of an older version comes from stage 1 of the transform. A copy of the
    first session that joins translates each native packet, so the settings of the server apply.
    All sessions of one server have the same settings.

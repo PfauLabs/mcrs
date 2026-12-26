@@ -3,6 +3,8 @@ pub(crate) struct SchemaRow {
     pub(crate) index: usize,
     pub(crate) protocol: i32,
     pub(crate) data_registries: Option<&'static [&'static str]>,
+    pub(crate) releases: &'static [&'static str],
+    pub(crate) added_entries: &'static [(&'static str, &'static str)],
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -4,6 +4,7 @@
 - State: published
 - Labels: protocol, translation, performance, memory
 - Amends: RFD 59, sections "The path of a frame", "What the copies share", "State of a hop" and "Rule 1".
+  RFD 59, section on the prepared configuration: which data a translated client gets.
   RFD 65: the engine gets a plan for a whole route beside the rules of one hop.
 
 This RFD says how the translator joins the rules of the hops before the first packet arrives, and
@@ -67,6 +68,31 @@ writes a table for a pair of versions.
 The scratch buffers stay as they are. They belong to a worker, not to a player, and each tick uses
 them. To release them after a tick means to allocate them in the next tick.
 
+### The core pack of the client
+
+The server does not send the data of a registry entry that the client has in its own core pack.
+Before this decision only a native client had this. An older client got the data of each entry.
+
+1. **The offer.** The route replaces the native core pack in the offer by the core pack of each
+   release of the client protocol. The answer goes back to the native core pack. The rule belongs to
+   the route and not to a hop, because no version between the two ends has a part in it.
+2. **The data.** The configuration is translated with all data. At the end the translator removes the
+   data of an entry when two facts are true. The server sends that entry by reference to a native
+   client, and no hop of the route adds the entry to the core pack.
+3. **The added entries.** `core_entries.json` lists the core entries of each version. The generator
+   compares two adjacent versions and writes the added names in the schema table.
+4. **An entry that a data pack changes** has data in the native form, so an old client gets it also.
+
+The client uses the values of its own version for an entry without data. This is the
+intention: the values of an unchanged entry differ between versions only where the game changed it.
+
+A proxy does not have the data of the entries, so it cannot fill the entries that the client lacks.
+For this reason the rule is off by default, and the answer of the client is then empty. The server
+plugin `ServerNetworkPlugin` sets it on for each selector that it gets, because the server has all data.
+
+A server that sets the rule on must send its registries through `PreparedConfiguration`. Only that
+path removes the data.
+
 ## What is known
 
 The old and the new code translated the same packets: 1 324 962 results over nine versions and both
@@ -99,6 +125,21 @@ allocator:
 | entity types | 640 → 512 | 640 → 512 | 640 → 512 | 640 → 512 |
 | NPCs | 0 | 0 | 6976 → 832 | 6976 → 832 |
 | total | 4608 → 1920 | 4920 → 2521 | 11896 → 3433 | 14712 → 3433 |
+
+Bytes on the wire of the whole configuration, compressed, with the vanilla data packs. The registry
+column is the part of the registry packets. The tags take most of the rest, 15 to 16.5 KB:
+
+| Client | Configuration | Registries |
+|---|---|---|
+| 777 | 39477 → 23952 | 22992 → 7467 |
+| 776 | 35037 → 21934 | 19089 → 5986 |
+| 775 | 33092 → 21235 | 17257 → 5356 |
+| 774 | 32112 → 20923 | 16192 → 5000 |
+| 773 | 30040 → 20948 | 14170 → 5053 |
+| 772 | 29781 → 20688 | 14170 → 5053 |
+| 769 | 27839 → 19789 | 12330 → 4278 |
+
+The vanilla clients of the protocols 769 to 777 joined and stayed in the world with this configuration.
 
 ## What is not done
 

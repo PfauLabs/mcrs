@@ -113,7 +113,7 @@ fn select_known_packs(queue: &mut Session, body: &[u8], buffers: &mut Translatio
         out[0].id,
         serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS
     );
-    assert_eq!(&out[0].body[..], &[0], "the hop answers with an empty list");
+    assert_eq!(&out[0].body[..], &[0], "the client named no pack");
     1
 }
 
@@ -139,16 +139,6 @@ fn configuration_session() -> Session {
     )
     .unwrap();
     queue
-}
-
-#[test]
-fn a_vanilla_known_pack_answer_becomes_an_empty_list() {
-    let mut queue = configuration_session();
-    let body = [vec![1], string("minecraft"), string("core"), string("26.2")].concat();
-    assert_eq!(
-        select_known_packs(&mut queue, &body, &mut TranslationBuffers::default()),
-        1
-    );
 }
 
 #[test]

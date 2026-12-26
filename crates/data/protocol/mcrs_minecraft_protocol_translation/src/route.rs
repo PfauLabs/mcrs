@@ -15,6 +15,7 @@ use crate::entity_data::EntityDataPlan;
 use crate::hop::Quarts;
 use crate::hop::{Hop, RouteStep};
 use crate::introduction::Introduction;
+use crate::known_packs::KnownPacks;
 #[cfg(feature = "oldest-777")]
 use crate::states::HopStates;
 use crate::stops::Stops;
@@ -43,6 +44,7 @@ pub struct RouteTable {
     down: Stops,
     up: Stops,
     play_scopes: Vec<PlayScopes>,
+    pub(crate) known_packs: KnownPacks,
     pub(crate) shares_introductions: bool,
     #[cfg(feature = "oldest-777")]
     pub(crate) chunk: ChunkRoute,
@@ -95,6 +97,7 @@ impl RouteTable {
             target_up: Transitions::new(target, PacketSide::Serverbound)?,
             down: Stops::new(&steps, Direction::Down)?,
             up: Stops::new(&steps, Direction::Up)?,
+            known_packs: KnownPacks::new(target)?,
             shares_introductions: shares_introductions(&play_scopes),
             #[cfg(feature = "oldest-777")]
             chunk: ChunkRoute::new(&steps)?,
@@ -110,6 +113,10 @@ impl RouteTable {
     #[must_use]
     pub fn steps(&self) -> &[RouteStep] {
         &self.steps
+    }
+
+    pub(crate) fn client_holds_entry(&self, registry: &str, name: &str) -> bool {
+        !(self.steps.iter()).any(|step| step.hop.newer.adds_core_entry(registry, name))
     }
 
     pub(crate) fn stops(&self, direction: Direction) -> &Stops {

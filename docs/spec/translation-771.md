@@ -276,14 +276,12 @@ Kind: wire. Confidence: medium.
 
 - **Observer:** the 1.21.6 client.
 - **Behavior:** as TR777-CFG-001, with 1.21.8 and 1.21.6 in place of 26.4 and 26.3. The version of
-  the core pack is the name of the release, for example `1.21.6` or `1.21.8`. The down hop sends
-  the offer of the server as it is.
+  the core pack is the name of the release, for example `1.21.6` or `1.21.8`.
 - **Experiment, server capture:** the server of each release offers the core pack with the name of
   its release.
 
-Provenance: `black_box_confirmed` (server capture) for the pack version, `design` for the full
-bodies. Reason: the down hop changes some bodies (TR771-CFG-003), so the server must send each
-body. TR771-SB-003 makes it do so. Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (server capture) for the pack version, `design` for the rest. Kind:
+wire. Confidence: high.
 
 ### TR771-CFG-002: Synchronized registries
 
@@ -786,19 +784,12 @@ gives a false match. Kind: semantic. Confidence: medium.
 - **Observer:** the 1.21.8 server, the 1.21.6 client and a user of the library.
 - **Layout:** `select_known_packs` of CONFIGURATION has the same layout in both versions. It has a
   VarInt count, and then the namespace, the id and the version of each pack.
-- **Behavior:** the up hop writes the answer as an empty list. It does not change the version of a
-  pack to `1.21.8`, and it does not send the packs of the client on.
-- **Count:** each pack that the up hop removes from the answer adds 1 to `pruned`
-  (`translation-777.md`, TR777-GEN-004).
-- **Result:** the 1.21.8 server sends the body of each entry of each synchronized registry. Thus
-  the down hop gets each body that it changes (TR771-CFG-003).
-- **Routes:** on a route to a server above 1.21.8, the hops above this hop also make the server
-  send each body (TR777-CFG-001).
+- **Behavior:** the up hop writes the answer by `translation-777.md`, TR777-CFG-001. The core pack of
+  `1.21.6` becomes the core packs of `1.21.7` and `1.21.8`. A core pack of another version goes away.
+- **Count:** each pack that goes away adds 1 to `pruned` (`translation-777.md`, TR777-GEN-004).
 
-Provenance: `design`. Reason: with an answer that is equal to the offer, the server sends no body.
-The down hop cannot change a body that it does not get. No run shows the answer of the 1.21.6
-client to an offer of version `1.21.8`, and the rule does not depend on it.
-Kind: wire. Confidence: medium.
+Provenance: `design`. Reason: TR777-CFG-001 gives the change of the version. Kind: wire. Confidence:
+medium.
 
 ### TR771-SB-004: Packets with the same body
 

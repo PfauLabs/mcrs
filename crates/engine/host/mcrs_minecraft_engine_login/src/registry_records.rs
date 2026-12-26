@@ -99,10 +99,14 @@ fn configuration(
     threshold: CompressionThreshold,
 ) -> Result<PreparedConfiguration, String> {
     let mut configuration = PreparedConfigurationBuilder::new(threshold);
-    for (registry, body) in network.registry_data(packs) {
-        configuration
-            .push(&EncodedBody::<ClientboundRegistryData>::new(body))
-            .map_err(|error| format!("registry {registry}: {error}"))?;
+    let registries = network.registry_data(ClientPacks::Unknown);
+    for ((registry, full), (_, sent)) in registries.zip(network.registry_data(packs)) {
+        let full = EncodedBody::<ClientboundRegistryData>::new(full);
+        match packs {
+            ClientPacks::Unknown => configuration.push(&full),
+            ClientPacks::Known => configuration.push_by_reference(&EncodedBody::new(sent), &full),
+        }
+        .map_err(|error| format!("registry {registry}: {error}"))?;
     }
     configuration
         .push(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()))

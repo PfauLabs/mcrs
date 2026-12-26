@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::frame::TransformSelector;
-use mcrs_minecraft_protocol_translation_core::{SessionState, Settings};
+use mcrs_minecraft_protocol_translation_core::{CorePack, SessionState, Settings};
 
 use crate::hop::Hop;
 use crate::route::RouteTable;
@@ -47,6 +47,14 @@ impl Selector {
     pub fn with_entity_cap(self, entity_cap: usize) -> Self {
         Self {
             settings: self.settings.with_entity_cap(entity_cap),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_client_core_pack(self) -> Self {
+        Self {
+            settings: self.settings.with_core_pack(CorePack::OfClient),
             ..self
         }
     }

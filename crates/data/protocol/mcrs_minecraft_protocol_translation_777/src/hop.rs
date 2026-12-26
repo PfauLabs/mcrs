@@ -4,7 +4,6 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
@@ -12,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
     ChunkRules, HookRow, Hooks, Hop, LevelEvents, NodeChecks, PhaseHook, SectionCounts,
     award_stats_round_trip, command_tree, creative_slot_packet, dropped, level_event,
-    no_known_packs, section_blocks_update, update_tags,
+    section_blocks_update, update_tags,
 };
 
 use crate::configuration::HOVERS;
@@ -186,11 +185,6 @@ const DOWN: &[HookRow<State>] = &[
 ];
 
 const UP: &[HookRow<State>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(upward::PLAYER_ACTION, serverbound::player_action),
     HookRow::play(upward::SET_CREATIVE_MODE_SLOT, |c, f| {
         creative_slot_packet(c, f, &stack::RULES)

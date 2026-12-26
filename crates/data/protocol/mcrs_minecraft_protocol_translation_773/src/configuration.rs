@@ -10,9 +10,10 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Frame, put_raw};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
-use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
+use mcrs_minecraft_protocol_translation_rules::decode_tags;
+use mcrs_minecraft_protocol_translation_rules::{AddedTag, Ctx, Handled, Outcome, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{drop_source_only_effects, translate_registry};
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, map_tags, no_before, no_claim};
 
@@ -34,6 +35,11 @@ const DIMENSION_TAGS: [(&str, &str); 3] = [
     (IS_NETHER, "minecraft:the_nether"),
     (IS_END, "minecraft:the_end"),
 ];
+const ADDED_TAGS: [AddedTag; 1] = [AddedTag {
+    registry: "minecraft:item",
+    name: rl!("minecraft:enchantable/sword"),
+    sources: &["minecraft:enchantable/sweeping"],
+}];
 const HAS_CLOSER_WATER_FOG: ResourceLocation<'static> = rl!("minecraft:has_closer_water_fog");
 const PLAYS_UNDERWATER_MUSIC: ResourceLocation<'static> = rl!("minecraft:plays_underwater_music");
 
@@ -173,7 +179,7 @@ fn biome_tags(
     c: &mut Ctx<'_, State>,
     packet: ClientboundUpdateTags<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut packet = map_tags(c, packet, &[], no_claim)?;
+    let mut packet = map_tags(c, packet, &ADDED_TAGS, no_claim)?;
     for group in packet
         .registries
         .iter_mut()

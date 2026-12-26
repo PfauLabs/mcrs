@@ -4,15 +4,14 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as t
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
     AddedBlockEntity, BlockEntityTypes, ChunkRules, Handled, HookRow, Hooks, Hop, LevelEvents,
     SectionCounts, award_stats_merged, block_entity_data, commands, container_click,
-    creative_slot_packet, dropped, explode, level_event, level_particles, no_before,
-    no_known_packs, registry_data, update_attributes, update_tags,
+    creative_slot_packet, dropped, explode, level_event, level_particles, no_before, registry_data,
+    update_attributes, update_tags,
 };
 
 use crate::body;
@@ -133,11 +132,6 @@ const DOWN: &[HookRow<()>] = &[
 ];
 
 const UP: &[HookRow<()>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(upward::SPECTATE_ENTITY, serverbound::spectate),
     HookRow::play(upward::CONTAINER_CLICK, container_click),
     HookRow::play(

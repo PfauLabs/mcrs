@@ -22,6 +22,17 @@ pub struct KnownPack<'a> {
     pub version: &'a str,
 }
 
+impl<'a> KnownPack<'a> {
+    #[must_use]
+    pub const fn core(version: &'a str) -> Self {
+        Self {
+            namespace: "minecraft",
+            id: "core",
+            version,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ClientboundCustomPayload<'a>(pub ClientboundPayload<'a>);
 

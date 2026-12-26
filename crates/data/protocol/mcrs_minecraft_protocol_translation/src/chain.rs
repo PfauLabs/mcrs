@@ -56,6 +56,15 @@ struct Written {
     at: usize,
 }
 
+impl Written {
+    fn finished(table: &RouteTable) -> Self {
+        Self {
+            side: Side::First,
+            at: table.steps().len(),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Ran<'a> {
     Frame(Frame<'a>),
@@ -365,11 +374,17 @@ fn chain<'f>(
         out.clear();
         let edits = &mut buffers.edits;
         if plan.write(shared, frame.body, &mut Records { buf: out, edits }) {
-            return Ok(Ran::Records(Written {
-                side: Side::First,
-                at: table.steps().len(),
-            }));
+            return Ok(Ran::Records(Written::finished(table)));
         }
+    }
+    if table.known_packs.takes(pass.direction(), phase, frame.id) {
+        let [out, _] = &mut buffers.hop_output;
+        out.clear();
+        match pass.direction() {
+            Direction::Down => table.known_packs.offer(shared, frame.body, out)?,
+            Direction::Up => table.known_packs.answer(shared, frame.body, out)?,
+        }
+        return Ok(Ran::Records(Written::finished(table)));
     }
     let lane = Lane { pass, phase };
     let stops = table.stops(pass.direction());
@@ -434,10 +449,7 @@ fn whole_chunk(
     });
     let lost = level_chunk(plan, session, body, scratch, &mut records, quarts)?;
     shared.count_degraded(lost);
-    Ok(Written {
-        side: Side::First,
-        at: table.steps().len(),
-    })
+    Ok(Written::finished(table))
 }
 
 fn run_records(

@@ -6,10 +6,8 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Part;
@@ -385,23 +383,6 @@ pub fn block_entity_data_counted<S>(
             block_entity_counted(e, degraded, keys)
         })
         .map(Handled::edited)
-}
-
-const MAX_KNOWN_PACKS: usize = 64;
-
-pub fn no_known_packs<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let (session, out) = (&mut *c.session, &mut c.out);
-    let answer: ServerboundSelectKnownPacks = decode_whole(frame.body)?;
-    if answer.known_packs.len() > MAX_KNOWN_PACKS {
-        return Err(MALFORMED);
-    }
-    out.edit(target, &[], |e| {
-        let here = e.here();
-        e.insert(&here, &VarInt(0))
-    })?;
-    session.count_pruned(u64::try_from(answer.known_packs.len()).unwrap_or(u64::MAX));
-    Ok(Handled::Done)
 }
 
 pub(crate) type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;

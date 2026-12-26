@@ -2,14 +2,13 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_6;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
     BlockEntityTypes, ChunkRules, HookRow, Hooks, Hop, award_stats_merged, block_entity_data,
     container_click, creative_slot_packet, explode, level_particles, map_explosion_without_blocks,
-    map_particle, no_before, no_known_packs, registry_data, update_tags,
+    map_particle, no_before, registry_data, update_tags,
 };
 
 use crate::body;
@@ -78,11 +77,6 @@ const DOWN: &[HookRow<()>] = &[
 ];
 
 const UP: &[HookRow<()>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        older_configuration::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {
         creative_slot_packet(c, f, &stack::RULES)

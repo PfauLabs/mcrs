@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_core::{Malformed, Settings, TranslateError};
 
-use crate::driver::{Driver, Packet, id, string, var_int};
+use crate::driver::{Driver, Packet, id, var_int};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -131,36 +131,6 @@ fn claims_that_do_not_decode_in_the_older_form_close_the_session() {
         );
         assert_eq!(driver.counters().resynced, 0);
     }
-}
-
-#[test]
-fn known_packs_of_the_older_client_reach_the_server_as_an_empty_list() {
-    let answer = [
-        var_int(1),
-        string("minecraft"),
-        string("core"),
-        string("26.4"),
-    ]
-    .concat();
-    let mut driver = Driver::configuration(Settings::default());
-    assert_eq!(
-        driver.up(
-            serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
-            &answer
-        ),
-        Ok(vec![(
-            serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS,
-            var_int(0)
-        )])
-    );
-    assert!(
-        driver
-            .up(
-                serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
-                &answer[..answer.len() - 1]
-            )
-            .is_err()
-    );
 }
 
 #[test]

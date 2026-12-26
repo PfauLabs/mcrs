@@ -3,7 +3,6 @@ use core::convert::identity;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as newer_configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as newer;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v769::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v769::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
@@ -11,8 +10,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     BlockEntityTypes, ChunkRules, Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks,
     advancements_packet, award_stats_merged, bare_creative_slot_packet, block_entity_data,
     command_tree, dropped, explode, item_cooldown, level_event, level_particles,
-    map_explosion_without_blocks, map_particle, no_known_packs, section_blocks_update, sound,
-    stop_sound, suggestion_name, update_tags,
+    map_explosion_without_blocks, map_particle, section_blocks_update, sound, stop_sound,
+    suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -136,11 +135,6 @@ const DOWN: &[HookRow<State>] = &[
 ];
 
 const UP: &[HookRow<State>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        older_configuration::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(older::CHAT, serverbound::signed_chat),
     HookRow::play(older::CHAT_COMMAND_SIGNED, serverbound::signed_chat),
     HookRow::play(older::CONTAINER_CLICK, serverbound::container_click),

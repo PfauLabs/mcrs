@@ -38,6 +38,14 @@ const NATIVE_CONFIGURATION_ACKNOWLEDGED: i32 = play_serverbound::CONFIGURATION_A
 pub struct Settings {
     hashed_seed: Option<i64>,
     entity_cap: usize,
+    core_pack: CorePack,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CorePack {
+    #[default]
+    Refused,
+    OfClient,
 }
 
 impl Default for Settings {
@@ -45,6 +53,7 @@ impl Default for Settings {
         Self {
             hashed_seed: None,
             entity_cap: DEFAULT_ENTITY_CAP,
+            core_pack: CorePack::default(),
         }
     }
 }
@@ -61,6 +70,11 @@ impl Settings {
     #[must_use]
     pub fn with_entity_cap(self, entity_cap: usize) -> Self {
         Self { entity_cap, ..self }
+    }
+
+    #[must_use]
+    pub fn with_core_pack(self, core_pack: CorePack) -> Self {
+        Self { core_pack, ..self }
     }
 }
 
@@ -324,6 +338,7 @@ pub struct SessionState {
     pub hashed_seed: Option<i64>,
     pub entity_cap: usize,
     pub phase: Phase,
+    pub core_pack: CorePack,
     pub level_min_y: Option<i32>,
     pub level_height: Option<i32>,
     pub registries: RegistryFacts,
@@ -343,6 +358,7 @@ impl SessionState {
         Self {
             hashed_seed: settings.hashed_seed,
             entity_cap: settings.entity_cap,
+            core_pack: settings.core_pack,
             phase: Phase::Login,
             level_min_y: None,
             level_height: None,

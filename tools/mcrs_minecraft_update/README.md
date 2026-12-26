@@ -134,6 +134,8 @@ files are:
 - `packets.json`: the packet names of each `state/direction`, in packet id order.
 - `registries.json`: the entry names of each built-in registry, in protocol id order.
 - `data_registries.json`: the names of the data registries of `datapack.json` that have elements, sorted.
+- `core_entries.json`: the entry names of each registry that the server sends, from the core data pack
+  in the jar, sorted. The generator derives from it the entries that a newer release adds.
 - `blocks.json`: one row for each block with its first state id, the offset of its default state
   and its properties in state order. The tool checks that the states of each block are the
   product of its properties, last property fastest, and that the ids are dense.
