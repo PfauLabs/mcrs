@@ -169,13 +169,15 @@ and the link was a limited loopback link.
 Each value is in seconds, as median / 95th percentile. Each case has one to three runs, and
 the value is their mean. A small difference thus has no meaning. "Before" is `main`.
 
-The first table uses the rule and the constants of this RFD.
+The first table uses the rule and the constants of this RFD. The first and the
+last row are runs of the final code. All other runs came before three corrections: the count of the wait
+for the window, the entries of a player who leaves, and the merged ticks.
 
 | Case | 25 columns, before | 25 columns, after | Full view, before | Full view, after |
 |---|---|---|---|---|
-| 900 Mbit/s, 2300 players | 1.47 / 2.43 | 0.87 / 1.06 | 4.28 / 5.08 | 2.70 / 3.15 |
+| 900 Mbit/s, 2300 players | 1.47 / 2.43 | 0.86 / 1.01 | 4.28 / 5.08 | 2.62 / 3.02 |
 | 900 Mbit/s, 60 ms more round trip, 2300 players | 2.18 / 3.74 | 1.30 / 1.54 | 3.71 / 5.06 | 3.03 / 3.49 |
-| 300 Mbit/s, 800 players | 2.29 / 3.01 | 1.42 / 1.80 | 5.19 / 6.22 | 3.24 / 4.12 |
+| 300 Mbit/s, 800 players | 2.29 / 3.01 | 1.37 / 2.05 | 5.19 / 6.22 | 3.38 / 4.40 |
 
 In the next cases, 200 players joined evenly in 5 seconds at 900 Mbit/s. The link was not full. The time
 to the near columns is equal within 2 %.
@@ -206,7 +208,7 @@ with one value gives only the median.
 
 ### What gets worse
 
-- **The map pictures come later.** In the large waves, all 44 maps of the wall arrive after 5.4 to 5.8
+- **The map pictures come later.** In the large waves, all 44 maps of the wall arrive after 5.3 to 5.8
   seconds instead of 3 to 4. With 200 players they arrive after 0.34 seconds instead of 0.24. The frames
   show empty maps until then.
 - **The last players of a wave wait longest for the far columns.** They get their near columns early, but
