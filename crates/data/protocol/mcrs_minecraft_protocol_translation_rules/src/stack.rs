@@ -11,6 +11,8 @@ use mcrs_minecraft_item_shape::Patch;
 use mcrs_minecraft_item_shape::PatchEntry;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
@@ -170,7 +172,7 @@ impl<'a> Defaults<'a> {
                     .iter()
                     .find(|holder| holder.registry == registry && holder.key == key)
                     .and_then(|holder| holder.id.checked_add(1))
-                    .map(|id| Some(RowValue::VarInt(id))),
+                    .map(|id| Some(RowValue::Entry(id))),
             };
             value.map(|value| (component, value))
         })
@@ -180,6 +182,7 @@ impl<'a> Defaults<'a> {
         &mut self,
         editor: &mut Editor<'a, '_>,
         holders: &HolderIds,
+        shapes: &ShapeTable<'_>,
         end: &Part<'a, ()>,
     ) -> Result<(), TranslateError> {
         let Header::Held(counts) = self.header else {
@@ -191,8 +194,11 @@ impl<'a> Defaults<'a> {
         for (component, value) in self.rows(holders) {
             let Some(value) = value else { continue };
             editor.insert(&counts.removals, &VarInt(i32::from(component)))?;
+            if matches!(value, RowValue::Entry(_)) && keyed_or_entry(shapes, component) {
+                editor.insert(&counts.removals, &true)?;
+            }
             match value {
-                RowValue::VarInt(value) => {
+                RowValue::VarInt(value) | RowValue::Entry(value) => {
                     let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
                     editor.insert(&counts.removals, &VarInt(value))?;
                 }
@@ -218,7 +224,15 @@ impl<'a> Defaults<'a> {
 #[derive(Clone, Copy)]
 enum RowValue {
     VarInt(u32),
+    Entry(u32),
     Wire(&'static [u8]),
+}
+
+fn keyed_or_entry(shapes: &ShapeTable<'_>, component: u16) -> bool {
+    shapes
+        .component_root(ComponentType(component))
+        .and_then(|root| shapes.node(root))
+        .is_some_and(|shape| matches!(shape, Shape::Choice { tag: Tag::Bool, .. }))
 }
 
 const EMPTY_STACK: u8 = 0;
@@ -932,8 +946,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     ) -> Result<(), TranslateError> {
         self.editor.settle(walked)?;
         let end = self.editor.between(rest, rest)?;
+        let shapes = &self.remaps().to.stacks;
         self.defaults
-            .close(self.editor, self.holders, &end)
+            .close(self.editor, self.holders, shapes, &end)
             .map_err(|_| TranslateError::Internal)
     }
 }
