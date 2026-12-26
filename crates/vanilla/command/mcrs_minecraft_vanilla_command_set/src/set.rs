@@ -179,15 +179,15 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
-        let key = EntityUuid::from_u128(uuid);
-        let indexed = self.index.as_deref().and_then(|index| index.get(key));
-        if let Some(body) = indexed.and_then(|entity| self.body_of(entity)) {
-            return Some(body);
-        }
-        self.bodies
-            .iter()
-            .find(|(_, _, (body_key, ..), ..)| **body_key == key)
-            .map(body_view)
+        self.body_of(self.holder_of(uuid)?)
+    }
+
+    pub fn is_uuid_taken(&self, uuid: u128) -> bool {
+        self.holder_of(uuid).is_some()
+    }
+
+    fn holder_of(&self, uuid: u128) -> Option<Entity> {
+        self.index.as_deref()?.get(EntityUuid::from_u128(uuid))
     }
 
     pub(crate) fn weather(&self) -> Option<WeatherLevel> {

@@ -7,37 +7,42 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_entity_key::EntityUuid;
 use rustc_hash::FxHashMap;
+use smallvec::SmallVec;
+use std::collections::hash_map::Entry;
 
 #[derive(Resource, Debug, Default)]
-pub struct EntityIndex(FxHashMap<EntityUuid, Entity>);
+pub struct EntityIndex(FxHashMap<EntityUuid, SmallVec<[Entity; 1]>>);
 
 impl EntityIndex {
     #[must_use]
     pub fn get(&self, uuid: EntityUuid) -> Option<Entity> {
-        self.0.get(&uuid).copied()
+        self.0.get(&uuid)?.last().copied()
     }
 }
 
 pub(crate) fn index_entity(
     add: On<Add<EntityUuid>>,
     uuids: Query<&EntityUuid>,
-    index: Option<ResMut<EntityIndex>>,
+    mut index: ResMut<EntityIndex>,
 ) {
     let entity = add.event().entity;
-    if let (Some(mut index), Ok(&uuid)) = (index, uuids.get(entity)) {
-        index.0.insert(uuid, entity);
+    if let Ok(&uuid) = uuids.get(entity) {
+        index.0.entry(uuid).or_default().push(entity);
     }
 }
 
 pub(crate) fn forget_entity(
     remove: On<Remove<EntityUuid>>,
     uuids: Query<&EntityUuid>,
-    index: Option<ResMut<EntityIndex>>,
+    mut index: ResMut<EntityIndex>,
 ) {
     let entity = remove.event().entity;
-    if let (Some(mut index), Ok(&uuid)) = (index, uuids.get(entity))
-        && index.get(uuid) == Some(entity)
+    if let Ok(&uuid) = uuids.get(entity)
+        && let Entry::Occupied(mut holders) = index.0.entry(uuid)
     {
-        index.0.remove(&uuid);
+        holders.get_mut().retain(|holder| *holder != entity);
+        if holders.get().is_empty() {
+            holders.remove();
+        }
     }
 }

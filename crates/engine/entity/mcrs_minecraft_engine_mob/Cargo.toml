@@ -20,3 +20,4 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_swing.workspace = true
 rustc-hash.workspace = true
+smallvec.workspace = true
