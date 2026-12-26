@@ -427,7 +427,7 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
         })
         .collect();
     let blocks = BlockSnapshot::new(&layout, sources);
-    let field = LightField::new(layout.clone());
+    let mut field = LightField::new(layout.clone());
 
     let mut seeds = Vec::new();
     for (section, _) in layout.sections() {
@@ -443,7 +443,7 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
         }
     }
     let table = SpreadTable::new(&layout, &blocks, &registry);
-    relax(&field, &table, &blocks, &registry, seeds);
+    relax(&mut field, &table, &blocks, &registry, seeds);
 
     let section_index = |pos: SectionPos| {
         layout

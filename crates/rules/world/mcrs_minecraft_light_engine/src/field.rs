@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
 
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
@@ -211,25 +210,53 @@ impl BlockSnapshot {
     }
 }
 
+enum SectionLevels {
+    Kept(LightStorage),
+    Written(Box<[u8; LocalPos::COUNT]>),
+}
+
+impl SectionLevels {
+    #[inline]
+    fn get(&self, local_index: usize) -> LightLevel {
+        LightLevel::new(match self {
+            Self::Kept(light) => {
+                let local = LocalPos::from_index(local_index);
+                light.get(
+                    usize::from(local.x()),
+                    usize::from(local.y()),
+                    usize::from(local.z()),
+                )
+            }
+            Self::Written(cells) => cells.get(local_index).copied().unwrap_or_default(),
+        })
+    }
+
+    #[inline]
+    fn set(&mut self, local_index: usize, level: LightLevel) {
+        if let Self::Kept(light) = self {
+            let mut cells = Box::new([0u8; LocalPos::COUNT]);
+            light.write_field(&mut cells);
+            *self = Self::Written(cells);
+        }
+        if let Self::Written(cells) = self
+            && let Some(cell) = cells.get_mut(local_index)
+        {
+            *cell = level.get();
+        }
+    }
+}
+
 pub struct LightField {
     layout: FieldLayout,
-    cells: Vec<AtomicU8>,
+    sections: Vec<SectionLevels>,
 }
 
 impl LightField {
     pub fn new(layout: FieldLayout) -> Self {
-        let zeros = vec![0u8; layout.cell_count()];
-        let mut zeros = std::mem::ManuallyDrop::new(zeros);
-        // SAFETY: `AtomicU8` has the size, alignment and bit validity of `u8`, so the buffer of `zeros` with its
-        // length and capacity is a valid buffer of zeroed atomics.
-        let cells = unsafe {
-            Vec::from_raw_parts(
-                zeros.as_mut_ptr() as *mut AtomicU8,
-                zeros.len(),
-                zeros.capacity(),
-            )
-        };
-        Self { layout, cells }
+        let sections = (0..layout.section_count())
+            .map(|_| SectionLevels::Kept(LightStorage::Empty))
+            .collect();
+        Self { layout, sections }
     }
 
     pub fn layout(&self) -> &FieldLayout {
@@ -238,53 +265,45 @@ impl LightField {
 
     #[inline]
     pub fn get(&self, index: CellIndex) -> Option<LightLevel> {
-        self.cells
-            .get(index as usize)
-            .map(|cell| LightLevel::new(cell.load(Ordering::Relaxed)))
+        self.sections
+            .get((index >> LOCAL_BITS) as usize)
+            .map(|section| section.get((index & LOCAL_MASK) as usize))
     }
 
     #[inline]
-    pub fn set(&self, index: CellIndex, level: LightLevel) {
-        if let Some(cell) = self.cells.get(index as usize) {
-            cell.store(level.get(), Ordering::Relaxed);
+    pub fn set(&mut self, index: CellIndex, level: LightLevel) {
+        let local_index = (index & LOCAL_MASK) as usize;
+        if let Some(section) = self.sections.get_mut((index >> LOCAL_BITS) as usize)
+            && section.get(local_index) != level
+        {
+            section.set(local_index, level);
         }
     }
 
-    pub fn set_section(&self, section_index: usize, level: LightLevel) {
-        let base = section_index * LocalPos::COUNT;
-        let Some(section) = self.cells.get(base..base + LocalPos::COUNT) else {
-            return;
+    pub fn set_section(&mut self, section_index: usize, level: LightLevel) {
+        let light = match level.get() {
+            0 => LightStorage::Empty,
+            level => LightStorage::Uniform(level),
         };
-        // SAFETY: `AtomicU8` has the size and alignment of `u8` and the slice is in bounds. A seed task
-        // writes only the cells of its own section, and no task reads a cell of another section before relaxing.
-        unsafe {
-            core::ptr::write_bytes(
-                section.as_ptr().cast::<u8>().cast_mut(),
-                level.get(),
-                LocalPos::COUNT,
-            );
-        }
+        self.fill_section(section_index, &light);
     }
 
     #[inline]
-    pub fn raise(&self, index: CellIndex, level: LightLevel) -> bool {
-        self.cells
-            .get(index as usize)
-            .is_some_and(|cell| cell.fetch_max(level.get(), Ordering::Relaxed) < level.get())
+    pub fn raise(&mut self, index: CellIndex, level: LightLevel) -> bool {
+        let local_index = (index & LOCAL_MASK) as usize;
+        let Some(section) = self.sections.get_mut((index >> LOCAL_BITS) as usize) else {
+            return false;
+        };
+        if section.get(local_index).get() >= level.get() {
+            return false;
+        }
+        section.set(local_index, level);
+        true
     }
 
     pub fn fill_section(&mut self, section_index: usize, light: &LightStorage) {
-        if matches!(light, LightStorage::Empty) {
-            return;
-        }
-        let base = section_index * LocalPos::COUNT;
-        let Some(section) = self.cells.get_mut(base..base + LocalPos::COUNT) else {
-            return;
-        };
-        let mut cells = [0u8; LocalPos::COUNT];
-        light.write_field(&mut cells);
-        for (cell, value) in section.iter_mut().zip(cells) {
-            *cell.get_mut() = value;
+        if let Some(section) = self.sections.get_mut(section_index) {
+            *section = SectionLevels::Kept(light.clone());
         }
     }
 
@@ -293,20 +312,12 @@ impl LightField {
         section_index: usize,
         published: Option<&LightStorage>,
     ) -> Option<LightStorage> {
-        let cells = self.section_cells(section_index)?;
-        match published {
-            Some(published) if published.matches_field(&cells) => None,
-            _ => Some(LightStorage::from_field(&cells)),
+        match self.sections.get(section_index)? {
+            SectionLevels::Kept(light) => (published != Some(light)).then(|| light.clone()),
+            SectionLevels::Written(cells) => match published {
+                Some(published) if published.matches_field(cells) => None,
+                _ => Some(LightStorage::from_field(cells)),
+            },
         }
-    }
-
-    fn section_cells(&self, section_index: usize) -> Option<[u8; LocalPos::COUNT]> {
-        let base = section_index * LocalPos::COUNT;
-        let section = self.cells.get(base..base + LocalPos::COUNT)?;
-        let mut cells = [0u8; LocalPos::COUNT];
-        for (value, cell) in cells.iter_mut().zip(section) {
-            *value = cell.load(Ordering::Relaxed);
-        }
-        Some(cells)
     }
 }
