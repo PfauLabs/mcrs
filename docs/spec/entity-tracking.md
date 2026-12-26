@@ -316,6 +316,10 @@ An entity with the UUID of an entity of the dimension does not appear (PHY-CMP-0
 with the same UUID come in one tick, exactly one of them appears. The entity that exists does not
 change, and no client sees the second mob.
 
+mcrs compares the UUID of a mob that a library user adds only with the UUIDs of the mobs of the
+dimension. A library user that gives a UUID makes sure that no other entity has it. `summon` compares
+the UUID with each entity (TRK-SUM-002).
+
 A mob that a command adds does its first tick in the tick of the command.
 
 **TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob
