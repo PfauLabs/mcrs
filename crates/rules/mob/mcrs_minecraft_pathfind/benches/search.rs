@@ -84,14 +84,8 @@ fn bench_search(criterion: &mut Criterion) -> Option<()> {
         let mut scratch = SearchScratch::default();
         let mut path = Path::default();
         let mut run = || {
-            let mut evaluator = GroundEvaluator::new(
-                &world,
-                &special.tables,
-                &special.types,
-                &inputs,
-                &region,
-                &mut scratch,
-            )?;
+            let mut evaluator =
+                GroundEvaluator::new(&world, &special.tables, &inputs, &region, &mut scratch)?;
             let mut search =
                 PathSearch::new(&mut evaluator, &[scenario.target], 0, scenario.limits)?;
             search.advance(usize::MAX);

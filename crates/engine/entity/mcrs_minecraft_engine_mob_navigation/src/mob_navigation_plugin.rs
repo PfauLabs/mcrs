@@ -9,7 +9,6 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::EntityWorldMut;
@@ -29,13 +28,11 @@ use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
-use mcrs_minecraft_pathfind::PathTypeTable;
 
 use crate::MobSet;
 use crate::PathBudget;
 use crate::navigate_mobs::decay_steering;
 use crate::navigate_mobs::navigate_mobs;
-use crate::path_types::build_path_types;
 use crate::search_paths::search_paths;
 use crate::search_queue::SearchQueue;
 use crate::search_queue::searches_wait;
@@ -69,7 +66,6 @@ impl Plugin for MobNavigationPlugin {
                     .after(DamageSet::Count)
                     .before(TickSet::Simulate)
                     .run_if(resource_exists::<Baked<Tables>>)
-                    .run_if(resource_exists::<PathTypeTable>)
                     .run_if(tick_runs_normally)
                     .in_set(GameTickSystems),
                 (MobSet::Think, MobSet::Order, MobSet::Override, MobSet::Walk)
@@ -80,10 +76,6 @@ impl Plugin for MobNavigationPlugin {
         .add_systems(
             FixedUpdate,
             (
-                build_path_types
-                    .run_if(resource_exists_and_changed::<Baked<Tables>>)
-                    .after(TickSet::ClientInput)
-                    .before(MobTick),
                 collect_shape_changes
                     .run_if(on_message::<BlockPlaced>)
                     .in_set(TickSet::DomainInput),

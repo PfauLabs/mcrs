@@ -1151,7 +1151,7 @@ trigger.
 inputs only:
 
 - the blocks of the copy of PHY-CMP-009 (AIT-LAG-013), read through the search region;
-- the path type table of the tags of the tick of the search (PATH-PRF-002);
+- the `CollisionTable` of the tick of the search (PATH-PRF-002);
 - the inputs of the mob of PATH-NOD-010;
 - the request: the targets, the reach range, `L` and the node multiplier;
 - the difficulty and the attack target, for the fall limit.
@@ -1207,16 +1207,14 @@ on one core of the reference machine (Apple M4 Max), with warm tables:
 
 A server with many mobs scales with the request rate, not with the mob count.
 
-**PATH-PRF-002** (`design`, semantic, confidence: high). The implementation must keep these tables
-and caches:
+**PATH-PRF-002** (`design`, semantic, confidence: high). The implementation must follow these rules
+for its tables and caches:
 
-- A `PathTypeTable` in `mcrs_minecraft_pathfind`, with two values for each block state: the state
-  path type (one byte) and the top of the collision shape for no entity, for PATH-NOD-002. The
-  table stores the top because `CollisionTable` keeps only the context class of a state with a
-  shape that depends on the entity. The build reads the definitions and the block tags, beside
-  `build_tables` of `entity_physics_plugin.rs`, which already builds again when the registries
-  change. The search of PATH-DET-004 reads the table of the tick of the search, so step G4 needs
-  no version for each search (`physics-architecture.md`, section 15, question 65).
+- No table of its own for the block states. The search reads the state path type and the flags of a
+  state from the `CollisionTable`. The top of the collision shape for no entity (PATH-NOD-002) is
+  the top of the shape without context that the `CollisionTable` gives. The registries bake the
+  `CollisionTable` one time, and all dimensions share it. The search of PATH-DET-004 reads the
+  table of the tick of the search, so a search needs no version of the table.
 - For each search, a cache of section references with their masks, of 64 entries
   (`physics-architecture.md`, section 6.7). `BlockWorld::section` builds the masks from the
   palette in each call, so the search must not call it for each block read.

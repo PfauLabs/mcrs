@@ -1,13 +1,11 @@
 use crate::special::Special;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_physics_fixtures::{TestBlocks, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId};
 use std::sync::LazyLock;
 
 pub static BLOCKS: LazyLock<TestBlocks> = LazyLock::new(TestBlocks::new);
 pub static TABLES: LazyLock<Tables> = LazyLock::new(|| Tables::new(BLOCKS.table.clone()));
-pub static TYPES: LazyLock<PathTypeTable> = LazyLock::new(|| PathTypeTable::new(&TABLES.collision));
 pub static SPECIAL: LazyLock<Special> =
     LazyLock::new(|| Special::new().expect("every special state fits the collision table"));
 

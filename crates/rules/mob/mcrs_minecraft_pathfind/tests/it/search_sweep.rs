@@ -281,7 +281,6 @@ fn sweep(seeds: Range<u64>) -> Sweep {
         let (popped, written) = match GroundEvaluator::new(
             &generated.world,
             &SPECIAL.tables,
-            &SPECIAL.types,
             &generated.mob,
             &region,
             &mut scratch,

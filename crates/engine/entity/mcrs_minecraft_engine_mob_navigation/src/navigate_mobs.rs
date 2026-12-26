@@ -26,7 +26,6 @@ use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
@@ -41,7 +40,6 @@ use crate::walker::WalkerItem;
 
 #[derive(SystemParam)]
 pub(crate) struct TargetParts<'w, 's> {
-    types: Res<'w, PathTypeTable>,
     index: Res<'w, EntityIndex>,
     bodies: Query<'w, 's, &'static Body>,
     players: Query<'w, 's, &'static Transform, With<Player>>,
@@ -103,7 +101,6 @@ pub(crate) fn navigate_mobs(
             index: &targets.index,
             bodies: &targets.bodies,
             blocks,
-            types: &targets.types,
         },
         changes: &changes.0,
         requests: &requests,

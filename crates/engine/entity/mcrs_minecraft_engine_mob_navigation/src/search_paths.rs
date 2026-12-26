@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_pathfind::GroundEvaluator;
 use mcrs_minecraft_pathfind::MobInputs;
-use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_pathfind::SearchLimits;
 use mcrs_minecraft_pathfind::SearchRegion;
 use mcrs_minecraft_pathfind::SearchScratch;
@@ -50,7 +49,6 @@ struct SearchPass<'a> {
     blocks: MobBlocks<'a>,
     masked: BlockWorld<'a, DimensionView<'a>>,
     tables: &'a Tables,
-    types: &'a PathTypeTable,
     tracing: Tracing,
 }
 
@@ -65,7 +63,6 @@ pub(crate) fn search_paths(
     world: WorldView,
     time: Res<GameTime>,
     tables: Res<Baked<Tables>>,
-    types: Res<PathTypeTable>,
     budget: Res<PathBudget>,
     mut queue: ResMut<SearchQueue>,
     mut walkers: Query<Walker>,
@@ -96,7 +93,6 @@ pub(crate) fn search_paths(
             table: &tables.collision,
         },
         tables: &tables,
-        types: &types,
         tracing: if traces.is_some() {
             Tracing::On
         } else {
@@ -196,7 +192,6 @@ impl SearchPass<'_> {
         let Some(mut evaluator) = GroundEvaluator::new(
             &self.masked,
             self.tables,
-            self.types,
             &mob,
             &region,
             &mut buffers.scratch,

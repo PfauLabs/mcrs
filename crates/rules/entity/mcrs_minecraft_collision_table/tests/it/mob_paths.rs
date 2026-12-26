@@ -6,7 +6,6 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_pathfind::GroundEvaluator;
 use mcrs_minecraft_pathfind::MobInputs;
-use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_pathfind::SearchLimits;
 use mcrs_minecraft_pathfind::SearchRegion;
 use mcrs_minecraft_pathfind::SearchScratch;
@@ -61,7 +60,7 @@ fn read<T: DeserializeOwned>(file: &str) -> T {
     serde_json::from_slice(&text).unwrap()
 }
 
-fn passes(spec: &Arenas, arena: &Arena, tables: &Tables, types: &PathTypeTable) -> Vec<String> {
+fn passes(spec: &Arenas, arena: &Arena, tables: &Tables) -> Vec<String> {
     let at = |[x, y, z]: [i32; 3]| BlockPos::new(x, y + arena.base_y, z);
     let mut world = TestWorld::new();
     let template = arena.template.as_ref().map(|name| &spec.templates[name]);
@@ -87,9 +86,8 @@ fn passes(spec: &Arenas, arena: &Arena, tables: &Tables, types: &PathTypeTable) 
     mob.step_height = attribute("minecraft:step_height", 0.6);
     let region = SearchRegion::new(at(arena.start), 16.0, -64..=319);
     let mut scratch = SearchScratch::default();
-    let target = ground_target(&world, types, -64..=319, at(arena.target)).unwrap();
-    let mut evaluator =
-        GroundEvaluator::new(&world, tables, types, &mob, &region, &mut scratch).unwrap();
+    let target = ground_target(&world, &tables.collision, -64..=319, at(arena.target)).unwrap();
+    let mut evaluator = GroundEvaluator::new(&world, tables, &mob, &region, &mut scratch).unwrap();
     let limits = SearchLimits {
         length: 16.0,
         budget: 256,
@@ -111,10 +109,9 @@ fn a_path_takes_the_lane_that_the_recorded_mob_of_the_game_takes() {
     let spec: Arenas = read("arenas.json");
     let recording: BTreeMap<String, Walk> = read("recording.json");
     let tables = Tables::new(table().clone());
-    let types = PathTypeTable::new(&tables.collision);
     let mut differences = Vec::new();
     for arena in spec.arenas.iter().filter(|arena| arena.events.is_empty()) {
-        let found = passes(&spec, arena, &tables, &types);
+        let found = passes(&spec, arena, &tables);
         let recorded = &recording[&arena.name].passes;
         if found != *recorded {
             differences.push((&arena.name, found, recorded));

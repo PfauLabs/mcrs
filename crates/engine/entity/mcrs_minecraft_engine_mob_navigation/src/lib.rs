@@ -3,7 +3,6 @@ mod mob_navigation_plugin;
 mod mob_set;
 mod navigate_mobs;
 mod path_targets;
-mod path_types;
 mod search_paths;
 mod search_queue;
 mod search_traces;

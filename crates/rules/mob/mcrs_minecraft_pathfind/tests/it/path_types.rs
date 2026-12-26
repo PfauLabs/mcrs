@@ -1,31 +1,10 @@
-use crate::fixture::{self, BLOCKS, SPECIAL, TYPES};
+use crate::fixture::{self, BLOCKS, SPECIAL, TABLES};
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_pathfind::{
     MalusTable, MobFlags, PathInputs, PathQueries, PathScratch, SearchRegion, SectionCache,
-    StateFlags,
 };
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::{BlockPos, BlockStateId};
-
-#[test]
-fn state_tables_bake_context_free_tops_and_preserve_supplied_flags() {
-    for (state, top) in [
-        (mcrs_voxel::BlockStateId::AIR, 0.0),
-        (BLOCKS.stone, 1.0),
-        (BLOCKS.bottom_slab, 0.5),
-        (BLOCKS.fence, 1.5),
-        (BLOCKS.scaffolding, 1.0),
-        (BLOCKS.powder_snow, 0.0),
-    ] {
-        assert_eq!(TYPES.state(state).top, top);
-    }
-    let water = TYPES.state(BLOCKS.water);
-    assert_eq!(water.kind, PathType::Water);
-    assert_eq!(
-        water.flags,
-        StateFlags::FLOATABLE_FLUID.union(StateFlags::LAND_PATHFINDABLE)
-    );
-}
 
 #[test]
 fn block_types_read_the_floor_and_the_first_danger_in_visit_order() {
@@ -114,7 +93,7 @@ fn block_types_read_the_floor_and_the_first_danger_in_visit_order() {
         let mut sections = SectionCache::default();
         let mut queries = PathQueries::new(
             &world,
-            &SPECIAL.types,
+            &SPECIAL.tables.collision,
             &mob,
             &region,
             &mut scratch,
@@ -168,7 +147,7 @@ impl MobCase<'_> {
         let mut sections = SectionCache::default();
         let mut queries = PathQueries::new(
             &world,
-            &SPECIAL.types,
+            &SPECIAL.tables.collision,
             &mob,
             &region,
             &mut scratch,
@@ -343,7 +322,7 @@ fn region_reads_include_whole_chunks_and_treat_unloaded_or_missing_states_as_air
         let mut world = TestWorld::new();
         let state = if case.missing {
             BlockStateId::checked(u16::MAX, usize::from(u16::MAX) + 1)
-                .expect("state outside the path type table")
+                .expect("state outside the collision table")
         } else {
             BLOCKS.stone
         };
@@ -356,9 +335,15 @@ fn region_reads_include_whole_chunks_and_treat_unloaded_or_missing_states_as_air
     let mut scratch = PathScratch::default();
     for (case, world) in cases.iter().zip(&worlds) {
         let mut sections = SectionCache::default();
-        let mut queries =
-            PathQueries::new(world, &TYPES, &mob, &region, &mut scratch, &mut sections)
-                .expect("queries");
+        let mut queries = PathQueries::new(
+            world,
+            &TABLES.collision,
+            &mob,
+            &region,
+            &mut scratch,
+            &mut sections,
+        )
+        .expect("queries");
         assert_eq!(queries.block_path_type(case.at), case.expected);
     }
 }

@@ -4,13 +4,11 @@ use mcrs_minecraft_collision_shape::{
     Aabb, BlockFlags, BlockMotion, CollisionTableBuilder, InsideBoxes, InsideEffect, PathType,
     StateSpec,
 };
-use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_voxel::BlockStateId;
 use std::collections::HashMap;
 
 pub struct Special {
     pub tables: Tables,
-    pub types: PathTypeTable,
     states: HashMap<PathType, BlockStateId>,
 }
 
@@ -69,12 +67,7 @@ impl Special {
         })
         .collect::<Option<_>>()?;
         let tables = Tables::new(builder.build());
-        let types = PathTypeTable::new(&tables.collision);
-        Some(Self {
-            tables,
-            types,
-            states,
-        })
+        Some(Self { tables, states })
     }
 
     pub fn id(&self, kind: PathType) -> Option<BlockStateId> {

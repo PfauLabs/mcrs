@@ -1,14 +1,13 @@
 use crate::block_path_type::{path_type_among_neighbours, path_type_over_floor};
 use crate::malus_table::TYPES;
-use crate::path_type_table::PathState;
-use crate::{MobFlags, PathInputs, PathScratch, PathTypeTable, SearchRegion, SectionCache};
-use mcrs_minecraft_collision_shape::PathType;
+use crate::{MobFlags, PathInputs, PathScratch, SearchRegion, SectionCache};
+use mcrs_minecraft_collision_shape::{CollisionTable, PathType, StateCollision};
 use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 pub struct PathQueries<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) world: &'w W,
-    pub(crate) types: &'a PathTypeTable,
+    pub(crate) table: &'a CollisionTable,
     pub(crate) mob: &'a PathInputs,
     pub(crate) region: &'a SearchRegion,
     pub(crate) scratch: &'a mut PathScratch,
@@ -18,7 +17,7 @@ pub struct PathQueries<'a, 'w, W: CollisionWorld + 'w> {
 impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
     pub fn new(
         world: &'w W,
-        types: &'a PathTypeTable,
+        table: &'a CollisionTable,
         mob: &'a PathInputs,
         region: &'a SearchRegion,
         scratch: &'a mut PathScratch,
@@ -37,7 +36,7 @@ impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
         scratch.clear();
         Some(Self {
             world,
-            types,
+            table,
             mob,
             region,
             scratch,
@@ -45,13 +44,13 @@ impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
         })
     }
 
-    pub(crate) fn state(&mut self, at: BlockPos) -> PathState {
+    pub(crate) fn state(&mut self, at: BlockPos) -> StateCollision {
         if !self.region.contains(at) {
-            return PathState::AIR;
+            return StateCollision::AIR;
         }
         match self.sections.load(self.world, SectionPos::from(at)) {
-            SectionLookup::Loaded(section) => self.types.state(section.state(LocalPos::from(at))),
-            _ => PathState::AIR,
+            SectionLookup::Loaded(section) => self.table.state(section.state(LocalPos::from(at))),
+            _ => StateCollision::AIR,
         }
     }
 }
@@ -66,13 +65,13 @@ impl<W: CollisionWorld> PathQueries<'_, '_, W> {
     }
     fn compute_block_type(&mut self, at: BlockPos) -> PathType {
         let lowest_y = self.region.min_y;
-        if let Some(kind) = path_type_over_floor(at, lowest_y, |at| self.state(at).kind) {
+        if let Some(kind) = path_type_over_floor(at, lowest_y, |at| self.state(at).path) {
             return kind;
         }
         if self.columns_around_are_safe(at) {
             return PathType::Walkable;
         }
-        path_type_among_neighbours(at, |at| self.state(at).kind)
+        path_type_among_neighbours(at, |at| self.state(at).path)
     }
     fn columns_around_are_safe(&mut self, at: BlockPos) -> bool {
         for dx in -1..=1 {
@@ -90,7 +89,7 @@ impl<W: CollisionWorld> PathQueries<'_, '_, W> {
         }
         let safe = (-1..=1).all(|dy| {
             self.state(at.offset(0, dy, 0))
-                .kind
+                .path
                 .as_neighbour()
                 .is_none()
         });

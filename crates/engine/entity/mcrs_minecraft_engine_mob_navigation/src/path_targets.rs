@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;
-use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_minecraft_pathfind::ground_target;
 use mcrs_voxel::BlockPos;
 
@@ -18,7 +17,6 @@ pub(crate) struct PathTargets<'a> {
     pub(crate) index: &'a EntityIndex,
     pub(crate) bodies: &'a Query<'a, 'a, &'static Body>,
     pub(crate) blocks: MobBlocks<'a>,
-    pub(crate) types: &'a PathTypeTable,
 }
 
 impl PathTargets<'_> {
@@ -29,7 +27,7 @@ impl PathTargets<'_> {
         };
         ground_target(
             &self.blocks.unmasked(),
-            self.types,
+            self.blocks.table,
             self.blocks.build_height(),
             at,
         )
