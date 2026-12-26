@@ -212,6 +212,9 @@ order:
 3. Do a hit of the type `in_fire` with the amount 1.0 for `fire` and 2.0 for `soul_fire`. A
    fire-immune entity does this step too, and the hit is rejected (DMG-HIT-001 step 3).
 
+An entity that touches `fire` and `soul_fire` in one tick takes a hit for each block. The cooldown
+(DMG-HIT-003) makes the health loss of the two hits equal to one hit of the larger amount.
+
 The ignition of step 2 sets the fire ticks to at least 160. Thus the random increase is visible
 only when the fire ticks were 160 or more before.
 
@@ -444,7 +447,8 @@ stuck multiplier of PHY-GRV-014. Then it does a hit of the type `sweet_berry_bus
 1.0, when both conditions are true:
 
 - the property `age` of the block is not 0;
-- in the last tick the entity moved by 0.003 or more along the x axis or the z axis.
+- in this tick, before the block effects step, the entity moved by 0.003 or more along the x axis or
+  the z axis.
 
 An entity that does not move in a bush takes no hit. A bush with `age` 0 never hits.
 
