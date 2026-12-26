@@ -10,7 +10,6 @@ mod vanilla_ai;
 mod vanilla_mob_ai_plugin;
 
 pub use farm_animal_goals::*;
-pub use float::*;
 pub use look_around::*;
 pub use look_at_player::*;
 pub use panic::*;

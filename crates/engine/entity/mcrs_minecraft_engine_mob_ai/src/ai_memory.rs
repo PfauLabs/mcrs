@@ -19,6 +19,7 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_motion_state::fluid_jump_threshold;
 use mcrs_voxel::BlockPos;
 
 use crate::BlockGoalWorld;
@@ -77,6 +78,8 @@ impl AiMemory {
             (sensed.is_alive(), MobFlags::ALIVE),
             (sensed.body.flags.on_ground, MobFlags::ON_GROUND),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
+            (sensed.body.fluid.in_water(), MobFlags::IN_WATER),
+            (sensed.body.fluid.in_lava(), MobFlags::IN_LAVA),
         ];
         let flags = marks
             .into_iter()
@@ -88,6 +91,8 @@ impl AiMemory {
                 key: sensed.key,
                 position,
                 eye_height: sensed.size.eye_height,
+                water_height: sensed.body.fluid.water_height,
+                jump_threshold: fluid_jump_threshold(sensed.size.eye_height),
                 flags,
                 idle_time: self.idle_time,
                 damage,
@@ -110,6 +115,7 @@ impl AiMemory {
         world: &BlockGoalWorld<'_>,
         tick: u64,
         sensed: Sensed<'_>,
+        holds_jump: bool,
         steering: &mut Steering,
     ) {
         let Some(&current) = sensed.orientation.filter(|_| sensed.is_alive()) else {
@@ -117,7 +123,15 @@ impl AiMemory {
         };
         let limits = sensed.head_limits;
         let position = sensed.body.position;
-        let on_ground = sensed.body.flags.on_ground;
+        let fluid = &sensed.body.fluid;
+        let marks = [
+            (sensed.body.flags.on_ground, BodyFlags::ON_GROUND),
+            (fluid.in_water() || fluid.in_lava(), BodyFlags::IN_LIQUID),
+        ];
+        let flags = marks
+            .into_iter()
+            .filter(|(set, _)| *set)
+            .fold(BodyFlags::NONE, |flags, (_, flag)| flags.union(flag));
         let input = ControlInput {
             tick,
             position,
@@ -128,11 +142,7 @@ impl AiMemory {
                 step_height: sensed.attributes.value_or_default(Attribute::StepHeight) as f32,
                 head_yaw_limit: limits.head_yaw_limit,
             },
-            flags: if on_ground {
-                BodyFlags::ON_GROUND
-            } else {
-                BodyFlags::NONE
-            },
+            flags,
             sideways: steering.input.sideways,
             speed: steering.speed,
             movement_speed: sensed.attributes.value_or_default(Attribute::MovementSpeed),
@@ -150,7 +160,7 @@ impl AiMemory {
                     vertical: set.vertical,
                     forward: set.forward,
                 },
-                jump: set.jump,
+                jump: set.jump || holds_jump,
                 speed: set.speed,
                 ..*steering
             };

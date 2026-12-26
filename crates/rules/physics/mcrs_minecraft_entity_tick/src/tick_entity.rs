@@ -17,12 +17,14 @@ use crate::RestState;
 use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
+use crate::fluid::enter_fluids;
 use crate::move_body::body_offset_block;
 use crate::move_body::friction_below;
 use crate::move_body::move_body;
 use crate::open_air;
 use crate::rest::same_bits;
 use crate::travel;
+use crate::travel::FluidTravel;
 use crate::travel::TravelInput;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::Scratch;
@@ -44,12 +46,14 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::fluid_jump_threshold;
 
 const DRAG: f32 = 0.98;
 const GROUND_BOUNCE: DVec3 = DVec3::new(0.7, -0.5, 0.7);
 const SMALL_SPEED: f64 = 0.003;
 const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
+const FLUID_JUMP: f32 = 0.04;
 const ITEM_STOP: f64 = 1.0e-6;
 const MOVED: f64 = 2.500_000_3e-7_f32 as f64;
 const STABLE_TURN: f32 = 15.0;
@@ -123,8 +127,9 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         return TickOutcome::default();
     };
     let body = &mut *moving.body;
-    let gait = &mut *living.gait;
-    gait.jump_delay = gait.jump_delay.saturating_sub(1);
+    let attributes = living.attributes;
+    let dimensions = row.dimensions.scaled(attributes.scale as f32);
+    enter_fluids(view, row, dimensions, body);
     for component in [
         &mut body.velocity.x,
         &mut body.velocity.y,
@@ -135,8 +140,6 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         }
     }
     let steering = living.steering.copied().unwrap_or_default();
-    let attributes = living.attributes;
-    let dimensions = row.dimensions.scaled(attributes.scale as f32);
     let omnidirectional = row.category == Category::Omnidirectional;
     let air_drag = attributes.air_drag_modifier as f32;
     let vertical_drag = if omnidirectional {
@@ -153,18 +156,8 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         vertical_drag,
         dimensions,
     );
-    if !steering.jump {
-        gait.jump_delay = 0;
-    } else if body.flags.on_ground && gait.jump_delay == 0 {
-        jump(
-            view,
-            body,
-            attributes.jump_strength,
-            living.effects.jump_boost,
-            None,
-        );
-        gait.jump_delay = JUMP_DELAY;
-    }
+    jump_step(view, living, &steering, dimensions.eye_height, body);
+    let gait = &mut *living.gait;
     let effects = living.effects;
     if effects.slow_falling || effects.levitation.is_some() {
         body.fall_distance = 0.0;
@@ -218,6 +211,38 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
     TickOutcome::default()
 }
 
+fn jump_step<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    living: &mut LivingMoving<'_>,
+    steering: &Steering,
+    eye_height: f32,
+    body: &mut BodyState,
+) {
+    let gait = &mut *living.gait;
+    gait.jump_delay = gait.jump_delay.saturating_sub(1);
+    if !steering.jump {
+        gait.jump_delay = 0;
+        return;
+    }
+    let limit = if body.flags.on_ground {
+        fluid_jump_threshold(eye_height)
+    } else {
+        0.0
+    };
+    if body.fluid.water_height.max(body.fluid.lava_height) > limit {
+        body.velocity.y += f64::from(FLUID_JUMP);
+    } else if body.flags.on_ground && gait.jump_delay == 0 {
+        jump(
+            view,
+            body,
+            living.attributes.jump_strength,
+            living.effects.jump_boost,
+            None,
+        );
+        gait.jump_delay = JUMP_DELAY;
+    }
+}
+
 fn living_mover(
     key: EntityUuid,
     side: Side,
@@ -235,6 +260,10 @@ fn living_mover(
         movement_efficiency: Some(attributes.movement_efficiency as f32),
         powder_snow_solid: row.powder_snow_solid,
         walks_on_powder_snow,
+        fluid: Some(FluidTravel {
+            water_drag: row.water_drag,
+            jump_threshold: fluid_jump_threshold(dimensions.eye_height),
+        }),
         ..Mover::new(key, dimensions, side)
     }
 }

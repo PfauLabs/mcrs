@@ -1,7 +1,7 @@
 use crate::definition::{BlockDefinitions, FluidState};
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, fluid_surface_height};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 const FLUID_BOX_INSET: f64 = 0.001;
@@ -13,10 +13,10 @@ pub fn fluid_height(defs: &BlockDefinitions, fluid: FluidState, above: BlockStat
         .state(above)
         .fluid
         .is_some_and(|other| other.fluid == fluid.fluid);
-    if (fluid.source && defs.full_faces(above).contains(Direction::Down)) || same_above {
+    if fluid.source && defs.full_faces(above).contains(Direction::Down) {
         1.0
     } else {
-        f64::from(fluid.level) / 9.0
+        f64::from(fluid_surface_height(fluid.level, same_above))
     }
 }
 

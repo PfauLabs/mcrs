@@ -9,6 +9,14 @@ pub trait MobAi {
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized;
+
+    fn holds_jump<W, P>(&self, _turn: &Turn<'_, W, P>) -> bool
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        false
+    }
 }
 
 #[derive(Debug)]

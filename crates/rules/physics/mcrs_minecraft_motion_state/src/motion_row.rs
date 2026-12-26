@@ -10,6 +10,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 
 const LIFETIME: u32 = 6000;
+const WATER_DRAG: f32 = 0.8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionRow {
@@ -24,6 +25,8 @@ pub struct MotionRow {
     pub pushable: Pushable,
     pub push_targets: PushTargets,
     pub climb: ClimbRule,
+    pub water_drag: f32,
+    pub pushed_by_current: bool,
     pub lifetime: Option<u32>,
     pub head_yaw_limit: Option<f32>,
 }
@@ -42,6 +45,8 @@ impl MotionRow {
             pushable: Pushable::Living,
             push_targets: PushTargets::Each,
             climb: ClimbRule::Block,
+            water_drag: WATER_DRAG,
+            pushed_by_current: true,
             lifetime: None,
             head_yaw_limit: None,
         }
@@ -60,6 +65,8 @@ impl MotionRow {
             pushable: Pushable::Never,
             push_targets: PushTargets::None,
             climb: ClimbRule::Block,
+            water_drag: WATER_DRAG,
+            pushed_by_current: true,
             lifetime: None,
             head_yaw_limit: None,
         }
@@ -104,6 +111,8 @@ pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
             pushable: living_pushable(entity_type),
             push_targets: living_push_targets(entity_type),
             climb: living_climb(entity_type),
+            water_drag: living_water_drag(entity_type),
+            pushed_by_current: living_pushed_by_current(entity_type),
             head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
             ..MotionRow::living(Category::Walker, dimensions)
         },
@@ -167,4 +176,31 @@ fn living_climb(entity_type: EntityType) -> ClimbRule {
         | EntityType::Phantom => ClimbRule::Never,
         _ => ClimbRule::Block,
     }
+}
+
+fn living_water_drag(entity_type: EntityType) -> f32 {
+    match entity_type {
+        EntityType::PolarBear => 0.98,
+        EntityType::SkeletonHorse => 0.96,
+        _ => WATER_DRAG,
+    }
+}
+
+fn living_pushed_by_current(entity_type: EntityType) -> bool {
+    !matches!(
+        entity_type,
+        EntityType::Cod
+            | EntityType::Salmon
+            | EntityType::Pufferfish
+            | EntityType::TropicalFish
+            | EntityType::Tadpole
+            | EntityType::Squid
+            | EntityType::GlowSquid
+            | EntityType::Dolphin
+            | EntityType::Nautilus
+            | EntityType::ZombieNautilus
+            | EntityType::Axolotl
+            | EntityType::Frog
+            | EntityType::Turtle
+    )
 }

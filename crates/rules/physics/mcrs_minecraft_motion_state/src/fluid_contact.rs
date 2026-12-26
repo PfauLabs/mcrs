@@ -1,0 +1,36 @@
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FluidContact {
+    pub water_height: f64,
+    pub lava_height: f64,
+    pub path_water: bool,
+    pub path_lava: bool,
+}
+
+impl FluidContact {
+    #[must_use]
+    pub fn in_water(&self) -> bool {
+        self.water_height > 0.0
+    }
+
+    #[must_use]
+    pub fn in_lava(&self) -> bool {
+        self.lava_height > 0.0
+    }
+
+    #[must_use]
+    pub fn same_bits(&self, other: &Self) -> bool {
+        self.water_height.to_bits() == other.water_height.to_bits()
+            && self.lava_height.to_bits() == other.lava_height.to_bits()
+            && self.path_water == other.path_water
+            && self.path_lava == other.path_lava
+    }
+}
+
+#[must_use]
+pub fn fluid_jump_threshold(eye_height: f32) -> f64 {
+    if f64::from(eye_height) < 0.4 {
+        0.0
+    } else {
+        0.4
+    }
+}

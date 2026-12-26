@@ -18,6 +18,7 @@ use mcrs_minecraft_mob_view::Panic;
 use crate::IDLE_RESET_RANGE;
 use crate::LookAroundGoal;
 use crate::LookAtPlayerGoal;
+use crate::float::float_jumps;
 use crate::panic;
 use crate::stroll_can_continue;
 use crate::stroll_start_destination;
@@ -123,6 +124,14 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
         } else {
             Panic::Calm
         });
+    }
+
+    fn holds_jump<W, P>(&self, turn: &Turn<'_, W, P>) -> bool
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        float_jumps(turn)
     }
 }
 

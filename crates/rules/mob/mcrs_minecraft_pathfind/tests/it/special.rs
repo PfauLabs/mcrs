@@ -74,6 +74,7 @@ impl Special {
                 boxes: &boxes,
                 context: None,
                 flags: BlockFlags::empty(),
+                fluid_amount: 0,
                 inside: InsideEffect::None,
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,

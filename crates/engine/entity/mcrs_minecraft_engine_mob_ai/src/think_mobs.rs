@@ -178,25 +178,25 @@ where
             step,
             sensed,
         );
-        if let AiStep::Run { tick_count } = observed.step
-            && is_full_evaluation(tick_count, key.phase_offset())
-        {
-            let turn = Turn {
-                tick: self.tick,
-                tick_count,
-                seed: self.seed,
-                view: &observed.view,
-                players: &self.players,
-                world: &self.world,
-            };
+        let AiStep::Run { tick_count } = observed.step else {
+            return;
+        };
+        let turn = Turn {
+            tick: self.tick,
+            tick_count,
+            seed: self.seed,
+            view: &observed.view,
+            players: &self.players,
+            world: &self.world,
+        };
+        let holds_jump = mob_ai.0.holds_jump(&turn);
+        if is_full_evaluation(tick_count, key.phase_offset()) {
             let mut intents = Intents::default();
             mob_ai.into_inner().0.evaluate(&turn, &mut intents);
             memory.apply(&intents, sensed.body);
         }
-        if matches!(observed.step, AiStep::Run { .. }) {
-            let mut next = *steering;
-            memory.steer(&self.world, self.tick, sensed, &mut next);
-            steering.set_if_neq(next);
-        }
+        let mut next = *steering;
+        memory.steer(&self.world, self.tick, sensed, holds_jump, &mut next);
+        steering.set_if_neq(next);
     }
 }

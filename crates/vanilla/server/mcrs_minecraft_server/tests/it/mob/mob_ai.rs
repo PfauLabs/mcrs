@@ -270,3 +270,30 @@ fn pld_dth_006_a_player_without_health_resets_no_idle_time_of_a_pig() {
         );
     }
 }
+
+#[test]
+fn a_pig_that_sinks_in_a_deep_pool_floats_to_the_surface() {
+    let (mut server, operator) = start();
+    run(&mut server, operator, "gamemode spectator");
+    run(
+        &mut server,
+        operator,
+        "fill 4 64 4 12 68 12 minecraft:stone",
+    );
+    run(
+        &mut server,
+        operator,
+        "fill 5 64 5 11 68 11 minecraft:water",
+    );
+    run(&mut server, operator, "summon minecraft:pig 8 64 8");
+    server.ticks(operator, 200);
+    let pigs = mob_entities(&mut server);
+    let [pig] = pigs.as_slice() else {
+        panic!("one pig lives in the pool");
+    };
+    assert!(
+        pig.body.position.y > 67.5 && pig.body.fluid.in_water(),
+        "the pig holds its head above the water: {:?}",
+        pig.body
+    );
+}

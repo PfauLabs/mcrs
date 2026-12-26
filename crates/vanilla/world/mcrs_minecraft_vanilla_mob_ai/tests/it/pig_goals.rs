@@ -35,6 +35,8 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.0,
+        water_height: if in_water { 1.0 } else { 0.0 },
+        jump_threshold: 0.4,
         flags: if in_water {
             flags.union(MobFlags::IN_WATER)
         } else {
@@ -247,5 +249,46 @@ fn each_farm_animal_panics_at_the_speed_of_its_goal_list() {
     ];
     for (animal, modifier, expected) in cases {
         assert_eq!(modifier, Some(expected), "{animal}");
+    }
+}
+
+#[test]
+fn a_pig_holds_the_jump_in_four_of_five_ticks_in_deep_water_and_in_lava() {
+    let ground = FlatGround {
+        side: 16,
+        pond: None,
+    };
+    let on_land = pig(1, DVec3::new(8.5, 0.0, 8.5), &ground);
+    let in_water = |water_height| MobView {
+        water_height,
+        ..on_land
+    };
+    let in_lava = MobView {
+        flags: on_land.flags.union(MobFlags::IN_LAVA),
+        ..on_land
+    };
+    let cases = [
+        ("land", on_land, 0.0),
+        ("shallow water", in_water(0.4), 0.0),
+        ("deep water", in_water(0.5), 0.8),
+        ("lava", in_lava, 0.8),
+    ];
+    for (place, view, chance) in cases {
+        let turns = 10_000;
+        let players: &[PlayerRow] = &[];
+        let jumps = (0..turns)
+            .filter(|&tick| {
+                PigGoals::default().holds_jump(&Turn {
+                    tick,
+                    tick_count: 1,
+                    seed: WorldSeed(41),
+                    view: &view,
+                    players,
+                    world: &ground,
+                })
+            })
+            .count() as f64;
+        let share = jumps / turns as f64;
+        assert!((share - chance).abs() < 0.02, "{place}: {share}");
     }
 }

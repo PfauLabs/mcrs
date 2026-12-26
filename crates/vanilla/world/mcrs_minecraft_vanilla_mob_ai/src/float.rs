@@ -1,23 +1,16 @@
 use mcrs_minecraft_goals::KeyedRandom;
+use mcrs_minecraft_mob_ai::Turn;
+use mcrs_minecraft_mob_view::MobFlags;
+use mcrs_minecraft_mob_view::MobView;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Immersion {
-    Dry,
-    Fluid(f64),
-    Lava,
+use crate::FLOAT_JUMP;
+
+const JUMP_CHANCE: f32 = 0.8;
+
+pub(crate) fn float_jumps<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
+    float_holds(turn.view) && KeyedRandom::of_turn(turn, FLOAT_JUMP).unit_f32() < JUMP_CHANCE
 }
 
-#[must_use]
-pub fn float_holds(immersion: Immersion, eye_height: f32) -> bool {
-    let threshold = if eye_height >= 0.4 { 0.4 } else { 0.0 };
-    match immersion {
-        Immersion::Dry => false,
-        Immersion::Fluid(height) => height > threshold,
-        Immersion::Lava => true,
-    }
-}
-
-#[must_use]
-pub fn float_jumps(random: &mut KeyedRandom) -> bool {
-    random.unit_f32() < 0.8
+fn float_holds(view: &MobView) -> bool {
+    view.water_height > view.jump_threshold || view.flags.contains(MobFlags::IN_LAVA)
 }

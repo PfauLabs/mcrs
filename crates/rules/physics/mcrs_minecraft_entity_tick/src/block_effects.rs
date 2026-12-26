@@ -1,9 +1,11 @@
 use glam::DVec3;
+use glam::IVec3;
 use mcrs_voxel::BlockPos;
 
 use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
+use crate::fluid::surface_height;
 use crate::move_body::body_offset_block;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::View;
@@ -25,8 +27,11 @@ use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::StuckIgnore;
+
+const WHOLE_PART: f64 = 0.999_990_000_000_252_6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectContext<'a> {
@@ -87,7 +92,9 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
     let mut touched_powder_snow = false;
     let [x0, y0, z0] = low.to_array().map(floor_block);
     let [x1, y1, z1] = high.to_array().map(floor_block);
-    if !any_section(view.world, [x0, y0, z0], [x1, y1, z1], |masks| masks.inside) {
+    if !any_section(view.world, [x0, y0, z0], [x1, y1, z1], |masks| {
+        masks.inside || context.mover.fluid.is_some() && masks.fluid
+    }) {
         return false;
     }
     for z in z0..=z1 {
@@ -95,13 +102,21 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
             for x in x0..=x1 {
                 let at = BlockPos::new(x, y, z);
                 let block = table.state(state_at(view.world, at));
-                if !block.acts_inside() {
+                let fluid =
+                    context.mover.fluid.is_some() && block.flags.contains(BlockFlags::FLUID);
+                if !fluid && !block.acts_inside() {
                     continue;
                 }
                 let cell = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
                 let Some(part) = sweep_part(&from, delta, &cell) else {
                     continue;
                 };
+                if fluid {
+                    path_contact(view, &from, delta, part, &block, at, body);
+                }
+                if !block.acts_inside() {
+                    continue;
+                }
                 let shape = inside_boxes(view, context, body, block, at);
                 if context.updates_fall
                     && block.flags.contains(BlockFlags::FALL_DAMAGE_RESETTING)
@@ -125,6 +140,26 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
         }
     }
     touched_powder_snow
+}
+
+fn path_contact<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    from: &Aabb,
+    delta: DVec3,
+    part: Part,
+    cell: &StateCollision,
+    at: BlockPos,
+    body: &mut BodyState,
+) {
+    let top = DVec3::new(1.0, surface_height(view, cell, at), 1.0);
+    if !centre_touches(from, delta, part, &[Aabb::new(DVec3::ZERO, top)], at) {
+        return;
+    }
+    if cell.flags.contains(BlockFlags::WATER) {
+        body.fluid.path_water = true;
+    } else {
+        body.fluid.path_lava = true;
+    }
 }
 
 fn inside_boxes<'t, W: CollisionWorld, B: BodyView>(
@@ -196,6 +231,12 @@ fn inside_effect<W: CollisionWorld, B: BodyView>(
             slide(context.mover, body, at);
             return;
         }
+        InsideEffect::BubblesUp | InsideEffect::BubblesDown => {
+            if context.mover.fluid.is_some() {
+                bubble_column(view, context, body, effect, at);
+            }
+            return;
+        }
         InsideEffect::Cobweb if context.weaving => DVec3::new(0.5, 0.25, 0.5),
         InsideEffect::Cobweb => DVec3::new(0.25, f64::from(0.05_f32), 0.25),
         InsideEffect::SweetBerryBush => DVec3::new(f64::from(0.8_f32), 0.75, f64::from(0.8_f32)),
@@ -219,6 +260,36 @@ fn inside_effect<W: CollisionWorld, B: BodyView>(
     }
     body.stuck = multiplier;
     body.fall_distance = 0.0;
+}
+
+fn bubble_column<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    context: &EffectContext<'_>,
+    body: &mut BodyState,
+    effect: InsideEffect,
+    at: BlockPos,
+) {
+    let MovePath { start, end } = context.path;
+    let bounds = Aabb::of_body(end, context.mover.width, context.mover.height).deflate(CLIP);
+    let cell = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
+    if !bounds.intersects(&cell) && (end - start).length() <= WHOLE_PART {
+        return;
+    }
+    let above = view
+        .tables
+        .collision
+        .state(state_at(view.world, at + IVec3::Y));
+    let is_top = above.class == ShapeClass::Empty && !above.flags.contains(BlockFlags::FLUID);
+    let vertical = body.velocity.y;
+    body.velocity.y = match (effect, is_top) {
+        (InsideEffect::BubblesDown, false) => (vertical - 0.03).max(-0.3),
+        (InsideEffect::BubblesDown, true) => (vertical - 0.03).max(-0.9),
+        (_, false) => (vertical + 0.06).min(0.7),
+        (_, true) => (vertical + 0.1).min(1.8),
+    };
+    if !is_top {
+        body.fall_distance = 0.0;
+    }
 }
 
 fn slide(mover: &Mover, body: &mut BodyState, at: BlockPos) {
@@ -255,6 +326,9 @@ fn fall_distance<W: CollisionWorld, B: BodyView>(
     if context.dy < 0.0 {
         body.fall_distance -= context.dy;
     }
+    if context.mover.fluid.is_some() {
+        body.fall_distance *= fall_multiplier(&body.fluid);
+    }
     if body.flags.on_ground {
         if body.fall_distance > 0.0 {
             let at = body_offset_block(view.world, &view.tables.collision, body, EFFECT_OFFSET);
@@ -264,6 +338,16 @@ fn fall_distance<W: CollisionWorld, B: BodyView>(
             });
         }
         body.fall_distance = 0.0;
+    }
+}
+
+fn fall_multiplier(fluid: &FluidContact) -> f64 {
+    if fluid.path_water || fluid.in_water() {
+        0.0
+    } else if fluid.in_lava() {
+        0.5
+    } else {
+        1.0
     }
 }
 

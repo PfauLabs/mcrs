@@ -27,5 +27,11 @@ bitflags::bitflags! {
         const GRASS_BLOCK = 1 << 23;
         const DOOR = 1 << 24;
         const LIQUID_BLOCK = 1 << 25;
+        const FALLING_FLUID = 1 << 26;
+        const BLOCKS_FLUID_FLOW = 1 << 27;
+        const FLUID_WALL_NORTH = 1 << 28;
+        const FLUID_WALL_SOUTH = 1 << 29;
+        const FLUID_WALL_WEST = 1 << 30;
+        const FLUID_WALL_EAST = 1 << 31;
     }
 }

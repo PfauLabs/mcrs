@@ -40,4 +40,17 @@ impl MobAi for VanillaAi {
             Self::Chicken(goals) => goals.evaluate(turn, intents),
         }
     }
+
+    fn holds_jump<W, P>(&self, turn: &Turn<'_, W, P>) -> bool
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        match self {
+            Self::Pig(goals) => goals.holds_jump(turn),
+            Self::Cow(goals) => goals.holds_jump(turn),
+            Self::Sheep(goals) => goals.holds_jump(turn),
+            Self::Chicken(goals) => goals.holds_jump(turn),
+        }
+    }
 }

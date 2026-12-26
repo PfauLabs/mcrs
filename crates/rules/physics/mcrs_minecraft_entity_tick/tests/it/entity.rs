@@ -347,6 +347,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
                 boxes: &[],
                 context: None,
                 flags,
+                fluid_amount: 0,
                 inside,
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,
