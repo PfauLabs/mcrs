@@ -51,6 +51,32 @@ impl LastMove {
     }
 }
 
+const LONGEST_PATH: f64 = 10.0;
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct AcceptedPath {
+    ends: Option<[DVec3; 2]>,
+}
+
+impl AcceptedPath {
+    fn extend(&mut self, from: DVec3, to: DVec3) {
+        let start = match self.ends {
+            Some([start, end]) if end == from => start,
+            _ => from,
+        };
+        let sweeps = (to - start).length_squared() <= LONGEST_PATH * LONGEST_PATH;
+        self.ends = Some([if sweeps { start } else { to }, to]);
+    }
+
+    #[must_use]
+    pub fn take_start(&mut self, position: DVec3) -> DVec3 {
+        match self.ends.take() {
+            Some([start, end]) if end == position => start,
+            _ => position,
+        }
+    }
+}
+
 pub struct MovementPlugin;
 
 impl Plugin for MovementPlugin {
@@ -69,6 +95,9 @@ impl Plugin for MovementPlugin {
         }
         if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
             tracing::error!("a player does not require its last movement: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, AcceptedPath>() {
+            tracing::error!("a player does not require its accepted path: {error}");
         }
         app.configure_sets(
             FixedPreUpdate,
@@ -216,6 +245,7 @@ type MovingPlayer = (
     &'static mut Transform,
     &'static mut ClientOnGround,
     Option<&'static mut LastMove>,
+    Option<&'static mut AcceptedPath>,
     Option<&'static mut PlayerFileState>,
     Option<&'static PlayerFlying>,
 );
@@ -256,13 +286,26 @@ impl MovingPlayers<'_, '_> {
         if self.answer_pending_teleport(player, movement.look) {
             return;
         }
-        let Ok((_, mut state, mut transform, mut on_ground, last_move, file_state, flying)) =
-            self.players.get_mut(player)
+        let Ok((
+            _,
+            mut state,
+            mut transform,
+            mut on_ground,
+            last_move,
+            accepted_path,
+            file_state,
+            flying,
+        )) = self.players.get_mut(player)
         else {
             return;
         };
         let next = movement.position.map_or(transform.translation, reachable);
         let delta = next - transform.translation;
+        if let Some(mut accepted_path) = accepted_path
+            && movement.position.is_some()
+        {
+            accepted_path.extend(transform.translation, next);
+        }
         transform.set_if_neq(transform.with_translation(next));
         if let Some(mut last_move) = last_move {
             last_move.set_if_neq(LastMove {

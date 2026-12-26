@@ -5,8 +5,11 @@ use mcrs_voxel::BlockPos;
 use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
+use crate::Side;
+use crate::fluid::fluid_contact;
 use crate::fluid::surface_height;
 use crate::move_body::body_offset_block;
+use crate::travel::FluidTravel;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -26,11 +29,16 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_motion_state::fluid_jump_threshold;
+use mcrs_minecraft_pose::Dimensions;
 
+const WATER_DRAG: f32 = 0.8;
 const WHOLE_PART: f64 = 0.999_990_000_000_252_6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,6 +82,55 @@ pub fn apply<W: CollisionWorld, B: BodyView>(
     if context.updates_fall {
         fall_distance(view, context, body, actions);
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Toucher {
+    pub key: EntityUuid,
+    pub dimensions: Dimensions,
+    pub path: MovePath,
+    pub on_ground: bool,
+}
+
+pub fn touch_blocks<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    toucher: &Toucher,
+    actions: &mut Vec<BlockAction>,
+) -> FluidContact {
+    let Toucher {
+        key,
+        dimensions,
+        path,
+        on_ground,
+    } = *toucher;
+    let mover = Mover {
+        fluid: Some(FluidTravel {
+            water_drag: WATER_DRAG,
+            jump_threshold: fluid_jump_threshold(dimensions.eye_height),
+        }),
+        ..Mover::new(key, dimensions, Side::Server { authority: true })
+    };
+    let mut body = BodyState {
+        position: path.end,
+        flags: MoveFlags {
+            on_ground,
+            ..MoveFlags::default()
+        },
+        fluid: fluid_contact(view, path.end, dimensions),
+        ..BodyState::default()
+    };
+    let context = EffectContext {
+        mover: &mover,
+        stuck_ignore: StuckIgnore::None,
+        powder_snow_needs_inside: false,
+        path,
+        dy: 0.0,
+        flying: false,
+        updates_fall: false,
+        weaving: false,
+    };
+    apply(view, &context, &mut body, None, actions);
+    body.fluid
 }
 
 fn inside_blocks<W: CollisionWorld, B: BodyView>(

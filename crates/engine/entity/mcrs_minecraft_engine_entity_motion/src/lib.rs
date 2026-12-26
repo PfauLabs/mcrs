@@ -1,3 +1,4 @@
+mod block_contacts;
 mod body;
 mod body_dimensions;
 mod body_grid_rebuild;
@@ -13,6 +14,11 @@ mod pass_queue;
 mod still;
 mod stirred_tiles;
 
+pub use block_contacts::BlockContact;
+pub use block_contacts::BlockContacts;
+pub use block_contacts::BlockTouch;
+pub use block_contacts::ContactBody;
+pub use block_contacts::TouchedBlock;
 pub use body::Body;
 pub use body::BodyStart;
 pub use body::Gait;

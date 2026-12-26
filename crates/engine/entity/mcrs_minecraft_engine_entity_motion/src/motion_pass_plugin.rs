@@ -33,6 +33,8 @@ use crate::Gait;
 use crate::LavaCurrent;
 use crate::PendingBodies;
 use crate::StirredTiles;
+use crate::block_contacts::collect_block_contacts;
+use crate::block_contacts::contacts_pending;
 use crate::body_grid_rebuild::RebuildParts;
 use crate::body_grid_rebuild::grid_held;
 use crate::body_grid_rebuild::grid_read;
@@ -93,6 +95,7 @@ impl Plugin for MotionPassPlugin {
                 (
                     collect_movers.run_if(movers_queued),
                     collect_step_effects.run_if(step_effects_pending),
+                    collect_block_contacts.run_if(contacts_pending),
                 )
                     .in_set(MotionEffects),
             ),

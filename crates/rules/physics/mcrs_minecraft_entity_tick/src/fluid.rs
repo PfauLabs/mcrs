@@ -55,6 +55,12 @@ impl Immersion {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Current {
+    Pushes,
+    Ignored,
+}
+
 pub(crate) fn enter_fluids<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     row: &MotionRow,
@@ -62,11 +68,46 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: BodyView>(
     lava_current: f64,
     body: &mut BodyState,
 ) {
-    body.fluid = FluidContact::default();
-    let bounds = fluid_box(body.position, dimensions);
+    let current = if row.pushed_by_current {
+        Current::Pushes
+    } else {
+        Current::Ignored
+    };
+    let (water, lava) = immersions(view, body.position, dimensions, current);
+    body.fluid = contact(&water, &lava);
+    if body.fluid.in_water() || body.fluid.in_lava() {
+        let push = water.push(WATER_CURRENT) + lava.push(lava_current);
+        body.velocity += least_push(push, body.velocity);
+    }
+}
+
+pub(crate) fn fluid_contact<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    position: DVec3,
+    dimensions: Dimensions,
+) -> FluidContact {
+    let (water, lava) = immersions(view, position, dimensions, Current::Ignored);
+    contact(&water, &lava)
+}
+
+fn contact(water: &Immersion, lava: &Immersion) -> FluidContact {
+    FluidContact {
+        water_height: water.height,
+        lava_height: lava.height,
+        ..FluidContact::default()
+    }
+}
+
+fn immersions<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    position: DVec3,
+    dimensions: Dimensions,
+    current: Current,
+) -> (Immersion, Immersion) {
+    let bounds = fluid_box(position, dimensions);
     let (low, high) = cells(&bounds);
     if !any_section(view.world, low, high, |masks| masks.fluid) {
-        return;
+        return Default::default();
     }
     let mut water = Immersion::default();
     let mut lava = Immersion::default();
@@ -87,8 +128,8 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: BodyView>(
                 } else {
                     &mut lava
                 };
-                fluid.height = fluid.height.max(surface - body.position.y);
-                if row.pushed_by_current {
+                fluid.height = fluid.height.max(surface - position.y);
+                if current == Current::Pushes {
                     let flow = flow(view, &cell, at);
                     fluid.flow += if fluid.height < SHALLOW {
                         flow * fluid.height
@@ -101,12 +142,9 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: BodyView>(
     }
     let touched = water.height > 0.0 || lava.height > 0.0;
     if !touched || !surroundings_loaded(view.world, &bounds) {
-        return;
+        return Default::default();
     }
-    body.fluid.water_height = water.height;
-    body.fluid.lava_height = lava.height;
-    let push = water.push(WATER_CURRENT) + lava.push(lava_current);
-    body.velocity += least_push(push, body.velocity);
+    (water, lava)
 }
 
 pub(crate) fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {

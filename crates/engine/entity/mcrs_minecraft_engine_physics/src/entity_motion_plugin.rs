@@ -8,6 +8,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::If;
 use bevy_ecs::system::Res;
@@ -21,11 +22,13 @@ use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
+use mcrs_minecraft_engine_entity_motion::BlockContacts;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
 use mcrs_minecraft_engine_entity_motion::StirredTiles;
+use mcrs_minecraft_engine_entity_motion_state::{MotionPass, MotionRelease, MotionSteps};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::TileKey;
@@ -33,6 +36,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 use crate::crowd_damage_type::CrowdDamageType;
 use crate::crowd_damage_type::find_crowd_damage_type;
+use crate::player_contacts::touch_player_blocks;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EntityMotionPlugin;
@@ -48,6 +52,14 @@ impl Plugin for EntityMotionPlugin {
                 .in_set(TickSet::DomainInput),
         );
         app.add_plugins(ServerMotionPlugin::<ServerBlocks<'static, 'static>>::default());
+        app.add_systems(
+            FixedUpdate,
+            touch_player_blocks
+                .run_if(resource_exists::<BlockContacts>)
+                .in_set(MotionPass)
+                .after(MotionRelease)
+                .before(MotionSteps),
+        );
         app.add_systems(
             FixedUpdate,
             write_crowding

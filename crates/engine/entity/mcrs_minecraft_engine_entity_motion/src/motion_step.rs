@@ -93,6 +93,7 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
+use crate::BlockContacts;
 use crate::Body;
 use crate::CrowdCandidates;
 use crate::Expired;
@@ -104,6 +105,8 @@ use crate::Orientation;
 use crate::Rest;
 use crate::StirredTiles;
 use crate::Travel;
+use crate::block_contacts::ContactBody;
+use crate::block_contacts::ContactList;
 use crate::crowd_candidates::CrowdList;
 use crate::liveness::liveness;
 use crate::motion_collection::MoverQueues;
@@ -194,6 +197,7 @@ pub(crate) struct PassParts<'w, 's> {
     crowding: Res<'w, Crowding>,
     lava_current: Res<'w, LavaCurrent>,
     crowds: ResMut<'w, CrowdCandidates>,
+    contacts: Option<ResMut<'w, BlockContacts>>,
     commands: ParallelCommands<'w, 's>,
 }
 
@@ -389,6 +393,7 @@ impl PassParts<'_, '_> {
             lava_current: self.lava_current.0,
             grid: &self.grid,
             crowds: self.crowds.queues(),
+            contacts: self.contacts.as_deref().map(BlockContacts::queues),
             commands: &self.commands,
         };
         (pass, buffers)
@@ -397,6 +402,9 @@ impl PassParts<'_, '_> {
     fn recount(&mut self) {
         self.drift.recount();
         self.crowds.recount();
+        if let Some(contacts) = &mut self.contacts {
+            contacts.recount();
+        }
     }
 }
 
@@ -416,6 +424,7 @@ struct PassInput<'a, W> {
     lava_current: f64,
     grid: &'a BodyGrid,
     crowds: &'a PassQueue<CrowdList>,
+    contacts: Option<&'a PassQueue<ContactList>>,
     commands: &'a ParallelCommands<'a, 'a>,
 }
 
@@ -769,6 +778,7 @@ fn simulate<W: CollisionWorld>(
         }),
     };
     let kernel = tick_entity(view, pass.drift.side, moving, at.wake, actions, scratch);
+    record_contacts(at, cache, lent.body, pass, actions);
     actions.clear();
     if let Some(head_yaw_limit) = at.kind.head_yaw_limit {
         turn(at, lent, head_yaw_limit);
@@ -807,6 +817,31 @@ fn simulate<W: CollisionWorld>(
         pass.drift.moved(at.entity);
     }
     kernel
+}
+
+fn record_contacts<W: CollisionWorld>(
+    at: &Stepping<'_>,
+    cache: &SectionCache<'_, W>,
+    body: &BodyState,
+    pass: &PassInput<'_, W>,
+    actions: &[BlockAction],
+) {
+    let Some(contacts) = pass.contacts else {
+        return;
+    };
+    if actions.is_empty() && !body.fluid.path_lava {
+        return;
+    }
+    let contact = ContactBody {
+        entity: at.entity,
+        key: at.key,
+        path: MovePath {
+            start: at.start.position,
+            end: body.position,
+        },
+        fluid: body.fluid,
+    };
+    contacts.scope(|list| list.push(cache, contact, actions));
 }
 
 fn turn(at: &Stepping<'_>, lent: &mut Lent<'_, '_>, head_yaw_limit: f32) {
