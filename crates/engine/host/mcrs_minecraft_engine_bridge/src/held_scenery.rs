@@ -19,13 +19,14 @@ pub enum SceneryPlace {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneryReport {
-    Joined,
+    Joined { join: u32 },
     Held { place: SceneryPlace, bytes: usize },
 }
 
 #[derive(Message, Clone, Debug, PartialEq, Eq)]
 pub struct SceneryRelease {
     pub session: PlayerSession,
+    pub join: u32,
     pub part: ReleasedPart,
 }
 
@@ -63,6 +64,7 @@ impl SceneryKind {
 
 #[derive(Default)]
 pub(crate) struct HeldScenery {
+    join: u32,
     phase: Phase,
     packets: Vec<HeldPacket>,
     bytes: usize,
@@ -82,9 +84,15 @@ struct HeldPacket {
 }
 
 impl HeldScenery {
-    pub(crate) fn begin(&mut self) {
+    pub(crate) fn begin(&mut self) -> u32 {
+        self.join = self.join.wrapping_add(1);
         self.phase = Phase::Holding;
         self.bytes = 0;
+        self.join
+    }
+
+    pub(crate) fn is_join(&self, join: u32) -> bool {
+        self.join == join
     }
 
     pub(crate) fn place_of(&mut self, kind: SceneryKind) -> Option<SceneryPlace> {

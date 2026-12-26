@@ -55,7 +55,7 @@ In each tick, the edge serves all players in this order:
 
 1. the near columns;
 2. the scenery of the near columns, item frames included;
-3. the far columns of each player that waited 5 seconds;
+3. the far columns of each player that waited 5 seconds for the window;
 4. the other far columns;
 5. the scenery of the far columns, and of columns that are not in the view;
 6. the map data.
@@ -110,17 +110,22 @@ group, because a part of it can hold an open bundle. One player can thus pass th
 by one group.
 
 The answer to columns is the batch answer that each client sends. The answer to scenery and map data is
-a `pong`. The edge sends at most one `ping` with a fixed id for each player and tick, after the last
-group of that tick. Its answer is for all groups of the tick. The edge sends these pings only during a
-join. RFD 73 says that the server sends no play ping until a check reads the answers. This ping has a
+a `pong`. The edge sends at most one `ping` for each player and tick, after the last group of that tick.
+Its answer is for all groups up to that tick. The id of the `ping` holds the tick, so a late answer from
+an earlier dimension never confirms a later group. The edge sends these pings only during a join. RFD 73 says that the server sends no play ping until a check reads the answers. This ping has a
 different reader, the window. It amends determination 1 of RFD 73 for the time of a join.
 
 An entry without an answer leaves the count after 20 ticks. Its bytes do not count as answered. A client
-that never answers thus cannot hold the window. The bytes of a player who leaves count as answered.
+that never answers thus cannot hold the window. When a player leaves a dimension or the server, its entries
+leave the count and do not count as answered.
 
 A far column has a wait limit of 100 ticks. After this time, the far columns of the player go in step 3.
-The time is not kept for each column. It starts at the last tick in which the player could get a column
-and none was ready.
+Only a tick in which the window had no room for a ready far column of the player counts. A tick in which
+the player waits for its own answers does not count. The count starts again when the player gets a batch
+of far columns, so step 3 gives such a player one batch in 5 seconds.
+
+Under load, the edge can merge several waiting ticks into one step. All times of this section and the end
+of a join then count each merged tick. The answered bytes are divided evenly between the merged ticks.
 
 One player can have at most 16 MiB of held packets. When a packet passes this limit, the bridge releases
 all that it holds for the player and holds nothing more in this join. The bytes then count in the present
@@ -150,9 +155,6 @@ plugin does not write them.
 
 - **The entities that the engine replicates are not in this order.** They go as before. A lobby that
   shows many of them does not get the full gain.
-- **A steady flow of columns can leave the window.** The time of 5 seconds does not start again when the
-  player gets a column. A player with ready columns in each tick for 5 seconds then gets its far columns
-  without the shared limit.
 - **A slow link can pass the limit.** An answer can need more than 20 ticks. The edge then stops the
   count of bytes that still wait in the queue of the link.
 - **The end of a join after 5 seconds has no order.** A player whose view is not complete then gets its

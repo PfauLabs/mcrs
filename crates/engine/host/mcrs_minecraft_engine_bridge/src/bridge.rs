@@ -47,7 +47,12 @@ pub(crate) fn release_scenery(
     mut queues: Query<&mut OutboundQueue>,
     mut pending: ResMut<PendingConnections>,
 ) {
-    for SceneryRelease { session, part } in releases.drain() {
+    for SceneryRelease {
+        session,
+        join,
+        part,
+    } in releases.drain()
+    {
         let connection = anchors
             .get(session)
             .and_then(|anchor| sessions.get(anchor).ok())
@@ -58,7 +63,7 @@ pub(crate) fn release_scenery(
             if queue.is_empty() {
                 pending.connections.push(connection);
             }
-            queue.release(part);
+            queue.release(join, part);
         }
     }
 }
@@ -122,7 +127,7 @@ use tracing::{debug, warn};
 use crate::bridge_queue::OutboundQueue;
 use crate::crowd_batches::CrowdBatches;
 use crate::equal_packets::{EqualPackets, KeptRuns};
-use crate::held_scenery::{ReleasedPart, SceneryKind, SceneryRelease, SceneryReport};
+use crate::held_scenery::{SceneryKind, SceneryRelease, SceneryReport};
 use crate::listed_payload::list_payload;
 use crate::player_chat_index::encode_body;
 use crate::queued_packet::{EncodedPacket, PacketRun, QueuedPacket, payload_kind};
@@ -511,7 +516,7 @@ fn push_to_connection(
             if queue.is_empty() {
                 pending.connections.push(connection);
             }
-            queue.release(ReleasedPart::All);
+            queue.release_all();
         }
         return;
     }
@@ -523,9 +528,9 @@ fn push_to_connection(
     }
     if let QueuedPacket::Payload(PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_)) = packet
     {
-        queue.release(ReleasedPart::All);
-        queue.scenery.begin();
-        pending.report(connection, SceneryReport::Joined);
+        queue.release_all();
+        let join = queue.scenery.begin();
+        pending.report(connection, SceneryReport::Joined { join });
     }
     queue.push_queued(packet);
 }

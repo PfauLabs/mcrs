@@ -13,7 +13,7 @@ const ANSWER_TICKS: u32 = 20;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Sent {
     Columns(u32),
-    Scenery(u32),
+    Scenery,
 }
 
 struct InFlight {
@@ -33,13 +33,26 @@ pub(crate) struct LinkWindow {
 }
 
 impl LinkWindow {
-    pub(crate) fn begin_tick(&mut self, is_answered: impl Fn(PlayerSession, Sent) -> bool) {
-        self.now = self.now.wrapping_add(1);
+    #[must_use]
+    pub(crate) fn now(&self) -> u32 {
+        self.now
+    }
+
+    pub(crate) fn forget(&mut self, is_gone: impl Fn(PlayerSession) -> bool) {
+        self.in_flight.retain(|batch| !is_gone(batch.session));
+    }
+
+    pub(crate) fn begin_ticks(
+        &mut self,
+        ticks: u32,
+        is_answered: impl Fn(PlayerSession, Sent, u32) -> bool,
+    ) {
+        self.now = self.now.wrapping_add(ticks);
         let now = self.now;
         let mut answered = 0usize;
         let mut waiting = 0usize;
         self.in_flight.retain(|batch| {
-            if is_answered(batch.session, batch.sent) {
+            if is_answered(batch.session, batch.sent, batch.tick) {
                 answered = answered.saturating_add(batch.bytes);
                 return false;
             }
@@ -50,11 +63,13 @@ impl LinkWindow {
             waits
         });
         self.bytes = waiting;
-        self.answered.rotate_right(1);
-        let [newest, ..] = &mut self.answered;
-        *newest = answered;
-        let decayed = self.peak.saturating_sub(self.peak / DECAY_DIVISOR);
-        self.peak = self.answered.iter().sum::<usize>().max(decayed);
+        for _ in 0..ticks {
+            self.answered.rotate_right(1);
+            let [newest, ..] = &mut self.answered;
+            *newest = answered / ticks as usize;
+            let decayed = self.peak.saturating_sub(self.peak / DECAY_DIVISOR);
+            self.peak = self.answered.iter().sum::<usize>().max(decayed);
+        }
     }
 
     pub(crate) fn sent(&mut self, session: PlayerSession, sent: Sent, bytes: usize) {

@@ -17,7 +17,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections, report_scenery};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
-use crate::column_views::{DimColumns, DimRequests, SCENERY_PING};
+use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use mcrs_minecraft_engine_connection::TickWake;
@@ -238,13 +238,15 @@ pub fn acknowledge_scenery(
     let (Some(ServerboundPong(pong)), Some(mut link)) = (on.packet(), link) else {
         return;
     };
-    if pong.payload != SCENERY_PING {
+    let ping = pong.payload;
+    if !is_scenery_ping(ping) {
         return;
     }
     if let Ok(&HostAnchorRef(anchor)) = connections.get(on.entity)
         && let Ok(&Session(session)) = sessions.get(anchor)
     {
-        link.link.send(MuxerCall::AcknowledgeScenery { session });
+        link.link
+            .send(MuxerCall::AcknowledgeScenery { session, ping });
     }
 }
 

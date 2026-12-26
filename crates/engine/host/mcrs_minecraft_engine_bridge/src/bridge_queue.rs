@@ -25,16 +25,22 @@ impl OutboundQueue {
         self.packets.push_back(packet);
     }
 
-    pub(crate) fn release(&mut self, part: ReleasedPart) {
+    pub(crate) fn release(&mut self, join: u32, part: ReleasedPart) {
+        let is_current = self.scenery.is_join(join);
         match part {
-            ReleasedPart::Column(column) => {
+            ReleasedPart::Column(column) if is_current => {
                 self.packets.extend(self.scenery.take_column(column));
             }
-            ReleasedPart::All => self.packets.extend(self.scenery.take_all()),
+            ReleasedPart::All if is_current => self.release_all(),
+            ReleasedPart::Column(_) | ReleasedPart::All => {}
             ReleasedPart::Ping(ping) => {
                 self.push_queued(QueuedPacket::Payload(PacketPayload::Ping(ping)));
             }
         }
+    }
+
+    pub(crate) fn release_all(&mut self) {
+        self.packets.extend(self.scenery.take_all());
     }
 
     pub fn total_len(&self) -> usize {
