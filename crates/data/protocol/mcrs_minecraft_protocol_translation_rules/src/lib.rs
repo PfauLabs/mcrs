@@ -145,6 +145,7 @@ pub use stack::mapped_component;
 pub use stack::nbt_sets_down;
 pub use stack::no_prelude;
 pub use text::AtlasSubstitute;
+pub use text::CUSTOM_DATA;
 pub use text::EntryChange;
 pub use text::HoverItem;
 pub use text::Hovers;

@@ -25,6 +25,7 @@ use mcrs_minecraft_text::field_name::{
 use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
 const SOUND_ID: &str = "sound_id";
+pub const CUSTOM_DATA: &str = "minecraft:custom_data";
 
 const ITEM: &str = "minecraft:item";
 const SIGNATURE_BYTES: usize = 256;
@@ -628,6 +629,9 @@ impl<H: Copy> KeyWalk<H> {
         child: &mut NbtTag,
         compound: &mut impl FnMut(&mut NbtCompound) -> u64,
     ) -> u64 {
+        if same_key(CUSTOM_DATA, name) {
+            return 0;
+        }
         let hint = (self.hint)(name);
         let NbtTag::String(key) = child else {
             return self.tag(child, hint, compound);

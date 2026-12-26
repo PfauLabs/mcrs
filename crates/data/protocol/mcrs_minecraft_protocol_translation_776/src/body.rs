@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, SoundIdKey,
-    SoundRule, apply_block_rules, child_mut, components_down, retain_counted,
+    CUSTOM_DATA, Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent,
+    SoundIdKey, SoundRule, apply_block_rules, child_mut, components_down, retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -357,8 +357,10 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         components,
         |_, _| true,
     );
-    for (_, value) in &mut components.child_tags {
-        dropped = dropped.saturating_add(keys(value, Preferred::Item));
+    for (name, value) in &mut components.child_tags {
+        if !same_key(CUSTOM_DATA, name) {
+            dropped = dropped.saturating_add(keys(value, Preferred::Item));
+        }
     }
     dropped
 }
