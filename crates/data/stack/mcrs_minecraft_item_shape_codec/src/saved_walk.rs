@@ -337,23 +337,24 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         let map = compound(tag)?;
-        for (name, child) in &mut map.child_tags {
+        for at in 0..map.child_tags.len() {
+            let Some((name, child)) = map.child_tags.get_mut(at) else {
+                break;
+            };
+            let read = (name.as_ptr(), name.len());
             let mut named = NbtTag::String(core::mem::take(name));
             let walked = self.value(key, &mut named, sink);
             if let NbtTag::String(mapped) = named {
                 *name = mapped;
             }
             walked?;
+            let replaced = read != (name.as_ptr(), name.len());
             self.value(value, child, sink)?;
+            if replaced {
+                check(!repeated(&map.child_tags, at))?;
+            }
         }
-        let names = &map.child_tags;
-        let repeated = names.iter().enumerate().any(|(at, (name, _))| {
-            names
-                .iter()
-                .skip(at.saturating_add(1))
-                .any(|(other, _)| other == name)
-        });
-        check(!repeated)
+        Ok(())
     }
 
     fn keyed_map<S: SavedSink>(
@@ -760,6 +761,16 @@ fn string(tag: &NbtTag) -> Result<&str, ShapeError> {
         NbtTag::String(text) => Ok(text),
         _ => Err(ShapeError::Malformed),
     }
+}
+
+fn repeated(entries: &[(String, NbtTag)], at: usize) -> bool {
+    let Some((name, _)) = entries.get(at) else {
+        return false;
+    };
+    entries
+        .iter()
+        .enumerate()
+        .any(|(other, (held, _))| other != at && held == name)
 }
 
 fn location(text: &str) -> Result<ResourceLocation<'_>, ShapeError> {
