@@ -212,7 +212,7 @@ The turn gives one of these results:
 - `Ok(TurnReport { changed })`: the number of positions that the action itself changed. The cascade is
   not in this number. The number is 0 when the world already had the state.
 - `Err(TurnError::Refused(reason))`: the action changed nothing, and the kernel refused a write.
-- `Err(TurnError::NotRun)`: no block simulation ran, for example in a dimension with no block rules.
+- `Err(TurnError::NotRun { reason })`: no block simulation ran, for example in a dimension with no block rules.
 
 The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 

@@ -281,7 +281,7 @@ fn run_block_simulation<B, D>(
         unheard,
     } = &mut *scratch;
     let now = random.now();
-    let moment = kernel.simulation.tick(now);
+    let moment = kernel.tick(now);
     inbound.clear();
     receive_requests(&mut requests, dimension, now, inbound);
     let Some(view) = blocks.get_mut(dimension) else {

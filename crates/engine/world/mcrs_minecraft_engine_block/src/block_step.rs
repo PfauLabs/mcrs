@@ -69,19 +69,19 @@ pub(crate) struct Moment {
 }
 
 #[derive(Resource, Default)]
-pub struct BlockSimulation {
+pub(crate) struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
     ticked: Option<GameTick>,
     turns: u32,
 }
 
 impl BlockSimulation {
-    pub(crate) fn tick(&mut self, now: GameTick) -> Moment {
+    fn tick(&mut self, now: GameTick) -> Moment {
         self.ticked = Some(now);
         Moment { now, turn: 0 }
     }
 
-    pub(crate) fn turn(&mut self, time: i64) -> Moment {
+    fn turn(&mut self, time: i64) -> Moment {
         self.turns = self.turns.wrapping_add(1).max(1);
         Moment {
             now: self.ticked.unwrap_or(GameTick(time.saturating_sub(1))),
@@ -102,14 +102,26 @@ pub(crate) struct StepScratch {
 
 #[derive(SystemParam)]
 pub(crate) struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> {
-    pub(crate) simulation: ResMut<'w, BlockSimulation>,
-    pub(crate) definitions: Res<'w, Blocks>,
+    simulation: ResMut<'w, BlockSimulation>,
+    definitions: Res<'w, Blocks>,
     scheduled: ResMut<'w, ScheduledTicks>,
     rules: Res<'w, Baked<BlockRules<B>>>,
     config: Res<'w, BlockSimulationConfig>,
 }
 
 impl<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> Kernel<'_, B> {
+    pub(crate) fn tick(&mut self, now: GameTick) -> Moment {
+        self.simulation.tick(now)
+    }
+
+    pub(crate) fn turn(&mut self, time: i64) -> Moment {
+        self.simulation.turn(time)
+    }
+
+    pub(crate) fn definitions(&self) -> &Blocks {
+        &self.definitions
+    }
+
     pub(crate) fn stepper<'a, 'v, 'c>(
         &'a mut self,
         volume: CellVolume<'v, 'c>,

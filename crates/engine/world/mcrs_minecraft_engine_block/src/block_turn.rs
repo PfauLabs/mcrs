@@ -39,12 +39,20 @@ pub struct TurnReport {
     pub changed: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum TurnError {
-    #[error("the block turn did not run")]
-    NotRun,
+    #[error("the block turn did not run: {reason}")]
+    NotRun { reason: String },
     #[error("the world refused the block turn: {0:?}")]
     Refused(WriteRefusal),
+}
+
+impl TurnError {
+    pub(crate) fn not_run(reason: impl ToString) -> Self {
+        Self::NotRun {
+            reason: reason.to_string(),
+        }
+    }
 }
 
 pub type TurnResult = Result<TurnReport, TurnError>;
@@ -54,13 +62,11 @@ pub(crate) struct TurnRunner(pub(crate) SystemId<In<BlockTurn>, TurnResult>);
 
 pub(crate) fn run_turn(world: &mut World, turn: BlockTurn) -> TurnResult {
     let Some(&TurnRunner(system)) = world.get_resource() else {
-        tracing::warn!("a block turn reached a world without a block simulation; dropping");
-        return Err(TurnError::NotRun);
+        return Err(TurnError::not_run("the world has no block simulation"));
     };
-    let result = world.run_system_with(system, turn).unwrap_or_else(|error| {
-        tracing::error!("a block turn did not run: {error}");
-        Err(TurnError::NotRun)
-    });
+    let result = world
+        .run_system_with(system, turn)
+        .unwrap_or_else(|error| Err(TurnError::not_run(error)));
     announce_broken_blocks(world);
     result
 }

@@ -4,6 +4,7 @@ use bevy_ecs::system::IntoSystem;
 use bevy_ecs::world::World;
 
 use crate::block_turn::BlockTurn;
+use crate::block_turn::TurnError;
 use crate::block_turn::TurnResult;
 use crate::block_turn::run_turn;
 
@@ -21,7 +22,7 @@ impl BlockCommandsExt for Commands<'_, '_> {
     fn apply_blocks(&mut self, turn: BlockTurn) -> &mut Self {
         self.queue(move |world: &mut World| {
             if let Err(error) = run_turn(world, turn) {
-                tracing::debug!("a block turn changed nothing: {error}");
+                report_error(&error);
             }
         });
         self
@@ -35,10 +36,20 @@ impl BlockCommandsExt for Commands<'_, '_> {
     {
         self.queue(move |world: &mut World| {
             let result = run_turn(world, turn);
+            if let Err(error) = &result {
+                report_error(error);
+            }
             if let Err(error) = world.run_system_cached_with(answer, (result, value)) {
                 tracing::error!("the answer to a block turn did not run: {error}");
             }
         });
         self
+    }
+}
+
+fn report_error(error: &TurnError) {
+    match error {
+        TurnError::NotRun { .. } => tracing::warn!("{error}"),
+        TurnError::Refused(_) => tracing::debug!("{error}"),
     }
 }

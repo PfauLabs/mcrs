@@ -198,7 +198,8 @@ fn request_placement(
         limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, &heights),
     };
     let Some((stack, item)) = accepted else {
-        refresh.send(&view, &definitions, true, &mut packets);
+        refresh.refuse(&view, &mut packets);
+        refresh.send(&view, &definitions, &mut packets);
         return;
     };
     let requested = Requested {
@@ -237,8 +238,12 @@ fn answer_placement(
             commands.entity(stack).consume(1);
         }
     }
+    let refresh = requested.refresh;
     if let (Some(view), Some(definitions)) = (world.get(requested.dimension), definitions) {
-        (requested.refresh).send(&view, &definitions, !placed, &mut packets);
+        if !placed {
+            refresh.refuse(&view, &mut packets);
+        }
+        refresh.send(&view, &definitions, &mut packets);
     }
 }
 
@@ -251,16 +256,18 @@ struct Refresh {
 }
 
 impl Refresh {
+    fn refuse(self, view: &impl Volume, packets: &mut MessageWriter<OutboundPlayerPacket>) {
+        if self.limit_message {
+            packets.write_batch(height_message(self.session, self.face, &view.block_ys()));
+        }
+    }
+
     fn send(
         self,
         view: &impl BlockVolume,
         definitions: &BlockDefinitions,
-        refused: bool,
         packets: &mut MessageWriter<OutboundPlayerPacket>,
     ) {
-        if refused && self.limit_message {
-            packets.write_batch(height_message(self.session, self.face, &view.block_ys()));
-        }
         for pos in [self.clicked, self.clicked + self.face.normal()] {
             if let Ok(state) = block_or_void(view, definitions, pos) {
                 packets.write(to(self.session, block_state(pos, state)));

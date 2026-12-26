@@ -42,15 +42,17 @@ where
         mut outlets,
         mut scratch,
     } = step;
-    let (dimension, _, simulation) = dims.single().map_err(|_| TurnError::NotRun)?;
-    let view = blocks.get_mut(dimension).ok_or(TurnError::NotRun)?;
+    let (dimension, _, simulation) = dims.single().map_err(TurnError::not_run)?;
+    let view = blocks
+        .get_mut(dimension)
+        .ok_or_else(|| TurnError::not_run("the dimension has no layout"))?;
     let StepScratch {
         out,
         inbound,
         unheard,
         ..
     } = &mut *scratch;
-    let moment = kernel.simulation.turn(time.0);
+    let moment = kernel.turn(time.0);
     let now = moment.now;
     let limit = BlockSetRequest::RECURSION_LIMIT;
     inbound.clear();
@@ -58,8 +60,8 @@ where
     let mut place = None;
     match &turn {
         BlockTurn::Break(hit) => {
-            let &Owner(breaker) = players.get(hit.player).map_err(|_| TurnError::NotRun)?;
-            let definitions = &kernel.definitions;
+            let &Owner(breaker) = players.get(hit.player).map_err(TurnError::not_run)?;
+            let definitions = kernel.definitions();
             let changes = &mut outlets.changes;
             let cells = plan_break(hit, breaker, &view, definitions, &mut packets, changes)
                 .map_err(TurnError::Refused)?;

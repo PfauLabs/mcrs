@@ -9,7 +9,9 @@ use mcrs_minecraft_command_argument_vanilla::{BlockStateArgument, BlockStateInpu
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
-use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, CellWrite, TurnReport, TurnResult};
+use mcrs_minecraft_engine_block::{
+    BlockCommandsExt, BlockTurn, CellWrite, TurnError, TurnReport, TurnResult,
+};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -228,14 +230,18 @@ fn run(
 }
 
 fn answer(In((result, invocation)): In<(TurnResult, Invocation)>, mut reply: CommandAnswer) {
-    let TurnReport { changed } = result.unwrap_or_default();
-    if changed == 0 {
-        reply.fail(
-            &invocation,
-            CommandFailure::translate("commands.fill.failed", vec![]),
-        );
-        return;
-    }
+    let changed = match result {
+        Ok(TurnReport { changed: 0 }) | Err(TurnError::Refused(_)) => {
+            let failure = CommandFailure::translate("commands.fill.failed", vec![]);
+            reply.fail(&invocation, failure);
+            return;
+        }
+        Err(TurnError::NotRun { .. }) => {
+            reply.fail(&invocation, CommandFailure::failed());
+            return;
+        }
+        Ok(TurnReport { changed }) => changed,
+    };
     let changed = i32::try_from(changed).unwrap_or(i32::MAX);
     reply.success(
         &invocation,
