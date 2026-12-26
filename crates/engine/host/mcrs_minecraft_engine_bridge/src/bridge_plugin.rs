@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_tick::messages_pending;
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputsPlugin;
 use crate::disconnect::DisconnectProtocolPlugin;
+use crate::held_scenery::SceneryRelease;
 use crate::inbound::bridge_inbound;
 use crate::latency::measure_latency;
 use crate::{bridge, dispatch};
@@ -32,6 +33,7 @@ impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
         app.add_message::<OutboundPlayerPacket>();
+        app.add_message::<SceneryRelease>();
         if let Err(error) =
             app.try_register_required_components::<ServerSideConnection, OutboundQueue>()
         {
@@ -49,6 +51,7 @@ impl Plugin for BridgePlugin {
             bridge::OutboundFlush,
             (
                 bridge::bridge_outbound.run_if(messages_pending::<OutboundPlayerPacket>),
+                bridge::release_scenery.run_if(messages_pending::<SceneryRelease>),
                 dispatch::dispatch_encode.run_if(any_match_filter::<Connected>),
                 dispatch::release_frames
                     .run_if(not(any_match_filter::<Connected>).and_then(output_held)),

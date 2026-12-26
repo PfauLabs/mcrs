@@ -74,6 +74,8 @@ rustc-hash = "2.1.1"
 smallvec = "1.13"
 tokio = {  version = "1.48.0", features = ["full"] }
 socket2 = "0.6.5"
+rustix = { version = "1.1.4", features = ["event", "mm", "net"] }
+io-uring = "0.7.17"
 md-5 = "0.11.0-rc.3"
 sha2 = "0.11.0"
 hmac = "0.13.0"
@@ -132,6 +134,8 @@ mcrs_minecraft_login_x25519 = { path = "crates/wire/login/mcrs_minecraft_login_x
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_session = { path = "crates/network/mcrs_minecraft_session" }
 mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }
+mcrs_minecraft_network_readers = { path = "crates/network/mcrs_minecraft_network_readers" }
+mcrs_socket_recv = { path = "crates/network/mcrs_socket_recv" }
 mcrs_minecraft_network_server = { path = "crates/network/mcrs_minecraft_network_server" }
 mcrs_minecraft_engine_world = { path = "crates/engine/world/mcrs_minecraft_engine_world" }
 mcrs_minecraft_engine_tick = { path = "crates/engine/world/mcrs_minecraft_engine_tick" }
@@ -587,6 +591,7 @@ mcrs_minecraft_console.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_server_settings.workspace = true
 mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_network_readers.workspace = true
 mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true

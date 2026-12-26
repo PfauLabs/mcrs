@@ -1,4 +1,6 @@
-use flume::{SendError, TryRecvError};
+use std::mem;
+
+use flume::{TryRecvError, TrySendError};
 #[cfg(not(target_family = "wasm"))]
 use tokio::sync::oneshot;
 use tokio::sync::watch;
@@ -11,10 +13,18 @@ pub(crate) struct InboundSender {
     credits: flume::Receiver<usize>,
     queued: usize,
     limit: usize,
+    waits: bool,
     link: watch::Sender<LinkState>,
     #[cfg(not(target_family = "wasm"))]
     receiver: Option<oneshot::Receiver<()>>,
 }
+
+pub(crate) enum Refused {
+    Full(ReceivedPacket),
+    Closed,
+}
+
+pub(crate) struct Closed;
 
 pub(crate) struct InboundReceiver {
     packets: flume::Receiver<ReceivedPacket>,
@@ -38,6 +48,7 @@ pub(crate) fn channel(
             credits: credit_receiver,
             queued: 0,
             limit,
+            waits: false,
             link,
             #[cfg(not(target_family = "wasm"))]
             receiver: Some(receiver),
@@ -53,43 +64,55 @@ pub(crate) fn channel(
 
 impl InboundSender {
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn receiver_dropped(&mut self) -> impl Future<Output = ()> + use<> {
-        let receiver = self.receiver.take();
-        async move {
-            if let Some(receiver) = receiver {
-                let _ = receiver.await;
-            }
-        }
+    pub(crate) fn take_receiver(&mut self) -> Option<oneshot::Receiver<()>> {
+        self.receiver.take()
     }
 
     fn fits(&self, bytes: usize) -> bool {
         self.queued == 0 || self.queued.saturating_add(bytes) <= self.limit
     }
 
-    pub(crate) async fn send(
-        &mut self,
-        packet: ReceivedPacket,
-    ) -> Result<(), SendError<ReceivedPacket>> {
+    fn return_credit(&mut self, credit: usize) {
+        self.queued = self.queued.saturating_sub(credit);
+    }
+
+    pub(crate) fn try_send(&mut self, packet: ReceivedPacket) -> Result<(), Refused> {
+        let mut progressed = false;
         while let Ok(credit) = self.credits.try_recv() {
-            self.queued = self.queued.saturating_sub(credit);
+            self.return_credit(credit);
+            progressed = true;
         }
         let bytes = packet.payload.len();
-        let waits = !self.fits(bytes) || self.packets.is_full();
-        if waits {
+        let refused = if self.fits(bytes) {
+            self.packets.try_send(packet)
+        } else {
+            Err(TrySendError::Full(packet))
+        };
+        match refused {
+            Ok(()) => {
+                self.queued = self.queued.saturating_add(bytes);
+                if mem::take(&mut self.waits) {
+                    update(&self.link, |link| link.reader_waits = false);
+                }
+                Ok(())
+            }
+            Err(TrySendError::Disconnected(_)) => Err(Refused::Closed),
+            Err(TrySendError::Full(_)) if self.packets.is_disconnected() => Err(Refused::Closed),
+            Err(TrySendError::Full(packet)) => {
+                if !mem::replace(&mut self.waits, true) || progressed {
+                    update(&self.link, LinkState::count_reader_wait);
+                }
+                Err(Refused::Full(packet))
+            }
+        }
+    }
+
+    pub(crate) async fn room(&mut self) -> Result<(), Closed> {
+        let credit = self.credits.recv_async().await.map_err(|_| Closed)?;
+        self.return_credit(credit);
+        if self.waits {
             update(&self.link, LinkState::count_reader_wait);
         }
-        while !self.fits(bytes) {
-            let Ok(credit) = self.credits.recv_async().await else {
-                return Err(SendError(packet));
-            };
-            self.queued = self.queued.saturating_sub(credit);
-            update(&self.link, LinkState::count_reader_wait);
-        }
-        self.packets.send_async(packet).await?;
-        if waits {
-            update(&self.link, |link| link.reader_waits = false);
-        }
-        self.queued = self.queued.saturating_add(bytes);
         Ok(())
     }
 }
@@ -141,6 +164,24 @@ mod tests {
 
     use super::*;
     use crate::Instant;
+
+    impl InboundSender {
+        async fn send(
+            &mut self,
+            mut packet: ReceivedPacket,
+        ) -> Result<(), flume::SendError<ReceivedPacket>> {
+            loop {
+                match self.try_send(packet) {
+                    Ok(()) => return Ok(()),
+                    Err(Refused::Full(refused)) => packet = refused,
+                    Err(Refused::Closed) => panic!("the receiver closed before the packet waited"),
+                }
+                if self.room().await.is_err() {
+                    return Err(flume::SendError(packet));
+                }
+            }
+        }
+    }
 
     fn packet(id: i32, size: usize) -> ReceivedPacket {
         ReceivedPacket {

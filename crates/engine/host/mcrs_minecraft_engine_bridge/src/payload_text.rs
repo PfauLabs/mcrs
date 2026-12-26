@@ -70,6 +70,8 @@ impl Texts<'_> {
             | PacketPayload::PlayerLookAt(_)
             | PacketPayload::PlayerAbilities(_)
             | PacketPayload::OwnEntityState(_)
+            | PacketPayload::Scenery { .. }
+            | PacketPayload::Ping(_)
             | PacketPayload::GameEvent(_)
             | PacketPayload::Commands { .. }
             | PacketPayload::SetTime(_)
@@ -260,10 +262,12 @@ where
         | PacketPayload::PlayerInfo(_)
         | PacketPayload::Replication(_)
         | PacketPayload::Crowd(_)
-        | PacketPayload::OwnEntityState(_) => Err(mcrs_minecraft_protocol::Error::invalid(
+        | PacketPayload::OwnEntityState(_)
+        | PacketPayload::Scenery { .. } => Err(mcrs_minecraft_protocol::Error::invalid(
             "a serialized packet reached the encoder",
         )
         .into()),
+        PacketPayload::Ping(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerLogin(p) => sink.write_packet_fallible(&*p),

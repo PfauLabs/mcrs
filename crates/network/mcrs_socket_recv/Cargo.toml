@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_socket_recv"
+description = "Reads many TCP sockets on one thread with a minimum gap between two reads, through epoll or io_uring"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+io-uring.workspace = true
+rustix.workspace = true
+tracing.workspace = true

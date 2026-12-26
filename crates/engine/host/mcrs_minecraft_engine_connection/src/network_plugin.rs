@@ -9,6 +9,7 @@ use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::KeepAliveSource;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{
     AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
     default_favicon, listen,
@@ -37,6 +38,7 @@ pub struct NetworkPlugin {
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
     pub worker_threads: Option<NonZeroUsize>,
+    pub read_mode: ReadMode,
 }
 
 impl Default for NetworkPlugin {
@@ -57,6 +59,7 @@ impl Default for NetworkPlugin {
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
             worker_threads: None,
+            read_mode: ReadMode::default(),
         }
     }
 }
@@ -121,6 +124,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector.clone(),
             wake,
+            read_mode: plugin.read_mode,
         },
         runtime.handle(),
     )?;

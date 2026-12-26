@@ -34,6 +34,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    saved_forms: None,
     events: None,
 };
 
@@ -211,6 +212,12 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         fill_sounds(entry.tag, form);
     }
     Ok(())
+}
+
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    let mut removed = Removed::default();
+    rewrite(tag, &mut removed);
+    removed.attributes.saturating_add(removed.components)
 }
 
 fn release(

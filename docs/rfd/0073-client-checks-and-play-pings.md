@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: network, movement, architecture
+- Amended by: RFD 88 (determinations 1 and 3: a `ping` confirms scenery while a player joins)
 
 This RFD states which checks of a client are always on, which ones are plugins, and when the server
 sends a `ping` in the play state. Read it before you add a check of the movement or of the reach, or
@@ -42,6 +43,9 @@ The vanilla server sends no `ping`, and it ignores each `pong`.
    code returns in the pull request of the first check that reads it. The guard no longer
    drops a `player_input` that comes before the client has loaded. A handler of that packet reads
    `UnloadedClient` itself, as the handler of the shift key does.
+
+   **Amended by RFD 88.** While a player joins, the edge sends a `ping` after a group of scenery. Its
+   reader is the window for the bytes in flight, not a check. After the join, the statement above applies.
 2. **There are three levels of checks.** No switch turns "the anticheat" on or off.
 
    | Level | Content | Play pings | Presence |
@@ -55,6 +59,9 @@ The vanilla server sends no `ping`, and it ignores each `pong`.
 3. **A check brings the data that it needs.** The plugin of a lag-compensated check adds the client
    knowledge. An operator cannot turn on such a check without its data. A server without such a
    check has no record and no ping.
+
+   **Amended by RFD 88.** A server without such a check has no ping after the join of a player. It still
+   has no record.
 4. **`MoveGuard` is mandatory for each connection.** It holds the rules for the packets of one client
    tick (`docs/lag-compensation.md`). The reader of the connection owns it, because it needs only the
    packets of that connection. Each reader of a server connection has it from the start, so no

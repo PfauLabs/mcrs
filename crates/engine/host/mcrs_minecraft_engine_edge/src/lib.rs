@@ -8,6 +8,7 @@ mod dim_lifecycle;
 mod dim_outputs;
 mod edge_stats;
 mod entity_replication;
+mod link_window;
 mod muxer_link;
 mod muxer_plugin;
 mod muxer_stage;

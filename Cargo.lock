@@ -3932,6 +3932,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "io-uring"
+version = "0.7.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42a8b27af47f173c8ccb750868620435d2afc8190ca314356f9dc29470274123"
+dependencies = [
+ "bitflags 2.10.0",
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4341,6 +4352,7 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
@@ -6597,6 +6609,7 @@ dependencies = [
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_text",
+ "mcrs_voxel",
  "rustc-hash 2.1.1",
  "tracing",
 ]
@@ -6830,6 +6843,7 @@ dependencies = [
  "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_translation",
@@ -7931,6 +7945,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_profile_key",
@@ -9195,15 +9210,19 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bevy_log",
+ "bytes",
  "glam",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
@@ -9215,10 +9234,12 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_server",
  "mcrs_minecraft_text",
+ "mcrs_voxel",
  "tokio",
 ]
 
@@ -10678,6 +10699,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_network_readers"
+version = "0.6.0"
+dependencies = [
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_protocol",
+ "mcrs_socket_recv",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "mcrs_minecraft_network_server"
 version = "0.6.0"
 dependencies = [
@@ -10690,6 +10723,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_network_readers",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_resource",
@@ -11267,9 +11301,15 @@ dependencies = [
  "mcrs_minecraft_boss_bar",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_shape_codec",
+ "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_map_decoration",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -14589,6 +14629,16 @@ name = "mcrs_schedule_fixtures"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+]
+
+[[package]]
+name = "mcrs_socket_recv"
+version = "0.6.0"
+dependencies = [
+ "io-uring",
+ "rustix 1.1.4",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

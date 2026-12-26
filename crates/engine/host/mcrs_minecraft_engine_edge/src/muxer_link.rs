@@ -7,15 +7,17 @@ use mcrs_engine_link::{Link, Placement};
 use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChunkBatchReceived, ServerboundPong,
+};
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections};
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections, report_scenery};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
-use crate::column_views::{DimColumns, DimRequests};
+use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use mcrs_minecraft_engine_connection::TickWake;
@@ -128,6 +130,10 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
+    report_scenery(world, |world, session, report| {
+        let mut muxer = world.get_resource_or_init::<MuxerLink>();
+        muxer.link.send(MuxerCall::Scenery { session, report });
+    });
     let mut blocked = FxHashSet::default();
     if let Some(link) = world.get_resource::<MuxerLink>()
         && let Some(anchors) = world.get_resource::<SessionAnchors>()
@@ -174,6 +180,9 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     }
                 }
                 MuxerOutput::Entities(output) => hold_output(world, output, &mut packets),
+                MuxerOutput::Scenery(releases) => {
+                    world.write_message_batch(releases);
+                }
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
                 MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),
             }
@@ -217,6 +226,27 @@ pub fn acknowledge_batch(
     };
     if let Ok(&Session(session)) = sessions.get(anchor) {
         link.acknowledge_batch(session, ack.desired_chunks_per_tick);
+    }
+}
+
+pub fn acknowledge_scenery(
+    on: On<Received<ServerboundPong>>,
+    connections: Query<&HostAnchorRef>,
+    sessions: Query<&Session>,
+    link: Option<ResMut<MuxerLink>>,
+) {
+    let (Some(ServerboundPong(pong)), Some(mut link)) = (on.packet(), link) else {
+        return;
+    };
+    let ping = pong.payload;
+    if !is_scenery_ping(ping) {
+        return;
+    }
+    if let Ok(&HostAnchorRef(anchor)) = connections.get(on.entity)
+        && let Ok(&Session(session)) = sessions.get(anchor)
+    {
+        link.link
+            .send(MuxerCall::AcknowledgeScenery { session, ping });
     }
 }
 

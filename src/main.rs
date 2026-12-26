@@ -36,12 +36,13 @@ use mcrs_minecraft_engine_server::{
 };
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::{
-    ForwardingProxies, LoginModeSetting, ServerSettings, SettingOutcome,
+    ForwardingProxies, LoginModeSetting, ReadModeSetting, ServerSettings, SettingOutcome,
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
@@ -329,8 +330,18 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         upstreams: upstreams(settings),
         selector: selector(settings, world),
         update_tags: update_tags(settings),
+        read_mode: read_mode(settings.network_read_mode),
         ..defaults
     })
+}
+
+fn read_mode(setting: ReadModeSetting) -> ReadMode {
+    match setting {
+        ReadModeSetting::Auto => ReadMode::Auto,
+        ReadModeSetting::IoUring => ReadMode::IoUring,
+        ReadModeSetting::Epoll => ReadMode::Epoll,
+        ReadModeSetting::Tokio => ReadMode::Tokio,
+    }
 }
 
 fn update_tags(settings: &ServerSettings) -> UpdateTags {

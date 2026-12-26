@@ -18,7 +18,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetSlot,
     ClientboundEntityEvent, ClientboundEntityPositionSync, ClientboundForgetLevelChunk,
     ClientboundGameEvent, ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate,
-    ClientboundLogin, ClientboundPlayerAbilities, ClientboundPlayerLookAt,
+    ClientboundLogin, ClientboundPing, ClientboundPlayerAbilities, ClientboundPlayerLookAt,
     ClientboundPlayerPosition, ClientboundRespawn, ClientboundSectionBlocksUpdate,
     ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetHealth,
     ClientboundSetHeldSlot, ClientboundSetTime, ClientboundTabList, ClientboundTickingState,
@@ -141,6 +141,11 @@ pub enum PacketPayload {
     PlayerLookAt(ClientboundPlayerLookAt),
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
+    Scenery {
+        column: ColumnPos,
+        packet: Bytes,
+    },
+    Ping(ClientboundPing),
     SystemChat {
         content: Text,
         overlay: bool,

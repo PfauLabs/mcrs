@@ -57,6 +57,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &["show_dialog", "custom"],
+    saved_forms: None,
     events: None,
 };
 
