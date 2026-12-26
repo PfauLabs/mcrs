@@ -26,7 +26,6 @@ use mcrs_minecraft_vanilla_respawn::SpawnResidency;
 use crate::logging::{self, Spans};
 use crate::recorder::{Latest, Recorder};
 use crate::sight::CrowdSight;
-use crate::views::ViewQueue;
 use mcrs_minecraft_lobby_scenario::Clock;
 use mcrs_minecraft_lobby_scenario::ServerSetup;
 use mcrs_minecraft_lobby_scenario::{Hello, Reply, Request};
@@ -128,9 +127,6 @@ fn build(args: &ServerArgs) -> App {
         }));
     }
     app.add_dimension_plugin(CrowdSight::new(setup));
-    if let Some(per_second) = setup.full_views_per_second {
-        app.add_dimension_plugin(ViewQueue { per_second });
-    }
     app
 }
 

@@ -1,11 +1,14 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::entity_view::EntityView;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub(crate) struct EntityTagsPredicate {
+    #[serde(skip_serializing_if = "Option::is_none")]
     any_of: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     all_of: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     none_of: Option<Vec<String>>,
 }
 

@@ -4,9 +4,9 @@ use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, HopRules, HopStates, down};
+use mcrs_minecraft_protocol_translation::{Hop, HopRules, HopStates, Selector, down};
 use mcrs_minecraft_protocol_translation_core::{
-    DownScope, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
+    DownScope, Frame, HopContext, Phase, Records, Schema, SessionState, TranslateError,
 };
 
 use crate::pipeline::{PLAYER, Pipeline, ZOMBIE, packet, var_int};
@@ -70,7 +70,7 @@ const SPLIT: HopRules = HopRules {
 
 #[test]
 fn a_session_scope_packet_leaves_stage_one_in_source_form() {
-    let session = Hop::V777.session(Settings::default()).unwrap();
+    let session = Selector::default().session(Hop::V777).unwrap();
     let mut pipeline = Pipeline::play(Hop::V777.route(), session);
     let data = [var_int(PLAYER), vec![20, 1, 5, 0xFF]].concat();
 
@@ -94,7 +94,7 @@ fn a_session_scope_packet_leaves_stage_one_in_source_form() {
 
 #[test]
 fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_one() {
-    let mut state = Hop::V776.session(Settings::default()).unwrap();
+    let mut state = Selector::default().session(Hop::V776).unwrap();
     state.shared.phase = Phase::Game;
     let first = HopRules {
         profile: no_profile,
@@ -133,7 +133,7 @@ fn a_packet_that_a_later_hop_holds_for_stage_two_runs_no_earlier_hop_in_stage_on
 
 #[test]
 fn a_packet_without_an_id_in_the_oldest_schema_is_a_counted_drop() {
-    let session = Hop::V776.session(Settings::default()).unwrap();
+    let session = Selector::default().session(Hop::V776).unwrap();
     let mut pipeline = Pipeline::play(Hop::V776.route(), session);
     let dropped = pipeline.dropped();
 
@@ -148,9 +148,9 @@ fn a_packet_without_an_id_in_the_oldest_schema_is_a_counted_drop() {
 
 #[test]
 fn each_hop_of_a_chain_reads_every_frame_that_the_hop_before_it_wrote() {
-    let single = Hop::V777.session(Settings::default()).unwrap();
+    let single = Selector::default().session(Hop::V777).unwrap();
     let mut chained = single.clone();
-    chained.hops.insert(
+    chained.table.own().hops.insert(
         0,
         HopContext::new(Schema::native(), Schema::native()).unwrap(),
     );

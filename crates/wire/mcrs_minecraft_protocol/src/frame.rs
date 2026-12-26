@@ -505,6 +505,7 @@ pub enum PacketLife {
 pub enum Subjects {
     Any,
     Players,
+    Introduced,
 }
 
 #[non_exhaustive]
@@ -560,6 +561,8 @@ pub trait FrameTransform: Clone + 'static {
 
     type Tally: Copy + Default + core::fmt::Debug + Send;
 
+    type InboundFact: Send + 'static;
+
     fn capacity(buffers: &Self::Buffers) -> usize;
 
     fn inbound(
@@ -600,6 +603,10 @@ pub trait FrameTransform: Clone + 'static {
         None
     }
 
+    fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<Self::SharedForm> {
+        None
+    }
+
     fn translates(_form: &Self::SharedForm) -> bool {
         false
     }
@@ -616,13 +623,11 @@ pub trait FrameTransform: Clone + 'static {
 
     fn set_tally(&mut self, _tally: &Self::Tally) {}
 
-    fn take_inbound_fact(&mut self) -> Option<Bytes> {
+    fn take_inbound_fact(&mut self) -> Option<Self::InboundFact> {
         None
     }
 
-    fn apply_inbound_fact(&mut self, _fact: &[u8]) -> Result<(), TransformFault> {
-        Ok(())
-    }
+    fn apply_inbound_fact(&mut self, _fact: Self::InboundFact) {}
 
     fn connection_packet<'a>(
         &'a mut self,
@@ -641,6 +646,8 @@ impl FrameTransform for Identity {
     type SharedForm = ();
 
     type Tally = ();
+
+    type InboundFact = ();
 
     #[inline]
     fn capacity((): &()) -> usize {
@@ -680,6 +687,11 @@ impl FrameTransform for Identity {
 
     #[inline]
     fn shared_form(&self, _packet: &[u8]) -> Option<()> {
+        Some(())
+    }
+
+    #[inline]
+    fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<()> {
         Some(())
     }
 

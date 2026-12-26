@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::borrow::Cow;
 
 use crate::driver::down;
@@ -15,7 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_tag;
 
-use crate::capture::{sorted, split};
+use crate::capture::split;
 
 #[test]
 fn a_body_of_a_synchronized_registry_takes_the_26_1_form() {

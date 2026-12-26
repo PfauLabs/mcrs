@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHealth;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
+#[component(storage = "SparseSet")]
 pub(crate) struct SentHealth {
     health: f32,
     food: i32,

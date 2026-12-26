@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_codec::{NonEmpty, RgbInt};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item_equipment::SlotGroup;
-use mcrs_minecraft_loot_condition_bake::{FloatProviderFile, IntProviderFile};
+use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -88,17 +88,6 @@ pub enum AttributeOperation {
 pub enum SlotsFile {
     Many(NonEmpty<SlotGroup>),
     One(SlotGroup),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EntityTarget {
-    This,
-    Attacker,
-    DirectAttacker,
-    AttackingPlayer,
-    TargetEntity,
-    InteractingEntity,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

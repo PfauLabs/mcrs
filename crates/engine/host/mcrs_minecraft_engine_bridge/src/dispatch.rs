@@ -577,7 +577,8 @@ fn count_recipients(
                 None
             }
             QueuedPacket::Run(run) => {
-                let is_shared = raw.add_run_recipient(&run.records, recipients);
+                let is_shared =
+                    raw.add_run_recipient(&run.records, run.subjects, run.life, recipients);
                 (!is_shared).then(|| translation_work(run.count as usize, run.records.len()))
             }
             QueuedPacket::Disconnect { .. } => break,
@@ -923,7 +924,7 @@ fn append_run(
     telemetry.packets.add(run.kind, packets);
     let headers = packets.saturating_mul(RECORD_LENGTH_BYTES as u64);
     let bytes = (run.records.len() as u64).saturating_sub(headers);
-    match raw.append_run(run.records, frames, buffers) {
+    match raw.append_run(run.records, run.subjects, frames, buffers) {
         Ok(append) => count_append(append, packets, bytes, telemetry),
         Err(error) => {
             warn!(conn = ?entity, "a shared run could not be queued: {error}");

@@ -35,6 +35,34 @@ pub(crate) fn packet_id(packet: &[u8]) -> Option<i32> {
     VarInt::decode(&mut r).ok().map(|id| id.0)
 }
 
+#[derive(Clone, Debug)]
+pub(crate) enum FrameIds {
+    Same(i32),
+    Each(Bytes),
+}
+
+impl FrameIds {
+    pub(crate) fn same(&self) -> Option<i32> {
+        match self {
+            Self::Same(id) => Some(*id),
+            Self::Each(_) => None,
+        }
+    }
+
+    pub(crate) fn next(&mut self) -> Option<i32> {
+        match self {
+            Self::Same(id) => Some(*id),
+            Self::Each(ids) => {
+                let mut rest = &ids[..];
+                let id = VarInt::decode(&mut rest).ok()?;
+                let read = ids.len().saturating_sub(rest.len());
+                ids.advance(read);
+                Some(id.0)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct FrameBody {
     own: Vec<u8>,
@@ -149,11 +177,12 @@ impl Hooked {
         &mut self,
         chunks: &mut FrameChunks,
         mut frames: Bytes,
-        id: i32,
+        mut ids: FrameIds,
         compression: CompressionThreshold,
     ) -> Result<(), FrameError> {
         while !frames.is_empty() {
             let frame = first_frame(&mut frames)?;
+            let id = ids.next().ok_or(FrameError::MalformedLength)?;
             self.append_shared_frame(chunks, frame, id, compression)?;
         }
         Ok(())
@@ -479,7 +508,12 @@ mod tests {
             }
             for packet in [&large, &small] {
                 output
-                    .append_shared(&mut chunks, encoded(packet), id, COMPRESSION)
+                    .append_shared(
+                        &mut chunks,
+                        encoded(packet),
+                        FrameIds::Same(id),
+                        COMPRESSION,
+                    )
                     .unwrap();
             }
             output
@@ -504,7 +538,7 @@ mod tests {
         let stream = CompressedFrame::read(1, &shared).unwrap().stream;
         let mut chunks = FrameChunks::new(PacketEncoder::new());
         Hooked::new(id_first)
-            .append_shared(&mut chunks, shared.clone(), 1, COMPRESSION)
+            .append_shared(&mut chunks, shared.clone(), FrameIds::Same(1), COMPRESSION)
             .unwrap();
         assert!(chunks.iter().any(|chunk| std::ptr::eq(chunk, stream)));
     }
@@ -529,7 +563,12 @@ mod tests {
                 Err(error)
             );
             assert_eq!(
-                output.append_shared(&mut chunks, encoded(&packet), 1, COMPRESSION),
+                output.append_shared(
+                    &mut chunks,
+                    encoded(&packet),
+                    FrameIds::Same(1),
+                    COMPRESSION
+                ),
                 Err(error)
             );
             chunks.end_batch();

@@ -1,11 +1,13 @@
 use core::fmt;
 use core::num::NonZeroU32;
+use serde::ser::SerializeMap;
 use std::collections::BTreeMap;
 
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_data_value::{DataValue, DataValueRef, data_value};
+use mcrs_minecraft_codec::is_default;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 
@@ -16,14 +18,14 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape::{
     EntryKey, EntryRef, Leaf, NameLookup, RootId, ShapeError, ValueRef, ValueView,
 };
-use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape_codec::{EntityComponentsFile, EntityPredicatesFile, MobEffectsFile};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::de::{self, Error as _, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, EffectTest, LivingTest};
 use crate::distance_predicate::DistancePredicate;
@@ -55,7 +57,7 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     movement_affected_by: Option<LocationPredicate<M>>,
     distance: Option<DistancePredicate>,
     movement: Option<MovementPredicate>,
-    effects: Option<DataValue>,
+    effects: Option<MobEffectsFile>,
     nbt: Option<NbtPredicate>,
     flags: Option<EntityFlagsPredicate>,
     equipment: Option<EquipmentPredicate>,
@@ -65,10 +67,75 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     targeted_entity: Option<Box<EntityPredicate<M>>>,
     team: Option<String>,
     slots: Option<SlotsPredicate>,
-    components: Option<DataValue>,
-    predicates: Option<DataValue>,
+    components: Option<EntityComponentsFile>,
+    predicates: Option<EntityPredicatesFile>,
     entity_tags: Option<EntityTagsPredicate>,
     type_specific: Vec<TypeSpecificPredicate<M>>,
+}
+
+impl Serialize for EntityPredicate<Named> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use EntitySubPredicateType as Kind;
+        let mut map = serializer.serialize_map(None)?;
+        let map_ref = &mut map;
+        write_present(map_ref, Kind::EntityType, self.entity_type.as_ref())?;
+        write_present(map_ref, Kind::Location, self.location.as_ref())?;
+        write_present(map_ref, Kind::SteppingOn, self.stepping_on.as_ref())?;
+        write_present(
+            map_ref,
+            Kind::MovementAffectedBy,
+            self.movement_affected_by.as_ref(),
+        )?;
+        write_present(map_ref, Kind::Distance, self.distance.as_ref())?;
+        write_present(map_ref, Kind::Movement, self.movement.as_ref())?;
+        write_present(map_ref, Kind::Effects, self.effects.as_ref())?;
+        write_present(map_ref, Kind::Nbt, self.nbt.as_ref())?;
+        write_present(map_ref, Kind::Flags, self.flags.as_ref())?;
+        write_present(map_ref, Kind::Equipment, self.equipment.as_ref())?;
+        write_present(map_ref, Kind::PeriodicTick, self.periodic_tick.as_ref())?;
+        write_present(map_ref, Kind::Vehicle, self.vehicle.as_ref())?;
+        write_present(map_ref, Kind::Passenger, self.passenger.as_ref())?;
+        write_present(map_ref, Kind::TargetedEntity, self.targeted_entity.as_ref())?;
+        write_present(map_ref, Kind::Team, self.team.as_ref())?;
+        write_present(map_ref, Kind::Slots, self.slots.as_ref())?;
+        write_present(map_ref, Kind::Components, self.components.as_ref())?;
+        write_present(map_ref, Kind::Predicates, self.predicates.as_ref())?;
+        write_present(map_ref, Kind::EntityTags, self.entity_tags.as_ref())?;
+        for predicate in &self.type_specific {
+            match predicate {
+                TypeSpecificPredicate::Lightning(value) => {
+                    map.serialize_entry(Kind::TypeSpecificLightning.as_static_str(), value)
+                }
+                TypeSpecificPredicate::FishingHook(value) => {
+                    map.serialize_entry(Kind::TypeSpecificFishingHook.as_static_str(), value)
+                }
+                TypeSpecificPredicate::Player(value) => {
+                    map.serialize_entry(Kind::TypeSpecificPlayer.as_static_str(), value)
+                }
+                TypeSpecificPredicate::CubeMob(value) => {
+                    map.serialize_entry(Kind::TypeSpecificCubeMob.as_static_str(), value)
+                }
+                TypeSpecificPredicate::Raider(value) => {
+                    map.serialize_entry(Kind::TypeSpecificRaider.as_static_str(), value)
+                }
+                TypeSpecificPredicate::Sheep(value) => {
+                    map.serialize_entry(Kind::TypeSpecificSheep.as_static_str(), value)
+                }
+            }?;
+        }
+        map.end()
+    }
+}
+
+fn write_present<M: SerializeMap>(
+    map: &mut M,
+    kind: EntitySubPredicateType,
+    value: Option<&impl Serialize>,
+) -> Result<(), M::Error> {
+    match value {
+        Some(value) => map.serialize_entry(kind.as_static_str(), value),
+        None => Ok(()),
+    }
 }
 
 impl<'de> Deserialize<'de> for EntityPredicate<Named> {
@@ -239,16 +306,20 @@ impl EntityPredicate {
                     .ok_or(PredicateIssue::UnloadedEntityTypeTags)
             })
             .transpose()?;
-        let components = holds_entries(
-            self.components.as_ref().map(DataValue::as_ref),
-            ENTITY_COMPONENTS_ROOT,
-            names,
-        )?;
-        let predicates = holds_entries(
-            self.predicates.as_ref().map(DataValue::as_ref),
-            ENTITY_PREDICATES_ROOT,
-            names,
-        )?;
+        let components = self
+            .components
+            .as_ref()
+            .map(|file| file.bytes(names))
+            .transpose()
+            .map_err(rejected)?;
+        let components = holds_entries(components.as_deref(), ENTITY_COMPONENTS_ROOT)?;
+        let predicates = self
+            .predicates
+            .as_ref()
+            .map(|file| file.bytes(names))
+            .transpose()
+            .map_err(rejected)?;
+        let predicates = holds_entries(predicates.as_deref(), ENTITY_PREDICATES_ROOT)?;
         let mut deferred = if components || predicates {
             DeferredTest::Unmatched
         } else {
@@ -292,7 +363,7 @@ impl EntityPredicate {
             effects: self
                 .effects
                 .as_ref()
-                .map(|effects| read_effects(effects.as_ref(), names))
+                .map(|effects| read_effects(effects, names))
                 .transpose()?,
             nbt: self.nbt.as_ref().map(|nbt| nbt.0.clone()),
             flags: self.flags,
@@ -310,32 +381,19 @@ impl EntityPredicate {
     }
 }
 
-fn saved_bytes<L: NameLookup>(
-    saved: DataValueRef<'_>,
-    root: RootId,
-    names: &L,
-) -> Result<Vec<u8>, PredicateIssue> {
-    let mut bytes = Vec::new();
-    let seed = SavedSeed::at_root(SHAPES, root, names, &mut bytes).ok_or(UNREADABLE)?;
-    seed.deserialize(saved.into_deserializer())
-        .map_err(|error| PredicateIssue::UnreadableEntityPredicate(Some(error.to_string())))?;
-    Ok(bytes)
+fn rejected(error: de::value::Error) -> PredicateIssue {
+    PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
 }
 
 fn unreadable(error: ShapeError) -> PredicateIssue {
     PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
 }
 
-fn holds_entries<L: NameLookup>(
-    saved: Option<DataValueRef<'_>>,
-    root: RootId,
-    names: &L,
-) -> Result<bool, PredicateIssue> {
-    let Some(saved) = saved else {
+fn holds_entries(bytes: Option<&[u8]>, root: RootId) -> Result<bool, PredicateIssue> {
+    let Some(bytes) = bytes else {
         return Ok(false);
     };
-    let bytes = saved_bytes(saved, root, names)?;
-    let value = ValueRef::at_root(&SHAPES, root, &bytes).ok_or(UNREADABLE)?;
+    let value = ValueRef::at_root(&SHAPES, root, bytes).ok_or(UNREADABLE)?;
     match ValueView::of(value).map_err(unreadable)? {
         ValueView::Entries(mut entries) => Ok(entries.next().is_some()),
         _ => Err(UNREADABLE),
@@ -343,10 +401,10 @@ fn holds_entries<L: NameLookup>(
 }
 
 fn read_effects<L: NameLookup>(
-    saved: DataValueRef<'_>,
+    file: &MobEffectsFile,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {
-    let bytes = saved_bytes(saved, MOB_EFFECTS_PREDICATE_ROOT, names)?;
+    let bytes = file.bytes(names).map_err(rejected)?;
     let value = ValueRef::at_root(&SHAPES, MOB_EFFECTS_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
     let ValueView::Entries(entries) = ValueView::of(value).map_err(unreadable)? else {
         return Err(UNREADABLE);
@@ -414,34 +472,37 @@ enum TypeSpecificPredicate<M: Refs = Resolved> {
 }
 
 #[registry_value]
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 struct LightningPredicate<M: Refs = Resolved> {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     blocks_set_on_fire: MinMaxBounds<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     entity_struck: Option<Box<EntityPredicate<M>>>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 struct FishingHookPredicate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     in_open_water: Option<bool>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 struct CubeMobPredicate {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     size: MinMaxBounds<i32>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 struct RaiderPredicate {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     has_raid: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     is_captain: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 struct SheepPredicate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     sheared: Option<bool>,
 }
 
@@ -498,21 +559,26 @@ impl TypeSpecificPredicate {
 }
 
 #[registry_value]
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 struct PlayerPredicate<M: Refs = Resolved> {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     level: MinMaxBounds<i32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     food: FoodPredicate,
-    #[serde(default = "every_game_mode")]
+    #[serde(
+        default = "every_game_mode",
+        skip_serializing_if = "is_every_game_mode"
+    )]
     gamemode: Vec<GameMode>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     stats: Vec<StatPredicate<M>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     recipes: BTreeMap<ResourceLocationBuf, bool>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     advancements: BTreeMap<ResourceLocationBuf, AdvancementPredicate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     looking_at: Option<Box<EntityPredicate<M>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     input: Option<InputPredicate>,
 }
 
@@ -534,34 +600,45 @@ impl PlayerPredicate {
     }
 }
 
+fn is_every_game_mode(modes: &[GameMode]) -> bool {
+    modes == GameMode::ALL
+}
+
 fn every_game_mode() -> Vec<GameMode> {
     GameMode::ALL.to_vec()
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 struct FoodPredicate {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     level: MinMaxBounds<i32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     saturation: MinMaxBounds<f64>,
 }
 
 #[data_value]
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(untagged)]
 enum AdvancementPredicate {
     Done(bool),
     Criteria(BTreeMap<String, bool>),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 struct InputPredicate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     forward: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     backward: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     left: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     right: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     jump: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     sneak: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     sprint: Option<bool>,
 }
 
@@ -582,6 +659,29 @@ enum Stat<M: Refs = Resolved> {
     Killed(M::Id<EntityType>),
     KilledBy(M::Id<EntityType>),
     Custom(M::Id<CustomStat>),
+}
+
+impl Serialize for StatPredicate<Named> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let (stat_type, stat): (StatType, &ResourceLocationBuf) = match &self.stat {
+            Stat::Mined(stat) => (StatType::Mined, stat.location()),
+            Stat::Crafted(stat) => (StatType::Crafted, stat.location()),
+            Stat::Used(stat) => (StatType::Used, stat.location()),
+            Stat::Broken(stat) => (StatType::Broken, stat.location()),
+            Stat::PickedUp(stat) => (StatType::PickedUp, stat.location()),
+            Stat::Dropped(stat) => (StatType::Dropped, stat.location()),
+            Stat::Killed(stat) => (StatType::Killed, stat.location()),
+            Stat::KilledBy(stat) => (StatType::KilledBy, stat.location()),
+            Stat::Custom(stat) => (StatType::Custom, stat.location()),
+        };
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_entry("type", stat_type.as_static_str())?;
+        map.serialize_entry("stat", stat)?;
+        if !self.value.is_any() {
+            map.serialize_entry("value", &self.value)?;
+        }
+        map.end()
+    }
 }
 
 impl<'de> Deserialize<'de> for StatPredicate<Named> {

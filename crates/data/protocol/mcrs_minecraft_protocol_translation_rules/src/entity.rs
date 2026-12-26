@@ -93,13 +93,16 @@ pub fn entity_type(
     session: &SessionState,
     entity: i32,
 ) -> Result<Option<EntityType>, TranslateError> {
-    if session.subjects == Subjects::Players || session.player == Some(entity) {
-        return Ok(Some(EntityType::Player));
-    }
-    let Some(kind) = session.entities.get(&entity) else {
+    let kind = match session.subjects {
+        Subjects::Players => return Ok(Some(EntityType::Player)),
+        Subjects::Any if session.player == Some(entity) => return Ok(Some(EntityType::Player)),
+        Subjects::Any => session.entities.get(&entity).copied(),
+        Subjects::Introduced => session.recent.entity_type(entity),
+    };
+    let Some(kind) = kind else {
         return Ok(None);
     };
-    let source = hop.spawned_type.map(*kind)?;
+    let source = hop.spawned_type.map(kind)?;
     let key = match hop.down.from.entity_types {
         Some(order) => order.key(source),
         None => u16::try_from(source)

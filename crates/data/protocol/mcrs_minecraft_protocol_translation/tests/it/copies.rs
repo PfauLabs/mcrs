@@ -123,11 +123,11 @@ impl Copies {
                 .collect(),
         };
         assert!(
-            subjects == Subjects::Any || records.iter().all(|record| split(record).0 >= 0),
+            subjects != Subjects::Players || records.iter().all(|record| split(record).0 >= 0),
             "no record of a player waits for the state of its session"
         );
         if let Some(fact) = self.queue.take_inbound_fact() {
-            self.reader.apply_inbound_fact(&fact).unwrap();
+            self.reader.apply_inbound_fact(fact);
         }
         let mut wire = Vec::new();
         for record in records {
@@ -783,7 +783,7 @@ fn players_among_mannequins() -> Vec<Block> {
             let [first, second] = PLAYERS;
             blocks.extend([
                 Block::new(Subjects::Players, appearance(first, EntityType::Player)),
-                Block::new(Subjects::Any, appearance(MANNEQUIN, kind)),
+                Block::new(Subjects::Introduced, appearance(MANNEQUIN, kind)),
                 Block::new(Subjects::Players, appearance(second, EntityType::Player)),
                 Block::new(Subjects::Players, activity(first)),
                 Block::new(Subjects::Any, activity(MANNEQUIN)),
@@ -794,7 +794,7 @@ fn players_among_mannequins() -> Vec<Block> {
             ]);
         }
         blocks.push(Block::new(
-            Subjects::Any,
+            Subjects::Introduced,
             appearance(MANNEQUIN, EntityType::Mannequin),
         ));
     }
@@ -804,7 +804,7 @@ fn players_among_mannequins() -> Vec<Block> {
 #[test]
 fn players_among_mannequins_reach_a_client_unchanged_through_the_shared_form() {
     let blocks = players_among_mannequins();
-    for protocol in [769, 770, 771, 772, 773, 775, 777] {
+    for protocol in [769, 770, 771, 772, 773, 774, 775, 777] {
         let mut shared = Copies::joined(protocol, <[u8]>::to_vec);
         let mut alone = Copies::joined(protocol, <[u8]>::to_vec);
         for (at, block) in blocks.iter().enumerate() {

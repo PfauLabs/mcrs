@@ -5,6 +5,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
@@ -25,6 +26,7 @@ use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::AttributeSet;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -34,11 +36,13 @@ use mcrs_minecraft_network::{
     SharedFrames, TransformLoan,
 };
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::frame::{FrameTransform, PacketFrame, PacketLife, TransformSelector};
+use mcrs_minecraft_protocol::frame::{
+    FrameTransform, PacketFrame, PacketLife, Subjects, TransformSelector,
+};
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Encode};
+use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
@@ -608,15 +612,19 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
     let packets: Vec<Bytes> = packets.iter().cloned().map(Bytes::from).collect();
     let mut run = BytesMut::new();
     for packet in &packets {
-        run.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
-        run.extend_from_slice(packet);
+        write_raw_record(&mut run, packet).unwrap();
     }
     let run = run.freeze();
     let mut recipients = Recipients::<Transform>::default();
     for (lender, (connection, _)) in (0..).zip(&connections) {
         recipients.visit(lender);
         if as_run {
-            connection.add_run_recipient(&run, &mut recipients);
+            connection.add_run_recipient(
+                &run,
+                Subjects::Any,
+                PacketLife::Dispatch,
+                &mut recipients,
+            );
         } else {
             for packet in &packets {
                 connection.add_shared_recipient(packet, PacketLife::Dispatch, &mut recipients);
@@ -627,7 +635,7 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
     let mut appends = Vec::new();
     for (connection, _) in &mut connections {
         if as_run {
-            let append = connection.append_run(run.clone(), &frames, &mut buffers);
+            let append = connection.append_run(run.clone(), Subjects::Any, &frames, &mut buffers);
             appends.push(append.unwrap());
         } else {
             for packet in &packets {
@@ -1514,10 +1522,14 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     }
 }
 
-fn dispatched_own_packets(
-    copy: impl Fn(&Bytes) -> Bytes,
-    send: impl Fn(&mut World, &[(Entity, Bytes)]),
-) -> Dispatched {
+struct PlayingClients {
+    runtime: Runtime,
+    world: World,
+    clients: Vec<(Entity, TcpStream)>,
+    connections: Vec<Entity>,
+}
+
+fn six_playing_clients() -> PlayingClients {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -1531,6 +1543,24 @@ fn dispatched_own_packets(
     for &connection in &connections {
         world.entity_mut(connection).insert(ConnectionState::Game);
     }
+    PlayingClients {
+        runtime,
+        world,
+        clients,
+        connections,
+    }
+}
+
+fn dispatched_own_packets(
+    copy: impl Fn(&Bytes) -> Bytes,
+    send: impl Fn(&mut World, &[(Entity, Bytes)]),
+) -> Dispatched {
+    let PlayingClients {
+        runtime,
+        mut world,
+        clients,
+        connections,
+    } = six_playing_clients();
     let packet = Bytes::from(hover_chat(&"long ".repeat(300)));
     let packets: Vec<(Entity, Bytes)> = connections
         .iter()
@@ -1582,4 +1612,114 @@ fn equal_packets_sent_to_each_player_apart_are_translated_once_for_each_version(
         assert_eq!(frames(&shared), (3, 6));
         assert_eq!(shared.wires, apart.wires);
     }
+}
+
+fn scenery(entity: i32) -> [Bytes; 6] {
+    let packet = |id: i32, parts: &[&[u8]]| {
+        let mut bytes = Vec::new();
+        VarInt(id).encode(&mut bytes).unwrap();
+        bytes.extend(parts.concat());
+        Bytes::from(bytes)
+    };
+    let mut id = Vec::new();
+    VarInt(entity).encode(&mut id).unwrap();
+    let mut kind = Vec::new();
+    VarInt(EntityType::Zombie as i32).encode(&mut kind).unwrap();
+    let data = packet(play_clientbound::SET_ENTITY_DATA, &[&id, &[20, 1, 5, 0xFF]]);
+    let bundle = packet(play_clientbound::BUNDLE_DELIMITER, &[]);
+    [
+        bundle.clone(),
+        packet(
+            play_clientbound::ADD_ENTITY,
+            &[&id, &[0; 16], &kind, &[0; 29]],
+        ),
+        data.clone(),
+        bundle,
+        Bytes::from(hover_chat("later")),
+        data,
+    ]
+}
+
+fn dispatched_scenery(
+    send: impl Fn(&[PlayerSession], &[Bytes]) -> Vec<(PacketTarget, Bytes)>,
+) -> Dispatched {
+    let PlayingClients {
+        runtime,
+        mut world,
+        clients,
+        connections,
+    } = six_playing_clients();
+    let dim = world.spawn_empty().id();
+    let sessions: Vec<PlayerSession> = connections
+        .iter()
+        .map(|&connection| mock_connection::register_player(&mut world, connection, dim).1)
+        .collect();
+    for (target, packet) in send(&sessions, &scenery(77)) {
+        world.write_message(OutboundPlayerPacket {
+            target,
+            data: PacketPayload::OwnEntityState(Bytes::copy_from_slice(&packet)),
+        });
+    }
+    mock_connection::run_system(&mut world, bridge_outbound);
+    dispatched(world, &runtime, &connections, clients)
+}
+
+fn dispatched_scenery_in_passes() -> Dispatched {
+    let PlayingClients {
+        runtime,
+        mut world,
+        clients,
+        connections,
+    } = six_playing_clients();
+    let dim = world.spawn_empty().id();
+    let sessions: Vec<PlayerSession> = connections
+        .iter()
+        .map(|&connection| mock_connection::register_player(&mut world, connection, dim).1)
+        .collect();
+    let mut bridge = IntoSystem::into_system(bridge_outbound);
+    bridge.initialize(&mut world);
+    for session in sessions {
+        for packet in scenery(77) {
+            world.write_message(OutboundPlayerPacket {
+                target: PacketTarget::SinglePlayer(session),
+                data: PacketPayload::OwnEntityState(packet),
+            });
+        }
+        let _ = bridge.run((), &mut world);
+        bridge.apply_deferred(&mut world);
+        run_dispatch(&mut world);
+    }
+    dispatched(world, &runtime, &connections, clients)
+}
+
+#[test]
+fn the_entities_of_a_plugin_are_framed_once_for_each_version_that_keeps_only_their_type() {
+    let to = |sessions: &[PlayerSession]| PacketTarget::PlayerSet(sessions.into());
+    let together = dispatched_scenery(|sessions, packets| {
+        let packets = packets.iter().cloned();
+        packets.map(|packet| (to(sessions), packet)).collect()
+    });
+    let one_by_one = dispatched_scenery(|sessions, packets| {
+        let runs = sessions.chunks(1).flat_map(|session| {
+            let packets = packets.iter().cloned();
+            packets.map(|packet| (to(session), packet))
+        });
+        runs.collect()
+    });
+    let apart = dispatched_scenery(|sessions, packets| {
+        let packets = packets.iter().flat_map(|packet| {
+            let sessions = sessions.chunks(1);
+            sessions.map(|session| (to(session), packet.clone()))
+        });
+        packets.collect()
+    });
+    let (run, chat, later) = (4 * 4, 6, 2);
+    for shared in [together, one_by_one] {
+        assert_eq!(shared.telemetry.framed_appends_total, run + chat + later);
+        assert_eq!(shared.wires, apart.wires);
+    }
+    let in_passes = dispatched_scenery_in_passes();
+    assert_eq!(in_passes.telemetry.shared_frames_total, 2 * 4);
+    assert_eq!(in_passes.telemetry.framed_appends_total, 2 * 4);
+    assert_eq!(in_passes.wires, apart.wires);
 }

@@ -210,6 +210,7 @@ pub enum OutOfRange {
 pub enum IntForm {
     Plain,
     Colour,
+    IntColour,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

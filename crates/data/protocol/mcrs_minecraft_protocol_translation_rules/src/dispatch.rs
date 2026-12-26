@@ -434,6 +434,7 @@ pub struct HookRow<S: 'static> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HookReads {
     Session,
+    EntityType,
     PacketOnly { adds: &'static [i32] },
 }
 
@@ -475,6 +476,16 @@ impl<S> HookRow<S> {
             id,
             hook,
             reads: HookReads::PacketOnly { adds },
+        }
+    }
+
+    #[must_use]
+    pub const fn play_entity_type(id: i32, hook: Hook<S>) -> Self {
+        Self {
+            phase: Phase::Game,
+            id,
+            hook,
+            reads: HookReads::EntityType,
         }
     }
 
@@ -559,19 +570,19 @@ impl<S> Hop<S> {
         }
         let target = hop.plans.play_down().renumber(id).ok();
         written.extend(target);
-        if self.entities.contains(&id) {
+        let is_entity = self.entities.contains(&id);
+        if is_entity && subjects == Subjects::Players {
             return DownScope::Version;
         }
         let mut rows = self.down.packets.iter();
-        match rows.find(|row| is_play(row.phase) && row.id == id) {
-            Some(HookRow {
-                reads: HookReads::PacketOnly { adds },
-                ..
-            }) => {
+        let row = rows.find(|row| is_play(row.phase) && row.id == id);
+        match row.map(|row| row.reads) {
+            Some(HookReads::PacketOnly { adds }) => {
                 written.extend_from_slice(adds);
                 DownScope::Version
             }
-            None if target.is_some() => DownScope::Version,
+            Some(HookReads::EntityType) if is_entity => DownScope::Version,
+            None if is_entity || target.is_some() => DownScope::Version,
             _ => DownScope::Queue,
         }
     }

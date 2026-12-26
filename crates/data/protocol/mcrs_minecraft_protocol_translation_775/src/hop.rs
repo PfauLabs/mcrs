@@ -96,8 +96,8 @@ const DOWN: &[HookRow<()>] = &[
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::COMMANDS, commands),
     HookRow::play_packet_only(source::ADD_ENTITY, &[], clientbound::add_entity_packet),
-    HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
-    HookRow::play(source::ENTITY_EVENT, entity::entity_event),
+    HookRow::play_entity_type(source::SET_ENTITY_DATA, entity::entity_data),
+    HookRow::play_entity_type(source::ENTITY_EVENT, entity::entity_event),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
         level_particles(c, f, particle::particle)
     }),

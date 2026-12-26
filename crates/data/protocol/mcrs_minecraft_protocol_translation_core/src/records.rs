@@ -1,7 +1,9 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::BufMut;
-use mcrs_minecraft_protocol::{Decode, Encode, RECORD_LENGTH_BYTES, VarInt, record_packets};
+use mcrs_minecraft_protocol::{
+    Decode, Encode, RECORD_LENGTH_BYTES, VarInt, record_packets, write_raw_record,
+};
 
 use crate::editor::Editor;
 use crate::editor::Edits;
@@ -121,10 +123,7 @@ pub(crate) fn seal(record: &mut [u8]) -> Result<(), TranslateError> {
 }
 
 pub fn put_raw(buf: &mut impl BufMut, packet: &[u8]) -> Result<(), TranslateError> {
-    let length = u32::try_from(packet.len()).map_err(|_| TranslateError::Internal)?;
-    buf.put_u32(length);
-    buf.put_slice(packet);
-    Ok(())
+    write_raw_record(buf, packet).map_err(|_| TranslateError::Internal)
 }
 
 pub fn put_record(buf: &mut impl BufMut, id: i32, body: &[u8]) -> Result<(), TranslateError> {

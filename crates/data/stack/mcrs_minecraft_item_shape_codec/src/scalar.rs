@@ -1,10 +1,12 @@
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::whole;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Scalar<'s> {
     Bool(bool),
     Int(i64),
     Float(f64),
+    Literal(i128),
     Decimal(f64),
     Str(&'s str),
 }
@@ -26,6 +28,7 @@ impl<'s> Scalar<'s> {
         match self {
             Self::Bool(value) => Some(value),
             Self::Int(value) => Some(value != 0),
+            Self::Literal(value) => Some(value != 0),
             Self::Float(value) | Self::Decimal(value) => Some(value != 0.0),
             Self::Str(_) => None,
         }
@@ -35,16 +38,28 @@ impl<'s> Scalar<'s> {
         match self {
             Self::Int(value) => Some(value as i32),
             Self::Float(value) => Some(value as i32),
-            Self::Decimal(value) => Some(whole(value).map_or(value as i32, |whole| whole as i32)),
+            Self::Literal(value) => i32::try_from(value).ok(),
+            Self::Decimal(value) => i32::try_from(whole(value)?).ok(),
             Self::Bool(_) | Self::Str(_) => None,
         }
+    }
+
+    pub(crate) fn colour(self) -> Option<i32> {
+        let value = match self {
+            Self::Literal(value) => value,
+            Self::Decimal(value) => i128::from(whole(value)?),
+            Self::Int(_) | Self::Float(_) | Self::Bool(_) | Self::Str(_) => return self.int(),
+        };
+        let range = i128::from(i32::MIN)..=i128::from(u32::MAX);
+        range.contains(&value).then_some(value as i32)
     }
 
     pub(crate) fn long(self) -> Option<i64> {
         match self {
             Self::Int(value) => Some(value),
             Self::Float(value) => Some(value as i64),
-            Self::Decimal(value) => Some(whole(value).map_or(value as i64, |whole| whole as i64)),
+            Self::Literal(value) => i64::try_from(value).ok(),
+            Self::Decimal(value) => whole(value),
             Self::Bool(_) | Self::Str(_) => None,
         }
     }
@@ -52,6 +67,7 @@ impl<'s> Scalar<'s> {
     pub(crate) fn float(self) -> Option<f32> {
         match self {
             Self::Int(value) => Some(value as f32),
+            Self::Literal(value) => Some(value as f32),
             Self::Float(value) | Self::Decimal(value) => Some(value as f32),
             Self::Bool(_) | Self::Str(_) => None,
         }
@@ -60,6 +76,7 @@ impl<'s> Scalar<'s> {
     pub(crate) fn double(self) -> Option<f64> {
         match self {
             Self::Int(value) => Some(value as f64),
+            Self::Literal(value) => Some(value as f64),
             Self::Float(value) | Self::Decimal(value) => Some(value),
             Self::Bool(_) | Self::Str(_) => None,
         }
@@ -68,16 +85,11 @@ impl<'s> Scalar<'s> {
     pub(crate) fn text(self) -> Option<&'s str> {
         match self {
             Self::Str(text) => Some(text),
-            Self::Bool(_) | Self::Int(_) | Self::Float(_) | Self::Decimal(_) => None,
+            Self::Bool(_) | Self::Int(_) | Self::Float(_) | Self::Literal(_) | Self::Decimal(_) => {
+                None
+            }
         }
     }
-}
-
-const WRAP_LIMIT: f64 = 18_446_744_073_709_551_616.0;
-
-fn whole(value: f64) -> Option<i128> {
-    let whole = value.trunc();
-    (whole.abs() < WRAP_LIMIT).then_some(whole as i128)
 }
 
 #[derive(Clone, Copy)]
@@ -92,6 +104,20 @@ impl NumberSource {
             Self::Json
         } else {
             Self::Tag
+        }
+    }
+
+    pub(crate) fn signed<'s>(self, value: i64) -> Scalar<'s> {
+        match self {
+            Self::Tag => Scalar::Int(value),
+            Self::Json => Scalar::Literal(i128::from(value)),
+        }
+    }
+
+    pub(crate) fn unsigned<'s>(self, value: u64) -> Scalar<'s> {
+        match self {
+            Self::Tag => Scalar::Int(value.cast_signed()),
+            Self::Json => Scalar::Literal(i128::from(value)),
         }
     }
 

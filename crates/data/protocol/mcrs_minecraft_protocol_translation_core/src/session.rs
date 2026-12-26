@@ -3,14 +3,14 @@ use std::collections::HashMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
+use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
-use mcrs_minecraft_protocol::wire::decode_whole;
-use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, Decode, PacketSide};
 
-use crate::facts::{RegistryFacts, Teleport, Tracked};
-use crate::head::{EntityHead, removed_entities};
+use crate::facts::{ENTITY_RECORD, ReaderFacts, RegistryFacts, Teleport, Tracked};
+use crate::head::{EntityHead, RecentEntities, removed_entities};
 use crate::plan::Plan;
+use crate::records::put_record;
 use crate::remap::{Remap, Remaps};
 use crate::schema::{Domain, Registry, Schema};
 use crate::spawn_info::{SpawnInfo, split_login};
@@ -244,7 +244,7 @@ pub struct Transitions {
 
 impl Transitions {
     #[must_use]
-    pub(crate) fn new(schema: Schema, side: PacketSide) -> Option<Self> {
+    pub fn new(schema: Schema, side: PacketSide) -> Option<Self> {
         let native = Schema::native();
         let id = |state, id| {
             Plan::new(native, schema, state, side)
@@ -337,6 +337,7 @@ pub struct SessionState {
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
+    pub recent: RecentEntities,
     pub subjects: Subjects,
     pub counters: Counters,
 }
@@ -359,6 +360,7 @@ impl SessionState {
             player: None,
             level: None,
             entities: HashMap::new(),
+            recent: RecentEntities::default(),
             subjects: Subjects::Any,
             counters: Counters::default(),
         })
@@ -376,31 +378,24 @@ impl SessionState {
         Ok(())
     }
 
-    pub fn take_reader_facts(&mut self) -> Option<Result<Bytes, TranslateError>> {
-        let facts = (
-            self.registries.keys.unpublished(),
-            self.spectator.unpublished(),
-            self.teleport.unpublished(),
-        );
-        if matches!(facts, (None, None, None)) {
-            return None;
-        }
-        let mut out = BytesMut::new();
-        let written = facts.encode((&mut out).writer());
-        Some(
-            written
-                .map(|()| out.freeze())
-                .map_err(|_| TranslateError::Internal),
-        )
+    pub fn take_reader_facts(&mut self) -> Option<ReaderFacts> {
+        let facts = ReaderFacts {
+            keys: self.registries.keys.unpublished().cloned(),
+            spectator: self.spectator.unpublished().copied(),
+            teleport: self.teleport.unpublished().copied(),
+        };
+        (facts != ReaderFacts::default()).then_some(facts)
     }
 
-    pub fn read_reader_facts(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let (keys, spectator, teleport) =
-            decode_whole(body).map_err(|_| TranslateError::Internal)?;
+    pub fn read_reader_facts(&mut self, facts: ReaderFacts) {
+        let ReaderFacts {
+            keys,
+            spectator,
+            teleport,
+        } = facts;
         self.registries.keys.receive(keys);
         self.spectator.receive(spectator);
         self.teleport.receive(teleport);
-        Ok(())
     }
 
     pub fn track_entities(
@@ -421,7 +416,7 @@ impl SessionState {
         }
     }
 
-    fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+    pub fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let EntityHead { entity, kind, .. } = EntityHead::read(body)?;
         if self.entities.contains_key(&entity) || self.entities.len() < self.entity_cap {
             self.entities.insert(entity, kind);
@@ -429,6 +424,22 @@ impl SessionState {
             self.counters.entity_cap_reached = self.counters.entity_cap_reached.saturating_add(1);
         }
         Ok(())
+    }
+
+    pub fn introduce(
+        &mut self,
+        phase: Phase,
+        id: i32,
+        body: &[u8],
+        records: &mut BytesMut,
+    ) -> Result<(), TranslateError> {
+        if phase != Phase::Game || self.source_down.add_entity != Some(id) {
+            return Ok(());
+        }
+        let head = EntityHead::read(body)?;
+        let length = body.len().saturating_sub(head.rest.len());
+        self.recent.add(&head);
+        put_record(records, ENTITY_RECORD, body.get(..length).ok_or(MALFORMED)?)
     }
 
     fn untrack_entities(&mut self, body: &[u8]) -> Result<(), TranslateError> {
@@ -489,9 +500,16 @@ impl SessionState {
     }
 
     pub fn note_synced_registry(&mut self, target: Schema, registry: &str) {
-        let synced = self.registries.synced.entry(target.protocol()).or_default();
-        if !synced.contains(registry) {
-            synced.insert(registry.to_owned());
+        let synced = &mut self.registries.synced;
+        let is_noted = synced
+            .get(&target.protocol())
+            .is_some_and(|names| names.contains(registry));
+        if !is_noted {
+            synced
+                .own()
+                .entry(target.protocol())
+                .or_default()
+                .insert(registry.to_owned());
         }
     }
 

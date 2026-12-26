@@ -1,10 +1,10 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, NoiseBiomes};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};
@@ -175,24 +175,6 @@ fn a_chunk_with_retrogen_loads_its_record() {
     );
 }
 
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut entries: Vec<(String, NbtTag)> = compound
-                .child_tags
-                .iter()
-                .map(|(key, value)| (key.clone(), sorted(value)))
-                .collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(NbtCompound {
-                child_tags: entries,
-            })
-        }
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
-}
-
 fn keys(compound: &NbtCompound) -> Vec<&str> {
     let mut keys: Vec<&str> = compound
         .child_tags
@@ -238,8 +220,8 @@ fn every_chunk_written_by_the_game_round_trips_over_what_the_shape_models() {
         let mcrs = root(&written);
         for key in SAME_AS_THE_GAME {
             assert_eq!(
-                game.get(key).map(sorted),
-                mcrs.get(key).map(sorted),
+                game.get(key).cloned().map(sorted),
+                mcrs.get(key).cloned().map(sorted),
                 "{name}: {key}"
             );
         }

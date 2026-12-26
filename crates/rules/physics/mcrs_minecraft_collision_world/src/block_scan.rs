@@ -45,11 +45,15 @@ pub fn scan<W: CollisionWorld>(
         .max
         .to_array()
         .map(|high| floor_block(high + COLLISION).saturating_add(1));
-    let large = any_section(world, [x0, y0, z0], [x1, y1, z1], |masks| masks.large);
+    let mut cache = SectionCache::default();
+    let large = sections([x0, y0, z0], [x1, y1, z1]).any(|at| {
+        cache
+            .get(world, at)
+            .is_some_and(|section| section.masks().is_none_or(|masks| masks.large))
+    });
     let inset = i32::from(!large);
     let [low_x, low_y, low_z] = [x0, y0, z0].map(|low| low + inset);
     let [high_x, high_y, high_z] = [x1, y1, z1].map(|high| high - inset);
-    let mut cache = SectionCache::default();
     for z in low_z..=high_z {
         let z_face = u8::from(z == z0 || z == z1);
         for y in low_y..=high_y {
@@ -83,15 +87,17 @@ pub fn any_section<W: CollisionWorld>(
     high: [i32; 3],
     test: impl Fn(&SectionMasks) -> bool,
 ) -> bool {
+    sections(low, high).any(|at| match world.section(at) {
+        SectionLookup::Loaded(section) => section.masks().is_none_or(&test),
+        SectionLookup::Outside | SectionLookup::Unloaded => false,
+    })
+}
+
+fn sections(low: [i32; 3], high: [i32; 3]) -> impl Iterator<Item = SectionPos> {
     let [x0, y0, z0] = low.map(|value| value >> 4);
     let [x1, y1, z1] = high.map(|value| value >> 4);
-    (z0..=z1).any(|z| {
-        (y0..=y1).any(|y| {
-            (x0..=x1).any(|x| match world.section(SectionPos::new(x, y, z)) {
-                SectionLookup::Loaded(section) => section.masks().is_none_or(&test),
-                SectionLookup::Outside | SectionLookup::Unloaded => false,
-            })
-        })
+    (z0..=z1).flat_map(move |z| {
+        (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| SectionPos::new(x, y, z)))
     })
 }
 
@@ -228,15 +234,17 @@ pub fn state_at<W: CollisionWorld>(world: &W, at: BlockPos) -> BlockStateId {
     }
 }
 
+const SECTIONS_AROUND_BODY: usize = 4;
+
 struct SectionCache<S> {
-    entries: [Option<(SectionPos, SectionLookup<S>)>; 2],
+    entries: [Option<(SectionPos, SectionLookup<S>)>; SECTIONS_AROUND_BODY],
     next: usize,
 }
 
 impl<S> Default for SectionCache<S> {
     fn default() -> Self {
         Self {
-            entries: [None, None],
+            entries: [const { None }; SECTIONS_AROUND_BODY],
             next: 0,
         }
     }

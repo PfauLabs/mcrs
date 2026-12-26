@@ -20,6 +20,7 @@ impl Plugin for ClientInfoPlugin {
 }
 
 #[derive(Clone, Debug, PartialEq, Component, serde::Serialize, serde::Deserialize)]
+#[component(storage = "SparseSet")]
 pub struct ClientInfo {
     pub locale: String,
     pub view_distance: u8,

@@ -160,13 +160,16 @@ pub fn loot_ctx_016_entry_faults_are_issues_with_their_path() {
         (
             vec!["f:a", "f:b"],
             vec![
-                ("f:a", "pools[0].entries[0].value"),
-                ("f:b", "pools[0].entries[0].value.pools[0].entries[0].value"),
+                ("f:a", "pools[0].entries[0].value[0]"),
+                (
+                    "f:b",
+                    "pools[0].entries[0].value[0].pools[0].entries[0].value[0]",
+                ),
             ],
         ),
         (
             vec!["f:self"],
-            vec![("f:self", "pools[0].entries[0].children[1].value")],
+            vec![("f:self", "pools[0].entries[0].children[1].value[0]")],
         ),
     ];
     let mut cycles: Vec<Vec<&str>> = Vec::new();
@@ -199,16 +202,16 @@ pub fn loot_ctx_016_entry_faults_are_issues_with_their_path() {
                 "pools[0].entries[0].children[0]",
                 LootProblem::AlternativeWithoutCondition
             ),
-            ("f:chest_nests", "pools[0].entries[0].value", tool),
+            ("f:chest_nests", "pools[0].entries[0].value[0]", tool),
             (
                 "f:no_children",
                 "pools[0].entries[0]",
                 LootProblem::NoChildren
             ),
-            ("f:set_item_air", "modifier", LootProblem::SetItemAir),
+            ("f:set_item_air", "modifier[0]", LootProblem::SetItemAir),
             (
                 "f:unknown_table",
-                "pools[0].entries[0].value",
+                "pools[0].entries[0].value[0]",
                 LootProblem::UnknownTable("f:missing".to_owned())
             ),
             (
@@ -228,7 +231,7 @@ pub fn loot_ctx_017_a_chain_of_nested_tables_past_the_limit_is_an_issue_at_each_
         .filter(|issue| issue.name.namespace() == "d")
         .map(|issue| (issue.name.as_str(), issue.path.as_str(), &issue.problem))
         .collect();
-    let entry = "pools[0].entries[0].value";
+    let entry = "pools[0].entries[0].value[0]";
     assert_eq!(
         issues,
         [

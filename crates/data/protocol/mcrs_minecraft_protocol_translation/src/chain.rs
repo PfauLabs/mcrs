@@ -5,10 +5,11 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Subjects, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, PacketSide, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, DownScope, FACT_RECORD, Frame, HopContext, Phase, Records, Schema, SessionState,
-    Transitions, TranslateError, put_record, record_frames, renumber, split_id,
+    Domain, DownScope, ENTITY_RECORD, FACT_RECORD, Frame, HopContext, Phase, Records, Schema,
+    SessionState, Transitions, TranslateError, put_record, record_frames, renumber, split_id,
 };
 
+use crate::introduction::Introduction;
 use crate::session::{HopStates, PlayScopes, Session, TranslationBuffers};
 
 const BODY_ARENA: usize = 4096;
@@ -89,12 +90,16 @@ pub fn down(
     let start = records.len();
     let scoped = session_scope(route, session, phase, id);
     if !scoped {
-        session.shared.track_entities(phase, id, body)?;
+        if session.shared.subjects == Subjects::Introduced {
+            session.shared.introduce(phase, id, body, records)?;
+        } else {
+            session.shared.track_entities(phase, id, body)?;
+        }
     }
     let written = if scoped {
         (-1i32)
             .checked_sub(id)
-            .filter(|mark| *mark != FACT_RECORD)
+            .filter(|mark| *mark > ENTITY_RECORD)
             .ok_or(TranslateError::Internal)
             .and_then(|mark| put_record(records, mark, body))
             .map(|()| Translated::Written)
@@ -108,7 +113,9 @@ pub fn down(
             Frame { id, body },
         );
         ran.and_then(|ran| match ran {
-            Ran::Frame(Frame { id: target, .. }) if target == id => Ok(Translated::Unchanged),
+            Ran::Frame(Frame { id: target, .. }) if target == id && records.len() == start => {
+                Ok(Translated::Unchanged)
+            }
             Ran::Frame(Frame { id: target, .. }) => {
                 put_record(records, target, body).map(|()| Translated::Written)
             }
@@ -157,6 +164,10 @@ pub fn session_down(
     let Frame { id, body } = split_id(packet)?;
     if id == FACT_RECORD {
         session.shared.registries.writer.read(body)?;
+        return Ok(Translated::Written);
+    }
+    if id == ENTITY_RECORD {
+        session.shared.track_entity(body)?;
         return Ok(Translated::Written);
     }
     let phase = session.shared.phase;
@@ -220,17 +231,16 @@ fn end_level(
     records: &mut BytesMut,
     buffers: &mut TranslationBuffers,
 ) -> Result<bool, TranslateError> {
-    if route.len() != session.hops.len() {
+    if route.len() != session.table.hops.len() {
         return Err(TranslateError::Internal);
     }
     let Session {
         shared,
         states,
-        hops,
-        ..
+        table,
     } = session;
     let mut written = false;
-    for (index, (rules, hop)) in route.iter().zip(&*hops).enumerate() {
+    for (index, (rules, hop)) in route.iter().zip(&table.hops).enumerate() {
         let Some(level_end) = rules.level_end else {
             continue;
         };
@@ -250,7 +260,7 @@ fn end_level(
             phase: Phase::Game,
         };
         let ran = run(
-            route.iter().zip(&*hops).skip(index + 1),
+            route.iter().zip(&table.hops).skip(index + 1),
             shared,
             states,
             lane,
@@ -345,7 +355,7 @@ pub(crate) fn connection_packet<'a>(
 
 fn session_scope(route: &[HopRules], session: &Session, phase: Phase, id: i32) -> bool {
     let mut id = id;
-    for (rules, hop) in route.iter().zip(&session.hops) {
+    for (rules, hop) in route.iter().zip(&session.table.hops) {
         if (rules.session_scope)(phase, id, session.shared.subjects) {
             return true;
         }
@@ -355,6 +365,14 @@ fn session_scope(route: &[HopRules], session: &Session, phase: Phase, id: i32) -
         id = next;
     }
     false
+}
+
+pub(crate) fn shares_introductions(play_scopes: &[PlayScopes]) -> bool {
+    Introduction::packets().all(|id| {
+        let row = usize::try_from(id).ok();
+        let scopes = row.and_then(|row| play_scopes.get(row));
+        scopes.is_some_and(|scopes| scopes.introduced == DownScope::Version)
+    })
 }
 
 pub(crate) fn play_scopes(
@@ -392,6 +410,7 @@ pub(crate) fn play_scopes(
         .map(|native| PlayScopes {
             any: scope_of(native, Subjects::Any),
             players: scope_of(native, Subjects::Players),
+            introduced: scope_of(native, Subjects::Introduced),
         })
         .collect()
 }
@@ -404,16 +423,15 @@ fn chain<'f>(
     phase: Phase,
     frame: Frame<'f>,
 ) -> Result<Ran<'f>, TranslateError> {
-    if route.len() != session.hops.len() {
+    if route.len() != session.table.hops.len() {
         return Err(TranslateError::Internal);
     }
     let Session {
         shared,
         states,
-        hops,
-        ..
+        table,
     } = session;
-    let steps = route.iter().zip(&*hops);
+    let steps = route.iter().zip(&table.hops);
     let start = Ran::Frame(frame);
     let lane = Lane { pass, phase };
     if pass == Pass::Up {

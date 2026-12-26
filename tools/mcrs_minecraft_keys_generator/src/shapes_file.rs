@@ -539,6 +539,7 @@ fn int_form(form: IntForm) -> &'static str {
     match form {
         IntForm::Plain => "Plain",
         IntForm::Colour => "Colour",
+        IntForm::IntColour => "IntColour",
     }
 }
 

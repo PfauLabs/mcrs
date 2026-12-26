@@ -26,7 +26,6 @@ use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{Text, TextContent};
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
-use tokio::sync::mpsc;
 
 pub fn build_bridge_world() -> World {
     let mut world = World::new();
@@ -197,7 +196,7 @@ pub fn bring_client_to(
 pub fn make_mock_raw_connection_full() -> (
     RawConnection<Transform>,
     OutboundReceiver,
-    mpsc::Sender<mcrs_minecraft_network::ReceivedPacket>,
+    flume::Sender<mcrs_minecraft_network::ReceivedPacket>,
 ) {
     TEST_RT.block_on(async { RawConnection::new_for_test_full(16) })
 }

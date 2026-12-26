@@ -1,4 +1,3 @@
-mod attribute_check;
 mod context_param;
 mod context_params;
 mod enchanted_bonus;
@@ -11,7 +10,6 @@ mod node;
 mod number_range;
 mod tool;
 
-pub use attribute_check::AttributeCheck;
 pub use context_param::ContextParam;
 pub use context_params::{ContextParams, ParamNotAllowed};
 pub use enchanted_bonus::{EnchantedBonus, equipment_level};
@@ -24,9 +22,9 @@ pub use loot_world::{
 };
 pub use named_entries::{NamedEntries, NamedEntry, Reach};
 pub use node::{
-    Condition, DispatchCase, EnvironmentNumber, EnvironmentRead, FloatAggregate, FloatBinary,
-    FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary, ObjectiveTest,
-    ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
+    Condition, DispatchCase, FloatAggregate, FloatBinary, FloatProvider, FloatUnary, IntAggregate,
+    IntBinary, IntProvider, IntUnary, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck,
+    WeightedEntry,
 };
 pub use number_range::NumberRange;
 pub use tool::Tool;

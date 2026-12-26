@@ -31,6 +31,40 @@ impl<'a> EntityHead<'a> {
     }
 }
 
+const RECENT_ENTITIES: usize = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Added {
+    entity: i32,
+    kind: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RecentEntities([Option<Added>; RECENT_ENTITIES]);
+
+impl RecentEntities {
+    pub fn add(&mut self, head: &EntityHead<'_>) {
+        self.0.rotate_right(1);
+        self.0[0] = Some(Added {
+            entity: head.entity,
+            kind: head.kind,
+        });
+    }
+
+    #[must_use]
+    pub fn entity_type(&self, entity: i32) -> Option<u32> {
+        let mut added = self.0.iter().flatten();
+        added
+            .find(|added| added.entity == entity)
+            .map(|added| added.kind)
+    }
+
+    #[must_use]
+    pub fn last_type(&self) -> Option<u32> {
+        self.0[0].map(|added| added.kind)
+    }
+}
+
 pub fn removed_entities(body: &[u8]) -> Result<impl Iterator<Item = i32> + '_, TranslateError> {
     let mut input = body;
     let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;

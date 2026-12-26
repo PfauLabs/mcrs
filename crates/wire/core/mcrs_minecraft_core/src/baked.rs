@@ -1,14 +1,22 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
+#[cfg(feature = "bevy")]
 use bevy_ecs::resource::Resource;
 
-#[derive(Resource, Debug)]
+#[derive(Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(Resource))]
 pub struct Baked<T: Send + Sync + 'static>(Arc<T>);
 
 impl<T: Send + Sync + 'static> Baked<T> {
     pub fn new(table: T) -> Self {
         Self(Arc::new(table))
+    }
+}
+
+impl<T: Clone + Send + Sync + 'static> Baked<T> {
+    pub fn own(&mut self) -> &mut T {
+        Arc::make_mut(&mut self.0)
     }
 }
 

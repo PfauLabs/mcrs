@@ -1,20 +1,19 @@
 use core::fmt;
 
-use glam::DVec3;
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_environment_attribute::{
     AttributeReadError, AttributeType, AttributeValue, PlainValue, default_value, info,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use serde::Deserialize;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use serde::{Deserialize, Serialize};
 
-use crate::loot_world::EnvironmentView;
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(try_from = "AttributeCheckFile")]
 pub struct AttributeCheck {
     attribute: EnvironmentAttribute,
     value: AttributeValue,
+    #[serde(skip_serializing)]
     matches_default: bool,
 }
 
@@ -71,14 +70,13 @@ impl AttributeCheck {
         info(self.attribute).positional
     }
 
-    pub fn matches<W: EnvironmentView>(&self, world: &W, origin: Option<DVec3>) -> bool {
-        let read = if info(self.attribute).positional {
-            origin.and_then(|origin| world.environment_value(self.attribute, Some(origin)))
-        } else {
-            world.environment_value(self.attribute, None)
-        };
+    pub fn attribute(&self) -> EnvironmentAttribute {
+        self.attribute
+    }
+
+    pub fn matches_value(&self, read: Option<&AttributeValue>) -> bool {
         match read {
-            Some(value) => same_value(&value, &self.value),
+            Some(value) => same_value(value, &self.value),
             None => self.matches_default,
         }
     }
@@ -113,7 +111,7 @@ fn same_bits(first: &[f32], second: &[f32]) -> bool {
 
 fn accepts(kind: AttributeType, value: DataValueRef<'_>) -> bool {
     use AttributeType as T;
-    let boolean = value.kind() == DataKind::Bool;
+    let boolean = value.kind() == DataKind::Bool || matches!(value.as_nbt(), Some(NbtTag::Byte(_)));
     let number = value.kind() == DataKind::Number;
     let string = value.kind() == DataKind::String;
     let object = value.kind() == DataKind::Map;

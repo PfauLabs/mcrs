@@ -15,6 +15,12 @@ impl<T> Default for CompactList<T> {
     }
 }
 
+impl<T> AsRef<[T]> for CompactList<T> {
+    fn as_ref(&self) -> &[T] {
+        &self.0
+    }
+}
+
 impl<T: Resolve> Resolve for CompactList<T> {
     type Named = CompactList<T::Named>;
 

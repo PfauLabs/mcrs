@@ -5,18 +5,18 @@ use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, DeflatedBody, FrameError, FrameTransform, Identity, PacketHead,
+    Budget, CloseClass, DeflatedBody, FaultKind, FrameError, FrameTransform, Identity, PacketHead,
     PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
     RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
-    translate_records, write_headed_record, write_record,
+    translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
 use tracing::warn;
 
-use crate::frame_output::{FrameChunks, FrameHook, Hooked, packet_id};
+use crate::frame_output::{FrameChunks, FrameHook, FrameIds, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
 use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords};
 
@@ -26,7 +26,11 @@ pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 enum OutboundPart {
     Packets(Bytes),
     Shared(Bytes),
-    Framed { frames: Bytes, id: i32, count: u32 },
+    Framed {
+        frames: Bytes,
+        ids: FrameIds,
+        count: u32,
+    },
     Headed(PacketHead, DeflatedBody),
     Compression(CompressionThreshold),
     Cipher(StreamKey),
@@ -152,11 +156,16 @@ impl<T: FrameTransform> FrameBuffers<T> {
                     return Err(fault);
                 }
             };
-            if translated == Translated::Unchanged {
-                let length = u32::try_from(output.len()).unwrap_or(u32::MAX);
-                out.extend_from_slice(&length.to_be_bytes());
+            if translated == Translated::Written {
+                out.extend_from_slice(output);
+            } else if write_raw_record(out, output).is_err() {
+                let id = packet_id(output).unwrap_or(-1);
+                out.truncate(start);
+                return Err(TransformFault {
+                    id,
+                    kind: FaultKind::Internal,
+                });
             }
-            out.extend_from_slice(output);
         }
         Ok(())
     }
@@ -274,6 +283,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.shared_form(packet)
     }
 
+    pub(crate) fn run_form(&self, run: &[u8], subjects: Subjects) -> Option<T::SharedForm> {
+        self.transform.run_form(run, subjects)
+    }
+
     pub(crate) fn add_tally(&mut self, change: &T::Tally) {
         self.transform.add_tally(change);
     }
@@ -283,7 +296,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.push(OutboundPart::Shared(packet));
     }
 
-    pub(crate) fn take_inbound_fact(&mut self) -> Option<Bytes> {
+    pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
         self.transform.take_inbound_fact()
     }
 
@@ -292,7 +305,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         records: Bytes,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, TransformFault> {
-        let records = self.translate(records, buffers)?;
+        let records = self.translate(records, Subjects::Any, buffers)?;
         if records.is_empty() {
             return Ok(0);
         }
@@ -316,7 +329,7 @@ impl<T: FrameTransform> WriterQueue<T> {
             self.push(match part {
                 PreparedPart::Frame { frame, id } => OutboundPart::Framed {
                     frames: frame,
-                    id,
+                    ids: FrameIds::Same(id),
                     count: 1,
                 },
                 PreparedPart::Records(records) => OutboundPart::Packets(records),
@@ -326,10 +339,15 @@ impl<T: FrameTransform> WriterQueue<T> {
     }
 
     pub(crate) fn append_framed(&mut self, found: &FoundFrame<T::Tally>) {
-        let frames = found.frames.clone();
-        let FoundFrame { id, count, .. } = *found;
         self.close_records();
-        self.push(OutboundPart::Framed { frames, id, count });
+        if !found.facts.is_empty() {
+            self.push(OutboundPart::Packets(found.facts.clone()));
+        }
+        self.push(OutboundPart::Framed {
+            frames: found.frames.clone(),
+            ids: found.ids.clone(),
+            count: found.count,
+        });
     }
 
     pub(crate) fn append_translated_records(&mut self, records: Bytes) {
@@ -420,9 +438,10 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn translate(
         &mut self,
         records: Bytes,
+        subjects: Subjects,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<Bytes, TransformFault> {
-        buffers.translate_records(&mut self.transform, records, Subjects::Any)
+        buffers.translate_records(&mut self.transform, records, subjects)
     }
 }
 
@@ -775,9 +794,10 @@ impl<T: FrameTransform> FrameWriter<T> {
                     })
                 }
                 OutboundPart::Shared(packet) => self.append(&packet),
-                OutboundPart::Framed { frames, id, count } => {
-                    let appended = self.append_shared(frames, id);
-                    self.framed(appended, Some(id), count)
+                OutboundPart::Framed { frames, ids, count } => {
+                    let id = ids.same();
+                    let appended = self.append_shared(frames, ids);
+                    self.framed(appended, id, count)
                 }
                 OutboundPart::Headed(head, body) => {
                     let appended = match &mut self.hooked {
@@ -871,9 +891,9 @@ impl<T: FrameTransform> FrameWriter<T> {
         self.framed(appended, packet_id(packet), 1)
     }
 
-    fn append_shared(&mut self, frames: Bytes, id: i32) -> Result<(), FrameError> {
+    fn append_shared(&mut self, frames: Bytes, ids: FrameIds) -> Result<(), FrameError> {
         if let Some(hooked) = &mut self.hooked {
-            return hooked.append_shared(&mut self.chunks, frames, id, self.compression);
+            return hooked.append_shared(&mut self.chunks, frames, ids, self.compression);
         }
         self.chunks.push_shared(frames);
         Ok(())
@@ -1007,8 +1027,7 @@ mod tests {
     impl Twice {
         fn double(packet: &[u8], records: &mut BytesMut) -> Result<Translated, TransformFault> {
             for _ in 0..2 {
-                records.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
-                records.extend_from_slice(packet);
+                write_raw_record(records, packet).unwrap();
             }
             Ok(Translated::Written)
         }
@@ -1018,6 +1037,8 @@ mod tests {
         type Buffers = ();
         type SharedForm = ();
         type Tally = ();
+
+        type InboundFact = ();
 
         fn capacity((): &()) -> usize {
             0
@@ -1147,8 +1168,9 @@ mod tests {
             .with_frame_hook(Some(|_, _| {}));
         let mut queue = WriterQueue::<Identity>::default();
         queue.append_framed(&FoundFrame {
+            facts: Bytes::new(),
             frames: Bytes::from_static(&[2, 0, 0]),
-            id: login::ClientboundLoginFinished::ID,
+            ids: FrameIds::Same(login::ClientboundLoginFinished::ID),
             count: 1,
             change: (),
         });
@@ -1188,8 +1210,9 @@ mod tests {
             .append(&keep_alive(2), &mut FrameBuffers::default())
             .unwrap();
         queue.append_framed(&FoundFrame {
+            facts: Bytes::new(),
             frames: Bytes::from_static(&[3, 0xAA, 0xBB, 0xCC]),
-            id: 0x2a,
+            ids: FrameIds::Same(0x2a),
             count: 1,
             change: (),
         });
@@ -1354,7 +1377,9 @@ mod tests {
         let mut buffers = FrameBuffers::default();
 
         let before = allocations();
-        let translated = queue.translate(records.clone(), &mut buffers).unwrap();
+        let translated = queue
+            .translate(records.clone(), Subjects::Any, &mut buffers)
+            .unwrap();
         let (shared, _) = queue.translate_shared(packet, &mut buffers).unwrap();
         let framed = writer.append(packet);
         assert_eq!(allocations() - before, 0);

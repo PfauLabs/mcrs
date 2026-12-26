@@ -6,6 +6,7 @@ use mcrs_voxel::ColumnPos;
 use crate::column_ticket::ColumnTicket;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[component(storage = "SparseSet")]
 pub struct HotTicket {
     center: ColumnPos,
     radius: i32,

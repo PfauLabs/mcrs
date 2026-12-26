@@ -11,12 +11,11 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
-use mcrs_minecraft_protocol_translation::Hop;
+use mcrs_minecraft_protocol_translation::{Hop, Selector};
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Settings, Teleport,
-    TranslateError,
+    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Teleport, TranslateError,
 };
 
 use crate::driver::{Packet, hop_up, id, lengthed, unlengthed};
@@ -49,11 +48,11 @@ struct Inbound {
 
 impl Inbound {
     fn new() -> Self {
-        let session = Hop::V776.session(Settings::default()).unwrap();
+        let session = Selector::default().session(Hop::V776).unwrap();
         let mut state = session.shared;
         state.phase = Phase::Game;
         Self {
-            hop: session.hops[1],
+            hop: session.table.hops[1],
             state,
             local: State::default(),
         }

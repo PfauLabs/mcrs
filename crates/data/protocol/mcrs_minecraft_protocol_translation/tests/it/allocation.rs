@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_layout::layouts;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, up};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, up};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
 
@@ -242,7 +242,7 @@ fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
 fn a_warm_chain_translates_without_allocating() {
     for hop in HOPS {
         let cases = cases(hop);
-        let session = hop.session(Settings::default()).unwrap();
+        let session = Selector::default().session(hop).unwrap();
         let mut pipeline = Pipeline::play(hop.route(), session);
         for (_, packet, _) in &cases {
             pipeline.pump(packet);
@@ -406,7 +406,7 @@ fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
         ),
     ];
     for (name, settings, chunk, target) in cases {
-        let session = Hop::V777.session(settings).unwrap();
+        let session = Selector::from(settings).session(Hop::V777).unwrap();
         let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
         pipeline.pump(&chunk);
         pipeline.pump(&chunk);
@@ -448,7 +448,7 @@ fn a_warm_chunk_and_a_warm_cat_variant_reach_each_hop_without_allocating() {
         ),
     ];
     for hop in HOPS {
-        let session = hop.session(Settings::default()).unwrap();
+        let session = Selector::default().session(hop).unwrap();
         let mut pipeline = Pipeline::configured(hop.route(), session, &level_configuration());
         pipeline.pump(&packet(
             clientbound_v778::play_clientbound::ADD_ENTITY,
@@ -496,7 +496,7 @@ fn a_warm_inbound_packet_translates_without_allocating() {
     ];
     for (name, id, body, target) in cases {
         let route = Hop::V776.route();
-        let mut session = Hop::V776.session(Settings::default()).unwrap();
+        let mut session = Selector::default().session(Hop::V776).unwrap();
         session.shared.phase = Phase::Game;
         let frame = PacketFrame {
             id,
@@ -523,7 +523,7 @@ fn a_warm_inbound_packet_translates_without_allocating() {
 #[test]
 fn the_buffers_state_the_memory_that_a_chunk_takes() {
     assert_eq!(TranslationBuffers::default().capacity(), 0);
-    let session = Hop::V777.session(Settings::default()).unwrap();
+    let session = Selector::default().session(Hop::V777).unwrap();
     let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
     pipeline.pump(&mixed_biome_chunk());
     let [(_, chunk)] = &pipeline.sent()[..] else {

@@ -2,18 +2,19 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{ConnectionState, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, DownScope, EntityHead, FACT_RECORD, TranslateError, split_id,
+    Counters, DownScope, ReaderFacts, TranslateError, record_frames, split_id,
 };
 
 use crate::chain;
 use crate::hop::Hop;
+use crate::introduction::Introduction;
 use crate::session::{Session, TranslationBuffers};
 
 #[derive(Clone, Debug, Default)]
@@ -113,6 +114,8 @@ impl FrameTransform for Transform {
 
     type Tally = Counters;
 
+    type InboundFact = ReaderFacts;
+
     #[inline]
     fn capacity(buffers: &TranslationBuffers) -> usize {
         buffers.capacity()
@@ -151,7 +154,7 @@ impl FrameTransform for Transform {
             Self::Native => Ok(Translated::Unchanged),
             Self::Translated(hop, session, role) => {
                 *role = Some(Role::Queue);
-                session.shared.subjects = subjects;
+                session.shared.subjects = session.known_subjects(subjects);
                 let written = queued(*hop, session, packet, records, buffers);
                 session.shared.subjects = Subjects::Any;
                 written
@@ -187,28 +190,34 @@ impl FrameTransform for Transform {
     }
 
     fn subjects(records: &[u8]) -> Subjects {
-        let mut added = false;
         let mut in_bundle = false;
-        for packet in record_packets(records) {
-            let Some(frame) = packet.ok().and_then(|packet| split_id(packet).ok()) else {
+        let mut only_players = true;
+        let mut introduction = Introduction::default();
+        let mut introduces = true;
+        for frame in record_frames(records) {
+            let Ok(frame) = frame else {
                 return Subjects::Any;
             };
             match frame.id {
                 play_clientbound::BUNDLE_DELIMITER => in_bundle = !in_bundle,
                 play_clientbound::ADD_ENTITY => {
-                    let head = EntityHead::read(frame.body);
-                    if !head.is_ok_and(|head| head.kind == EntityType::Player as u32) {
+                    if !introduction.joins_frame(frame) {
                         return Subjects::Any;
                     }
-                    added = true;
+                    only_players &= introduction.last_type() == Some(EntityType::Player as u32);
                 }
-                _ => {}
+                _ => introduces = introduces && introduction.joins_frame(frame),
+            }
+            if !only_players && !introduces {
+                return Subjects::Any;
             }
         }
-        if added && !in_bundle {
+        if introduction.last_type().is_none() || in_bundle {
+            Subjects::Any
+        } else if only_players {
             Subjects::Players
         } else {
-            Subjects::Any
+            Subjects::Introduced
         }
     }
 
@@ -248,6 +257,19 @@ impl FrameTransform for Transform {
         })
     }
 
+    fn run_form(&self, run: &[u8], subjects: Subjects) -> Option<SharedForm> {
+        if subjects != Subjects::Introduced {
+            return self.shared_form(record_packets(run).next()?.ok()?);
+        }
+        let Self::Translated(_, session, _) = self else {
+            return Some(SharedForm::Native);
+        };
+        if !session.table.shares_introductions {
+            return None;
+        }
+        self.records_form()
+    }
+
     #[inline]
     fn translates(form: &SharedForm) -> bool {
         *form != SharedForm::Native
@@ -276,31 +298,16 @@ impl FrameTransform for Transform {
         }
     }
 
-    fn take_inbound_fact(&mut self) -> Option<Bytes> {
+    fn take_inbound_fact(&mut self) -> Option<ReaderFacts> {
         match self {
             Self::Native => None,
-            Self::Translated(_, session, _) => match session.shared.take_reader_facts()? {
-                Ok(fact) => Some(fact),
-                Err(error) => {
-                    tracing::warn!("the facts for the reader copy do not encode: {error:?}");
-                    None
-                }
-            },
+            Self::Translated(_, session, _) => session.shared.take_reader_facts(),
         }
     }
 
-    fn apply_inbound_fact(&mut self, fact: &[u8]) -> Result<(), TransformFault> {
-        match self {
-            Self::Native => Ok(()),
-            Self::Translated(_, session, _) => {
-                session
-                    .shared
-                    .read_reader_facts(fact)
-                    .map_err(|error| TransformFault {
-                        id: FACT_RECORD,
-                        kind: error.into(),
-                    })
-            }
+    fn apply_inbound_fact(&mut self, facts: ReaderFacts) {
+        if let Self::Translated(_, session, _) = self {
+            session.shared.read_reader_facts(facts);
         }
     }
 
@@ -314,7 +321,7 @@ impl FrameTransform for Transform {
         match self {
             Self::Native => native,
             Self::Translated(_, session, _) => {
-                chain::connection_packet(&mut buffers.rebuilt, &session.hops, state, native)
+                chain::connection_packet(&mut buffers.rebuilt, &session.table.hops, state, native)
             }
         }
     }

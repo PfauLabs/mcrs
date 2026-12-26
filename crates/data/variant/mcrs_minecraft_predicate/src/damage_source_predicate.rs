@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use mcrs_minecraft_resource_id::Id;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::baked_entity_predicate::BakedEntityPredicate;
 use crate::entity_predicate::EntityPredicate;
@@ -29,15 +29,21 @@ impl<E: PartialEq> DamageSource<E> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Resolve)]
+#[derive(Clone, Debug, PartialEq, Resolve, Serialize)]
+#[serde(bound(serialize = "DamageTagPredicate<M>: Serialize, EntityPredicate<M>: Serialize"))]
 pub struct DamageSourcePredicate<M: Refs = Resolved> {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     tags: Vec<DamageTagPredicate<M>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     direct_entity: Option<EntityPredicate<M>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     source_entity: Option<EntityPredicate<M>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     is_direct: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Resolve)]
+#[derive(Clone, Debug, PartialEq, Resolve, Serialize)]
+#[serde(bound(serialize = "M::Set<DamageType>: Serialize"))]
 pub(crate) struct DamageTagPredicate<M: Refs = Resolved> {
     id: M::Set<DamageType>,
     expected: bool,

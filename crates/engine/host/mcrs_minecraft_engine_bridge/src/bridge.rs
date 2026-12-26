@@ -39,18 +39,18 @@ pub fn run_outbound_flush(world: &mut World) {
 }
 
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_network::SharedFrames;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
-use mcrs_minecraft_protocol::frame::PacketLife;
+use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{
-    Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket, write_record,
+    Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket, write_raw_record, write_record,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
-use mcrs_minecraft_protocol_translation::Transform;
+use mcrs_minecraft_protocol_translation::{Introduction, Transform};
 use std::borrow::Cow;
 use std::iter::Peekable;
 use std::mem;
@@ -59,7 +59,7 @@ use tracing::{debug, warn};
 
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
 use crate::crowd_batches::CrowdBatches;
-use crate::equal_packets::EqualPackets;
+use crate::equal_packets::{EqualPackets, KeptRuns};
 use crate::player_chat_index::encode_body;
 use crate::session::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -75,6 +75,7 @@ pub struct OutboundScratch {
     buffer: PacketBuffer,
     run: RunBuffer,
     equal: EqualPackets,
+    kept: KeptRuns,
 }
 
 type PlacedSessions<'w, 's> = Query<
@@ -102,19 +103,17 @@ pub fn bridge_outbound(
         buffer,
         run,
         equal,
+        kept,
     } = &mut *scratch;
     let mut messages = messages.drain().peekable();
     while let Some(msg) = messages.next() {
         telemetry.outbound_messages_consumed_total += 1;
         recipients.clear();
-        resolve_recipients(
-            &msg,
-            &anchors,
-            sessions.reborrow(),
-            &states,
-            recipients,
-            &mut telemetry,
-        );
+        let missed = resolve_recipients(&msg, &anchors, sessions.reborrow(), &states, recipients);
+        if missed > 0 {
+            telemetry.outbound_undelivered_total =
+                telemetry.outbound_undelivered_total.saturating_add(missed);
+        }
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
@@ -123,9 +122,24 @@ pub fn bridge_outbound(
                 .peek()
                 .is_some_and(|next| continues_run(&msg, next));
         let packet = match msg.data {
-            PacketPayload::OwnEntityState(packet) => Ok(QueuedPacket::from(
-                PacketPayload::OwnEntityState(equal.first_equal(packet)),
-            )),
+            PacketPayload::OwnEntityState(packet) => {
+                let introduction = run.introduce(&packet, &msg.target, &mut messages, kept);
+                let more = introduction
+                    .as_ref()
+                    .map_or(0, |run| u64::from(run.count.saturating_sub(1)));
+                if more > 0 {
+                    telemetry.outbound_messages_consumed_total = telemetry
+                        .outbound_messages_consumed_total
+                        .saturating_add(more);
+                    telemetry.outbound_undelivered_total = telemetry
+                        .outbound_undelivered_total
+                        .saturating_add(more.saturating_mul(missed));
+                }
+                Ok(introduction.map_or_else(
+                    || PacketPayload::OwnEntityState(equal.first_equal(packet)).into(),
+                    QueuedPacket::Run,
+                ))
+            }
             payload if rest.is_empty() => Ok(QueuedPacket::from(payload)),
             _ if continues => match run.encode(msg, &mut messages, &mut telemetry) {
                 Some(run) => Ok(QueuedPacket::Run(run)),
@@ -158,6 +172,7 @@ pub fn bridge_outbound(
         );
     }
     equal.clear();
+    kept.end_flush();
 }
 
 fn resolve_recipients(
@@ -166,8 +181,7 @@ fn resolve_recipients(
     mut sessions: PlacedSessions,
     states: &Query<&ConnectionState>,
     recipients: &mut Vec<Entity>,
-    telemetry: &mut BridgeTelemetry,
-) {
+) -> u64 {
     let disconnects = matches!(msg.data, PacketPayload::Disconnect { .. });
     let reached = |placement: &SessionPlacement, connection: Option<&SessionConnection>| {
         let connection = connection?.entity();
@@ -188,7 +202,7 @@ fn resolve_recipients(
                     })
                     .filter_map(|(placement, connection)| reached(placement, connection)),
             );
-            return;
+            return 0;
         }
         PacketTarget::AllPlayers => {
             recipients.extend(
@@ -196,9 +210,10 @@ fn resolve_recipients(
                     .iter()
                     .filter_map(|(placement, connection)| reached(placement, connection)),
             );
-            return;
+            return 0;
         }
     };
+    let mut missed = 0u64;
     for &session in named {
         if session == PlayerSession::SERVER {
             continue;
@@ -218,9 +233,10 @@ fn resolve_recipients(
             }
             place = Some(placement.place());
         }
-        telemetry.outbound_undelivered_total += 1;
+        missed = missed.saturating_add(1);
         debug!(?session, ?place, "a packet for a player was dropped");
     }
+    missed
 }
 
 fn continues_run(first: &OutboundPlayerPacket, next: &OutboundPlayerPacket) -> bool {
@@ -277,8 +293,45 @@ impl RunBuffer {
         (count > 0).then_some(PacketRun {
             kind,
             count,
+            subjects: Subjects::Any,
+            life: PacketLife::Dispatch,
             records,
         })
+    }
+
+    fn introduce(
+        &mut self,
+        first: &[u8],
+        target: &PacketTarget,
+        messages: &mut Peekable<impl Iterator<Item = OutboundPlayerPacket>>,
+        kept: &mut KeptRuns,
+    ) -> Option<PacketRun> {
+        let mut introduction = Introduction::default();
+        if !introduction.joins(first) {
+            return None;
+        }
+        write_raw_record(&mut self.0, first).ok()?;
+        let mut count = 1u32;
+        while self.0.len() < MAX_RUN_BYTES
+            && let Some(message) = messages.next_if(|next| {
+                next.target == *target
+                    && matches!(&next.data, PacketPayload::OwnEntityState(packet)
+                        if introduction.joins(packet))
+            })
+            && let PacketPayload::OwnEntityState(packet) = message.data
+            && write_raw_record(&mut self.0, &packet).is_ok()
+        {
+            count = count.saturating_add(1);
+        }
+        let run = (count > 1).then(|| PacketRun {
+            kind: PacketKind::Other,
+            count,
+            subjects: Subjects::Introduced,
+            life: PacketLife::Held,
+            records: kept.first_equal(&self.0),
+        });
+        self.0.clear();
+        run
     }
 }
 

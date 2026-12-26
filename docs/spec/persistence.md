@@ -1101,7 +1101,11 @@ optional list `heights` of 16 floats.
 
 Block entities: a compound in `block_entities` has the string `id`, the ints `x`, `y` and `z` (absolute
 block coordinates), the optional compound `components`, and the keys of its block entity type. The
-reader keeps the whole compound as written. The reader checks only `id`, `x`, `y` and `z`. This is
+reader keeps the whole compound as written. The reader checks only `id`, `x`, `y` and `z`. A key
+outside the rules of the block entity type does not fail the column. When the server cannot decode
+the keys of a block entity, it logs a warning with the `id` and the position. It keeps the
+compound, and the writer writes that compound again. The block then has no block entity in the
+world. A numeric key reads by REG-FLD-012, except the keys of BES-KEY-003 (SAVE-DEV-021). This is
 the one exception to the typed layout, and it has this reason. A typed codec for each block entity
 type is a separate body of work. Issue #738 adds typed block entities. Until then the compound of a block entity stays opaque and the writer writes it as it
 read it. The keys of a column other than the contents of these compounds are all typed.
@@ -2552,3 +2556,16 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Bug reference:** `none`.
 - **Test:** a differential test uses a disk that keeps up with the write requests. It does not
   compare the tick in which a column loads or unloads under a slow disk.
+
+### SAVE-DEV-021: One rule reads each integer of a block entity
+
+- **Rule:** SAVE-CHUNK-001.
+- **Reference:** a numeric key that a block entity reads directly from its compound rounds down. A
+  Long keeps its low bits, and a Float or a Double saturates. Example: a furnace with
+  `cooking_total_time:-5.7d` reads -6.
+- **Reason:** one rule reads each integer of a tag. The game writes each such key with its own
+  integer type, so a save of the game gives the same value.
+- **Visible to the client:** no for a save of the game. Yes for a value that a tool wrote with a
+  fraction or out of range.
+- **Bug reference:** `none`.
+- **Test:** a differential test writes each such key with its own type.

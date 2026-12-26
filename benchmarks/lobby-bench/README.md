@@ -93,7 +93,6 @@ apply in the order that you give them.
 | `--visible <n>` | all | The number of players that are shown. See "Visibility". |
 | `--visible-turn <seconds>` | never | How often the shown players change. |
 | `--listed <n>` | all | The number of players in the tab list. |
-| `--full-views <per second>` | off | The rate of the queue of full views. See below. |
 | `--compression <bytes>` | 256 | The compression threshold. |
 | `--no-join-messages` | messages on | The server sends no join message. |
 | `--log <filter>` | `error` | The log filter of the server. |
@@ -122,25 +121,6 @@ apply in the order that you give them.
 Options of `server`: `--setup <file>` (the server part of a scenario in JSON, default: the
 server part of `restart`), `--bind <address>` and `--control <address>` (default
 `127.0.0.1:0`), and `--proxy <ip>`. The server prints the control address on its first line.
-
-## The queue of full views
-
-A production network sends what a player needs to join first. It sends the rest of the world
-through a queue. `--full-views <per second>` models this. The scenario field is
-`server.full_views_per_second`.
-
-With the option, a new player starts with a view distance of 2. A plugin of the lobby server
-keeps the players in the order of arrival. It gives each one the view distance that the client
-asked for, at the stated rate. It applies the rate tick by tick at 20 ticks per second. This
-applies to every join: baseline, burst and rejoin. A player whose view distance is 2 or less
-does not wait.
-
-A client that sends its settings again while it waits gets its full view immediately. The bots
-do not do this.
-
-`join.loaded_ms` still means the full view. It then includes the wait in the queue. If the
-queue is slower than `seconds.drain_limit` (60 s) allows, joins do not finish and the run is
-`INVALID`.
 
 ## Two machines
 

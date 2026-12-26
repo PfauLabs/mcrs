@@ -230,7 +230,7 @@ safe.
 
 The form of such a packet is the protocol of the client. The form of the chunk packet also holds
 the level facts that its translation reads. A frame is shared only when the output is one packet,
-or when all packets of a run have one id.
+or when all packets of a run have one id. `Subjects::Introduced`, below, is the exception.
 
 A hop can claim a packet only to know the entity that the packet names. Hop 772 must find each
 mannequin, and hop 773 must know each angry mob. The state of these entities is in the writer copy,
@@ -244,6 +244,11 @@ does not apply `entities`, each rule gets the player type, and no copy keeps the
 A producer that states `Players` for a spawn thus states it for each later record of that player.
 Hop 769 drops the entity data of an entity whose type it does not know.
 A player bundle opens and closes in the same records, so the bundle state of a hop does not change.
+
+`Subjects::Introduced` says that the records add each entity that they are about. The queue copy then
+keeps the types of the last four added entities, and translates the block for the version. It writes
+one internal record for each added entity, and the writer copy of each session reads it. A route with a
+hop that keeps more than the type treats such a block as `Subjects::Any`. RFD 83 gives the reason.
 
 A player has an odd entity id and each other entity has an even one. Thus a player never has the id
 of an entity that a session tracks, also when an id is used again.
@@ -361,6 +366,17 @@ today:
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.
 
+### What the copies share
+
+The tables of a route depend only on the version of the client. `Selector` bakes one `RouteTable`
+for each compiled hop: the remaps, the packet plans and the scopes of the play packets. Each session
+of that version holds the same `Baked<RouteTable>`. A copy of the table for each session costs 55 KB
+for each player of 1.21.4.
+
+The registry facts of a prepared configuration are the same for each session of the version. The
+session holds each of them as a `Baked` value. A rule that writes a fact takes its own copy first
+(`Baked::own`), so a session with other registries does not change the facts of another session.
+
 ### What each copy sees
 
 The writer copy sees each record that the queue copy writes, in each phase. `FrameWriter` gives
@@ -438,21 +454,20 @@ this design accepts the difference.
   `finish_login`, then `play_switch`. The queue copy is in the same connection.
 - **Value.** The facts for the reader copy are the registry keys in `RegistryFacts`, and the spectator
   mode and the last teleport in `SessionState`. Each has its own version. When a version changes, the
-  core encodes one message with the codec of rule 1. Each fact is an optional field of that message,
-  and only a changed fact is present. Thus a teleport does not send the registry keys again. The
-  message moves as owned `Bytes`, so no state is shared.
-- **Trait change.** `FrameTransform` gets two methods with default bodies:
-  - `take_inbound_fact(&mut self) -> Option<Bytes>`. The queue copy returns the encoded facts
+  core makes one `ReaderFacts`. Each fact is an optional field of that value, and only a changed
+  fact is present. Thus a teleport does not send the registry keys again. The registry keys are a
+  `Baked` value, so all sessions of one version read one copy.
+- **Trait change.** `FrameTransform` gets the type `InboundFact` and two methods with default bodies:
+  - `take_inbound_fact(&mut self) -> Option<Self::InboundFact>`. The queue copy returns the facts
     when their version changed since the last call. The default returns `None`.
-  - `apply_inbound_fact(&mut self, fact: &[u8]) -> Result<(), TransformFault>`. The reader copy
-    decodes the facts into its session state. The default returns `Ok(())`.
+  - `apply_inbound_fact(&mut self, fact: Self::InboundFact)`. The reader copy moves the facts into
+    its session state. The default does nothing.
 
-  The change adds to a public trait of layer 2. An existing implementation compiles without a
-  change. `Identity` and the variant `Native` keep the defaults.
+  `Identity` has the fact `()`. It and the variant `Native` keep the default methods.
 - **Send.** After each call that runs `outbound`, the connection calls `take_inbound_fact`. It sends
   the result as a new `InboundSwitch` variant on the sender that it holds.
 - **Apply.** The reader task applies each switch before it decodes the next frame. For a fact, it
-  calls `apply_inbound_fact`. An error ends the session with `EndReason::Transform`.
+  calls `apply_inbound_fact`.
 
 Order guarantee: the connection sends the fact at the append of the packet that changes it. The
 writer frames that packet later. So the reader has the fact before each frame that the client sends

@@ -1,4 +1,3 @@
-#[cfg(feature = "bevy")]
 pub mod baked;
 pub mod direction;
 pub mod heightmap;
@@ -15,7 +14,6 @@ mod main_arm;
 mod max_view_distance;
 mod slice;
 
-#[cfg(feature = "bevy")]
 pub use baked::Baked;
 pub use cardinal_light::CardinalLight;
 pub use cave_surface::CaveSurface;

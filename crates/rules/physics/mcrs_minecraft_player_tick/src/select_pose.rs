@@ -31,16 +31,25 @@ pub fn select_pose<W: CollisionWorld, B: BodyView>(
     scratch: &mut Scratch,
 ) -> Pose {
     let desired = desired_pose(inputs);
+    let has_room = !collides(view, inputs, desired, scratch);
+    if has_room && holds_swimming(desired) {
+        return desired;
+    }
     if collides(view, inputs, Pose::Swimming, scratch) {
         return inputs.current;
     }
-    if inputs.spectator || inputs.passenger || !collides(view, inputs, desired, scratch) {
+    if has_room || inputs.spectator || inputs.passenger {
         return desired;
     }
     if !collides(view, inputs, Pose::Crouching, scratch) {
         return Pose::Crouching;
     }
     Pose::Swimming
+}
+
+fn holds_swimming(pose: Pose) -> bool {
+    let [pose, swimming] = [pose, Pose::Swimming].map(Pose::player_dimensions);
+    pose.width >= swimming.width && pose.height >= swimming.height
 }
 
 fn desired_pose(inputs: &PoseInputs) -> Pose {

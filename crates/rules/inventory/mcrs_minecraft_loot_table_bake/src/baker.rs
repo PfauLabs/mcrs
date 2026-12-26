@@ -3,13 +3,13 @@ use core::mem;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::{read_saved_bytes, read_saved_patch};
@@ -19,8 +19,10 @@ use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, DynamicName, FloatProvider, IntProvider, NamedEntries,
 };
 use mcrs_minecraft_loot_condition_bake::{
-    BakeReport, ConditionBaker, ConditionFile, ConditionProblem, FloatProviderFile,
-    IntProviderFile, LootRegistriesMissing, Reported, SetFile, TagName,
+    BakeReport, ConditionBaker, ConditionProblem, LootRegistriesMissing, Reported,
+};
+use mcrs_minecraft_loot_condition_file::{
+    ConditionFile, FloatProviderFile, IntProviderFile, SetFile, TagName,
 };
 use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, LootTables, Modifier, ModifierOp, Pool, SetAttribute,
@@ -597,12 +599,11 @@ impl Baker<'_, '_> {
                         .push((path, LootProblem::UnknownTag(name.to_string()))),
                 }
             }
-            SetFile::Many(names) => {
-                for name in names {
+            SetFile::List(names) => {
+                for name in &names.0 {
                     self.item(name, &path);
                 }
             }
-            SetFile::One(name) => self.item(name, &path),
         }
         Span {
             start,
@@ -640,12 +641,11 @@ impl Baker<'_, '_> {
                         .push((path, LootProblem::UnknownTag(name.to_string()))),
                 }
             }
-            SetFile::Many(elements) => {
-                for (number, element) in elements.iter().enumerate() {
+            SetFile::List(elements) => {
+                for (number, element) in elements.0.iter().enumerate() {
                     self.table_element(element, &format!("{path}[{number}]"));
                 }
             }
-            SetFile::One(element) => self.table_element(element, &path),
         }
         Span {
             start,
@@ -764,8 +764,7 @@ impl Baker<'_, '_> {
     pub(crate) fn modifiers(&mut self, file: Option<&ModifierFile>, path: &str) -> Box<[Modifier]> {
         match file.map(|file| &file.0) {
             None => Box::new([]),
-            Some(SetFile::Many(list)) => self.elements(list, path),
-            Some(SetFile::One(element)) => Box::new([self.element(element, path)]),
+            Some(SetFile::List(list)) => self.elements(&list.0, path),
             Some(SetFile::Tag(name)) => self.tagged(name, path),
         }
     }
@@ -862,12 +861,7 @@ impl Baker<'_, '_> {
                 item_filter,
                 on_pass,
                 on_fail,
-            } => self.filtered(
-                item_filter.as_ref(),
-                on_pass.as_deref(),
-                on_fail.as_deref(),
-                path,
-            ),
+            } => self.filtered(item_filter, on_pass.as_deref(), on_fail.as_deref(), path),
             ModifierKind::Discard => ModifierOp::Discard,
             ModifierKind::SetItem { item } => self.set_item(item, path),
             ModifierKind::SetDamage { damage, add } => ModifierOp::SetDamage {
@@ -900,7 +894,9 @@ impl Baker<'_, '_> {
                 ModifierOp::Sequence(self.modifiers(Some(functions), &format!("{path}.functions")))
             }
             ModifierKind::SetBannerPattern { patterns, .. } => self.banner_patterns(patterns, path),
-            ModifierKind::SetComponents { components } => self.set_components(components, path),
+            ModifierKind::SetComponents { components } => {
+                self.set_components(components.compound(), path)
+            }
             kind => self.pending(kind, path),
         };
         self.take_problems(path);
@@ -1016,7 +1012,7 @@ impl Baker<'_, '_> {
 
     fn filtered(
         &mut self,
-        filter: DataValueRef<'_>,
+        filter: &ItemPredicateFile,
         on_pass: Option<&ModifierFile>,
         on_fail: Option<&ModifierFile>,
         path: &str,
@@ -1055,13 +1051,10 @@ impl Baker<'_, '_> {
                     Box::new([])
                 })
             }
-            SetFile::Many(names) => names
+            SetFile::List(names) => names
+                .0
                 .iter()
                 .filter_map(|name| self.enchantment(name.as_location(), &path))
-                .collect(),
-            SetFile::One(name) => self
-                .enchantment(name.as_location(), &path)
-                .into_iter()
                 .collect(),
         }
     }

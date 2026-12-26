@@ -68,7 +68,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::COMMANDS, commands),
     HookRow::play_packet_only(source::ADD_ENTITY, &[], clientbound::add_entity_packet),
-    HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
+    HookRow::play_entity_type(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::LEVEL_PARTICLES, |c, f| {
         level_particles(c, f, |stacks, e| {
             map_particle(stacks, e, stack::template_down)

@@ -1,4 +1,5 @@
 use crate::Weighted;
+use crate::weighted::total_weight;
 use mcrs_minecraft_random::Random;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -11,9 +12,7 @@ pub struct WeightedDistribution<T> {
 
 impl<T> WeightedDistribution<T> {
     pub(crate) fn new(entries: Vec<Weighted<T>>) -> Option<Self> {
-        if entries.iter().map(|entry| entry.weight.0).sum::<i32>() <= 0 {
-            return None;
-        }
+        total_weight(entries.iter().map(|entry| entry.weight.0)).filter(|&total| total >= 1)?;
         let mut entries = entries.into_iter();
         let first = entries.next()?;
         Some(Self {
@@ -22,12 +21,17 @@ impl<T> WeightedDistribution<T> {
         })
     }
 
-    fn iter(&self) -> impl Clone + Iterator<Item = &Weighted<T>> {
+    #[must_use]
+    pub fn total(&self) -> i32 {
+        self.entries().map(|entry| entry.weight.0).sum()
+    }
+
+    pub fn entries(&self) -> impl Clone + Iterator<Item = &Weighted<T>> {
         std::iter::once(&*self.first).chain(&self.rest)
     }
 
     pub fn pick<R: Random>(&self, rng: &mut R) -> &T {
-        &pick_weighted_by(self.iter(), |entry| entry.weight.0, rng)
+        &pick_weighted_by(self.entries(), |entry| entry.weight.0, rng)
             .unwrap_or(&self.first)
             .data
     }
@@ -36,15 +40,14 @@ impl<T> WeightedDistribution<T> {
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for WeightedDistribution<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let entries = Vec::<Weighted<T>>::deserialize(deserializer)?;
-        Self::new(entries).ok_or_else(|| {
-            D::Error::custom("weighted list must contain at least one entry with non-zero weight")
-        })
+        Self::new(entries)
+            .ok_or_else(|| D::Error::custom("the sum of the weights is outside 1..=2147483647"))
     }
 }
 
 impl<T: Serialize> Serialize for WeightedDistribution<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(self.iter())
+        serializer.collect_seq(self.entries())
     }
 }
 
@@ -54,10 +57,7 @@ pub fn pick_weighted_by<'a, T: 'a, R: Random>(
     rng: &mut R,
 ) -> Option<&'a T> {
     let mut items = items.into_iter();
-    let total: i32 = items.clone().map(&weight).sum();
-    if total <= 0 {
-        return None;
-    }
+    let total = total_weight(items.clone().map(&weight)).filter(|&total| total > 0)?;
     let mut selection = rng.next_i32_bound(total);
     items.find(|item| {
         selection -= weight(item);

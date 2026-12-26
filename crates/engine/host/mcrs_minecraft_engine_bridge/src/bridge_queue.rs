@@ -4,7 +4,7 @@ use std::time::Duration;
 use bevy_ecs::component::Component;
 use bytes::Bytes;
 use mcrs_minecraft_engine_connection::PacketKind;
-use mcrs_minecraft_protocol::frame::PacketLife;
+use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 
 use crate::player_chat_index::PlayerChatIndex;
 use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, OutboundPlayerPacket, PacketPayload};
@@ -73,6 +73,8 @@ pub struct EncodedPacket {
 pub struct PacketRun {
     pub kind: PacketKind,
     pub count: u32,
+    pub subjects: Subjects,
+    pub life: PacketLife,
     pub records: Bytes,
 }
 

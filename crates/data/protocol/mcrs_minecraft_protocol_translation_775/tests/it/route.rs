@@ -5,8 +5,8 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
-use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down};
+use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::capture::{Record, capture, packets};
@@ -27,7 +27,7 @@ fn login_finished(protocol: i32) -> Vec<u8> {
 fn the_route_of_775_cuts_the_session_id_and_then_translates_the_configuration() {
     let route = Hop::V775.route();
     let mut buffers = TranslationBuffers::default();
-    let mut session = Hop::V775.session(Settings::default()).unwrap();
+    let mut session = Selector::default().session(Hop::V775).unwrap();
 
     let mut packet = Vec::new();
     VarInt(clientbound_v778::login_clientbound::LOGIN_FINISHED)
@@ -102,7 +102,7 @@ fn deliver(session: &mut Session, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
 }
 
 fn spawned() -> Session {
-    let mut session = Hop::V775.session(Settings::default()).unwrap();
+    let mut session = Selector::default().session(Hop::V775).unwrap();
     session.shared.phase = Phase::Game;
     let spawn = |entity: i32, key: &str| {
         let kind = id(778, "minecraft:entity_type", key);

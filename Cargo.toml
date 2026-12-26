@@ -259,6 +259,7 @@ mcrs_minecraft_vanilla_command_set = { path = "crates/vanilla/command/mcrs_minec
 mcrs_minecraft_console = { path = "crates/app/mcrs_minecraft_console" }
 mcrs_minecraft_loot = { path = "crates/data/variant/mcrs_minecraft_loot" }
 mcrs_minecraft_loot_condition = { path = "crates/rules/inventory/mcrs_minecraft_loot_condition" }
+mcrs_minecraft_loot_condition_file = { path = "crates/data/variant/mcrs_minecraft_loot_condition_file" }
 mcrs_minecraft_loot_condition_bake = { path = "crates/rules/inventory/mcrs_minecraft_loot_condition_bake" }
 mcrs_minecraft_loot_table = { path = "crates/rules/inventory/mcrs_minecraft_loot_table" }
 mcrs_minecraft_loot_table_bake = { path = "crates/rules/inventory/mcrs_minecraft_loot_table_bake" }
@@ -291,6 +292,7 @@ mcrs_minecraft_location_predicate = { path = "crates/data/block/mcrs_minecraft_l
 mcrs_minecraft_particle = { path = "crates/data/variant/mcrs_minecraft_particle" }
 mcrs_minecraft_particle_key = { path = "crates/data/variant/mcrs_minecraft_particle_key" }
 mcrs_minecraft_enchantment = { path = "crates/data/item/mcrs_minecraft_enchantment" }
+mcrs_minecraft_enchantment_file = { path = "crates/data/variant/mcrs_minecraft_enchantment_file" }
 mcrs_minecraft_enchantment_key = { path = "crates/data/item/mcrs_minecraft_enchantment_key" }
 mcrs_minecraft_biome_file = { path = "crates/data/worldgen/mcrs_minecraft_biome_file" }
 mcrs_minecraft_profile = { path = "crates/wire/mcrs_minecraft_profile" }

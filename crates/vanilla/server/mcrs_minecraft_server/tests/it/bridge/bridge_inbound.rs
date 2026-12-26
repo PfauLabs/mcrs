@@ -40,7 +40,6 @@ use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 use std::net::{Ipv4Addr, SocketAddrV4};
 
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
 
 fn build_inbound_world() -> World {
     let mut world = World::new();
@@ -53,7 +52,7 @@ fn build_inbound_world() -> World {
     world
 }
 
-fn spawn_ingame_connection(world: &mut World) -> (Entity, mpsc::Sender<ReceivedPacket>) {
+fn spawn_ingame_connection(world: &mut World) -> (Entity, flume::Sender<ReceivedPacket>) {
     let (raw, _outgoing_rx, inbound_tx) = mock_connection::make_mock_raw_connection_full();
     let entity = world
         .spawn((
@@ -112,14 +111,14 @@ fn bridge_inbound_emits_received_packet_event() {
     );
 }
 
-fn connected_player(world: &mut World) -> (Entity, mpsc::Sender<ReceivedPacket>) {
+fn connected_player(world: &mut World) -> (Entity, flume::Sender<ReceivedPacket>) {
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     let (socket, tx) = spawn_ingame_connection(world);
     mock_connection::register_player(world, socket, dim);
     (socket, tx)
 }
 
-fn arrive(world: &mut World, tx: &mpsc::Sender<ReceivedPacket>, arrival: Instant, count: u32) {
+fn arrive(world: &mut World, tx: &flume::Sender<ReceivedPacket>, arrival: Instant, count: u32) {
     for seq in 0..count {
         let mut packet = make_received_packet(seq);
         packet.timestamp = arrival;
@@ -202,7 +201,7 @@ fn packets_wait_until_in_the_dimension(before_entry: fn(Entity) -> Place) {
     world.resource_mut::<DimInputs>().insert(dim);
     let (socket, tx) = spawn_ingame_connection(&mut world);
     let (player, _) = mock_connection::register_player_at(&mut world, socket, before_entry(dim));
-    let sent: Vec<ReceivedPacket> = (0..tx.max_capacity() as u32)
+    let sent: Vec<ReceivedPacket> = (0..tx.capacity().unwrap() as u32)
         .map(make_received_packet)
         .collect();
     let payloads: Vec<_> = sent.iter().map(|packet| packet.payload.clone()).collect();
@@ -758,10 +757,7 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
             .iter()
             .map(|packet| format!("{packet:?}"))
             .collect(),
-        unread: peers
-            .iter()
-            .map(|peer| peer.max_capacity() - peer.capacity())
-            .collect(),
+        unread: peers.iter().map(flume::Sender::len).collect(),
         written: wires
             .iter_mut()
             .map(|wire| {

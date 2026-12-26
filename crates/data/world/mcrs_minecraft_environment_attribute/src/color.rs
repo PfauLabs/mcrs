@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use mcrs_minecraft_codec::color_value;
 use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_modifier::{Number, argb, byte, hex_argb, hex_rgb, rgb};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -72,12 +73,10 @@ fn channels<const N: usize>(value: DataValueRef<'_>, form: Form) -> Option<[f32;
     }
 }
 
-fn packed(value: DataValueRef<'_>, form: Form) -> Option<u32> {
-    let number = match form {
-        Form::File => value.integer().map(Number::Integer),
-        Form::Network => number(value),
-    };
-    number.map(|number| number.integer() as u32)
+fn packed(value: DataValueRef<'_>) -> Option<u32> {
+    color_value(value.into_deserializer())
+        .ok()
+        .map(|color| color as u32)
 }
 
 pub(crate) fn read_rgb(
@@ -86,7 +85,7 @@ pub(crate) fn read_rgb(
 ) -> Result<[f32; 3], AttributeReadError> {
     let read = match value.as_str() {
         Some(text) => hex_rgb(text),
-        None => packed(value, form)
+        None => packed(value)
             .map(rgb)
             .or_else(|| channels::<3>(value, form)),
     };
@@ -101,7 +100,7 @@ pub(crate) fn read_argb(
 ) -> Result<[f32; 4], AttributeReadError> {
     let read = match value.as_str() {
         Some(text) => hex_argb(text),
-        None => packed(value, form)
+        None => packed(value)
             .map(argb)
             .or_else(|| channels::<4>(value, form)),
     };

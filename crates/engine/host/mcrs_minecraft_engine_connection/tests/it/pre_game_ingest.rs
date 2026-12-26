@@ -31,12 +31,11 @@ use mcrs_minecraft_protocol::login::{ServerboundHello, ServerboundLoginAcknowled
 use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound};
 use mcrs_minecraft_protocol::{Encode, Packet};
 use std::sync::OnceLock;
-use tokio::sync::mpsc;
 
 fn spawn_connection(
     world: &mut World,
     state: ConnectionState,
-) -> (Entity, mpsc::Sender<ReceivedPacket>) {
+) -> (Entity, flume::Sender<ReceivedPacket>) {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     let runtime = RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()

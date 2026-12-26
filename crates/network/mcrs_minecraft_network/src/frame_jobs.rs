@@ -1,8 +1,9 @@
-use bytes::Bytes;
-use mcrs_minecraft_protocol::PacketEncoder;
+use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Subjects};
-use mcrs_minecraft_protocol::record_packets;
+use mcrs_minecraft_protocol::{Encode, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{record_packets, write_raw_record};
 
+use crate::frame_output::{FrameIds, packet_id};
 use crate::outbound::{FrameBuffers, TransformLoan, only_packet};
 use crate::shared_frames::{
     FoundFrame, FrameTarget, LoneBudget, MadeForm, Packets, SharedFrames, SharedShape, WantedFrame,
@@ -40,14 +41,14 @@ impl<T: FrameTransform> FrameJob<T> {
     fn packets(&self) -> u64 {
         match self.shape {
             SharedShape::Packet | SharedShape::Body => 1,
-            SharedShape::Run => record_packets(&self.source).count() as u64,
+            SharedShape::Run(_) => record_packets(&self.source).count() as u64,
         }
     }
 
     fn run(&mut self, encoder: &mut PacketEncoder) {
         let packets = match self.shape {
             SharedShape::Packet => Packets::One(&self.source),
-            SharedShape::Run => Packets::Records(&self.source),
+            SharedShape::Run(_) => Packets::Records(&self.source),
             SharedShape::Body => {
                 self.made = Some(encoder.deflate_body(&self.source).map(MadeForm::Body));
                 return;
@@ -62,14 +63,10 @@ impl<T: FrameTransform> FrameJob<T> {
         buffers: &mut FrameBuffers<T>,
         encoder: &mut PacketEncoder,
     ) {
-        let packets = match self.shape {
-            SharedShape::Packet | SharedShape::Body => Packets::One(&self.source),
-            SharedShape::Run => Packets::Records(&self.source),
+        let form = match self.shape {
+            SharedShape::Packet | SharedShape::Body => transform.shared_form(&self.source),
+            SharedShape::Run(subjects) => transform.run_form(&self.source, subjects),
         };
-        let form = packets
-            .iter()
-            .next()
-            .and_then(|it| transform.shared_form(it));
         if form.as_ref() != Some(&self.target.form) {
             return;
         }
@@ -93,10 +90,12 @@ impl<T: FrameTransform> FrameJob<T> {
                     .ok()?;
                 Packets::One(only_packet(translated, output)?)
             }
-            SharedShape::Run => {
-                common_id(Packets::Records(&self.source).iter())?;
+            SharedShape::Run(subjects) => {
+                if subjects == Subjects::Any {
+                    common_id(Packets::Records(&self.source).iter())?;
+                }
                 records = buffers
-                    .translate_records(transform, self.source.clone(), Subjects::Any)
+                    .translate_records(transform, self.source.clone(), subjects)
                     .ok()?;
                 Packets::Records(&records)
             }
@@ -111,9 +110,18 @@ impl<T: FrameTransform> FrameJob<T> {
         packets: Packets<'_>,
         change: T::Tally,
     ) -> Option<Result<MadeForm<T::Tally>, FrameError>> {
-        let id = common_id(packets.iter())?;
+        let ids = match self.shape {
+            SharedShape::Run(Subjects::Introduced) => ids_of_each(packets)?,
+            _ => FrameIds::Same(common_id(packets.iter())?),
+        };
+        let is_fact = |packet: &&[u8]| packet_id(packet).is_some_and(|id| id < 0);
+        let mut facts = BytesMut::new();
+        for fact in packets.iter().filter(is_fact) {
+            write_raw_record(&mut facts, fact).ok()?;
+        }
         let mut count = 0u32;
-        let encoded = packets.iter().try_for_each(|packet| {
+        let mut wire = packets.iter().filter(|packet| !is_fact(packet));
+        let encoded = wire.try_for_each(|packet| {
             count = count.saturating_add(1);
             encoder.append_encoded(packet, self.target.compression)
         });
@@ -121,13 +129,22 @@ impl<T: FrameTransform> FrameJob<T> {
         encoder.clear();
         Some(encoded.map(|()| {
             MadeForm::Frames(FoundFrame {
+                facts: facts.freeze(),
                 frames,
-                id,
+                ids,
                 count,
                 change,
             })
         }))
     }
+}
+
+fn ids_of_each(packets: Packets<'_>) -> Option<FrameIds> {
+    let mut ids = BytesMut::new();
+    for id in packets.iter().filter_map(packet_id).filter(|id| *id >= 0) {
+        VarInt(id).encode((&mut ids).writer()).ok()?;
+    }
+    Some(FrameIds::Each(ids.freeze()))
 }
 
 pub struct FrameLane<T: FrameTransform> {

@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::borrow::Cow;
 
 use mcrs_minecraft_protocol::configuration::{
@@ -507,20 +508,4 @@ fn the_tags_gain_the_two_biome_tags_in_both_states() {
     let (_, body) = dropped.last().unwrap();
     assert!(update_tags(body).registries.is_empty());
     assert_eq!(session.counters().pruned, 1);
-}
-
-fn sorted(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(mut compound) => {
-            compound.child_tags = compound
-                .child_tags
-                .into_iter()
-                .map(|(name, child)| (name, sorted(child)))
-                .collect();
-            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(compound)
-        }
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(sorted).collect()),
-        other => other,
-    }
 }

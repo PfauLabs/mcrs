@@ -305,7 +305,7 @@ pub(crate) fn record_holders(
         if name != registry {
             continue;
         }
-        let holder_ids = &mut session.registries.writer.edit().holder_ids;
+        let holder_ids = &mut session.registries.writer.edit().own().holder_ids;
         holder_ids.retain(|holder| holder.registry != name || holder.key != key);
         let id = entries
             .iter()

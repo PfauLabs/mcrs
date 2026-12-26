@@ -475,6 +475,7 @@ fn a_stack_loses_what_the_older_release_lacks() {
             .registries
             .writer
             .edit()
+            .own()
             .holder_ids
             .push(HolderId {
                 registry: "minecraft:instrument".to_string(),

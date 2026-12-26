@@ -58,7 +58,7 @@ fn decode_click(received: On<Received<ServerboundContainerClick>>, mut commands:
     let changed = (packet.changed_slots.0.into_iter())
         .map(|(index, stack)| ClaimedSlot {
             index,
-            view: SlotView::Hashed(stack),
+            view: SlotView::Hashed(stack.map(Box::new)),
         })
         .collect();
     commands.queue(ApplyInventoryInput(InventoryInput::Click {
@@ -67,7 +67,7 @@ fn decode_click(received: On<Received<ServerboundContainerClick>>, mut commands:
         state_id: packet.state_seqno.0,
         click: packet.click,
         changed,
-        carried: SlotView::Hashed(packet.carried_item),
+        carried: SlotView::Hashed(packet.carried_item.map(Box::new)),
     }));
 }
 
