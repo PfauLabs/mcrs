@@ -165,6 +165,7 @@ mod tests {
                 Id::<DimensionType>::checked(0, 8).unwrap(),
                 OVERWORLD.into(),
                 GameMode::Survival,
+                63,
             ),
         }
     }

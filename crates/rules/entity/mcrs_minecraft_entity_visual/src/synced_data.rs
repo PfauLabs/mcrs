@@ -2,6 +2,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource_id::Id;
@@ -39,6 +40,12 @@ impl VariantId {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaintingPicture {
+    Entry(Id<PaintingVariantValue>),
+    Inline { width: i32, height: i32 },
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum BodyData {
     #[default]
@@ -61,6 +68,16 @@ pub enum BodyData {
         size_received: bool,
     },
     TeleportDuration(i32),
+    RolledUp(bool),
+    InGround(bool),
+    ItemFrame {
+        front: Direction,
+        holds_map: bool,
+    },
+    Painting {
+        front: Direction,
+        variant: Option<PaintingPicture>,
+    },
 }
 
 impl BodyData {
@@ -92,7 +109,38 @@ impl BodyData {
             EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
                 Self::TeleportDuration(0)
             }
+            EntityType::Armadillo => Self::RolledUp(false),
+            EntityType::Arrow | EntityType::SpectralArrow | EntityType::Trident => {
+                Self::InGround(false)
+            }
+            EntityType::ItemFrame | EntityType::GlowItemFrame => Self::ItemFrame {
+                front: Direction::South,
+                holds_map: false,
+            },
+            EntityType::Painting => Self::Painting {
+                front: Direction::South,
+                variant: None,
+            },
             _ => Self::None,
+        }
+    }
+
+    #[must_use]
+    pub fn facing_id(self, id: i32) -> Self {
+        usize::try_from(id)
+            .ok()
+            .and_then(|id| Direction::ALL.get(id))
+            .map_or(self, |front| self.facing(*front))
+    }
+
+    #[must_use]
+    pub fn facing(self, front: Direction) -> Self {
+        match self {
+            Self::ItemFrame { holds_map, .. } => Self::ItemFrame { front, holds_map },
+            Self::Painting { variant, .. } if !front.is_vertical() => {
+                Self::Painting { front, variant }
+            }
+            other => other,
         }
     }
 

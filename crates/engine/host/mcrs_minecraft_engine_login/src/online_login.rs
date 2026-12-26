@@ -470,9 +470,9 @@ pub(crate) fn complete_has_joined_call(
         .write_packet(&ClientboundApplyOptions {
             options: OptionFlags::new().with_cipher(true),
         });
-    con.raw.send_written();
     con.raw
         .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
+    con.raw.send_written();
     commands
         .entity(connection)
         .try_insert(AwaitingOptionsApplied(Some(Release { profile, keys })));

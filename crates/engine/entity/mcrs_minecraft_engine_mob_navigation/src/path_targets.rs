@@ -1,9 +1,9 @@
 use bevy_ecs::prelude::With;
 use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_dimension::EntityIndex;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;

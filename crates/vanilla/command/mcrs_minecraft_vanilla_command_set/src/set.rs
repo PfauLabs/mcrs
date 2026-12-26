@@ -16,11 +16,11 @@ use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, EntityIndex, HasWeather};
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
@@ -179,15 +179,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
-        self.body_of(self.holder_of(uuid)?)
-    }
-
-    pub fn is_uuid_taken(&self, uuid: u128) -> bool {
-        self.holder_of(uuid).is_some()
-    }
-
-    fn holder_of(&self, uuid: u128) -> Option<Entity> {
-        self.index.get(EntityUuid::from_u128(uuid))
+        self.body_of(self.index.get(EntityUuid::from_u128(uuid))?)
     }
 
     pub(crate) fn weather(&self) -> Option<WeatherLevel> {

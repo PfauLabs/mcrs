@@ -191,6 +191,7 @@ impl TestBlocks {
                     boxes,
                     context: None,
                     flags,
+                    fluid_amount: 0,
                     inside: InsideEffect::None,
                     inside_shape: InsideBoxes::FullCube,
                     motion,
@@ -294,6 +295,11 @@ impl TestBlocks {
                         boxes: &[],
                         context,
                         flags,
+                        fluid_amount: if flags.contains(BlockFlags::FLUID) {
+                            8
+                        } else {
+                            0
+                        },
                         inside,
                         inside_shape: match context {
                             Some(ContextShape::PowderSnow) => InsideBoxes::Collision,
@@ -341,6 +347,7 @@ impl TestBlocks {
                 boxes: &[],
                 context: None,
                 flags: BlockFlags::INSIDE_ACTION,
+                fluid_amount: 0,
                 inside: InsideEffect::None,
                 inside_shape: InsideBoxes::Boxes(&[cube(
                     [0.0, PIXEL, 0.0],
@@ -355,6 +362,7 @@ impl TestBlocks {
                 boxes: &[],
                 context: None,
                 flags: BlockFlags::CAULDRON,
+                fluid_amount: 0,
                 inside: InsideEffect::None,
                 inside_shape: InsideBoxes::FullCube,
                 motion: default,

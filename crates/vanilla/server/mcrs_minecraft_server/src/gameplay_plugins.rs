@@ -2,7 +2,7 @@ use bevy_app::{App, Plugin};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
-use mcrs_minecraft_vanilla_environment_damage::DrowningPlugin;
+use mcrs_minecraft_vanilla_environment_damage::{BlockDamagePlugin, DrowningPlugin};
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 
 pub struct VanillaBlockPlacePlugin;
@@ -42,5 +42,6 @@ pub struct VanillaEnvironmentDamagePlugin;
 impl Plugin for VanillaEnvironmentDamagePlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(DrowningPlugin);
+        app.add_plugins(BlockDamagePlugin);
     }
 }

@@ -64,7 +64,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, object-only values, values of either of two forms and the default checks
-- `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, a look, the point that it starts from and the relative flags of a teleport, heightmap names, the main arm, the limit of a view distance, the difficulty and its settings, codec helpers such as is_default, and the game version
+- `mcrs_minecraft_core`: Directions and axes, cave surfaces, the surface height of a fluid, rotation and mirror, a look, the point that it starts from and the relative flags of a teleport, heightmap names, the main arm, the limit of a view distance, the difficulty and its settings, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version, and what a test or a tool needs from its machine: the workspace root and a free port
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
@@ -398,13 +398,13 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_attack_cooldown`: The attack counter of a player and the charge it gives, shared by the server attack and the client
 - `mcrs_minecraft_body_grid`: The grid of the bodies of a dimension and the push between entities
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
-- `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record, the air supply
+- `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record, the air supply, the fire ticks
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws
 - `mcrs_minecraft_experience`: The experience of a player without Bevy: the level, the progress and the total, and the points that a level needs, shared by the server and the client
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
 - `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs and keyed random values
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
-- `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
+- `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores, and the motion row of an entity type
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_path`: The node and the path that a mob follows
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
@@ -456,11 +456,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_connection`: The Bevy edge of a server connection: the network plugin, the connection component, the pre-game event loop and its pass between ticks, the inbound rate, the status publisher, the bridge telemetry, and the events of a login, a join and a leave
 - `mcrs_minecraft_engine_damage`: The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry
 - `mcrs_minecraft_engine_debug`: The debug views of a server: the debug subscription of each player, the check of the operator and the publisher of the debug value components of an entity
-- `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app
+- `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids, births and UUID index, and the labels and queues of the dimension sub-app
 - `mcrs_minecraft_engine_dimensions`: The chunk generator of each dimension
 - `mcrs_minecraft_engine_edge`: The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation and the dimension change request
-- `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of a still entity as Bevy components and the table that binds each value to its entry on the wire
+- `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
 - `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the body requests, the step outcome, the movers of a tick and the sets of the motion pass
@@ -474,14 +474,14 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_item_request`: The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown
 - `mcrs_minecraft_engine_metrics`: The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions
-- `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the entity index, the mob changes and the spawn request
+- `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components and the mob changes
 - `mcrs_minecraft_engine_mob_ai`: The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the players and the mobs: the component and the apply system of their edits
 - `mcrs_minecraft_engine_mob_debug`: The debug values of the mobs: the plugin that shows the path and the goals of each mob of a dimension world to the players that subscribe to them
 - `mcrs_minecraft_engine_mob_effect`: The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player
 - `mcrs_minecraft_engine_mob_navigation`: The navigation of the mobs of a dimension world: the systems that search and follow the paths of each mob with a Navigation, the node budget of a tick and the phases of the mob tick
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame
-- `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
+- `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the first setup of a mob and the crowd damage over the entity components
 - `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose and the replication of a player
 - `mcrs_minecraft_engine_player_death`: The health state of the players of a dimension world: each player gets its health, hit record and defence when it spawns
 - `mcrs_minecraft_engine_player_flow`: How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries
@@ -531,7 +531,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_command`: The vanilla commands execute, gamemode, teleport, summon, kill, damage, attribute, effect, data, fill and forceload, and the command effects they write
 - `mcrs_minecraft_vanilla_command_set`: The vanilla command set and the views of the registries, the mobs and the blocks of a dimension that a vanilla command reads
 - `mcrs_minecraft_vanilla_death`: Vanilla consequences of the death of a player: the drop of its inventory and of the stacks it holds, and the death message
-- `mcrs_minecraft_vanilla_environment_damage`: Vanilla environmental damage in dimension worlds: player air supply and drowning
+- `mcrs_minecraft_vanilla_environment_damage`: Vanilla environmental damage in dimension worlds: player air supply and drowning, fire, lava and the blocks that hurt a body
 - `mcrs_minecraft_vanilla_falling_block`: The vanilla falling block: a requested fall moves with the motion pass and lands as a block or an item
 - `mcrs_minecraft_vanilla_inventory`: The gameplay of the player inventory: the hand actions, the close and the drops
 - `mcrs_minecraft_vanilla_inventory_persistence`: The persistence of the player inventory: the player file, the ender items, the carried stacks and the close at a departure
@@ -685,7 +685,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
-- `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches
+- `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
 - `mcrs_minecraft_protocol_translation_fixtures`: The translation of one protocol hop, level chunk included, that the tests of the hop crates share
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share

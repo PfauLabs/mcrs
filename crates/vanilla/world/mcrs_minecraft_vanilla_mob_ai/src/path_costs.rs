@@ -8,6 +8,7 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_pathfind::MobFlags;
 
 const LAND_ANIMAL: [(PathType, f32); 2] =
     [(PathType::Fire, -1.0), (PathType::FireInNeighbor, 16.0)];
@@ -24,7 +25,8 @@ impl Plugin for PathCostsPlugin {
 fn set_path_costs(add: On<Add<Navigation>>, mobs: Query<&EntityType>, mut commands: Commands) {
     let mob = add.event().entity;
     if let Some(costs) = mobs.get(mob).ok().copied().and_then(path_costs) {
-        commands.entity(mob).insert_if_new(costs);
+        let flags = MobFlags::default().union(MobFlags::FLOAT);
+        commands.entity(mob).try_insert_if_new((costs, flags));
     }
 }
 

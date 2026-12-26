@@ -299,7 +299,8 @@ Provenance: `documentation`. Kind: semantic. Confidence: high.
      that applies the scale.
   5. The *base scale* `base` is the scale that the behaviour pack of Bedrock gives an entity
      before the scale expressions, through the component `minecraft:scale`. The specification of a
-     mob states it. It is 1 when the specification states no value.
+     mob states it. It is 1 when the specification states no value. It is 0.5 for a small armor
+     stand, and the head has its own factors (`still-entity-data.md`, SED-ARM-004).
 - **Postconditions:** no other rule applies the base scale or a scale expression again. The scale
   attribute of the entity is a separate factor (CEREN-PLACE-002, step 6).
 

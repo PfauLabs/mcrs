@@ -22,8 +22,9 @@ use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits,
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
+    Body, BodyStart, Gait, Orientation, mob_body, spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -36,7 +37,6 @@ use mcrs_minecraft_random::WorldSeed;
 use crate::moving_body::{body_of, rest_of};
 use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
 use mcrs_minecraft_entity::attribute_bases;
@@ -52,10 +52,10 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_motion_state::moves_as_living;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -250,6 +250,23 @@ impl TestScene {
         )
     }
 
+    pub fn spawn_mob(
+        &mut self,
+        entity_type: EntityType,
+        uuid: u128,
+        start: BodyStart,
+        mob: Mob,
+    ) -> Entity {
+        let world = self.app.world_mut();
+        let mut commands = world.commands();
+        let mut spawned = commands.spawn_empty();
+        let body = mob_body(EntityUuid::from_u128(uuid), start);
+        insert_kind(spawned.reborrow(), entity_type, (mob, body));
+        let entity = spawned.id();
+        world.flush();
+        entity
+    }
+
     pub fn spawn_with_health(
         &mut self,
         id: EntityId,
@@ -260,10 +277,6 @@ impl TestScene {
     ) -> Entity {
         let world = self.app.world_mut();
         let living = moves_as_living(entity_type);
-        let mob = Mob {
-            looks: MobLooks::default(),
-            tags: Vec::new(),
-        };
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
         let kind = if living {
@@ -276,7 +289,7 @@ impl TestScene {
         }
         spawned.insert(MotionId(id));
         spawn_server_body(spawned.reborrow(), key, entity_type, start);
-        spawned.insert(mob);
+        spawned.insert(Mob::default());
         let entity = spawned.id();
         world.flush();
         if living {
@@ -504,7 +517,7 @@ impl TestScene {
                 let pig = self.spawn_with_health(
                     id,
                     key,
-                    mob_body(position),
+                    BodyStart::at(position),
                     EntityType::Pig,
                     type_max_health(EntityType::Pig),
                 );
@@ -515,7 +528,7 @@ impl TestScene {
         pigs.into_iter().map(|(_, entity)| entity).collect()
     }
 
-    fn add_still_ai(&mut self) {
+    pub fn add_still_ai(&mut self) {
         self.app
             .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
             .insert_resource(WorldSeed(0))

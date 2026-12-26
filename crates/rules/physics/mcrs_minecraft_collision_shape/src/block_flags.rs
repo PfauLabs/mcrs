@@ -17,8 +17,8 @@ bitflags::bitflags! {
         const INSIDE_ACTION = 1 << 13;
         const OFF_GRID = 1 << 14;
         const COARSE_NEAR = 1 << 15;
-        const COARSE_BUBBLE_COLUMN = 1 << 16;
-        const COARSE_POTENT_SULFUR = 1 << 17;
+        const AIR = 1 << 16;
+        const CAULDRON = 1 << 17;
         const COARSE_PISTON = 1 << 18;
         const SUFFOCATES = 1 << 19;
         const SOLID_RENDER = 1 << 20;
@@ -27,7 +27,11 @@ bitflags::bitflags! {
         const GRASS_BLOCK = 1 << 23;
         const DOOR = 1 << 24;
         const LIQUID_BLOCK = 1 << 25;
-        const AIR = 1 << 26;
-        const CAULDRON = 1 << 27;
+        const FALLING_FLUID = 1 << 26;
+        const BLOCKS_FLUID_FLOW = 1 << 27;
+        const FLUID_WALL_NORTH = 1 << 28;
+        const FLUID_WALL_SOUTH = 1 << 29;
+        const FLUID_WALL_WEST = 1 << 30;
+        const FLUID_WALL_EAST = 1 << 31;
     }
 }

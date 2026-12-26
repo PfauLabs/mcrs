@@ -491,8 +491,10 @@ that of `entity-tracking.md`, TRK-SPN-001, with these values in `add_entity`:
 The data field is the only difference from the spawn of a mob. The client uses it to set the owner
 of the projectile.
 
-**PRJ-NET-002** (`source_suggested`, wire, confidence: medium). The entity data of the types, for
-the index numbers that follow the data of the base entity (the indices 0 to 7):
+**PRJ-NET-002** (`source_suggested_black_box_confirmed` for the indices and the types,
+`source_suggested` for the meanings, wire, confidence: medium). The entity data of the types, for
+the index numbers that follow the data of the base entity (the indices 0 to 7). The type artefact of
+`entity-tracking.md` confirms each index and each type:
 
 | Type | Index | Type | Meaning | Default |
 |------|-------|------|---------|---------|
@@ -504,6 +506,10 @@ the index numbers that follow the data of the base entity (the indices 0 to 7):
 
 An entry whose value equals the default is not in the spawn bundle. A critical arrow therefore
 has the entry 8 with value 1 in its bundle, and an ammo-free shot sets no entry.
+
+`minecraft:spectral_arrow` and `minecraft:trident` have the entries 8, 9 and 10 of the arrow, with the
+same meanings and defaults. A spectral arrow has no other entry. The entries 11 and 12 of a trident
+have other meanings.
 
 **PRJ-NET-003** (`source_suggested`, wire, confidence: high). The removal of a projectile sends
 `remove_entities` to its viewers (TRK-REM-001). A snowball sends `entity_event` with event 3
@@ -562,6 +568,20 @@ and throw sounds are in PRJ-LCH-007 and PRJ-LCH-008.
 **PRJ-NET-009** (`source_suggested`, wire, confidence: high). `entity_event` (play clientbound 35)
 has the entity id as a 32-bit integer and the event as a byte. The event 3 on a snowball makes the
 client show 8 particles of the item of the snowball at its position, with no velocity.
+
+**PRJ-NET-010** (`source_suggested`, client agreement, confidence: medium). The client knows the
+in-ground state of an arrow, a spectral arrow and a trident from the entry 10 (PRJ-NET-002). Between
+two packets, the client also changes its own copy of the value:
+
+- It becomes true when the projectile hits a block in the flight that the client computes
+  (PRJ-BLK-001, step 5). It also becomes true when the projectile starts a tick inside a collider of
+  the block at its position.
+- It becomes false when `set_entity_motion` gives the projectile a velocity that is not zero.
+
+The last change wins, from a packet or from the client. Experiment: shoot an arrow into a wall while a
+test server holds back each packet after the spawn bundle. The crosshair test of X21 in
+`client-block-breaking.md` then shows the value, with `minecraft:arrow` in the tag
+`minecraft:redirectable_projectile`.
 
 ## 10. The saved form
 

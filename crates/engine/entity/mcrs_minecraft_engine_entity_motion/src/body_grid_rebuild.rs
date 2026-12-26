@@ -14,6 +14,7 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::BodyGridRequest;
 use mcrs_minecraft_body_grid::TileRows;
 use mcrs_minecraft_body_grid::grid_row;
+use mcrs_minecraft_body_grid::pushable_flags;
 use mcrs_minecraft_collision_query::{GridFlags, GridRow, PushTargets, TeamSlot};
 use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::Dying;
@@ -28,11 +29,12 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Pushable;
+use mcrs_minecraft_motion_state::motion_row;
 
 use crate::Body;
 use crate::Gait;
-use crate::living_flags::{liveness, living_flags};
-use crate::motion_row::motion_row;
+use crate::liveness::liveness;
 
 const BATCHES_PER_THREAD: usize = 4;
 
@@ -48,6 +50,7 @@ type GridPlayers<'w, 's> = Query<
         &'static PlayerGameMode,
         PlayerBody,
         Option<&'static Dying>,
+        &'static Gait,
     ),
     With<Player>,
 >;
@@ -77,18 +80,16 @@ pub(crate) fn release_body_grid(mut grid: ResMut<BodyGrid>, mut buffers: ResMut<
 
 pub(crate) fn rebuild_body_grid(
     mut grid: ResMut<BodyGrid>,
-    bodies: Query<
-        (
-            &EntityUuid,
-            &Body,
-            &StepOutcome,
-            &EntityType,
-            &MotionId,
-            &Attributes,
-            Option<&Dying>,
-        ),
-        With<Gait>,
-    >,
+    bodies: Query<(
+        &EntityUuid,
+        &Body,
+        &StepOutcome,
+        &EntityType,
+        &MotionId,
+        &Attributes,
+        Option<&Dying>,
+        &Gait,
+    )>,
     players: GridPlayers,
     mut buffers: ResMut<RebuildParts>,
 ) {
@@ -97,12 +98,11 @@ pub(crate) fn rebuild_body_grid(
     let gathering = &*gathered;
     bodies.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, body, outcome, &entity_type, id, attributes, dying)| {
+        |part, (key, body, outcome, &entity_type, id, attributes, dying, gait)| {
             let Some(motion) = motion_row(entity_type) else {
                 return;
             };
             let scale = attributes.instances().value_or_default(Attribute::Scale);
-            let flags = living_flags(liveness(dying));
             let row = grid_row(
                 *key,
                 body.state(),
@@ -110,14 +110,14 @@ pub(crate) fn rebuild_body_grid(
                 &motion,
                 scale,
                 id.0,
-                flags,
+                pushable_flags(motion.pushable, liveness(dying), gait.state()),
             );
             located.stage(part, row);
         },
     );
     players.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, &Owner(session), transform, mode, body, dying)| {
+        |part, (key, &Owner(session), transform, mode, body, dying, gait)| {
             if dying.is_some_and(|dying| dying.state().corpse_removed()) {
                 return;
             }
@@ -141,7 +141,9 @@ pub(crate) fn rebuild_body_grid(
                 id,
                 root_vehicle: id,
                 team: TeamSlot::default(),
-                flags: GridFlags::PLAYER | mode | living_flags(liveness(dying)),
+                flags: GridFlags::PLAYER
+                    | mode
+                    | pushable_flags(Pushable::Living, liveness(dying), gait.state()),
                 push_targets,
             };
             located.stage(part, row);

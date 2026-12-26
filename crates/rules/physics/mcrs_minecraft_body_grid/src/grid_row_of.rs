@@ -3,11 +3,13 @@ use mcrs_minecraft_entity_key::EntityUuid;
 
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::TeamSlot;
+use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::Pushable;
 
 #[must_use]
 pub fn grid_row(
@@ -36,6 +38,20 @@ pub fn grid_row(
         root_vehicle: id,
         team: TeamSlot::default(),
         flags,
-        push_targets: PushTargets::Each,
+        push_targets: motion.push_targets,
+    }
+}
+
+#[must_use]
+pub fn pushable_flags(pushable: Pushable, liveness: Liveness, gait: &GaitState) -> GridFlags {
+    let holds = match pushable {
+        Pushable::Living => liveness == Liveness::Alive && !gait.climbing,
+        Pushable::Always => true,
+        Pushable::Never => false,
+    };
+    if holds {
+        GridFlags::PUSHABLE
+    } else {
+        GridFlags::empty()
     }
 }

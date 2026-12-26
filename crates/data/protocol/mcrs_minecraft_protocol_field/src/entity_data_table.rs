@@ -72,7 +72,6 @@ pub enum EntityDataKind {
     HumanoidArm,
     DyeColor,
     Compound,
-    InlinePaintingVariant,
 }
 
 impl EntityDataKind {
@@ -100,7 +99,7 @@ impl EntityDataKind {
             Self::Quaternion => EntityDataValue::Fixed(16),
             Self::ResolvableProfile => EntityDataValue::Id(IdValue::Profile),
             Self::Compound => EntityDataValue::Compound,
-            Self::InlinePaintingVariant => EntityDataValue::InlinePaintingVariant,
+            Self::PaintingVariant => EntityDataValue::InlinePaintingVariant,
             Self::VarInt
             | Self::Direction
             | Self::OptionalUnsignedInt
@@ -117,7 +116,6 @@ impl EntityDataKind {
             | Self::ChickenVariant
             | Self::ChickenSoundVariant
             | Self::ZombieNautilusVariant
-            | Self::PaintingVariant
             | Self::SnifferState
             | Self::ArmadilloState
             | Self::CopperGolemState
@@ -370,7 +368,7 @@ const KINDS_769: [K; 31] = [
     K::WolfVariant,
     K::FrogVariant,
     K::OptionalGlobalPos,
-    K::InlinePaintingVariant,
+    K::PaintingVariant,
     K::SnifferState,
     K::ArmadilloState,
     K::Vec3,
@@ -408,7 +406,7 @@ const KINDS_772: [K; 35] = [
     K::PigVariant,
     K::ChickenVariant,
     K::OptionalGlobalPos,
-    K::InlinePaintingVariant,
+    K::PaintingVariant,
     K::SnifferState,
     K::ArmadilloState,
     K::Vec3,

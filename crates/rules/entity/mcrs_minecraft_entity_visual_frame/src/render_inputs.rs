@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
+    BodyTicks, ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
     walk::WalkFrame,
 };
 use mcrs_minecraft_motion_state::Age;
@@ -23,6 +23,7 @@ pub type RenderInputsQuery = (
     &'static Age,
     Option<&'static Living>,
     &'static SyncedData,
+    &'static BodyTicks,
     Option<&'static Equipment>,
     Option<&'static PlayerPoseTicks>,
     Option<&'static TickVelocity>,
@@ -38,6 +39,7 @@ pub struct RenderInputs<'a> {
     pub age: &'a Age,
     pub living: Option<&'a Living>,
     pub data: &'a SyncedData,
+    pub body_ticks: &'a BodyTicks,
     pub equipment: Option<&'a Equipment>,
     pub pose_ticks: Option<&'a PlayerPoseTicks>,
     pub velocity: Option<&'a TickVelocity>,
@@ -53,6 +55,7 @@ impl<'a>
         &'a Age,
         Option<&'a Living>,
         &'a SyncedData,
+        &'a BodyTicks,
         Option<&'a Equipment>,
         Option<&'a PlayerPoseTicks>,
         Option<&'a TickVelocity>,
@@ -62,12 +65,26 @@ impl<'a>
     )> for RenderInputs<'a>
 {
     fn from(
-        (entity, motion, age, living, data, equipment, pose_ticks, velocity, bed, swing, warden): (
+        (
+            entity,
+            motion,
+            age,
+            living,
+            data,
+            body_ticks,
+            equipment,
+            pose_ticks,
+            velocity,
+            bed,
+            swing,
+            warden,
+        ): (
             &'a ClientEntity,
             &'a Motion,
             &'a Age,
             Option<&'a Living>,
             &'a SyncedData,
+            &'a BodyTicks,
             Option<&'a Equipment>,
             Option<&'a PlayerPoseTicks>,
             Option<&'a TickVelocity>,
@@ -82,6 +99,7 @@ impl<'a>
             age,
             living,
             data,
+            body_ticks,
             equipment,
             pose_ticks,
             velocity,
@@ -218,7 +236,7 @@ impl RenderInputs<'_> {
             death_ticks,
             hurt_time,
         } = self.body_frame(partial_tick, alive);
-        let eye_height = self.entity.eye_height(data);
+        let eye_height = self.entity.eye_height(data, *self.body_ticks);
         let movement = motion.movement();
         let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
         let bed = self

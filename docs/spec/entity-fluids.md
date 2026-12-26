@@ -22,6 +22,8 @@ prescribe an architecture.
 - **Level height** of a fluid cell: `f32(amount) / 9.0F`.
 - **Surface height** of a fluid cell: FLD-SURF-001. The **surface** is at the `y` of the cell plus
   the surface height.
+- **Falling fluid**: a fluid that is not a source and has the amount 8. A block above fed it. A fluid
+  cell that is not a source and does not fall has an amount from 1 to 7.
 - **Fluid box** of an entity: FLD-DET-001.
 - **In** a fluid, **in water**, **in lava**, **fluid height**: FLD-DET-002.
 - **Path contact**: FLD-DET-003.
@@ -270,20 +272,28 @@ medium.
   state; the attributes `water_movement_efficiency` and `movement_speed`; the effect
   `dolphins_grace`.
 - **Behavior:** when the entity is in water:
-  1. The horizontal drag `k` is `0.9F` in the sprint state, else `0.8F`. The acceleration `a` is
-     `0.02F`.
+  1. The horizontal drag `k` is `0.9F` in the sprint state. In each other state, `k` is the flag
+     `water_drag` of the type (`entity-physics.md`, PHY-ORD-009): `0.98F` for a `polar_bear`, `0.96F`
+     for a `skeleton_horse` and `0.8F` for each other type. The acceleration `a` is `0.02F`.
   2. Let `q` be the attribute `water_movement_efficiency`. Halve `q` when the on-ground flag is
      false. When `q` is more than 0, change `k` to `k + (0.54600006F − k) · q`, and `a` to
      `a + (s − a) · q`. Here `s` is the speed that the attribute `movement_speed` gives.
   3. With the effect `dolphins_grace`, `k` is `0.96F`.
   4. Accelerate by the input vector with `a`. Then move by `v`.
   5. When the entity has a horizontal collision on a climbable block, set `v.y` to 0.2.
-  6. Multiply `v.x` and `v.z` by `k`, and `v.y` by `0.8F`.
+  6. Multiply `v.x` and `v.z` by `k`, and `v.y` by `0.8F`. The type does not change the factor of
+     `v.y`.
   7. Sink (FLD-PHY-004). Then climb out (FLD-PHY-005).
+- **Postconditions:** a type with its own `k` goes faster in water, because it keeps more of its speed.
+  With no input and no collision, a polar bear with `v.x` = 0.1 has `v.x` = 0.098 after one tick. A pig
+  has 0.08.
 
 Provenance: `source_suggested_black_box_confirmed` for a player without attributes and effects
-(`fluid_motion_walk_deep`), `source_suggested` for all other cases. Kind: client agreement.
-Confidence: medium.
+(`fluid_motion_walk_deep`), and for the factor `k` of `polar_bear`, `skeleton_horse`, `pig`, `horse`,
+`wolf`, `iron_golem` and `creeper` (CENTS-E15 of `client-entities.md`;
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`).
+`source_suggested` for all other cases. Kind: client agreement. Confidence: high for the factors `k`,
+medium for the other cases.
 
 ### FLD-PHY-003: Travel step in lava
 
@@ -419,8 +429,9 @@ Confidence: medium.
 - The swim state. `player-pose.md`, POSE-SRV-003, states it.
 - The motion of a boat, a raft and a minecart in a fluid. This includes a boat on a bubble column.
 - The motion of a mob type that swims in its own way. These are the types of FLD-CUR-002, and
-  `guardian`, `elder_guardian`, `sulfur_cube`, `breeze`, `bee`, `magma_cube`, `polar_bear` and
-  `skeleton_horse`. Each mob that cannot float also belongs to this group.
+  `guardian`, `elder_guardian`, `sulfur_cube`, `breeze`, `bee` and `magma_cube`. A `drowned` belongs to
+  this group only while it swims. Each mob that cannot float also belongs to this group. The polar bear
+  and the skeleton horse do not belong to it: only their factor `k` differs (FLD-PHY-002).
 - The sound and the particles of the splash.
 
 ## 7. Known vanilla quirks

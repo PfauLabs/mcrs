@@ -1,4 +1,5 @@
 mod armor_stand_values;
+mod climb_values;
 mod display_values;
 mod entity_data_app_ext;
 mod entity_data_plugin;
@@ -15,6 +16,7 @@ pub use armor_stand_values::{
     BodyPose, HeadPose, LeftArmPose, LeftLegPose, Marker, NoBasePlate, RightArmPose, RightLegPose,
     ShowArms, Small,
 };
+pub use climb_values::Climbing;
 pub use display_values::{
     Billboard, Brightness, CullingHeight, CullingWidth, DisplayScale, InterpolationDuration,
     InterpolationStart, ItemDisplayContext, LeftRotation, OutlineColor, RightRotation,
@@ -28,7 +30,7 @@ pub use entry_value::EntryValue;
 pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 pub use item_frame_values::{Front, ItemRotation};
-pub use shared_values::{CustomName, Glowing, Invisible, NameVisible};
+pub use shared_values::{CustomName, Glowing, Invisible, NameVisible, OnFire};
 pub use text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
     TextOpacity, TextShadow,

@@ -14,7 +14,9 @@ use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
+use mcrs_minecraft_engine_dimension::{
+    Dimension, DimensionTypeId, GameRules, InDimension, SeaLevel,
+};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::{
@@ -47,6 +49,7 @@ pub(crate) fn consume_inbound_player_spawn(
             Entity,
             &ResourceKeyBuf<DimensionKey>,
             &DimensionTypeId,
+            &SeaLevel,
             Option<&MaxViewDistance>,
         ),
         With<Dimension>,
@@ -65,7 +68,7 @@ pub(crate) fn consume_inbound_player_spawn(
     online: Option<Res<OnlineMode>>,
 ) {
     for spawn in reader.read() {
-        let Some((dim, dim_key, dimension_type, view_limit)) = dims.iter().next() else {
+        let Some((dim, dim_key, dimension_type, sea_level, view_limit)) = dims.iter().next() else {
             continue;
         };
         let profile = &spawn.profile;
@@ -108,7 +111,12 @@ pub(crate) fn consume_inbound_player_spawn(
             login_packet(
                 spawn,
                 wire_id,
-                PlayerSpawnInfo::new(dimension_type.0, dim_key.clone(), default_game_mode.0),
+                PlayerSpawnInfo::new(
+                    dimension_type.0,
+                    dim_key.clone(),
+                    default_game_mode.0,
+                    sea_level.0,
+                ),
                 view_distance.distance(),
                 simulation_distance.horizontal,
                 game_rules

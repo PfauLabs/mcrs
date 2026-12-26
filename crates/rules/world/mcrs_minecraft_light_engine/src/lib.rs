@@ -7,6 +7,7 @@ pub mod level;
 pub mod queue;
 pub mod region;
 pub mod relax;
+pub mod sky_column;
 pub mod spread_table;
 pub mod world;
 

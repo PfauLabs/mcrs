@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::MotionInterpolation;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -379,7 +380,13 @@ fn assert_walk(actual: f32, expected: f32, what: &str) {
 }
 
 fn has_path(client: &mut Client, network_id: i32) -> bool {
-    client.inputs(network_id, |inputs| inputs.motion.interpolation.has_path())
+    client.inputs(network_id, |inputs| {
+        path_remains(&inputs.motion.interpolation)
+    })
+}
+
+fn path_remains(interpolation: &MotionInterpolation) -> bool {
+    matches!(interpolation, MotionInterpolation::Path(path) if path.has_path())
 }
 
 fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
@@ -402,7 +409,7 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
         );
         assert_eq!(motion.on_ground, row.on_ground, "{}", context("on ground"));
         assert_eq!(
-            motion.interpolation.has_path(),
+            path_remains(&motion.interpolation),
             row.path_after_update,
             "{}",
             context("path after")

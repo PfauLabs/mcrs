@@ -2,6 +2,7 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -36,7 +37,7 @@ fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
 }
 
-fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
+pub(crate) fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -52,13 +53,13 @@ fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     (server, operator)
 }
 
-fn run(server: &mut PlayServer, operator: Entity, line: &str) {
+pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> Vec<PacketPayload> {
     server.send(
         operator,
         &ServerboundChatCommand {
             command: Bounded(line),
         },
-    );
+    )
 }
 
 fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
@@ -276,6 +277,33 @@ fn pld_dth_006_a_player_without_health_resets_no_idle_time_of_a_pig() {
             "health {health}: idle time {idle:?}"
         );
     }
+}
+
+#[test]
+fn a_pig_that_sinks_in_a_deep_pool_floats_to_the_surface() {
+    let (mut server, operator) = start();
+    run(&mut server, operator, "gamemode spectator");
+    run(
+        &mut server,
+        operator,
+        "fill 4 64 4 12 68 12 minecraft:stone",
+    );
+    run(
+        &mut server,
+        operator,
+        "fill 5 64 5 11 68 11 minecraft:water",
+    );
+    run(&mut server, operator, "summon minecraft:pig 8 64 8");
+    server.ticks(operator, 200);
+    let pigs = mob_entities(&mut server);
+    let [pig] = pigs.as_slice() else {
+        panic!("one pig lives in the pool");
+    };
+    assert!(
+        pig.body.position.y > 67.5 && pig.body.fluid.in_water(),
+        "the pig holds its head above the water: {:?}",
+        pig.body
+    );
 }
 
 #[test]

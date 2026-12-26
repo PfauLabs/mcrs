@@ -24,6 +24,7 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_pathfind::MobFlags;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AROUND;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AT_PLAYER;
@@ -254,4 +255,35 @@ fn ani_005_a_panic_picks_water_only_at_a_water_malus_of_0_and_a_stroll_never_pic
             "{costs:?}"
         );
     }
+}
+
+#[test]
+fn a_pig_that_floats_walks_a_path_across_deep_water() {
+    let (mut errands, pig) = scene(pig_minds, ControlFlags::MOVE);
+    errands
+        .scene
+        .app
+        .world_mut()
+        .entity_mut(pig)
+        .insert(MobFlags::default().union(MobFlags::FLOAT));
+    let (stone, water) = (errands.blocks.stone, errands.blocks.water);
+    for (min, max, state) in [
+        ([-4, 0, -2], [12, 1, 2], stone),
+        ([-3, 0, -1], [11, 1, 1], BlockStateId::AIR),
+        ([2, -3, -1], [4, -1, 1], water),
+    ] {
+        errands.fill(min, max, state).unwrap();
+    }
+    let floor = errands.position(pig).unwrap().y;
+    send(&mut errands, pig, [6, 0, 0]);
+    let mut lowest = floor;
+    for _ in 0..1200 {
+        errands.step();
+        lowest = lowest.min(errands.position(pig).unwrap().y);
+        if result(&errands, pig).is_some_and(|progress| progress != Progress::Running) {
+            break;
+        }
+    }
+    assert_eq!(result(&errands, pig), Some(Progress::Arrived));
+    assert!(lowest < floor && lowest > floor - 1.5, "{lowest}");
 }

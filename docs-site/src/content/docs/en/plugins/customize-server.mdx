@@ -40,6 +40,10 @@ sources:
   - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/configuration.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/entity_motion.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/item_entities.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/falling_blocks.rs
+  - examples/guard/src/guard_plugin.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -95,6 +99,44 @@ MinecraftServerPlugins::default()
 ```
 
 The server then builds no generation table and reads no structure template. A column that the world folder does not have is air. `FlatWorldgenPlugin` is a separate member, so a flat dimension still generates; leave it out too when you do not need it.
+
+### A lobby without mobs
+
+A lobby often needs no mob that thinks. Disable `VanillaMobAiPlugin`, or start the binary with `MCRS_MOB_AI=off`:
+
+```rust
+MinecraftServerPlugins::default()
+    .build()
+    .disable::<VanillaMobAiPlugin>()
+```
+
+The mobs stay: `/summon` still adds one, and it moves with the physics of the world, but it does not think. A static NPC needs no AI. `still_body` gives an entity of any kind that does not think or move, as [the hologram example](https://github.com/PfauLabs/mcrs/tree/main/examples/hologram) shows.
+
+A plugin can still give AI to a mob of its own. [The guard example](https://github.com/PfauLabs/mcrs/tree/main/examples/guard) disables the vanilla AI, spawns an iron golem and adds `MobAiPlugin` with an AI for that type only:
+
+<Example file="examples/guard/src/guard_plugin.rs" from="let guard = commands" to=".id();" title="The guard is a bundle" />
+
+An observer can cancel a spawn. The guard example despawns each iron golem that is not a guard, whether a command or another plugin adds it. The golem never gets a network id, so no player sees it:
+
+<Example file="examples/guard/src/guard_plugin.rs" from="fn refuse_other_golems(" title="An observer cancels the spawn" />
+
+To run no entity simulation at all, disable three more members:
+
+```rust
+MinecraftServerPlugins::default()
+    .build()
+    .disable::<VanillaMobAiPlugin>()
+    .disable::<VanillaEntityPhysicsPlugin>()
+    .disable::<VanillaItemEntityPlugin>()
+    .disable::<VanillaFallingBlockPlugin>()
+```
+
+None of the four needs another, so the group does not panic. We started a server with the four disabled and joined it with a headless client; we did not test play on it. You lose more than mobs:
+
+- `VanillaEntityPhysicsPlugin` brings the mobs. Without it `/summon` of a mob fails, and a mob of a plugin, such as the guard, does not work.
+- `VanillaItemEntityPlugin` brings dropped items and the player inventory of the server. Without it there is no item on the ground, the server keeps no inventory for a player, and `/summon` of an item fails.
+- `VanillaFallingBlockPlugin` brings falling blocks. Without it sand and gravel stay in the air.
+- Each of the three also sends entities to the players. With all three disabled, a static NPC from `still_body` is not visible. To keep NPCs, disable only `VanillaMobAiPlugin`.
 
 ### A server without structures
 
@@ -159,7 +201,7 @@ A disabled plugin stays in your binary, because the group names its type. To lea
 | Feature | What a server without it does not have |
 |---|---|
 | `commands` | the command engine and the commands |
-| `gameplay` | block support and drops, loot tables, block placement, falling blocks, mob brains, player attacks, death drops and messages, and drowning |
+| `gameplay` | block support and drops, loot tables, block placement, falling blocks, mob brains, player attacks, death drops and messages, drowning, and damage from fire, lava and harmful blocks |
 | `worldgen` | the generators, structures, flat worlds and `/locate`; it turns on `commands` |
 
 A lobby that needs none of them writes this in its `Cargo.toml`. `client-jar` is a default feature too, so name it if you still want it:

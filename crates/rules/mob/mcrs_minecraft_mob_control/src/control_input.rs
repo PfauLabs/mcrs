@@ -30,7 +30,7 @@ impl BodyFlags {
     pub const ON_GROUND: Self = Self(1);
     pub const IN_LIQUID: Self = Self(1 << 1);
     pub(crate) const PASSENGER: Self = Self(1 << 2);
-    pub const CAN_FLOAT: Self = Self(1 << 4);
+    pub const FLOATS: Self = Self(1 << 4);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

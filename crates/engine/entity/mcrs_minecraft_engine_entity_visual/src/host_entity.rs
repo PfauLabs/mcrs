@@ -1,6 +1,6 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
-use mcrs_minecraft_entity_kind::LivingKind;
+use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
@@ -24,12 +24,14 @@ pub fn host_living_entity(
     uuid: Uuid,
     placement: Placement,
 ) -> Option<impl Bundle> {
+    if !is_living(kind) {
+        return None;
+    }
     let client = ClientEntity {
         network_id: HOST_NETWORK_ID,
         uuid,
         kind,
     };
-    LivingKind::of(kind)?;
     Some((
         HostEntity,
         client,

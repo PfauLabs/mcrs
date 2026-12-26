@@ -127,7 +127,7 @@ fn admit_ai<A>(
     let slot = slot.slot;
     commands
         .entity(entity)
-        .queue(move |mut mob: EntityWorldMut| give_type_mind(&mut mob, slot, mind));
+        .queue_silenced(move |mut mob: EntityWorldMut| give_type_mind(&mut mob, slot, mind));
 }
 
 fn set_panic_causes<A: Send + Sync + 'static>(

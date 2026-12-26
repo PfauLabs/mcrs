@@ -7,7 +7,6 @@ use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys;
 use mcrs_minecraft_entity_data_key::registry_keys::{DAMAGE_TYPE, DamageType};
-use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -131,15 +130,9 @@ pub(crate) fn bake_damage_types(
     }
 }
 
-#[derive(Resource, Debug, PartialEq, Eq)]
+#[derive(Resource, Debug, Default, PartialEq, Eq)]
 pub struct ImmunityTable {
     rows: Vec<DamageTags>,
-}
-
-impl Default for ImmunityTable {
-    fn default() -> Self {
-        Self::baked(None)
-    }
 }
 
 impl ImmunityTable {
@@ -151,23 +144,13 @@ impl ImmunityTable {
             .unwrap_or_default()
     }
 
-    fn baked(registries: Option<&CurrentRegistries>) -> Self {
+    fn baked(registries: &CurrentRegistries) -> Self {
         let mut rows = vec![DamageTags::empty(); EntityType::ALL.len()];
-        for &entity_type in EntityType::ALL {
-            let Some(row) = rows.get_mut(entity_type.id().number() as usize) else {
-                continue;
-            };
-            if FireImmune::of(entity_type).0 {
-                *row = row.union(DamageTags::IS_FIRE);
-            }
-        }
-        if let Some(registries) = registries {
-            mark_members(registries, [FALL_IMMUNE], &mut rows);
-        }
+        mark_members(registries, [FALL_IMMUNE], &mut rows);
         Self { rows }
     }
 }
 
 pub(crate) fn bake_immunity(registries: Res<CurrentRegistries>, mut table: ResMut<ImmunityTable>) {
-    table.set_if_neq(ImmunityTable::baked(Some(&registries)));
+    table.set_if_neq(ImmunityTable::baked(&registries));
 }

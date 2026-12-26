@@ -11,6 +11,7 @@ use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_pathfind::MobFlags;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
@@ -75,9 +76,10 @@ pub(crate) fn control_input(
         .intersects(BlockFlags::DOOR | BlockFlags::FENCE);
     let marks = [
         (walker.body.flags.on_ground, BodyFlags::ON_GROUND),
+        (walker.in_liquid(), BodyFlags::IN_LIQUID),
         (
-            feet_block.flags.intersects(BlockFlags::FLUID),
-            BodyFlags::IN_LIQUID,
+            walker.path_flags.contains(MobFlags::FLOAT) && walker.body.fluid.in_water(),
+            BodyFlags::FLOATS,
         ),
     ];
     ControlInput {

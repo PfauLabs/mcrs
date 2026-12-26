@@ -23,6 +23,7 @@ Walk away to see the difference. To see that a panic is more important than the 
 
 `src/pets_plugin.rs` does these steps:
 
+- spawns each pig from a bundle;
 - registers a goal with `add_mob_goal`, so that each mob with the component `Pet` gets it;
 - writes the wish of the goal with `MobGoals::want`;
 - gives a path order with `MobGoals::go` and reads its result with `Navigation::progress`;

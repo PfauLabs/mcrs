@@ -14,16 +14,15 @@ use bevy_ecs::system::Single;
 use bevy_ecs::system::SystemParam;
 use bevy_utils::Parallel;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_dimension::EntityIndex;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
-use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_control::MobControl;
@@ -31,7 +30,6 @@ use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
 use crate::path_targets::PathTargets;
@@ -169,8 +167,7 @@ impl WalkPass<'_> {
         walker: &WalkerBody<'_>,
     ) -> Option<QueuedSearch> {
         let body = walker.body;
-        let feet = BlockPos::from(body.position);
-        if !body.flags.on_ground && !self.blocks.holds(feet, BlockFlags::FLUID) {
+        if !body.flags.on_ground && !walker.in_liquid() {
             return None;
         }
         path_walk.notice_position(navigation, body.position, walker.size.width, self.tick);

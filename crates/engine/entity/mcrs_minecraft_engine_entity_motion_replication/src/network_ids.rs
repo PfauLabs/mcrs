@@ -23,7 +23,7 @@ impl NetworkIds {
     }
 
     #[must_use]
-    pub fn is_live(&self, id: EntityId) -> bool {
+    pub(crate) fn is_live(&self, id: EntityId) -> bool {
         self.0.contains_key(&wire_id(id).0)
     }
 }

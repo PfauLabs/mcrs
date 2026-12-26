@@ -1,5 +1,6 @@
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::{ClimbRule, motion_row};
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
 use crate::EntityDataAppExt;
@@ -7,6 +8,7 @@ use crate::armor_stand_values::{
     BodyPose, HeadPose, LeftArmPose, LeftLegPose, Marker, NoBasePlate, RightArmPose, RightLegPose,
     ShowArms, Small,
 };
+use crate::climb_values::Climbing;
 use crate::display_values::{
     Billboard, Brightness, CullingHeight, CullingWidth, DisplayScale, InterpolationDuration,
     InterpolationStart, ItemDisplayContext, LeftRotation, OutlineColor, RightRotation,
@@ -14,7 +16,7 @@ use crate::display_values::{
 };
 use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 use crate::item_frame_values::{Front, ItemRotation};
-use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible};
+use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible, OnFire};
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
     TextOpacity, TextShadow,
@@ -32,7 +34,7 @@ pub struct EntityDataPlugin;
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.entity_data(EntityType::ALL)
-            .bits::<(Invisible, Glowing)>(index::SHARED_FLAGS)
+            .bits::<(OnFire, Invisible, Glowing)>(index::SHARED_FLAGS)
             .entry::<CustomName>(index::CUSTOM_NAME)
             .entry::<NameVisible>(index::NAME_VISIBLE);
         app.entity_data(&DISPLAYS)
@@ -73,6 +75,13 @@ impl Plugin for EntityDataPlugin {
             .spawn_data_from(index::ITEM_FRAME_FRONT)
             .entry::<ShownItem>(index::ITEM_FRAME_ITEM)
             .entry::<ItemRotation>(index::ITEM_FRAME_ROTATION);
+        let climbers: Vec<EntityType> = EntityType::ALL
+            .iter()
+            .copied()
+            .filter(|&kind| motion_row(kind).is_some_and(|row| row.climb == ClimbRule::Wall))
+            .collect();
+        app.entity_data(&climbers)
+            .bits::<(Climbing,)>(index::CLIMB_FLAGS);
         app.entity_data(&[EntityType::ArmorStand])
             .bits::<(Small, ShowArms, NoBasePlate, Marker)>(index::ARMOR_STAND_FLAGS)
             .entry::<HeadPose>(index::ARMOR_STAND_HEAD)

@@ -173,7 +173,7 @@ data of a llama for `pathfinding.md`:
   = 640` nodes.
 - The malus rows and the walk value are those of the animals (ANIM-TYPE-005, GOAL-ANI-005,
   GOAL-POS-004).
-- The head turn speed is 10, the pitch limit is 40 and the head yaw limit is 75 (GOAL-ANI-006).
+- The head limits are the defaults of GOAL-CTL-011.
 
 **LLAMA-TYPE-004** (`source_suggested`, semantic, fidelity: exact, confidence: high). The mob
 category is `creature`. A llama does not despawn because of the distance to a player or the idle
@@ -234,8 +234,8 @@ strength clamps the value to the range 1 to 5. A load with no strength key thus 
 ## 4. The first spawn setup and the spawn rules
 
 **LLAMA-SPAWN-001** (`source_suggested`, semantic, fidelity: distribution, confidence: medium). The
-first spawn setup of a llama sets these values. ANIM-SPAWN-001 states the ways of birth that apply
-it.
+first spawn setup of a llama sets these values. TRK-SUM-008 of `entity-tracking.md` states the ways of
+birth that apply it.
 
 | Value | Rule |
 |-------|------|
@@ -243,7 +243,7 @@ it.
 | variant | LLAMA-SPAWN-002 |
 | baby | LLAMA-SPAWN-002 |
 | `max_health` base | `15 + a + b`, with `a` uniform from 0 to 7 and `b` uniform from 0 to 8 |
-| follow range bonus, left handed | as ANIM-SPAWN-001 |
+| follow range bonus, left handed | as TRK-SUM-008 |
 
 Thus the strength is 1, 2 or 3 each with the probability 0.328, and 4 or 5 each with the probability
 0.008. The maximal health is from 15 to 30. A llama without the setup keeps the maximal health 53.
@@ -612,7 +612,7 @@ gate, confidence: medium). The wolf goal of a llama is CGOAL-NEAR with these val
 - Random interval 16 ticks: the gate passes with the chance 1/8 in each full evaluation in which the
   goal is examined (AIT-VAN-011).
 - The follow distance `F` is the follow range times 0.25. With the base follow range, `F = 4`. The
-  spawn bonus of ANIM-SPAWN-001 changes it by up to about 11 %.
+  spawn bonus of TRK-SUM-008 changes it by up to about 11 %.
 - The start query does not need a reach test. A reach flag of the goal has no effect on the start.
 - The keep check does not need a line of sight.
 
@@ -670,7 +670,7 @@ the direction and the pitch, confidence: medium). A spit at the target `t` does 
 3. The direction is the unit vector of `(dx, dy + a, dz)`. Add three independent values `0.172275 ×
    (u − v)` to its three parts, with `u` and `v` uniform in `[0, 1)`. Multiply the sum by 1.5. The
    result is the velocity of the spit. Its yaw and pitch follow the velocity.
-4. Add the spit to the world (a spawn request with a new UUID of the kind `entity`).
+4. Add the spit to the world, with a new UUID of the kind `entity` (PHY-CMP-013).
 5. Play the spit sound of LLAMA-TYPE-005 at the llama, unless the llama is silent.
 6. Set the spit flag to true (LLAMA-TGT-002).
 
@@ -723,7 +723,7 @@ Thus the quirk is probably an omission, not a design. This server keeps it for c
 
 **LLAMA-SPIT-006** (`design`, semantic, fidelity: exact, confidence: medium). The goal tick of the
 ranged attack is a reflex in each tick (AIT-RFX-003 for an attack). The spit of LLAMA-SPIT-002 is a
-due event of that reflex. The spit is a spawn request with the parent key of the llama. The revenge
+due event of that reflex. The llama is the parent of the spit (PHY-CMP-013). The revenge
 goal and the wolf goal are decisions. The spit flag is own state of the llama: the reflex writes it,
 and the next decision of the revenge goal reads it.
 

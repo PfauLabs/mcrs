@@ -5,7 +5,7 @@ use std::ops::Range;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use mcrs_minecraft_entity_animation::{Rig, ScopeRate};
-use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, has_kind};
+use mcrs_minecraft_entity_kind::{BabyBaseScale, EntitySize, has_kind};
 use mcrs_minecraft_entity_model::{
     BakedCube, BakedGeometry, BoneRecord, CuboidRecords, ModelRecord,
 };
@@ -443,7 +443,10 @@ fn box_size(identifier: &str, rest_points: &[Vec3]) -> (f32, f32) {
         _ if low < high => high - low,
         _ => 1.0,
     };
-    (box_height, kind.map_or(1.0, |kind| BabyScale::of(kind).0))
+    (
+        box_height,
+        kind.map_or(1.0, |kind| BabyBaseScale::of(kind).0),
+    )
 }
 
 fn rest_corners(geometry: &BakedGeometry) -> impl Iterator<Item = Vec3> + '_ {

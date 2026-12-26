@@ -24,7 +24,7 @@ pub use game_mode::{
 };
 pub use level_info::{LevelInfo, LevelState, level_info_packets};
 pub use loaded_client::{LoadedClientPlugin, UnloadedClient};
-pub use movement::{ClientOnGround, LastMove, MovementPlugin};
+pub use movement::{AcceptedPath, ClientOnGround, LastMove, MovementPlugin};
 pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
 pub use player_dimensions::{PlayerBody, PlayerBodyItem, player_dimensions, player_scale};

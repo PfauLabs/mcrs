@@ -2,7 +2,7 @@ use mcrs_minecraft_block::StateMask;
 use std::sync::Arc;
 
 use glam::IVec3;
-use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_biome::biome_climate::{BiomeClimate, is_warm_enough_to_rain};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::HeightmapName;
@@ -228,7 +228,7 @@ fn should_freeze<W: WorldGenVolume>(
     pos: BlockPos,
     sea_level: i32,
 ) -> bool {
-    if warm_enough_to_rain(climate, pos, sea_level) || !site.volume.extent().contains(pos.y) {
+    if is_warm_enough_to_rain(climate, pos, sea_level) || !site.volume.extent().contains(pos.y) {
         return false;
     }
     site.holds(&site.states.freezable_water, pos)
@@ -241,7 +241,7 @@ fn should_snow<W: WorldGenVolume>(
     pos: BlockPos,
     sea_level: i32,
 ) -> bool {
-    if !climate.has_precipitation || warm_enough_to_rain(climate, pos, sea_level) {
+    if !climate.has_precipitation || is_warm_enough_to_rain(climate, pos, sea_level) {
         return false;
     }
     if !site.volume.extent().contains(pos.y) {
@@ -265,10 +265,6 @@ fn snow_survives<W: WorldGenVolume>(
         return true;
     }
     site.holds(&site.states.sturdy_up, below) || site.get(below) == cfg.snow_layers_8
-}
-
-fn warm_enough_to_rain(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> bool {
-    temperature(climate, pos, sea_level) >= RAIN_TEMPERATURE
 }
 
 #[cfg(test)]
@@ -623,7 +619,15 @@ mod tests {
             frozen: false,
             has_precipitation: true,
         };
-        assert!(!warm_enough_to_rain(&climate, BlockPos::new(0, 300, 0), 63));
-        assert!(warm_enough_to_rain(&climate, BlockPos::new(0, 63, 0), 63));
+        assert!(!is_warm_enough_to_rain(
+            &climate,
+            BlockPos::new(0, 300, 0),
+            63
+        ));
+        assert!(is_warm_enough_to_rain(
+            &climate,
+            BlockPos::new(0, 63, 0),
+            63
+        ));
     }
 }

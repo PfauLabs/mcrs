@@ -1,4 +1,3 @@
-use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
@@ -9,7 +8,6 @@ use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwing;
 use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -23,7 +21,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct MobNews {
-    pub(crate) spawned: Vec<Entity>,
     pub(crate) strikes: Vec<Strike>,
     pub(crate) swings: Vec<Swing>,
 }
@@ -55,7 +52,6 @@ impl MobNews {
 }
 
 pub(crate) fn take_mob_news(
-    mut spawned: MessageReader<MobSpawned>,
     mut swung: MessageReader<MobSwung>,
     mut damaged: MessageReader<Damaged>,
     targets: Query<(&MotionId, &Body)>,
@@ -72,8 +68,6 @@ pub(crate) fn take_mob_news(
     mut news: ResMut<MobNews>,
 ) {
     let news = &mut *news;
-    news.spawned
-        .extend(spawned.read().map(|spawned| spawned.entity));
     for struck in damaged.read() {
         let Ok((id, state)) = targets.get(struck.target) else {
             continue;

@@ -9,12 +9,10 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_block_update::ItemDropped;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_minecraft_vanilla_item_launch::LaunchSequence;
 
 use crate::ItemCollector;
@@ -34,7 +32,6 @@ use crate::publish_items::takes_pending;
 use crate::release_motion::forget_item_values;
 use crate::release_motion::release_motion;
 use crate::spawn_motions::spawn_motions;
-use crate::spawn_requested::spawn_requested;
 use crate::step_items::Stepped;
 use crate::step_items::age_items;
 use crate::step_items::any_stepped;
@@ -49,9 +46,6 @@ pub struct ItemEntitySet;
 
 impl Plugin for ItemEntityPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
-        }
         app.init_resource::<Stepped>()
             .init_resource::<Released>()
             .init_resource::<Takes>()
@@ -61,7 +55,6 @@ impl Plugin for ItemEntityPlugin {
             .init_resource::<MergePairs>()
             .init_resource::<LaunchSequence>()
             .add_message::<PickedUp>()
-            .add_message::<ItemSpawnRequest>()
             .configure_sets(
                 FixedUpdate,
                 ItemEntitySet.in_set(TickSet::Simulate).after(MotionPass),
@@ -82,7 +75,6 @@ impl Plugin for ItemEntityPlugin {
                 FixedUpdate,
                 (
                     launch_block_drops.run_if(on_message::<ItemDropped>),
-                    spawn_requested.run_if(on_message::<ItemSpawnRequest>),
                     spawn_motions,
                 )
                     .chain()

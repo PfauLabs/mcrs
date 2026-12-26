@@ -1,9 +1,8 @@
-use bevy_ecs::query::{QueryBuilder, QueryData, With};
+use bevy_ecs::query::{QueryBuilder, QueryData};
 use bevy_ecs::system::{Query, Res, ResMut};
 use bevy_ecs::world::FilteredEntityRef;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_entity_data::{EntryChanges, EntryTable};
-use mcrs_minecraft_engine_entity_motion::Still;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -16,7 +15,7 @@ use mcrs_minecraft_replication::{MobReport, ReportedEntry};
 use crate::PublishedTile;
 use crate::assign_ids::Assigned;
 
-pub(crate) fn read_entry_components<D: QueryData>(builder: &mut QueryBuilder<'_, D, With<Still>>) {
+pub(crate) fn read_entry_components<D: QueryData>(builder: &mut QueryBuilder<'_, D>) {
     let components: Vec<_> = builder
         .world()
         .get_resource::<EntryTable>()
@@ -36,7 +35,7 @@ pub(crate) fn ids_assigned(assigned: Res<Assigned>) -> bool {
 }
 
 pub(crate) fn read_spawn_entries(
-    entities: Query<(&EntityType, FilteredEntityRef), With<Still>>,
+    entities: Query<(&EntityType, FilteredEntityRef)>,
     table: Res<EntryTable>,
     mut assigned: ResMut<Assigned>,
     listed: ListedNames,
@@ -54,7 +53,7 @@ pub(crate) fn read_spawn_entries(
 }
 
 pub(crate) fn publish_entity_data(
-    entities: Query<(&EntityType, &MotionId, &PublishedTile, FilteredEntityRef), With<Still>>,
+    entities: Query<(&EntityType, &MotionId, &PublishedTile, FilteredEntityRef)>,
     table: Res<EntryTable>,
     mut changes: ResMut<EntryChanges>,
     mut events: ResMut<TileEvents>,

@@ -109,7 +109,9 @@ attributes of the wolf are those of a living entity (TRK-TYPE-003), with these v
 | `follow_range` | 16 |
 | `tempt_range` | 10 |
 
-`entity-damage.md`, Appendix A, gives the health, the armor and the hit kind. The step height is the
+The fixture `attributes.json` of ATR-BASE-003 (`attributes.md`) gives each base, also `max_health` and the
+attributes that the table does not list. The armor and the armor toughness are 0. The hit kind of the
+wolf is `normal` (TRK-TYPE-001 of `entity-tracking.md`). The step height is the
 default 0.6. On grass, a wolf with the speed modifier 1 walks about `0.3² × 2.2026 = 0.198` blocks in
 each tick (GOAL-CTL-002).
 
@@ -126,11 +128,11 @@ of the wolf (PATH-MAL-001):
 The follow owner goal changes the malus of `WATER` while it runs (CGOAL-OWNER-004). The walk value of
 a candidate is GOAL-POS-004: 10 above `grass_block`, else the light value.
 
-**WOLF-TYPE-004** (`source_suggested`, semantic, confidence: high, fidelity: exact). The head turn
-speed is 10, and the head yaw limit is 75. The pitch limit is 20 while the sitting pose is set, else
-40. The breeding food is the item tag `wolf_food`. The tag holds `#meat`, `cod`,
-`cooked_cod`, `salmon`, `cooked_salmon`, `tropical_fish`, `pufferfish` and `rabbit_stew`. A wolf has
-no tempt goal. The interesting items of the beg goal are `bone` and each item of `wolf_food`.
+**WOLF-TYPE-004** (`source_suggested`, semantic, confidence: high, fidelity: exact). The head limits
+are those of GOAL-CTL-011 of `mob-goals.md`. The breeding food is the item tag `wolf_food`. The tag
+holds `#meat`, `cod`, `cooked_cod`, `salmon`, `cooked_salmon`, `tropical_fish`, `pufferfish` and
+`rabbit_stew`. A wolf has no tempt goal. The interesting items of the beg goal are `bone` and each
+item of `wolf_food`.
 
 **WOLF-TYPE-005** (`source_suggested`, semantic, confidence: high, fidelity: distribution). The
 sounds of a wolf come from its sound variant (WOLF-VAR-002). The sound set is the baby set of the
@@ -203,7 +205,8 @@ The server selects a variant from the selectors as ANIM-VAR-003 states for the f
 growl, hurt, pant, whine and step sounds. The default is `classic`.
 
 **WOLF-VAR-003** (`source_suggested`, semantic, confidence: high, fidelity: distribution). The
-first spawn setup of a wolf does these steps:
+first spawn setup of a wolf gives the values of each mob (`entity-tracking.md`, TRK-SUM-008). It then
+does these steps:
 
 1. When the setup has the pack data of a wolf, take the variant of the pack. Else select a variant
    for the biome at the block position (WOLF-VAR-001), and start the pack data with it.

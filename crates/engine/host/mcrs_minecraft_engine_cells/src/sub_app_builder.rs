@@ -29,9 +29,11 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
-    HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+    DimSpawnRequest, DimensionList, DimensionPlugins, DimensionTypeConfig, DimensionTypeId,
+    EntityIdCounter, EntityIndex, HasSkyLight, HasWeather, LevelEntropy, SeaLevel, WorldSave,
+    WorldSource,
 };
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
 use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
@@ -49,6 +51,8 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 
 #[derive(Clone)]
 pub(crate) struct DimensionFacts {
@@ -58,6 +62,8 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) has_fast_lava: bool,
+    pub(crate) sea_level: SeaLevel,
 }
 
 impl DimensionFacts {
@@ -71,6 +77,8 @@ impl DimensionFacts {
                 dimension_type: request.dimension_type.number(),
             })?;
         let (dimension_type, environment) = file.split();
+        let environment =
+            DimensionEnvironment::of(&request.dimension, &dimension_type, &environment);
         let type_config = DimensionTypeConfig::of(file);
         Ok(Self {
             dimension: request.dimension.clone(),
@@ -78,12 +86,9 @@ impl DimensionFacts {
             type_config,
             layout: type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?,
             has_sky: dimension_type.has_skylight,
-            has_weather: DimensionEnvironment::of(
-                &request.dimension,
-                &dimension_type,
-                &environment,
-            )
-            .can_have_weather,
+            has_weather: environment.can_have_weather,
+            has_fast_lava: environment.has_fast_lava(),
+            sea_level: generator_sea_level(host, &request.dimension).unwrap_or_default(),
         })
     }
 
@@ -92,7 +97,23 @@ impl DimensionFacts {
             dimension: &self.dimension,
             type_config: self.type_config,
             has_sky_light: self.has_sky,
+            has_fast_lava: self.has_fast_lava,
         }
+    }
+}
+
+fn generator_sea_level(host: &World, dimension: &ResourceKeyBuf<Dimension>) -> Option<SeaLevel> {
+    let entry = host
+        .get_resource::<DimensionGenerators>()?
+        .get(host.get_resource::<DimensionList>()?, dimension)?;
+    match &entry.generator {
+        ChunkGenerator::Noise(generator) => host
+            .get_resource::<CurrentRegistries>()?
+            .registry::<NoiseGeneratorSettings>()?
+            .get(generator.settings)
+            .map(|settings| SeaLevel(settings.sea_level)),
+        ChunkGenerator::Flat(_) => Some(SeaLevel(FlatChunkGenerator::SEA_LEVEL)),
+        ChunkGenerator::Debug => None,
     }
 }
 
@@ -168,6 +189,7 @@ fn start_sub_app(host: &mut World, facts: &DimensionFacts) -> SubApp {
     }
     mcrs_minecraft_engine_registries::copy_registries(host, sub_app.world_mut());
     sub_app.init_resource::<EntityIdCounter>();
+    sub_app.init_resource::<EntityIndex>();
     if host.contains_resource::<ColumnTraceSender>() {
         sub_app.init_resource::<ColumnTraceLog>();
     }
@@ -235,6 +257,7 @@ fn spawn_dimension_entity(sub_app: &mut SubApp, facts: &DimensionFacts) {
     let mut dimension = sub_app.world_mut().spawn((
         DimensionBundle::new(facts.dimension.clone(), facts.type_config),
         DimensionTypeId(facts.dimension_type),
+        facts.sea_level,
     ));
     if facts.has_sky {
         dimension.insert(HasSkyLight);

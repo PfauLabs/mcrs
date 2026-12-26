@@ -44,9 +44,14 @@ pub struct BiomeClimate {
     pub has_precipitation: bool,
 }
 
-pub const RAIN_TEMPERATURE: f32 = 0.15;
+const RAIN_TEMPERATURE: f32 = 0.15;
 
-pub fn temperature(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> f32 {
+#[must_use]
+pub fn is_warm_enough_to_rain(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> bool {
+    temperature(climate, pos, sea_level) >= RAIN_TEMPERATURE
+}
+
+fn temperature(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> f32 {
     let adjusted = if climate.frozen {
         frozen_temperature(pos, climate.base_temperature)
     } else {

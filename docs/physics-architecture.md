@@ -281,7 +281,7 @@ impl EntityUuid {
 
 The birth inputs of two new UUIDs never repeat in one server: the dimension key separates the
 dimensions, and a command runs in the world of the dimension of its source block. A spawn with a given UUID is refused when
-an entity of the world that applies it has that UUID. Thus two entities of one world never compare
+an entity of the world that applies it has that UUID. `EntityIndex` finds that entity. Thus two entities of one world never compare
 equal (PHY-CMP-024). `EntityBirths` in `mcrs_minecraft_engine` reads the inputs of a world. A UUID from a save, a load or a
 summon `UUID` stays as it is. The phase offset of PHY-CMP-016 is the two lowest bits of the UUID,
 so the save does not keep it.
@@ -536,11 +536,13 @@ A plugin adds a kind in these steps:
    spawn it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a
    client, spawn it with `spawn_body` and the type; the pass of the client reads the type from
    `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
-   `moves_as_living` gets `Orientation` and `Gait`.
+   `moves_as_living` gets `Orientation` and `Gait`. A mob uses the bundle `mob_body` with its kind
+   and `Mob` instead (RFD 67).
    An entity that gets them through commands before `MotionPass` moves in the same tick.
-2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the
-   replication plugin gives a `MotionId` to each entity with an `Appearance`. An entity without an
-   `Appearance` moves, and no viewer sees it.
+2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps,
+   `NetworkIdPlugin` gives a `MotionId` to each entity with an `Appearance`. A mob needs no
+   `Appearance`, and it gets its id in `DomainInput`, before the AI. An entity with neither `Mob`
+   nor an `Appearance` moves, and no viewer sees it.
 3. To see an entity before it moves, insert a `MotionHold` and remove it in `MotionRelease`.
 4. Read the result after `MotionPass`. `StepOutcome` holds the start position, the collision flags
    and the outcome of the kernel, for example a landing. `Movers` lists the entities whose motion

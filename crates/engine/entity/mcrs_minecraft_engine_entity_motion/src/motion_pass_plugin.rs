@@ -12,6 +12,7 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::BodyGridRequest;
 use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
@@ -28,8 +29,12 @@ use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
+use crate::Gait;
+use crate::LavaCurrent;
 use crate::PendingBodies;
 use crate::StirredTiles;
+use crate::block_contacts::collect_block_contacts;
+use crate::block_contacts::contacts_pending;
 use crate::body_grid_rebuild::RebuildParts;
 use crate::body_grid_rebuild::grid_held;
 use crate::body_grid_rebuild::grid_read;
@@ -46,15 +51,17 @@ use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_step::step_player_climb;
 use crate::motion_step::step_server_bodies;
 use crate::motion_step::step_viewer_bodies;
-use crate::orb_target::step_orb_targets;
+use crate::orb_interpolation::step_orb_interpolations;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MotionPassPlugin;
 
 impl Plugin for MotionPassPlugin {
     fn build(&self, app: &mut App) {
+        app.register_required_components::<Player, Gait>();
         app.init_resource::<StirredTiles>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
@@ -77,7 +84,6 @@ impl Plugin for MotionPassPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                step_orb_targets.in_set(MotionPass).before(MotionRelease),
                 (
                     rebuild_body_grid.run_if(grid_read),
                     release_body_grid.run_if(grid_held).run_if(not(grid_read)),
@@ -89,6 +95,7 @@ impl Plugin for MotionPassPlugin {
                 (
                     collect_movers.run_if(movers_queued),
                     collect_step_effects.run_if(step_effects_pending),
+                    collect_block_contacts.run_if(contacts_pending),
                 )
                     .in_set(MotionEffects),
             ),
@@ -176,7 +183,18 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
             app.add_plugins(MotionPassPlugin);
         }
         app.init_resource::<Crowding>();
-        app.add_systems(FixedUpdate, step_server_bodies::<S>.in_set(MotionSteps));
+        app.init_resource::<LavaCurrent>();
+        app.add_systems(
+            FixedUpdate,
+            (
+                step_player_climb::<S>
+                    .run_if(grid_read)
+                    .in_set(MotionPass)
+                    .after(MotionRelease)
+                    .before(rebuild_body_grid),
+                step_server_bodies::<S>.in_set(MotionSteps),
+            ),
+        );
     }
 }
 
@@ -193,6 +211,14 @@ impl<S: BlockSource + 'static> Plugin for ViewerMotionPlugin<S> {
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
         }
-        app.add_systems(FixedUpdate, step_viewer_bodies::<S>.in_set(MotionSteps));
+        app.add_systems(
+            FixedUpdate,
+            (
+                step_orb_interpolations
+                    .in_set(MotionPass)
+                    .before(MotionRelease),
+                step_viewer_bodies::<S>.in_set(MotionSteps),
+            ),
+        );
     }
 }

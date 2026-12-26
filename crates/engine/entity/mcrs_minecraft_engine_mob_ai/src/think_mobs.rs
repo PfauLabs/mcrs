@@ -128,9 +128,6 @@ where
         let AiStep::Run { tick_count } = step else {
             return;
         };
-        if !is_full_evaluation(tick_count, sensed.key.phase_offset()) {
-            return;
-        }
         let world = BlockGoalWorld {
             blocks: self.blocks,
             malus: sensed.malus,
@@ -143,13 +140,20 @@ where
             players: &self.players,
             world: &world,
         };
+        let control = control.into_inner();
+        if mob_ai.0.holds_jump(&turn) {
+            control.jump();
+        }
+        if !is_full_evaluation(tick_count, sensed.key.phase_offset()) {
+            return;
+        }
         let mut intents = Intents::default();
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         mob_ai.0.evaluate(&turn, goals, &mut intents);
         goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(look) = &intents.look {
-            control.into_inner().look(look);
+            control.look(look);
         }
         if let Some(panic) = intents.panic {
             memory.set_panic(panic);

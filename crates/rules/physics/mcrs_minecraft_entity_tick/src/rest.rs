@@ -30,4 +30,5 @@ pub fn same_bits(a: &BodyState, b: &BodyState) -> bool {
         && a.flags == b.flags
         && a.support == b.support
         && a.support_missed == b.support_missed
+        && a.fluid.same_bits(&b.fluid)
 }
