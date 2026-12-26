@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::EntityCommands;
@@ -117,12 +118,12 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
         MindClaim {
             claim,
             release: |mob| {
-                if let Some(order) = mob.get::<AiMemory>().and_then(AiMemory::order)
-                    && let Some(navigation) = mob.get_mut::<Navigation>()
+                mob.insert_if_new(MobGoals::default());
+                if let Ok((mut goals, navigation)) =
+                    mob.get_components_mut::<(&mut MobGoals, Option<&mut Navigation>)>()
                 {
-                    navigation.into_inner().end(order);
+                    goals.clear_mind_goals(navigation.map(Mut::into_inner));
                 }
-                edit_goals(mob, MobGoals::clear_mind_goals);
                 mob.remove::<(AiMemory, MobAiState<A>)>();
             },
         },

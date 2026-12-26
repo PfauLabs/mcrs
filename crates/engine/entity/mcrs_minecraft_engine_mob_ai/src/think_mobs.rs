@@ -25,10 +25,7 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
-use mcrs_minecraft_mob_view::LookIntent;
-use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_random::WorldSeed;
 
 #[derive(QueryData)]
@@ -125,7 +122,7 @@ where
             &self.players,
             mob_ai.0.rules(),
             step,
-            &navigation,
+            goals.mind_progress(&navigation),
             &sensed,
         );
         let AiStep::Run { tick_count } = observed.step else {
@@ -146,19 +143,8 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         mob_ai.0.evaluate(&turn, goals, &mut intents);
-        goals.finish_evaluation(navigation, observed.view.disabled);
-        let system_flags = goals.system_flags();
-        let path = if system_flags.contains(ControlFlags::MOVE) {
-            Some(PathIntent::Stop)
-        } else {
-            intents.path
-        };
-        if let Some(path) = path {
-            memory.give_order(path, navigation);
-        }
-        if let Some(look) = &intents.look
-            && (*look == LookIntent::EndAround || !system_flags.contains(ControlFlags::LOOK))
-        {
+        goals.finish_evaluation(navigation, observed.view.disabled, &mut intents);
+        if let Some(look) = &intents.look {
             control.into_inner().look(look);
         }
         if let Some(panic) = intents.panic {

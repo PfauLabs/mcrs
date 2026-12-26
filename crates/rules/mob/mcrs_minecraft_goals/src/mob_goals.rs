@@ -3,8 +3,12 @@ use core::mem;
 
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::OrderId;
+use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::Progress;
 
 use crate::GoalKey;
 use crate::GoalSpec;
@@ -19,6 +23,7 @@ pub struct MobGoals {
     removed: Vec<GoalKey>,
     selector: Selector,
     selection: Selection,
+    mind_order: Option<OrderId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Hash)]
@@ -104,7 +109,7 @@ impl MobGoals {
     }
 
     pub fn set_mind_goals(&mut self, goals: &[KeyedGoal], mut refuse: impl FnMut(GoalRefusal)) {
-        self.clear_mind_goals();
+        self.clear_mind_goals(None);
         let mut after = 0;
         for (index, &goal) in goals.iter().enumerate() {
             if self.system_goal(goal.key).is_some() {
@@ -122,7 +127,12 @@ impl MobGoals {
         }
     }
 
-    pub fn clear_mind_goals(&mut self) {
+    pub fn clear_mind_goals(&mut self, navigation: Option<&mut Navigation>) {
+        if let Some(id) = self.mind_order.take()
+            && let Some(navigation) = navigation
+        {
+            navigation.end(id);
+        }
         while let Some(at) = self.entries.iter().position(GoalEntry::is_of_mind) {
             self.take(at);
         }
@@ -214,7 +224,12 @@ impl MobGoals {
     }
 
     #[must_use]
-    pub fn system_flags(&self) -> ControlFlags {
+    pub fn mind_progress(&self, navigation: &Navigation) -> Progress {
+        self.mind_order
+            .map_or(Progress::Idle, |id| navigation.progress(id))
+    }
+
+    fn system_flags(&self) -> ControlFlags {
         self.entries
             .iter()
             .enumerate()
@@ -234,7 +249,12 @@ impl MobGoals {
         self.selection = Selection::Done;
     }
 
-    pub fn finish_evaluation(&mut self, navigation: &mut Navigation, disabled: ControlFlags) {
+    pub fn finish_evaluation(
+        &mut self,
+        navigation: &mut Navigation,
+        disabled: ControlFlags,
+        intents: &mut Intents,
+    ) {
         if self.selection == Selection::Due {
             self.evaluate(&mut NoGoals, disabled);
         }
@@ -247,9 +267,28 @@ impl MobGoals {
                 navigation.end(id);
             }
         }
+        let held = self.system_flags();
+        let path = intents.path.take();
+        match if held.contains(ControlFlags::MOVE) {
+            Some(PathIntent::Stop)
+        } else {
+            path
+        } {
+            Some(PathIntent::Go(order)) => self.mind_order = Some(navigation.go(order)),
+            Some(PathIntent::Stop) => {
+                if let Some(id) = self.mind_order {
+                    navigation.end(id);
+                }
+            }
+            None => {}
+        }
+        if held.contains(ControlFlags::LOOK) && intents.look != Some(LookIntent::EndAround) {
+            intents.look = None;
+        }
     }
 
     pub fn forget_orders(&mut self) {
+        self.mind_order = None;
         for entry in &mut self.entries {
             if let GoalBody::System { order, .. } = &mut entry.body {
                 *order = None;

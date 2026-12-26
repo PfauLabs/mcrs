@@ -1,7 +1,6 @@
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::senses::Sensed;
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
@@ -15,9 +14,7 @@ use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::DamageRecord;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
-use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::Panic;
-use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
 
 pub(crate) struct Observed {
@@ -36,7 +33,6 @@ pub(crate) struct AiMemory {
     idle_time: u32,
     seen: HitRecordState,
     panic: Panic,
-    order: Option<OrderId>,
 }
 
 impl AiMemory {
@@ -46,7 +42,7 @@ impl AiMemory {
         players: &AiPlayers<'_, '_, '_>,
         rules: &AiRules,
         step: AiStep,
-        navigation: &Navigation,
+        path: Progress,
         sensed: &Sensed<'_>,
     ) -> Observed {
         let position = sensed.body.position;
@@ -88,27 +84,10 @@ impl AiMemory {
                 idle_time: self.idle_time,
                 damage,
                 disabled: ControlFlags::NONE,
-                path: self
-                    .order
-                    .map_or(Progress::Idle, |id| navigation.progress(id)),
+                path,
             },
             step,
         }
-    }
-
-    pub(crate) fn give_order(&mut self, intent: PathIntent, navigation: &mut Navigation) {
-        match intent {
-            PathIntent::Go(order) => self.order = Some(navigation.go(order)),
-            PathIntent::Stop => {
-                if let Some(id) = self.order {
-                    navigation.end(id);
-                }
-            }
-        }
-    }
-
-    pub(crate) const fn order(&self) -> Option<OrderId> {
-        self.order
     }
 
     pub(crate) fn set_panic(&mut self, panic: Panic) {
@@ -116,19 +95,8 @@ impl AiMemory {
     }
 }
 
-pub(crate) fn forget_orders(
-    discard: On<Discard<Navigation>>,
-    mut mobs: Query<(Option<&mut AiMemory>, Option<&mut MobGoals>)>,
-) {
-    let Ok((memory, goals)) = mobs.get_mut(discard.event().entity) else {
-        return;
-    };
-    if let Some(memory) = memory {
-        memory
-            .map_unchanged(|memory| &mut memory.order)
-            .set_if_neq(None);
-    }
-    if let Some(mut goals) = goals {
+pub(crate) fn forget_orders(discard: On<Discard<Navigation>>, mut mobs: Query<&mut MobGoals>) {
+    if let Ok(mut goals) = mobs.get_mut(discard.event().entity) {
         goals.forget_orders();
     }
 }
