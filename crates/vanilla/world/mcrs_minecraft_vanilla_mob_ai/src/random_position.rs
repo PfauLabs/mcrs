@@ -5,7 +5,7 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SearchRange {
+pub(crate) struct SearchRange {
     pub horizontal: u32,
     pub vertical: u32,
 }
@@ -22,7 +22,7 @@ impl SearchRange {
 
 const TRIES: u32 = 10;
 
-pub fn default_search<W: GoalWorld + ?Sized>(
+pub(crate) fn default_search<W: GoalWorld + ?Sized>(
     world: &W,
     feet: DVec3,
     range: SearchRange,
@@ -30,14 +30,14 @@ pub fn default_search<W: GoalWorld + ?Sized>(
 ) -> Option<DVec3> {
     best_of_tries(feet, range, random, |candidate| {
         let cell = world.cell(candidate);
-        let valid = world.build_height().contains(candidate.y)
+        let valid = world.build_height().contains(&candidate.y)
             && cell.flags.contains(CellFlags::STABLE_FLOOR)
             && cell.malus == 0.0;
         valid.then_some((candidate, cell.walk_value))
     })
 }
 
-pub fn land_search<W: GoalWorld + ?Sized>(
+pub(crate) fn land_search<W: GoalWorld + ?Sized>(
     world: &W,
     feet: DVec3,
     range: SearchRange,
@@ -45,14 +45,14 @@ pub fn land_search<W: GoalWorld + ?Sized>(
 ) -> Option<DVec3> {
     let height = world.build_height();
     best_of_tries(feet, range, random, |mut candidate| {
-        if !height.contains(candidate.y) {
+        if !height.contains(&candidate.y) {
             return None;
         }
         let mut cell = world.cell(candidate);
         if !cell.flags.contains(CellFlags::STABLE_FLOOR) {
             return None;
         }
-        while cell.flags.contains(CellFlags::LEGACY_SOLID) && candidate.y <= height.max {
+        while cell.flags.contains(CellFlags::LEGACY_SOLID) && candidate.y <= *height.end() {
             candidate = candidate.offset(0, 1, 0);
             cell = world.cell(candidate);
         }

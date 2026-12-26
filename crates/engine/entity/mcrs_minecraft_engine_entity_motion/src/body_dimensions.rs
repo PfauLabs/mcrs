@@ -7,7 +7,8 @@ use mcrs_minecraft_pose::Dimensions;
 use crate::Body;
 use crate::motion_row::motion_row;
 
-pub(crate) fn body_dimensions(
+#[must_use]
+pub fn body_dimensions(
     entity_type: EntityType,
     attributes: Option<&Attributes>,
 ) -> Option<Dimensions> {

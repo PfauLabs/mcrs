@@ -5,7 +5,7 @@ use crate::common::{
 };
 use derive_more::From;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_wire::{Decode, Encode};
 use std::borrow::Cow;
 
@@ -116,3 +116,41 @@ pub struct ServerboundCustomClickAction<'a>(pub CustomClickAction<'a>);
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ServerboundAcceptCodeOfConduct;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TagReference {
+    pub registry: Option<&'static str>,
+    pub tag: ResourceLocationBuf,
+}
+
+#[must_use]
+pub fn tag_reference(field: &str, text: &str, block_kind: Option<&str>) -> Option<TagReference> {
+    let (registry, tag) = match text.strip_prefix('#') {
+        Some(tag) => (registry_of_field(field), tag),
+        None if field == "tag" => {
+            let matches = matches!(
+                block_kind,
+                Some("minecraft:matching_block_tag" | "matching_block_tag")
+            );
+            (matches.then_some("minecraft:block"), text)
+        }
+        None => return None,
+    };
+    Some(TagReference {
+        registry,
+        tag: ResourceLocationBuf::read(tag).ok()?,
+    })
+}
+
+fn registry_of_field(field: &str) -> Option<&'static str> {
+    Some(match field {
+        "blocks" | "immune_blocks" | "infiniburn" => "minecraft:block",
+        "items" | "primary_items" | "supported_items" => "minecraft:item",
+        "allowed_entities" | "minecraft:entity_type" | "type" => "minecraft:entity_type",
+        "biomes" => "minecraft:worldgen/biome",
+        "exclusive_set" => "minecraft:enchantment",
+        "dialogs" => "minecraft:dialog",
+        "timelines" => "minecraft:timeline",
+        _ => return None,
+    })
+}

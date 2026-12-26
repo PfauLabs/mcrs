@@ -1,34 +1,21 @@
 use crate::ai_panic_causes::AiPanicCauses;
+use crate::ai_players::AiPlayers;
+use crate::senses::Sensed;
 use bevy_ecs::component::Component;
-use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use bevy_ecs::lifecycle::Discard;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Query;
 use mcrs_minecraft_damage::HitRecordState;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
-use mcrs_minecraft_mob_control::BodyData;
-use mcrs_minecraft_mob_control::BodyFlags;
-use mcrs_minecraft_mob_control::ControlInput;
-use mcrs_minecraft_mob_control::LookDefaults;
-use mcrs_minecraft_mob_control::MobControl;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::DamageRecord;
-use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::WantedRotation;
-use mcrs_voxel::BlockPos;
-
-use crate::BlockGoalWorld;
-use crate::ai_players::AiPlayers;
-use crate::sensed::Sensed;
-
-pub(crate) struct Observed {
-    pub(crate) view: MobView,
-    pub(crate) step: AiStep,
-}
+use mcrs_minecraft_mob_view::Progress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AiStep {
@@ -38,7 +25,6 @@ pub(crate) enum AiStep {
 
 #[derive(Component, Clone, Debug, Default, PartialEq)]
 pub(crate) struct AiMemory {
-    control: MobControl,
     idle_time: u32,
     seen: HitRecordState,
     panic: Panic,
@@ -51,8 +37,9 @@ impl AiMemory {
         players: &AiPlayers<'_, '_, '_>,
         rules: &AiRules,
         step: AiStep,
-        sensed: Sensed<'_>,
-    ) -> Observed {
+        path: Progress,
+        sensed: &Sensed<'_>,
+    ) -> MobView {
         let position = sensed.body.position;
         let hits = sensed.hits.copied().unwrap_or_default();
         let struck_now = hits.strikes() != self.seen.strikes();
@@ -74,7 +61,7 @@ impl AiMemory {
             self.idle_time.saturating_add(1)
         };
         let marks = [
-            (sensed.is_alive(), MobFlags::ALIVE),
+            (sensed.alive, MobFlags::ALIVE),
             (sensed.body.flags.on_ground, MobFlags::ON_GROUND),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
         ];
@@ -82,83 +69,34 @@ impl AiMemory {
             .into_iter()
             .filter(|(set, _)| *set)
             .fold(MobFlags::NONE, |flags, (_, flag)| flags.union(flag));
-        Observed {
-            view: MobView {
-                mob: sensed.id,
-                key: sensed.key,
-                position,
-                eye_height: sensed.size.eye_height,
-                flags,
-                idle_time: self.idle_time,
-                damage,
-                disabled: ControlFlags::NONE,
-                path: self.control.applied(),
-            },
-            step,
-        }
-    }
-
-    pub(crate) fn apply(&mut self, intents: &Intents, body: &BodyState) {
-        self.control.apply(intents, body.position);
-        if let Some(panic) = intents.panic {
-            self.panic = panic;
-        }
-    }
-
-    pub(crate) fn steer(
-        &mut self,
-        world: &BlockGoalWorld<'_>,
-        tick: u64,
-        sensed: Sensed<'_>,
-        steering: &mut Steering,
-    ) {
-        let Some(&current) = sensed.orientation.filter(|_| sensed.is_alive()) else {
-            return;
-        };
-        let limits = sensed.head_limits;
-        let position = sensed.body.position;
-        let on_ground = sensed.body.flags.on_ground;
-        let input = ControlInput {
-            tick,
+        MobView {
+            key: sensed.key,
             position,
-            rotations: current,
-            body: BodyData {
-                width: sensed.size.width,
-                eye_height: sensed.size.eye_height,
-                step_height: sensed.attributes.value_or_default(Attribute::StepHeight) as f32,
-                head_yaw_limit: limits.head_yaw_limit,
-            },
-            flags: if on_ground {
-                BodyFlags::ON_GROUND
-            } else {
-                BodyFlags::NONE
-            },
-            sideways: steering.input.sideways,
-            speed: steering.speed,
-            movement_speed: sensed.attributes.value_or_default(Attribute::MovementSpeed),
-            feet_block_top: world.feet_top(BlockPos::from(position)),
-        };
-        let defaults = LookDefaults {
-            turn_speed: limits.turn_speed,
-            pitch_limit: limits.pitch_limit,
-        };
-        let out = self.control.before_travel(&input, &defaults);
-        if let Some(set) = out.steering {
-            *steering = Steering {
-                input: MoveInput {
-                    sideways: set.sideways,
-                    vertical: set.vertical,
-                    forward: set.forward,
-                },
-                jump: set.jump,
-                speed: set.speed,
-                ..*steering
-            };
+            eye_height: sensed.eye_height,
+            flags,
+            idle_time: self.idle_time,
+            damage,
+            disabled: ControlFlags::NONE,
+            path,
         }
-        steering.wanted = WantedRotation {
-            yaw: out.yaw.unwrap_or(current.yaw),
-            pitch: out.pitch.unwrap_or(current.pitch),
-            head_yaw: out.head_yaw.unwrap_or(current.head_yaw),
-        };
+    }
+
+    pub(crate) fn set_panic(&mut self, panic: Panic) {
+        self.panic = panic;
+    }
+}
+
+pub(crate) fn forget_orders(discard: On<Discard<Navigation>>, mut mobs: Query<&mut MobGoals>) {
+    if let Ok(mut goals) = mobs.get_mut(discard.event().entity) {
+        goals.forget_orders();
+    }
+}
+
+pub(crate) fn end_orders(
+    discard: On<Discard<MobGoals>>,
+    mut mobs: Query<(&mut MobGoals, &mut Navigation)>,
+) {
+    if let Ok((mut goals, mut navigation)) = mobs.get_mut(discard.event().entity) {
+        goals.end_orders(&mut navigation);
     }
 }

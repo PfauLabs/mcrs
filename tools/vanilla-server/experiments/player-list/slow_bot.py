@@ -1,4 +1,4 @@
-"""The bot of ../translation-776/bot.py, with a delay of 200 ms before each keep_alive answer.
+"""The bot of ../bot.py, with a delay of 200 ms before each keep_alive answer.
 
 usage: python3 -I slow_bot.py PORT PROTOCOL PACKETS_JSON OUT_CAP NAME SECONDS
 """
@@ -7,7 +7,7 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "translation-776"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 bot = importlib.import_module("bot")
 
 

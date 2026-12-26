@@ -175,12 +175,17 @@ temporal fact. A command is truth with one source.
 | `Attributes` (holds `AttributeInstances`) | `mcrs_minecraft_engine_mob_attributes` | `apply_attribute_edit` | truth |
 | `TeleportSync`, `PlayerSprinting`, the `Transform` of a server player | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
 | `EntityUuid`, `EntityType` | the key crates | only the spawner | truth, fixed at the spawn |
-| `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then the AI in `think_mobs<A>` | command |
+| `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation`, or a system in `MobSet::Order` or `MobSet::Override` for a mob without one | command |
+| `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
+| `PathWalk` | `mcrs_minecraft_mob_control` | `navigate_mobs` and `search_paths` | truth |
+| `MobControl` | `mcrs_minecraft_mob_control` | the mind in `think_mobs<A>`; `navigate_mobs` and `search_paths` | truth |
+| `MalusTable` | `mcrs_minecraft_pathfind` | the plugin that knows the type of the mob, or the plugin that drives the mob | truth |
 | `LocalInput` | `mcrs_minecraft_player_motion_state` | the tick system of the input plugin of the client, or of a bot | command |
 | `MoveRules` | same | one system of the host | command |
 | `OrbTarget` | `mcrs_minecraft_engine_entity_motion` | the receive systems of the client | command |
 | `MotionHold` | `mcrs_minecraft_engine_entity_motion_state` | a plugin that holds a body; no system of the server inserts it | command |
-| `AiMemory` | `mcrs_minecraft_engine_mob_ai`, private | `think_mobs` | truth of the AI |
+| `MobAiState<A>` | `mcrs_minecraft_engine_mob_ai` | `set_mind` and `clear_mind` on the commands of the mob, else the observer of `MobAiPlugin<A>`; `think_mobs<A>` | truth of the mind |
+| `AiMemory` | same, private | `think_mobs<A>` | truth of the mind |
 | `PreviousPosition` | `mcrs_minecraft_client_local_player` | the capture system, after the apply systems | materialized, until one position |
 
 The spawn functions of the motion crate take the entity type. The caller gives a start of the kind
@@ -216,8 +221,13 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    requests. These call points have no gate, so they also act in a frozen or paused game.
 4. **Count**: `count_timers` for each entity that is not a player, in `DamageSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
-5. **AI**: `decay_steering` decays the input of each mob that ticks, then the AI writes its
-   `Steering`. The effect tick of a later domain runs before the AI (PHY-ATT-004).
+5. **AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
+   evaluates the minds, which give their orders to the `Navigation` of their mob. `MobSet::Order`
+   holds the other systems that order or stop a mob, and `MobSet::Override` those that must have the
+   last word.
+   `MobSet::Walk` follows or searches the path of each mob with a `Navigation` and writes its
+   `Steering`. The effect tick of a later domain runs before the
+   AI (PHY-ATT-004).
 6. **`Simulate`, rebuild**: one system computes `BodyGrid` from every body, players included.
 7. **`Simulate`, pass**: `par_iter_mut` over the bodies. Each body reads the grid and the blocks,
    writes only its own components, and appends to the outbox.
@@ -320,7 +330,7 @@ has a report set after it.
 
 **The outbox.** The pass appends to one `Parallel<Vec<PassEntry>>`. An entry is a crowd hit, an own
 hit of DMG-ORD-002, a removal, or a `StepFact` with its feature. The drain moves the entries in key
-order. A row of the grid names its entity through `MobIndex`, so `BodyGrid` has no type
+order. A row of the grid names its entity through `EntityIndex`, so `BodyGrid` has no type
 parameter.
 
 ### The effects of a command
@@ -405,8 +415,8 @@ pause of an integrated server.
 
 - `decay_steering` multiplies the sideways and the forward input by `0.98` for each mob that
   ticks, also with `NoAI` or with `Travel` closed (PHY-INP-026). It skips a dying mob.
-- Then the AI sets values. The pass reads `Steering` in each step and keeps no copy.
-- The pass sets `Orientation` to the wanted rotation of `Steering`. The AI makes the wanted
+- Then the navigation of the mob sets values. The pass reads `Steering` in each step and keeps no copy.
+- The pass sets `Orientation` to the wanted rotation of `Steering`. The navigation makes the wanted
   rotation from the current `Orientation` in each step.
 - The flying move control sets, clears or keeps `NoGravity`. The pass applies it (PHY-ATT-002).
 - The body turn (GOAL-CTL-006) is a step of the pass after the kernel, also for a dying body. Its
@@ -568,7 +578,8 @@ A host changes the motion through the data of the game, not through a parallel m
 | Lever | How |
 |---|---|
 | speed, step height, gravity, scale, jump strength | an `AttributeEdit` |
-| the move of a mob | its own AI type in `think_mobs<A>` writes `Steering` |
+| the move of a mob | an order: `go` and `stop` of its `Navigation`, from a system in `MobSet::Order` or from a mind |
+| the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the mind of its type |
 | a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a teleport, a rotation | a body request |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |

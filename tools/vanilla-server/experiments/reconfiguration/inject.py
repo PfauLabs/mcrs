@@ -10,10 +10,23 @@ reconfigure = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reconfigure)
 bot = reconfigure.inject.bot
 
-START_DESTROY, ABORT_DESTROY, STOP_DESTROY = 0, 2, 3
+START_DESTROY = 0
+
+
+def protocol():
+    return pathlib.Path(sys.argv[3]).resolve().parent.name
+
+
+def end_destroy():
+    return (2, 3) if int(protocol()) >= 777 else (1, 2)
+
+
+def kept_tags(path):
+    return json.loads((pathlib.Path(__file__).resolve().parent / path).read_text())[protocol()]
 
 
 def edited(body, options):
+    stay = kept_tags(options["kept"]) if "kept" in options else None
     count, at = bot.read_varint(body, 0)
     records = []
     for _ in range(count):
@@ -28,9 +41,9 @@ def edited(body, options):
                 _, at = bot.read_varint(body, at)
             if tag == options.get("first_entry"):
                 kept.append(bot.string(tag) + bot.varint(1) + bot.varint(0))
-            elif tag != options.get("without"):
+            elif tag != options.get("without") and (stay is None or tag in stay.get(registry, [])):
                 kept.append(body[start:at])
-        if registry == options.get("only", registry):
+        if registry == options.get("only", registry) and (stay is None or kept):
             records.append(bot.string(registry) + bot.varint(len(kept)) + b"".join(kept))
     return bot.varint(len(records)) + b"".join(records)
 
@@ -39,6 +52,7 @@ class Proxy(reconfigure.Proxy):
     def __init__(self, *args):
         super().__init__(*args)
         self.frames, frames = {}, self.frames
+        self.first = dict(frames.pop("join", []))
         self.phases = {}
         for marker, packets in frames.items():
             names = [name for name, _ in packets]
@@ -78,6 +92,10 @@ class Proxy(reconfigure.Proxy):
                 self.log("drop update_enabled_features of the join %s" % frame[at:].hex())
                 return
             self.configuration.append((name, frame[at:]))
+            if name in self.first:
+                body, = self.bodies(name, self.first[name])
+                self.log("send %s of the join, %d bytes in place of %d" % (name, len(body), len(frame) - at))
+                frame = frame[:at] + body
         super().send_client(frame)
 
     def raw(self, frame):
@@ -111,9 +129,10 @@ class Sink(reconfigure.Sink):
                 proxy.digging += 1
             elif name == "player_action":
                 action = bot.read_varint(data, body)[0]
-                if action == STOP_DESTROY:
+                abort, stop = end_destroy()
+                if action == stop:
                     proxy.dig = proxy.digging
-                if action in (START_DESTROY, ABORT_DESTROY, STOP_DESTROY):
+                if action in (START_DESTROY, abort, stop):
                     proxy.digging = 0 if action == START_DESTROY else None
             elif name in ("move_player_pos", "move_player_pos_rot"):
                 proxy.joined = True

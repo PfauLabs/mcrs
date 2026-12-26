@@ -2,7 +2,7 @@
 
 The inputs of the experiments of `docs/spec/player-list.md`. Run them from this directory with
 `MINECRAFT_EULA=true`. Each run starts the 26.4 server in offline mode with the scripted clients of
-`../translation-776/bot.py`.
+`../bot.py`.
 
 ## PLIST-E1
 

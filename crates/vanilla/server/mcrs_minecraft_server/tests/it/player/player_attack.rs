@@ -1036,8 +1036,6 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
     );
 }
 
-const PANIC_GOAL: usize = 0;
-
 fn add_watched_ai(app: &mut App) {
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -1092,7 +1090,9 @@ fn summon_watched_pig(server: &mut PlayServer, alice: Entity, near: DVec3) -> (E
 
 fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
     use mcrs_minecraft_engine_mob_ai::MobAiState;
+    use mcrs_minecraft_goals::MobGoals;
     use mcrs_minecraft_mob_view::{DamageCause, DamageRecord};
+    use mcrs_minecraft_vanilla_mob_ai::PANIC;
 
     let Arena {
         mut server,
@@ -1131,14 +1131,12 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
         .last()
         .expect("AI must see the hit record in the same tick");
     let after = *server.world().get::<Body>(pig).unwrap().state();
-    let (evaluations, last_damage, mut panicked) = {
+    let (evaluations, last_damage) = {
         let ai = &server.world().get::<MobAiState<PigWatch>>(pig).unwrap().0;
-        (
-            ai.turns.len(),
-            ai.turns.last().and_then(|turn| turn.damage),
-            ai.goals.selector().is_running(PANIC_GOAL),
-        )
+        (ai.turns.len(), ai.turns.last().and_then(|turn| turn.damage))
     };
+    let panics = |goals: &MobGoals| goals.is_running(PANIC);
+    let mut panicked = server.world().get::<MobGoals>(pig).is_some_and(panics);
     assert!(
         evaluations > evals_before,
         "ATK-ORD-005: mob AI must evaluate on the attack tick"
@@ -1160,14 +1158,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
             break;
         }
         let _ = server.ticks_all(1);
-        panicked = server
-            .world()
-            .get::<MobAiState<PigWatch>>(pig)
-            .unwrap()
-            .0
-            .goals
-            .selector()
-            .is_running(PANIC_GOAL);
+        panicked = server.world().get::<MobGoals>(pig).is_some_and(panics);
     }
     assert!(
         panicked,

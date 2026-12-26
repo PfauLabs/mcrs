@@ -19,7 +19,8 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
-use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const MUSIC_DISC: &[u8] = b"minecraft:music_disc.lava_chicken";
@@ -61,7 +62,7 @@ impl Run {
 
     fn down(&mut self, phase: Phase, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
         let mut buf = Vec::new();
-        let translated = rules::down(
+        let translated = translate_hop_down(
             &HOP,
             &mut Ctx::new(
                 &self.hop,

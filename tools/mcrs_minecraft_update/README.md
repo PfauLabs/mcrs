@@ -136,6 +136,8 @@ files are:
 - `data_registries.json`: the names of the data registries of `datapack.json` that have elements, sorted.
 - `core_entries.json`: the entry names of each registry that the server sends, from the core data pack
   in the jar, sorted. The generator derives from it the entries that a newer release adds.
+- `core_tags.json`: the tags of each registry that an entry of the core data pack, a recipe of that
+  pack or a default item component references.
 - `blocks.json`: one row for each block with its first state id, the offset of its default state
   and its properties in state order. The tool checks that the states of each block are the
   product of its properties, last property fastest, and that the ids are dense.

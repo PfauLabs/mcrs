@@ -46,6 +46,16 @@ document states what they compute.
 - **Reach range**: the largest Manhattan distance from a node to a target at which the search ends.
 - **Path length limit**: the value `L` of PATH-SRC-001.
 - **Node budget**: the number of node pops after which a search stops (PATH-SRC-001).
+- **Mind**: the part of the AI state of a mob that evaluates its own goals or its brain and gives orders
+  (PATH-ORD-010).
+- **Plugin goal**: as `mob-goals.md`, section 0.1, defines it.
+- **Order**: an instruction to a mob to go to one block or to one entity (PATH-ORD-001).
+- **Orderer**: a mind, a plugin goal, or another system of the server or of a plugin that gives orders
+  or stops a mob.
+- **Identity**: the value that names one order of one mob (PATH-ORD-001).
+- **Take away**: to remove an order from its mob with no result (PATH-ORD-001).
+- **Progress**: the state of one order of a mob (PATH-ORD-002).
+- **Result of an order**: the progress with which an order ended by itself (PATH-ORD-002).
 - **Search region**: the block columns that a search can read (PATH-REQ-003).
 - **Floor level**: the `y` of the top of the floor under a block position (PATH-NOD-002).
 - **Jump size**: the number of blocks that a node evaluator can step up from one node
@@ -63,8 +73,8 @@ document states what they compute.
   nodes that got a cost (PATH-SRC-004).
 - **Reached path**: a path whose end node is in the reach range of a target.
 - **Partial path**: a path that ends at a best node because no node reached a target.
-- **Navigation**: the state of one mob that holds its path, the target of the path, the speed
-  modifier, the timers of PATH-FOL and the recompute state of PATH-RCP.
+- **Navigation**: the state of one mob that holds its order and the walk along its path. PATH-DET-005
+  lists its two parts.
 - **Speed modifier**: the factor that a request gives. The move control multiplies the movement
   speed by it.
 - **Wanted position**: the point that the path follower gives to the move control in one tick.
@@ -99,6 +109,7 @@ Each rule has an ID with the prefix `PATH`. The second part names the section.
 | `PATH-NOD` | the ground node evaluator: start node, neighbours, steps, falls |
 | `PATH-SRC` | the path search |
 | `PATH-REQ` | navigation requests and the search region |
+| `PATH-ORD` | the orders of the AI and their progress |
 | `PATH-FOL` | the path follower |
 | `PATH-MOV` | the move control and the jump control |
 | `PATH-RCP` | the recompute of a path |
@@ -114,6 +125,7 @@ This document states:
 - the ground node evaluator, which each mob with ground navigation uses;
 - the path search, its limits and its result;
 - the navigation requests of a mob on the ground;
+- the orders of a mob, their progress, the choice of its mind and the node budget of a tick;
 - the path follower, the move control and the jump control;
 - the recompute of a path after a block change;
 - the determinism, the cost and the caches.
@@ -139,9 +151,12 @@ These subjects are out of scope:
   `pathfinding/sticky`, `pathfinding/avoid_in_air`, `pathfinding/damage_cautious`, `fire`,
   `campfires`, `fences`, `walls`, `doors`, `cauldrons` and `air`. In `26.4`,
   `pathfinding/drop_down` holds `#trapdoors`, `lily_pad` and `big_dripleaf`.
+- `tools/vanilla-server/experiments/mob-paths/recording.json`: the walks of 43 wandering traders of the
+  vanilla server, one in each arena of `arenas.json` of the same folder. A rule that names an arena
+  cites this file. The test `mob_paths` compares the arenas with the search of this server.
 ## 1. Path types
 
-**PATH-TYP-001** (`source_suggested`, semantic, confidence: medium). These are the path types,
+**PATH-TYP-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). These are the path types,
 with their order number and their default malus. The order number is used by PATH-TYP-004.
 
 | No. | Path type | Default malus | No. | Path type | Default malus |
@@ -161,7 +176,7 @@ with their order number and their default malus. The order number is used by PAT
 | 12 | `UNPASSABLE_RAIL` | -1 | 26 | `BIG_MOBS_CLOSE_TO_DANGER` | 4 |
 | 13 | `FIRE_IN_NEIGHBOR` | 8 | | | |
 
-**PATH-TYP-002** (`source_suggested`, semantic, confidence: medium). The state path type of a block
+**PATH-TYP-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The state path type of a block
 state is the first match of this list:
 
 1. The tags, in this order: `pathfinding/open` gives `OPEN`; `pathfinding/drop_down` gives
@@ -184,6 +199,11 @@ state is the first match of this list:
 8. Each other state gives `OPEN`.
 
 Thus each trapdoor state gives `DROP_DOWN`, open or closed. A `magma_block` gives `FIRE`.
+
+The arenas confirm the path types of these blocks, as far as the malus decides the lane: a mob walks
+through or over a closed trapdoor, a carpet, a slab, a flower pot, a lantern, leaves, iron bars, a cobweb,
+snow, soul sand, a dirt path and powder snow. It avoids a closed fence gate, a fence, a wall, a rail, a sweet
+berry bush, a campfire, honey, magma, water and lava. The other rows come from the reference only.
 
 **PATH-TYP-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The block path type at `(x, y,
 z)` is:
@@ -271,14 +291,18 @@ on magma.
 specification adds must give its rows of the table of PATH-MAL-001. A goal can change a malus while
 it runs. Such a change applies to the next search, not to a search that runs.
 
+The malus table is a value of the mob, and not of its AI. A mob keeps its table when it gets another mind
+(PATH-ORD-010). A mob with no table of its own uses the default malus of each path type.
+
 ## 3. The ground node evaluator
 
 ### 3.1 Inputs
 
-**PATH-NOD-010** (`source_suggested`, semantic, confidence: medium). The node evaluator reads these
+**PATH-NOD-010** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The node evaluator reads these
 inputs of the mob, at the point of the AI step in which the search runs (AIT-LAG-001):
 
-- the position, the box, the on-ground flag and the dimensions;
+- the position, the box, the on-ground flag and the dimensions. The dimensions are those of the
+  physics step, so they include the attribute `scale`;
 - the step height (PHY-STP-001);
 - the malus table (PATH-MAL-001);
 - the fall limit (PATH-NOD-008);
@@ -287,6 +311,9 @@ inputs of the mob, at the point of the AI step in which the search runs (AIT-LAG
 
 The defaults of the flags are false, true, false and false. A goal or a mob type can change them. A
 zombie with the door break ability has `can_open_doors` true. A zombified piglin has the defaults.
+
+The arenas confirm the dimensions and the step height: a mob with the scale 2 takes the lane of two
+blocks, and a mob with the scale 1 the shorter lane of one block.
 
 The swim, fly and amphibious evaluators replace PATH-NOD-001 to PATH-NOD-009 and keep the search of
 section 4. An amphibious evaluator also changes the floor level and the `WATER` rules of
@@ -324,13 +351,13 @@ The start node has the mob path type of its position and the malus of that type.
 
 ### 3.3 Floor level, jump size and jump height
 
-**PATH-NOD-002** (`source_suggested`, semantic, confidence: medium). The floor level of a block
+**PATH-NOD-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The floor level of a block
 position `(x, y, z)` is `(y - 1) + m`. Here `m` is the largest `y` of the collision shape of the block
 at `(x, y - 1, z)`, relative to its position, or 0 for an empty shape. The shape is the shape for
 no entity (PHY-SHP-002). When `can_float` is true and the block at `(x, y, z)` has a fluid of the
 tag `entity_floatable`, the floor level is `y + 0.5`.
 
-**PATH-NOD-003** (`source_suggested`, semantic, confidence: medium). Let `s` be the step height of
+**PATH-NOD-003** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). Let `s` be the step height of
 the mob, an f32. The jump height is `max(1.125, s)`, in f64. The jump size of a node is
 `floor(max(1.0F, s))` when both these conditions are true. Else the jump size is 0.
 
@@ -338,6 +365,10 @@ the mob, an f32. The jump height is `max(1.125, s)`, in f64. The jump size of a 
 - the mob path type of the node is not `STICKY`.
 
 A zombified piglin has the step height 0.6. Its jump size is 1, and its jump height is 1.125.
+
+The arenas confirm the two rules: a mob steps up by 1.125 blocks from soul sand, and not by 1.25 blocks from an
+enchanting table. It steps up by 2 blocks only with the step height 2. A block above the head of the mob
+stops the step.
 
 ### 3.4 Neighbours
 
@@ -387,7 +418,7 @@ Thus a node over an open trapdoor (`ON_TOP_OF_DROP_DOWN`) and a node in an open 
 (`DROP_DOWN`) are floors with the malus 0. The evaluator does not try a fall from them. An experiment
 confirms that the path of a zombified piglin goes into the cell of an open trapdoor.
 
-**PATH-NOD-006** (`source_suggested`, semantic, confidence: medium). The step up from a probe of
+**PATH-NOD-006** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The step up from a probe of
 `(x, y, z)` on the side `(dx, dz)` does these steps:
 
 1. Probe `(x, y + 1, z)` with the jump size `j - 1`, the same `hn`, side and `c`. If the result is
@@ -402,7 +433,9 @@ confirms that the path of a zombified piglin goes into the cell of an open trapd
    `(cx, y + 1, cz)`, and `f2` is the floor level of the result. When the box has a collision
    (PATH-NOD-009), the step up gives no node. Else it gives the result.
 
-**PATH-NOD-007** (`source_suggested`, semantic, confidence: medium). The diagonal check of a node
+The arena `step_up_below_a_trapdoor` confirms step 4: the trapdoor has the malus 0, but its shape stops the box.
+
+**PATH-NOD-007** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The diagonal check of a node
 `n` with the side candidates `a` and `b` passes when all these conditions are true:
 
 - `a` and `b` are nodes, and neither has a `y` above `n.y`;
@@ -413,6 +446,9 @@ confirms that the path of a zombified piglin goes into the cell of an open trapd
 
 A closed side candidate, for example a fence node of step 5.4 of PATH-NOD-005, takes part in this
 check.
+
+The arenas confirm that a mob does not go through the corner between two blocks. They do not cover the
+rows of the width and of the fences.
 
 **PATH-NOD-008** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The fall
 from a probe of `(x, y, z)` visits `cy` from `y - 1` down to the lowest `y` of the dimension:
@@ -552,6 +588,18 @@ in an array, with the smallest `f` at index 0. It compares with `<` only. The pa
 This rule fixes the order of nodes with equal `f`. A path in an open area has many equal costs, so
 the path shape depends on it. The rule makes the paths of this server equal to the vanilla paths.
 
+**PATH-SRC-006** (`design`, semantic, confidence: medium). A partial path states why the search did
+not reach a target. The reason is one of these:
+
+- **search limit**: the search left out a node that it could enter. One of these occurred: the node
+  budget stopped the search while the open set was not empty; the search did not expand a node, because
+  its distance from the start is `L` or more (PATH-SRC-003, step 2.4); a neighbour never came into the
+  open set, because its walked distance is `L` or more (step 2.5.3).
+- **no way**: in each other case. The search examined each node that the mob can enter.
+
+A search reads a column that is not loaded as air (PATH-REQ-003). Such a column has no floor, so it is
+a barrier, and the reason can be "no way". A search that gives no path has the reason "no way".
+
 ## 5. Navigation requests
 
 **PATH-REQ-001** (`source_suggested`, semantic, confidence: medium). A request gives the targets,
@@ -571,7 +619,7 @@ ground does these steps:
    dimension, or the mob cannot update a path. A mob on the ground can update a path when its
    on-ground flag is true, it is in a liquid, or it is a passenger.
 3. If the navigation has a path that is not done, and its target is in the set of targets, give
-   that path.
+   that path. For an order, PATH-ORD-003 adds a condition.
 4. Else run the search in the search region (PATH-REQ-003). The result holds its target and the
    reach range of the request. The search does not change the navigation; PATH-REQ-004 applies the
    result. PATH-DEV-006 records the reference.
@@ -582,7 +630,7 @@ the request names a reach range.
 Thus a mob that is not on the ground gets no path. A goal must ask again later. In an experiment the turtle
 egg goal asks again after 40 ticks, so the summoned piglin starts to walk at tick 40.
 
-**PATH-REQ-002** (`source_suggested`, semantic, confidence: medium). A ground navigation adjusts a
+**PATH-REQ-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). A ground navigation adjusts a
 block target `p` in this way, unless the mob can path to targets below the surface:
 
 1. If `p` is air, go down from `p.y - 1` while the block is air. If a block that is not air is found
@@ -595,6 +643,10 @@ block target `p` in this way, unless the mob can path to targets below the surfa
 4. Else go up from `p.y + 1` while the block is solid. The target is the first
    position that is not solid.
 
+The arenas `target_in_the_air_over_a_pit` and `target_inside_a_solid_block` confirm steps 1 and 4: the mob goes
+down into the pit below the target, and climbs onto the block that holds the target, although another
+position is nearer to the target.
+
 **PATH-REQ-003** (`source_suggested`, semantic, confidence: medium). The search region of a request
 is the set of block columns of the chunks that intersect the square from `s - r` to `s + r` on the
 `x` and `z` axes. Here `s` is the mob block position, and `r = int(L + 8)`. A ground navigation
@@ -603,6 +655,12 @@ region of AIT-VAN-014 for an entity target, `L + 16` from the block above the mo
 the other navigations. The region has the full
 height of the dimension. A read at a position outside the region, or in a column that is not
 loaded, gives air. A read above or below the build height gives air.
+
+The build height bounds the reads and not the nodes: only the lowest `y` and the columns of the region
+bound a node. Thus a mob that stands on a block at the highest `y` has its start node one above that `y`,
+which is also a target of PATH-REQ-002, step 2. The arenas `highest_layer`, `highest_layer_with_a_gap` and
+`step_onto_the_highest_layer` confirm it: the mob walks on the highest blocks, goes around a gap in them and
+steps up onto them.
 
 **PATH-REQ-004** (`source_suggested`, semantic, confidence: medium). A navigation accepts a new path
 from a request in this way:
@@ -645,6 +703,213 @@ resets of PATH-REQ-004 occur at the same point. The path follower of the same AI
 result only when the request comes before the follower. A request of a brain comes after the
 follower, so the follower uses its path in the next AI step (BRAIN-VAN-009). A recompute that waits
 follows PATH-RCP-002.
+
+### 5.1 Orders
+
+An order is the form in which the rest of the server uses the requests of this section. The rules of this
+section are choices of mcrs. No experiment confirms them.
+
+**PATH-ORD-001** (`design`, semantic, confidence: medium). An order has a target, a reach range, a
+speed modifier and optionally a search length. The target is a block position or an entity. An order
+for a block makes a request for a point, and an order for an entity makes a request for an entity
+(PATH-REQ-001). A mob has at most one order:
+
+- Each order has its own identity. The orderer gets the identity when it gives the order, and uses it to
+  read the progress of that order. Two orders of one navigation never have the same identity.
+- A new order takes away the order of the mob, also the order of another orderer. Only the last order or stop
+  of a tick acts. The others leave no trace: they start no request, no window and no pause, and they do
+  not drop the path. Each orderer reads the last order and the progress of its own order at once.
+- An order can have the target, the reach range and the search length of the order that holds. It gets a
+  new identity and takes away the order that holds. It changes only the speed modifier. It makes no
+  request, and the path and the window of PATH-ORD-007 stay.
+- Each orderer can stop the mob. A stop takes away the order and clears the path. A stop of a mind acts
+  only while the order of the mob is an order of that mind.
+
+An orderer does not need a goal to give an order (`mob-goals.md`, GOAL-PLG-006).
+
+The search length is an integer. Its maximum is the maximum value of the attribute `follow_range`,
+which is 2048. An order with a larger search length uses this maximum. The search length takes the place of
+the path length limit of the navigation in PATH-SRC-001, also in the node budget (PATH-DEV-010). It can be more or less than the path length
+limit. It does not make the request a request with its own `L`: step 1 of PATH-REQ-001 applies. An
+order with no search length uses the follow range.
+
+The path length limit bounds the walked distance of a detour, not only the distance to the target. For
+example, a mob 3 blocks in front of a house of 11 by 11 blocks finds the block behind it with the
+length 48, but not with 32.
+
+**PATH-ORD-002** (`design`, semantic, confidence: medium). An orderer reads the progress of one order, by
+the identity of that order. The progress has one of these values. The value is "running" from the moment of
+the order, before the first search:
+
+| Progress | Meaning |
+|----------|---------|
+| idle | the orderer gave no order |
+| running | the order holds; the mob walks, or a request of the order waits |
+| dropped | another order or a stop took the order away, or the result of the order is no longer kept |
+| arrived | the mob came to the end of a reached path |
+| unreachable, no way | the mob came to the end of a partial path with this reason (PATH-SRC-006), or the search gave no path |
+| unreachable, search limit | the mob came to the end of a partial path with this reason |
+| unreachable, target gone | the entity is not in the dimension |
+| unreachable, column not loaded | the column of the target is not loaded |
+| stuck | a check dropped the path: PATH-FOL-003, PATH-FOL-004 or PATH-ORD-007 |
+
+An entity of the dimension is a player, a mob, or another entity with a body, for example an item on the
+ground.
+
+The values "arrived", "unreachable" and "stuck" are the results of an order. A result ends the order. Thus a
+mob with a partial path walks to the end of that path before an orderer reads "unreachable".
+
+A mob keeps one result: the result of its last order that ended. The order keeps that result until another
+order of the mob ends. A new order and a stop do not clear it. When the mob loses its navigation, the
+result and each identity have no more meaning. An order ends only in phase 4 of a tick (PATH-ORD-009).
+Thus an orderer that reads the progress in each tick always reads the result.
+
+A mind has one identity for all its goals. It is the identity of the last order of the mind. Each goal of
+the mind reads the progress of that order, also when another goal of the mind gave it (`mob-goals.md`,
+GOAL-NAV-005).
+
+"No way" is a proof only when the search met no column that is not loaded. Then the mob cannot come to the
+target while the blocks stay as they are. A column that is not loaded is a barrier for the search
+(PATH-SRC-006). The progress does not state that the search met such a column. Thus an orderer can
+repeat the order after more columns are loaded.
+
+"Search limit" is not a proof of the opposite. A target that is far on open ground gives it, and so does a
+target in a closed room on open ground, because the search never comes to the end of the ground. After "search
+limit", an orderer can give the same order again when the mob came nearer to the target. When it did not,
+the orderer must treat the target as one with no way, or give a larger search length.
+
+"Arrived" is about the target of PATH-REQ-002, not about the target of the order. That target is the
+position on the ground below an entity in the air. Thus a mob below a player that flies has the progress
+"arrived". The reach range is a Manhattan distance between block positions. A player on a fence is
+one block position higher than a player next to it, so the reach range 1 can give "unreachable" where 2
+gives "arrived". An orderer that needs the distance to an entity, for example for an attack, must
+measure it.
+
+**PATH-ORD-003** (`design`, semantic, confidence: medium). A request of an order waits while the mob
+cannot update a path (PATH-REQ-001, step 2). It also waits while the node budget of the tick does not
+permit its search (PATH-ORD-006). The mob keeps its current path while the request waits, but not
+after PATH-ORD-008. PATH-DEV-011 records the difference from the reference.
+
+A recompute that waits for the 20 ticks of PATH-RCP-002, step 1, is not a request that waits. It begins to
+wait for a search (PATH-ORD-006) in the first tick in which it can run. Before that tick, the order does
+each step of PATH-ORD-004 and PATH-ORD-007 as if no block had changed.
+
+Only a search ends a recompute that waits. A request of an order that searches takes the place of the
+recompute. A request of an order that gives the current path (PATH-REQ-001, step 3) does not: the recompute
+continues to wait with its own time. A block change that comes while a request of an order waits also starts a
+recompute (PATH-RCP-001).
+
+Step 3 of PATH-REQ-001 gives the current path to a new order only when that path is a reached path and
+its reach range is at most the reach range of the order. Else the order searches. Thus an order with a
+smaller reach range does not end at the distance of the order before it. PATH-DEV-015 records the
+difference from the reference.
+
+**PATH-ORD-004** (`design`, semantic, confidence: medium). A path leads to a position when one of
+these is true. The reach range is that of the order:
+
+- the position is the target of the path, and the reach range of the path is at most the reach range;
+- the path is a reached path, and the Manhattan distance from its end node to the position is at
+  most the reach range.
+
+An order for an entity compares its path with the target of PATH-REQ-002 for the entity. It makes the
+comparison when the path is done, and in each tick that is 10 or more ticks after the last search of
+the order. The mob must be able to update a path. The result is one of these:
+
+- The path does not lead to the target: the order makes a new request. After a partial path, it makes
+  the request 10 or more ticks after the last search of the order, also when the path is done.
+- The path leads to the target and is done: the order ends. A reached path gives "arrived", and a
+  partial path gives "unreachable".
+- The path leads to the target and is not done: nothing changes.
+
+**PATH-ORD-005** (`design`, semantic, confidence: medium). A request can give no path. An order for an
+entity then keeps a path that is not done (PATH-REQ-004, step 1), and compares again as PATH-ORD-004
+states. In each other case, the order ends with "unreachable, no way". The order also ends when the
+entity is not in the dimension, or when the column of the target is not loaded (PATH-ORD-002).
+
+**PATH-ORD-006** (`design`, semantic, confidence: medium). The searches of one tick in one dimension
+share a node budget. The default is 16384 nodes. A search uses its node budget `B` (PATH-SRC-001), also
+when it pops fewer nodes. The requests have this order: the tick in which the order began to wait for
+a search, from the lowest, then the UUID of the mob, from the lowest. The searches of the longest first
+part of this list whose sum of `B` is at most the budget run in the tick. The first search of the
+list always runs. Each other request waits for the next tick and keeps its place.
+
+The list, the budget and `B` do not depend on the thread count or on wall time. Thus the tick of each
+search does not depend on them.
+
+An orderer that repeats an order in each tick after "unreachable" takes a part of the budget in each tick,
+and the searches of the other mobs wait longer. Thus an orderer must wait before it repeats an order that
+failed. A pause of 20 ticks is sufficient for a mob that has another behaviour in this time. A pause
+is not necessary after "search limit" when the mob moved.
+
+**PATH-ORD-007** (`design`, semantic, confidence: medium). An order has a window without progress. It is
+separate from the stuck window of the path (PATH-FOL-006):
+
+1. The window starts at the position of the mob in the first follower tick of the order.
+2. The window counts the follower ticks in which no request of the order waits.
+3. When the horizontal distance of the mob from the start of the window is `D` or more, the window starts again at
+   the position of the mob. `D` is the value of PATH-FOL-003, with the product of the speed modifier
+   and `movement_speed` as `s`.
+4. When the count is more than 100, the order ends with "stuck".
+
+A new path of the same order does not change the window, and an advance does not change it. Thus a mob
+that cannot follow a target that moves reads "stuck", although its path changes. When `s` is 0, the
+window starts again in each tick, as PATH-FOL-003 never drops the path of such a mob. Thus the order of
+a mob with the movement speed 0 stays "running" until the mob can move again. An orderer that must notice
+this reads the attribute.
+
+**PATH-ORD-008** (`design`, semantic, confidence: medium). A mob can leave its path. Examples are the
+knockback of a hit, a push, a teleport and a change of its position by a command. The follower keeps the
+leg of the path: the line from the position of the mob to the point of the next node (PATH-FOL-001). The
+leg starts again when the path changes and when the next node advances. The mob is off its path when it
+can update a path and one of these is true:
+
+- its horizontal distance from the leg is more than 1 block;
+- its `y` is more than 1 block above the higher end of the leg or below the lower end.
+
+Then the order drops the path in that AI step and makes a request, with no pause. The mob does not walk
+while the request waits, because the old next node can be behind a wall or a drop. A mob in the air
+is checked when it lands.
+
+**PATH-ORD-009** (`design`, semantic, confidence: medium). The orders of one tick have four phases:
+
+1. The minds and the plugin goals of the mobs evaluate (`entity-ai-timing.md`, AIT-CDN-001). The minds give
+   their orders. The order of a plugin goal that stops is taken away (`mob-goals.md`, GOAL-PLG-004).
+2. The other systems that order or stop a mob in the tick do it. The plugins write the wishes of their
+   plugin goals and give the orders of these goals. An order of this phase takes away the order of a
+   mind of the same tick.
+3. The systems that must have the last word do it, for example a system that stops the mobs of other plugins.
+4. Each mob with a navigation follows its path, or searches when its order needs a path. An order that ends
+   gets its result in this phase.
+
+Thus an order of the phases 1 to 3 moves the mob in the same tick, when its search gets its place in the budget
+(PATH-ORD-006). No phase runs while the
+ticks are frozen. The order of two systems of one phase is the choice of their plugins.
+
+**PATH-ORD-010** (`design`, semantic, confidence: medium). A mob has at most one mind. The plugin goals of
+the mob are not a part of the mind. The choice of the mind has these rules:
+
+- An explicit choice names one mob. It gives the mob a mind or states that the mob has none. It holds
+  before each choice by the type of the mob, whichever comes first. The last explicit choice holds.
+- With no explicit choice, each AI plugin names a mind for the types that it knows. The first registered
+  plugin that names one gives it.
+
+A mob gets a navigation with its mind or with its first plugin goal. An explicit choice of no mind also
+leaves the mob with a navigation, so another orderer can drive it. A plugin can also give a navigation to a
+mob with no mind. A mob with no navigation has no guidance and does not walk by itself.
+
+A mob with no mind still evaluates its plugin goals. A mob that loses its navigation loses its input, its
+jump and its look at once, and neither its mind nor its plugin goals evaluate. A mob with `NoAI` true does
+not evaluate a mind or a plugin goal, and does not search or walk. This is also true when a plugin gives it
+a mind, a plugin goal or an order. Its order stays "running".
+
+A change of the mind gives the mob another mind or no mind. It has these results at once:
+
+- The goals of the old mind end. The mob no longer looks around for the old mind.
+- The order of the old mind is taken away, and the mob drops the path of that order.
+- An order that the old mind did not give stays, with its path and its progress.
+- The plugin goals, their orders and the removed goals (`mob-goals.md`, GOAL-PLG-007) stay.
+
+The new mind reads "idle" until it gives its first order.
 
 ## 6. The path follower
 
@@ -743,7 +1008,8 @@ speed modifier of the navigation to the move control.
 navigation: the start tick and the start position. Only three events write them: the acceptance of
 a changed path (PATH-REQ-004, step 4), an advance, and a stuck check. A request that gives the
 current path (PATH-REQ-001, step 3) writes no value of the follower. A recompute is a request, so
-it starts a window only when its path changes. The navigation compares node positions only for the
+it starts a window only when its path changes. PATH-ORD-007 adds a window that a changed path does not
+start again. The navigation compares node positions only for the
 result of a search, never in each tick. The follower can skip the ticks of a resting row
 (PATH-DET-006). This does not change a result: a path after a rest is a changed path, so its
 acceptance starts a window.
@@ -832,7 +1098,7 @@ tick. An experiment measures 0.1165.
 
 ## 8. The recompute of a path
 
-**PATH-RCP-001** (`source_suggested`, semantic, confidence: medium). A block change can trigger a
+**PATH-RCP-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). A block change can trigger a
 recompute for a navigating mob. The trigger needs all these conditions:
 
 - the collision shape of the new state differs from the shape of the old state, for no entity;
@@ -842,14 +1108,16 @@ recompute for a navigating mob. The trigger needs all these conditions:
   from the centre of the changed block to `M` is less than `R²`, where `R` is the node count minus
   the next node index.
 
-**PATH-RCP-002** (`source_suggested`, semantic, confidence: medium). A recompute does these steps:
+**PATH-RCP-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). A recompute does these steps:
 
 1. If the tick of the recompute minus the tick of the last recompute is 20 or less, or the mob
    cannot update a path, the recompute waits. Stop. The follower tries it again in each tick
    (PATH-FOL-001).
 2. Else run a search to the stored target with the stored reach range and the speed modifier of
    the navigation (PATH-REQ-001, steps 1, 2 and 4). Step 1 adjusts the stored target again, so a
-   block change below the target can move it. Accept the result as PATH-REQ-004 states for a
+   block change below the target can move it. When the order of the mob is for
+   an entity (PATH-ORD-001), the search uses the block position of the entity at that time and not the
+   stored target. PATH-DEV-014 records the reference. Accept the result as PATH-REQ-004 states for a
    request of a set of block targets: no path drops the path. The tick of the last recompute becomes
    the current tick. The recompute no longer waits.
 
@@ -858,10 +1126,18 @@ The tick of the last recompute starts at 0. Each tick of this section is the gam
 The end of the path drops a waiting recompute: the path is done, the follower drops it, or a goal
 stops it. PATH-DEV-009 records the reference.
 
+The arenas with a block change confirm the trigger and the wait. A mob turns in the tick in which a block closes
+its lane. When a block with a shape changed 5 ticks before, the mob turns 20 ticks after that first change.
+The change comes from a function, which runs before the game time of its tick advances, so the difference is
+21. When the first change has no shape, the mob turns at once. The recording does not cover the radius of
+PATH-RCP-001 and the end of a waiting recompute.
+
 **PATH-RCP-003** (`design`, semantic, confidence: medium). This server checks the trigger of
 PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The check uses the old and the new
 state of each change of `T`. It reads the guidance state at the start of `T + 1`. It tests each
-navigating mob of the dimension against each change, with no index. The recompute is a request in
+navigating mob of the dimension against the changes. A search structure for the changes is allowed when
+it gives the same result as a test of each change. While the ticks are frozen, the
+changes collect, each position one time. The first tick after the freeze checks them. The recompute is a request in
 the AI step of the mob in tick `T + 1` (PATH-REQ-005). The tick of the last recompute of
 PATH-RCP-002 is `T + 1`. Section 13 records the difference from the reference as PATH-DEV-004.
 
@@ -875,7 +1151,7 @@ trigger.
 inputs only:
 
 - the blocks of the copy of PHY-CMP-009 (AIT-LAG-013), read through the search region;
-- the path type table of the tags of the tick of the search (PATH-PRF-002);
+- the `CollisionTable` of the tick of the search (PATH-PRF-002);
 - the inputs of the mob of PATH-NOD-010;
 - the request: the targets, the reach range, `L` and the node multiplier;
 - the difficulty and the attack target, for the fall limit.
@@ -901,14 +1177,17 @@ PATH-DEV-002.
 run of the AI step of the mob, on the state of AIT-LAG-001. The result applies at the point of the
 request in the same AI step (AIT-LAG-002, PATH-REQ-005).
 
-**PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
-next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.
-Each mob with an AI has an entry, also when it has no path; a mob with `NoAI:1b` has none.
-`Navigation` holds the path, the stored target, the reach range, `L`, the speed modifier, the move
-operation, the wanted position, the timers of PATH-FOL-003 and PATH-FOL-004, the recompute state of
-PATH-RCP-002. `EntityRows::move_rows` moves the entry with
-its row. A despawn of the row removes the entry. The `BTreeMap` keeps the order of the entries
-independent of the thread count.
+**PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob is a part of the state
+of that mob, beside its AI state (AIT-DEC-008) and not in it. It has two parts:
+
+- **The order**: the order of the mob with its identity, and the last result of an order with the identity
+  of that order (PATH-ORD-002). The orderers write the order. The walk writes the result.
+- **The walk**: the waiting request, the path, the stored target, the reach range and the speed modifier.
+  It also holds the leg of PATH-ORD-008, the timers of PATH-FOL-003, PATH-FOL-004 and PATH-ORD-007, and the
+  tick of the last recompute. No orderer writes the walk.
+
+A mob has both parts or none. A mob with no mind can have a navigation (PATH-ORD-010). The navigation stays
+when the AI state goes away. A save holds neither part.
 
 **PATH-DET-006** (`design`, semantic, confidence: high). A mob whose navigation has a path that is
 not done or a waiting recompute does not rest (`physics-architecture.md`,
@@ -928,16 +1207,14 @@ on one core of the reference machine (Apple M4 Max), with warm tables:
 
 A server with many mobs scales with the request rate, not with the mob count.
 
-**PATH-PRF-002** (`design`, semantic, confidence: high). The implementation must keep these tables
-and caches:
+**PATH-PRF-002** (`design`, semantic, confidence: high). The implementation must follow these rules
+for its tables and caches:
 
-- A `PathTypeTable` in `mcrs_minecraft_pathfind`, with two values for each block state: the state
-  path type (one byte) and the top of the collision shape for no entity, for PATH-NOD-002. The
-  table stores the top because `CollisionTable` keeps only the context class of a state with a
-  shape that depends on the entity. The build reads the definitions and the block tags, beside
-  `build_tables` of `entity_physics_plugin.rs`, which already builds again when the registries
-  change. The search of PATH-DET-004 reads the table of the tick of the search, so step G4 needs
-  no version for each search (`physics-architecture.md`, section 15, question 65).
+- No table of its own for the block states. The search reads the state path type and the flags of a
+  state from the `CollisionTable`. The top of the collision shape for no entity (PATH-NOD-002) is
+  the top of the shape without context that the `CollisionTable` gives. The registries bake the
+  `CollisionTable` one time, and all dimensions share it. The search of PATH-DET-004 reads the
+  table of the tick of the search, so a search needs no version of the table.
 - For each search, a cache of section references with their masks, of 64 entries
   (`physics-architecture.md`, section 6.7). `BlockWorld::section` builds the masks from the
   palette in each call, so the search must not call it for each block read.
@@ -969,7 +1246,8 @@ a measurement shows this cost.
 **PATH-INV-001** (`design`, semantic, confidence: high). Two runs of the same search inputs give
 the same list of nodes, bit for bit in each f32 field.
 
-**PATH-INV-002** (`design`, semantic, confidence: high). Each node of a path is in the search region.
+**PATH-INV-002** (`design`, semantic, confidence: high). Each node of a path is in the columns of the
+search region, at or above the lowest `y` (PATH-REQ-003).
 Each step from one node to the next is a neighbour of PATH-NOD-004.
 
 ## 13. Intentional deviations
@@ -1076,6 +1354,71 @@ only where the reference depends on an order that is not part of the world, or o
 - **Test:** a differential test does not change blocks near a path in the 20 ticks before the path
   ends.
 
+### PATH-DEV-010: The node budget follows the path length limit
+
+- **Rule:** PATH-SRC-001.
+- **Reference:** the navigation stores the budget `N` and sets it only at three times. Between these
+  times `N` does not follow `L`. A mob with a base follow range less than 16 and no change of the
+  attribute has `N = floor(base × 16)`.
+- **This document:** `N = floor(L × 16)` at each search. `L` is the search length of the order when the
+  order gives one.
+- **Visible to the client:** rarely. A mob with a base follow range less than 16 can find a longer
+  path.
+- **Test:** a differential test uses mobs with a base follow range of 16 or more.
+
+### PATH-DEV-011: A request of an order waits
+
+- **Rule:** PATH-ORD-003 and PATH-ORD-006.
+- **Reference:** a request of a mob that cannot update a path gives no path at once, and the goal must
+  ask again. The reference has no node budget for a tick: each search runs at the point of its request.
+- **Visible to the client:** yes. A mob that gets an order in the air starts to walk when it lands. In
+  the reference it starts at the next request of its goal. When many mobs ask in one tick, some of them
+  start one or more ticks later.
+- **Test:** a differential test gives orders to mobs on the ground. It keeps the sum of the node
+  budgets of one tick below the budget of PATH-ORD-006.
+
+### PATH-DEV-012: An order for an off-path mob searches again
+
+- **Rule:** PATH-ORD-008.
+- **Reference:** the follower keeps the path of a mob that was moved, and the mob walks in a straight
+  line to its old next node. The stuck check or the timeout ends such a path.
+- **Visible to the client:** yes. After a knockback or a teleport of more than 1 block, the mob takes a
+  way from its new position.
+- **Test:** a differential test does not hit, push or teleport a mob that walks.
+
+### PATH-DEV-013: An order that makes no progress ends
+
+- **Rule:** PATH-ORD-007.
+- **Reference:** each changed path starts the stuck window again, so a mob can push at an obstacle for
+  as long as its target moves.
+- **Visible to the client:** yes. The mob stops after 5 seconds, when its AI does not order again.
+- **Test:** a differential test accepts a stop of a mob that moved less than `D` in 100 ticks.
+
+### PATH-DEV-014: A recompute for an entity goes to its position at that time
+
+- **Rule:** PATH-RCP-002, step 2.
+- **Reference:** each recompute goes to the stored target. For a request for an entity, this is the
+  position of the entity at the last request. The mob goes there until its goal asks again.
+- **Reason:** the order names the entity. A search to its old position gives a path that the next comparison
+  of PATH-ORD-004 replaces.
+- **Visible to the client:** yes, rarely. After a block change near its path, a mob turns to an entity that
+  moved some ticks before a vanilla mob does.
+- **Bug reference:** none.
+- **Test:** a differential test does not change blocks near a mob that follows an entity that moves.
+
+### PATH-DEV-015: An order does not reuse each path to its target
+
+- **Rule:** PATH-ORD-003.
+- **Reference:** a request gives the current path when that path is not done and its target is in the set of
+  targets. The reach range of the path and a partial path make no difference (PATH-REQ-001, step 3).
+- **Reason:** an order must end in its own reach range. An order with a larger search length must be able to
+  find a path where the current path is only a partial path.
+- **Visible to the client:** yes, rarely. A mob that gets a second order for the same target with a smaller
+  reach range walks nearer to the target. In the reference it stops at the end of the first path.
+- **Bug reference:** none.
+- **Test:** a differential test does not give a mob on a path a request for the same target with a smaller
+  reach range. It does not repeat a request for a target that the mob cannot reach.
+
 ### Known vanilla quirks
 
 This server keeps these behaviours of the reference. A test must not report them as defects.
@@ -1101,3 +1444,10 @@ This server keeps these behaviours of the reference. A test must not report them
   not under the open sky, cuts its path before the first node under the open sky. The reference
   applies this rule at each request, as it does the cauldron rule (PATH-DEV-007). A goal sets the
   flag. The rule and its place in PATH-REQ-004 need an experiment.
+- **U6**: a recording of positions did not decide these rules with the label `source_suggested`.
+  PATH-FOL-003: the timeout of PATH-FOL-004 ends a blocked path first, and the goal asks again in the same
+  tick. PATH-REQ-001 and PATH-REQ-004: their results differ only inside the server, or need a goal that
+  this document does not state. PATH-REQ-003: the edge of the region is outside the path length limit.
+  PATH-NOD-001: the start node moves with the first step of the mob. PATH-NOD-004, PATH-NOD-009,
+  PATH-SRC-002 and PATH-MOV-003 state an order or a value that no single walk shows. PATH-MAL-002 is a
+  requirement for later specifications.

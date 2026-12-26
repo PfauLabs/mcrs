@@ -12,8 +12,8 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::SpawnSetup;
@@ -37,7 +37,7 @@ pub(crate) fn spawn_mob_entities(
     registries: Option<Res<CurrentRegistries>>,
     mut ids: ResMut<EntityIdCounter>,
     network_ids: Option<Res<NetworkIds>>,
-    index: Res<MobIndex>,
+    index: Res<EntityIndex>,
     mut spawned_mobs: MessageWriter<MobSpawned>,
     mut batch: Local<Vec<MobSpawnRequest>>,
 ) {
@@ -49,7 +49,7 @@ pub(crate) fn spawn_mob_entities(
         if repeated {
             tracing::warn!(
                 uuid = next.uuid,
-                "a mob with this UUID exists; the spawn is refused"
+                "an entity with this UUID exists; the spawn is refused"
             );
         }
         repeated
@@ -60,7 +60,7 @@ pub(crate) fn spawn_mob_entities(
         if index.get(key).is_some() {
             tracing::warn!(
                 uuid = request.uuid,
-                "a mob with this UUID exists; the spawn is refused"
+                "an entity with this UUID exists; the spawn is refused"
             );
             continue;
         }

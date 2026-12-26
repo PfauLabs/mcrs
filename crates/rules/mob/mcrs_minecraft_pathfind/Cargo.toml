@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
@@ -19,6 +20,9 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_path.workspace = true
 glam.workspace = true
 rustc-hash.workspace = true
+
+[features]
+bevy = ["dep:bevy_ecs"]
 
 [dev-dependencies]
 mcrs_minecraft_physics_fixtures.workspace = true

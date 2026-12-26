@@ -30,13 +30,14 @@ use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
 };
+use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_server::{
     DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, WorldFolder,
 };
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
-use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::{
@@ -164,6 +165,9 @@ fn serve() -> AppExit {
             answers: ConsoleAnswers::Log(english()),
         },
     ));
+    if settings.debug_views {
+        app.add_plugins(MobDebugPlugin);
+    }
     export_metrics(&mut app, settings.metrics_address);
     forward_shutdown_signal(&mut app);
     mcrs_minecraft_engine_server::run_server_loop_with(app, log_console_answers)
@@ -324,8 +328,16 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         login: login_settings(settings),
         upstreams: upstreams(settings),
         selector: selector(settings, world),
+        update_tags: update_tags(settings),
         ..defaults
     })
+}
+
+fn update_tags(settings: &ServerSettings) -> UpdateTags {
+    settings
+        .short_update_tags
+        .clone()
+        .map_or(UpdateTags::Full, |keep| UpdateTags::Short { keep })
 }
 
 fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {

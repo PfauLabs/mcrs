@@ -72,7 +72,7 @@ impl Shape {
     }
 
     #[must_use]
-    pub fn top(&self) -> f64 {
+    pub(crate) fn top(&self) -> f64 {
         let lines = self.lines(Axis::Y);
         let end = match &self.cells {
             Cells::Block([_, rows, _]) => usize::from(rows.end),

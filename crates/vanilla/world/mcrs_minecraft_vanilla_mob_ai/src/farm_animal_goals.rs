@@ -1,11 +1,7 @@
-use core::fmt::Debug;
-use core::hash::Hash;
-use core::marker::PhantomData;
-
 use glam::DVec3;
-use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
-use mcrs_minecraft_goals::Selector;
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -14,58 +10,48 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
+use mcrs_minecraft_mob_view::Progress;
+use mcrs_voxel::BlockPos;
 
-use crate::IDLE_RESET_RANGE;
-use crate::LookAroundGoal;
-use crate::LookAtPlayerGoal;
+use crate::goal_names;
+use crate::look_around::LookAroundGoal;
+use crate::look_at_player::LookAtPlayerGoal;
 use crate::panic;
-use crate::stroll_can_continue;
-use crate::stroll_start_destination;
-use mcrs_minecraft_goals::PathTrack;
+use crate::stroll::IDLE_RESET_RANGE;
+use crate::stroll::stroll_can_continue;
+use crate::stroll::stroll_start_destination;
 
-pub const PIG_GOALS: [GoalSpec; 4] = [
-    GoalSpec::new(1, ControlFlags::MOVE),
-    GoalSpec::new(6, ControlFlags::MOVE),
-    GoalSpec::new(7, ControlFlags::LOOK),
-    GoalSpec::new(8, ControlFlags::MOVE.union(ControlFlags::LOOK)),
+const PIG_GOALS: [KeyedGoal; 4] = [
+    KeyedGoal::new(goal_names::PANIC, 1, ControlFlags::MOVE),
+    KeyedGoal::new(goal_names::STROLL, 6, ControlFlags::MOVE),
+    KeyedGoal::new(goal_names::LOOK_AT_PLAYER, 7, ControlFlags::LOOK),
+    KeyedGoal::new(
+        goal_names::LOOK_AROUND,
+        8,
+        ControlFlags::MOVE.union(ControlFlags::LOOK),
+    ),
 ];
 
-pub trait FarmAnimal: Clone + Copy + Debug + Default + PartialEq + Eq + Hash {
-    const PANIC_SPEED: f32;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FarmAnimal {
+    Pig,
+    Cow,
+    Sheep,
+    Chicken,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Pig;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Cow;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Sheep;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Chicken;
-
-impl FarmAnimal for Pig {
-    const PANIC_SPEED: f32 = 1.25;
+impl FarmAnimal {
+    const fn panic_speed(self) -> f32 {
+        match self {
+            Self::Pig | Self::Sheep => 1.25,
+            Self::Cow => 2.0,
+            Self::Chicken => 1.4,
+        }
+    }
 }
-
-impl FarmAnimal for Cow {
-    const PANIC_SPEED: f32 = 2.0;
-}
-
-impl FarmAnimal for Sheep {
-    const PANIC_SPEED: f32 = 1.25;
-}
-
-impl FarmAnimal for Chicken {
-    const PANIC_SPEED: f32 = 1.4;
-}
-
-pub type PigGoals = FarmAnimalGoals<Pig>;
-pub type CowGoals = FarmAnimalGoals<Cow>;
-pub type SheepGoals = FarmAnimalGoals<Sheep>;
-pub type ChickenGoals = FarmAnimalGoals<Chicken>;
 
 const PANIC: usize = 0;
 const STROLL: usize = 1;
@@ -75,50 +61,53 @@ const LOOK_AROUND: usize = 3;
 const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
-static PIG_RULES: AiRules = AiRules {
-    idle_reset_range: IDLE_RESET_RANGE,
-};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct FarmAnimalGoals<A> {
-    selector: Selector,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FarmAnimalGoals {
+    pub animal: FarmAnimal,
     goals: GoalStates,
-    animal: PhantomData<A>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 struct GoalStates {
-    path: PathTrack,
     look_at_player: LookAtPlayerGoal,
     look_around: LookAroundGoal,
 }
 
-impl<A: FarmAnimal> FarmAnimalGoals<A> {
+impl FarmAnimalGoals {
     #[must_use]
-    pub fn selector(&self) -> &Selector {
-        &self.selector
+    pub fn new(animal: FarmAnimal) -> Self {
+        Self {
+            animal,
+            goals: GoalStates::default(),
+        }
     }
 }
 
-impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
+impl MobAi for FarmAnimalGoals {
     fn rules(&self) -> &'static AiRules {
-        &PIG_RULES
+        &AiRules {
+            idle_reset_range: IDLE_RESET_RANGE,
+        }
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        &PIG_GOALS
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        let mut goals = PigTurn::<A, W, P> {
+        let mut mind = PigTurn {
+            animal: self.animal,
             turn,
             goals: &mut self.goals,
             intents,
             destination: None,
-            animal: PhantomData,
         };
-        self.selector.evaluate(&mut goals, turn.view.disabled);
-        intents.panic = Some(if self.selector.is_running(PANIC) {
+        goals.evaluate(&mut mind, turn.view.disabled);
+        intents.panic = Some(if goals.is_running(goal_names::PANIC) {
             Panic::Panicking
         } else {
             Panic::Calm
@@ -126,21 +115,15 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
     }
 }
 
-struct PigTurn<'s, 't, 'a, A, W: ?Sized, P: ?Sized> {
+struct PigTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     turn: &'t Turn<'a, W, P>,
     goals: &'s mut GoalStates,
     intents: &'s mut Intents,
     destination: Option<DVec3>,
-    animal: PhantomData<A>,
+    animal: FarmAnimal,
 }
 
-impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
-    for PigTurn<'_, '_, '_, A, W, P>
-{
-    fn specs(&self) -> &[GoalSpec] {
-        &PIG_GOALS
-    }
-
+impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PigTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
         let turn = self.turn;
         self.destination = match goal {
@@ -157,7 +140,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
 
     fn can_continue(&mut self, goal: usize) -> bool {
         let turn = self.turn;
-        let path_running = self.goals.path.is_running(turn.view);
+        let path_running = turn.view.path == Progress::Running;
         match goal {
             PANIC => path_running,
             STROLL => stroll_can_continue(turn, path_running),
@@ -172,14 +155,15 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
         match goal {
             PANIC | STROLL => {
                 let speed = if goal == PANIC {
-                    A::PANIC_SPEED
+                    self.animal.panic_speed()
                 } else {
                     STROLL_SPEED
                 };
                 if let Some(destination) = self.destination.take() {
-                    self.goals
-                        .path
-                        .request(turn, destination, speed, self.intents);
+                    let target = PathTarget::Block(BlockPos::from(destination));
+                    let mut order = PathOrder::to(target);
+                    order.speed_modifier = speed;
+                    self.intents.path = Some(PathIntent::Go(order));
                 }
             }
             LOOK_AT_PLAYER => self.goals.look_at_player.start(turn),
@@ -190,7 +174,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
 
     fn stop(&mut self, goal: usize) {
         match goal {
-            STROLL => self.goals.path.clear(self.intents),
+            STROLL => self.intents.path = Some(PathIntent::Stop),
             LOOK_AT_PLAYER => self.goals.look_at_player.stop(),
             LOOK_AROUND => self.goals.look_around.stop(self.intents),
             _ => {}

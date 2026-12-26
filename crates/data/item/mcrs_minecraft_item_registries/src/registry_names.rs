@@ -7,9 +7,18 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SetForm {
+    #[default]
+    Names,
+    Members,
+}
+
 pub struct RegistryNames<'a> {
     registries: &'a Registries,
     items: Option<&'a ItemTable>,
+    form: SetForm,
 }
 
 impl<'a> RegistryNames<'a> {
@@ -18,13 +27,20 @@ impl<'a> RegistryNames<'a> {
         Self {
             registries,
             items: Some(items),
+            form: SetForm::Names,
         }
+    }
+
+    #[must_use]
+    pub fn in_form(self, form: SetForm) -> Self {
+        Self { form, ..self }
     }
 
     pub(crate) fn without_items(registries: &'a Registries) -> Self {
         Self {
             registries,
             items: None,
+            form: SetForm::Names,
         }
     }
 }
@@ -58,5 +74,37 @@ impl NameLookup for RegistryNames<'_> {
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let name = self.registries.tag_name_of(table.registry(), id)?;
         Some(name.as_location())
+    }
+
+    fn lists_tags(&self) -> bool {
+        self.form == SetForm::Members
+    }
+
+    fn tag_members(&self, table: NameTable, id: u16) -> Option<&[u16]> {
+        let tag_only = matches!(table, NameTable::DamageType | NameTable::BannerPattern);
+        if !self.lists_tags() || tag_only {
+            return None;
+        }
+        self.registries.tag_members_of(table.registry(), id)
+    }
+}
+
+#[cfg(feature = "bevy")]
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct ListedNames<'w> {
+    form: Option<bevy_ecs::system::Res<'w, SetForm>>,
+    registries: Option<bevy_ecs::system::Res<'w, mcrs_minecraft_registries::CurrentRegistries>>,
+    items: Option<bevy_ecs::system::Res<'w, ItemTable>>,
+}
+
+#[cfg(feature = "bevy")]
+impl ListedNames<'_> {
+    #[must_use]
+    pub fn get(&self) -> Option<RegistryNames<'_>> {
+        let form = *self.form.as_deref()?;
+        if form == SetForm::Names {
+            return None;
+        }
+        Some(RegistryNames::new(self.registries.as_deref()?, self.items.as_deref()?).in_form(form))
     }
 }

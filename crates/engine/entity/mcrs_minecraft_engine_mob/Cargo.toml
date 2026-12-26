@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob"
-description = "The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes and the spawn request"
+description = "The mob of a dimension world as other crates read it: the mob components, the entity index, the mob changes and the spawn request"
 version.workspace = true
 edition.workspace = true
 
@@ -20,3 +20,4 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_swing.workspace = true
 rustc-hash.workspace = true
+smallvec.workspace = true

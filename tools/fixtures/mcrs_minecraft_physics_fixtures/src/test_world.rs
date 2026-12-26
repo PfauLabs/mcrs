@@ -164,6 +164,7 @@ pub struct TestBlocks {
     pub scaffolding: BlockStateId,
     pub powder_snow: BlockStateId,
     pub water: BlockStateId,
+    pub cauldron: BlockStateId,
 }
 
 const PIXEL: f64 = 1.0 / 16.0;
@@ -199,7 +200,7 @@ impl TestBlocks {
         };
         let plain = BlockFlags::empty();
         let default = BlockMotion::DEFAULT;
-        let _air = push(&[], plain, default);
+        let _air = push(&[], BlockFlags::AIR, default);
         let stone = push(
             &[cube([0.0; 3], [1.0; 3])],
             BlockFlags::SUFFOCATES | BlockFlags::SOLID_RENDER | BlockFlags::LEGACY_SOLID,
@@ -349,6 +350,17 @@ impl TestBlocks {
                 path: PathType::Open,
             })
             .unwrap_or(BlockStateId::AIR);
+        let cauldron = builder
+            .push(StateSpec {
+                boxes: &[],
+                context: None,
+                flags: BlockFlags::CAULDRON,
+                inside: InsideEffect::None,
+                inside_shape: InsideBoxes::FullCube,
+                motion: default,
+                path: PathType::Open,
+            })
+            .unwrap_or(BlockStateId::AIR);
         Self {
             table: builder.build(),
             stone,
@@ -371,6 +383,7 @@ impl TestBlocks {
             scaffolding,
             powder_snow,
             water,
+            cauldron,
         }
     }
 

@@ -16,6 +16,9 @@ mod sound_holder;
 mod spawn_info;
 mod translate_error;
 
+pub use data::KEPT_TAG_PROTOCOLS;
+pub use data::KEPT_TAGS;
+pub use data::KeptTag;
 pub use direction::Direction;
 pub use editor::Editor;
 pub use editor::Edits;

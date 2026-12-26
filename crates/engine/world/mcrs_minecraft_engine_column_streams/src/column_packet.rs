@@ -18,6 +18,7 @@ use tracing::warn;
 use crate::block_entity_packet::packet_entry;
 use crate::light_codec::{build_fullbright_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 
 pub(crate) fn section_direct_bits(
     blocks: &Blocks,
@@ -58,6 +59,7 @@ pub(crate) fn encode_stored_column(
     direct_bits: SectionDirectBits,
     blocks: &Blocks,
     light: StoredLight,
+    names: Option<&RegistryNames<'_>>,
 ) -> Option<Bytes> {
     let mut data = Vec::with_capacity(16 * 1024);
     for section in &stored.sections {
@@ -84,7 +86,7 @@ pub(crate) fn encode_stored_column(
             let state = stored
                 .block_state(column, entry.position())
                 .unwrap_or(BlockStateId::AIR);
-            match packet_entry(entry, state, blocks) {
+            match packet_entry(entry, state, blocks, names) {
                 Ok(entry) => Some(entry),
                 Err(err) => {
                     warn!(%err, "encoding a block entity for the wire");
@@ -111,10 +113,7 @@ pub(crate) fn encode_stored_column(
     let encoded = ClientboundLevelChunkWithLight {
         pos: column,
         chunk_data: ChunkData {
-            heightmaps: heightmaps
-                .into_iter()
-                .map(|(kind, longs)| (kind, Cow::Owned(longs)))
-                .collect(),
+            heightmaps,
             data: &data,
             block_entities: Cow::Owned(block_entities),
         },
@@ -139,17 +138,17 @@ const MOTION_BLOCKING: i32 = 4;
 
 const MOTION_BLOCKING_NO_LEAVES: i32 = 5;
 
-fn client_heightmaps(
-    surface: &SurfaceHeightmap,
-    motion: &MotionHeightmap,
-    no_leaves: &NoLeavesHeightmap,
-) -> Vec<(VarInt, Vec<u64>)> {
+fn client_heightmaps<'a>(
+    surface: &'a SurfaceHeightmap,
+    motion: &'a MotionHeightmap,
+    no_leaves: &'a NoLeavesHeightmap,
+) -> Vec<(VarInt, Cow<'a, [u64]>)> {
     vec![
-        (VarInt(WORLD_SURFACE), surface.0.raw_longs().to_vec()),
-        (VarInt(MOTION_BLOCKING), motion.0.raw_longs().to_vec()),
+        (VarInt(WORLD_SURFACE), Cow::Borrowed(surface.0.raw_longs())),
+        (VarInt(MOTION_BLOCKING), Cow::Borrowed(motion.0.raw_longs())),
         (
             VarInt(MOTION_BLOCKING_NO_LEAVES),
-            no_leaves.0.raw_longs().to_vec(),
+            Cow::Borrowed(no_leaves.0.raw_longs()),
         ),
     ]
 }
@@ -203,10 +202,7 @@ mod tests {
 
         let mut bytes = Vec::new();
         ChunkData {
-            heightmaps: maps
-                .iter()
-                .map(|(kind, data)| (*kind, Cow::Borrowed(data.as_slice())))
-                .collect(),
+            heightmaps: maps,
             data: &[],
             block_entities: Cow::Borrowed(&[]),
         }
@@ -255,6 +251,7 @@ mod tests {
             direct_bits,
             blocks,
             StoredLight::Fullbright,
+            None,
         )
         .expect("the column encodes");
 

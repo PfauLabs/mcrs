@@ -8,10 +8,12 @@ mod capture_file;
 mod chain;
 mod copies;
 mod manifest;
+mod nbt_sets;
 mod pipeline;
 mod prepared;
 mod selector;
 mod shared_form;
+mod short_tags;
 #[path = "../../../mcrs_minecraft_protocol_translation_core/tests/it/wire_names.rs"]
 mod wire_names;
 

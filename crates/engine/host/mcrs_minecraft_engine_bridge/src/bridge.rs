@@ -40,6 +40,7 @@ pub fn run_outbound_flush(world: &mut World) {
 
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_network::SharedFrames;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::{
@@ -60,6 +61,7 @@ use tracing::{debug, warn};
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
 use crate::crowd_batches::CrowdBatches;
 use crate::equal_packets::{EqualPackets, KeptRuns};
+use crate::listed_payload::list_payload;
 use crate::player_chat_index::encode_body;
 use crate::session::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -76,6 +78,7 @@ pub struct OutboundScratch {
     run: RunBuffer,
     equal: EqualPackets,
     kept: KeptRuns,
+    text: Vec<u8>,
 }
 
 type PlacedSessions<'w, 's> = Query<
@@ -97,6 +100,7 @@ pub fn bridge_outbound(
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut scratch: Local<OutboundScratch>,
+    listed: ListedNames,
 ) {
     let OutboundScratch {
         recipients,
@@ -104,8 +108,18 @@ pub fn bridge_outbound(
         run,
         equal,
         kept,
+        text,
     } = &mut *scratch;
-    let mut messages = messages.drain().peekable();
+    let names = listed.get();
+    let mut messages = messages
+        .drain()
+        .map(|mut message| {
+            if let Some(names) = &names {
+                list_payload(&mut message.data, names, text);
+            }
+            message
+        })
+        .peekable();
     while let Some(msg) = messages.next() {
         telemetry.outbound_messages_consumed_total += 1;
         recipients.clear();

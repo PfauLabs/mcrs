@@ -204,34 +204,44 @@ fn add_entity_of_a_frostbite_spawns_a_zombie() {
 
 #[test]
 fn zombie_entity_data_loses_index_19() {
+    let family = [
+        "zombie",
+        "husk",
+        "drowned",
+        "zombified_piglin",
+        "zombie_villager",
+        "frostbite",
+    ];
     let cases: [(&[u8], Option<&[u8]>); 2] = [
         (&[19, 8, 1, 0xFF], None),
         (&[20, 1, 5, 0xFF], Some(&[19, 1, 5, 0xFF])),
     ];
-    for (entries, expected) in cases {
-        let mut session = Driver::player(7);
-        run(
-            &mut session,
-            source::ADD_ENTITY,
-            &spawn(3, id(778, "entity_type", "zombie")),
-        );
-        let expected: Vec<_> = expected
-            .map(|entries| {
-                (
-                    target::SET_ENTITY_DATA,
-                    [var_int(3), entries.to_vec()].concat(),
-                )
-            })
-            .into_iter()
-            .collect();
+    for kind in family {
+        for (entries, expected) in cases {
+            let mut session = Driver::player(7);
+            run(
+                &mut session,
+                source::ADD_ENTITY,
+                &spawn(3, id(778, "entity_type", kind)),
+            );
+            let expected: Vec<_> = expected
+                .map(|entries| {
+                    (
+                        target::SET_ENTITY_DATA,
+                        [var_int(3), entries.to_vec()].concat(),
+                    )
+                })
+                .into_iter()
+                .collect();
 
-        let records = run(
-            &mut session,
-            source::SET_ENTITY_DATA,
-            &[var_int(3), entries.to_vec()].concat(),
-        );
+            let records = run(
+                &mut session,
+                source::SET_ENTITY_DATA,
+                &[var_int(3), entries.to_vec()].concat(),
+            );
 
-        assert_eq!(records, expected, "{entries:?}");
+            assert_eq!(records, expected, "{kind} {entries:?}");
+        }
     }
 }
 

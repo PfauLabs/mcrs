@@ -1,6 +1,9 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::world::{EntityRef, EntityWorldMut};
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape_codec::listed_value;
+use mcrs_minecraft_text::Text;
 
 use crate::tab_components::{
     TabFooter, TabGameMode, TabHeader, TabName, TabOrder, TabPing, TabPrefix, TabSkin,
@@ -61,6 +64,18 @@ impl TabLook {
         }
     }
 
+    pub fn list_tags(&mut self, names: &impl NameLookup) {
+        let texts = [
+            self.prefix.as_mut().map(|prefix| &mut prefix.0),
+            self.name.as_mut().map(|name| &mut name.0),
+            self.header.as_mut().map(|header| &mut header.0),
+            self.footer.as_mut().map(|footer| &mut footer.0),
+        ];
+        for text in texts.into_iter().flatten() {
+            list_text(text, names);
+        }
+    }
+
     pub fn restore(self, player: &mut EntityWorldMut<'_>) {
         set(player, self.prefix);
         set(player, self.name);
@@ -70,6 +85,12 @@ impl TabLook {
         set(player, self.game_mode);
         set(player, self.header);
         set(player, self.footer);
+    }
+}
+
+pub(crate) fn list_text(text: &mut Text, names: &impl NameLookup) {
+    if let Some(listed) = listed_value(text, names) {
+        *text = listed;
     }
 }
 

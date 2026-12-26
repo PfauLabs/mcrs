@@ -11,6 +11,9 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_item_shape_codec.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_tasks.workspace = true

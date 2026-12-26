@@ -1,4 +1,5 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
@@ -170,4 +171,12 @@ pub fn names_source_only_attribute(layouts: Option<LayoutPair>, tag: &NbtTag) ->
     names_any(tag, &|field, key| {
         field == ATTRIBUTE && source_only_in(layouts, KeyTable::Attribute, key)
     })
+}
+
+#[must_use]
+pub fn keeps_member(layouts: Option<LayoutPair>, table: NameTable, member: &NbtTag) -> bool {
+    let NbtTag::String(key) = member else {
+        return true;
+    };
+    table != NameTable::Attribute || !source_only_in(layouts, KeyTable::Attribute, key)
 }

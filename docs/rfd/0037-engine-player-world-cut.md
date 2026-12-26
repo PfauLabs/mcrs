@@ -498,7 +498,7 @@ Each crate gets the shape of the plugin rule of RFD 26: the components and resou
 crates read are the lower part, and the systems and the plugin are the upper part.
 
 **`engine_physics`.** The new crate `engine_mob` in `crates/engine/entity` holds `mobs`,
-`mob_swing`, `mob_index`, `mob_publish`, `mob_changes`, `entity_writes`, `mob_spawn_request`,
+`mob_swing`, `entity_index`, `mob_publish`, `mob_changes`, `entity_writes`, `mob_spawn_request`,
 `physics_tables`. It has 9 entries. It is the mob as other crates read it. `engine_physics`
 keeps the two plugins, the crowd hits, the mob spawn with its four helper files, the swing of a
 mob and the despawn. It has 12 entries. The cut needs no placement.

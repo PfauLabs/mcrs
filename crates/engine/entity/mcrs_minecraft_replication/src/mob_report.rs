@@ -3,6 +3,7 @@ use crate::mob_signal::MobSignal;
 use crate::reported_entry::ReportedEntry;
 use crate::spawn_look::SpawnLook;
 use glam::DVec3;
+use mcrs_minecraft_debug_value::DebugChange;
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::WireStack;
@@ -17,6 +18,7 @@ pub enum MobReport {
     Stack(WireStack),
     Entries(Vec<ReportedEntry>),
     Attribute(AttributeState),
+    Debug(DebugChange),
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1,3 +1,4 @@
+use crate::debug_ledger::DebugLedger;
 use crate::delivery::Delivery;
 use crate::delta_base::DeltaBase;
 use crate::hold_set::HoldSet;
@@ -42,6 +43,7 @@ pub struct EntityCodec {
     delimiter: Option<Bytes>,
     delivery: Delivery,
     mobs: MobTrackers,
+    debug: DebugLedger,
     moving: Vec<EntityId>,
     restated: Vec<EntityId>,
     signals: BTreeMap<SignalKey, PendingSignal>,
@@ -122,6 +124,7 @@ impl EntityCodec {
 
     fn join(&mut self, subject: EntityId, spawn: &PlayerSpawn) {
         self.owners.insert(spawn.viewer, subject);
+        self.debug.remove_viewer(spawn.viewer);
         self.delivery.remember(spawn.viewer);
         self.subjects.insert(
             subject,
@@ -148,6 +151,7 @@ impl EntityCodec {
         let viewer = state.viewer;
         if self.owners.get(&viewer) == Some(&subject) {
             self.owners.remove(&viewer);
+            self.debug.remove_viewer(viewer);
             self.delivery.remember(viewer);
             self.closed.insert(viewer, OnEqual::Keep);
         }
@@ -174,7 +178,10 @@ impl EntityCodec {
                 | EntityEvent::Hide
                 | EntityEvent::Show
                 | EntityEvent::Respawn => {}
-                EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
+                EntityEvent::Despawn if self.mobs.contains(subject) => {
+                    self.mobs.despawn(subject);
+                    self.debug.remove_subject(subject);
+                }
                 EntityEvent::Despawn => self.despawn(subject),
             }
         }
@@ -249,6 +256,11 @@ impl EntityCodec {
                     state.spawn_profile.clone_from(profile);
                 }
             }
+            PlayerData::DebugReceiver(receiver) => {
+                if let Some(state) = self.subjects.get(&subject) {
+                    self.debug.set_receiver(state.viewer, *receiver);
+                }
+            }
         }
     }
 
@@ -259,6 +271,11 @@ impl EntityCodec {
             MobReport::Stack(stack) => self.mobs.record_stack(subject, stack),
             MobReport::Entries(entries) => self.mobs.record_entries(subject, entries),
             MobReport::Attribute(attribute) => self.mobs.record_attribute(subject, attribute),
+            MobReport::Debug(change) => {
+                if self.mobs.contains(subject) {
+                    self.debug.record(subject, change);
+                }
+            }
             MobReport::Signal(signal @ MobSignal::Swing { .. }) => {
                 self.signal(subject, *signal, signal.recipients());
             }
@@ -403,6 +420,7 @@ impl EntityCodec {
                 chunks.extend(self.last_signals(subject));
             }
             self.mobs.lose(viewer, subject);
+            self.debug.lose(viewer, subject);
         }
         let entity_ids: Vec<VarInt> = subjects.iter().copied().map(wire_id).collect();
         match record(&ClientboundRemoveEntities { entity_ids }) {
@@ -508,6 +526,7 @@ impl ReplicationCodec for EntityCodec {
             Hold::Forget => {
                 self.delivery.drop_owed(viewer);
                 self.mobs.forget(viewer);
+                self.debug.forget(viewer);
                 self.holds.remove_viewer(viewer);
                 if self.owners.contains_key(&viewer) {
                     self.delivery.forget(viewer);
@@ -531,6 +550,8 @@ impl ReplicationCodec for EntityCodec {
         self.tick = tick;
         self.send_signals();
         self.mobs.finish_tick(tick, &self.holds, &mut self.delivery);
+        self.debug
+            .finish_tick(&self.holds, &self.mobs, &mut self.delivery);
         self.delivery.drain(out);
     }
 

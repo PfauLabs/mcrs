@@ -24,7 +24,7 @@ impl<A> AiPanicCauses<A> {
     }
 
     #[must_use]
-    pub fn contains(&self, damage_type: u32) -> bool {
+    pub(crate) fn contains(&self, damage_type: u32) -> bool {
         self.ids.binary_search(&damage_type).is_ok()
     }
 

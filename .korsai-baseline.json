@@ -1373,16 +1373,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_mob_ai::ai_panic_causes::AiPanicCauses::contains",
-      "fingerprint": "2de6c9a09375085a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_mob_ai::block_goal_world::BlockGoalWorld",
-      "fingerprint": "83e0116fb118332f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_player_flow::departure::CarriedPlayer::transform",
       "fingerprint": "1be37e3532ee135d"
     },
@@ -1740,16 +1730,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_game_rule::preset::GameRuleValues::set_vanilla",
       "fingerprint": "7b1361aaa7a84d07"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_goals::selector::Selector::CAPACITY",
-      "fingerprint": "7ec4aaf3ab3cab71"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_goals::selector::Selector::is_examined",
-      "fingerprint": "dd87c58d4e284be3"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -2320,71 +2300,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_mesh_format::tint::FIXED_TINTS",
       "fingerprint": "213756986dc7e420"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_ai::ground_cell::GroundCell::is_walkable",
-      "fingerprint": "c2611f66abab068b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::angles::pitch_to",
-      "fingerprint": "5c07734f0aa7d9fb"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::angles::turn_toward",
-      "fingerprint": "71b6c3c72ead02d0"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::angles::yaw_to",
-      "fingerprint": "11f0490511cd4950"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::IN_LIQUID",
-      "fingerprint": "fdabc39dee8dd654"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::PASSENGER",
-      "fingerprint": "21942f1c74021444"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::contains",
-      "fingerprint": "ff29b93596d0c7bd"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::follower::Follower::applied",
-      "fingerprint": "2c5d7fbed10f9412"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::look_control::Head",
-      "fingerprint": "7d5b28f51d6a963a"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::look_control::LookControl",
-      "fingerprint": "c4096fa26096c7dc"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::move_control::MoveControl",
-      "fingerprint": "a0047d0b3f9064fc"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::move_control::MoveStep",
-      "fingerprint": "369febc2c65a0d49"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::move_control::mob_speed",
-      "fingerprint": "911c3b998ecaf2c8"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -3060,161 +2975,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_light::light_plugin::publish_light",
       "fingerprint": "10e9be5005c1b525"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Chicken",
-      "fingerprint": "6898c209435fd88f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Cow",
-      "fingerprint": "c74ede655ec93527"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::FarmAnimal",
-      "fingerprint": "86ea32d78b18bbe4"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::PIG_GOALS",
-      "fingerprint": "76333b210ff0e863"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Pig",
-      "fingerprint": "2503b3650382a8ec"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Sheep",
-      "fingerprint": "1509bc35856e18c7"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::float::Immersion",
-      "fingerprint": "c98c62e1a3661d4b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::look_around::LookAroundGoal",
-      "fingerprint": "41d68d81e66b3aca"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::look_at_player::LOOK_CHANCE",
-      "fingerprint": "d73870ae33e3e667"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::look_at_player::LOOK_HOLD",
-      "fingerprint": "ce0d3d84f9ae482e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::look_at_player::LookAtPlayerGoal",
-      "fingerprint": "abe1eb2421328d79"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::look_at_player::nearest_player",
-      "fingerprint": "b39ac5adbbcc06e7"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::panic::PANIC_FRESH_TICKS",
-      "fingerprint": "f09b078720c3931e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::panic::panic_destination",
-      "fingerprint": "c1c27df9e3dd086b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::panic::panic_record_fresh",
-      "fingerprint": "eadefb9aa3859e27"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::LOOK_AROUND_START",
-      "fingerprint": "7c82b97faaecce96"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::LOOK_AROUND_WAIT",
-      "fingerprint": "bfc2ab757aa5e5fb"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::LOOK_AT_PLAYER_COUNT",
-      "fingerprint": "c7a08a5d91fea75b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::LOOK_AT_PLAYER_WAIT",
-      "fingerprint": "64ec1c5dc5dcd8d5"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::PANIC_SEARCH",
-      "fingerprint": "91117f7899502d50"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::STROLL_SEARCH",
-      "fingerprint": "a71ec9d552fea3c9"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::STROLL_WAIT",
-      "fingerprint": "5f539dabed119540"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::random_position::SearchRange",
-      "fingerprint": "c027298c6603d586"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::random_position::default_search",
-      "fingerprint": "5086ad1223c9149b"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::random_position::land_search",
-      "fingerprint": "3793d05f63d72955"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::IDLE_RESET_RANGE",
-      "fingerprint": "93e86a84c6559bd2"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::STROLL_CHANCE",
-      "fingerprint": "8b0210ee4f28dd47"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::STROLL_IDLE_LIMIT",
-      "fingerprint": "60f1d3405770e61d"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::stroll_can_continue",
-      "fingerprint": "f9b56329489a7ddd"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::stroll_is_eligible",
-      "fingerprint": "cd49c22a00699981"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::stroll::stroll_start_destination",
-      "fingerprint": "dd1014a9b64176aa"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6023,61 +5783,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::union",
-      "fingerprint": "91a7617b228b2391"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::follower::Follower::accept",
-      "fingerprint": "c382c46d32c74a37"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::follower::Follower::path",
-      "fingerprint": "5d22fcd2f4548d94"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::mob_control::MobControl::end_reason",
-      "fingerprint": "45f94743628a93cc"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::mob_control::MobControl::has_path",
-      "fingerprint": "df3ac89ee8774378"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::control_flags::ControlFlags::JUMP",
-      "fingerprint": "782a120b0616fadc"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::control_flags::ControlFlags::TARGET",
-      "fingerprint": "adf7d14670e5b439"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::control_flags::ControlFlags::contains",
-      "fingerprint": "47f45fb6fc153a69"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::control_flags::ControlFlags::is_empty",
-      "fingerprint": "9bd97a4d9ff5d70e"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::mob_view::MobFlags::BABY",
-      "fingerprint": "2fe605d66ede6144"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_view::mob_view::MobFlags::without",
-      "fingerprint": "3817700cba77242c"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_move_predict::prediction::Prediction::accepted",
       "fingerprint": "b31abd7a4ea6a893"
     },
@@ -6485,26 +6190,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_vanilla_light::cold_light::ColdLightLink::answered",
       "fingerprint": "fb8fba2209efbb7f"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::FarmAnimalGoals::selector",
-      "fingerprint": "43f5900dde652477"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::float::float_holds",
-      "fingerprint": "65c6d60dd62d3845"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::float::float_jumps",
-      "fingerprint": "cc2d4f758bff0446"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::FLOAT_JUMP",
-      "fingerprint": "82ba6780d59aa0f9"
     },
     {
       "rule": "unwired-code",

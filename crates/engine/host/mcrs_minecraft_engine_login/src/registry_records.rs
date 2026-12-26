@@ -5,12 +5,13 @@ use bevy_ecs::prelude::Resource;
 use mcrs_minecraft_engine_connection::{PreGameTask, TickWake};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::{PreparedPart, TransformFault};
-use mcrs_minecraft_protocol::{CompressionThreshold, EncodedBody};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, EncodedBody};
 use mcrs_minecraft_protocol_translation::{
-    Hop, Installed, PreparedConfiguration, PreparedConfigurationBuilder, PreparedVersion, Transform,
+    Hop, Installed, PreparedConfiguration, PreparedConfigurationBuilder, PreparedVersion,
+    Transform, UpdateTags,
 };
 use mcrs_minecraft_registries::{ClientPacks, NetworkSnapshot, Registries};
-use tracing::error;
+use tracing::{error, warn};
 
 struct Preparing {
     packs: ClientPacks,
@@ -29,11 +30,13 @@ impl RegistryRecords {
     pub(crate) fn new(
         registries: &Registries,
         threshold: CompressionThreshold,
+        update_tags: &UpdateTags,
     ) -> Result<Self, String> {
         let network = NetworkSnapshot::new(registries).map_err(|error| error.to_string())?;
-        let full = configuration(&network, ClientPacks::Unknown, threshold)
+        warn_of_unknown_tags(&network, update_tags)?;
+        let full = configuration(&network, ClientPacks::Unknown, threshold, update_tags)
             .map_err(|error| format!("with all data: {error}"))?;
-        let by_reference = configuration(&network, ClientPacks::Known, threshold)
+        let by_reference = configuration(&network, ClientPacks::Known, threshold, update_tags)
             .map_err(|error| format!("with the known packs by reference: {error}"))?;
         Ok(Self {
             full,
@@ -93,12 +96,29 @@ impl RegistryRecords {
     }
 }
 
+fn warn_of_unknown_tags(network: &NetworkSnapshot, update_tags: &UpdateTags) -> Result<(), String> {
+    let UpdateTags::Short { keep } = update_tags else {
+        return Ok(());
+    };
+    let packet = ClientboundUpdateTags::decode(&mut network.tags())
+        .map_err(|error| format!("tags: {error}"))?;
+    let names = || packet.registries.iter().flat_map(|registry| &registry.tags);
+    for tag in keep {
+        if !names().any(|known| known.name == tag.as_str()) {
+            warn!("no registry has the tag {tag} of the tags that the short packet keeps");
+        }
+    }
+    Ok(())
+}
+
 fn configuration(
     network: &NetworkSnapshot,
     packs: ClientPacks,
     threshold: CompressionThreshold,
+    update_tags: &UpdateTags,
 ) -> Result<PreparedConfiguration, String> {
-    let mut configuration = PreparedConfigurationBuilder::new(threshold);
+    let mut configuration =
+        PreparedConfigurationBuilder::new(threshold).with_update_tags(update_tags.clone());
     let registries = network.registry_data(ClientPacks::Unknown);
     for ((registry, full), (_, sent)) in registries.zip(network.registry_data(packs)) {
         let full = EncodedBody::<ClientboundRegistryData>::new(full);
@@ -109,7 +129,7 @@ fn configuration(
         .map_err(|error| format!("registry {registry}: {error}"))?;
     }
     configuration
-        .push(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()))
+        .push_update_tags(&EncodedBody::<ClientboundUpdateTags>::new(network.tags()))
         .map_err(|error| format!("tags: {error}"))?;
     Ok(configuration.build())
 }

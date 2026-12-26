@@ -15,11 +15,13 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Age;
@@ -27,7 +29,6 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SpawnLook;
 
-use crate::spawn_requested::FixedKey;
 use crate::wire_stack::wire_stack_of;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launching;
@@ -50,7 +51,7 @@ pub(crate) struct Newcomer {
 pub(crate) fn spawn_motions(
     mut commands: Commands,
     pending: Populated<
-        (Entity, &Dropped, Option<&Launching>, Option<&FixedKey>),
+        (Entity, &Dropped, Option<&Launching>, Option<&EntityUuid>),
         (With<Kind>, Without<Body>),
     >,
     births: EntityBirths,
@@ -58,6 +59,7 @@ pub(crate) fn spawn_motions(
     mut stacks: Stacks,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
+    form: Option<Res<SetForm>>,
     mut bytes: Local<Vec<u8>>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
@@ -69,10 +71,11 @@ pub(crate) fn spawn_motions(
             stack,
         });
     }
-    let names = RegistryNames::new(&registries, &table);
+    let names = RegistryNames::new(&registries, &table)
+        .in_form(form.as_deref().copied().unwrap_or_default());
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
     for newcomer in &batch {
-        let Ok((stack, dropped, launching, fixed)) = pending.get(newcomer.stack) else {
+        let Ok((stack, dropped, launching, requested)) = pending.get(newcomer.stack) else {
             continue;
         };
         let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
@@ -89,8 +92,8 @@ pub(crate) fn spawn_motions(
                 }),
             ),
         };
-        let key = match fixed {
-            Some(fixed) => fixed.0,
+        let key = match requested {
+            Some(&key) => key,
             None => births.born(&source, sequences.next(births.tick(), &source)),
         };
         let start = form.start(&KeyedStream::new(&key, births.tick()));
@@ -106,7 +109,7 @@ pub(crate) fn spawn_motions(
             },
         );
         let mut entity = commands.entity(stack);
-        entity.remove::<(Launching, FixedKey)>();
+        entity.remove::<Launching>();
         match newcomer.sequence {
             Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
             None => entity.insert(motion),

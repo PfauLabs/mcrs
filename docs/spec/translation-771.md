@@ -105,6 +105,17 @@ compare two captures, decode each with `decode.py` and compare the bodies of eac
   `block_entity_data` for a decorated pot that exists. The item of the first frame is the disc
   `minecraft:music_disc_13`, and that of the second frame is the new disc. The client chats the
   markers `ok`, `alive`, `bad` and `after`.
+- **Predicate load:** run `run.sh` for 1.21.6 and for 1.21.8. The console sets a chest and puts one
+  stone in each of eight slots with `item replace block`. Then it reads the chest with `data get
+  block`. The stones have these components:
+  1. `minecraft:lock` with `items` `"minecraft:music_disc_lava_chicken"`;
+  2. a lock with `items` as a list that holds `minecraft:music_disc_13` two times;
+  3. a lock whose `components` has `minecraft:break_sound` with the key of the new sound;
+  4. the same with the direct form of the new sound;
+  5. a lock with a predicate `minecraft:container` that names the new disc in `items`;
+  6. a lock with a predicate `minecraft:jukebox_playable` with the song `minecraft:lava_chicken`;
+  7. `minecraft:can_break` with the predicate `minecraft:container` of the stone 5;
+  8. a lock whose `components` has `minecraft:note_block_sound` with the key of the new sound.
 - **Hover injection:** run `run.sh` for 1.21.6 with `commands-hover-client.txt` of
   `translation-775/`, `NO_TEE=1`, `CLIENT_INPUT=client-hover-input.txt` and `INJECT` set to the
   frames of `hover.py` of `translation-775/`. Each frame is a `system_chat` with a hover
@@ -354,11 +365,13 @@ contents. Kind: wire. Confidence: high.
 - **Scope:** each body of TR771-CFG-003, each NBT value of TR771-CHK-001 and each NBT compound of
   TR771-SUB-008. These values name an entry by a String key, not by a numeric id. The down hop
   finds a reference by its value, as TR777-CFG-006 states.
+- **Item predicate:** an item predicate in NBT maps by its field, by TR771-SUB-011.
 - **Mapped set:** the source-only keys of `minecraft:item` and `minecraft:sound_event`.
 - **Behavior:** a String value that is the key of the new disc maps to `minecraft:music_disc_13`
   (TR771-SUB-001). This applies to a String in a compound and to a String element of a list.
-- **Sound:** the key of the new sound is not a reference in NBT, except in a body of
-  TR771-CFG-003. A String that holds this key outside the field `sound_id` stays as it is.
+- **Sound:** the key of the new sound is a reference in a body of TR771-CFG-003, and in a sound
+  holder of a compound `components` (TR771-SUB-011, item "Sound holder"). Each other String with
+  this key stays as it is.
 - **Not mapped:** the down hop never maps by value a key of a registry out of the mapped set.
 - **Experiment, pot injection:** the 1.21.6 client stays in the session when a decorated pot gets
   an item with the key of the new disc. It writes a warning that names the unknown key, and it
@@ -453,6 +466,8 @@ resolves the key by its own sound files. Kind: semantic. Confidence: high.
   - It removes no entry, because 1.21.6 has each component type of 1.21.8.
   - A stack in the value of an entry is an item stack. It maps by this rule and by TR771-SUB-004,
     at each depth.
+- **Item predicate in NBT:** `minecraft:lock` maps by TR771-SUB-011. This applies also to each
+  partial predicate of `minecraft:can_place_on` and of `minecraft:can_break`.
 - **Count:** the changes of this rule add to no counter of loss.
 - **Experiment, patch capture:** a disc with a song and a rarity gives the same component type ids
   in both versions. The song is a flag `true` and then the VarInt `id + 1` of the entry in
@@ -594,7 +609,7 @@ map. Kind: wire. Confidence: high.
   `show_item` stops the decode, and the client closes the session.
 - **Behavior:** the down hop maps each hover by its field. It never maps a String of a text by its
   value. The `id` of `show_item` maps by TR771-SUB-001. The compound `components` of `show_item`
-  maps as the compound `components` of an item stack in NBT (TR771-CFG-005).
+  maps as the compound `components` of an item stack in NBT (TR771-CFG-005, TR771-SUB-011).
 - **No substitute:** the one source-only key of `minecraft:item` has a substitute (TR771-GEN-003,
   complete tables). Thus the down hop never removes a hover.
 - **Count:** the changes of this rule add to no counter of loss.
@@ -627,6 +642,65 @@ registry. Kind: wire. Confidence: high.
 
 Provenance: `black_box_confirmed` (server capture) for the packets that the runs make, `design`
 for the rest. Kind: wire. Confidence: medium. The carriers that no run makes are in section 11.
+
+### TR771-SUB-011: Item predicates in NBT
+
+- **Observer:** the 1.21.6 client.
+- **Places:** the down hop maps the item predicate or the partial predicate in each of these
+  places, at each depth:
+  1. the value of `minecraft:lock`. It is one network NBT with the persistent form of an item
+     predicate, as `translation-772.md`, TR772-ITEM-005, states;
+  2. each partial predicate of a block predicate, in `minecraft:can_place_on` and in
+     `minecraft:can_break`. It is the VarInt id of its type and a network NBT;
+  3. a lock or a block predicate in a compound `components` in NBT. Examples are a hover, a
+     decorated pot and another lock.
+- **Form:** the item predicate has the optional keys `items`, `count`, `components` and
+  `predicates`. The form and the types of a partial predicate are equal in both versions.
+- **Behavior:** the down hop keeps the NBT and changes only these values:
+  1. The key `minecraft:music_disc_lava_chicken` becomes `minecraft:music_disc_13`
+     (TR771-SUB-001). This applies to `items` as a String and to each element of `items` as a list.
+     It applies also to the `id` of a stack in `components`.
+  2. In `components`, each sound holder maps by item "Sound holder".
+  3. The item predicates in a partial predicate map by this rule. Examples are those of
+     `minecraft:container` and of `minecraft:bundle_contents`.
+- **Field:** the down hop finds a key by its field, never by the value of a String. A text and a
+  String of `minecraft:custom_data` thus stay.
+- **Sound holder:** a field with a sound holder is a String key or the compound of the direct form.
+  The key of the new sound becomes the direct form
+  `{sound_id: "minecraft:music_disc.lava_chicken"}`. This applies to each compound `components` in
+  NBT. The fields are:
+  - the value of `minecraft:break_sound`;
+  - `equip_sound` of `minecraft:equippable`, and each other sound of that component;
+  - `block_sound` and `disabled_sound` of `minecraft:blocks_attacks`;
+  - `sound` of `minecraft:consumable`, and `sound` of a consume effect `minecraft:play_sound`;
+  - `sound_event` of an inline instrument.
+- **Not a sound holder:** the value of `minecraft:note_block_sound` is a resource location. The
+  client does not look for it in a registry, and it stays.
+- **Not mapped:** a tag name stays. The song `minecraft:lava_chicken` stays, because the client gets
+  its entry (TR771-CFG-002).
+- **Two keys with one substitute:** a list can hold the new disc and the disc 13. The down hop keeps
+  each element, so the list then holds the same key two times. The 1.21.6 client accepts it.
+- **Client agreement:** the client of 1.21.6 decodes these values when it decodes the packet. An item
+  key or a sound key that it does not have closes the session.
+- **No removal:** each valid value of 1.21.8 has a 1.21.6 form after these steps. A value of
+  `minecraft:lock` that is not an item predicate of 1.21.8 follows TR772-ITEM-005, items "No 772
+  form" and "Lock in other places".
+- **Count:** a substitute and a direct form add to no counter (TR777-GEN-004, step 5). A removed
+  lock adds 1 to `degraded`.
+- **Up hop:** the hop keeps each key, because each key of 1.21.6 is also a key of 1.21.8. A
+  substitute stays the disc 13.
+- **Hash:** a value with a substitute or with a direct form has another persistent form in the
+  client. Its hash then differs from the hash of the server, with the result of TRC-CLM-005.
+- **Experiment, predicate load:** the 1.21.8 server accepts the eight stones. The 1.21.6 server
+  accepts the stones 2, 4 and 8. It refuses the stones 1, 3, 5 and 7, and its message names the
+  unknown item or the unknown sound. It refuses the stone 6 also, because its data pack does not
+  have the song. A client that gets the song does not have this error.
+
+Provenance: `black_box_confirmed` (predicate load) for the forms and the unknown keys,
+`source_suggested` for the close, because no run gives such a stack to the 1.21.6 client, `design`
+for the map. The lock injection of `translation-772.md` shows the same close for the 1.21.8 client.
+Reason: the client has the disc 13 in place of the new disc. The predicate then names the stack that
+the client has. Kind: wire. Confidence: high.
 
 ---
 
@@ -770,7 +844,7 @@ player can make the same stack. Kind: wire. Confidence: high.
 - **Hashes that differ:** the down hop changes the stack of the new disc. The 1.21.6 claim has the
   item id of the disc 13 and the patch of TR771-SUB-004. The 1.21.8 server holds the new disc. The
   claim does not match, with the result of TRC-CLM-005. The server sends the slot again. These
-  claims are never a false match.
+  claims are never a false match. The same applies to a stack that TR771-SUB-011 changes.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003). In this hop, each id of a 1.21.6 claim maps.
 
@@ -822,6 +896,7 @@ Each row is a result that a 1.21.6 player sees, and the rule that states it.
 | the new painting has no texture and no text in the 1.21.6 client | TR771-ENT-001 |
 | a creative player who moves the new disc puts a disc 13 with the new song on the server | TR771-SB-001 |
 | a click on a stack of the new disc makes the server send the slot again | TR771-SB-002 |
+| a click on a stack whose predicate names the new disc makes the server send the slot again | TR771-SUB-011, TR771-SB-002 |
 
 ---
 

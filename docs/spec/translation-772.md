@@ -64,7 +64,7 @@ reference has no translation, so such a rule is never a deviation.
   resource arguments of each vanilla command tree. No report marks a registry as synchronized.
 
 The experiments below run the releases 1.21.8 and 1.21.10 with the tools of `README.md`, section
-"Experiments". They use `run.sh`, `bot.py` and `decode.py` of
+"Experiments". They use `tools/vanilla-server/experiments/bot.py`, and `run.sh` and `decode.py` of
 `tools/vanilla-server/experiments/translation-776/`. Give `run.sh` the release 1.21.8 for protocol
 772 and 1.21.10 for protocol 773. The inputs of each experiment are in
 `tools/vanilla-server/experiments/translation-772/`, and its `README.md` gives the command of each

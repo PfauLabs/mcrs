@@ -1183,6 +1183,7 @@ fn log_axis(start: BlockPos, at: BlockPos) -> Axis {
 
 #[cfg(test)]
 pub(crate) mod harness {
+    use mcrs_minecraft_random::fnv1a;
     use rustc_hash::FxHashMap as HashMap;
 
     use mcrs_minecraft_chunk::VoxelId;
@@ -1231,21 +1232,16 @@ pub(crate) mod harness {
     }
 
     fn digest(writes: &[(BlockPos, VoxelId)]) -> u64 {
-        let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        for (pos, state) in writes {
-            for byte in pos
-                .x
-                .to_le_bytes()
-                .iter()
-                .chain(&pos.y.to_le_bytes())
-                .chain(&pos.z.to_le_bytes())
-                .chain(&state.0.to_le_bytes())
-            {
-                hash ^= u64::from(*byte);
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        }
-        hash
+        let bytes: Vec<u8> = writes
+            .iter()
+            .flat_map(|(pos, state)| {
+                [pos.x, pos.y, pos.z]
+                    .into_iter()
+                    .flat_map(i32::to_le_bytes)
+                    .chain(state.0.to_le_bytes())
+            })
+            .collect();
+        fnv1a(&bytes)
     }
 
     pub fn run<F>(seed: u64, body: F) -> Pin

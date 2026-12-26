@@ -2,7 +2,6 @@ use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
@@ -16,33 +15,25 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
-use core::marker::PhantomData;
-use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_tick::GameTickSystems;
+use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
+use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_tick::tick_runs_normally;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
-use crate::AiDriver;
-use crate::MobAiState;
-use crate::ai_memory::AiMemory;
+use crate::ai_memory::end_orders;
+use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
-use crate::think_mobs::decay_steering;
+use crate::mind_commands::AiSlot;
+use crate::mind_commands::give_type_mind;
 use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
@@ -65,57 +56,20 @@ impl<A> MobAiPlugin<A> {
 }
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct MobAiSet;
-
-#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct ThinkSlot(u32);
 
 #[derive(Resource, Default, PartialEq)]
 struct AiSlots(u32);
-
-#[derive(Resource)]
-struct AiSlot<A> {
-    slot: u32,
-    ai: PhantomData<fn() -> A>,
-}
-
-#[derive(Component)]
-struct MindSlot {
-    slot: u32,
-    release: fn(&mut EntityWorldMut),
-}
-
-fn release_mind<A: Send + Sync + 'static>(mob: &mut EntityWorldMut) {
-    mob.remove::<(AiMemory, MobAiState<A>, MindSlot)>();
-}
-
-struct MobAiSetPlugin;
-
-impl Plugin for MobAiSetPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<WorldSeed>();
-        app.configure_sets(
-            FixedUpdate,
-            MobAiSet
-                .after(TickSet::ClientInput)
-                .after(DamageSet::Count)
-                .before(TickSet::Simulate)
-                .run_if(resource_exists::<Baked<Tables>>)
-                .run_if(tick_runs_normally)
-                .in_set(GameTickSystems),
-        )
-        .add_systems(FixedUpdate, decay_steering.in_set(MobAiSet));
-    }
-}
 
 impl<A> Plugin for MobAiPlugin<A>
 where
     A: MobAi + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobAiSetPlugin>() {
-            app.add_plugins(MobAiSetPlugin);
+        if !app.is_plugin_added::<MobNavigationPlugin>() {
+            app.add_plugins(MobNavigationPlugin);
         }
+        app.init_resource::<WorldSeed>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
         let Some(next) = slot.checked_add(1) else {
@@ -123,24 +77,26 @@ where
             return;
         };
         slots.set_if_neq(AiSlots(next));
-        app.insert_resource(AiSlot::<A> {
+        app.insert_resource(AiSlot {
             slot,
-            ai: PhantomData,
+            ai_for: self.ai_for,
         });
         app.init_resource::<AiPanicCauses<A>>();
         app.add_observer(admit_ai::<A>);
+        if slot == 0 {
+            app.add_observer(forget_orders);
+            app.add_observer(end_orders);
+        }
         app.add_systems(
             FixedUpdate,
             (
                 set_panic_causes::<A>(self.panic_causes)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .after(TickSet::ClientInput)
-                    .before(MobAiSet),
+                    .before(MobSet::Think),
                 think_mobs::<A>
-                    .in_set(MobAiSet)
+                    .in_set(MobSet::Think)
                     .in_set(ThinkSlot(slot))
-                    .after(decay_steering)
-                    .run_if(resource_exists::<AiDriver<A>>)
                     .run_if(resource_exists::<GameTime>),
             ),
         );
@@ -148,58 +104,30 @@ where
             app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
         }
     }
-
-    fn finish(&self, app: &mut App) {
-        app.insert_resource(AiDriver::new(self.ai_for));
-    }
 }
 
 fn admit_ai<A>(
     add: On<Add<Mob>>,
-    mobs: Query<(&Travel, &EntityType), (With<Mob>, With<HeadLimits>)>,
-    ai: Option<Res<AiDriver<A>>>,
+    mobs: Query<(&EntityType, Option<&Travel>), With<Mob>>,
     slot: Option<Res<AiSlot<A>>>,
     mut commands: Commands,
 ) where
     A: MobAi + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(ai), Some(slot), Ok((travel, &entity_type))) = (ai, slot, mobs.get(entity)) else {
+    let (Some(slot), Ok((&entity_type, travel))) = (slot, mobs.get(entity)) else {
         return;
     };
-    if travel.state() == TravelState::Closed {
+    if travel.is_some_and(|travel| travel.state() == TravelState::Closed) {
         return;
     }
-    let Some(mob_ai) = ai.ai_for(entity_type) else {
+    let Some(mind) = (slot.ai_for)(entity_type) else {
         return;
     };
-    let bundle = (
-        AiMemory::default(),
-        MobAiState(mob_ai),
-        MindSlot {
-            slot: slot.slot,
-            release: release_mind::<A>,
-        },
-    );
     let slot = slot.slot;
     commands
         .entity(entity)
-        .queue(move |mut mob: EntityWorldMut| {
-            let held = mob.get::<MindSlot>().map(|held| (held.slot, held.release));
-            match held {
-                Some((held, _)) if held <= slot => return,
-                Some((_, release)) => release(&mut mob),
-                None => {}
-            }
-            let wanted = mob
-                .get::<Orientation>()
-                .map(|orientation| WantedRotation::from(*orientation.state()))
-                .unwrap_or_default();
-            mob.insert(bundle).insert_if_new(Steering {
-                wanted,
-                ..Steering::default()
-            });
-        });
+        .queue(move |mut mob: EntityWorldMut| give_type_mind(&mut mob, slot, mind));
 }
 
 fn set_panic_causes<A: Send + Sync + 'static>(

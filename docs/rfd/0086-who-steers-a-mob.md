@@ -1,0 +1,116 @@
+# RFD 86: Who steers a mob
+
+- Authors: dsudomoin, andreypfau
+- State: published
+- Labels: engine, entity, library
+
+This RFD states where the navigation of a mob lives, who can steer a mob, how the result of an order
+is read, and how a plugin adds or removes one goal of one mob. Read it before you write a behaviour
+of a mob or change the mob crates. It answers issue #1203.
+
+The maintainer decided these points:
+
+- the navigation is a component of the mob;
+- a plugin adds and removes single goals of one mob, in the first version;
+- the debug views of the vanilla client show the paths and the goals of a mob from the start.
+
+The rules are in `docs/spec/pathfinding.md` (PATH-ORD), `docs/spec/mob-goals.md` (GOAL-PLG) and
+`docs/spec/debug-views.md`. This RFD holds the reasons.
+
+## Terms
+
+- **Mind**: the part that evaluates the vanilla goals of one mob and gives its orders.
+- **Order**: an instruction to a mob to go to a block or to an entity.
+- **Goal of a plugin**: a goal that a plugin adds beside the goals of the mind.
+- **Control**: `move` or `look`. A goal holds the controls that it uses.
+
+## Problem
+
+The state "where does this mob go, and how did the walk end" had no owner. The movement lived in the
+private memory of the mind. Thus only a mind could send a mob, and it did not learn why a walk failed.
+
+A component for the navigation is not sufficient. When the mind and a plugin write the same
+component and the last writer wins, two faults follow:
+
+1. The mind starts a random stroll and replaces the order of the plugin. The plugin then reads
+   "arrived" for a walk that is not its own.
+2. The plugin sends a mob that strolls. The stroll reads the walk of the plugin as its own. When the
+   walk ends, the stroll stops and erases the result before the plugin reads it.
+
+A plugin could prevent this only when it removed the full mind, also the panic and the look goals.
+
+## Proposal
+
+### The navigation is a component of the mob
+
+The component has two parts. `Navigation` is for each system: the order and its result. `PathWalk` is
+for the engine: the path, the search request and the timers. A plugin that sends a mob cannot break the
+walk.
+
+### The goal selector is the only arbiter
+
+The selector already has priorities and controls. It moves from the mind to the component `MobGoals`
+of the mob, and a goal of a plugin takes a place in the same list. A mob that follows its owner with
+the priority 2 stops for a panic with the priority 1, and no stroll starts while it follows.
+
+The start and continue conditions of a goal of a plugin are one value, its wish. An ordinary system
+of the plugin writes the wish and gives the orders while the goal runs. No code of a plugin runs in the
+kernel, so the kernel needs no trait object.
+
+A component of the plugin carries the goal. To insert the component adds the goal, and to remove it
+removes the goal. A goal thus cannot outlive the state that it needs.
+
+### An order has an identity
+
+`go` returns an identity, and the progress is read for it. An order that another order or a stop took
+away reads "dropped". The goals of one mind share one identity, because each of them reads the one
+path of the mob (GOAL-NAV-005).
+
+### A change of the mind ends what the old mind did
+
+The goals and the order of the old mind end at once. The goals of plugins stay. A mob without a mind
+has an empty mind, so its plugin goals run.
+
+### What stays open to a plugin
+
+A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a
+single walk. A plugin that steers a mob for longer adds a goal with `move`.
+
+## Costs
+
+- A goal of a plugin starts at the next full evaluation, 1 or 2 ticks after its wish.
+- A plugin that leaves its wish true and stops its system holds the control until the component goes.
+- A mind that does not use the selector, such as a brain, has no priority to compare. A goal of a
+  plugin that holds `move` wins over it.
+
+## Alternatives
+
+**Where the navigation lives**
+
+- *Fields inside the mind.* The first form of the change. A system that sends a mob then writes into a
+  mailbox of the mind and keeps its own copy of the progress.
+- *A table by entity id in a resource.* It needs a hook for each mob that goes away, and it is a second
+  home for the state of an entity.
+
+**Who steers**
+
+- *Identities alone, and the last order wins.* A plugin learns that it lost its order but cannot keep it.
+  The stroll and the plugin replace each other's order for as long as the mob lives.
+- *A claim on a control, beside the selector.* It gives the same priorities through a second arbiter. The
+  two must agree in each tick, and a claim that nobody releases stops the mob.
+- *Each goal is a component with its own systems.* The selection tests one goal after the other
+  (GOAL-FRM-002). Separate systems must compute each start condition before the selection, or run in one
+  chain. Four goals need about ten passes over the mobs in place of one.
+
+**How a plugin goal ends**
+
+- *A wish that ends when it is not repeated.* It needs no component. But a plugin that decides each 20
+  ticks then stops its mob between two decisions.
+- *Refuse a direct order while another goal holds `move`.* It protects a panic. But a plugin that sends
+  a mob one time then needs a goal or a retry.
+
+## What would reopen this
+
+- Brains arrive and need a priority against the goals of plugins.
+- Plugins need a goal that runs in each tick, or a start condition that needs a path search.
+- A plugin wants to give a mob a vanilla goal that its type does not have.

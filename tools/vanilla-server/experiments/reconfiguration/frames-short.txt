@@ -1,0 +1,4 @@
+join update_tags @join,kept=../../../../docs/spec/fixtures/registry/short-update-tags.json
+short-play update_tags @join,kept=../../../../docs/spec/fixtures/registry/short-update-tags.json
+short-later start_configuration
+short-later update_tags @join,kept=../../../../docs/spec/fixtures/registry/short-update-tags.json

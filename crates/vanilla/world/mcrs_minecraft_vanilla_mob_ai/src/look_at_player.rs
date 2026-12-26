@@ -1,6 +1,5 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
@@ -9,15 +8,15 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
-use crate::LOOK_AT_PLAYER_COUNT;
-use crate::LOOK_AT_PLAYER_WAIT;
+use crate::parts::LOOK_AT_PLAYER_COUNT;
+use crate::parts::LOOK_AT_PLAYER_WAIT;
 
-pub const LOOK_CHANCE: f64 = 0.02;
+pub(crate) const LOOK_CHANCE: f64 = 0.02;
 
-pub const LOOK_HOLD: u8 = 2;
+const LOOK_HOLD: u8 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct LookAtPlayerGoal {
+pub(crate) struct LookAtPlayerGoal {
     player: Option<EntityId>,
     count: u8,
 }
@@ -28,7 +27,7 @@ impl LookAtPlayerGoal {
         turn: &Turn<'_, W, P>,
         range: f64,
     ) -> bool {
-        if !KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_WAIT).chance(LOOK_CHANCE) {
+        if !turn.random(LOOK_AT_PLAYER_WAIT).chance(LOOK_CHANCE) {
             return false;
         }
         self.player = nearest_player(turn, range).map(|row| row.player);
@@ -36,7 +35,7 @@ impl LookAtPlayerGoal {
     }
 
     pub fn start<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>) {
-        let draw = KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_COUNT).below(40);
+        let draw = turn.random(LOOK_AT_PLAYER_COUNT).below(40);
         let total = 40 + draw;
         self.count = u8::try_from(total / 2 + total % 2).unwrap_or(u8::MAX);
     }
@@ -82,7 +81,7 @@ impl LookAtPlayerGoal {
     }
 }
 
-pub fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
+fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     turn: &Turn<'_, W, P>,
     range: f64,
 ) -> Option<PlayerRow> {
@@ -94,7 +93,7 @@ pub fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     );
     let mut best: Option<(f64, PlayerRow)> = None;
     for row in turn.players.players() {
-        if !row.is_qualified() || row.vehicle == Some(view.mob) {
+        if !row.is_qualified() || row.vehicle == Some(view.key) {
             continue;
         }
         let reach = (range * f64::from(row.visibility)).max(2.0);

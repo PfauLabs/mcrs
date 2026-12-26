@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     EntryChange, HoverItem, Hovers, ObjectContent, apply_block_rules, item_components,
-    substitute_entry,
+    keeps_member, substitute_entry,
 };
 
 use crate::body::{self, ATLASES, WALK, components_down, predicates_down, substitute_atlas};
@@ -120,6 +120,15 @@ impl SavedSink for Saved<'_> {
             }
         }
         Ok(())
+    }
+
+    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool {
+        let kept = keeps_member(self.hovers.layouts, table, member);
+        if !kept {
+            self.changed = true;
+            self.lost = self.lost.saturating_add(1);
+        }
+        kept
     }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {

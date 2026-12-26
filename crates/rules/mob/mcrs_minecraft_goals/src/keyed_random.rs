@@ -1,5 +1,4 @@
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_random::WorldSeed;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -23,11 +22,6 @@ impl KeyedRandom {
     }
 
     #[must_use]
-    pub fn of_turn<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>, part: Part) -> Self {
-        Self::new(turn.seed, &turn.view.key, turn.tick, part)
-    }
-
-    #[must_use]
     pub fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(GOLDEN_GAMMA);
         mix(self.state)
@@ -47,11 +41,6 @@ impl KeyedRandom {
     #[must_use]
     pub fn unit(&mut self) -> f64 {
         (self.next_u64() >> 11) as f64 / (1_u64 << 53) as f64
-    }
-
-    #[must_use]
-    pub fn unit_f32(&mut self) -> f32 {
-        (self.next_u64() >> 40) as f32 / (1_u32 << 24) as f32
     }
 
     #[must_use]

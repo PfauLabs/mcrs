@@ -8,6 +8,7 @@ use core::num::{NonZeroU32, NonZeroUsize};
 
 use mcrs_minecraft_core::{Difficulty, MaxViewDistance};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::limit_setting::{LimitSetting, RateSetting};
 use crate::reader::{Reader, flag};
@@ -101,6 +102,7 @@ pub struct ServerSettings {
     pub default_game_mode: Option<GameMode>,
     pub difficulty: Difficulty,
     pub mob_ai: bool,
+    pub debug_views: bool,
     pub lan_announce: bool,
     pub compression_threshold: Option<i32>,
     pub accept_transfers: bool,
@@ -118,6 +120,7 @@ pub struct ServerSettings {
     pub max_view_distance: MaxViewDistance,
     pub metrics_address: Option<SocketAddr>,
     pub keep_spawn_loaded: bool,
+    pub short_update_tags: Option<Vec<ResourceLocationBuf>>,
 }
 
 impl Default for ServerSettings {
@@ -129,6 +132,7 @@ impl Default for ServerSettings {
             default_game_mode: None,
             difficulty: Difficulty::Easy,
             mob_ai: true,
+            debug_views: false,
             lan_announce: true,
             compression_threshold: None,
             accept_transfers: false,
@@ -146,6 +150,7 @@ impl Default for ServerSettings {
             max_view_distance: MaxViewDistance::DEFAULT,
             metrics_address: None,
             keep_spawn_loaded: false,
+            short_update_tags: None,
         }
     }
 }
@@ -164,7 +169,9 @@ impl ServerSettings {
                 forwarding_proxies,
             )
             .unwrap_or(defaults.forwarding_proxies);
+        let short_update_tags = short_update_tags(&mut reader);
         let settings = Self {
+            short_update_tags,
             bind_address: reader
                 .read_or_stop("BIND_ADDRESS", "an IP address", |raw| raw.parse().ok()),
             port: reader.read("PORT", "a port from 1 to 65535", positive),
@@ -180,6 +187,7 @@ impl ServerSettings {
                 })
                 .unwrap_or(defaults.difficulty),
             mob_ai: reader.flag("MOB_AI", defaults.mob_ai),
+            debug_views: reader.flag("DEBUG_VIEWS", defaults.debug_views),
             lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
             compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
                 raw.parse().ok()
@@ -244,6 +252,34 @@ impl ServerSettings {
         };
         (!reader.refused).then_some(settings)
     }
+}
+
+fn short_update_tags<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+    reader: &mut Reader<'_, L, R>,
+) -> Option<Vec<ResourceLocationBuf>> {
+    let on = reader
+        .read_or_stop("SHORT_UPDATE_TAGS", "on or off", flag)
+        .unwrap_or_default();
+    let keep = reader.read_or_stop(
+        "SHORT_UPDATE_TAGS_KEEP",
+        "tag ids separated by commas",
+        tag_ids,
+    );
+    if !on && keep.as_ref().is_some_and(|keep| !keep.is_empty()) {
+        reader.conflict(
+            "SHORT_UPDATE_TAGS_KEEP",
+            "is set, but MCRS_SHORT_UPDATE_TAGS is off",
+        );
+    }
+    on.then(|| keep.unwrap_or_default())
+}
+
+fn tag_ids(raw: &str) -> Option<Vec<ResourceLocationBuf>> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(|id| ResourceLocationBuf::read(id.strip_prefix('#').unwrap_or(id)).ok())
+        .collect()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -327,6 +363,7 @@ mod tests {
             ("DEFAULT_GAMEMODE", " Survival "),
             ("DIFFICULTY", " Hard "),
             ("MOB_AI", "OFF"),
+            ("DEBUG_VIEWS", "on"),
             ("LAN_ANNOUNCE", " No "),
             ("COMPRESSION_THRESHOLD", "-1"),
             ("ACCEPT_TRANSFERS", "Yes"),
@@ -358,8 +395,10 @@ mod tests {
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,
                 mob_ai: false,
+                debug_views: true,
                 lan_announce: false,
                 compression_threshold: Some(-1),
+                short_update_tags: None,
                 accept_transfers: true,
                 enable_status: true,
                 hide_online_players: true,

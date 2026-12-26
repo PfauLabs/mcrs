@@ -7,7 +7,7 @@ use crate::Wanted;
 use crate::angles;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MoveControl {
+pub(crate) struct MoveControl {
     operation: Operation,
 }
 
@@ -22,7 +22,7 @@ enum Operation {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct MoveStep {
+pub(crate) struct MoveStep {
     pub forward: f32,
     pub speed: Option<f32>,
     pub yaw: Option<f32>,
@@ -106,6 +106,6 @@ impl MoveControl {
 }
 
 #[must_use]
-pub fn mob_speed(speed_modifier: f32, movement_speed: f64) -> f32 {
+pub(crate) fn mob_speed(speed_modifier: f32, movement_speed: f64) -> f32 {
     (f64::from(speed_modifier) * movement_speed) as f32
 }
