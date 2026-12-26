@@ -406,7 +406,7 @@ A mob is a Bevy entity (planned). It has these components:
 | `Orientation`, `Gait` | the owned components of a living body; the spawn adds them when the motion row of the type is living |
 | `EntityType` | the type of the mob; `motion_row` gives the `MotionRow` of the type |
 | `Steering` | the input and the wanted rotation; the navigation writes it, the pass reads it |
-| `Navigation`, `MobControl` | the order and the path of the mob, and its move and look control (`mcrs_minecraft_mob_control`) |
+| `Navigation`, `PathWalk`, `MobControl` | the order of the mob with its result, its path, and its move and look control (`mcrs_minecraft_mob_control`) |
 | `MobAiState` | the mind (`mcrs_minecraft_engine_mob_ai`); a mob can walk without one |
 | a component for each side column | for example the steering state and the attributes |
 

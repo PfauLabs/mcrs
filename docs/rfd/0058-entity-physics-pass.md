@@ -174,7 +174,9 @@ temporal fact. A command is truth with one source.
 | `TeleportSync`, `PlayerSprinting`, the `Transform` of a server player | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
 | `EntityUuid`, `EntityType` | the key crates | only the spawner | truth, fixed at the spawn |
 | `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation` | command |
-| `Navigation`, `MobControl` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order`; the path: `navigate_mobs` and `search_paths` | truth; the order is a command |
+| `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
+| `PathWalk` | `mcrs_minecraft_mob_control` | `navigate_mobs` and `search_paths` | truth |
+| `MobControl` | `mcrs_minecraft_mob_control` | the mind in `think_mobs<A>`; `navigate_mobs` and `search_paths` | truth |
 | `MalusTable` | `mcrs_minecraft_pathfind` | the plugin that knows the type of the mob, or the plugin that drives the mob | truth |
 | `LocalInput` | `mcrs_minecraft_player_motion_state` | the tick system of the input plugin of the client, or of a bot | command |
 | `MoveRules` | same | one system of the host | command |
