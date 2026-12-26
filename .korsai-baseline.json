@@ -5238,11 +5238,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_block_behaviour::placement::WriteIdSequence::starting_at",
-      "fingerprint": "bf20fd96bc088848"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_block_entity_oracle::artefact::Artefacts::placement",
       "fingerprint": "eedcb62d01f11fef"
     },
