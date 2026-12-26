@@ -22,6 +22,8 @@ prescribe an architecture.
 - **Level height** of a fluid cell: `f32(amount) / 9.0F`.
 - **Surface height** of a fluid cell: FLD-SURF-001. The **surface** is at the `y` of the cell plus
   the surface height.
+- **Falling fluid**: a fluid that is not a source and has the amount 8. A block above fed it. A fluid
+  cell that is not a source and does not fall has an amount from 1 to 7.
 - **Fluid box** of an entity: FLD-DET-001.
 - **In** a fluid, **in water**, **in lava**, **fluid height**: FLD-DET-002.
 - **Path contact**: FLD-DET-003.
