@@ -1296,14 +1296,7 @@ const GAPS: &[Row] = &[
         "sound_event",
         "equippable.shearing_sound",
         &[H, D, B],
-        769..=771,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "instrument.sound_event",
-        &[H, D, B],
-        769..=771,
+        769..=769,
     ),
     (
         Kind::Uncounted,

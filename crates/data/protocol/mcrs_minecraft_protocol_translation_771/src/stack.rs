@@ -90,7 +90,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some()
+        self.special(component).is_some() || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -101,12 +101,16 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        if self.core.filters_debug_stick(component) {
+            return self
+                .core
+                .debug_stick(&body::HOVERS, walk, root, input, level);
+        }
         match self.special(component) {
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            Some(Special::Nbt) => {
-                self.core
-                    .rewrite_nbt(walk, root, input, level, body::compound_keys)
-            }
+            Some(Special::Nbt) => self.core.rewrite_nbt(walk, root, input, level, |compound| {
+                body::compound_keys(&body::HOVERS, compound)
+            }),
             None => walk.value(root, input, level, self),
         }
     }
