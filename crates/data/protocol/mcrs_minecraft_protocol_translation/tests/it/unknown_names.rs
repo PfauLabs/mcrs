@@ -6,10 +6,11 @@ use std::sync::LazyLock;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameLookup, NameTable, NodeId, Patch, PatchEntry, RootId, SavedNbt, Shape,
-    ShapeError, Token, WireCheck, WireSink,
+    ShapeError, ShapeTable, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
     Rejected, Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack,
@@ -246,10 +247,10 @@ static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(|| {
         .collect()
 });
 
-static STICK_DEFAULTS: LazyLock<BTreeMap<String, IgnoredAny>> = LazyLock::new(|| {
+static STICK_DEFAULTS: LazyLock<BTreeMap<String, serde_json::Value>> = LazyLock::new(|| {
     let path = "../../../../assets/mcrs/protocol_translation/778/item_defaults.json";
     let text = std::fs::read(path).unwrap();
-    let mut items: BTreeMap<String, BTreeMap<String, IgnoredAny>> =
+    let mut items: BTreeMap<String, BTreeMap<String, serde_json::Value>> =
         serde_json::from_slice(&text).unwrap();
     items.remove(STICK).unwrap()
 });
@@ -341,6 +342,15 @@ impl NameLookup for ClientNames {
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         report_names().unwrap().tag_name(table, id)
+    }
+}
+
+fn skip_predicates(protocol: i32, lock: &mut NbtTag) {
+    if let NbtTag::Compound(lock) = lock
+        && !REGISTRIES[&protocol].contains_key(PREDICATE_TYPES)
+    {
+        lock.child_tags
+            .retain(|(key, child)| key != "predicates" || !matches!(child, NbtTag::Compound(_)));
     }
 }
 
@@ -834,6 +844,18 @@ impl<'c> Output<'c> {
     fn saved_stack(&mut self, stack: &NbtTag) {
         let names = ClientNames(self.protocol);
         let mut stack = stack.clone();
+        if let NbtTag::Compound(stack) = &mut stack
+            && let Some((_, NbtTag::Compound(components))) = stack
+                .child_tags
+                .iter_mut()
+                .find(|(key, _)| key == "components")
+            && let Some((_, lock)) = components
+                .child_tags
+                .iter_mut()
+                .find(|(key, _)| key == LOCK)
+        {
+            skip_predicates(self.protocol, lock);
+        }
         let table = self.layouts.stacks;
         if let Err(error) = walk_stack(table, &mut stack, &names, &mut Sink(self)) {
             self.unreadable(format!("sends a stack that does not read: {error:?}"));
@@ -874,6 +896,19 @@ impl<'c> Output<'c> {
         }
         let whole = wire;
         let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
+        if key == LOCK {
+            match without_nbt_budget(|| NbtTag::decode(&mut &*whole)) {
+                Ok(mut tag) => {
+                    skip_predicates(self.protocol, &mut tag);
+                    let root = table.root_node(ITEM_PREDICATE_ROOT).unwrap();
+                    self.saved_value(table, root, key, tag, seen.counted);
+                }
+                Err(error) => {
+                    self.unreadable(format!("sends a {key} that does not read: {error:?}"))
+                }
+            }
+            return;
+        }
         if let Err(error) = read_wire(&table, kind, &mut wire, VALUE_LEVEL, &lookup, &mut value) {
             let nbt = whole.first() == Some(&10);
             let unsupported = matches!(error, ShapeError::BadShape(_)) && (seen.items || nbt);
@@ -886,16 +921,28 @@ impl<'c> Output<'c> {
             return;
         }
         let saved = Saved::at_root(table, RootId::Component(kind), &value, &lookup);
-        let Some(Ok(mut tag)) = saved.filter(|_| persistent).map(|saved| to_nbt_tag(&saved)) else {
+        let Some(Ok(tag)) = saved.filter(|_| persistent).map(|saved| to_nbt_tag(&saved)) else {
             if persistent {
                 self.unreadable(format!("sends a {key} that has no saved form"));
             }
             return;
         };
+        let root = table.component_root(kind).unwrap();
+        self.saved_value(table, root, key, tag, seen.counted);
+    }
+
+    fn saved_value(
+        &mut self,
+        table: ShapeTable,
+        root: NodeId,
+        key: &str,
+        mut tag: NbtTag,
+        counted: bool,
+    ) {
+        let lookup = ClientNames(self.protocol);
         let before = self.values;
         self.nbt(&tag);
-        let values = if seen.counted { before } else { self.values };
-        let root = table.component_root(kind).unwrap();
+        let values = if counted { before } else { self.values };
         if let Err(error) = walk_saved(table, root, &mut tag, &lookup, &mut Sink(self)) {
             self.unreadable(format!("sends a {key} that does not walk: {error:?}"));
         }
@@ -1033,13 +1080,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
         if let Some((_, root)) = SavedPlace::of(table, table, node) {
-            if let NbtTag::Compound(map) = &mut tag
-                && !REGISTRIES[&self.0.protocol].contains_key(PREDICATE_TYPES)
-            {
-                map.child_tags.retain(|(key, child)| {
-                    key != "predicates" || !matches!(child, NbtTag::Compound(_))
-                });
-            }
+            skip_predicates(self.0.protocol, &mut tag);
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }
@@ -1109,7 +1150,10 @@ fn values_of(packet: &str, input: &[u8], case: &Case) -> usize {
 
 fn keeps_meaning(protocol: i32, case: &Case) -> bool {
     match case.path.as_str() {
-        "components.!" => !STICK_DEFAULTS.contains_key(&case.name),
+        "components.!" => STICK_DEFAULTS
+            .get(&case.name)
+            .and_then(|value| value.as_object().map(serde_json::Map::is_empty))
+            .unwrap_or(!STICK_DEFAULTS.contains_key(&case.name)),
         "minecraft:equippable.shearing_sound" => protocol < 771,
         path => path.starts_with("minecraft:tooltip_display.hidden_components"),
     }
@@ -1313,62 +1357,18 @@ const GAPS: &[Row] = &[
     ),
     (
         Kind::Leak,
-        "data_component_type",
-        "tooltip_display.hidden_components[]",
-        &[L, H, D, B],
-        770..=777,
-    ),
-    (
-        Kind::Leak,
         "entity_type",
         "entity_data.id",
         &[W, CO, H, D, B],
         769..=772,
     ),
     (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=772),
-    (Kind::Leak, "item", "id", &[D], 769..=770),
-    (
-        Kind::Leak,
-        "sound_event",
-        "equippable.shearing_sound",
-        &[H, D, B],
-        769..=769,
-    ),
-    (
-        Kind::Uncounted,
-        "data_component_type",
-        "components.!",
-        &[W, CO],
-        769..=769,
-    ),
     (
         Kind::Uncounted,
         "entity_type",
         "equippable.allowed_entities[]",
         &[W, CO],
-        769..=770,
-    ),
-    (
-        Kind::Unreadable,
-        "attribute",
-        "attribute_modifiers[].type",
-        &[L],
         769..=769,
-    ),
-    (
-        Kind::Unreadable,
-        "entity_type",
-        "equippable.allowed_entities[]",
-        &[L],
-        769..=773,
-    ),
-    (Kind::Unreadable, "item", "lock.items[]", &[H, B], 769..=769),
-    (
-        Kind::Unreadable,
-        "sound_event",
-        "equippable.shearing_sound",
-        &[L],
-        769..=773,
     ),
 ];
 

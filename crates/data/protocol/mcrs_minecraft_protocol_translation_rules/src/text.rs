@@ -1,5 +1,5 @@
 use crate::chunk::BlockRule;
-use crate::chunk::{apply_block_rules, retain_counted};
+use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{components_down, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -35,6 +35,7 @@ use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
 const SOUND_ID: &str = "sound_id";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
+const HIDDEN_COMPONENTS: &str = "hidden_components";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
 const LOCK: &str = "minecraft:lock";
@@ -544,6 +545,40 @@ impl NbtRules {
             .map_or(Step::Kept, |conversion| (conversion.convert)(hop, value))
     }
 
+    fn hidden_components(&self, display: &mut NbtTag) -> bool {
+        let NbtTag::Compound(display) = display else {
+            return false;
+        };
+        let Some(NbtTag::List(names)) = child_mut(display, HIDDEN_COMPONENTS) else {
+            return false;
+        };
+        let Some(pair) = self.layouts else {
+            return false;
+        };
+        let Some(older) = pair.older.data_component_types else {
+            return false;
+        };
+        let newer = pair.newer.data_component_types;
+        let holds = |known: &[&str], name: &str| known.iter().any(|known| same_key(known, name));
+        let mut changed = false;
+        names.retain_mut(|name| {
+            let NbtTag::String(name) = name else {
+                return true;
+            };
+            let sent = name.clone();
+            self.rename(name);
+            if *name != sent {
+                changed = true;
+                return true;
+            }
+            let kept = holds(older.names(), name)
+                || newer.is_some_and(|newer| !holds(newer.names(), name));
+            changed |= !kept;
+            kept
+        });
+        changed
+    }
+
     fn rename(&self, key: &mut String) {
         if self.renames.is_empty() {
             return;
@@ -861,6 +896,9 @@ impl SavedSink for Walker<'_> {
             Step::Kept => {}
             Step::Changed { lost } => self.lose(lost),
             Step::Removed => return Err(ShapeError::Malformed),
+        }
+        if self.hop == Direction::Down && component == Some(DataComponentType::TooltipDisplay) {
+            self.mapped.changed |= self.rules.hidden_components(value);
         }
         if self.hop == Direction::Down
             && component == Some(DataComponentType::DebugStickState)

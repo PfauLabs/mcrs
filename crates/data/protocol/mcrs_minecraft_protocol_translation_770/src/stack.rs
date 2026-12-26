@@ -24,6 +24,7 @@ use crate::body::HOVERS;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
 
 const ITEM: &str = "minecraft:item";
+const ENTITY_TYPE: &str = "minecraft:entity_type";
 const SHEARING_SOUND: &str = "minecraft:item.shears.snip";
 const HIDDEN_DEFAULT: i32 = 0;
 const OVERRIDE: i32 = 2;
@@ -200,7 +201,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             else {
                 return Err(self.core.fail(TranslateError::Internal));
             };
-            let gone = newer.key(id).is_some_and(|key| older.id(key).is_none());
+            let gone = newer.key(id).is_some_and(|key| {
+                older.id(key).is_none()
+                    && KeySubstitute::of(&KEY_SUBSTITUTES, key.as_static_str(), ENTITY_TYPE).is_none()
+            });
             if gone {
                 return Ok(None);
             }
@@ -230,6 +234,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             if let Some(target) = self.entity_type(id)? {
                 self.write(&mut ids, &target)?;
                 kept = kept.saturating_add(1);
+            } else {
+                self.core.count(1);
             }
         }
         let kept = self.core.var_int(kept)?;

@@ -1221,8 +1221,10 @@ Provenance: `black_box_confirmed` (component sweep, version tables) for the form
 - **Trim:** a direct material gets `ingredient`, and a direct pattern gets `template_item`, by
   TR769-CFG-003.
 - **Other fields:** `tool` loses `can_destroy_blocks_in_creative`, and `equippable` loses
-  `equip_on_interact`. An `equippable` with the slot `saddle` goes away. A slot `saddle` of a
-  modifier becomes `body`. `instrument` has the same form in both versions.
+  `equip_on_interact`. An `equippable` also loses `shearing_sound`, also in the compound of `lock`.
+  The removal of `shearing_sound` adds to no counter (TR777-GEN-004, item "Same meaning", case 3).
+  An `equippable` with the slot `saddle` goes away. A slot `saddle` of a modifier becomes `body`.
+  `instrument` has the same form in both versions.
 - **Nested stack:** a stack in `container`, `bundle_contents`, `charged_projectiles` or
   `use_remainder` maps by this rule.
 - **Up hop:** the up hop applies the inverse map. Only the compound of `lock` and the hovers of the

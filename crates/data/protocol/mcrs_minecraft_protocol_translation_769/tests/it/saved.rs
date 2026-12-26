@@ -157,7 +157,7 @@ fn a_hover_item_gets_the_older_saved_form() {
                 "!minecraft:break_sound": {}
             }"#,
             "{}",
-            3,
+            4,
         ),
         lossy(
             r#"{"minecraft:can_break": {

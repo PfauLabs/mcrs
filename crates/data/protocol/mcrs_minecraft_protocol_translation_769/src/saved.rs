@@ -6,10 +6,10 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule, Step, TextForm,
-    apply_block_rules, substitute_key,
+    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
+    Step, TextForm, apply_block_rules, substitute_key,
 };
-use mcrs_minecraft_text::field_name::COMPONENTS;
+use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::component_form;
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
@@ -19,6 +19,7 @@ const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_4);
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
 const PREDICATES: &str = "predicates";
+const SHEARING_SOUND: &str = "shearing_sound";
 const COUNT: &str = "count";
 const TEXT_COMPONENTS: [DataComponentType; 4] = [
     DataComponentType::CustomName,
@@ -41,7 +42,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
         read_nbt: text_up,
     },
     finish: Some(component_form::finish),
-    conversions: &[],
+    conversions: &CONVERSIONS,
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -51,6 +52,28 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     renames: &[],
     key_renames: &KEY_RENAMES,
 };
+
+static CONVERSIONS: [NbtConversion; 1] = [NbtConversion {
+    place: Place::Component(DataComponentType::Equippable),
+    convert: shearing_sound,
+}];
+
+fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Step {
+    let NbtTag::Compound(equippable) = equippable else {
+        return Step::Kept;
+    };
+    let sent = equippable.child_tags.len();
+    if hop == Direction::Down {
+        equippable
+            .child_tags
+            .retain(|(key, _)| key != SHEARING_SOUND);
+    }
+    if equippable.child_tags.len() == sent {
+        Step::Kept
+    } else {
+        Step::Changed { lost: 0 }
+    }
+}
 
 pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
     text::up(text, item_up)
@@ -109,7 +132,11 @@ fn is_stack(compound: &NbtCompound) -> bool {
     );
     let patched = matches!(compound.get(COMPONENTS), Some(NbtTag::Compound(_)));
     (counted || patched)
-        && PAIR.is_some_and(|pair| component_form::item_id(pair.newer, compound).is_some())
+        && PAIR.is_some_and(|pair| {
+            compound
+                .get_string(ID)
+                .is_some_and(|item| component_form::item_id(pair.newer, item).is_some())
+        })
 }
 
 pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {

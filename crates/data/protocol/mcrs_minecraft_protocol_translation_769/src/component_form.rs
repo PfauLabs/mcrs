@@ -55,13 +55,24 @@ pub(crate) fn finish(direction: Direction, value: &mut NbtCompound) -> Step {
     let Some(pair) = PAIR else {
         return Step::Kept;
     };
-    let item = item_id(pair.older, value);
-    let Some(NbtTag::Compound(components)) = child_mut(value, COMPONENTS) else {
+    let (item, Some(components)) = parts(value) else {
         return Step::Kept;
     };
     let mut forms = Forms::new(pair, direction);
     forms.components(components, item);
     Step::Changed { lost: forms.lost }
+}
+
+fn parts(stack: &mut NbtCompound) -> (Option<&str>, Option<&mut NbtCompound>) {
+    let (mut item, mut components) = (None, None);
+    for (name, tag) in &mut stack.child_tags {
+        match tag {
+            NbtTag::String(id) if name == ID => item = Some(id.as_str()),
+            NbtTag::Compound(found) if name == COMPONENTS => components = Some(found),
+            _ => {}
+        }
+    }
+    (item, components)
 }
 
 struct Forms {
@@ -94,8 +105,8 @@ fn number_of(layouts: &Layouts, component: DataComponentType) -> Option<u32> {
     layouts.data_component_types?.id(component)
 }
 
-pub(crate) fn item_id(layouts: &Layouts, stack: &NbtCompound) -> Option<u32> {
-    let item = ResourceLocation::read(stack.get_string(ID)?).ok()?;
+pub(crate) fn item_id(layouts: &Layouts, item: &str) -> Option<u32> {
+    let item = ResourceLocation::read(item).ok()?;
     layouts.items?.id_of(item)
 }
 
@@ -161,8 +172,7 @@ impl Forms {
     }
 
     fn stack(&mut self, stack: &mut NbtCompound) {
-        let item = item_id(self.pair.older, stack);
-        if let Some(NbtTag::Compound(components)) = child_mut(stack, COMPONENTS) {
+        if let (item, Some(components)) = parts(stack) {
             self.components(components, item);
         }
     }
@@ -175,14 +185,14 @@ impl Forms {
         }
     }
 
-    fn components(&mut self, components: &mut NbtCompound, item: Option<u32>) {
+    fn components(&mut self, components: &mut NbtCompound, item: Option<&str>) {
         match self.direction {
             Direction::Down => self.components_down(components, item),
             Direction::Up => self.components_up(components),
         }
     }
 
-    fn components_down(&mut self, components: &mut NbtCompound, item: Option<u32>) {
+    fn components_down(&mut self, components: &mut NbtCompound, item: Option<&str>) {
         let LayoutPair { older, newer } = self.pair;
         let mut display = Display::default();
         let mut mentioned = Types::default();
@@ -197,7 +207,11 @@ impl Forms {
             }
             let shared = component.filter(|component| number_of(older, *component).is_some());
             let Some(component) = shared else {
-                self.lose(usize::from(!key.removal));
+                let counted = !key.removal
+                    || item
+                        .zip(older.component_defaults)
+                        .is_some_and(|(item, defaults)| defaults.counted(item, name));
+                self.lose(usize::from(counted));
                 return false;
             };
             if let Some(id) = number_of(newer, component) {
@@ -214,7 +228,8 @@ impl Forms {
                 form.put_false(SHOW_IN_TOOLTIP);
             }
         }
-        self.hide(components, display, mentioned, item);
+        let id = item.and_then(|item| item_id(older, item));
+        self.hide(components, display, mentioned, id);
     }
 
     fn display(&self, value: &NbtTag) -> Display {

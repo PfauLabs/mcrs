@@ -160,7 +160,7 @@ fn modifiers_and_equippable_lose_the_new_fields_on_the_way_down() {
         var(1),
         modifier(OLDER, "armor", None),
         component(OLDER, "equippable"),
-        equippable(OLDER, "entity.horse.saddle", &["cow"]),
+        equippable(OLDER, "entity.horse.saddle", &["ghast", "cow"]),
     ]
     .concat();
 

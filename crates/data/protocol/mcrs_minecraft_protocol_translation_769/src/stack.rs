@@ -42,7 +42,7 @@ pub(crate) static RULES: StackRules = StackRules {
     component: mapped_component,
     missing: MissingComponent::Drop,
     droppable: &[],
-    removal_cut: RemovalCut::Counted,
+    removal_cut: RemovalCut::ByHistory,
     tags: TagForm::Name,
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
@@ -159,9 +159,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             _ => {}
         }
         self.mentioned.insert(id);
-        let patch = self.core.retarget_component(raw, token)?;
-        self.uncounted = !is_value && patch == Patch::Drop(raw);
-        Ok(patch)
+        self.core.retarget_component(raw, token)
     }
 
     fn component_up(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
