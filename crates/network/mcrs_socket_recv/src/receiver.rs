@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use rustix::net::{SendFlags, send};
 
 use crate::epoll::Epoll;
+use crate::received::Pass;
 use crate::ring::Ring;
 use crate::wake::Wake;
 use crate::{Backend, Next, ReadHalf, Received, Token};
@@ -20,12 +21,6 @@ pub struct Receiver {
 enum Kind {
     Epoll(Epoll),
     Ring(Box<Ring>),
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Pass {
-    Empty,
-    Sockets,
 }
 
 const TEST_LIMIT: Duration = Duration::from_millis(1);

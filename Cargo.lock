@@ -14608,6 +14608,7 @@ dependencies = [
  "io-uring",
  "rustix 1.1.4",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

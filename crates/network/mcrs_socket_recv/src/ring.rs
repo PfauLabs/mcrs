@@ -1,7 +1,7 @@
-use std::io;
 use std::os::fd::{AsFd, AsRawFd};
 use std::thread;
 use std::time::Duration;
+use std::{io, mem};
 
 use io_uring::types::{CancelBuilder, Fd, SubmitArgs, Timespec};
 use io_uring::{IoUring, cqueue, opcode, squeue};
@@ -9,7 +9,7 @@ use rustix::event::PollFlags;
 use rustix::io::Errno;
 
 use crate::buffers::{Buffers, Group};
-use crate::receiver::Pass;
+use crate::received::Pass;
 use crate::slots::Slots;
 use crate::wake::Wake;
 use crate::{Next, ReadHalf, Received, Token};
@@ -54,10 +54,7 @@ impl Ring {
             .setup_cqsize(COMPLETIONS)
             .build(SUBMISSIONS)?;
         let buffers = Buffers::new()?;
-        if let Err(error) = buffers.register(&ring.submitter()) {
-            buffers.free();
-            return Err(error);
-        }
+        buffers.register(&ring.submitter())?;
         let mut ring = Self {
             ring,
             buffers: Some(buffers),
@@ -283,8 +280,8 @@ impl Drop for Ring {
             Ok(()) => true,
             Err(error) => error.kind() == io::ErrorKind::NotFound,
         };
-        if stopped && let Some(buffers) = self.buffers.take() {
-            buffers.free();
+        if !stopped {
+            mem::forget(self.buffers.take());
         }
     }
 }

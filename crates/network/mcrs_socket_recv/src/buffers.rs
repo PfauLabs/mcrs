@@ -44,13 +44,7 @@ pub(crate) struct Buffers {
 impl Buffers {
     pub(crate) fn new() -> io::Result<Self> {
         let common = Entries::new(Group::Common)?;
-        let flood = match Entries::new(Group::Flood) {
-            Ok(flood) => flood,
-            Err(error) => {
-                common.free();
-                return Err(error);
-            }
-        };
+        let flood = Entries::new(Group::Flood)?;
         let bytes = vec![0u8; COUNT * SIZE].into_boxed_slice();
         let mut buffers = Self {
             common,
@@ -94,10 +88,10 @@ impl Buffers {
         // completion and does not write it again before `give`, which needs `&mut self`.
         unsafe { slice::from_raw_parts(self.start(id), len.min(SIZE)) }
     }
+}
 
-    pub(crate) fn free(self) {
-        self.common.free();
-        self.flood.free();
+impl Drop for Buffers {
+    fn drop(&mut self) {
         let bytes = ptr::slice_from_raw_parts_mut(self.bytes, COUNT * SIZE);
         // SAFETY: `new` made the pointer from a box of this length, and `self` is the only owner.
         unsafe { drop(Box::from_raw(bytes)) };
@@ -129,7 +123,7 @@ impl Entries {
     }
 
     fn register(&self, submitter: &Submitter<'_>) -> io::Result<()> {
-        // SAFETY: `Ring` frees the buffers only after the kernel has canceled each request.
+        // SAFETY: `Ring` drops the buffers only after the kernel has canceled each request.
         unsafe {
             submitter.register_buf_ring_with_flags(
                 self.base as u64,
@@ -155,8 +149,10 @@ impl Entries {
         // SAFETY: `base` is the base of the ring, and each entry below the tail is complete.
         unsafe { BufRingEntry::publish_tail(self.base, self.tail) };
     }
+}
 
-    fn free(self) {
+impl Drop for Entries {
+    fn drop(&mut self) {
         // SAFETY: `new` made a mapping of this length, and `self` is the only owner.
         let _ = unsafe { munmap(self.base.cast(), self.group.ring_size()) };
     }

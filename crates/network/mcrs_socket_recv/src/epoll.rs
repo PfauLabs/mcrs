@@ -10,7 +10,7 @@ use rustix::event::epoll::{self, CreateFlags, Event, EventData, EventFlags};
 use rustix::io::Errno;
 use rustix::net::{RecvFlags, recv};
 
-use crate::receiver::Pass;
+use crate::received::Pass;
 use crate::slots::Slots;
 use crate::wake::Wake;
 use crate::{Next, ReadHalf, Received, Token};

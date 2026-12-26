@@ -42,3 +42,10 @@ pub enum Next {
     Pause,
     Close,
 }
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pass {
+    Empty,
+    Sockets,
+}

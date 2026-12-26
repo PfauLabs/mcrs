@@ -56,16 +56,16 @@ impl WriteHalf {
     ) -> Poll<io::Result<usize>> {
         loop {
             let mut ready = ready!(self.0.poll_write_ready(cx))?;
-            match ready.try_io(|socket| Ok(send(&socket.get_ref().0)?)) {
-                Ok(Ok(sent)) => {
+            match send(&self.0.get_ref().0) {
+                Ok(sent) => {
                     if sent > 0 && sent < len {
                         ready.clear_ready();
                     }
                     return Poll::Ready(Ok(sent));
                 }
-                Ok(Err(error)) if error.kind() == io::ErrorKind::Interrupted => {}
-                Ok(Err(error)) => return Poll::Ready(Err(error)),
-                Err(_would_block) => {}
+                Err(Errno::INTR) => {}
+                Err(Errno::AGAIN) => ready.clear_ready(),
+                Err(error) => return Poll::Ready(Err(error.into())),
             }
         }
     }

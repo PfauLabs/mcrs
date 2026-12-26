@@ -3,7 +3,8 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::Arc;
 
 use rustix::event::{EventfdFlags, eventfd};
-use rustix::io::write;
+use rustix::io::{Errno, write};
+use tracing::error;
 
 #[derive(Clone)]
 pub struct Wake(Arc<OwnedFd>);
@@ -17,7 +18,10 @@ impl Wake {
     }
 
     pub fn wake(&self) {
-        let _ = write(&self.0, &1u64.to_ne_bytes());
+        match write(&self.0, &1u64.to_ne_bytes()) {
+            Ok(_) | Err(Errno::AGAIN) => {}
+            Err(error) => error!(%error, "cannot wake the thread that reads the sockets"),
+        }
     }
 }
 
