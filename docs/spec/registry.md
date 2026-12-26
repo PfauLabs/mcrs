@@ -1351,6 +1351,8 @@ off, REG-NET-008 states the content.
   7. The registry of the tag is `minecraft:damage_type` or `minecraft:banner_pattern`. The protocols
      769 to 774 accept only a tag in some item components (REG-NET-014). An encoded stack has one
      form for all clients, so it holds the name, and each client needs the tag.
+  8. The registry of the tag is `minecraft:dialog`. An inline dialog in a text or in a packet can
+     name each of these tags.
 - **Content of a tag:** a tag that stays has the same members in the same order as in the full
   packet. The member list is complete (REG-TAG-005), so a tag that only a different tag includes
   does not stay.
@@ -1453,8 +1455,11 @@ keeps the form of the reference, and a set that names a tag goes with the name.
   - The rule applies also when the tag stays.
   - The rule applies to each client, also to a client that receives the full packet.
   - The rule applies to each packet that holds a stack, and to an item in the hover event of a text.
-- **Other sets:** a set outside an item component, for example in an inline dialog, must have the
-  list form when it names a left-out tag.
+- **Other sets:** a set of `minecraft:dialog` in an inline dialog keeps its name, because each tag
+  of that registry stays (REG-NET-013, condition 8). A different set outside an item component must
+  have the list form when it names a left-out tag.
+- **Custom click events:** the server does not change the `payload` of a click event with the action
+  `custom`. The client does not decode it.
 - **Registry data:** the registry data packet does not change. Condition 1 of REG-NET-013 keeps each
   tag that it names.
 - **Saves:** the world save and the player file keep the name of the tag.
