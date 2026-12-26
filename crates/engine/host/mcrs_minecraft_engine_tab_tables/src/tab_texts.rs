@@ -1,5 +1,3 @@
-use std::slice;
-
 use mcrs_minecraft_engine_tab_list::{TabLook, TabSkin};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::ProfileProperties;
@@ -121,9 +119,13 @@ impl TabTexts {
         }
         if reskinned {
             self.remove_skin(look.skin);
-            look.skin = parts.skin.as_ref().and_then(|skin| self.add_skin(skin));
+            look.skin = parts.skin.as_ref().map(|skin| self.add_skin(skin));
         }
-        look.parts = (*parts != default).then(|| Box::new(parts.clone()));
+        if *parts == default {
+            look.parts = None;
+        } else {
+            **look.parts.get_or_insert_default() = parts.clone();
+        }
         if renamed {
             self.rename(look);
         }
@@ -202,18 +204,16 @@ impl TabTexts {
         if let Some(held) = self.names.get(&key) {
             return *held;
         }
-        match name {
-            Some(name) => self.name(key, prefix, name),
-            None => {
-                let username = username
-                    .to_text()
-                    .inspect_err(|error| {
-                        tracing::warn!("a tab list name did not decode: {error:#}")
-                    })
-                    .ok()?;
-                self.name(key, prefix, &username)
-            }
+        if let Some(name) = name {
+            return self.name(key, prefix, name);
         }
+        let username = username
+            .to_text()
+            .inspect_err(|error| {
+                tracing::warn!("a tab list name did not decode: {error:#}");
+            })
+            .ok()?;
+        self.name(key, prefix, &username)
     }
 
     fn name(&mut self, key: NameKey, prefix: Option<&Text>, name: &Text) -> Option<TextId> {
@@ -245,13 +245,10 @@ impl TabTexts {
         }
     }
 
-    fn add_skin(&mut self, skin: &TabSkin) -> Option<SkinId> {
-        let skin = ProfileProperties::encode(slice::from_ref(&skin.0))
-            .inspect_err(|error| tracing::warn!("a tab list skin did not encode: {error:#}"))
-            .ok()?;
+    fn add_skin(&mut self, skin: &TabSkin) -> SkinId {
         let id = SkinId(self.next());
-        self.skins.insert(id, skin);
-        Some(id)
+        self.skins.insert(id, skin.0.clone());
+        id
     }
 
     fn remove_skin(&mut self, id: Option<SkinId>) {
