@@ -8,7 +8,6 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::OrderId;
@@ -68,6 +67,10 @@ impl Walker {
         }
     }
 
+    fn progress(&self) -> Progress {
+        self.navigation.progress(self.order)
+    }
+
     fn tick(&mut self) -> ControlOutput {
         let output = self.control.before_travel(
             &mut self.navigation,
@@ -115,13 +118,16 @@ fn fol_006_repeated_walks_keep_the_stuck_window_when_speed_changes() {
     for tick in 1..=101 {
         walker.walk_at(BlockPos::new(10, 0, 0), if tick < 50 { 1.0 } else { 2.0 });
         let output = walker.tick();
-        let expected = (tick == 101).then_some(PathEnd::Stuck);
-        assert_eq!(output.path_ended, expected, "follower tick {tick}");
+        let expected = if tick == 101 {
+            Progress::Stuck
+        } else {
+            Progress::Running
+        };
+        assert_eq!(walker.progress(), expected, "follower tick {tick}");
         if tick == 50 {
             assert_eq!(output.steering.unwrap().speed, 0.5);
         }
     }
-    assert_eq!(walker.navigation.progress(walker.order), Progress::Stuck);
 }
 
 #[test]
@@ -131,10 +137,12 @@ fn fol_004_repeated_walks_keep_the_timeout_for_the_current_node() {
     walker.input.speed = 0.25;
     let target = BlockPos::new(10, 0, 0);
     walker.walk_to(target);
-    assert_eq!(walker.tick().path_ended, None);
+    walker.tick();
+    assert_eq!(walker.progress(), Progress::Running);
     walker.input.tick = 10_000;
     walker.walk_to(target);
-    assert_eq!(walker.tick().path_ended, Some(PathEnd::TimedOut));
+    walker.tick();
+    assert_eq!(walker.progress(), Progress::Stuck);
 }
 
 #[test]
@@ -149,13 +157,16 @@ fn req_004_a_changed_node_restarts_the_stuck_window() {
         walker.input.speed = 0.25;
         walker.walk_to(BlockPos::new(10, 0, 0));
         for _ in 0..100 {
-            assert_eq!(walker.tick().path_ended, None);
+            walker.tick();
+            assert_eq!(walker.progress(), Progress::Running);
         }
         walker.walk_to(target);
         for _ in 0..100 {
-            assert_eq!(walker.tick().path_ended, None, "target {target:?}");
+            walker.tick();
+            assert_eq!(walker.progress(), Progress::Running, "target {target:?}");
         }
-        assert_eq!(walker.tick().path_ended, Some(PathEnd::Stuck));
+        walker.tick();
+        assert_eq!(walker.progress(), Progress::Stuck);
     }
 }
 
@@ -166,7 +177,8 @@ fn fol_003_zero_speed_does_not_report_stuck() {
     walker.input.movement_speed = 0.0;
     for _ in 0..101 {
         walker.walk_to(BlockPos::new(10, 0, 0));
-        assert_eq!(walker.tick().path_ended, None);
+        walker.tick();
+        assert_eq!(walker.progress(), Progress::Running);
     }
     assert!(
         walker.walk.path().is_some(),
@@ -181,36 +193,38 @@ fn fol_003_reaching_the_node_precedes_the_stuck_check_at_tick_101() {
     let target = BlockPos::new(10, 0, 0);
     for _ in 0..100 {
         walker.walk_to(target);
-        assert_eq!(walker.tick().path_ended, None);
+        walker.tick();
+        assert_eq!(walker.progress(), Progress::Running);
     }
     walker.input.position = target.bottom_centre();
     walker.walk_to(target);
-    assert_eq!(walker.tick().path_ended, Some(PathEnd::Done));
+    walker.tick();
+    assert_eq!(walker.progress(), Progress::Arrived);
 }
 
 #[test]
 fn a_walker_reaches_its_target_and_stops() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.walk_to(BlockPos::new(8, 0, 3));
-    assert_eq!(walker.navigation.progress(walker.order), Progress::Running);
+    assert_eq!(walker.progress(), Progress::Running);
     let distance = (8.0_f64 * 8.0 + 3.0 * 3.0).sqrt();
     let steady = 0.25 * 0.25 * 2.2026;
     let mut ended = None;
     for tick in 0..200 {
-        if let Some(end) = walker.tick().path_ended {
-            ended = Some((tick, end));
+        walker.tick();
+        if walker.progress() != Progress::Running {
+            ended = Some(tick);
             break;
         }
     }
-    let (tick, end) = ended.expect("the path ends");
-    assert_eq!(end, PathEnd::Done);
+    let tick = ended.expect("the path ends");
+    assert_eq!(walker.progress(), Progress::Arrived);
     assert!(
         f64::from(tick) <= (distance / steady).ceil() + 3.0,
         "the walker heads straight to the target at the stroll speed 0.1377; ended at {tick}"
     );
     let position = walker.input.position;
     assert!((position.x - 8.5).abs() < 0.45 && (position.z - 3.5).abs() < 0.45);
-    assert_eq!(walker.navigation.progress(walker.order), Progress::Arrived);
     assert_eq!(
         walker.tick().steering.unwrap().forward,
         0.0,
@@ -311,10 +325,13 @@ fn a_walker_that_does_not_move_drops_its_path_after_the_stuck_check() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.moves = false;
     walker.walk_to(BlockPos::new(10, 0, 0));
-    let ended = (1..=200).find_map(|tick| walker.tick().path_ended.map(|end| (tick, end)));
+    let ended = (1..=200).find_map(|tick| {
+        walker.tick();
+        Some((tick, walker.progress())).filter(|(_, progress)| *progress != Progress::Running)
+    });
     assert_eq!(
         ended,
-        Some((101, PathEnd::Stuck)),
+        Some((101, Progress::Stuck)),
         "the check fires after 101 ticks"
     );
 }

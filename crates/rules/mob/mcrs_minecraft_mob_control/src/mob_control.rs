@@ -55,7 +55,6 @@ impl MobControl {
             pitch: Some(head.pitch),
             head_yaw: Some(head.head_yaw),
             body_yaw: None,
-            path_ended: followed.ended,
         }
     }
 }
