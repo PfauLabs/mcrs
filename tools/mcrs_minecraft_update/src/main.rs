@@ -75,9 +75,9 @@ report.
 block-entities writes the geometry files and the data files of the static block entities under
 assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.
 
-entity-types writes the size, the tracking range and the fire immunity of every entity type into
-crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs from the fixture entity_types.
-Run it after recapture entity_types.
+entity-types writes the size, the tracking range, the update interval, the class and the fire immunity
+of every entity type into crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs from
+the fixtures entity_types and attributes. Run it after recapture of one of them.
 
 bedrock checks out the tag of Mojang/bedrock-samples and writes
 crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json: the path, SHA-1 and size of

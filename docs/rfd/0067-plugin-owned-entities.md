@@ -130,14 +130,22 @@ pub struct TextDisplay;
 | `width`, `height`, `eye_height` | `EntitySize` |
 | `tracking_range`, `update_interval`, `tracks_velocity` | `TrackingRange`, `UpdateInterval`, `TracksVelocity` |
 | `client_motion`, `fire_immune` | `ClientMotion`, `FireImmune` |
-| `baby_scale`, `walk_target_factor` | `BabyScale`, `WalkTargetFactor` |
-| `life` | `LivingKind`, `Tame`, `HeadLimits` |
+| `baby_scale`, `walk_target_factor` | none: `BabyScale::of(EntityType)` and `WalkTargetFactor::of(EntityType)`, because no system reads them from an entity |
+| `life` | `HeadLimits` for a mob; the rest are functions of the type: `is_living`, `is_mob` and `Tame::of` |
 | `variant_indices` | none: `VariantIndices::of(EntityType)` stays until the looks of mobs move |
 
 A value in the spawn bundle wins over the value of the kind, as `TrackingRange(4)` does above. The
 codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect. An
 override of `EntitySize` changes the selectors of commands, and neither the physics nor the client.
 `EntityType` follows from the kind, and a plugin must not override it.
+
+**The class of a type is a fact of its data.** The type table states for each type if it is a mob, a
+living type or neither. The default attributes of the game give the class. The class does not
+depend on the kinds: a horse is a mob for the client, also before a kind for the horse exists.
+
+**One list declares the kinds.** The macro `for_each_entity_kind` holds the names of the types that
+have a kind. The kind components, `has_kind` and the function that inserts the kind all come from
+that list, so a new kind is one line. A spawn request needs a type that has a kind and is a mob.
 
 **The constants of a type stay functions.** Some callers have a type and no entity: the bake of the
 damage types, the motion row before a spawn, and the client when it loads its models. They call
@@ -163,7 +171,7 @@ The bundle is complete before the first packet. Another plugin can observe the k
 entity there. The network id comes later in the tick, so no viewer sees the entity. This follows
 from the schedule and has not been run.
 
-A still body of a living kind, such as `Pig`, is a static NPC. It has `LivingKind` but no health,
+A still body of a living kind, such as `Pig`, is a static NPC. Its type is living, but it has no health,
 so a hit does nothing. `kill` changes its test from "has an orientation" to "has health", and
 removes an entity without health.
 

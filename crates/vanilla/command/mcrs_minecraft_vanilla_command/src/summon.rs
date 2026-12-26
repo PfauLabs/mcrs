@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
-use mcrs_minecraft_entity_kind::HeadLimits;
+use mcrs_minecraft_entity_kind::{has_kind, is_mob};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -105,7 +105,9 @@ fn read_summon(
         let uuid = item.uuid;
         return Some((Summon::Item(item), uuid));
     }
-    HeadLimits::of(entity_type)?;
+    if !has_kind(entity_type) || !is_mob(entity_type) {
+        return None;
+    }
     Some(match nbt {
         None => (
             Summon::Mob {

@@ -218,10 +218,16 @@ cargo run -p mcrs_minecraft_update -- entity-types
 ```
 
 `crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs` holds the width, the height,
-the eye height, the tracking range in columns and the fire immunity of each entity type, in the
-order of the protocol ids of `EntityType`. The command reads them from the fixture `entity_types`, which the task `dumpEntityTypes` of
-`tools/vanilla-oracle` captures from the game. It stops when the fixture lacks a type of the
-registry, or has a type that the registry lacks. Run it after `recapture entity_types`.
+the eye height, the tracking range in columns, the update interval in ticks, the class and the fire
+immunity of each entity type, in the order of the protocol ids of `EntityType`. The command reads
+them from the fixture `entity_types`, which the task `dumpEntityTypes` of `tools/vanilla-oracle`
+captures from the game.
+
+The class comes from the part `default_attributes` of the fixture `attributes`. A type with a row is
+living. A living type that has `minecraft:follow_range` is a mob. A type without a row is neither.
+
+The command stops when `entity_types` lacks a type of the registry, or when a fixture has a type that
+the registry lacks. Run it after `recapture entity_types` and after `recapture attributes`.
 
 ## The registry key sources
 

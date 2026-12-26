@@ -463,7 +463,7 @@ mod tests {
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
-    use mcrs_minecraft_entity_kind::LivingKind;
+    use mcrs_minecraft_entity_kind::is_living;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
     use mcrs_minecraft_replication::record;
@@ -907,7 +907,7 @@ mod tests {
                 .into_iter()
                 .filter(|(tick, bytes)| {
                     let position = states[*tick as usize].position;
-                    let path = if LivingKind::of(kind).is_some() && *tick > 0 {
+                    let path = if is_living(kind) && *tick > 0 {
                         PositionPath::Stepped {
                             steps: vec![PositionStep {
                                 position,

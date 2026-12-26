@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, LivingKind};
+use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -25,7 +25,7 @@ fn type_row(entity_type: EntityType) -> Option<MotionRow> {
         EntityType::FallingBlock => MotionRow::falling_block(dimensions),
         EntityType::Tnt => MotionRow::primed_tnt(dimensions),
         EntityType::ExperienceOrb => MotionRow::experience_orb(dimensions),
-        _ if LivingKind::of(entity_type).is_some() => MotionRow {
+        _ if is_living(entity_type) => MotionRow {
             head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
             ..MotionRow::living(Category::Walker, dimensions)
         },

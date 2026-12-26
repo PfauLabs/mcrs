@@ -1,6 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BabyScale(pub f32);
 
