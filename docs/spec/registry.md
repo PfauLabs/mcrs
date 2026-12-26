@@ -47,7 +47,7 @@ extension of it. The character order that matters is:
 - `assets/mcrs/reports/datapack.json`: the game's data pack structure report. For every registry it records `elements` (the registry is loaded from data packs), `tags` (it accepts tag files) and `stable`. For a data-pack registry, `stable: true` means it is reloadable (REG-SET-002). Every static registry is also marked `stable: true`; for them the flag carries no meaning here, since static registries have no entries to reload.
 - `assets/mcrs/reports/packets.json`: the game's packet id report.
 - `docs/spec/fixtures/registry/reconfiguration.jsonl`: what the vanilla client does after each later configuration phase. `tools/vanilla-server/experiments/reconfiguration/README.md` states its keys.
-- `docs/spec/fixtures/registry/short-update-tags.json`: the tag names of the short update tags packet (REG-NET-013) for a server with only the vanilla pack, per protocol and registry.
+- `docs/spec/fixtures/registry/short-update-tags.json`: the tag names of the short update tags packet (REG-NET-013) for a server of release 26.4 with only the vanilla pack, per protocol and registry. For a protocol before 778, the names are those of the packet after the translation.
 - `docs/spec/fixtures/registry/short-update-tags-scenes.jsonl`: what the vanilla client does with the short packet and with the full packet, and which forms of a set of entries the vanilla client and the vanilla server accept.
 - `assets/mcrs/reports/names.json`: entry names and tag names per registry, listed from the client jar. Use it as test data only. It is not produced by the game.
 
@@ -1327,7 +1327,9 @@ off, REG-NET-008 states the content.
 
 - **Observer:** the vanilla client, which reads the tags after it loads the registries.
 - **Terms:**
-  - The *full packet* is the packet of REG-NET-008, with the tags of the release of the client.
+  - The *full packet* is the packet of REG-NET-008. For a client of an older release, it is this
+    packet after each down hop of the translation (`translation-777.md`, TR777-CFG-005;
+    `translation-776.md`, TR776-CFG-005; `translation-775.md`, TR775-CFG-006).
   - A tag *stays* when the short packet holds it.
   - The *client list* is `assets/mcrs/protocol_translation/manifest/client_tags.json`. It holds
     each tag that the vanilla client or the mcrs client reads by name, with its registry and the
@@ -1367,13 +1369,17 @@ off, REG-NET-008 states the content.
 - **Entry form:** condition 1 counts only the fields that the registry data packet holds
   (REG-NET-005). For example, the packet has no `spawn_conditions` of a `minecraft:wolf_variant`,
   so the biome tags in it do not count.
-- **Older clients:** the server makes the full packet for the release of the client, and then
+- **Older clients:** the server translates the packet for the release of the client, and then
   leaves out tags. It tests condition 1 to condition 4 with the data of that release:
-  - condition 1 uses the entries that this client decodes, and its own copy of a known pack;
+  - condition 1 uses the entries that the server sends to this client after the translation, and
+    the entries of the client's own copy of a known pack;
   - condition 2 uses the default item components of that release;
   - condition 3 uses the built-in recipes of that release, and the recipes that the server sends in
     the packets of that release;
-  - condition 4 uses the protocol of the client;
+  - condition 4 uses the protocol of the client. The client list has no first protocol. Thus a tag
+    of a newer release that the full packet holds also stays, for example
+    `minecraft:immune_to_poison` for protocol 777. The older client does not read this tag, and it
+    has no effect;
   - condition 7 keeps also a tag that only the release of the server has, because a stack can name it.
     The full packet for the client holds this tag (`translation-777.md`, TR777-CFG-005).
 - **Clients outside the client list:** `protocols` of the client list holds the protocols that the
@@ -1392,7 +1398,9 @@ off, REG-NET-008 states the content.
   see.
 - **Conformance tests:** use a server with only the vanilla pack, and compare the tag names of the
   short packet with `docs/spec/fixtures/registry/short-update-tags.json`. The file has one object
-  for each protocol from 775 to 778. It is for a server of release 26.4.
+  for each protocol from 775 to 778. It is for a server of release 26.4 and is exact: the packet
+  has each name of the object and no other name. For protocols 775 to 777, the names are those of
+  the packet after the translation.
   - The packet for protocol 778 has no record for `minecraft:worldgen/biome`,
     `minecraft:game_event`, `minecraft:point_of_interest_type` and `minecraft:potion`.
   - A world pack adds the item tag `t:x` and the item tag `minecraft:x`. No other data references

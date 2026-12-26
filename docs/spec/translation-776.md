@@ -496,13 +496,46 @@ writes one form that the client always decodes. Kind: wire. Confidence: high.
   key that this static registry does not have.
 - **Behavior:** in each other registry, each tag keeps its name. Each entry maps by a join by key.
   The down hop removes an entry with a source-only key, as TR777-CFG-005 states.
+- **Tags that only 26.2 has:** the down hop adds two tags that the 26.2 client reads. It adds them
+  after it removes the source-only entries, and it adds to no counter.
+  - The block tag `minecraft:convertable_to_mud` has the entries of the block tag
+    `minecraft:convertible_to_mud` of the same packet, in the same order. When the packet has no
+    tag `minecraft:convertible_to_mud`, the down hop does not add the tag.
+  - The item tag `minecraft:brewing_fuel` has each 26.2 item with the component
+    `minecraft:brewing_fuel` in its default components of 26.3, in the order of the 26.2 ids. The
+    list comes from `assets/mcrs/protocol_translation/777/item_defaults.json`. With the vanilla
+    data, the only entry is `minecraft:blaze_powder`. When the packet has no record of
+    `minecraft:item`, the down hop does not add the tag.
+- **Same name in the packet:** when the packet already has a tag with one of these two names, for
+  example from a data pack, that tag stays and the down hop does not add one.
+- **Effect of the two tags:** the 26.2 client predicts with them.
+  - A player uses a water bottle on dirt. With the tag, the client swings the arm and shows the mud
+    at once. Without the tag, the client does not swing the arm, and it starts to drink the bottle.
+  - A player puts blaze powder in the fuel slot of a brewing stand. Without the tag, the client
+    refuses the item in this slot until the server corrects the screen.
+- **Component of one stack:** 26.3 reads the fuel from the component of the stack, and 26.2 reads
+  it from the tag. The tag does not follow a component that one stack adds or removes. The
+  prediction of the 26.2 client is then different until the server corrects the screen.
+- **Tags that the down hop does not add:** 26.2 also has the block tags
+  `minecraft:nether_carver_replaceables` and `minecraft:overworld_carver_replaceables`. Only the
+  world generation of the server reads them, so their absence has no effect on the client.
 - **Both states:** the rule applies to the update tags packet in CONFIGURATION and in PLAY.
 - **Count:** the tags of each removed registry add 1 to `pruned`. Each removed entry adds 1 to
   `pruned` (TR777-GEN-004).
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registries.json`,
-`assets/mcrs/protocol_translation/777/registries.json`) for the registry names, `design` for the contents.
-Kind: wire. Confidence: medium.
+`assets/mcrs/protocol_translation/777/registries.json`) for the registry names.
+`source_suggested_black_box_confirmed` for the arm swing and the drink with a water bottle.
+`source_suggested` for the mud that the client shows, for the effect on a brewing stand and for the
+two tags that the down hop does not add. `design` for the contents. Kind: wire. Confidence: medium.
+
+**Experiment** (`tools/vanilla-server/experiments/reconfiguration/`): connect a vanilla client of
+26.2 and of 26.1.2 to its own server, in survival mode, with a water bottle in the hand and dirt in
+front. Send the full update tags packet one time, and the packet without
+`minecraft:convertable_to_mud` one time. Press the use key on the top face of the dirt.
+
+Result: with the tag, each client sends `use_item_on` and `swing`. Without the tag, each client
+sends `use_item_on` and `use_item`, and no `swing`.
 
 ### TR776-CFG-006: References by key in NBT
 
