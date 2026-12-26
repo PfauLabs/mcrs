@@ -12,7 +12,6 @@ struct Flags {
     pushable: Pushable,
     push_targets: PushTargets,
     climb: ClimbRule,
-    water_drag: f32,
 }
 
 const DEFAULT: Flags = Flags {
@@ -21,7 +20,6 @@ const DEFAULT: Flags = Flags {
     pushable: Pushable::Living,
     push_targets: PushTargets::Each,
     climb: ClimbRule::Block,
-    water_drag: 0.8,
 };
 
 fn flags(row: MotionRow) -> Flags {
@@ -31,7 +29,6 @@ fn flags(row: MotionRow) -> Flags {
         pushable: row.pushable,
         push_targets: row.push_targets,
         climb: row.climb,
-        water_drag: row.water_drag,
     }
 }
 
@@ -88,20 +85,7 @@ fn phy_ord_009_each_exception_of_the_list_changes_the_default_of_its_type() {
                 ..DEFAULT
             },
         ),
-        (
-            EntityType::PolarBear,
-            Flags {
-                water_drag: 0.98,
-                ..DEFAULT
-            },
-        ),
-        (
-            EntityType::SkeletonHorse,
-            Flags {
-                water_drag: 0.96,
-                ..never_climbs
-            },
-        ),
+        (EntityType::SkeletonHorse, never_climbs),
         (EntityType::Horse, never_climbs),
         (EntityType::Donkey, never_climbs),
         (EntityType::Mule, never_climbs),
