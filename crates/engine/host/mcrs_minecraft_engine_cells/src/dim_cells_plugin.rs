@@ -1,10 +1,11 @@
 use bevy_app::{App, Last, MainScheduleOrder, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_block::{BlockTablesPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_channel::{
     DimClosed, DimDelivered, DimOpened, JoinPrepared, RoutedInput,
 };
-use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::DimensionOrders;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_shared::WallClockStart;
@@ -13,11 +14,13 @@ use crate::dim_cells::{DimCells, tick_dimensions};
 use crate::dim_opening::Openings;
 use crate::dim_tick::{TickDimensions, TickDimensionsSet};
 use crate::dimension_orders::{
-    CalledOrders, RunningOrders, advance_orders, answer_ended_openings, carry_out_orders,
-    openings_ended, orders_run, orders_wait,
+    CalledOrders, OpenListedDimensions, RunningOrders, StartFolders, advance_orders,
+    answer_ended_openings, carry_out_orders, open_listed_dimensions, openings_ended, orders_run,
+    orders_wait, read_start_folders, start_list_arrives,
 };
 use crate::folder_claims::FolderClaims;
 use crate::roster::PlayerRoster;
+use crate::start_list::StartListWriter;
 
 pub struct DimCellsPlugin;
 
@@ -32,9 +35,15 @@ impl Plugin for DimCellsPlugin {
         app.init_resource::<CalledOrders>();
         app.init_resource::<FolderClaims>();
         app.init_resource::<RunningOrders>();
+        app.init_resource::<StartFolders>();
+        app.init_resource::<StartListWriter>();
+        app.init_resource::<DimDespawnQueue>();
+        app.add_message::<OpenListedDimensions>();
         app.add_systems(
             Last,
             (
+                read_start_folders.run_if(on_message::<OpenListedDimensions>),
+                open_listed_dimensions.run_if(start_list_arrives),
                 answer_ended_openings.run_if(openings_ended),
                 advance_orders.run_if(orders_run),
                 carry_out_orders.run_if(orders_wait),

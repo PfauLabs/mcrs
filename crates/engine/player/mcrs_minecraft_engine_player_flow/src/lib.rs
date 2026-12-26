@@ -5,6 +5,7 @@ mod dimension_change;
 mod enter_level_packets;
 mod minecraft_entity;
 mod op_level;
+mod pending_spawn_search;
 mod persistence;
 mod player_bundle;
 mod player_dimension_change;
@@ -15,6 +16,7 @@ pub use consume_inbound_player_spawn::InboundPlayerSpawnSet;
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
 pub use dimension_change::DimensionChangeError;
 pub use enter_level_packets::{EnterLevel, EnterLevelSet};
+pub use pending_spawn_search::PendingSpawnSearch;
 pub use persistence::{
     Leaver, PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,
     apply_join_snapshot, despawn_leavers, load_player, save_player, write_player,

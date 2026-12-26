@@ -1,8 +1,12 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
-use bevy_ecs::system::{EntityCommands, Query, Res};
+use bevy_ecs::query::With;
+use bevy_ecs::system::{EntityCommands, Query, Res, Single};
+use bevy_log::info;
 use glam::DVec3;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceLocationArgument;
@@ -10,10 +14,13 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTarge
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension as DimensionWorld};
 use mcrs_minecraft_engine_dimensions::{
     DimensionAnswer, DimensionStorage, DimensionTemplate, Dimensions, OpenAtStart,
 };
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_entity::{
+    ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
+};
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_random::WorldSeed;
@@ -31,6 +38,10 @@ pub(crate) struct DimensionsPlugin;
 impl Plugin for DimensionsPlugin {
     fn build(&self, app: &mut App) {
         app.add_generator::<SkyIsland>();
+        // The dimensions run in worlds of their own, so each of them watches its own players.
+        app.add_dimension_plugin(|app: &mut App| {
+            app.add_observer(close_empty_island);
+        });
 
         app.add_command("island", |island| {
             island.runs(visit_island);
@@ -107,6 +118,29 @@ fn enter_island(
             },
             cause: DimensionChangeCause::Travel,
         });
+    }
+}
+
+/// Closes the island of a player when its last player leaves. `/island` opens it again.
+fn close_empty_island(
+    left: On<Remove<Player>>,
+    players: Query<Entity, With<Player>>,
+    key: Single<&ResourceKeyBuf<Dimension>, With<DimensionWorld>>,
+    mut dimensions: Dimensions,
+) {
+    let of_a_player = key.namespace() == "example" && key.path().starts_with("island/");
+    // The player who leaves is still in the query.
+    let last = players.iter().all(|player| player == left.entity);
+    if of_a_player && last {
+        dimensions.close(key.clone()).observe(log_refusal);
+    }
+}
+
+/// A closed island drops its own requests, so only a refusal comes back. `PlayersInside` means that
+/// a player is on the way in: the island then closes when that player leaves.
+fn log_refusal(answer: On<DimensionAnswer>) {
+    if let Err(error) = &answer.result {
+        info!("{} stays open: {error}", answer.key);
     }
 }
 

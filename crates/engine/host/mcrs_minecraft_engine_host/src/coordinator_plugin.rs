@@ -19,7 +19,7 @@ use crate::op_list_host_plugin::OpListHostPlugin;
 use crate::server_state_host_plugin::ServerStateHostPlugin;
 use crate::world_clock_host_plugin::WorldClockHostPlugin;
 use crate::world_state::WorldStatePlugin;
-use mcrs_minecraft_engine_cells::{DimCellsPlugin, DimSubAppHandle};
+use mcrs_minecraft_engine_cells::{DimCellsPlugin, DimSubAppHandle, OpenListedDimensions};
 
 pub struct CoordinatorPlugin;
 
@@ -56,6 +56,7 @@ pub fn enqueue_dim_spawns(
     seed: Option<Res<WorldSeed>>,
     mut spawn_queue: ResMut<DimSpawnQueue>,
     plugins: Option<Res<DimensionPlugins>>,
+    mut listed: MessageWriter<OpenListedDimensions>,
     mut already_enqueued: Local<bool>,
 ) {
     if *already_enqueued {
@@ -97,6 +98,7 @@ pub fn enqueue_dim_spawns(
         });
     }
 
+    listed.write(OpenListedDimensions);
     *already_enqueued = true;
     info!(
         dimension_count = dimensions.len(),

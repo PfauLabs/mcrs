@@ -5,7 +5,6 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
@@ -185,12 +184,9 @@ impl SpawnSite<'_, '_> {
     }
 
     fn respawn_dimension(&self, saved: Option<&SavedSpawn>) -> Option<&RunningDimension> {
-        let running = self.running.as_deref()?;
-        let wanted = running.iter().find(|found| match saved {
-            Some(saved) => found.key == saved.0.dimension,
-            None => found.key == OVERWORLD,
-        });
-        wanted.or_else(|| running.iter().find(|found| found.key == OVERWORLD))
+        self.running
+            .as_deref()?
+            .world_spawn(saved.map(|saved| &saved.0.dimension))
     }
 
     fn default_mode(&self) -> GameMode {

@@ -5,7 +5,7 @@ use bevy_ecs::event::EntityEvent;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_save::SaveError;
+use mcrs_minecraft_save::{DeletionError, SaveError};
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
 use crate::dimension_template::DimensionStorage;
@@ -91,8 +91,23 @@ pub enum DimensionError {
     NoRegistries,
     #[error(transparent)]
     Save(#[from] SaveError),
-    #[error("the engine does not carry out this order yet")]
-    NotCarriedOut,
+    #[error("the columns of the dimension were not all written")]
+    NotWritten,
+    #[error("a data folder of the dimension holds the dimension {0}")]
+    HoldsDimension(ResourceKeyBuf<Dimension>),
+    #[error("a data folder of the dimension holds the dimension of the folder {0}")]
+    HoldsDimensionFolder(PathBuf),
+}
+
+impl From<DeletionError> for DimensionError {
+    fn from(error: DeletionError) -> Self {
+        match error {
+            DeletionError::NoDimensionFile => Self::NoRecipe,
+            DeletionError::HoldsDimension(key) => Self::HoldsDimension(key),
+            DeletionError::HoldsDimensionFolder(folder) => Self::HoldsDimensionFolder(folder),
+            DeletionError::Save(error) => Self::Save(error),
+        }
+    }
 }
 
 #[derive(EntityEvent, Debug)]

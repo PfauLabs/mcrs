@@ -29,6 +29,7 @@ use rustc_hash::FxHashMap;
 use crate::autosave::AutosaveCadence;
 use crate::dim_tick;
 use crate::dim_tick::{DimInput, DimOutput, DimWorld};
+use crate::dimension_door::{WorldSpawn, evicted_to};
 use crate::dimension_stats::{DimensionStats, Measure};
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
@@ -55,6 +56,8 @@ pub struct DimCells {
     shared: SharedChanges,
     tick: Tick,
     outputs: Vec<DimTicked>,
+    saving: BTreeMap<Entity, DimSave>,
+    unwritten: BTreeSet<Entity>,
     wants: FxHashMap<(Entity, ColumnPos), GenerationAsk>,
     routed: Vec<GenerationAsk>,
     save: SavePhase,
@@ -68,6 +71,25 @@ enum SavePhase {
     Complete,
     LastRequested,
     Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DimSave {
+    Requested,
+    Flushing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Written {
+    Waiting,
+    Yes,
+    No,
+}
+
+impl From<bool> for Written {
+    fn from(written: bool) -> Self {
+        if written { Self::Yes } else { Self::No }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,6 +159,8 @@ impl Default for DimCells {
             shared: SharedChanges::default(),
             tick: Tick::default(),
             outputs: Vec::new(),
+            saving: BTreeMap::new(),
+            unwritten: BTreeSet::new(),
             wants: FxHashMap::default(),
             routed: Vec::new(),
             save: SavePhase::Idle,
@@ -284,6 +308,7 @@ impl DimCells {
                     None => true,
                     Some(written) => {
                         if !written {
+                            self.unwritten.insert(closing.label);
                             tracing::error!(
                                 label = ?closing.label,
                                 "the columns of a closed dimension were not all written"
@@ -359,6 +384,47 @@ impl DimCells {
     pub fn request_save_all(&mut self) {
         self.save = SavePhase::Requested;
         self.save_failed = false;
+    }
+
+    pub(crate) fn request_save(&mut self, label: Entity) {
+        self.saving.insert(label, DimSave::Requested);
+    }
+
+    pub(crate) fn saved(&mut self, label: Entity) -> Written {
+        let Some(dim) = self.dims.get_mut(&label) else {
+            self.saving.remove(&label);
+            return Written::No;
+        };
+        match self.saving.get(&label) {
+            None => Written::No,
+            Some(DimSave::Requested) => Written::Waiting,
+            Some(DimSave::Flushing) => match check_ready(&mut pin!(dim.store.flushed())) {
+                None => Written::Waiting,
+                Some(written) => {
+                    self.saving.remove(&label);
+                    written.into()
+                }
+            },
+        }
+    }
+
+    pub(crate) fn closed(&mut self, label: Entity) -> Written {
+        if self.holds_writes(label) {
+            return Written::Waiting;
+        }
+        (!self.unwritten.remove(&label)).into()
+    }
+
+    fn flush_saving(&mut self) {
+        for (label, save) in &mut self.saving {
+            if *save == DimSave::Requested
+                && let Some(dim) = self.dims.get_mut(label)
+                && dim.pending.is_none()
+            {
+                dim.store.request_flush();
+                *save = DimSave::Flushing;
+            }
+        }
     }
 
     pub fn request_last_save(&mut self) {
@@ -537,6 +603,12 @@ impl DimCells {
             self.wake_all();
         }
         self.awake.extend(self.retiring.keys());
+        let requested = self
+            .saving
+            .iter()
+            .filter(|(label, save)| **save == DimSave::Requested && self.dims.contains_key(*label))
+            .map(|(label, _)| *label);
+        self.awake.extend(requested);
         let worlds = self.worlds.get();
         #[cfg(feature = "world-access")]
         for (label, lent) in mem::take(&mut worlds.lent) {
@@ -545,6 +617,7 @@ impl DimCells {
         }
         let dims = &mut self.dims;
         let retiring = &mut self.retiring;
+        let saving = &self.saving;
         let tick = self.tick;
         let next_tick = Tick(tick.0.wrapping_add(1));
         let ticked = block_on(worlds.cells.tick(tick, &self.awake, |label| {
@@ -553,8 +626,10 @@ impl DimCells {
                 .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
             let save = if saves_last {
                 Some(SaveRequest::Last)
-            } else {
+            } else if save_all || saving.get(&label) != Some(&DimSave::Requested) {
                 request
+            } else {
+                Some(SaveRequest::All)
             };
             let Some(dim) = dim_mut(dims, retiring, label) else {
                 return input(label, tick, save);
@@ -595,6 +670,7 @@ impl DimCells {
             .iter()
             .any(|ticked| ticked.output.player_save_failed);
         self.send_to_stores();
+        self.flush_saving();
         if save_all {
             self.flush_stores_and_wait();
         }
@@ -785,6 +861,7 @@ impl<'h> Globals<'h> {
         players: Option<Vec<RosterRow>>,
         save: Option<SaveRequest>,
         tick_timing: Option<TickTiming>,
+        evict_to: Option<WorldSpawn>,
     ) -> DimInput {
         let (control, serverbound, column_requests) = match routed {
             Some(RoutedInput {
@@ -821,6 +898,7 @@ impl<'h> Globals<'h> {
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
             dimension_answers: Vec::new(),
+            evict_to,
             measure: self.measure,
         }
     }
@@ -914,6 +992,7 @@ pub fn tick_dimensions(world: &mut World) {
                 players,
                 save,
                 timing,
+                evicted_to(host, label),
             )
         });
     });
@@ -1105,7 +1184,7 @@ mod tests {
             let globals = Globals::read(&host, cells.note_changes(&host));
             let tick = |cells: &mut DimCells| {
                 cells.tick(false, |_, unsent_from, save| {
-                    globals.input(unsent_from, None, None, save, None)
+                    globals.input(unsent_from, None, None, save, None, None)
                 });
                 cells.take_outputs();
             };

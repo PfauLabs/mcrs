@@ -5,21 +5,20 @@ use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimensions::{
-    DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, RecipeField,
+    DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, OpenAtStart, RecipeField,
 };
 use mcrs_minecraft_region_disk::region_dir;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
-    Autosave, DimensionFile, SaveError, read_dimension_file, read_world_gen_settings,
+    Autosave, DIMENSION_FOLDERS, DimensionFile, SaveError, StartDimension, StartListChange,
+    read_dimension_file, read_world_gen_settings,
 };
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
 use crate::folder_claims::{AbsentFolder, FolderAccess, NamedFolder, resolved_path};
 use crate::sub_app_builder::NewDimensionFile;
-
-const DATA_FOLDERS: [&str; 4] = ["region", "entities", "poi", "data"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WorldAccess {
@@ -44,12 +43,24 @@ pub(crate) struct AskedDimension {
     pub(crate) recipe: DimensionRecipe,
     pub(crate) storage: DimensionStorage,
     pub(crate) autosave: Autosave,
+    pub(crate) open_at_start: OpenAtStart,
+}
+
+impl AskedDimension {
+    fn start_change(&self) -> StartListChange {
+        match self.open_at_start {
+            OpenAtStart::Yes => StartListChange::Put(StartDimension {
+                autosave: self.autosave,
+            }),
+            OpenAtStart::No => StartListChange::Remove,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
 pub(crate) enum OpeningAsk {
     Create(AskedDimension),
-    Open,
+    Open(Autosave),
     OpenOrCreate(AskedDimension),
 }
 
@@ -68,6 +79,7 @@ pub(crate) struct ResolvedDimension {
     pub(crate) folder: Option<NamedFolder>,
     pub(crate) autosave: Autosave,
     pub(crate) new_file: Option<NewDimensionFile>,
+    pub(crate) start_change: Option<StartListChange>,
     pub(crate) outcome: DimensionOutcome,
 }
 
@@ -81,9 +93,9 @@ impl DimensionSources {
         let saved = self.saved()?;
         match (ask, saved) {
             (OpeningAsk::Create(_), Some(_)) => Err(DimensionError::Saved),
-            (OpeningAsk::Open, None) => Err(DimensionError::NoRecipe),
-            (OpeningAsk::Open, Some(saved)) => {
-                self.load(saved, Autosave::On, DimensionOutcome::Loaded)
+            (OpeningAsk::Open(_), None) => Err(DimensionError::NoRecipe),
+            (OpeningAsk::Open(autosave), Some(saved)) => {
+                self.load(saved, autosave, DimensionOutcome::Loaded)
             }
             (OpeningAsk::OpenOrCreate(asked), Some(saved)) => {
                 if !same_storage(&saved.storage, &asked.storage)? {
@@ -95,12 +107,19 @@ impl DimensionSources {
                 let outcome = self
                     .first_difference(&saved.recipe, &asked.recipe)?
                     .map_or(DimensionOutcome::Loaded, DimensionOutcome::LoadedOther);
-                self.load(saved, asked.autosave, outcome)
+                Ok(ResolvedDimension {
+                    start_change: self.writes_world().then(|| asked.start_change()),
+                    ..self.load(saved, asked.autosave, outcome)?
+                })
             }
             (OpeningAsk::Create(asked) | OpeningAsk::OpenOrCreate(asked), None) => {
                 self.create(asked)
             }
         }
+    }
+
+    pub(crate) fn check_saved(&self) -> Result<(), DimensionError> {
+        self.saved()?.map(|_| ()).ok_or(DimensionError::NoRecipe)
     }
 
     fn saved(&self) -> Result<Option<SavedDimension>, DimensionError> {
@@ -191,21 +210,24 @@ impl DimensionSources {
             folder,
             autosave,
             new_file: None,
+            start_change: None,
             outcome,
         })
     }
 
     fn create(&self, asked: AskedDimension) -> Result<ResolvedDimension, DimensionError> {
+        let start_change = asked.start_change();
         let AskedDimension {
             recipe,
             storage,
             autosave,
+            ..
         } = asked;
         if self
             .dimension
             .path()
             .split('/')
-            .any(|part| DATA_FOLDERS.contains(&part))
+            .any(|part| DIMENSION_FOLDERS.contains(&part))
         {
             return Err(DimensionError::ReservedPath);
         }
@@ -246,6 +268,7 @@ impl DimensionSources {
             folder,
             autosave,
             new_file,
+            start_change: is_saved.then_some(start_change),
             outcome: DimensionOutcome::Created,
         })
     }

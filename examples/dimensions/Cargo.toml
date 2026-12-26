@@ -23,6 +23,7 @@ mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_generation.workspace = true

@@ -1,4 +1,5 @@
 mod delete_world;
+mod deleted_dimension;
 mod dimension_file;
 mod folder_id;
 mod level;
@@ -10,6 +11,9 @@ mod start_dimensions;
 mod world_summary;
 
 pub use delete_world::delete_world;
+pub use deleted_dimension::{
+    DIMENSION_FOLDERS, DeletionError, DimensionDeletion, empty_deleted_dimensions,
+};
 pub use dimension_file::{DimensionFile, read_dimension_file, write_dimension_file};
 pub(crate) use folder_id::trim_name;
 pub use level::{
@@ -25,6 +29,7 @@ pub use player::{PlayerDat, parse_player_dat, player_dat_path, read_player_dat, 
 pub use save_lock::SaveLock;
 pub use seed::seed_from_text;
 pub use start_dimensions::{
-    Autosave, StartDimension, StartDimensions, read_start_dimensions, write_start_dimensions,
+    Autosave, StartDimension, StartDimensions, StartListChange, change_start_dimensions,
+    read_start_dimensions,
 };
 pub use world_summary::{ListedLevel, WorldSummary, read_saves};

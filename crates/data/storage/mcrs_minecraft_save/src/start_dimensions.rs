@@ -42,6 +42,35 @@ struct StartData {
     dimensions: StartDimensions,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartListChange {
+    Put(StartDimension),
+    PutIfAbsent,
+    Autosave(Autosave),
+    Remove,
+}
+
+impl StartListChange {
+    fn apply(self, list: &mut StartDimensions, key: ResourceKeyBuf<Dimension>) {
+        match self {
+            Self::Put(entry) => {
+                list.insert(key, entry);
+            }
+            Self::PutIfAbsent => {
+                list.entry(key).or_default();
+            }
+            Self::Autosave(autosave) => {
+                if let Some(entry) = list.get_mut(&key) {
+                    entry.autosave = autosave;
+                }
+            }
+            Self::Remove => {
+                list.remove(&key);
+            }
+        }
+    }
+}
+
 fn start_dimensions_path(world: &Path) -> PathBuf {
     world.join("data/mcrs/start_dimensions.dat")
 }
@@ -55,6 +84,20 @@ pub fn read_start_dimensions(world: &Path) -> Result<StartDimensions, SaveError>
     }
 }
 
-pub fn write_start_dimensions(world: &Path, dimensions: StartDimensions) -> Result<(), SaveError> {
+fn write_start_dimensions(world: &Path, dimensions: StartDimensions) -> Result<(), SaveError> {
     write_saved_data(&start_dimensions_path(world), StartData { dimensions })
+}
+
+pub fn change_start_dimensions(
+    world: &Path,
+    key: ResourceKeyBuf<Dimension>,
+    change: StartListChange,
+) -> Result<(), SaveError> {
+    let saved = read_start_dimensions(world)?;
+    let mut list = saved.clone();
+    change.apply(&mut list, key);
+    if list == saved {
+        return Ok(());
+    }
+    write_start_dimensions(world, list)
 }
