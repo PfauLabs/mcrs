@@ -56,19 +56,15 @@ pub(crate) fn apply_view_change(
                 return;
             }
             for claim in changed {
-                if let Some(view) = sync
-                    .view_mut()
-                    .entry_mut(ViewSlot::Menu(usize::from(claim.index)))
-                {
-                    view.clone_from(&claim.view);
+                let slot = ViewSlot::Menu(usize::from(claim.index));
+                if sync.view_mut().set(slot, claim.view.clone()) {
                     work.write(SyncWork::Entry {
                         menu,
                         entry: Entry::Menu(claim.index),
                     });
                 }
             }
-            if let Some(cursor) = sync.view_mut().entry_mut(ViewSlot::Cursor) {
-                cursor.clone_from(carried);
+            if sync.view_mut().set(ViewSlot::Cursor, carried.clone()) {
                 work.write(SyncWork::Entry {
                     menu,
                     entry: Entry::Cursor,

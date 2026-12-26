@@ -35,15 +35,12 @@ impl MenuSync {
     }
 
     pub(crate) fn know(&mut self, slot: ViewSlot, stack: Option<ItemStack>) {
-        if let Some(view) = self.view.entry_mut(slot) {
-            *view = SlotView::Stack(stack);
-        }
+        self.view.set(slot, SlotView::Stack(stack));
     }
 
     pub(crate) fn forget_entry(&mut self, entry: u16) {
-        if let Some(view) = self.view.entry_mut(ViewSlot::Menu(usize::from(entry))) {
-            *view = SlotView::Unknown;
-        }
+        let slot = ViewSlot::Menu(usize::from(entry));
+        self.view.set(slot, SlotView::Unknown);
     }
 
     pub(crate) fn view_mut(&mut self) -> &mut ClientView {
