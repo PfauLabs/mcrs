@@ -6,13 +6,16 @@ mod dim_inputs;
 mod disconnect;
 mod dispatch;
 mod equal_packets;
+mod held_scenery;
 mod inbound;
 mod latency;
 mod listed_payload;
 mod player_chat_index;
 mod session;
 
-pub use bridge::{BridgeFrames, OutboundFlush, PendingConnections, bridge_outbound};
+pub use bridge::{
+    BridgeFrames, OutboundFlush, PendingConnections, SceneryReport, bridge_outbound, report_scenery,
+};
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::{OutboundQueue, PacketRun, QueuedPacket};
 pub use crowd_batches::CrowdBatches;

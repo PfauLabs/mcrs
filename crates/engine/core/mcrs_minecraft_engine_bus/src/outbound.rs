@@ -17,11 +17,12 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundContainerSetSlot, ClientboundDisguisedChat, ClientboundEntityEvent,
     ClientboundEntityPositionSync, ClientboundForgetLevelChunk, ClientboundGameEvent,
     ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin,
-    ClientboundOpenScreen, ClientboundPlayerAbilities, ClientboundPlayerCombatKill,
-    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundRespawn,
-    ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter, ClientboundSetCursorItem,
-    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
-    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundOpenScreen, ClientboundPing, ClientboundPlayerAbilities,
+    ClientboundPlayerCombatKill, ClientboundPlayerLookAt, ClientboundPlayerPosition,
+    ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter,
+    ClientboundSetCursorItem, ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime,
+    ClientboundSystemChatPacket, ClientboundTabList, ClientboundTickingState,
+    ClientboundTickingStep,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -41,6 +42,18 @@ pub struct BatchNumber(pub u64);
 pub struct CrowdPicks {
     pub batch: BatchNumber,
     pub picks: Range<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneryPlace {
+    Column(ColumnPos),
+    AfterView,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SceneryGrant {
+    pub place: SceneryPlace,
+    pub bytes: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +113,17 @@ pub fn send_own_entity_state(
     }
 }
 
+pub fn scenery(
+    target: PacketTarget,
+    column: ColumnPos,
+    packet: &(impl Packet + Encode),
+) -> mcrs_minecraft_protocol::Result<OutboundPlayerPacket> {
+    let mut bytes = BytesMut::new().writer();
+    packet.encode_with_id(&mut bytes)?;
+    let packet = bytes.into_inner().freeze();
+    Ok(to_target(target, PacketPayload::Scenery { column, packet }))
+}
+
 pub fn to_target(target: PacketTarget, data: PacketPayload) -> OutboundPlayerPacket {
     OutboundPlayerPacket { target, data }
 }
@@ -140,6 +164,12 @@ pub enum PacketPayload {
     PlayerLookAt(ClientboundPlayerLookAt),
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
+    Scenery {
+        column: ColumnPos,
+        packet: Bytes,
+    },
+    SceneryGrant(SceneryGrant),
+    Ping(ClientboundPing),
     SystemChat(ClientboundSystemChatPacket<'static>),
     PlayerChat(Box<UnsignedPlayerChat>),
     DisguisedChat(ClientboundDisguisedChat<'static>),

@@ -6,6 +6,7 @@ use bytes::Bytes;
 use mcrs_minecraft_engine_connection::PacketKind;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 
+use crate::held_scenery::HeldScenery;
 use crate::player_chat_index::PlayerChatIndex;
 use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_text::Text;
@@ -13,6 +14,7 @@ use mcrs_minecraft_text::Text;
 #[derive(Component, Default)]
 pub struct OutboundQueue {
     pub(crate) packets: VecDeque<QueuedPacket>,
+    pub(crate) scenery: HeldScenery,
     pub(crate) chat_index: PlayerChatIndex,
     write_time: Duration,
 }
@@ -100,6 +102,14 @@ impl QueuedPacket {
         }
     }
 
+    pub(crate) fn byte_len(&self) -> usize {
+        match self {
+            Self::Encoded(encoded) => encoded.packet.len(),
+            Self::Run(run) => run.records.len(),
+            _ => 0,
+        }
+    }
+
     pub fn kind(&self) -> PacketKind {
         match self {
             Self::Payload(payload) => payload_kind(payload),
@@ -119,13 +129,13 @@ impl From<PacketPayload> for QueuedPacket {
             | PacketPayload::Commands { packet, life } => {
                 Self::Encoded(EncodedPacket { kind, life, packet })
             }
-            PacketPayload::PlayerInfo(packet) | PacketPayload::OwnEntityState(packet) => {
-                Self::Encoded(EncodedPacket {
-                    kind,
-                    life: PacketLife::Dispatch,
-                    packet,
-                })
-            }
+            PacketPayload::PlayerInfo(packet)
+            | PacketPayload::OwnEntityState(packet)
+            | PacketPayload::Scenery { packet, .. } => Self::Encoded(EncodedPacket {
+                kind,
+                life: PacketLife::Dispatch,
+                packet,
+            }),
             PacketPayload::Replication(records) => Self::Records(records),
             PacketPayload::Crowd(picks) => Self::Crowd(picks),
             PacketPayload::Disconnect { cause, reason } => Self::Disconnect { cause, reason },

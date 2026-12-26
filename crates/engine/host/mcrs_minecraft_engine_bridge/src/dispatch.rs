@@ -164,6 +164,7 @@ fn dispatch_visiting(
         visiting,
         leaving,
         batches,
+        ..
     } = pending;
     visiting.extend(connections.drain(..));
     visiting.sort_unstable();

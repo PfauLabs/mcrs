@@ -17,7 +17,40 @@ pub struct PendingConnections {
     pub(crate) connections: Vec<Entity>,
     pub(crate) visiting: EntityIndexSet,
     pub(crate) leaving: EntityIndexSet,
+    pub(crate) scenery: Vec<UnreportedScenery>,
     pub batches: CrowdBatches,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SceneryReport {
+    pub session: PlayerSession,
+    pub place: SceneryPlace,
+    pub bytes: usize,
+}
+
+pub fn report_scenery(world: &mut World, reports: &mut Vec<SceneryReport>) {
+    let Some(mut pending) = world.get_resource_mut::<PendingConnections>() else {
+        return;
+    };
+    let mut unreported = mem::take(&mut pending.scenery);
+    for UnreportedScenery { connection, place } in unreported.drain(..) {
+        let bytes = world
+            .get_mut::<OutboundQueue>(connection)
+            .map_or(0, |mut queue| queue.scenery.report(place));
+        let session = world
+            .get::<HostAnchorRef>(connection)
+            .and_then(|anchor| world.get::<Session>(anchor.0));
+        if let (Some(&Session(session)), true) = (session, bytes > 0) {
+            reports.push(SceneryReport {
+                session,
+                place,
+                bytes,
+            });
+        }
+    }
+    if let Some(mut pending) = world.get_resource_mut::<PendingConnections>() {
+        pending.scenery = unreported;
+    }
 }
 
 #[cfg_attr(
@@ -48,9 +81,12 @@ use mcrs_minecraft_protocol::common::{
 };
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{
-    Bounded, Encode, ErrorKind, Packet, RawBytes, WritePacket, write_raw_record, write_record,
+    Bounded, Decode, Encode, ErrorKind, Packet, RawBytes, VarInt, WritePacket, write_raw_record,
+    write_record,
 };
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCustomPayload;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundCustomPayload, ClientboundMapItemData,
+};
 use mcrs_minecraft_protocol_translation::{Introduction, Transform};
 use std::borrow::Cow;
 use std::iter::Peekable;
@@ -61,10 +97,13 @@ use tracing::{debug, warn};
 use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
 use crate::crowd_batches::CrowdBatches;
 use crate::equal_packets::{EqualPackets, KeptRuns};
+use crate::held_scenery::{Reported, UnreportedScenery};
 use crate::listed_payload::list_payload;
 use crate::player_chat_index::encode_body;
-use crate::session::SessionConnection;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use crate::session::{HostAnchorRef, SessionConnection};
+use mcrs_minecraft_engine_bus::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, SceneryGrant, SceneryPlace,
+};
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
 };
@@ -131,13 +170,24 @@ pub fn bridge_outbound(
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
+        if let PacketPayload::SceneryGrant(grant) = msg.data {
+            for &connection in &*recipients {
+                grant_scenery(queues.reborrow(), &mut pending, connection, grant);
+            }
+            continue;
+        }
+        let place = scenery_place(&msg.data);
         let continues = !rest.is_empty()
             && messages
                 .peek()
                 .is_some_and(|next| continues_run(&msg, next));
         let packet = match msg.data {
-            PacketPayload::OwnEntityState(packet) => {
-                let introduction = run.introduce(&packet, &msg.target, &mut messages, kept);
+            PacketPayload::OwnEntityState(packet) | PacketPayload::Scenery { packet, .. } => {
+                let source = RunSource {
+                    target: &msg.target,
+                    place,
+                };
+                let introduction = run.introduce(&packet, source, &mut messages, kept);
                 let more = introduction
                     .as_ref()
                     .map_or(0, |run| u64::from(run.count.saturating_sub(1)));
@@ -168,6 +218,18 @@ pub fn bridge_outbound(
                 continue;
             }
         };
+        if let Some(place) = place {
+            for &connection in &*recipients {
+                hold_scenery(
+                    queues.reborrow(),
+                    &mut telemetry,
+                    &mut pending,
+                    UnreportedScenery { connection, place },
+                    packet.clone(),
+                );
+            }
+            continue;
+        }
         for &connection in rest {
             push_to_connection(
                 queues.reborrow(),
@@ -268,8 +330,45 @@ fn continues_run(first: &OutboundPlayerPacket, next: &OutboundPlayerPacket) -> b
                 | PacketPayload::Replication(_)
                 | PacketPayload::Crowd(_)
                 | PacketPayload::OwnEntityState(_)
+                | PacketPayload::Scenery { .. }
+                | PacketPayload::SceneryGrant(_)
                 | PacketPayload::PlayerChat(_)
         )
+}
+
+#[derive(Clone, Copy)]
+struct RunSource<'a> {
+    target: &'a PacketTarget,
+    place: Option<SceneryPlace>,
+}
+
+fn scenery_place(data: &PacketPayload) -> Option<SceneryPlace> {
+    match data {
+        PacketPayload::OwnEntityState(packet) | PacketPayload::Scenery { packet, .. }
+            if is_map_data(packet) =>
+        {
+            Some(SceneryPlace::AfterView)
+        }
+        PacketPayload::Scenery { column, .. } => Some(SceneryPlace::Column(*column)),
+        _ => None,
+    }
+}
+
+fn is_map_data(mut packet: &[u8]) -> bool {
+    VarInt::decode(&mut packet).is_ok_and(|VarInt(id)| id == ClientboundMapItemData::ID)
+}
+
+impl RunSource<'_> {
+    fn packet_of<'m>(&self, message: &'m OutboundPlayerPacket) -> Option<&'m Bytes> {
+        let (PacketPayload::OwnEntityState(packet) | PacketPayload::Scenery { packet, .. }) =
+            &message.data
+        else {
+            return None;
+        };
+        let continues =
+            message.target == *self.target && scenery_place(&message.data) == self.place;
+        continues.then_some(packet)
+    }
 }
 
 #[derive(Default)]
@@ -316,7 +415,7 @@ impl RunBuffer {
     fn introduce(
         &mut self,
         first: &[u8],
-        target: &PacketTarget,
+        source: RunSource<'_>,
         messages: &mut Peekable<impl Iterator<Item = OutboundPlayerPacket>>,
         kept: &mut KeptRuns,
     ) -> Option<PacketRun> {
@@ -328,12 +427,12 @@ impl RunBuffer {
         let mut count = 1u32;
         while self.0.len() < MAX_RUN_BYTES
             && let Some(message) = messages.next_if(|next| {
-                next.target == *target
-                    && matches!(&next.data, PacketPayload::OwnEntityState(packet)
-                        if introduction.joins(packet))
+                source
+                    .packet_of(next)
+                    .is_some_and(|packet| introduction.joins(packet))
             })
-            && let PacketPayload::OwnEntityState(packet) = message.data
-            && write_raw_record(&mut self.0, &packet).is_ok()
+            && let Some(packet) = source.packet_of(&message)
+            && write_raw_record(&mut self.0, packet).is_ok()
         {
             count = count.saturating_add(1);
         }
@@ -399,6 +498,42 @@ impl WritePacket for PacketBuffer {
     }
 }
 
+fn hold_scenery(
+    mut queues: Query<'_, '_, &mut OutboundQueue>,
+    telemetry: &mut BridgeTelemetry,
+    pending: &mut PendingConnections,
+    held: UnreportedScenery,
+    packet: QueuedPacket,
+) {
+    let Ok(mut queue) = queues.get_mut(held.connection) else {
+        telemetry.outbound_undelivered_total = telemetry
+            .outbound_undelivered_total
+            .saturating_add(packet.count() as u64);
+        return;
+    };
+    if queue.scenery.hold(held.place, packet) == Reported::Never {
+        pending.scenery.push(held);
+    }
+}
+
+fn grant_scenery(
+    mut queues: Query<'_, '_, &mut OutboundQueue>,
+    pending: &mut PendingConnections,
+    connection: Entity,
+    grant: SceneryGrant,
+) {
+    let Ok(mut queue) = queues.get_mut(connection) else {
+        return;
+    };
+    if queue.is_empty() {
+        pending.connections.push(connection);
+    }
+    let OutboundQueue {
+        packets, scenery, ..
+    } = &mut *queue;
+    scenery.grant(grant, |packet| packets.push_back(packet));
+}
+
 fn push_to_connection(
     mut queues: Query<'_, '_, &mut OutboundQueue>,
     telemetry: &mut BridgeTelemetry,
@@ -417,6 +552,12 @@ fn push_to_connection(
     }
     if matches!(packet, QueuedPacket::Disconnect { .. }) {
         pending.leaving.insert(connection);
+    }
+    if matches!(packet, QueuedPacket::Payload(PacketPayload::Respawn(_))) {
+        let OutboundQueue {
+            packets, scenery, ..
+        } = &mut *queue;
+        packets.extend(scenery.take_all());
     }
     queue.push_queued(packet);
 }
@@ -451,10 +592,13 @@ where
         | PacketPayload::PlayerInfo(_)
         | PacketPayload::Replication(_)
         | PacketPayload::Crowd(_)
-        | PacketPayload::OwnEntityState(_) => Err(mcrs_minecraft_protocol::Error::invalid(
+        | PacketPayload::OwnEntityState(_)
+        | PacketPayload::Scenery { .. }
+        | PacketPayload::SceneryGrant(_) => Err(mcrs_minecraft_protocol::Error::invalid(
             "a serialized packet reached the encoder",
         )
         .into()),
+        PacketPayload::Ping(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerLogin(p) => sink.write_packet_fallible(&*p),
