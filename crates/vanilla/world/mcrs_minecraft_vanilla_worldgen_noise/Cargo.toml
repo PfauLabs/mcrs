@@ -38,7 +38,6 @@ mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_generation.workspace = true
-mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_keys.workspace = true

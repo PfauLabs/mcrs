@@ -33,7 +33,6 @@ pub use column::reconcile_columns;
 pub use largest_entity::LargestEntity;
 pub use palette::SectionStates;
 pub use palette::air_section;
-pub use palette::section_states;
 pub use random_listing::RandomListing;
 pub use random_ticks::RandomTickIndex;
 pub use section::Section;

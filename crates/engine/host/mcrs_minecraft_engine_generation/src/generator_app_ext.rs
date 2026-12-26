@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimensions::{
     DimensionTemplate, GeneratorFailure, GeneratorType, GeneratorTypes,
 };
-use mcrs_minecraft_engine_world::DimensionBuild;
+use mcrs_minecraft_engine_world::{DimensionBuild, StageHosts};
 use mcrs_minecraft_nbt::Error as ReadError;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -94,8 +94,9 @@ fn plan<G: ColumnGenerator>(
         .type_config
         .layout()
         .ok_or_else(|| failure::<G>("the dimension type gives no column extent"))?;
-    let (blocks, registries) = dimension
+    let ((blocks, predicates), registries) = dimension
         .get_resource::<Blocks>()
+        .zip(dimension.get_resource::<BlockHeightmapPredicates>())
         .zip(dimension.get_resource::<CurrentRegistries>())
         .ok_or_else(|| failure::<G>("the registries are not loaded"))?;
     let inputs = PlanInputs {
@@ -106,6 +107,7 @@ fn plan<G: ColumnGenerator>(
         layout,
         blocks,
         registries,
+        predicates: &predicates.0,
     };
     let plan = settings
         .plan(&inputs)
@@ -132,6 +134,7 @@ fn attach<G: ColumnGenerator>(
         layout,
         blocks,
         registries,
+        predicates: &predicates.0,
     };
     let tables = ColumnTables {
         layout,
@@ -141,12 +144,13 @@ fn attach<G: ColumnGenerator>(
             .biome(THE_VOID.location())
             .map_err(|error| GeneratorFailure::new(G::TYPE, error))?,
     };
+    let driver = ColumnDriver::<G>::new(plan, tables, StageHosts::of(host).cells);
     let mut entity = host
         .get_entity_mut(label)
         .map_err(|error| GeneratorFailure::new(G::TYPE, error))?;
     if entity.contains::<GenerationClaim>() {
         return Err(GeneratorFailure::new(G::TYPE, GeneratorClaimed));
     }
-    entity.insert((GenerationClaim, ColumnDriver::<G>::new(plan, tables)));
+    entity.insert((GenerationClaim, driver));
     Ok(())
 }
