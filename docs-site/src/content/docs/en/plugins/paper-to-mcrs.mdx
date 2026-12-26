@@ -142,9 +142,9 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | `player.sendMessage(Component)` | An `OutboundPlayerPacket` message, built with `system_message` of `mcrs_minecraft_engine_bus` for one player, or with `announce_to` for an audience | <Status state="partial" /> | This is low level, and there is no `player.send()` |
 | `Bukkit.getOnlinePlayers()` | `Query<&GameProfile, With<Player>>` inside a dimension | <Status state="partial" /> | Players live in dimension worlds, and there is no global collection (<Status issue={154} />) |
 | `world.getBlockAt(..).setType(..)` | The `BlockSetRequest` message and the `WorldView` volume API | <Status state="partial" /> | Works inside one dimension. One API for world access is <Status issue={486} /> |
-| `World` and `createWorld` for mini games | Dimension worlds are fixed at start | <Status issue={546} /> | Creating and removing a world at run time is planned |
+| `World` and `createWorld` for mini games | A dimension that `Dimensions::create` makes | <Status issue={546} /> | [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) shows it |
 | Minestom `Instance` | A dimension world (a sub-app) | <Status issue={280} /> | Add plugins with `add_dimension_plugin`, not `add_plugins` |
-| `ChunkGenerator` | A replaceable chunk source | <Status issue={281} /> | Today the generator is the vanilla one |
+| `ChunkGenerator` | `ColumnGenerator`, added with `add_generator` | <Status issue={281} /> | A world preset or a `DimensionTemplate` names it |
 | Saving the world, `world.save()` | No call. The server writes changed chunks to the region files on an autosave every 6000 ticks and on a clean shutdown | <Status state="works" /> | Saving is not a method that a plugin calls |
 | Boss bar | None | <Status issue={247} /> | |
 | Scoreboard | None. Only the planned owner of global state names scoreboards | <Status issue={154} /> | There is no scoreboard issue, and we found no code |

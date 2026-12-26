@@ -64,9 +64,9 @@ import { Aside } from '@astrojs/starlight/components';
 | `player.sendMessage(Component)` | Сообщение `OutboundPlayerPacket`, собранное функцией `system_message` из `mcrs_minecraft_engine_bus` для одного игрока или `announce_to` для аудитории | <Status state="partial" /> | Это низкий уровень, и `player.send()` нет |
 | `Bukkit.getOnlinePlayers()` | `Query<&GameProfile, With<Player>>` внутри измерения | <Status state="partial" /> | Игроки живут в мирах измерений, общей коллекции нет (<Status issue={154} />) |
 | `world.getBlockAt(..).setType(..)` | Сообщение `BlockSetRequest` и API томов `WorldView` | <Status state="partial" /> | Работает внутри одного измерения. Единый API доступа к миру - это <Status issue={486} /> |
-| `World` и `createWorld` для мини-игр | Миры измерений фиксируются на старте | <Status issue={546} /> | Создание и удаление мира во время работы запланировано |
+| `World` и `createWorld` для мини-игр | Измерение, которое создает `Dimensions::create` | <Status issue={546} /> | Показано на странице [Генерировать чанки и открывать измерения](/docs/ru/plugins/generators-and-dimensions/) |
 | `Instance` из Minestom | Мир измерения (sub-app) | <Status issue={280} /> | Плагины добавляйте через `add_dimension_plugin`, а не через `add_plugins` |
-| `ChunkGenerator` | Заменяемый источник чанков | <Status issue={281} /> | Сегодня генератор ванильный |
+| `ChunkGenerator` | `ColumnGenerator`, добавляется через `add_generator` | <Status issue={281} /> | Его называет пресет мира или `DimensionTemplate` |
 | Сохранение мира, `world.save()` | Вызова нет. Сервер записывает измененные чанки в файлы регионов при автосохранении каждые 6000 тиков и при штатном выключении | <Status state="works" /> | Сохранение - не метод, который вызывает плагин |
 | Boss bar | Нет | <Status issue={247} /> | |
 | Scoreboard | Нет. Scoreboard упоминает только запланированный владелец глобального состояния | <Status issue={154} /> | Issue про scoreboard нет, и кода мы не нашли |

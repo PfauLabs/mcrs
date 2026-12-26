@@ -64,6 +64,8 @@ The table lists what your code can already do, with the issue or the pull reques
 | Refuse a login, react to a join or a leave, change the join and leave lines | `Auth`, `Login`, `Join` and `Leave`; see [Observe a login, a join and a leave](/docs/en/plugins/players/#observe-a-login-a-join-and-a-leave) | <Status pr={1464} state="works" /> |
 | Register your own command | `add_command` with a typed command tree | <Status pr={579} state="works" /> |
 | Query mobs in your own system | Mobs are Bevy entities with motion and attributes; a supported brain adds an optional brain component | <Status pr={1077} state="works" /> |
+| Generate chunks with your own generator, also for a flat or empty world | `add_generator`; see [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) | <Status issue={281} /> |
+| Create and remove dimensions while the server runs | The system parameter `Dimensions` | <Status issue={546} /> |
 | Change damage and respawn rules | Filter `PendingHits`, read `Damaged` and `Died`, or write `RespawnRequest`; see [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) | <Status pr={1082} state="works" /> |
 
 The entry point is [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). It creates the app and adds `MinecraftServerPlugins`, [the plugin group](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) of the server.
@@ -75,8 +77,6 @@ Each row below has an issue, except the plugin loader.
 | Need | State |
 |---|---|
 | Public cancellable events for block break, block place and movement | <Status issue={283} /> |
-| Replace the chunk source (a flat or empty world, your own generator) | <Status issue={281} /> |
-| Create and remove dimensions while the server runs | <Status issue={546} /> |
 | Depend on published crates (today only a git dependency) | <Status issue={321} /> |
 | Plugin loader for jars, wasm or scripts | <Status state="undecided" /> no issue, no decision |
 

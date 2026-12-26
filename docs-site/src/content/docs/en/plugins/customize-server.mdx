@@ -93,7 +93,16 @@ MinecraftServerPlugins::default()
     .disable::<WorldGenPlugin>()
 ```
 
-The server then builds no generation table and reads no structure template. A column that the world folder does not have is air. `FlatWorldgenPlugin` is a separate member, so a flat dimension still generates; leave it out too when you do not need it.
+The server then builds no generation table and reads no structure template. A dimension whose generator is absent does not open, so give the overworld of your map a flat generator with no layers. A data pack does it with the file `data/minecraft/dimension/overworld.json`:
+
+```json
+{
+  "type": "minecraft:overworld",
+  "generator": { "type": "minecraft:flat", "settings": { "layers": [] } }
+}
+```
+
+The saved columns load as before, and a column that the world folder does not have is air. Keep `FlatWorldgenPlugin`, which is a separate member. The Nether and the End of the map stay closed, their files do not change, and the log names the absent generator. A new world needs a generator for each of its dimensions, or the server does not start.
 
 ### A server without structures
 
@@ -183,26 +192,16 @@ In your own program, skip `ServerSettings` and fill the plugin fields yourself. 
 
 The neighbour-update chain limit is another plugin field, `VanillaBlocksPlugin.chain_limit`. [Block placing, breaking and drops](/docs/en/plugins/blocks/#bound-the-neighbour-update-chain) describes its bounded and unlimited forms.
 
-## You cannot supply your own chunks yet
+## Supply your own chunks
 
-<Aside type="caution" title="WIP">
-A chunk source of your own does not exist yet. It is planned as a replaceable plugin point, and the plan sets a direction without a promise.[^281]
-
-Today the chunks of a dimension come from a fixed setup inside the server, which is the noise generator of the dimension plus the saved columns of the world folder. A lobby, an arena or a test cannot hand the server its own chunks.
-
-The plan proposes a chunk source per dimension. Given a column position, the source yields a column or says there is none, and it does so off the tick, on the task pool. The server would ship three sources: the generator with the save in front, an empty source, and a flat source built from a list of layers. A source of your own would be a type that implements the same trait. A dimension on the empty source would not pull in the world generation crates.
-
-The plan also names a test. One dimension runs on the empty source and another on the flat source, a client joins each, and the dependency tree has no world generation crates.
-
-Saving chunks to disk is a separate topic.
-</Aside>
+A plugin adds its own generator type with `app.add_generator::<G>()`. A world preset names that type, and the plugin can create and open dimensions with it while the server runs. A lobby, an arena and a test get their chunks this way. [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) shows how.[^281]
 
 Next: [Hook into block placing, breaking and drops](/docs/en/plugins/blocks/).
 
 [^279]: <Status issue={279} /> Splits the server plugin into a group of removable plugins.
 [^282]: <Status issue={282} /> Moves vanilla gameplay out of the server crate into removable plugins.
 [^278]: <Status issue={278} /> The server is configured only through its plugin.
-[^281]: <Status issue={281} /> Plans the chunk source as a replaceable plugin point, with empty and flat sources.
+[^281]: <Status issue={281} /> Tracks the chunk source as a replaceable plugin point, with empty and flat sources.
 [^pr1082]: <Status pr={1082} state="works" /> Separates player vitals from the vanilla respawn policy.
 [^pr1084]: <Status pr={1084} state="works" /> Adds separate group members for death drops and death messages.
 [^pr1064]: <Status pr={1064} state="works" /> Adds the vanilla swing input plugin and the public engine request.

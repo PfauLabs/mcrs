@@ -33,6 +33,8 @@ import { Aside } from '@astrojs/starlight/components';
 | Отказать во входе, отреагировать на вход или выход, изменить строки о них | `Auth`, `Login`, `Join` и `Leave`; подробности в разделе [Вход и выход игрока](/docs/ru/plugins/players/#вход-и-выход-игрока) | <Status pr={1464} state="works" /> |
 | Зарегистрировать свою команду | `add_command` с типизированным деревом команд | <Status pr={579} state="works" /> |
 | Запрашивать мобов в своей системе | Мобы - сущности Bevy с движением и атрибутами; поддерживаемый мозг добавляет необязательный компонент ИИ | <Status pr={1077} state="works" /> |
+| Генерировать чанки своим генератором, в том числе для плоского или пустого мира | `add_generator`; см. [Генерировать чанки и открывать измерения](/docs/ru/plugins/generators-and-dimensions/) | <Status issue={281} /> |
+| Создавать и удалять измерения, пока сервер работает | Системный параметр `Dimensions` | <Status issue={546} /> |
 | Менять правила урона и возрождения | Фильтруйте `PendingHits`, читайте `Damaged` и `Died` или пишите `RespawnRequest`; подробности на странице [Урон, смерть и возрождение](/docs/ru/plugins/damage-and-death/) | <Status pr={1082} state="works" /> |
 
 Точка входа - [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). Он создает приложение и добавляет `MinecraftServerPlugins`, [группу плагинов](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) сервера.
@@ -44,8 +46,6 @@ import { Aside } from '@astrojs/starlight/components';
 | Что нужно | Состояние |
 |---|---|
 | Публичные отменяемые события ломания и установки блока, движения | <Status issue={283} /> |
-| Заменить источник чанков (плоский или пустой мир, свой генератор) | <Status issue={281} /> |
-| Создавать и удалять измерения, пока сервер работает | <Status issue={546} /> |
 | Зависеть от опубликованных крейтов (сегодня только git-зависимость) | <Status issue={321} /> |
 | Загрузчик плагинов для jar, wasm или скриптов | <Status state="undecided" /> issue нет, решения нет |
 
