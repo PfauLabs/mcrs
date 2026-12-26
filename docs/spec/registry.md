@@ -740,6 +740,7 @@ Provenance: `source_suggested_black_box_confirmed`. Confidence: high.
   - An inline `set_loot_table` function in an inline item modifier accepts only a reference. In a stage 1 entry, the key fails and an inline table is rejected. Thus such a function never loads in stage 1.
   - The processor list rows apply wherever a processor list is inline: in a template pool, in a feature, and in an inline feature or pool inside a biome, a placed feature or a structure.
   - The `block_transformer` item component holds only the key of a block transformer (REG-FLD-549). An inline block transformer in that component is an error. Thus the `loot` row of `block_transformer` does not apply inside item components.
+  - A name of a static registry (REG-SET-001) inside an item component, an item predicate, a block predicate or an entity predicate is checked at the decode of the entry. An unknown name is a decode failure of the entry (REG-ERR-001). It is not an unresolved reference. Example: `{"components": {"minecraft:potion_contents": "minecraft:nope"}}` in an item predicate.
   - Fields that hold raw NBT are not references. Examples are the `custom_data`, `entity_data`, `block_entity_data` and `bucket_entity_data` components, and `spawn_potentials[].data.entity`. The load does not check them, even when they contain a loot table id. The game reads such an id only at use time.
   - No stage 1 field references `advancement` or `slot_source`.
   - The table comes from a search across all fields, not from a check of each feature type by hand. A rare feature type with an inline processor list can be missing from it. The field names `fossil_processors` and `overlay_processors` are not confirmed by a second check.
@@ -763,7 +764,9 @@ Provenance: `source_suggested_black_box_confirmed`. Confidence: high.
   - **Input:** a pack that adds a dialog with an item body whose item has `"minecraft:recipes": ["t:no_such_recipe"]`.
   - **Expected:** the server starts.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: as in the
+Provenance: `source_suggested`, and `source_suggested_black_box_confirmed` for an unknown potion in a
+predicate file: the server does not start, and the log names the registry and the entry.
+Confidence: medium. Experiment: as in the
 conformance tests. Compare the server log for each case. For the trial spawner,
 also run an ominous trial spawner using `t:s` and check that the ejections that
 pick `t:no_such_table` produce nothing.

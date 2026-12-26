@@ -503,13 +503,21 @@ order of the document. An NBT compound has no order, thus the result in NBT is n
 writer must not write a value key and a removal key for one component type.
 
 
-**STK-SAV-006** (`source_suggested`, semantic). When a key of the patch is an error, the reader
+**STK-SAV-006** (`source_suggested_black_box_confirmed`, semantic). When a key of the patch is an error, the reader
 reports the error. The reader then does one of these:
 
 - A reader of a world file, such as a chunk, an entity file or the data of a player, gives the
   stack with the patch entries that decode. It logs each error.
 - Each other reader, such as a command argument, a field of a data pack or a packet, refuses the
   stack.
+
+In `minecraft:enchantments` and `minecraft:stored_enchantments`, a reader of a world file drops only
+the entry with the unknown enchantment. It keeps the other entries of the component. A stack whose
+`id` names no item has no partial result.
+
+The experiment read a chest and an entity from a save. It used no player file and no
+`minecraft:stored_enchantments`. These two have the provenance `source_suggested`. Deviation D23
+states what the server does with a world file.
 
 **STK-SAV-007** (`source_suggested`, semantic). The reader of the saved stack does not do strict
 validation. The reader accepts a count larger than the maximum stack size, and a damage value
@@ -4106,6 +4114,19 @@ row is `source_suggested`.
 - **Bug reference**: none.
 - **Test**: a differential test does not compare a click whose hashed stack has a value entry of
   `minecraft:map_post_processing`.
+
+**D23.**
+
+- **Rule**: STK-SAV-006.
+- **Reference**: a reader of a world file drops the patch entry that it cannot read and keeps the
+  stack. It drops a stack with an unknown item. The next save writes the file without them.
+- **mcrs**: the reader refuses the stack. An unreadable stack makes the player file unreadable
+  (SAVE-PLAYER-001), and no later save writes over that file. A block entity keeps the compound of
+  its stack as it is written. Reason: a load must not lose an item of a player with only a line in
+  the log.
+- **Visible to the client**: yes. The player joins as a new player, and the log names the file.
+- **Bug reference**: none.
+- **Test**: a differential test uses no saved stack with an unknown name.
 
 ## 10. Unresolved
 

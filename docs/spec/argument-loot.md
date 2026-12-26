@@ -377,7 +377,7 @@ and the command of ARG-LOOT-005. The replies have the three keys of the table, i
 
 ### ARG-LOOT-DEV-001: A number outside the range of its place fails
 
-- **Rule**: ARG-LOOT-008.
+- **Rule**: ARG-LOOT-008 and REG-FLD-012.
 - **Reference**: a long tag at an int place keeps the lowest 32 bits, so `4294967301L` reads as 5.
   A float tag or a double tag outside the range of an int place or a long place reads as the
   nearest limit, so `3000000000.0d` reads as 2147483647 at an int place. A NaN reads as 0.
@@ -386,7 +386,7 @@ and the command of ARG-LOOT-005. The replies have the three keys of the table, i
 - **Visible to the client**: yes. The vanilla client accepts such a number and does not
   underline it. The server replies with `argument.resource_or_id.failed_to_parse`.
 - **Bug reference**: none.
-- **Test**: a differential test uses no number outside the range of its place.
+- **Test**: a differential test uses no tag with a number outside the range of its place.
 
 ### ARG-LOOT-DEV-002: A part that reads a parameter of the context is checked
 

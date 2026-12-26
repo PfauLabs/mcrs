@@ -283,7 +283,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Inputs:** an NBT tag at a place where a registry value takes a number, a boolean or a list of numbers. The tag comes from a saved file, from a packet or from SNBT.
 - **Behavior:**
   - A number place accepts each numeric tag: Byte, Short, Int, Long, Float and Double.
-  - An int place takes the integer part of a Float or a Double, toward zero. A NaN, or a number outside the range of the place after the cut, fails the decode (ARG-LOOT-008 and ARG-LOOT-DEV-001).
+  - An int place takes the integer part of a Float or a Double, toward zero. Thus Double `-0.5` gives 0. A NaN, or a number outside the range of the place after the cut, fails the decode (ARG-LOOT-008 and ARG-LOOT-DEV-001).
+  - The range of a place is the range of its integer type: 8, 16, 32 or 64 bits. A place for an unsigned byte reads a Byte tag as its 8 bits, thus Byte `-1` gives 255. It reads each other numeric tag by the item above, in the range 0 to 255.
   - A float place takes the f32 nearest to the number.
   - A boolean place accepts each numeric tag. A zero is `false`, and each other number is `true`. REG-FLD-013 states the JSON form.
   - A list place accepts a List tag and each numeric array tag.
@@ -295,11 +296,14 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | Place | Tag | Result |
 |-------|-----|--------|
 | int field | Double `2.7`, Double `-1.5` | 2, −1 |
+| int field | Double `-0.5` | 0 |
 | int field | Long `4294967297` | the decode fails (ARG-LOOT-DEV-001) |
+| int field | Double `1.0e10`, a NaN | the decode fails (ARG-LOOT-DEV-001) |
+| unsigned byte field | Byte `-1`, Short `200`, Short `-1` | 255, 200, the decode fails |
 | `normalize` of noise parameters (REG-FLD-316) | Byte `1`, Byte `0` | `true`, `false` |
 | `normalize` of noise parameters (REG-FLD-316) | String `true` | the decode fails |
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: decode each tag of the table with the decoders of the game. The decode runs through `tools/vanilla-oracle`. It has no run.
+Provenance: `source_suggested_black_box_confirmed` for the cut of a fraction and for a String tag, `source_suggested` for the other statements. Kind: semantic. Confidence: high for the cut, medium for the other statements. Experiment: put the player at x = 10.0. Send `execute if predicate` with a `location_check` whose `predicate` limits `position` `x` to 10. Repeat it with `offsetX:-0.5d`, `offsetX:-5.7d` and `offsetX:"1"`. The first passes, the second fails, and the third fails to parse.
 
 ### REG-FLD-013: Values in a boolean place
 
