@@ -36,7 +36,7 @@ pub(crate) fn show_paths(
     mut mobs: Query<(
         &PathWalk,
         &EntityType,
-        &Attributes,
+        Option<&Attributes>,
         &mut PathRoute,
         &mut PathCountdown,
     )>,
@@ -56,7 +56,7 @@ pub(crate) fn show_paths(
             }
             continue;
         };
-        let Some(size) = body_dimensions(kind, Some(attributes)) else {
+        let Some(size) = body_dimensions(kind, attributes) else {
             continue;
         };
         if !is_shown(&route, path, size.width) {
