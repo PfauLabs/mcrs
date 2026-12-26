@@ -495,7 +495,7 @@ fn a_death_closes_the_open_menu_before_the_kill_and_drops_its_cursor_stack() {
             .iter()
             .filter_map(|packet| match packet {
                 PacketPayload::ContainerClose(_) => Some("container_close"),
-                PacketPayload::PlayerCombatKill(_) => Some("player_combat_kill"),
+                PacketPayload::PlayerCombatKill { .. } => Some("player_combat_kill"),
                 _ => None,
             })
             .collect();

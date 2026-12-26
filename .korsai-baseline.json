@@ -5208,11 +5208,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_bridge::bridge_queue::OutboundQueue::push",
-      "fingerprint": "db0f91398849e057"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_engine_bridge::dim_inputs::DimInputs::control",
       "fingerprint": "c7c2e87505d918bf"
     },
@@ -6175,11 +6170,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_text::color::Color::rgb",
       "fingerprint": "f126a3b0727a4f7f"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_text::raw_text::RawText::into_owned",
-      "fingerprint": "aa05fc0cd2b666a7"
     },
     {
       "rule": "unwired-code",

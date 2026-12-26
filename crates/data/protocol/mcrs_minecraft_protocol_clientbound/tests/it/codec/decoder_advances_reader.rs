@@ -1,7 +1,7 @@
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
-use mcrs_minecraft_text::RawText;
 
 fn encoded(value: &impl Encode) -> Vec<u8> {
     let mut buf = Vec::new();
@@ -14,7 +14,7 @@ fn every_decoder_stops_after_its_own_bytes() {
     {
         let content = Text::text("hello");
         let packet = ClientboundSystemChatPacket {
-            content: RawText::from_text(&content).unwrap(),
+            content: raw_text(&content).expect("the text encodes"),
             overlay: true,
         };
 

@@ -2,12 +2,13 @@ use bevy_ecs::component::ComponentId;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::{FilteredEntityRef, World};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::entry_changes::{EntryChange, queue_changes};
-use crate::entry_value::{BitsValues, EntryValue, byte};
+use crate::entry_value::{BitsValues, EntryData, EntryValue, byte};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Arrival {
@@ -20,8 +21,8 @@ pub(crate) struct EntryRow {
     index: u8,
     arrival: Arrival,
     components: Vec<ComponentId>,
-    read: fn(&FilteredEntityRef<'_, '_>) -> Option<MetaDataValue<'static>>,
-    default: fn() -> MetaDataValue<'static>,
+    read: fn(&FilteredEntityRef<'_, '_>) -> Option<EntryData>,
+    default: fn() -> EntryData,
 }
 
 #[derive(Debug)]
@@ -51,37 +52,52 @@ impl EntryRow {
             index,
             arrival: Arrival::Value,
             components: B::register(world),
-            read: |entity| B::read(entity).map(byte),
-            default: || byte(B::default_bits()),
+            read: |entity| B::read(entity).map(|bits| EntryData::Value(byte(bits))),
+            default: || EntryData::Value(byte(B::default_bits())),
         }
     }
 
-    fn report(&self, value: MetaDataValue<'static>) -> ReportedEntry {
-        ReportedEntry {
+    fn report<L: NameLookup>(
+        &self,
+        data: EntryData,
+        names: &L,
+        scratch: &mut Vec<u8>,
+    ) -> Option<ReportedEntry> {
+        let value = data
+            .on_wire(names, scratch)
+            .inspect_err(|error| {
+                tracing::warn!(
+                    index = self.index,
+                    "an entity value did not encode: {error}"
+                );
+            })
+            .ok()?;
+        Some(ReportedEntry {
             entry: MetadataEntry {
                 index: self.index,
                 value,
             },
             restart: self.arrival == Arrival::Restart,
-        }
+        })
     }
 
-    fn at_spawn(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<ReportedEntry> {
-        (self.read)(entity)
-            .filter(|value| *value != (self.default)())
-            .map(|value| self.report(value))
+    fn at_spawn(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<EntryData> {
+        (self.read)(entity).filter(|value| *value != (self.default)())
     }
 
-    fn after_change(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<ReportedEntry> {
+    fn after_change(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<EntryData> {
         match ((self.read)(entity), self.arrival) {
-            (Some(value), _) => Some(self.report(value)),
-            (None, Arrival::Value) => Some(self.report((self.default)())),
+            (Some(value), _) => Some(value),
+            (None, Arrival::Value) => Some((self.default)()),
             (None, Arrival::Restart) => None,
         }
     }
 }
 
-fn integer(value: &MetaDataValue<'_>) -> Option<i32> {
+fn integer(data: &EntryData) -> Option<i32> {
+    let EntryData::Value(value) = data else {
+        return None;
+    };
     match value {
         MetaDataValue::Direction(direction) => Some(*direction as i32),
         MetaDataValue::VarInt(value) => Some(value.0),
@@ -153,14 +169,16 @@ impl EntryTable {
     }
 
     #[must_use]
-    pub fn spawn_entries(
+    pub fn spawn_entries<L: NameLookup>(
         &self,
         entity_type: EntityType,
         entity: &FilteredEntityRef<'_, '_>,
+        names: &L,
+        scratch: &mut Vec<u8>,
     ) -> Vec<ReportedEntry> {
         self.rows_of(entity_type)
             .iter()
-            .filter_map(|row| row.at_spawn(entity))
+            .filter_map(|row| row.report(row.at_spawn(entity)?, names, scratch))
             .collect()
     }
 
@@ -179,11 +197,13 @@ impl EntryTable {
     }
 
     #[must_use]
-    pub fn changed_entries(
+    pub fn changed_entries<L: NameLookup>(
         &self,
         entity_type: EntityType,
         entity: &FilteredEntityRef<'_, '_>,
         changes: &[EntryChange],
+        names: &L,
+        scratch: &mut Vec<u8>,
     ) -> Vec<ReportedEntry> {
         self.rows_of(entity_type)
             .iter()
@@ -192,7 +212,7 @@ impl EntryTable {
                     .iter()
                     .any(|change| row.components.contains(&change.component))
             })
-            .filter_map(|row| row.after_change(entity))
+            .filter_map(|row| row.report(row.after_change(entity)?, names, scratch))
             .collect()
     }
 

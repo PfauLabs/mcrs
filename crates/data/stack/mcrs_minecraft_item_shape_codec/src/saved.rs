@@ -37,7 +37,6 @@ use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Write;
 
-use crate::listed_tags::listed_tape;
 use crate::stack_key::COMPONENTS;
 use crate::stack_key::COUNT;
 use crate::stack_key::ID;
@@ -47,6 +46,7 @@ use crate::stack_key::MIN;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SLOT;
 use crate::stack_key::TAG_MARKER;
+use crate::text_writer::listed_tape;
 
 const NO_SAVED_FORM: &str = "the value has no saved form";
 

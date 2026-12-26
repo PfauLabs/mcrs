@@ -189,12 +189,12 @@ fn describe(payload: &PacketPayload) -> Option<String> {
             "block_update {} {}",
             update.block_pos.y, update.block_state_id.0
         )),
-        PacketPayload::SystemChat(chat) => {
+        PacketPayload::SystemChat { overlay, .. } => {
             let text = chats(std::slice::from_ref(payload)).pop()?;
             let TextContent::Translate { translate, .. } = &text.content else {
                 return None;
             };
-            Some(format!("system_chat {translate} overlay {}", chat.overlay))
+            Some(format!("system_chat {translate} overlay {overlay}"))
         }
         _ => None,
     }

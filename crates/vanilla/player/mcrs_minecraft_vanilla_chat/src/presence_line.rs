@@ -12,9 +12,5 @@ pub(crate) fn send_line(world: &mut World, message: Option<Text>, audience: Pack
     let Some(message) = message else {
         return;
     };
-    if let Some(packet) = announce_to(audience, &message) {
-        world.write_message(packet);
-    } else {
-        tracing::warn!("a join or leave line does not encode; it is dropped");
-    }
+    world.write_message(announce_to(audience, &message));
 }

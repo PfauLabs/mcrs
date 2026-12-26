@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_tab_list::{
 };
 use mcrs_minecraft_engine_tab_tables::{NewTabPlayer, TabLists, TabWorld};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_registries::registry_names::{ListedNames, RegistryNames};
 use mcrs_minecraft_replication_codec::ListedProfile;
 use smallvec::SmallVec;
 
@@ -88,7 +89,8 @@ pub(crate) fn join(
             .get_resource::<OnlinePlayers>()
             .into_iter()
             .flat_map(|online| online.iter().map(|(uuid, _)| uuid));
-        lists.join(joiners, name_order, own, packets);
+        let names = RegistryNames::listed_in(world);
+        lists.join(joiners, name_order, &names, own, packets);
     });
 }
 
@@ -148,11 +150,12 @@ pub(crate) fn change_players(
     if reports.is_empty() {
         return;
     }
-    with_lists(world, |_, lists| {
+    with_lists(world, |world, lists| {
+        let names = RegistryNames::listed_in(world);
         for report in reports {
-            lists.change(dimension, report);
+            lists.change(dimension, report, &names);
         }
-        lists.flush(packets);
+        lists.flush(&names, packets);
     });
     write(world, packets);
 }
@@ -161,11 +164,12 @@ pub(crate) fn change_nodes(world: &mut World, dimension: Entity, nodes: Vec<Outb
     if nodes.is_empty() {
         return;
     }
-    if let Some(mut lists) = world.get_resource_mut::<TabLists>() {
+    with_lists(world, |world, lists| {
+        let names = RegistryNames::listed_in(world);
         for node in nodes {
-            lists.change_node(TabWorld::Dimension(dimension), node);
+            lists.change_node(TabWorld::Dimension(dimension), node, &names);
         }
-    }
+    });
 }
 
 pub(crate) fn close_dimension(world: &mut World, dimension: Entity) {
@@ -175,7 +179,9 @@ pub(crate) fn close_dimension(world: &mut World, dimension: Entity) {
 }
 
 pub(crate) fn finish(world: &mut World, packets: &mut Vec<OutboundPlayerPacket>) {
-    with_lists(world, |_, lists| lists.finish(packets));
+    with_lists(world, |world, lists| {
+        lists.finish(&RegistryNames::listed_in(world), packets);
+    });
     write(world, packets);
 }
 
@@ -195,9 +201,14 @@ fn leave(leave: On<Leave>, mut lists: ResMut<TabLists>) {
     lists.leave(leave.profile.id);
 }
 
-fn receive_nodes(mut nodes: ResMut<Messages<OutboundTabNode>>, mut lists: ResMut<TabLists>) {
+fn receive_nodes(
+    mut nodes: ResMut<Messages<OutboundTabNode>>,
+    mut lists: ResMut<TabLists>,
+    listed: ListedNames,
+) {
+    let names = listed.get();
     for node in nodes.drain() {
-        lists.change_node(TabWorld::Host, node);
+        lists.change_node(TabWorld::Host, node, &names);
     }
 }
 
@@ -237,10 +248,11 @@ fn lists_changed(lists: Res<TabLists>) -> bool {
 
 fn send_changes(
     mut lists: ResMut<TabLists>,
+    listed: ListedNames,
     mut packets: Local<Vec<OutboundPlayerPacket>>,
     mut writer: MessageWriter<OutboundPlayerPacket>,
 ) {
-    lists.flush(&mut packets);
+    lists.flush(&listed.get(), &mut packets);
     writer.write_batch(packets.drain(..));
 }
 

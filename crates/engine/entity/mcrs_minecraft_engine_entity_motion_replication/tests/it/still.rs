@@ -16,6 +16,8 @@ use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, Up
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::SetForm;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -25,7 +27,7 @@ use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_regist
 use mcrs_minecraft_replication::{
     MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
 };
-use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_text::{IntoText, RawText};
 
 use crate::motion::app;
 
@@ -47,6 +49,13 @@ fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
         entry: MetadataEntry { index, value },
         restart: false,
     }
+}
+
+fn wire(text: &Text<Named>) -> RawText<'static> {
+    let mut scratch = Vec::new();
+    write_text(text, &NoNames, &mut scratch)
+        .expect("the text encodes")
+        .into_owned()
 }
 
 fn entries(entries: Vec<ReportedEntry>) -> Vec<EntityEvent<ReplicationData>> {
@@ -89,7 +98,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
                 },
                 look: SpawnLook::Custom { data: 0 },
                 entries: vec![
-                    entry(23, MetaDataValue::Text("Lobby".into_text())),
+                    entry(23, MetaDataValue::Text(wire(&"Lobby".into_text()))),
                     entry(27, MetaDataValue::Byte(0x09)),
                 ],
             })
@@ -103,7 +112,10 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
         .insert(DisplayText("Arena".into_text()));
     assert_eq!(
         tick(&mut app),
-        entries(vec![entry(23, MetaDataValue::Text("Arena".into_text()))])
+        entries(vec![entry(
+            23,
+            MetaDataValue::Text(wire(&"Arena".into_text()))
+        )])
     );
 
     app.world_mut().entity_mut(hologram).remove::<TextShadow>();
@@ -173,7 +185,7 @@ fn a_custom_name_reaches_a_client_without_the_tag_as_the_members() {
     let tagged = named_stick("\"#minecraft:sand\"");
     let listed = entry(
         2,
-        MetaDataValue::OptionalText(Some(named_stick(&format!("[\"{members}\"]")))),
+        MetaDataValue::OptionalText(Some(wire(&named_stick(&format!("[\"{members}\"]"))))),
     );
     let frame = app
         .world_mut()

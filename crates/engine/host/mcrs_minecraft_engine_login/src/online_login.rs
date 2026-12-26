@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_connection::{
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_key_exchange::{
     EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, StreamKeyPair, X25519_SERVER_ID,
     X25519Exchange, X25519LoginError,
@@ -231,7 +232,8 @@ fn start_key_task(
         con.kick(
             commands.entity(connection),
             DisconnectCause::Internal,
-            reason,
+            &reason,
+            &NoNames,
         );
         return;
     };
@@ -252,7 +254,8 @@ fn unexpected_packet(
     con.kick(
         commands.entity(connection),
         DisconnectCause::UnexpectedPacket,
-        reason,
+        &reason,
+        &NoNames,
     );
 }
 
@@ -356,7 +359,8 @@ pub(crate) fn complete_key_exchange(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::KeyExchange,
-                internal_exception(KEY_EXCHANGE_FAILED),
+                &internal_exception(KEY_EXCHANGE_FAILED),
+                &NoNames,
             );
             return;
         }
@@ -437,7 +441,8 @@ pub(crate) fn complete_has_joined_call(
                 con.kick(
                     commands.entity(connection),
                     DisconnectCause::NotVerified,
-                    reason,
+                    &reason,
+                    &NoNames,
                 );
                 return;
             }
@@ -447,7 +452,8 @@ pub(crate) fn complete_has_joined_call(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::SessionServerUnavailable,
-                authservers_down_reason(),
+                &authservers_down_reason(),
+                &NoNames,
             );
             return;
         }
@@ -456,7 +462,8 @@ pub(crate) fn complete_has_joined_call(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::NotVerified,
-                unverified_reason(),
+                &unverified_reason(),
+                &NoNames,
             );
             return;
         }

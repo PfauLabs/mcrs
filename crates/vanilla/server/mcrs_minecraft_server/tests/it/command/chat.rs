@@ -107,7 +107,7 @@ fn a_chat_line_of_an_unlisted_player_names_no_profile() {
         .iter()
         .filter_map(|packet| match &packet.data {
             PacketPayload::DisguisedChat(chat) => {
-                Some(chat.message.to_text().unwrap().map(&ItemHoverMap).unwrap())
+                Some(chat.message.clone().map(&ItemHoverMap).unwrap())
             }
             _ => None,
         })
@@ -136,7 +136,7 @@ fn an_observer_that_replaces_a_chat_line_changes_its_broadcast() {
             let shown = chat
                 .unsigned_content
                 .as_ref()
-                .map(|content| content.to_text().unwrap().map(&ItemHoverMap).unwrap());
+                .map(|content| content.clone().map(&ItemHoverMap).unwrap());
             (chat.content.as_str(), shown)
         })
         .collect();
@@ -196,7 +196,7 @@ fn lines_reach_everyone_unless_rejected_or_hidden(server: &mut PlayServer) {
             .iter()
             .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if Some(target) == session))
             .filter_map(|packet| match &packet.data {
-                PacketPayload::SystemChat(chat) => key(&chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()).map(str::to_owned),
+                PacketPayload::SystemChat { content, .. } => key(&content.clone().map(&ItemHoverMap).unwrap()).map(str::to_owned),
                 _ => None,
             })
             .chain(mock_connection::disconnect_key(&mut outgoing))
@@ -244,7 +244,7 @@ fn a_line_without_a_chat_session_matches_the_vanilla_record(server: &mut PlaySer
         .unwrap();
     assert_eq!(record["chat_type"]["name"], "minecraft:chat");
     assert_eq!(chat.chat_type.0, u32::from(chat_type.number()));
-    let sender_name = serde_json::to_value(chat.sender_name.to_text().unwrap()).unwrap();
+    let sender_name = serde_json::to_value(&chat.sender_name).unwrap();
     for field in ["text", "insertion", "click_event"] {
         assert_eq!(sender_name[field], record["sender_name"][field], "{field}");
     }

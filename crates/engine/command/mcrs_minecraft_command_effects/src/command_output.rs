@@ -29,9 +29,9 @@ impl CommandOutput<'_> {
     pub fn tell(&mut self, player: PlayerSession, message: &Text) {
         let packet = system_message(player, message);
         if player == PlayerSession::SERVER {
-            self.outbox.packets.extend(packet);
+            self.outbox.packets.push(packet);
         } else {
-            self.outbox.feedback.extend(packet);
+            self.outbox.feedback.push(packet);
         }
     }
 
@@ -85,7 +85,7 @@ impl CommandAnswer<'_, '_> {
         self.output
             .outbox
             .packets
-            .extend(system_message(invocation.output, &failure.text()));
+            .push(system_message(invocation.output, &failure.text()));
         self.commands.queue(deliver_outbox);
     }
 }

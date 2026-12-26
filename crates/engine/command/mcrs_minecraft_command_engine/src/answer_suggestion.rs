@@ -15,14 +15,11 @@ use mcrs_minecraft_command_effects::{
     AskFn, Candidate, Handlers, Installed, SourceRequest, Suggested, TextForm, discard_outbox,
 };
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_bus::{TypedSuggestion, TypedSuggestions};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommandSuggestions;
-use mcrs_minecraft_protocol_field::CommandSuggestion;
-use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::utf16_len;
-use std::borrow::Cow;
 use std::time::Duration;
 
 const CHAT_SUGGESTION_UNITS: usize = 256;
@@ -204,18 +201,16 @@ pub(crate) fn reply_packet(
     id: VarInt,
     reply: SuggestionReply,
 ) -> OutboundPlayerPacket {
-    let packet = ClientboundCommandSuggestions {
+    let packet = TypedSuggestions {
         id,
         start: reply.start,
         length: reply.length,
         suggestions: reply
             .entries
             .into_iter()
-            .map(|entry| CommandSuggestion {
-                text: Cow::Owned(entry.text),
-                tooltip: entry
-                    .tooltip
-                    .and_then(|tooltip| RawText::from_text(&tooltip).ok()),
+            .map(|entry| TypedSuggestion {
+                text: entry.text,
+                tooltip: entry.tooltip,
             })
             .collect(),
     };

@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_text::RgbColor;
 use mcrs_voxel::BlockStateId;
 
-use crate::entry_value::{EntryValue, byte, entry_value, var_int};
+use crate::entry_value::{EntryData, EntryValue, byte, entry_value, var_int};
 
 entry_value!(InterpolationStart(i32) = 0 => var_int);
 entry_value!(InterpolationDuration(i32) = 0 => var_int);
@@ -49,8 +49,8 @@ pub enum Billboard {
 }
 
 impl EntryValue for Billboard {
-    fn entry(&self) -> MetaDataValue<'static> {
-        byte(*self as u8)
+    fn entry(&self) -> EntryData {
+        EntryData::Value(byte(*self as u8))
     }
 }
 
@@ -66,11 +66,11 @@ pub enum Brightness {
 }
 
 impl EntryValue for Brightness {
-    fn entry(&self) -> MetaDataValue<'static> {
-        var_int(match self {
+    fn entry(&self) -> EntryData {
+        EntryData::Value(var_int(match self {
             Self::World => -1,
             Self::Fixed { block, sky } => i32::from(block.get()) << 4 | i32::from(sky.get()) << 20,
-        })
+        }))
     }
 }
 
@@ -85,8 +85,8 @@ impl Default for ShownItem {
 }
 
 impl EntryValue for ShownItem {
-    fn entry(&self) -> MetaDataValue<'static> {
-        MetaDataValue::Slot(self.0.clone())
+    fn entry(&self) -> EntryData {
+        EntryData::Value(MetaDataValue::Slot(self.0.clone()))
     }
 }
 
@@ -108,7 +108,7 @@ pub enum ItemDisplayContext {
 }
 
 impl EntryValue for ItemDisplayContext {
-    fn entry(&self) -> MetaDataValue<'static> {
-        byte(*self as u8)
+    fn entry(&self) -> EntryData {
+        EntryData::Value(byte(*self as u8))
     }
 }

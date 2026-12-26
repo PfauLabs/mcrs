@@ -101,10 +101,26 @@ pub struct ListedNames<'w> {
 impl ListedNames<'_> {
     #[must_use]
     pub fn get(&self) -> Option<RegistryNames<'_>> {
-        let form = *self.form.as_deref()?;
-        if form == SetForm::Names {
-            return None;
-        }
-        Some(RegistryNames::new(self.registries.as_deref()?, self.items.as_deref()?).in_form(form))
+        RegistryNames::listed(
+            self.form.as_deref().copied()?,
+            self.registries.as_deref()?,
+            self.items.as_deref()?,
+        )
+    }
+}
+
+#[cfg(feature = "bevy")]
+impl<'a> RegistryNames<'a> {
+    #[must_use]
+    pub fn listed_in(world: &'a bevy_ecs::world::World) -> Option<Self> {
+        Self::listed(
+            world.get_resource::<SetForm>().copied()?,
+            world.get_resource::<mcrs_minecraft_registries::CurrentRegistries>()?,
+            world.get_resource::<ItemTable>()?,
+        )
+    }
+
+    fn listed(form: SetForm, registries: &'a Registries, items: &'a ItemTable) -> Option<Self> {
+        (form == SetForm::Members).then(|| Self::new(registries, items).in_form(form))
     }
 }

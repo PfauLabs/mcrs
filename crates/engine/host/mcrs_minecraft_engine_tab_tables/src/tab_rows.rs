@@ -2,6 +2,7 @@ use std::iter;
 
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to_target};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
@@ -147,7 +148,7 @@ pub(crate) fn frame_packet(frame: Frame, texts: &TabTexts) -> Option<PacketPaylo
     let text = |id: Option<TextId>| -> Option<RawText<'static>> {
         match id.and_then(|id| texts.get(id)) {
             Some(text) => Some(text.clone()),
-            None => encoded(&Text::text("")),
+            None => encoded(&Text::text(""), &NoNames, &mut Vec::new()),
         }
     };
     Some(PacketPayload::TabList(ClientboundTabList {

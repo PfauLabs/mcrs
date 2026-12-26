@@ -24,7 +24,7 @@ pub use entity_data_app_ext::{EntityDataAppExt, EntityDataRows};
 pub use entity_data_plugin::EntityDataPlugin;
 pub use entry_changes::{EntryChange, EntryChanges, entries_changed};
 pub use entry_table::EntryTable;
-pub use entry_value::EntryValue;
+pub use entry_value::{EntryData, EntryValue};
 pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 pub use item_frame_values::{Front, ItemRotation};

@@ -43,7 +43,6 @@ mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
-mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_swing.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true

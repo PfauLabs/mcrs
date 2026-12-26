@@ -256,6 +256,7 @@ fn encode<P: Packet + Encode>(packet: &P) -> Result<Bytes> {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_profile::Property;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_text::Text;
@@ -280,7 +281,7 @@ mod tests {
             })
             .collect();
         let name: Text = Text::text("A name");
-        let name = RawText::from_text(&name).unwrap();
+        let name = raw_text(&name).expect("the text encodes");
         let rows: Vec<ListedRow<'_>> = profiles
             .iter()
             .zip(0_i32..)

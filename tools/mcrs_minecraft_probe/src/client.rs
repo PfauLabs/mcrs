@@ -235,7 +235,7 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
             }
             ConnectionState::Play if id == ClientboundDisconnect::ID => {
                 let packet: ClientboundDisconnect = decode(&body)?;
-                Some(packet.reason)
+                Some(packet.reason.to_text()?)
             }
             ConnectionState::Play if id == ClientboundLogin::ID => {
                 let packet: ClientboundLogin = decode(&body)?;
@@ -776,7 +776,7 @@ async fn read_game_packet(
     } else if id == ClientboundDisconnect::ID {
         let packet: ClientboundDisconnect = decode(body)?;
         return Ok(Some(Signal::Disconnected(redact_decode_error(
-            packet.reason,
+            packet.reason.to_text()?,
         ))));
     } else if id == ClientboundCommandSuggestions::ID {
         let packet: ClientboundCommandSuggestions<'_> = decode(body)?;

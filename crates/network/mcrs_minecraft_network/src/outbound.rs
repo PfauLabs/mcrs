@@ -1136,9 +1136,17 @@ mod tests {
             .collect()
     }
 
-    fn configuration_close() -> mcrs_minecraft_protocol::configuration::ClientboundDisconnect {
+    fn configuration_close()
+    -> mcrs_minecraft_protocol::configuration::ClientboundDisconnect<'static> {
+        use mcrs_minecraft_protocol::Decode;
+        let mut nbt = Vec::new();
+        mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::from("closed")
+            .encode(&mut nbt)
+            .unwrap();
         mcrs_minecraft_protocol::configuration::ClientboundDisconnect {
-            reason: mcrs_minecraft_text::Text::from("closed"),
+            reason: mcrs_minecraft_text::RawText::decode(&mut nbt.as_slice())
+                .unwrap()
+                .into_owned(),
         }
     }
 

@@ -1,15 +1,14 @@
 use alloc::string::ToString;
+use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{NameLookup, NameTable, ShapeError, TextTape, shapes::SHAPES};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::without_nbt_budget;
-use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::{encode_wire_bytes, from_tag, to_nbt_tag};
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
-use mcrs_minecraft_wire::Decode;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use mcrs_minecraft_text::{RawText, Text, TextSerde};
+use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
 
 use crate::saved_walk::{SavedSink, walk_saved};
 use crate::stack_key::TAG_MARKER;
@@ -27,7 +26,22 @@ pub fn list_tag_members<L: NameLookup>(compound: &mut NbtCompound, names: &L) {
     }
 }
 
-pub fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
+pub fn write_text<'s, I: TextSerde, L: NameLookup>(
+    text: &Text<I>,
+    names: &L,
+    scratch: &'s mut Vec<u8>,
+) -> Result<RawText<'s>> {
+    scratch.clear();
+    encode_wire_bytes(text, scratch).map_err(Error::other)?;
+    if let Some(listed) = listed_nbt(scratch, names) {
+        scratch.clear();
+        listed.encode(&mut *scratch)?;
+    }
+    let mut bytes = scratch.as_slice();
+    RawText::decode(&mut bytes)
+}
+
+fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
     if !may_list(bytes, names) {
         return None;
     }
@@ -35,33 +49,19 @@ pub fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> 
     walk_tag(&mut tag, names).then_some(tag)
 }
 
-pub fn listed_value<T: Serialize + DeserializeOwned, L: NameLookup>(
-    value: &T,
-    names: &L,
-) -> Option<T> {
-    if !names.lists_tags() {
-        return None;
-    }
-    relisted(value, names)
-}
-
 pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text> {
     if !may_list(bytes, names) {
         return None;
     }
-    relisted(&TextTape::binary(bytes), names)
-}
-
-fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
-    names.lists_tags() && bytes.contains(&TAG)
-}
-
-fn relisted<T: DeserializeOwned, L: NameLookup>(value: &impl Serialize, names: &L) -> Option<T> {
-    let mut tag = to_nbt_tag(value).ok()?;
+    let mut tag = to_nbt_tag(&TextTape::binary(bytes)).ok()?;
     if !walk_tag(&mut tag, names) {
         return None;
     }
     from_tag(tag).ok()
+}
+
+fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
+    names.lists_tags() && bytes.contains(&TAG)
 }
 
 fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) -> bool {

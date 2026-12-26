@@ -4,8 +4,8 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::listed_tags::listed_tape;
 use crate::saved::Saved;
+use crate::text_writer::listed_tape;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::NameLookup;

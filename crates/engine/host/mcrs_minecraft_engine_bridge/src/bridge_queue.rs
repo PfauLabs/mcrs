@@ -6,7 +6,7 @@ use bevy_ecs::component::Component;
 use crate::held_scenery::{HeldScenery, ReleasedPart};
 use crate::player_chat_index::PlayerChatIndex;
 use crate::queued_packet::QueuedPacket;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_bus::PacketPayload;
 
 #[derive(Component, Default)]
 pub struct OutboundQueue {
@@ -17,10 +17,6 @@ pub struct OutboundQueue {
 }
 
 impl OutboundQueue {
-    pub fn push(&mut self, pkt: OutboundPlayerPacket) {
-        self.push_queued(QueuedPacket::from(pkt.data));
-    }
-
     pub fn push_queued(&mut self, packet: QueuedPacket) {
         self.packets.push_back(packet);
     }

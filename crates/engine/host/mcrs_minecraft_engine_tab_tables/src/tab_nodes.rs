@@ -4,6 +4,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_tab_list::{PlaceId, TooManyColumns};
 use rustc_hash::FxHashMap;
 
+use mcrs_minecraft_item_shape::NameLookup;
+
 use crate::tab_texts::{Frame, HeldLook, TabTexts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -126,6 +128,7 @@ impl TabNodes {
         world: TabWorld,
         report: OutboundTabNode,
         texts: &mut TabTexts,
+        names: &impl NameLookup,
     ) -> NodeChange {
         let id = world.node(report.entity);
         let was_list = self.is_list(id);
@@ -150,14 +153,14 @@ impl TabNodes {
         let mut change = NodeChange::default();
         match self.nodes.get_mut(&id) {
             Some(node) if (&node.kind, node.parent, node.only_for) == (&kind, parent, only_for) => {
-                if texts.replace(&mut node.look, &look) {
+                if texts.replace(&mut node.look, &look, names) {
                     change.lists = [above, None];
                 }
                 change.reframed = above.filter(|list| *list == id);
                 return change;
             }
             Some(node) => {
-                texts.replace(&mut node.look, &look);
+                texts.replace(&mut node.look, &look, names);
                 texts.rename(&mut node.look);
                 node.kind = kind;
                 node.parent = parent;
@@ -168,7 +171,7 @@ impl TabNodes {
                 let node = Node {
                     place: PlaceId(self.places),
                     kind,
-                    look: texts.hold(&look),
+                    look: texts.hold(&look, names),
                     only_for,
                     parent,
                     faults: Faults::default(),

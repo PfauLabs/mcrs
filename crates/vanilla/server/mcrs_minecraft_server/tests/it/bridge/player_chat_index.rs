@@ -10,16 +10,19 @@ use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, UnsignedPlayerChat,
 };
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, PROTOCOL_26_3, Packet,
-    PacketDecoder, VarInt,
+    Bounded, CompressionThreshold, ConnectionState, Decode, Encode, EndpointProfile, PROTOCOL_26_3,
+    Packet, PacketDecoder, VarInt,
 };
-use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
-use mcrs_minecraft_text::{ItemHover, RawText, Text};
+use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerChat, PlayerChatBody};
+use mcrs_minecraft_text::Text;
 
 fn chat() -> PacketPayload {
     chat_of("hi")
@@ -32,9 +35,26 @@ fn chat_of(content: &str) -> PacketPayload {
         timestamp: 0,
         unsigned_content: None,
         chat_type: ChatTypeId(0),
-        sender_name: RawText::from_text(&Text::<ItemHover>::text("A")).unwrap(),
+        sender_name: Text::text("A"),
         target_name: None,
     }))
+}
+
+fn body_of<'a>(chat: &'a UnsignedPlayerChat, scratch: &'a mut Vec<u8>) -> PlayerChatBody<'a> {
+    PlayerChatBody {
+        sender: chat.sender,
+        index: VarInt(0),
+        signature: None,
+        content: Bounded(&chat.content),
+        timestamp: chat.timestamp,
+        salt: 0,
+        last_seen: Bounded(Vec::new()),
+        unsigned_content: None,
+        filter: FilterMask::PassThrough,
+        chat_type: chat.chat_type,
+        sender_name: write_text(&chat.sender_name, &NoNames, scratch).unwrap(),
+        target_name: None,
+    }
 }
 
 fn login() -> PacketPayload {
@@ -46,14 +66,18 @@ fn login() -> PacketPayload {
         .expect("a join sends login")
 }
 
-fn push(world: &mut World, entity: Entity, payload: PacketPayload) {
-    world
-        .get_mut::<OutboundQueue>(entity)
-        .unwrap()
-        .push(OutboundPlayerPacket {
-            target: PacketTarget::AllPlayers,
-            data: payload,
-        });
+fn push(world: &mut World, session: PlayerSession, payload: PacketPayload) {
+    world.write_message(OutboundPlayerPacket {
+        target: PacketTarget::SinglePlayer(session),
+        data: payload,
+    });
+    mock_connection::run_system(world, bridge_outbound);
+}
+
+fn playing(world: &mut World, socket: Entity) -> PlayerSession {
+    let dim = world.spawn_empty().id();
+    world.entity_mut(socket).insert(ConnectionState::Game);
+    mock_connection::register_player(world, socket, dim).1
 }
 
 fn indexes(rx: &mut OutboundReceiver) -> Vec<i32> {
@@ -69,6 +93,8 @@ fn chat_chain_index_counts_each_connection_from_zero_and_restarts_on_login() {
     let mut world = mock_connection::build_bridge_world();
     let (a, mut a_rx) = mock_connection::spawn_mock_connection(&mut world);
     let (b, mut b_rx) = mock_connection::spawn_mock_connection(&mut world);
+    let a = playing(&mut world, a);
+    let b = playing(&mut world, b);
     let run = |world: &mut World| mock_connection::run_system(world, dispatch_encode);
 
     push(&mut world, a, chat());
@@ -108,9 +134,9 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
                 ConnectionState::Game,
             ))
             .id();
-        mock_connection::register_player(&mut world, entity, dim);
+        let (_, session) = mock_connection::register_player(&mut world, entity, dim);
         for _ in 0..earlier {
-            push(&mut world, entity, chat());
+            push(&mut world, session, chat());
         }
         clients.push((entity, rx, earlier));
     }
@@ -148,7 +174,7 @@ fn a_chat_line_to_several_connections_is_deflated_once_and_keeps_each_index() {
         let mut expected = Vec::new();
         ClientboundPlayerChat {
             global_index: VarInt(*index),
-            body: chat.body(),
+            body: body_of(&chat, &mut Vec::new()),
         }
         .encode(&mut expected)
         .unwrap();
@@ -183,7 +209,7 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
         let mut out = Vec::new();
         ClientboundPlayerChat {
             global_index: VarInt(0),
-            body: chat.body(),
+            body: body_of(&chat, &mut Vec::new()),
         }
         .encode(&mut out)
         .unwrap();
@@ -208,9 +234,9 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
                 ConnectionState::Game,
             ))
             .id();
-        mock_connection::register_player(&mut world, entity, dim);
+        let (_, session) = mock_connection::register_player(&mut world, entity, dim);
         for _ in 0..earlier {
-            push(&mut world, entity, chat());
+            push(&mut world, session, chat());
         }
         clients.push((rx, earlier));
     }
@@ -246,7 +272,7 @@ fn the_threshold_decides_on_the_exact_length_of_the_packet_of_each_index() {
         let mut body = Vec::new();
         ClientboundPlayerChat {
             global_index: VarInt(*index),
-            body: chat.body(),
+            body: body_of(&chat, &mut Vec::new()),
         }
         .encode(&mut body)
         .unwrap();

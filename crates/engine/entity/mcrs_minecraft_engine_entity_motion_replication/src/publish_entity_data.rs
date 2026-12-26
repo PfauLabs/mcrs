@@ -1,5 +1,5 @@
 use bevy_ecs::query::{QueryBuilder, QueryData, With};
-use bevy_ecs::system::{Query, Res, ResMut};
+use bevy_ecs::system::{Local, Query, Res, ResMut};
 use bevy_ecs::world::FilteredEntityRef;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_entity_data::{EntryChanges, EntryTable};
@@ -8,10 +8,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape_codec::listed_value;
-use mcrs_minecraft_protocol_field::entity::MetaDataValue;
-use mcrs_minecraft_replication::{MobReport, ReportedEntry};
+use mcrs_minecraft_replication::MobReport;
 
 use crate::PublishedTile;
 use crate::assign_ids::Assigned;
@@ -40,15 +37,13 @@ pub(crate) fn read_spawn_entries(
     table: Res<EntryTable>,
     mut assigned: ResMut<Assigned>,
     listed: ListedNames,
+    mut scratch: Local<Vec<u8>>,
 ) {
     let names = listed.get();
     for release in &mut assigned.0 {
         if let Ok((&entity_type, entity)) = entities.get(release.subject.entity) {
             release.spawn_data = table.spawn_data(entity_type, &entity);
-            release.entries = table.spawn_entries(entity_type, &entity);
-            if let Some(names) = &names {
-                list_entries(&mut release.entries, names);
-            }
+            release.entries = table.spawn_entries(entity_type, &entity, &names, &mut scratch);
         }
     }
 }
@@ -59,6 +54,7 @@ pub(crate) fn publish_entity_data(
     mut changes: ResMut<EntryChanges>,
     mut events: ResMut<TileEvents>,
     listed: ListedNames,
+    mut scratch: Local<Vec<u8>>,
 ) {
     let names = listed.get();
     changes.take_by_entity(|entity, changes| {
@@ -68,10 +64,7 @@ pub(crate) fn publish_entity_data(
         let Some(tile) = published.tile() else {
             return;
         };
-        let mut entries = table.changed_entries(entity_type, &entity, changes);
-        if let Some(names) = &names {
-            list_entries(&mut entries, names);
-        }
+        let entries = table.changed_entries(entity_type, &entity, changes, &names, &mut scratch);
         if !entries.is_empty() {
             events.push(
                 tile,
@@ -80,16 +73,4 @@ pub(crate) fn publish_entity_data(
             );
         }
     });
-}
-
-fn list_entries(entries: &mut [ReportedEntry], names: &impl NameLookup) {
-    for reported in entries {
-        let text = match &mut reported.entry.value {
-            MetaDataValue::Text(text) | MetaDataValue::OptionalText(Some(text)) => text,
-            _ => continue,
-        };
-        if let Some(listed) = listed_value(text, names) {
-            *text = listed;
-        }
-    }
 }
