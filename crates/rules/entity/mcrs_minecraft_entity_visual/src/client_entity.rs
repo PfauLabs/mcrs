@@ -8,6 +8,7 @@ use crate::seat::{BodyTicks, EntityBox, is_boat_or_minecart};
 use crate::synced_data::{BodyData, SyncedData};
 
 const FIXED_INTERPOLATION_TICKS: u32 = 3;
+const PROJECTILE_PICK_RADIUS: f64 = 1.0;
 
 #[cfg_attr(
     feature = "bevy",
@@ -41,6 +42,32 @@ impl ClientEntity {
                 UpdateInterval::Never => InterpolationForm::None,
             },
             _ => InterpolationForm::None,
+        }
+    }
+
+    #[must_use]
+    pub fn pick_radius(
+        &self,
+        data: &SyncedData,
+        is_redirectable: impl Fn(EntityType) -> bool,
+    ) -> Option<f64> {
+        if data.is_dying() || data.body == BodyData::Marker(true) {
+            return None;
+        }
+        match self.kind {
+            EntityType::EnderDragon => None,
+            EntityType::ItemFrame
+            | EntityType::GlowItemFrame
+            | EntityType::Painting
+            | EntityType::LeashKnot
+            | EntityType::Cushion
+            | EntityType::EndCrystal
+            | EntityType::Interaction
+            | EntityType::FallingBlock
+            | EntityType::Tnt => Some(0.0),
+            EntityType::ShulkerBullet => Some(PROJECTILE_PICK_RADIUS),
+            kind if is_living(kind) || is_boat_or_minecart(kind) => Some(0.0),
+            kind => is_redirectable(kind).then_some(PROJECTILE_PICK_RADIUS),
         }
     }
 

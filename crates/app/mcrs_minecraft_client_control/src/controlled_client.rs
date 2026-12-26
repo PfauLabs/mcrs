@@ -24,7 +24,7 @@ use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target;
 use mcrs_minecraft_client_world::block_target::Reach;
 use mcrs_minecraft_client_world::frame_target;
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
+use mcrs_minecraft_client_world::frame_target::Targets;
 use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_engine_damage::Health;
@@ -67,7 +67,7 @@ pub(crate) struct OwnPlayer {
 pub(crate) struct ControlledClient<'w, 's> {
     joined: Query<'w, 's, (), With<JoinedGame>>,
     player: Query<'w, 's, OwnPlayer, With<LocalPlayer>>,
-    entities: Query<'w, 's, Targets, Pickable>,
+    targets: Targets<'w, 's>,
     columns: Option<Res<'w, ColumnStore>>,
     blocks: Option<Res<'w, Blocks>>,
     meshed: Option<Res<'w, Meshed>>,
@@ -187,13 +187,13 @@ impl ControlledClient<'_, '_> {
                 reach,
                 blocks,
                 columns,
-                &self.entities,
+                &self.targets,
             ),
             _ => None,
         };
         Ok(match pick {
             None => reply::Target::None,
-            Some(block_target::Target::Entity(hit)) => self.entities.get(hit.entity).map_or(
+            Some(block_target::Target::Entity(hit)) => self.targets.bodies.get(hit.entity).map_or(
                 reply::Target::None,
                 |(_, client, motion, ..)| {
                     reply::Target::Entity(entity_state(client, motion, position))
@@ -214,7 +214,8 @@ impl ControlledClient<'_, '_> {
             .transform
             .translation;
         let mut entities: Vec<reply::EntityState> = self
-            .entities
+            .targets
+            .bodies
             .iter()
             .map(|(_, client, motion, ..)| entity_state(client, motion, position))
             .filter(|entity| entity.distance <= radius)
@@ -262,7 +263,8 @@ impl ControlledClient<'_, '_> {
 
     pub(crate) fn look_at_entity(&mut self, network_id: i32) -> Result<(), Missing> {
         let center = self
-            .entities
+            .targets
+            .bodies
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
             .map(|(_, client, motion, data, ticks)| {

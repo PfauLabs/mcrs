@@ -1,14 +1,18 @@
+use bevy::ecs::system::SystemParam;
+use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_type_key::entity_type_tag_keys::REDIRECTABLE_PROJECTILE;
+use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Equipment, Motion, SyncedData};
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::block_target::{EntityBox, Reach, Target, target};
+use crate::block_target::{EntityBox, Reach, Target, contains, target};
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, local_dimensions};
 use mcrs_minecraft_client_session::{LocalPlayer, look_direction};
@@ -19,7 +23,7 @@ pub struct FrameTarget(pub Option<Target>);
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FrameTargetSystems;
 
-pub type Targets = (
+type Body = (
     Entity,
     &'static ClientEntity,
     &'static Motion,
@@ -27,15 +31,61 @@ pub type Targets = (
     &'static BodyTicks,
 );
 
-const fn is_aimable(kind: EntityType) -> bool {
-    is_living(kind)
-        || matches!(
-            kind,
-            EntityType::FallingBlock | EntityType::Tnt | EntityType::Interaction
-        )
+type Pickable = (Without<LocalPlayer>, Without<HostEntity>);
+
+#[derive(SystemParam)]
+pub struct Targets<'w, 's> {
+    pub bodies: Query<'w, 's, Body, Pickable>,
+    player: Query<'w, 's, Entity, With<LocalPlayer>>,
+    riding: Query<'w, 's, &'static Riding>,
+    equipment: Query<'w, 's, &'static Equipment>,
+    registries: Option<Res<'w, CurrentRegistries>>,
 }
 
-pub type Pickable = (Without<LocalPlayer>, Without<HostEntity>);
+impl Targets<'_, '_> {
+    fn boxes(&self, eye: DVec3) -> impl Iterator<Item = EntityBox> {
+        let own_root = self
+            .player
+            .single()
+            .ok()
+            .map(|player| self.riding.root_ancestor(player));
+        let redirectable = self.registries.as_ref().and_then(|registries| {
+            let tags = registries.tags::<EntityType>()?;
+            let tag = tags.id(REDIRECTABLE_PROJECTILE)?;
+            Some((tags, tag))
+        });
+        self.bodies
+            .iter()
+            .filter_map(move |(entity, client, motion, data, ticks)| {
+                let radius = client.pick_radius(data, |kind| {
+                    redirectable
+                        .as_ref()
+                        .is_some_and(|(tags, tag)| tags.contains(*tag, kind.id()))
+                })?;
+                let size = client.dimensions(data, *ticks);
+                let bounds = Aabb::of_body(motion.current.position, size.width, size.height)
+                    .inflate(DVec3::splat(radius));
+                let is_hit = if contains(eye, bounds.min, bounds.max) {
+                    !self.is_filled_cube(entity, client.kind)
+                } else {
+                    own_root != Some(self.riding.root_ancestor(entity))
+                };
+                is_hit.then_some(EntityBox {
+                    entity,
+                    min: bounds.min,
+                    max: bounds.max,
+                })
+            })
+    }
+
+    fn is_filled_cube(&self, entity: Entity, kind: EntityType) -> bool {
+        kind == EntityType::SulfurCube
+            && self
+                .equipment
+                .get(entity)
+                .is_ok_and(|equipment| equipment.get(EquipmentSlot::Body).is_some())
+    }
+}
 
 #[must_use]
 pub fn pick(
@@ -44,27 +94,13 @@ pub fn pick(
     reach: Reach,
     blocks: &BlockDefinitions,
     store: &ColumnStore,
-    targets: &Query<Targets, Pickable>,
+    targets: &Targets,
 ) -> Option<Target> {
     let eye = local_dimensions(motion).eye(transform.translation);
     let rotation = transform.rotation;
     let direction = look_direction(rotation.yaw(), rotation.pitch())
         .as_dvec3()
         .normalize();
-    let boxes = targets
-        .iter()
-        .filter_map(|(entity, client, motion, data, ticks)| {
-            if !is_aimable(client.kind) || data.is_dying() {
-                return None;
-            }
-            let size = client.dimensions(data, *ticks);
-            let aabb = Aabb::of_body(motion.current.position, size.width, size.height);
-            Some(EntityBox {
-                entity,
-                min: aabb.min,
-                max: aabb.max,
-            })
-        });
     target(
         eye,
         direction,
@@ -73,7 +109,7 @@ pub fn pick(
             let state = store.block_or_air(pos);
             blocks.shape(blocks.state(state).selection_shape)
         },
-        boxes,
+        targets.boxes(eye),
     )
 }
 
@@ -89,7 +125,7 @@ pub(crate) fn aim_frame(
     >,
     blocks: Option<Res<Blocks>>,
     store: Option<Res<ColumnStore>>,
-    targets: Query<Targets, Pickable>,
+    targets: Targets,
 ) {
     let (transform, motion, attributes, mut frame) = player.into_inner();
     let reach = attributes
@@ -108,15 +144,13 @@ pub(crate) fn aim_frame(
 mod tests {
     use std::sync::Arc;
 
-    use bevy::math::DVec3;
     use mcrs_minecraft_block::definition::build_block_definitions;
     use mcrs_minecraft_engine_entity::Rotation;
     use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
-    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement, SyncedData};
+    use mcrs_minecraft_entity_visual::Placement;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     use super::*;

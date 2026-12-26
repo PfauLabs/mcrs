@@ -146,8 +146,12 @@ fn clip(
     })
 }
 
+pub(crate) fn contains(point: DVec3, min: DVec3, max: DVec3) -> bool {
+    point.cmpge(min).all() && point.cmple(max).all()
+}
+
 fn enter(eye: DVec3, direction: DVec3, min: DVec3, max: DVec3) -> Option<(f64, Direction)> {
-    if eye.cmpge(min).all() && eye.cmple(max).all() {
+    if contains(eye, min, max) {
         return Some((
             0.0,
             facing_against(direction, direction.abs().max_position()),
