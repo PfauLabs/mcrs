@@ -1903,6 +1903,7 @@ vanilla biome id, and restart. Existing chunks keep their biomes (check with
   - A mod of the client that reads a left-out tag of the namespace `minecraft` finds no members.
   - An item that comes back from a creative client has the list form for each set that REG-NET-014 sends in that form. A later change of the tag does not change that item.
   - After a reload, an item that the client holds has the former members of a tag until the server sends the item again.
+  - A list can have an entry that the release of an older client lacks. The client then holds the substitute, so its click hash differs, and the server sends the slot again after each click.
 
   Condition 6 of REG-NET-013 prevents the first six results for the tags that the user adds.
 - **Responsibility of a plugin:** a plugin can send its own encoded packet, its own encoded stack or its own encoded text. The server does not change it. When it names a left-out tag, the client disconnects. The plugin must write the list form, or the user must add the tag (condition 6).
