@@ -1,7 +1,6 @@
 use crate::mob_index::MobIndex;
 use crate::mob_index::forget_mob;
 use crate::mob_index::index_mob;
-use crate::mob_messages::MobSpawned;
 use crate::mob_messages::MobSwung;
 use bevy_app::App;
 use bevy_app::FixedUpdate;
@@ -16,7 +15,6 @@ pub struct MobPlugin;
 impl Plugin for MobPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MobIndex>();
-        app.add_message::<MobSpawned>();
         app.add_message::<MobSwung>();
         app.add_observer(index_mob);
         app.add_observer(forget_mob);

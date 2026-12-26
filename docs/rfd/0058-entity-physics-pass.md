@@ -196,7 +196,7 @@ These values are derived at each read, and no component holds them:
 - The step test `ticked` over `Ref<Age>`.
 
 These are temporal facts, which are messages: `Damaged`, `Died`, `AttributeChanged`,
-`EntityDamaged` on the client, `MobSpawned`, `MobSwung`, and `StepFact` with its feature.
+`EntityDamaged` on the client, `MobSwung`, and `StepFact` with its feature.
 
 These are requests: the hit lists `PendingHits` and `CommandHits`, `BodyRequest`, the player
 request, the health request, and the local request of the client. `AttributeEdit` is an event: its

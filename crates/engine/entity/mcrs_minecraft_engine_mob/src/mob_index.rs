@@ -20,6 +20,10 @@ impl MobIndex {
         self.0.get(&uuid).copied()
     }
 
+    pub fn claim(&mut self, uuid: EntityUuid, entity: Entity) -> bool {
+        *self.0.entry(uuid).or_insert(entity) == entity
+    }
+
     pub(crate) fn remove(&mut self, uuid: EntityUuid, entity: Entity) {
         if self.get(uuid) == Some(entity) {
             self.0.remove(&uuid);
@@ -34,7 +38,7 @@ pub(crate) fn index_mob(
 ) {
     let entity = add.event().entity;
     if let (Some(mut index), Ok(&key)) = (index, mobs.get(entity)) {
-        index.0.insert(key, entity);
+        index.claim(key, entity);
     }
 }
 

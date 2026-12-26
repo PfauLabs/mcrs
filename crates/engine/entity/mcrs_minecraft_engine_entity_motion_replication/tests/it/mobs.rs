@@ -1,8 +1,11 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::Messages;
+use bevy_ecs::observer::On;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
+use bevy_ecs::system::Commands;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_attribute_key::ModifierOperation;
@@ -11,18 +14,21 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::mob_body;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobIndex;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobSwung;
-use mcrs_minecraft_engine_mob::SpawnSetup;
+use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -31,6 +37,7 @@ use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
@@ -88,24 +95,14 @@ fn scene() -> TestScene {
 }
 
 fn summon(scene: &mut TestScene, position: DVec3) -> Entity {
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position,
-        uuid: PIG,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
+    let start = BodyStart::at(position);
+    let pig = scene.spawn_mob(EntityType::Pig, PIG, start, Mob::default());
     let seen = tick(scene);
     assert!(
         matches!(seen.first(), Some(Seen::Spawn { .. })),
         "the summon spawns in its tick: {seen:?}"
     );
-    scene
-        .app
-        .world()
-        .resource::<MobIndex>()
-        .get(EntityUuid::from_u128(PIG))
-        .expect("the pig is indexed")
+    pig
 }
 
 fn tick(scene: &mut TestScene) -> Vec<Seen> {
@@ -181,17 +178,9 @@ fn swing(scene: &mut TestScene, pig: Entity, hand: Hand, animation: SwingAnimati
 fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_state_of_that_tick() {
     let mut scene = scene();
     let start = DVec3::new(4.5, f64::from(FLOOR) + 6.0, 4.5);
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: start,
-        uuid: PIG,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
+    let start = BodyStart::at(start);
+    let pig = scene.spawn_mob(EntityType::Pig, PIG, start, Mob::default());
     let first = tick(&mut scene);
-    let pig = (scene.app.world().resource::<MobIndex>())
-        .get(EntityUuid::from_u128(PIG))
-        .expect("the pig is indexed");
     let body = scene.body(pig).expect("the pig has a body");
     assert!(
         body.velocity.y < 0.0,
@@ -413,5 +402,90 @@ fn a_network_id_names_its_entity_until_the_entity_despawns() {
         );
         world.despawn(entity);
         assert_eq!(world.resource::<NetworkIds>().get(id), None, "{name}");
+    }
+}
+
+#[test]
+fn a_mob_that_a_plugin_spawns_with_a_bundle_is_complete_in_its_tick() {
+    let start = BodyStart::at(DVec3::new(4.5, f64::from(FLOOR), 4.5));
+    let uuid = EntityUuid::from_u128(PIG);
+    let cases: [(&str, fn(&mut Commands, EntityUuid, BodyStart) -> Entity); 2] = [
+        ("the kind first", |commands, uuid, start| {
+            let mob = (kind::Pig, Mob::default(), mob_body(uuid, start));
+            commands.spawn(mob).id()
+        }),
+        ("the kind last", |commands, uuid, start| {
+            let mob = (mob_body(uuid, start), Mob::default(), kind::Pig);
+            commands.spawn(mob).id()
+        }),
+    ];
+    for (name, spawn) in cases {
+        let mut scene = scene();
+        scene.add_still_ai();
+        let world = scene.app.world_mut();
+        let pig = spawn(&mut world.commands(), uuid, start);
+        world.flush();
+        let seen = tick(&mut scene);
+        let pig = scene.app.world().entity(pig);
+        assert!(
+            pig.contains::<Attributes>() && pig.contains::<MobAiState<StillAi>>(),
+            "{name}"
+        );
+        let health = type_max_health(EntityType::Pig);
+        assert_eq!(
+            pig.get::<Health>().map(|health| health.state().health),
+            Some(health),
+            "{name}"
+        );
+        assert_eq!(
+            seen.first(),
+            Some(&Seen::Spawn {
+                id: FIRST_ID,
+                position: start.body.position,
+                velocity: scene.body(pig.id()).expect("the pig has a body").velocity,
+                health,
+            }),
+            "{name}: {seen:?}"
+        );
+    }
+}
+
+#[test]
+fn a_mob_that_an_observer_despawns_reaches_no_viewer_and_takes_no_id() {
+    let refusals: [(&str, fn(&mut TestScene)); 2] = [
+        ("the mob", |scene| {
+            scene
+                .app
+                .add_observer(|add: On<Add<Mob>>, mut commands: Commands| {
+                    commands.entity(add.event().entity).despawn();
+                });
+        }),
+        ("the kind", |scene| {
+            scene
+                .app
+                .add_observer(|add: On<Add<kind::Pig>>, mut commands: Commands| {
+                    commands.entity(add.event().entity).despawn();
+                });
+        }),
+    ];
+    for (name, refuse) in refusals {
+        let mut scene = scene();
+        refuse(&mut scene);
+        let start = BodyStart::at(DVec3::new(4.5, f64::from(FLOOR), 4.5));
+        let world = scene.app.world_mut();
+        world.spawn((
+            kind::Pig,
+            Mob::default(),
+            mob_body(EntityUuid::from_u128(PIG), start),
+        ));
+        assert_eq!(ticks(&mut scene, 3), [], "{name}");
+        let item = drop_item(&mut scene);
+        let world = scene.app.world();
+        let first = i32::try_from(FIRST_ID.0).expect("the first id fits");
+        assert_eq!(
+            world.resource::<NetworkIds>().get(first),
+            Some(item),
+            "{name}: the id stays free"
+        );
     }
 }

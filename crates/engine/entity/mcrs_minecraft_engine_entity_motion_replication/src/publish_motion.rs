@@ -94,7 +94,6 @@ pub(crate) fn has_motion_work(
     departures: Res<Departures>,
 ) -> bool {
     !assigned.0.is_empty()
-        || !news.spawned.is_empty()
         || !news.strikes.is_empty()
         || !news.swings.is_empty()
         || !movers.entities().is_empty()
@@ -105,7 +104,7 @@ pub(crate) fn publish_motion(
     mut entities: Entities,
     ids: Query<&MotionId>,
     kinds: Query<KindValues>,
-    mobs: Query<(&Mob, KindValues, &MotionId)>,
+    mobs: Query<&Mob>,
     mut assigned: ResMut<Assigned>,
     mut news: ResMut<MobNews>,
     movers: Res<Movers>,
@@ -113,8 +112,13 @@ pub(crate) fn publish_motion(
     mut departures: ResMut<Departures>,
     mut events: ResMut<TileEvents>,
 ) {
-    publish_releases(&mut assigned, &kinds, entities.reborrow(), &mut events);
-    publish_mob_spawns(&mut news, &mobs, entities.reborrow(), &mut events);
+    publish_releases(
+        &mut assigned,
+        &kinds,
+        &mobs,
+        entities.reborrow(),
+        &mut events,
+    );
     moved.clear();
     for &entity in movers.entities() {
         if let Ok(id) = ids.get(entity) {
@@ -203,6 +207,7 @@ pub(crate) fn publish_motion(
 fn publish_releases(
     assigned: &mut Assigned,
     kinds: &Query<KindValues>,
+    mobs: &Query<&Mob>,
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
@@ -210,76 +215,47 @@ fn publish_releases(
     assigned.sort_unstable_by_key(|release| release.subject);
     for release in assigned.drain(..) {
         let subject = release.subject;
-        let Ok(((key, ..), _, appearance, health, dying, mut published)) =
+        let Ok(((key, body, orientation), _, appearance, health, dying, mut published)) =
             entities.get_mut(subject.entity)
         else {
             continue;
         };
-        let Some(appearance) = appearance else {
-            tracing::warn!(entity = ?subject.entity, "a moving entity has no appearance; it spawns for no viewer");
-            continue;
+        let mob = mobs.get(subject.entity).ok();
+        let look = match (release.spawn_data, mob, appearance) {
+            (Some(data), ..) => SpawnLook::Custom { data },
+            (None, Some(mob), _) => SpawnLook::Mob(mob.looks.clone()),
+            (None, None, Some(appearance)) => appearance.look.clone(),
+            (None, None, None) => {
+                tracing::warn!(entity = ?subject.entity, "a moving entity has no appearance; it spawns for no viewer");
+                continue;
+            }
+        };
+        let (body, orientation) = if mob.is_some() {
+            (body.state(), orientation.map(Orientation::state))
+        } else {
+            (&release.body, release.orientation.as_ref())
         };
         let Ok(kind) = kinds.get(subject.entity) else {
             tracing::warn!(entity = ?subject.entity, "a moving entity has no kind; it spawns for no viewer");
             continue;
         };
-        let tile = TileKey::at(release.body.position);
+        let tile = TileKey::at(body.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
             viewed(
-                &release.body,
-                release.orientation.as_ref(),
+                body,
+                orientation,
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
             ),
-            release.spawn_data.map_or_else(
-                || appearance.look.clone(),
-                |data| SpawnLook::Custom { data },
-            ),
+            look,
             release.entries,
         );
         events.push(
             tile,
             subject.id,
-            EntityEvent::Spawn(MobReport::Spawn(spawn).into()),
-        );
-    }
-}
-
-fn publish_mob_spawns(
-    news: &mut MobNews,
-    mobs: &Query<(&Mob, KindValues, &MotionId)>,
-    mut entities: Entities<'_, '_>,
-    events: &mut TileEvents,
-) {
-    for entity in news.spawned.drain(..) {
-        let Ok((mob, kind, id)) = mobs.get(entity) else {
-            continue;
-        };
-        let Ok(((key, body, orientation), _, _, health, dying, mut published)) =
-            entities.get_mut(entity)
-        else {
-            continue;
-        };
-        let tile = TileKey::at(body.state().position);
-        published.set_if_neq(PublishedTile(Some(tile)));
-        let spawn = kind.spawn(
-            key.0,
-            viewed(
-                body.state(),
-                orientation.map(Orientation::state),
-                health.map(Health::state),
-                dying,
-                &TickOutcome::default(),
-            ),
-            SpawnLook::Mob(mob.looks.clone()),
-            Vec::new(),
-        );
-        events.push(
-            tile,
-            id.0,
             EntityEvent::Spawn(MobReport::Spawn(spawn).into()),
         );
     }

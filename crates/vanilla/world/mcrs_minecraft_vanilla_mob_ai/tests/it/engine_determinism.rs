@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Orientation;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -26,7 +26,6 @@ use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::body_of;
@@ -52,7 +51,6 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 
@@ -183,9 +181,9 @@ impl Run {
                 world.commands().entity(entity),
                 key,
                 EntityType::Pig,
-                mob_body(position),
+                BodyStart::at(position),
             );
-            world.commands().entity(entity).insert(pig_mob());
+            world.commands().entity(entity).insert(Mob::default());
             spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
                 world.commands().entity(entity),
@@ -346,14 +344,14 @@ fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
     if held {
         world.entity_mut(pig).insert(MotionHold);
     }
-    let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
+    let start = BodyStart::at(DVec3::new(0.5, f64::from(FLOOR), 0.5));
     spawn_server_body(
         world.commands().entity(pig),
         EntityUuid::from_u128(1),
         EntityType::Pig,
         start,
     );
-    world.commands().entity(pig).insert(pig_mob());
+    world.commands().entity(pig).insert(Mob::default());
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
@@ -660,12 +658,5 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
 fn spawn_pig_attributes(entity: EntityCommands) {
     if let Some(bases) = attribute_bases(EntityType::Pig) {
         spawn_attributes(entity, AttributeInstances::new(bases));
-    }
-}
-
-fn pig_mob() -> Mob {
-    Mob {
-        looks: MobLooks::default(),
-        tags: Vec::new(),
     }
 }

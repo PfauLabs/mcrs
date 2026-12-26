@@ -1,6 +1,7 @@
 use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
+use bevy_math::DVec3;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundText};
@@ -8,9 +9,13 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_entity_data::{CustomName, insert_kind};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, mob_body};
+use mcrs_minecraft_engine_mob::{Mob, MobIndex};
+use mcrs_minecraft_engine_physics::first_looks;
 use mcrs_minecraft_engine_player_state::within_world_bounds;
-use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid, KeyedStream};
 use mcrs_minecraft_entity_kind::{has_kind, is_mob};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
@@ -18,8 +23,11 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
@@ -82,16 +90,14 @@ pub(crate) fn add(app: &mut App) {
 
 #[derive(SystemParam)]
 struct Spawns<'w> {
-    mobs: ResMut<'w, EffectQueue<MobSpawnRequest>>,
+    mobs: ResMut<'w, EffectQueue<SummonedMob>>,
+    mob_index: Option<Res<'w, MobIndex>>,
     items: ResMut<'w, EffectQueue<ItemSpawnRequest>>,
     table: Option<Res<'w, ItemTable>>,
 }
 
 enum Summon {
-    Mob {
-        setup: SpawnSetup,
-        extras: MobExtras,
-    },
+    Mob(Option<SavedMob>),
     Item(SummonedItem),
 }
 
@@ -109,22 +115,10 @@ fn read_summon(
         return None;
     }
     Some(match nbt {
-        None => (
-            Summon::Mob {
-                setup: SpawnSetup::First,
-                extras: MobExtras::default(),
-            },
-            None,
-        ),
+        None => (Summon::Mob(None), None),
         Some(compound) => {
-            let Summoned { extras, uuid } = read_keys(compound)?;
-            (
-                Summon::Mob {
-                    setup: SpawnSetup::None,
-                    extras,
-                },
-                uuid,
-            )
+            let Summoned { saved, uuid } = read_keys(compound)?;
+            (Summon::Mob(Some(saved)), uuid)
         }
     })
 }
@@ -169,6 +163,9 @@ fn summon_entity(
         .map_err(|_| failed())?;
     let (summon, uuid) =
         read_summon(entity_type, nbt, spawns.table.as_deref()).ok_or_else(failed)?;
+    if matches!(summon, Summon::Mob(_)) && spawns.mob_index.is_none() {
+        return Err(failed());
+    }
     if order.tick != births.tick() {
         *order = SummonOrder {
             tick: births.tick(),
@@ -191,8 +188,8 @@ fn summon_entity(
     let uuid = uuid.unwrap_or_else(|| births.born(&birth, sequence).as_u128());
     order.uuids.insert(uuid);
     let custom_name = match &summon {
-        Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
-        Summon::Item(_) => None,
+        Summon::Mob(Some(saved)) => saved.custom_name.clone().map(Text::text),
+        Summon::Mob(None) | Summon::Item(_) => None,
     };
     let name = display_name(entity_type, Uuid::from_u128(uuid), custom_name);
     match summon {
@@ -207,14 +204,13 @@ fn summon_entity(
                 thrower: item.thrower,
             },
         ),
-        Summon::Mob { setup, extras } => output.effect(
+        Summon::Mob(saved) => output.effect(
             &mut spawns.mobs,
-            MobSpawnRequest {
+            SummonedMob {
                 entity_type,
                 position,
-                uuid,
-                setup,
-                extras,
+                uuid: EntityUuid::from_u128(uuid),
+                saved,
             },
         ),
     }
@@ -235,14 +231,29 @@ fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool 
 }
 
 #[derive(Default)]
+struct SavedMob {
+    no_ai: bool,
+    on_ground: bool,
+    custom_name: Option<String>,
+    tags: Vec<String>,
+}
+
+pub(crate) struct SummonedMob {
+    entity_type: EntityType,
+    position: DVec3,
+    uuid: EntityUuid,
+    saved: Option<SavedMob>,
+}
+
+#[derive(Default)]
 struct Summoned {
-    extras: MobExtras,
+    saved: SavedMob,
     uuid: Option<u128>,
 }
 
 fn read_keys(compound: NbtCompound) -> Option<Summoned> {
     let mut summoned = Summoned::default();
-    let extras = &mut summoned.extras;
+    let saved = &mut summoned.saved;
     for (key, tag) in compound {
         match (key.as_str(), tag) {
             ("UUID", NbtTag::IntArray(words)) => {
@@ -251,11 +262,11 @@ fn read_keys(compound: NbtCompound) -> Option<Summoned> {
                     summoned.uuid = Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d));
                 }
             }
-            ("NoAI", NbtTag::Byte(value)) => extras.no_ai = value != 0,
-            ("OnGround", NbtTag::Byte(value)) => extras.on_ground = value != 0,
-            ("CustomName", NbtTag::String(name)) => extras.custom_name = Some(name),
+            ("NoAI", NbtTag::Byte(value)) => saved.no_ai = value != 0,
+            ("OnGround", NbtTag::Byte(value)) => saved.on_ground = value != 0,
+            ("CustomName", NbtTag::String(name)) => saved.custom_name = Some(name),
             ("Tags", NbtTag::List(tags)) => {
-                extras.tags = tags
+                saved.tags = tags
                     .into_iter()
                     .filter_map(|tag| match tag {
                         NbtTag::String(tag) => Some(tag),
@@ -270,8 +281,49 @@ fn read_keys(compound: NbtCompound) -> Option<Summoned> {
     Some(summoned)
 }
 
-pub(crate) fn apply(worlds: &mut Worlds, request: MobSpawnRequest) {
-    worlds.world_mut().write_message(request);
+pub(crate) fn apply(worlds: &mut Worlds, summoned: SummonedMob) {
+    let SummonedMob {
+        entity_type,
+        position,
+        uuid,
+        saved,
+    } = summoned;
+    let world = worlds.world_mut();
+    let looks = match &saved {
+        Some(saved) => MobLooks {
+            no_ai: saved.no_ai,
+            ..MobLooks::default()
+        },
+        None => {
+            let tick = world
+                .get_resource::<BirthClock>()
+                .map_or(0, |clock| clock.0);
+            let registries = world.get_resource::<CurrentRegistries>();
+            first_looks(
+                entity_type,
+                &KeyedStream::new(&uuid, tick),
+                registries.map(|registries| &**registries),
+            )
+        }
+    };
+    let saved = saved.unwrap_or_default();
+    let mut start = BodyStart::at(position);
+    start.body.flags.on_ground = saved.on_ground;
+    if saved.no_ai {
+        start.travel = TravelState::Closed;
+    }
+    let mut commands = world.commands();
+    let mut entity = commands.spawn_empty();
+    insert_kind(entity.reborrow(), entity_type);
+    entity.try_insert((
+        Mob {
+            looks,
+            tags: saved.tags,
+        },
+        CustomName(saved.custom_name.map(Text::text)),
+        mob_body(uuid, start),
+    ));
+    world.flush();
 }
 
 pub(crate) fn apply_item(worlds: &mut Worlds, request: ItemSpawnRequest) {

@@ -145,7 +145,7 @@ depend on the kinds: a horse is a mob for the client, also before a kind for the
 
 **One list declares the kinds.** The macro `for_each_entity_kind` holds the names of the types that
 have a kind. The kind components, `has_kind` and the function that inserts the kind all come from
-that list, so a new kind is one line. A spawn request needs a type that has a kind and is a mob.
+that list, so a new kind is one line. `summon` needs a type that has a kind and is a mob.
 
 **The constants of a type stay functions.** Some callers have a type and no entity: the bake of the
 damage types, the motion row before a spawn, and the client when it loads its models. They call
@@ -164,12 +164,50 @@ converts them. The new crate also has the function that inserts the kind for an
 **The place.** `mcrs_minecraft_engine_entity_motion` gets one function, `still_body`. It returns a
 bundle of `Body`, `Orientation`, `EntityUuid` and the marker `Still`. The replication plugin makes
 `Appearance` with the look `Custom` a required component of `Still`. So each kind works as a still
-body, also `Pig`, and the caller does not write an `Appearance`. `MobSpawnRequest` stays the
-request for a mob that thinks and moves.
+body, also `Pig`, and the caller does not write an `Appearance`. 
+**The mob.** A plugin spawns a mob that thinks and moves with `commands.spawn(bundle)`:
 
-The bundle is complete before the first packet. Another plugin can observe the kind and despawn the
-entity there. The network id comes later in the tick, so no viewer sees the entity. This follows
-from the schedule and has not been run.
+```rust
+let guard = commands.spawn((
+    kind::IronGolem,
+    Mob::default(),
+    mob_body(uuid, BodyStart::at(position)),
+    MyGuard,
+)).id();
+```
+
+- `mob_body` is the sibling of `still_body`. It returns each component that the motion pass needs.
+  `BodyStart` holds the position, the rotation, the ground flag and the gravity. A `travel` of
+  `TravelState::Closed` gives a mob that does not think. For such a mob, the caller also sets
+  `no_ai` in the looks of `Mob`.
+- An observer of `Mob` gives the attributes of the type, and the attributes give the health. Each
+  of them stays as it is when the caller inserted it. The AI plugins also observe `Mob`. The order
+  of the components in the bundle has no effect.
+- `NetworkIdPlugin` has the one system that gives a network id. It runs in `DomainInput` for the
+  mobs and in `MotionRelease` for each visible entity. A mob that a command adds thus thinks and
+  moves in the tick of the command (TRK-LIFE-002). The new entities of one run get their ids in the
+  order of `SpawnOrder` and then of the UUID.
+- `MobIndex` keeps the first mob of a UUID. The same system despawns a later mob with that UUID,
+  before it has an id, and writes a warning. It runs after the commands that spawned the mob, so
+  an `insert` that follows the spawn still finds the entity.
+- `first_looks` gives the looks of a mob at its first spawn. `summon` without data calls it, and a
+  plugin can call it too.
+- `summon` inserts the kind with `insert_kind` and then the same bundle. In a dimension without
+  `MobPlugin`, which `EntityPhysicsPlugin` adds, it fails with `commands.summon.failed`.
+
+**Superseded.** The first version of this RFD said: "`MobSpawnRequest` stays the request for a mob
+that thinks and moves." The message is removed, for these reasons:
+
+- The request existed because an entity could wait for a free network id. This does not occur now.
+- A message gives the caller no `Entity`, no way to add components at the spawn and no way to
+  cancel.
+
+**The cancel.** The bundle is complete before the first packet. Another plugin can observe `Mob`,
+`Still` or the kind and despawn the entity there. The network id comes later in the tick, so no
+viewer sees the entity, and the entity takes no id. A test runs this for a mob. An observer of
+`Mob` sees the complete bundle on each path. An observer of the kind can run before `summon`
+inserts the body. A caller that inserts more components after the spawn uses `try_insert`, because
+an observer can remove the entity first.
 
 A still body of a living kind, such as `Pig`, is a static NPC. Its type is living, but it has no health,
 so a hit does nothing. `kill` changes its test from "has an orientation" to "has health", and
@@ -304,8 +342,8 @@ These systems change so that a still body works in them:
 - `apply_body_requests` takes `NoGravity` and `Rest` as optional, and writes the rotation of a
   teleport into the `Orientation` of a still body, the yaw of the head included (SED-ARM-003). It
   ignores a velocity and an impulse for a still body, also the velocity of a teleport.
-- `MobSpawnRequest` accepts only a mob. An armor stand is a living entity and not a mob, so the
-  request refuses it.
+- `summon` accepts only a mob or an item. An armor stand is a living entity and not a mob, so the
+  command refuses it.
 
 A plugin then moves its entity through `BodyRequest`. The command `tp` moves only players today,
 and this RFD does not change that.
@@ -340,8 +378,11 @@ second and removes the entity after some time.
 - *A new spawn message.* A message lets another plugin replace or cancel the spawn. But the caller
   gets no `Entity`, so it needs a token and a second message with the answer. The entity also
   belongs to the plugin that spawns it, and an observer of the kind can still react.
-- *`MobSpawnRequest` with a rotation and entries.* It ties a hologram to `Mob`, to attributes and
-  to the AI, and then needs a flag against each.
+- *A request for a mob with a rotation and entries.* It ties a hologram to `Mob`, to attributes
+  and to the AI, and then needs a flag against each.
+- *A request for a mob beside the bundle.* It gives two ways to do one thing.
+- *A constructor function that takes the entity type.* The kind component and `insert_kind`
+  already cover it.
 - *A normal body with no gravity.* This is the strongest alternative. It needs the fewest changes,
   and there is only one kind of body, so no later system can forget the still one. But the motion
   pass visits each hologram in each tick, and a pig or an armor stand also joins the crowding. The

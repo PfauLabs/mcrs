@@ -17,7 +17,8 @@ use mcrs_minecraft_resource_id::Id;
 
 const LEFT_HANDED: f64 = 0.05;
 
-pub(crate) fn first_looks(
+#[must_use]
+pub fn first_looks(
     entity_type: EntityType,
     stream: &KeyedStream,
     registries: Option<&Registries>,

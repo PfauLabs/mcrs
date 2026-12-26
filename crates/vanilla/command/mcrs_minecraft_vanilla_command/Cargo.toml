@@ -51,6 +51,10 @@ mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["std"] }
 mcrs_minecraft_item_entity.workspace = true

@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::With;
+use bevy_ecs::query::Has;
+use bevy_ecs::query::QueryFilter;
 use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
@@ -9,10 +10,11 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
+use mcrs_minecraft_engine_mob::{Mob, MobIndex};
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_replication::ReportedEntry;
 
-use crate::Appearance;
 use crate::SpawnOrder;
 use crate::network_ids::NetworkIds;
 use crate::subject::Subject;
@@ -33,47 +35,70 @@ pub(crate) struct Release {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Newcomer {
     order: Option<SpawnOrder>,
-    index: usize,
+    uuid: EntityUuid,
     entity: Entity,
     body: BodyState,
     orientation: Option<OrientationState>,
+    mob: bool,
 }
 
-pub(crate) fn assign_ids(
+pub(crate) fn assign_ids<F: QueryFilter + 'static>(
     mut commands: Commands,
     pending: Query<
-        (Entity, &Body, Option<&Orientation>, Option<&SpawnOrder>),
-        (With<Appearance>, Without<MotionId>),
+        (
+            Entity,
+            &EntityUuid,
+            &Body,
+            Option<&Orientation>,
+            Option<&SpawnOrder>,
+            Has<Mob>,
+        ),
+        (F, Without<MotionId>),
     >,
     mut ids: ResMut<EntityIdCounter>,
     network_ids: Res<NetworkIds>,
-    mut assigned: ResMut<Assigned>,
+    mut index: Option<ResMut<MobIndex>>,
+    mut assigned: Option<ResMut<Assigned>>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (entity, body, orientation, order)) in pending.iter().enumerate() {
+    for (entity, &uuid, body, orientation, order, mob) in &pending {
         batch.push(Newcomer {
             order: order.copied(),
-            index,
+            uuid,
             entity,
             body: *body.state(),
             orientation: orientation.map(|orientation| *orientation.state()),
+            mob,
         });
     }
-    batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));
+    batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.uuid, newcomer.entity));
     for newcomer in &batch {
         let entity = newcomer.entity;
+        if newcomer.mob
+            && let Some(index) = &mut index
+            && !index.claim(newcomer.uuid, entity)
+        {
+            tracing::warn!(
+                uuid = newcomer.uuid.as_u128(),
+                "a mob with this UUID exists; the spawn is refused"
+            );
+            commands.entity(entity).try_despawn();
+            continue;
+        }
         let id = ids.allocate(|id| network_ids.is_live(id));
         commands
             .entity(entity)
             .try_insert(MotionId(id))
             .try_remove::<SpawnOrder>();
-        assigned.0.push(Release {
-            subject: Subject { id, entity },
-            body: newcomer.body,
-            orientation: newcomer.orientation,
-            spawn_data: None,
-            entries: Vec::new(),
-        });
+        if let Some(assigned) = &mut assigned {
+            assigned.0.push(Release {
+                subject: Subject { id, entity },
+                body: newcomer.body,
+                orientation: newcomer.orientation,
+                spawn_data: None,
+                entries: Vec::new(),
+            });
+        }
     }
 }

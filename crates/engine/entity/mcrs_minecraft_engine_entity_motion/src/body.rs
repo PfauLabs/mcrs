@@ -1,5 +1,7 @@
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use bevy_ecs::system::EntityCommands;
+use glam::DVec3;
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -134,6 +136,14 @@ impl BodyStart {
             no_gravity: false,
         }
     }
+
+    #[must_use]
+    pub fn at(position: DVec3) -> Self {
+        Self::new(BodyState {
+            position,
+            ..BodyState::default()
+        })
+    }
 }
 
 pub fn spawn_server_body(
@@ -148,7 +158,19 @@ pub fn spawn_server_body(
 }
 
 pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
-    entity.insert_if_new((
+    entity.insert_if_new(moving_parts(start));
+    if moves_as_living(entity_type) {
+        entity.insert_if_new(living_parts(start));
+    }
+}
+
+#[must_use]
+pub fn mob_body(uuid: EntityUuid, start: BodyStart) -> impl Bundle {
+    (uuid, moving_parts(start), living_parts(start))
+}
+
+fn moving_parts(start: BodyStart) -> impl Bundle {
+    (
         Body::new(start.body),
         NoGravity {
             state: start.no_gravity,
@@ -163,11 +185,12 @@ pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: Bo
             path: MovePath::at(start.body.position),
             ..StepOutcome::default()
         },
-    ));
-    if moves_as_living(entity_type) {
-        entity.insert_if_new((
-            Orientation::new(start.orientation),
-            Gait { state: start.gait },
-        ));
-    }
+    )
+}
+
+fn living_parts(start: BodyStart) -> impl Bundle {
+    (
+        Orientation::new(start.orientation),
+        Gait { state: start.gait },
+    )
 }

@@ -46,10 +46,10 @@ use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::{self, load_stone_column};
 use crate::host_app::{self, Arrival, Kill, PlayServer, health_updates, kills, sent_to};
 use crate::packet_viewer::PacketViewer;
-use crate::support::chats;
+use crate::support::{chats, replies, unwrapped};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const WATCHER: Uuid = Uuid::from_u128(2);
@@ -430,7 +430,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
 fn translated(message: &Text<Named>) -> (String, Vec<String>) {
     let TextContent::Translate {
         translate, with, ..
-    } = &crate::support::unwrapped(message).content
+    } = &unwrapped(message).content
     else {
         panic!("a translated message: {message:?}");
     };
@@ -526,6 +526,16 @@ fn cmd_kill_summoned_pigs_are_found_hurt_killed_and_removed_after_their_death_ti
         "summon minecraft:pig 8 64 4 {UUID:[I;7168627,0,0,2]}",
     );
     assert_eq!(key, "commands.summon.failed.uuid");
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        "summon minecraft:ghast 8 64 4",
+    );
+    assert_eq!(
+        key, "commands.summon.failed",
+        "a type without a kind makes no mob"
+    );
 
     let (key, _) = run(
         &mut server,
@@ -744,7 +754,7 @@ fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
         },
     );
     let reply = chats(&packets).pop().expect("the teleport replies");
-    let TextContent::Text { text } = &crate::support::unwrapped(&reply).content else {
+    let TextContent::Text { text } = &unwrapped(&reply).content else {
         panic!("a plain-text failure: {reply:?}");
     };
     assert_eq!(
@@ -1325,4 +1335,18 @@ fn two_summons_with_one_uuid_in_one_tick_make_one_mob() {
         1,
         "the second pig with the UUID does not spawn"
     );
+}
+
+#[test]
+fn a_summon_fails_in_a_dimension_without_mobs() {
+    let mut server = commands::start();
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+    let reply = replies(&mut server, operator, "summon minecraft:pig 4 64 4")
+        .pop()
+        .expect("the summon replies");
+    let TextContent::Translate { translate, .. } = &unwrapped(&reply).content else {
+        panic!("a translated answer: {reply:?}");
+    };
+    assert_eq!(translate, "commands.summon.failed");
 }

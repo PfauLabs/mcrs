@@ -20,6 +20,7 @@ pub use body::NoGravity;
 pub use body::Orientation;
 pub use body::Rest;
 pub use body::Travel;
+pub use body::mob_body;
 pub use body::spawn_body;
 pub use body::spawn_server_body;
 pub use body_dimensions::body_dimensions;
