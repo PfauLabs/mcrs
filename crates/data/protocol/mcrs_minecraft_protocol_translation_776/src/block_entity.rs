@@ -3,10 +3,9 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::never_changes;
+use mcrs_minecraft_text::field_name::COMPONENTS;
 
-use crate::body::{
-    Preferred, block_state, keys, potion_predicates_down, potion_predicates_up,
-};
+use crate::body::{Preferred, block_state, keys, newer_forms_up, older_forms_down};
 
 pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
 
@@ -30,8 +29,8 @@ enum Way {
 pub(crate) fn down(root: &mut NbtCompound) -> u64 {
     walk_compound(root, Way::Down);
     let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
-    let predicates = potion_predicates_down(&mut tag).dropped;
-    let dropped = keys(&mut tag, Preferred::Item).saturating_add(predicates);
+    let forms = older_forms_down(&mut tag).dropped;
+    let dropped = keys(&mut tag, Preferred::Item).saturating_add(forms);
     if let NbtTag::Compound(compound) = tag {
         *root = compound;
     }
@@ -41,7 +40,7 @@ pub(crate) fn down(root: &mut NbtCompound) -> u64 {
 pub(crate) fn up(root: &mut NbtCompound) {
     walk_compound(root, Way::Up);
     let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
-    potion_predicates_up(&mut tag);
+    newer_forms_up(&mut tag);
     if let NbtTag::Compound(compound) = tag {
         *root = compound;
     }
@@ -62,7 +61,9 @@ fn walk_compound(compound: &mut NbtCompound, way: Way) {
         }
         if name == SHERDS {
             match way {
-                Way::Down => sherds(child),
+                Way::Down => {
+                    sherds(child);
+                }
                 Way::Up => sherd_stacks(child),
             }
         } else if STATE_FIELDS.contains(&name.as_str()) {
@@ -76,7 +77,7 @@ fn walk_compound(compound: &mut NbtCompound, way: Way) {
     }
 }
 
-fn sherd_stacks(tag: &mut NbtTag) {
+pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
     let NbtTag::List(items) = tag else {
         return;
     };
@@ -106,10 +107,14 @@ fn state_up(tag: &mut NbtTag) {
     }
 }
 
-fn sherds(tag: &mut NbtTag) {
+pub(crate) fn sherds(tag: &mut NbtTag) -> u64 {
     let NbtTag::Compound(stacks) = tag else {
-        return;
+        return 0;
     };
+    let lost = SHERD_SIDES
+        .iter()
+        .filter(|side| matches!(stacks.get(side), Some(NbtTag::Compound(stack)) if !is_one_plain_item(stack)))
+        .count();
     let items: Vec<NbtTag> = SHERD_SIDES
         .iter()
         .map(|side| match stacks.get(side) {
@@ -121,6 +126,12 @@ fn sherds(tag: &mut NbtTag) {
         })
         .collect();
     *tag = NbtTag::List(items);
+    u64::try_from(lost).unwrap_or(u64::MAX)
+}
+
+fn is_one_plain_item(stack: &NbtCompound) -> bool {
+    matches!(stack.get("count"), None | Some(NbtTag::Int(1)))
+        && !matches!(stack.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty())
 }
 
 fn state(tag: &mut NbtTag) {

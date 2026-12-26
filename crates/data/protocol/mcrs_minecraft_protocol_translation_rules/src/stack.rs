@@ -1231,18 +1231,18 @@ pub fn nbt_sets_down<'a>(
         sets.lost = source_only_predicates(hovers.layouts, &mut tag);
         sets.changed = sets.lost > 0;
     }
-    let predicates = hovers
-        .predicates
+    let forms = hovers
+        .saved_forms
         .map_or_else(Mapped::default, |map| map(&mut tag));
-    sets.changed |= predicates.changed;
+    sets.changed |= forms.changed;
     if walk_saved(to.stacks, root, &mut tag, to, &mut sets).is_err() {
         match place {
             SavedPlace::Lock => return core.remove_later(nbt.at),
-            SavedPlace::Predicate if !predicates.changed => return Ok(()),
+            SavedPlace::Predicate if !forms.changed => return Ok(()),
             SavedPlace::Predicate => {}
         }
     }
-    core.count(sets.lost.saturating_add(predicates.dropped));
+    core.count(sets.lost.saturating_add(forms.dropped));
     if sets.changed {
         core.replace(nbt.at, nbt.rest, &tag)?;
     }

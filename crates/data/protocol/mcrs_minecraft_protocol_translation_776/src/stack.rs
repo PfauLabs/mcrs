@@ -52,7 +52,7 @@ use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
 pub(crate) const POTIONS: &[u8] = b"potions";
-const POTION_KEY: &[u8] = b"potion_contents";
+const NEWER_FORM_KEYS: [&[u8]; 2] = [b"potion_contents", b"pot_decorations"];
 const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 
@@ -85,6 +85,7 @@ pub(crate) enum Special {
     ConsumeEffects,
     MapDecorations,
     NbtData,
+    Bees,
     Holder,
 }
 
@@ -104,6 +105,7 @@ pub(crate) fn special(hop: Direction, key: DataComponentType) -> Option<Special>
         DataComponentType::EntityData
         | DataComponentType::BucketEntityData
         | DataComponentType::BlockEntityData => Some(Special::NbtData),
+        DataComponentType::Bees => Some(Special::Bees),
         DataComponentType::PotDecorations => Some(Special::PotDecorations),
         DataComponentType::Trim => Some(Special::Trim),
         DataComponentType::ProvidesTrimMaterial => Some(Special::TrimMaterial),
@@ -337,6 +339,42 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 .insert(&at, &(1u8, target, VarInt(1), (VarInt(0), VarInt(0))))?;
         }
         self.core.remove(start, input)
+    }
+
+    fn bees(
+        &mut self,
+        walk: WireCheck<'_>,
+        root: NodeId,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let Some(Shape::List { item, .. }) = walk.node(root) else {
+            return Err(self.core.fail(TranslateError::Internal));
+        };
+        let Some(Shape::Record { fields, .. }) = walk.node(*item) else {
+            return Err(self.core.fail(TranslateError::Internal));
+        };
+        let Some((data, rest)) = fields.split_first() else {
+            return Err(self.core.fail(TranslateError::Internal));
+        };
+        let inner = level.saturating_add(1);
+        for _ in 0..self.read_count(input)? {
+            match self.hop {
+                Direction::Up => {
+                    self.core
+                        .rewrite_nbt(walk, data.shape, input, inner, |compound| {
+                            block_entity::up(compound);
+                            0
+                        })?;
+                }
+                Direction::Down => {
+                    self.core
+                        .rewrite_nbt(walk, data.shape, input, inner, block_entity::down)?;
+                }
+            }
+            walk.fields(rest, input, inner, self)?;
+        }
+        Ok(())
     }
 
     fn trim(
@@ -596,13 +634,14 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         Ok(Patch::Keep(id))
     }
 
-    fn predicates_up(&mut self, nbt: Token<'a>) -> Result<(), ShapeError> {
+    fn newer_forms_up_at(&mut self, nbt: Token<'a>) -> Result<(), ShapeError> {
         let span = &nbt.at[..nbt.at.len().saturating_sub(nbt.rest.len())];
-        if !span.windows(POTION_KEY.len()).any(|key| key == POTION_KEY) {
+        let holds = |key: &[u8]| span.windows(key.len()).any(|window| window == key);
+        if !NEWER_FORM_KEYS.iter().any(|key| holds(key)) {
             return Ok(());
         }
         let mut tag = self.core.saved_tag(nbt)?;
-        if body::potion_predicates_up(&mut tag).changed {
+        if body::newer_forms_up(&mut tag).changed {
             self.core.replace(nbt.at, nbt.rest, &tag)?;
         }
         Ok(())
@@ -687,6 +726,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 self.core
                     .rewrite_nbt(walk, root, input, level, block_entity::down)
             }
+            (Some(Special::Bees), _) => self.bees(walk, root, input, level),
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
             (None, _) => walk.value(root, input, level, self),
         }
@@ -698,7 +738,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Direction::Up => self.predicates_up(nbt),
+            Direction::Up => self.newer_forms_up_at(nbt),
             Direction::Down => nbt_sets_down(self.core, &body::HOVERS, node, nbt),
         }
     }
@@ -717,7 +757,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Direction::Up => self.predicates_up(token),
+            Direction::Up => self.newer_forms_up_at(token),
             Direction::Down => self.core.text(token),
         }
     }

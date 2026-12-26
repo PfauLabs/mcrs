@@ -39,7 +39,7 @@ fn hovers(item: fn(&Hovers, &mut NbtCompound) -> HoverItem) -> Hovers {
         }],
         objects: ObjectContent::Keep,
         removed_clicks: &[],
-        predicates: None,
+        saved_forms: None,
         events: None,
     }
 }

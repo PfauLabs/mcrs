@@ -61,7 +61,11 @@ impl KeySubstitute {
             return &[];
         };
         let order = |row: &Self| {
-            let full = name.namespace().bytes().chain(*b":").chain(name.path().bytes());
+            let full = name
+                .namespace()
+                .bytes()
+                .chain(*b":")
+                .chain(name.path().bytes());
             row.key.bytes().cmp(full)
         };
         let start = table.partition_point(|row| order(row).is_lt());
@@ -105,7 +109,7 @@ pub struct Hovers {
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
     pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
-    pub predicates: Option<fn(&mut NbtTag) -> Mapped>,
+    pub saved_forms: Option<fn(&mut NbtTag) -> Mapped>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
