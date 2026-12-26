@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{child_mut, filter_debug_stick, s
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
-use crate::data::{HIDDEN_DEFAULTS, KEY_SUBSTITUTES, TRIM_INGREDIENTS};
+use crate::data::{BLOCK_RULES, HIDDEN_DEFAULTS, KEY_SUBSTITUTES, TRIM_INGREDIENTS};
 use crate::text::take;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenValue, Modifier,
@@ -522,14 +522,20 @@ pub(crate) fn property(direction: Direction, name: &str, value: &str) -> Option<
 }
 
 pub(crate) fn debug_stick(direction: Direction, state: &mut NbtTag) -> u64 {
-    filter_debug_stick(&KEY_SUBSTITUTES, direction, state, |block, property| {
-        if same_key(block, CREAKING_HEART)
-            && let NbtTag::String(property) = property
-            && let Some(name) = renamed(direction, property)
-        {
-            *property = name.to_string();
-        }
-    })
+    filter_debug_stick(
+        &KEY_SUBSTITUTES,
+        &BLOCK_RULES,
+        direction,
+        state,
+        |block, property| {
+            if same_key(block, CREAKING_HEART)
+                && let NbtTag::String(property) = property
+                && let Some(name) = renamed(direction, property)
+            {
+                *property = name.to_string();
+            }
+        },
+    )
 }
 
 fn path(key: &str) -> &str {

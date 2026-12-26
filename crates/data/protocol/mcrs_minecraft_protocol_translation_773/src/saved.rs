@@ -1,13 +1,12 @@
 use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    NbtConversion, NbtRules, ObjectContent, Step, WalkedNbt, apply_block_rules, same_key,
+    NbtConversion, NbtRules, ObjectContent, Place, Step, apply_block_rules, same_key,
 };
 
 use crate::body::{self, ATLASES, WALK, predicates_down, substitute_atlas};
@@ -28,25 +27,26 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &ATLASES,
     objects: ObjectContent::Keep,
     removed_clicks: &[],
-    saved_forms: None,
     events: None,
+    blocks: &BLOCK_RULES,
+    renames: &[],
 };
 
 static CONVERSIONS: [NbtConversion; 4] = [
     NbtConversion {
-        component: DataComponentType::Consumable,
+        place: Place::Component(DataComponentType::Consumable),
         convert: consumable,
     },
     NbtConversion {
-        component: DataComponentType::EntityData,
+        place: Place::Component(DataComponentType::EntityData),
         convert: named,
     },
     NbtConversion {
-        component: DataComponentType::BlockEntityData,
+        place: Place::Component(DataComponentType::BlockEntityData),
         convert: named,
     },
     NbtConversion {
-        component: DataComponentType::Bees,
+        place: Place::Component(DataComponentType::Bees),
         convert: named,
     },
 ];
@@ -64,15 +64,9 @@ fn consumable(hop: Direction, value: &mut NbtTag) -> Step {
 }
 
 fn named(hop: Direction, value: &mut NbtTag) -> Step {
-    if hop == Direction::Up {
-        return Step::Kept;
-    }
-    let before = value.clone();
-    let lost = keys(&HOVERS, value);
-    if *value == before {
-        Step::Kept
-    } else {
-        Step::Changed { lost }
+    match hop {
+        Direction::Up => Step::Kept,
+        Direction::Down => Step::compared(value, |value| keys(&HOVERS, value)),
     }
 }
 
@@ -82,7 +76,7 @@ pub(crate) fn compound_keys(hovers: &NbtRules, compound: &mut NbtCompound) -> u6
     let mut degraded = 0u64;
     compound.child_tags.retain_mut(|(name, child)| {
         if same_key(LOCK, name) {
-            let lost = lock_down(hovers, child);
+            let lost = hovers.lock(child);
             degraded = degraded.saturating_add(lost.unwrap_or(1));
             return lost.is_some();
         }
@@ -108,26 +102,6 @@ pub(crate) fn compound_keys(hovers: &NbtRules, compound: &mut NbtCompound) -> u6
         true
     });
     degraded
-}
-
-fn lock_down(hovers: &NbtRules, lock: &mut NbtTag) -> Option<u64> {
-    let root = hovers
-        .layouts?
-        .older
-        .stacks
-        .root_node(ITEM_PREDICATE_ROOT)?;
-    let tag = core::mem::replace(lock, NbtTag::End);
-    match hovers.saved_nbt(Direction::Down, root, tag.clone()) {
-        Ok(WalkedNbt::Kept) => {
-            *lock = tag;
-            Some(0)
-        }
-        Ok(WalkedNbt::Changed { tag, lost }) => {
-            *lock = tag;
-            Some(lost)
-        }
-        Ok(WalkedNbt::Removed) | Err(_) => None,
-    }
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {

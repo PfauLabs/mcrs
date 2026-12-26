@@ -58,8 +58,9 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &["show_dialog", "custom"],
-    saved_forms: None,
     events: None,
+    blocks: &BLOCK_RULES,
+    renames: &[],
 };
 
 pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
@@ -143,7 +144,13 @@ fn book_pages(hovers: &NbtRules, pages: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn debug_stick(state: &mut NbtTag) -> u64 {
-    filter_debug_stick(&KEY_SUBSTITUTES, Direction::Down, state, |_, _| {})
+    filter_debug_stick(
+        &KEY_SUBSTITUTES,
+        &BLOCK_RULES,
+        Direction::Down,
+        state,
+        |_, _| {},
+    )
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {

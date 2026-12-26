@@ -35,8 +35,9 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
-    saved_forms: None,
     events: None,
+    blocks: &BLOCK_RULES,
+    renames: &[],
 };
 
 const WOLF_SOUND_VARIANT: &str = "minecraft:wolf_sound_variant";

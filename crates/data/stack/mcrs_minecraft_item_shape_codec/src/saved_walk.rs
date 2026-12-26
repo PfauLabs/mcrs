@@ -1,3 +1,4 @@
+use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -67,6 +68,12 @@ pub trait SavedSink {
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError>;
 
     fn stack(&mut self, _item: &str, _components: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _name: &mut String) {}
+
+    fn predicate(&mut self, _id: u16, _value: &mut NbtTag) -> bool {
+        true
+    }
 
     fn component(
         &mut self,
@@ -367,6 +374,12 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
     ) -> Result<Checked, ShapeError> {
         let name = location(name)?;
         if let Some(id) = self.names.id(NameTable::DataComponentPredicateType, name) {
+            if !sink.predicate(id, child) {
+                return Ok(Checked::Failed {
+                    key: Rejected::Predicate,
+                    error: ShapeError::Malformed,
+                });
+            }
             let root = self.table.predicate_root(id).ok_or(ShapeError::Malformed)?;
             return self.value(root, child, sink).map(|()| Checked::Kept);
         }
@@ -399,14 +412,15 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
 
     fn component<S: SavedSink>(
         self,
-        name: &str,
+        name: &mut String,
         child: &mut NbtTag,
         removals: Removals,
         sink: &mut S,
     ) -> Result<Checked, ShapeError> {
+        sink.component_key(name);
         let (removal, name) = match (removals, name.strip_prefix(REMOVAL_MARKER)) {
             (Removals::Allowed, Some(name)) => (true, name),
-            _ => (false, name),
+            _ => (false, name.as_str()),
         };
         let resolved = location(name)
             .ok()
@@ -647,7 +661,7 @@ enum Removals {
 fn retain_checked<S: SavedSink>(
     map: &mut NbtCompound,
     sink: &mut S,
-    mut check: impl FnMut(&str, &mut NbtTag, &mut S) -> Result<Checked, ShapeError>,
+    mut check: impl FnMut(&mut String, &mut NbtTag, &mut S) -> Result<Checked, ShapeError>,
 ) -> Result<(), ShapeError> {
     let mut failed = None;
     map.child_tags.retain_mut(|(name, child)| {

@@ -40,8 +40,9 @@ fn hovers(item: fn(&NbtRules, &mut NbtCompound) -> HoverItem) -> NbtRules {
         }],
         objects: ObjectContent::Keep,
         removed_clicks: &[],
-        saved_forms: None,
         events: None,
+        blocks: &[],
+        renames: &[],
     }
 }
 

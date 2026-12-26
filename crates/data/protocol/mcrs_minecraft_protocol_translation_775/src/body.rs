@@ -40,8 +40,9 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
-    saved_forms: None,
     events: None,
+    blocks: &BLOCK_RULES,
+    renames: &[],
 };
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";

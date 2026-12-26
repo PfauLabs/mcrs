@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
-use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES};
+use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
@@ -30,8 +30,9 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &[],
     objects: ObjectContent::Literal,
     removed_clicks: &[],
-    saved_forms: None,
     events: None,
+    blocks: &BLOCK_RULES,
+    renames: &[],
 };
 
 fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
@@ -58,7 +59,7 @@ pub(crate) struct Walked {
 
 pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
     let mut renamed = false;
-    let lost = filter_debug_stick(&KEY_SUBSTITUTES, hop, state, |key, _| {
+    let lost = filter_debug_stick(&KEY_SUBSTITUTES, &BLOCK_RULES, hop, state, |key, _| {
         let full = full_key(key);
         let rename = KEY_RENAMES
             .iter()

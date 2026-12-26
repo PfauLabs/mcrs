@@ -24,7 +24,7 @@ use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Outcome,
-    RegistryEntry, SoundIdKey, SoundRule, Step, apply_block_rules, child_mut,
+    Place, RegistryEntry, SoundIdKey, SoundRule, Step, apply_block_rules, child_mut,
     source_only_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
@@ -38,35 +38,30 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
-    saved_forms: None,
     events: None,
+    blocks: &crate::data::BLOCK_RULES,
+    renames: &[],
 };
 
 static CONVERSIONS: [NbtConversion; 3] = [
     NbtConversion {
-        component: DataComponentType::EntityData,
+        place: Place::Component(DataComponentType::EntityData),
         convert: by_value,
     },
     NbtConversion {
-        component: DataComponentType::BlockEntityData,
+        place: Place::Component(DataComponentType::BlockEntityData),
         convert: by_value,
     },
     NbtConversion {
-        component: DataComponentType::Bees,
+        place: Place::Component(DataComponentType::Bees),
         convert: by_value,
     },
 ];
 
 fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
-    if hop == Direction::Up {
-        return Step::Kept;
-    }
-    let before = value.clone();
-    let lost = saved(value);
-    if *value == before {
-        Step::Kept
-    } else {
-        Step::Changed { lost }
+    match hop {
+        Direction::Up => Step::Kept,
+        Direction::Down => Step::compared(value, saved),
     }
 }
 

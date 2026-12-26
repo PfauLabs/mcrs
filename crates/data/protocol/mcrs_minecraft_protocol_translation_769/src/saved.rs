@@ -38,8 +38,9 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
-    saved_forms: None,
     events: Some(text::events_down),
+    blocks: &BLOCK_RULES,
+    renames: &[],
 };
 
 pub(crate) fn text_up(text: &mut NbtTag) -> u64 {

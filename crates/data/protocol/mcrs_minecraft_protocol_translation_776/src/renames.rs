@@ -30,8 +30,3 @@ pub(crate) fn newer_component(older: &Layouts, id: u32) -> Option<DataComponentT
         .find(|row| row.1 == *name)
         .map(|row| row.0)
 }
-
-pub(crate) fn older_name(newer: &str) -> Option<&'static str> {
-    let key = DataComponentType::read(newer)?;
-    COMPONENTS.iter().find(|row| row.0 == key).map(|row| row.1)
-}

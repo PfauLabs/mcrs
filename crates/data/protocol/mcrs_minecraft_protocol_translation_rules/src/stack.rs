@@ -48,7 +48,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{NbtRules, WalkedNbt};
+use crate::text::{NbtRules, WalkedNbt, filter_debug_stick};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -813,6 +813,36 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let field = self.field(at, input)?;
         let replaced = self.editor.replace_changed(&field, &compound);
         replaced.map_err(|error| self.fail(error))
+    }
+
+    #[must_use]
+    pub fn filters_debug_stick(&self, component: ComponentType) -> bool {
+        let key = match self.remaps.from.data_component_types {
+            Some(_) => self.component_key(component),
+            None => DataComponentType::ALL
+                .get(usize::from(component.0))
+                .copied(),
+        };
+        self.direction() == Direction::Down && key == Some(DataComponentType::DebugStickState)
+    }
+
+    pub fn debug_stick(
+        &mut self,
+        rules: &NbtRules,
+        walk: WireCheck<'_>,
+        root: NodeId,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        self.rewrite_nbt(walk, root, input, level, |compound| {
+            let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
+            let (keys, blocks) = (rules.keys, rules.blocks);
+            let lost = filter_debug_stick(keys, blocks, Direction::Down, &mut tag, |_, _| {});
+            if let NbtTag::Compound(state) = tag {
+                *compound = state;
+            }
+            lost
+        })
     }
 
     pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<NbtTag, ShapeError> {

@@ -1257,14 +1257,14 @@ const GAPS: &[Row] = &[
         "block",
         "debug_stick_state.N",
         &[W, CO],
-        769..=777,
+        769..=775,
     ),
     (
         Kind::Leak,
         "block",
         "debug_stick_state.N",
         &[H, D, B],
-        769..=776,
+        769..=775,
     ),
     (
         Kind::Leak,
@@ -1294,7 +1294,7 @@ const GAPS: &[Row] = &[
         &[W, CO, H, D],
         769..=772,
     ),
-    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=776),
+    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=775),
     (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
     (
         Kind::Leak,
@@ -1311,13 +1311,6 @@ const GAPS: &[Row] = &[
         769..=769,
     ),
     (Kind::Leak, "item", "id", &[H, D], 769..=772),
-    (
-        Kind::Leak,
-        "map_decoration_type",
-        "map_decorations.*.type",
-        &[H, D, B],
-        769..=776,
-    ),
     (
         Kind::Leak,
         "sound_event",

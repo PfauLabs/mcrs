@@ -244,7 +244,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         matches!(
             self.native(component),
             Some(TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE)
-        )
+        ) || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -255,6 +255,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        if self.core.filters_debug_stick(component) {
+            return self.core.debug_stick(&HOVERS, walk, root, input, level);
+        }
         match self.native(component) {
             Some(TOOLTIP_DISPLAY) => self.tooltip(walk, root, input, level),
             Some(CONSUMABLE | EQUIPPABLE) => self.sounds(walk, root, input, level),

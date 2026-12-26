@@ -42,7 +42,12 @@ fn item(id: &str) -> NbtTag {
 fn components(keys: &[&str]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for key in keys {
-        compound.put(key, NbtTag::Compound(NbtCompound::new()));
+        let value = if *key == "minecraft:rarity" {
+            NbtTag::from("rare")
+        } else {
+            NbtTag::Compound(NbtCompound::new())
+        };
+        compound.put(key, value);
     }
     NbtTag::Compound(compound)
 }

@@ -1,3 +1,4 @@
+use crate::chunk::BlockRule;
 use crate::chunk::{child_mut, retain_counted};
 use crate::item_rules::{Counting, components_down, keeps_member, same_key};
 use alloc::format;
@@ -7,7 +8,9 @@ use mcrs_minecraft_item::dialog_field::{
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
 };
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
 use mcrs_minecraft_item_shape_codec::{
     Rejected, SavedSink, walk_components, walk_saved, walk_stack,
@@ -106,8 +109,14 @@ pub struct AtlasSubstitute {
     pub substitute: &'static str,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Component(DataComponentType),
+    Predicate(DataComponentPredicateType),
+}
+
 pub struct NbtConversion {
-    pub component: DataComponentType,
+    pub place: Place,
     pub convert: fn(Direction, &mut NbtTag) -> Step,
 }
 
@@ -115,9 +124,22 @@ pub struct NbtConversion {
 pub enum Step {
     Kept,
     Changed { lost: u64 },
+    Removed,
 }
 
-pub enum WalkedNbt {
+impl Step {
+    pub fn compared(value: &mut NbtTag, convert: impl FnOnce(&mut NbtTag) -> u64) -> Self {
+        let before = value.clone();
+        let lost = convert(value);
+        if *value == before {
+            Self::Kept
+        } else {
+            Self::Changed { lost }
+        }
+    }
+}
+
+pub(crate) enum WalkedNbt {
     Kept,
     Changed { tag: NbtTag, lost: u64 },
     Removed,
@@ -133,7 +155,8 @@ pub struct NbtRules {
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
     pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
-    pub saved_forms: Option<fn(&mut NbtTag) -> Mapped>,
+    pub blocks: &'static [BlockRule],
+    pub renames: &'static [(DataComponentType, &'static str)],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -495,7 +518,7 @@ impl NbtRules {
         sink.mapped.dropped
     }
 
-    pub fn saved_nbt(
+    pub(crate) fn saved_nbt(
         &self,
         hop: Direction,
         root: NodeId,
@@ -517,38 +540,55 @@ impl NbtRules {
                 WalkedNbt::Kept
             });
         }
-        let forms = self
-            .saved_forms
-            .map_or_else(Mapped::default, |map| map(&mut tag));
         let mut sink = Down::new(self, pair.older);
         if walk_saved(pair.older.stacks, root, &mut tag, pair.older, &mut sink).is_err() {
             return Ok(WalkedNbt::Removed);
         }
-        Ok(if forms.changed || sink.mapped.changed {
+        Ok(if sink.mapped.changed {
             WalkedNbt::Changed {
                 tag,
-                lost: sink.mapped.dropped.saturating_add(forms.dropped),
+                lost: sink.mapped.dropped,
             }
         } else {
             WalkedNbt::Kept
         })
     }
 
-    fn convert(
-        &self,
-        hop: Direction,
-        layouts: &Layouts,
-        component: ComponentType,
-        value: &mut NbtTag,
-    ) -> Step {
-        if self.conversions.is_empty() {
-            return Step::Kept;
-        }
-        let component = layouts.component_type(u32::from(component.0));
+    fn convert(&self, hop: Direction, place: Option<Place>, value: &mut NbtTag) -> Step {
         self.conversions
             .iter()
-            .find(|conversion| Some(conversion.component) == component)
+            .find(|conversion| Some(conversion.place) == place)
             .map_or(Step::Kept, |conversion| (conversion.convert)(hop, value))
+    }
+
+    fn rename(&self, key: &mut String) {
+        if self.renames.is_empty() {
+            return;
+        }
+        let Some(component) = DataComponentType::read(key.trim_start_matches('!')) else {
+            return;
+        };
+        if let Some((_, older)) = self.renames.iter().find(|row| row.0 == component) {
+            let mut renamed: String = key.chars().take_while(|&prefix| prefix == '!').collect();
+            renamed.push_str(older);
+            *key = renamed;
+        }
+    }
+
+    pub fn lock(&self, lock: &mut NbtTag) -> Option<u64> {
+        let root = self.layouts?.older.stacks.root_node(ITEM_PREDICATE_ROOT)?;
+        let tag = core::mem::replace(lock, NbtTag::End);
+        match self.saved_nbt(Direction::Down, root, tag.clone()) {
+            Ok(WalkedNbt::Kept) => {
+                *lock = tag;
+                Some(0)
+            }
+            Ok(WalkedNbt::Changed { tag, lost }) => {
+                *lock = tag;
+                Some(lost)
+            }
+            Ok(WalkedNbt::Removed) | Err(_) => None,
+        }
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, mapped: &mut Mapped) {
@@ -669,7 +709,32 @@ impl SavedSink for Down<'_> {
         Ok(())
     }
 
+    fn component_key(&mut self, name: &mut String) {
+        let before = name.len();
+        self.rules.rename(name);
+        self.mapped.changed |= name.len() != before;
+    }
+
+    fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
+        let place = self
+            .older
+            .data_component_predicate_types
+            .and_then(|order| order.key(u32::from(id)))
+            .map(Place::Predicate);
+        match self.rules.convert(Direction::Down, place, value) {
+            Step::Kept => true,
+            Step::Changed { lost } => {
+                self.lose(lost);
+                true
+            }
+            Step::Removed => false,
+        }
+    }
+
     fn stack(&mut self, item: &str, components: &mut NbtCompound) {
+        for (name, _) in &mut components.child_tags {
+            self.component_key(name);
+        }
         let listed = components.child_tags.len();
         let lost = components_down(
             self.rules.layouts,
@@ -686,10 +751,16 @@ impl SavedSink for Down<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        let step = self
-            .rules
-            .convert(Direction::Down, self.older, component, value);
-        if let Step::Changed { lost } = step {
+        let component = self.older.component_type(u32::from(component.0));
+        if component == Some(DataComponentType::DebugStickState) {
+            let (keys, blocks) = (self.rules.keys, self.rules.blocks);
+            let lost = filter_debug_stick(keys, blocks, Direction::Down, value, |_, _| {});
+            if lost > 0 {
+                self.lose(lost);
+            }
+        }
+        let place = component.map(Place::Component);
+        if let Step::Changed { lost } = self.rules.convert(Direction::Down, place, value) {
             self.lose(lost);
         }
         Ok(())
@@ -717,9 +788,11 @@ impl SavedSink for Up<'_> {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        let step = self
-            .rules
-            .convert(Direction::Up, self.source, component, value);
+        let place = self
+            .source
+            .component_type(u32::from(component.0))
+            .map(Place::Component);
+        let step = self.rules.convert(Direction::Up, place, value);
         self.changed |= step != Step::Kept;
         Ok(())
     }
@@ -944,6 +1017,7 @@ impl<H: Copy> KeyWalk<H> {
 
 pub fn filter_debug_stick(
     table: &[KeySubstitute],
+    blocks: &[BlockRule],
     direction: Direction,
     state: &mut NbtTag,
     mut rename: impl FnMut(&mut String, &mut NbtTag),
@@ -953,7 +1027,8 @@ pub fn filter_debug_stick(
     };
     retain_counted(&mut state.child_tags, |(block, property)| {
         rename(block, property);
-        direction == Direction::Up || !source_only_block(table, block)
+        direction == Direction::Up
+            || !source_only_block(table, block) && !source_only_property(blocks, block, property)
     })
 }
 
@@ -961,6 +1036,18 @@ fn source_only_block(table: &[KeySubstitute], block: &str) -> bool {
     KeySubstitute::rows(table, &full_key(block))
         .iter()
         .any(|row| row.registry == BLOCK && row.key != row.substitute)
+}
+
+fn source_only_property(blocks: &[BlockRule], block: &str, property: &NbtTag) -> bool {
+    let NbtTag::String(property) = property else {
+        return false;
+    };
+    let block = full_key(block);
+    blocks
+        .binary_search_by_key(&block.as_str(), |rule| rule.block)
+        .ok()
+        .and_then(|at| blocks.get(at))
+        .is_some_and(|rule| rule.dropped.contains(&property.as_str()))
 }
 
 pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
