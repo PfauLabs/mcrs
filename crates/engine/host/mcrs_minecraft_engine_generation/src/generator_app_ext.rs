@@ -42,10 +42,12 @@ impl GeneratorAppExt for App {
             (
                 collect_columns::<G>
                     .in_set(GenerationSet::Collect)
-                    .before(GenerationSet::Deliver),
+                    .before(GenerationSet::Deliver)
+                    .ambiguous_with(GenerationSet::Collect),
                 request_columns::<G>
                     .in_set(GenerationSet::Request)
-                    .after(GenerationSet::Route),
+                    .after(GenerationSet::Route)
+                    .ambiguous_with(GenerationSet::Request),
             )
                 .run_if(any_with_component::<ColumnDriver<G>>),
         )

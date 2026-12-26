@@ -1,18 +1,57 @@
 use std::path::{Path, PathBuf};
 
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_world_preset::DimensionRecipe;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use serde::{Deserialize, Serialize};
 
 use crate::level::{SaveError, parse_saved_data, read_bytes, write_saved_data};
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct DimensionFile {
+    pub recipe: DimensionRecipe,
+    pub folder: Option<PathBuf>,
+}
+
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DimensionFile<M: Refs = Resolved> {
-    pub recipe: DimensionRecipe<M>,
+struct DimensionData<M: Refs = Resolved> {
+    #[serde(rename = "type")]
+    dimension_type: M::Id<DimensionType>,
+    generator: ChunkGenerator<M>,
+    seed: i64,
+    generate_structures: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<PathBuf>,
+    folder: Option<PathBuf>,
+}
+
+impl From<DimensionData> for DimensionFile {
+    fn from(data: DimensionData) -> Self {
+        Self {
+            recipe: DimensionRecipe {
+                dimension_type: data.dimension_type,
+                generator: data.generator,
+                seed: data.seed,
+                structures: StructureGeneration::from(data.generate_structures),
+            },
+            folder: data.folder,
+        }
+    }
+}
+
+impl From<&DimensionFile> for DimensionData {
+    fn from(DimensionFile { recipe, folder }: &DimensionFile) -> Self {
+        Self {
+            dimension_type: recipe.dimension_type,
+            generator: recipe.generator.clone(),
+            seed: recipe.seed,
+            generate_structures: recipe.structures == StructureGeneration::On,
+            folder: folder.clone(),
+        }
+    }
 }
 
 fn dimension_file_path(dimension: &Path) -> PathBuf {
@@ -24,8 +63,10 @@ pub fn read_dimension_file(
     registries: &Registries,
 ) -> Result<DimensionFile, SaveError> {
     let path = dimension_file_path(dimension);
-    let file: DimensionFile<Named> = parse_saved_data(&read_bytes(&path)?, &path)?;
-    DimensionFile::resolve(file, registries).map_err(|source| SaveError::Resolve { path, source })
+    let data: DimensionData<Named> = parse_saved_data(&read_bytes(&path)?, &path)?;
+    DimensionData::resolve(data, registries)
+        .map(DimensionFile::from)
+        .map_err(|source| SaveError::Resolve { path, source })
 }
 
 pub fn write_dimension_file(
@@ -34,8 +75,8 @@ pub fn write_dimension_file(
     registries: &Registries,
 ) -> Result<(), SaveError> {
     let path = dimension_file_path(dimension);
-    match file.name(registries) {
-        Ok(file) => write_saved_data(&path, file),
+    match DimensionData::from(file).name(registries) {
+        Ok(data) => write_saved_data(&path, data),
         Err(source) => Err(SaveError::Resolve { path, source }),
     }
 }

@@ -4,7 +4,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_cells::TickDimensions;
-use mcrs_minecraft_engine_dimension::DimSpawnEnqueue;
+use mcrs_minecraft_engine_dimensions::DimSpawnEnqueue;
 use mcrs_minecraft_engine_generation::GenerationSet;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 

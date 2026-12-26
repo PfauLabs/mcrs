@@ -5,10 +5,8 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimDespawnRequest, DimSpawnMode, DimSpawnQueue, DimSpawnRequest,
-    RunningDimensions,
-};
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_server::{
     drain_dim_despawn_queue, drain_dim_spawn_queue, take_dim_outputs,
 };
@@ -87,11 +85,11 @@ fn ask_open(app: &mut App, dimension: &str) {
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::Background,
-            dimension: dimension.parse().unwrap(),
-            dimension_type: crate::support::dimension_type(dimension_type_keys::THE_NETHER),
-        });
+        .push(crate::support::spawn_request(
+            DimSpawnMode::Background,
+            dimension.parse().unwrap(),
+            dimension_type_keys::THE_NETHER,
+        ));
 }
 
 fn ask_close(app: &mut App, dimension: &str) {

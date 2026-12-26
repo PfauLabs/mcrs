@@ -73,6 +73,7 @@ pub(crate) fn bake_dimensions(
             level,
         }) => {
             info!(%source, dimensions = list.len(), ?structures, "dimension list");
+            commands.insert_resource(structures);
             commands.insert_resource(
                 level
                     .as_ref()

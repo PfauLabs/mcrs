@@ -58,6 +58,12 @@ pub enum DimensionError {
     NoFileToOpenAtStart,
     #[error("the folder {0} is inside the save of the server")]
     InsideSave(PathBuf),
+    #[error("the path of the folder {0:?} is not valid Unicode")]
+    FolderNotUnicode(PathBuf),
+    #[error("the folder {0} does not exist")]
+    NoFolder(PathBuf),
+    #[error("another dimension uses the folder {0}")]
+    FolderInUse(PathBuf),
     #[error("the save {0} already has a dimension with the other write right")]
     MixedWriteRights(PathBuf),
     #[error("the folder of the dimension holds columns and no recipe")]
@@ -75,6 +81,12 @@ pub enum DimensionError {
         preset: ResourceLocationBuf,
         dimension: ResourceKeyBuf<Dimension>,
     },
+    #[error("the dimension was not built: {0}")]
+    NotBuilt(String),
+    #[error("the opening that this order waited for failed: {0}")]
+    EarlierOpening(String),
+    #[error("the dimension was closed before it opened")]
+    ClosedWhileOpening,
     #[error("the registries are not loaded")]
     NoRegistries,
     #[error(transparent)]

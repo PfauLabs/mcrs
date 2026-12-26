@@ -3,7 +3,10 @@
 A server with one plugin that opens dimensions while the server runs and generates their terrain. It
 runs in offline mode on a flat world, so a vanilla client of the same version can join.
 
-The engine does not carry out the orders yet. Each command answers with an error that says so.
+The engine carries out `create`, `open` and `open_or_create`. `save`, `evict`, `close`, `delete`,
+`autosave_*` and `start_*` answer with an error that says that the engine does not do it yet.
+`create_resource` fails too, because the noise generator is not in the table of the generator types
+yet. `create_island` opens its island, but the island does not open at the next start yet.
 
 Every player is an operator, so that you can run `/dimensions`. Do not let this example face
 the internet.

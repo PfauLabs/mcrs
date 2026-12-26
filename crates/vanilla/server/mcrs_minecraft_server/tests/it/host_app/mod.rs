@@ -39,9 +39,8 @@ use mcrs_minecraft_engine_bridge::{
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
-};
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, LevelEntropy};
+use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
 use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, HurtTimers};
@@ -173,13 +172,12 @@ pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: id
-                .parse()
+        .push(crate::support::spawn_request(
+            DimSpawnMode::BeforeNextTick,
+            id.parse()
                 .expect("a test dimension id is a valid identifier"),
-            dimension_type: crate::support::dimension_type(dimension_type),
-        });
+            dimension_type,
+        ));
 }
 
 pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {

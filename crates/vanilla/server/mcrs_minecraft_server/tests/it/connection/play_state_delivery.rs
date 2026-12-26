@@ -8,9 +8,8 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::SessionBundle;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest,
-};
+use mcrs_minecraft_engine_dimension::DimDespawnQueue;
+use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnQueue};
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
@@ -48,13 +47,11 @@ fn spawn_subapp(app: &mut App) -> Entity {
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
-        .push(DimSpawnRequest {
-            mode: DimSpawnMode::BeforeNextTick,
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            dimension_type: crate::support::dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-        });
+        .push(crate::support::spawn_request(
+            DimSpawnMode::BeforeNextTick,
+            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
+            mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
+        ));
     crate::host_app::spawn_enqueued(app);
     let mut q = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
     let handles: Vec<Entity> = q.iter(app.world()).map(|(e, _)| e).collect();

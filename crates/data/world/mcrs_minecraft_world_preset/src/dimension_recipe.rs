@@ -1,17 +1,14 @@
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
-use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
-use serde::{Deserialize, Serialize};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::chunk_generator::ChunkGenerator;
 use crate::dimension::StructureGeneration;
 
-#[registry_value]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DimensionRecipe<M: Refs = Resolved> {
-    #[serde(rename = "type")]
-    pub dimension_type: M::Id<DimensionType>,
-    pub generator: ChunkGenerator<M>,
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+pub struct DimensionRecipe {
+    pub dimension_type: Id<DimensionType>,
+    pub generator: ChunkGenerator,
     pub seed: i64,
     pub structures: StructureGeneration,
 }

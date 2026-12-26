@@ -5,6 +5,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::chunk_generator::ChunkGenerator;
+use crate::dimension_recipe::DimensionRecipe;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
@@ -20,16 +21,35 @@ pub struct DimensionEntry<M: Refs = Resolved> {
     pub structures: StructureGeneration,
 }
 
+impl DimensionEntry {
+    #[must_use]
+    pub fn recipe(&self, seed: i64) -> DimensionRecipe {
+        DimensionRecipe {
+            dimension_type: self.dimension_type,
+            generator: self.generator.clone(),
+            seed,
+            structures: self.structures,
+        }
+    }
+}
+
 impl mcrs_minecraft_resource::RegistryValue for DimensionEntry {
     type Registry = DimensionKey;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[serde(rename_all = "snake_case")]
 pub enum StructureGeneration {
     #[default]
     On,
     Off,
+}
+
+impl From<bool> for StructureGeneration {
+    fn from(generates: bool) -> Self {
+        if generates { Self::On } else { Self::Off }
+    }
 }
 
 pub type DimensionEntries = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
