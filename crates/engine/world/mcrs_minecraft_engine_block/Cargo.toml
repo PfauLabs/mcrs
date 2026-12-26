@@ -25,6 +25,7 @@ mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_entity_motion_replication.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
@@ -45,7 +46,6 @@ mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_simulation.workspace = true
 mcrs_minecraft_simulation_queue.workspace = true
 mcrs_minecraft_block_behaviour.workspace = true
-mcrs_minecraft_body_grid = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true

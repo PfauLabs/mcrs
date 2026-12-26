@@ -7,7 +7,7 @@ mod break_session;
 mod cell_volume;
 mod dig_rate;
 mod diggers;
-mod pending_writes;
+mod ingress;
 mod random_tick_speed;
 mod use_item_on_request;
 
@@ -21,6 +21,6 @@ pub use block_simulation::{
     BlockSimulationPlugin, BlockSimulationSet, BlockTablesPlugin, DimensionBlockRules, InertBlocks,
     PoolSpread,
 };
-pub use pending_writes::{BlockWrites, PendingBlocks};
+pub use ingress::run_block_ingress;
 pub use random_tick_speed::RandomTickSpeed;
 pub use use_item_on_request::UseItemOnRequest;

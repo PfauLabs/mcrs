@@ -17,12 +17,6 @@ pub enum VoxelUpdateSet {
     NetworkSync,
 }
 
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum WriteAnswerSet {
-    Fill,
-    Placement,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RequestKind {
     Write(WriteKind),

@@ -11,7 +11,7 @@ use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_flo
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_block_update::{BlockWriteOutcome, WriteAnswerSet, WriteIds};
+use mcrs_minecraft_engine_block_update::{BlockWriteOutcome, WriteIds};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
@@ -309,7 +309,6 @@ impl Plugin for FillAnswerPlugin {
                 answer
                     .run_if(fills_pending)
                     .in_set(TickSet::WorldWrite)
-                    .in_set(WriteAnswerSet::Fill)
                     .after(BlockSimulationSet)
                     .before(DamageSet::Collect),
             );

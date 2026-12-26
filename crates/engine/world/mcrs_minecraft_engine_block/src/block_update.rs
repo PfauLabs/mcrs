@@ -1,10 +1,8 @@
 use std::borrow::Cow;
 
-use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::prelude::{Commands, Res};
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -103,7 +101,7 @@ impl StepBlockEntities<'_> {
     }
 }
 
-fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
+pub(crate) fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
     blocks.block_index(old) != blocks.block_index(new)
 }
 
@@ -134,24 +132,4 @@ fn block_payload<S: SectionBlocks>(
         chunk_pos: section,
         blocks: Cow::Owned(entries),
     })
-}
-
-pub fn remove_replaced_block_entities(
-    mut placed: MessageReader<BlockPlaced>,
-    block_entities: BlockEntities,
-    blocks: Option<Res<Blocks>>,
-    mut commands: Commands,
-) {
-    let Some(blocks) = blocks else {
-        placed.clear();
-        return;
-    };
-    for placed in placed.read() {
-        if !replaces_block(&blocks, placed.old_state, placed.new_state) {
-            continue;
-        }
-        if let Some((entity, _)) = block_entities.at(placed.chunk, placed.block_pos) {
-            commands.entity(entity).try_despawn();
-        }
-    }
 }

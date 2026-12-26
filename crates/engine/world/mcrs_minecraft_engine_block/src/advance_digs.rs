@@ -1,14 +1,15 @@
 use crate::block_break::{
     DESTRUCTION_NONE, Hit, break_block, destruction, harvest, level_event, observed,
 };
-use crate::break_session::{BreakSession, Crack};
+use crate::break_session::{BreakSession, Crack, DelayedBreak};
 use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
-use crate::pending_writes::BlockWrites;
+use crate::ingress::run_block_ingress;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::system::{Query, Res, ResMut};
+use bevy_ecs::system::{Commands, In, Query, Res, ResMut};
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
-use mcrs_minecraft_engine_block_update::BlockBroken;
+use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
 use mcrs_minecraft_engine_bus::{ColumnChange, OutboundPlayerPacket};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
@@ -61,10 +62,8 @@ pub(crate) fn advance_digs(
     )>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
-    mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
-    mut blocks: BlockWrites,
-    mut broken_blocks: MessageWriter<BlockBroken>,
+    mut commands: Commands,
 ) {
     let Some(definitions) = definitions else {
         return;
@@ -131,29 +130,57 @@ pub(crate) fn advance_digs(
                 .filter(|(state, _)| *state == delayed.state);
             if found.is_err() {
                 digging.delayed = Some(delayed);
-            } else if let (Some((state, rate)), Some(view)) = (same_block, view.as_ref()) {
+            } else if let Some((_, rate)) = same_block {
                 advance(&mut delayed.crack, rate, session, &mut changes);
                 if delayed.crack.dig.progress() < 1.0 {
                     digging.delayed = Some(delayed);
                 } else {
-                    let hit = Hit {
-                        pos,
-                        state,
-                        breaker: session,
-                        dimension: dimension.0,
-                    };
-                    let replaced = break_block(
-                        &definitions,
-                        view,
-                        &hit,
-                        &mut packets,
-                        &mut changes,
-                        &mut blocks,
-                    );
-                    broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, player));
+                    commands.run_system_cached_with(break_dug_block, (player, delayed));
                 }
             }
         }
         !digging.is_idle()
     });
+}
+
+fn break_dug_block(
+    In((player, dug)): In<(Entity, DelayedBreak)>,
+    players: Query<(&Owner, &InDimension)>,
+    world: WorldView,
+    definitions: Option<Res<Blocks>>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+    mut changes: MessageWriter<ColumnChange>,
+    mut requests: MessageWriter<BlockSetRequest>,
+    mut broken_blocks: MessageWriter<BlockBroken>,
+    mut commands: Commands,
+) {
+    let (Some(definitions), Ok((&Owner(breaker), &InDimension(dimension)))) =
+        (definitions, players.get(player))
+    else {
+        return;
+    };
+    let hit = Hit {
+        pos: dug.crack.pos,
+        state: dug.state,
+        breaker,
+        dimension,
+    };
+    let Some(view) = world
+        .get(dimension)
+        .filter(|view| view.block(hit.pos) == Ok(hit.state))
+    else {
+        return;
+    };
+    let replaced = break_block(
+        &definitions,
+        &view,
+        &hit,
+        &mut packets,
+        &mut changes,
+        &mut requests,
+    );
+    broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, player));
+    if !replaced.is_empty() {
+        commands.queue(run_block_ingress);
+    }
 }

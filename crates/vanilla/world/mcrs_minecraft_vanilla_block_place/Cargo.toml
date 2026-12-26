@@ -13,7 +13,6 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-bevy_math.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_block_behaviour.workspace = true
@@ -24,7 +23,6 @@ mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -51,9 +49,7 @@ mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
-rustc-hash.workspace = true
 tracing.workspace = true
-mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true

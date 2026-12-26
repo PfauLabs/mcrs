@@ -4,14 +4,12 @@ use std::num::NonZeroUsize;
 
 use bevy_app::{App, AppExit, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::message::{MessageReader, MessageWriter, Messages};
 use bevy_ecs::prelude::{Query, With};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::common_conditions::{
-    not, on_message, resource_exists, resource_exists_and_changed,
-};
+use bevy_ecs::schedule::common_conditions::{not, resource_exists, resource_exists_and_changed};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
-use bevy_ecs::system::{Local, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, IntoSystem, Local, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
@@ -21,14 +19,14 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{
     BlockBroken, BlockDrops, BlockPlaceRequest, BlockPlaced, BlockSetRequest, BlockWriteOutcome,
-    DroppingBlock, ItemDropped, NoBlockLoot, RequestKind, WriteAnswerSet, WriteIds,
+    DroppingBlock, ItemDropped, NoBlockLoot, RequestKind, WriteIds,
 };
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_section::{
     BlockEntities, RandomListing, RandomTickIndex, SectionIndex, WorldView, WorldViewMut,
 };
-use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
+use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState, messages_pending};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
@@ -53,15 +51,15 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
-use crate::block_update::{BroadcastMarks, StepBlockEntities, remove_replaced_block_entities};
+use crate::block_update::{BroadcastMarks, StepBlockEntities, replaces_block};
 use crate::cell_volume::CellVolume;
-use crate::pending_writes::PendingWritesPlugin;
+use crate::ingress::BlockIngress;
 use crate::random_tick_speed::RandomTickSpeed;
-use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_entity_motion_replication::LiveBodies;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -198,42 +196,34 @@ where
     D: BlockDrops + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<PendingWritesPlugin>() {
-            app.add_plugins(PendingWritesPlugin);
-        }
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
         app.init_resource::<RandomTickSpeed>();
         app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
+        app.init_resource::<StepScratch>();
+        app.insert_resource(BlockIngress(ingress::<B, D>));
         app.add_message::<ItemDropped>();
         app.add_message::<BlockBroken>();
         app.add_message::<BlockWriteOutcome>();
         app.add_message::<BlockPlaceRequest>();
         app.init_resource::<WriteIds>();
-        app.init_resource::<BodyGrid>();
-        app.configure_sets(
-            FixedUpdate,
-            (WriteAnswerSet::Fill, WriteAnswerSet::Placement).chain(),
-        );
         app.add_systems(
             FixedUpdate,
             (
                 index_random_ticks.run_if(resource_exists_and_changed::<Baked<RandomTickTable>>),
                 drop_unrouted_requests.run_if(
-                    on_message::<BlockSetRequest>
-                        .or_eager(on_message::<BlockPlaceRequest>)
+                    messages_pending::<BlockSetRequest>
+                        .or_else(messages_pending::<BlockPlaceRequest>)
                         .and_then(not(resource_exists::<Blocks>
                             .and_then(resource_exists::<Baked<BlockRules<B>>>)
                             .and_then(resource_exists::<Baked<RandomTickTable>>))),
                 ),
-                drop_broken_blocks::<D>.run_if(on_message::<BlockBroken>),
                 run_block_simulation::<B, D>.run_if(
                     resource_exists::<Blocks>
                         .and_then(resource_exists::<Baked<BlockRules<B>>>)
                         .and_then(resource_exists::<Baked<RandomTickTable>>),
                 ),
-                remove_replaced_block_entities.run_if(on_message::<BlockPlaced>),
             )
                 .chain()
                 .in_set(BlockSimulationSet),
@@ -253,7 +243,13 @@ pub struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StepTurn {
+    Player,
+    Tick,
+}
+
+#[derive(Resource, Default)]
 struct StepScratch {
     tiles: TileScratch<WorldKinds>,
     out: StepOutput<WorldKinds>,
@@ -272,12 +268,12 @@ struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> {
     rules: Res<'w, Baked<BlockRules<B>>>,
     random_ticks: Res<'w, Baked<RandomTickTable>>,
     definitions: Res<'w, Blocks>,
-    time: Res<'w, GameTime>,
     config: Res<'w, BlockSimulationConfig>,
 }
 
 #[derive(SystemParam)]
 struct RandomTicking<'w> {
+    time: Res<'w, GameTime>,
     speed: Res<'w, RandomTickSpeed>,
     seed: Option<Res<'w, WorldSeed>>,
     tick_state: Option<Res<'w, TickState>>,
@@ -296,6 +292,14 @@ impl RandomTicking<'_> {
                 .as_deref()
                 .copied()
                 .is_none_or(TickState::runs_normally)
+    }
+
+    fn now(&self, turn: StepTurn) -> GameTick {
+        let time = self.time.0;
+        GameTick(match turn {
+            StepTurn::Player if self.runs_normally() => time.saturating_sub(1),
+            StepTurn::Player | StepTurn::Tick => time,
+        })
     }
 
     fn speed(&self) -> u32 {
@@ -334,6 +338,7 @@ struct StepOutlets<'w, 's> {
     changes: MessageWriter<'w, ColumnChange>,
     outcomes: MessageWriter<'w, BlockWriteOutcome>,
     dropped: DropOutlet<'w>,
+    commands: Commands<'w, 's>,
 }
 
 #[derive(SystemParam)]
@@ -355,10 +360,68 @@ impl DropOutlet<'_> {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the sync point, the four phases and the hand-off of their output are one ordered step"
-)]
+#[derive(SystemParam)]
+struct BlockStep<
+    'w,
+    's,
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+> {
+    requests: ResMut<'w, Messages<BlockSetRequest>>,
+    place_requests: ResMut<'w, Messages<BlockPlaceRequest>>,
+    blocks: WorldViewMut<'w, 's>,
+    placed: MessageWriter<'w, BlockPlaced>,
+    bodies: LiveBodies<'w, 's>,
+    dims: Query<
+        'w,
+        's,
+        (
+            Entity,
+            Option<&'static ResourceKeyBuf<DimensionKey>>,
+            Option<&'static SectionSimulation>,
+        ),
+        With<Dimension>,
+    >,
+    block_entities: BlockEntities<'w, 's>,
+    kernel: Kernel<'w, B>,
+    drop_rules: Option<Res<'w, Baked<BlockDropRules<D>>>>,
+    loot: Option<Res<'w, Baked<<D as BlockDrops>::Loot>>>,
+    random: RandomTicking<'w>,
+    outlets: StepOutlets<'w, 's>,
+    scratch: ResMut<'w, StepScratch>,
+}
+
+fn ingress<B, D>(world: &mut World)
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    run_step(world, drop_broken_blocks::<D>);
+    let baked = world.contains_resource::<Blocks>()
+        && world.contains_resource::<Baked<BlockRules<B>>>()
+        && world.contains_resource::<Baked<RandomTickTable>>();
+    if baked {
+        run_step(world, run_player_turn::<B, D>);
+    }
+}
+
+fn run_step<M, S>(world: &mut World, system: S)
+where
+    S: IntoSystem<(), (), M> + 'static,
+{
+    if let Err(error) = world.run_system_cached(system) {
+        tracing::error!("a step of the block ingress did not run: {error}");
+    }
+}
+
+fn run_player_turn<B, D>(step: BlockStep<B, D>)
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    step_blocks(StepTurn::Player, step);
+}
+
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -367,38 +430,45 @@ impl DropOutlet<'_> {
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-fn run_block_simulation<B, D>(
-    mut requests: MessageReader<BlockSetRequest>,
-    mut place_requests: MessageReader<BlockPlaceRequest>,
-    mut blocks: WorldViewMut,
-    mut placed: MessageWriter<BlockPlaced>,
-    bodies: Res<BodyGrid>,
-    dims: Query<
-        (
-            Entity,
-            Option<&ResourceKeyBuf<DimensionKey>>,
-            Option<&SectionSimulation>,
-        ),
-        With<Dimension>,
-    >,
-    block_entities: BlockEntities,
-    mut kernel: Kernel<B>,
-    drop_rules: Option<Res<Baked<BlockDropRules<D>>>>,
-    loot: Option<Res<Baked<D::Loot>>>,
-    random: RandomTicking,
-    mut outlets: StepOutlets,
-    mut scratch: Local<StepScratch>,
-) where
+fn run_block_simulation<B, D>(step: BlockStep<B, D>)
+where
     B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
+    step_blocks(StepTurn::Tick, step);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "the sync point, the four phases and the hand-off of their output are one ordered step"
+)]
+fn step_blocks<B, D>(turn: StepTurn, step: BlockStep<B, D>)
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    let BlockStep {
+        mut requests,
+        mut place_requests,
+        mut blocks,
+        mut placed,
+        bodies,
+        dims,
+        block_entities,
+        mut kernel,
+        drop_rules,
+        loot,
+        random,
+        mut outlets,
+        mut scratch,
+    } = step;
     let Ok((dimension, dimension_key, section_simulation)) = dims.single() else {
         requests.clear();
         place_requests.clear();
         return;
     };
     let definitions = &*kernel.definitions;
-    let now = GameTick(kernel.time.0);
+    let now = random.now(turn);
     let partition = ShardId(0);
     let shard = &mut kernel.simulation.shard;
     let scratch = &mut *scratch;
@@ -407,7 +477,7 @@ fn run_block_simulation<B, D>(
     let mut places = mem::take(&mut scratch.places);
 
     let mut counter: u32 = 0;
-    for request in requests.read() {
+    for request in requests.drain() {
         if request.dimension != dimension {
             tracing::warn!(
                 target: "voxel_update",
@@ -438,7 +508,7 @@ fn run_block_simulation<B, D>(
             },
         });
     }
-    for request in place_requests.read() {
+    for request in place_requests.drain() {
         if request.dimension != dimension {
             tracing::warn!(
                 target: "voxel_update",
@@ -481,11 +551,13 @@ fn run_block_simulation<B, D>(
         simulation: section_simulation,
     };
     let scheduled = &mut *kernel.scheduled;
-    scheduled.activate(now, |section| {
-        volume
-            .properties(section)
-            .contains(SectionProperties::RUNS_SCHEDULED_TICKS)
-    });
+    if turn == StepTurn::Tick {
+        scheduled.activate(now, |section| {
+            volume
+                .properties(section)
+                .contains(SectionProperties::RUNS_SCHEDULED_TICKS)
+        });
+    }
 
     let rules = &**kernel.rules;
     let paused = random.paused();
@@ -504,15 +576,15 @@ fn run_block_simulation<B, D>(
         policy: &VanillaOrder,
         config: &config,
     };
-    let phases = [
-        (Phase::BlockTicks, inbound.as_slice(), places.as_slice()),
-        (Phase::FluidTicks, [].as_slice(), [].as_slice()),
-        (Phase::BlockEvents, [].as_slice(), [].as_slice()),
-    ];
+    let phases: &[Phase] = match turn {
+        StepTurn::Player => &[Phase::Ingress],
+        StepTurn::Tick => &[Phase::BlockTicks, Phase::FluidTicks, Phase::BlockEvents],
+    };
     let streams = outlets.streams.get(dimension).ok();
     let spread = PoolSpread(ComputeTaskPool::try_get().map(|pool| &**pool));
     let mut broadcast_cut = 0;
-    for (phase, messages, place_writes) in phases {
+    let mut messages = inbound.as_slice();
+    for &phase in phases {
         if phase == Phase::BlockEvents {
             match volume.view.random_ticks_mut().filter(|_| speed != 0) {
                 Some(index) => index.draw(
@@ -570,9 +642,9 @@ fn run_block_simulation<B, D>(
             }
         }
         let input = PhaseInput {
-            inbound: messages,
-            places: place_writes,
-            bodies: &*bodies,
+            inbound: mem::take(&mut messages),
+            places: &places,
+            bodies: &bodies,
         };
         let at = StepAt { now, phase };
         if let Err(error) = mcrs_minecraft_simulation::step(
@@ -598,6 +670,10 @@ fn run_block_simulation<B, D>(
             "neighbor update chain limit reached; further updates dropped",
         );
     }
+    if turn == StepTurn::Player && !paused {
+        mark_client_writes(&mut outlets.marks, &out.writes);
+        broadcast_cut = out.writes.len();
+    }
     let (broadcast, unsent) = out
         .writes
         .split_at_checked(broadcast_cut)
@@ -607,25 +683,32 @@ fn run_block_simulation<B, D>(
     for write in silent.chain(unsent) {
         scratch.unheard.mark(write.pos);
     }
-    let entities = StepBlockEntities {
-        view: &volume.view,
-        block_entities: &block_entities,
-        blocks: definitions,
-        writes: &out.writes,
-    };
-    scratch.unheard.broadcast(
-        &volume.view,
-        streams,
-        ColumnAudience::Newcomers,
-        |pos, state| entities.update(pos, state),
-        &mut outlets.changes,
-    );
+    if turn == StepTurn::Tick {
+        let entities = StepBlockEntities {
+            view: &volume.view,
+            block_entities: &block_entities,
+            blocks: definitions,
+            writes: &out.writes,
+        };
+        scratch.unheard.broadcast(
+            &volume.view,
+            streams,
+            ColumnAudience::Newcomers,
+            |pos, state| entities.update(pos, state),
+            &mut outlets.changes,
+        );
+    }
 
     for write in out.writes.drain(..) {
         let chunk_pos = SectionPos::from(write.pos);
         let Some(chunk) = volume.view.section_entity(chunk_pos) else {
             continue;
         };
+        if replaces_block(definitions, write.old, write.new)
+            && let Some((entity, _)) = block_entities.at(chunk, write.pos)
+        {
+            outlets.commands.entity(entity).try_despawn();
+        }
         placed.write(BlockPlaced {
             chunk,
             chunk_pos,
@@ -651,7 +734,7 @@ fn run_block_simulation<B, D>(
     if let (Some(loot), Some(drop_rules)) = (loot.as_deref(), drop_rules.as_deref()) {
         let (loot, drop_rules) = (&**loot, &**drop_rules);
         for block in out.destroyed.iter().filter(|block| block.drops) {
-            let dropping = random.dropping(block, kernel.time.0.cast_unsigned());
+            let dropping = random.dropping(block, now.0.cast_unsigned());
             let view = &volume.view;
             drop_rules.0.drops(
                 loot,
@@ -671,11 +754,11 @@ fn run_block_simulation<B, D>(
 }
 
 fn drop_unrouted_requests(
-    mut requests: MessageReader<BlockSetRequest>,
-    mut place_requests: MessageReader<BlockPlaceRequest>,
+    mut requests: ResMut<Messages<BlockSetRequest>>,
+    mut place_requests: ResMut<Messages<BlockPlaceRequest>>,
     mut reported: Local<bool>,
 ) {
-    let dropped = requests.read().count() + place_requests.read().count();
+    let dropped = requests.drain().count() + place_requests.drain().count();
     if dropped > 0 && !*reported {
         *reported = true;
         tracing::warn!(
@@ -692,13 +775,10 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     dims: Query<Entity, With<Dimension>>,
     rules: Option<Res<Baked<BlockDropRules<D>>>>,
     loot: Option<Res<Baked<D::Loot>>>,
-    time: Res<GameTime>,
-    seed: Option<Res<WorldSeed>>,
+    random: RandomTicking,
     mut drops: Local<Vec<ItemStack>>,
-    mut broken_now: Local<Vec<BlockPos>>,
     mut dropped: DropOutlet,
 ) {
-    broken_now.clear();
     let (Some(loot), Some(rules)) = (loot.as_deref(), rules.as_deref()) else {
         harvests.clear();
         return;
@@ -712,14 +792,9 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         harvests.clear();
         return;
     };
-    let tick = time.0.cast_unsigned();
-    let world_seed = seed.as_deref().map_or(0, |seed| seed.0);
+    let tick = random.now(StepTurn::Player).0.cast_unsigned();
+    let world_seed = random.world_seed();
     for harvest in harvests.read() {
-        let parts = [Some(harvest.at), harvest.other.map(|(at, _)| at)];
-        if parts.iter().flatten().any(|at| broken_now.contains(at)) {
-            continue;
-        }
-        broken_now.extend(parts.into_iter().flatten());
         if let Some((at, state)) = harvest.other {
             let removed = DroppingBlock {
                 at,

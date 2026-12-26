@@ -4,7 +4,6 @@ use crate::block_break::{
 };
 use crate::break_session::BreakSession;
 use crate::diggers::Diggers;
-use crate::pending_writes::PendingWritesPlugin;
 use crate::use_item_on_request::{UseItemOnRequest, handle_use_item_on};
 use bevy_app::{App, FixedPostUpdate, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::on_message;
@@ -18,9 +17,6 @@ pub struct BlockBreakPlugin;
 
 impl Plugin for BlockBreakPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<PendingWritesPlugin>() {
-            app.add_plugins(PendingWritesPlugin);
-        }
         app.add_message::<BlockActionRequest>();
         app.add_message::<UseItemOnRequest>();
         app.add_message::<BlockActionAck>();
