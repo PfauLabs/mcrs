@@ -188,7 +188,7 @@ mod tests {
             assets
                 .library
                 .textures
-                .contains_key("minecraft:entity/pig/pig_cold"),
+                .contains_key("bedrock:entity/pig/pig_cold"),
             "the registries of the finished build have no pig variant"
         );
         assert!(!app.world().contains_resource::<EntityAssetsBuild>());
