@@ -1,10 +1,8 @@
 use crate::first_looks::first_looks;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
-use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
@@ -40,7 +38,6 @@ pub(crate) fn spawn_mob_entities(
     mut ids: ResMut<EntityIdCounter>,
     network_ids: Option<Res<NetworkIds>>,
     index: Res<EntityIndex>,
-    mobs: Query<(), With<Mob>>,
     mut spawned_mobs: MessageWriter<MobSpawned>,
     mut batch: Local<Vec<MobSpawnRequest>>,
 ) {
@@ -52,7 +49,7 @@ pub(crate) fn spawn_mob_entities(
         if repeated {
             tracing::warn!(
                 uuid = next.uuid,
-                "a mob with this UUID exists; the spawn is refused"
+                "an entity with this UUID exists; the spawn is refused"
             );
         }
         repeated
@@ -60,10 +57,10 @@ pub(crate) fn spawn_mob_entities(
     let registries = registries.as_deref().map(|registries| &**registries);
     for request in batch.drain(..) {
         let key = EntityUuid::from_u128(request.uuid);
-        if index.get(key).is_some_and(|holder| mobs.contains(holder)) {
+        if index.get(key).is_some() {
             tracing::warn!(
                 uuid = request.uuid,
-                "a mob with this UUID exists; the spawn is refused"
+                "an entity with this UUID exists; the spawn is refused"
             );
             continue;
         }
