@@ -13,7 +13,7 @@ use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const DEBUG_STICK_STATE: &str = "minecraft:debug_stick_state";
 const LISTS_OF_TEXTS: [&str; 3] = ["minecraft:lore", "messages", "filtered_messages"];
-const TEXTS: [&str; 7] = [
+const TEXTS: [&str; 10] = [
     "minecraft:custom_name",
     "minecraft:item_name",
     "CustomName",
@@ -21,6 +21,9 @@ const TEXTS: [&str; 7] = [
     "title",
     "author",
     "style",
+    "LastOutput",
+    "error_message",
+    "text",
 ];
 const WRITTEN_BOOK: &str = "minecraft:written_book_content";
 const KEPT: [&str; 5] = [
@@ -30,7 +33,7 @@ const KEPT: [&str; 5] = [
     "minecraft:bucket_entity_data",
     "minecraft:bees",
 ];
-const STRINGS_OF_TEXTS: [&str; 3] = ["text", "translate", "fallback"];
+const STRINGS_OF_TEXTS: [&str; 2] = ["translate", "fallback"];
 const PAGES: &str = "pages";
 const PAGE_TEXTS: [&str; 2] = ["raw", "filtered"];
 const ENCHANTMENT: &str = "minecraft:enchantment";
