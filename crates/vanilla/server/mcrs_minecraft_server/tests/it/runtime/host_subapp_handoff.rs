@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
@@ -309,11 +310,7 @@ fn no_duplicate_spawn_on_reread() {
         dim_label,
         InboundPlayerSpawn {
             session: PlayerSession(1),
-            profile: GameProfile {
-                id: Uuid::new_v4(),
-                username: "cursor_test".into(),
-                properties: ProfileProperties::default(),
-            },
+            profile: test_profile(),
             snapshot: PersistedSnapshot::joining_player(
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
@@ -502,11 +499,7 @@ fn a_registry_resource_is_not_changed_on_the_second_tick(app: &mut App) {
         overworld,
         InboundPlayerSpawn {
             session: PlayerSession(1),
-            profile: GameProfile {
-                id: Uuid::new_v4(),
-                username: "second_tick".into(),
-                properties: ProfileProperties::default(),
-            },
+            profile: test_profile(),
             snapshot: PersistedSnapshot::joining_player(
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,

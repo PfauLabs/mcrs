@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_shared::{
     OpList, OpListEntry, PersistedSnapshot, PlayerOpLevel,
 };
 use mcrs_minecraft_network::OutboundReceiver;
+use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
 
@@ -250,8 +251,7 @@ pub fn join(
             session: PlayerSession(session.0),
             profile: GameProfile {
                 id: Uuid::new_v4(),
-                username: "joining".into(),
-                properties: ProfileProperties::default(),
+                ..test_profile()
             },
             snapshot: PersistedSnapshot::joining_player(
                 DVec3::new(0.0, 64.0, 0.0),
