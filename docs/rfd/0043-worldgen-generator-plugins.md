@@ -3,6 +3,8 @@
 - Authors: andreypfau
 - State: prediscussion
 - Labels: crate, worldgen, engine, plugin
+- Superseded in part by: RFD 84 (section "How a dimension picks its generator": the claim, the rule
+  that a dimension with no claim is air, and the closed set of generator types; open question 3)
 
 This RFD is stage B of RFD 38. It gives the plugin point of the engine for a column generator,
 the cut of `vanilla_worldgen` into generator plugins, and the cut of `worldgen_generator` that
@@ -211,6 +213,13 @@ plugins exists, and the engine names no variant of `ChunkGenerator`.
 `game_registries` gives the variant. The plugin whose variant it is claims the dimension. A data
 pack that changes the type of a dimension changes the plugin that claims it, with no code
 change.
+
+**Superseded** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), sections "The
+generator type", "One path to an open dimension" and "Failures". A plugin adds a row for a generator
+type and claims no dimension. A dimension whose type has no row does not open, so no dimension is
+air without a generator. Two rows with one type stop the start. The open variant of
+`ChunkGenerator` holds the type of a plugin. The text below, up to "The cell world", records the
+earlier decision.
 
 - A dimension that no plugin claims generates no column. Its saved columns load from the disk.
   A column that the disk does not have is a column of air with the biome `minecraft:the_void`. The
@@ -886,9 +895,11 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
    a block, without world generation. No such crate and no such specification exists. If the
    maintainer plans it, the leaf rule of RFD 26 applies: the specification names the user, the
    first step wires it, and a cut RFD measures which placers it names.
-3. **A generator type that the static registry does not hold.** A server that writes its own
-   generator claims the variant `Noise` or `Flat` today. A new type id needs a variant of
-   `ChunkGenerator`, and the update tool writes the registry.
+3. **A generator type that the static registry does not hold.** Closed.
+   [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), section "The generator type", answers it:
+   `ChunkGenerator` gets one open variant with a type id and its data. The earlier text follows. A
+   server that writes its own generator claims the variant `Noise` or `Flat` today. A new type id
+   needs a variant of `ChunkGenerator`, and the update tool writes the registry.
 4. **The flat settings for structures and features.** The flat branch reads the layers and the
    biome only. If the specification of step 1 says that a flat dimension runs structures or
    features, `worldgen_flat` gets the decoration value of the noise pipeline, with an empty
@@ -1111,3 +1122,9 @@ feature program are dropped.
 tables, and open question 5 is closed. A dimension states whether it has structures. The
 templates are read on demand, and `WorldgenTemplates` is deleted. The older notes and the crate
 map still name it.
+
+2026-12-26, RFD 84 supersedes three points of this RFD: the claim of a dimension, the rule that a
+dimension with no claim is air, and the closed set of generator types. It also closes open question
+3. The reason: a plugin needs its own generator type in the data, and a dimension that opens while
+the server runs. RFD 84 also makes the plan of a dimension at its open and not in one system at the
+start.
