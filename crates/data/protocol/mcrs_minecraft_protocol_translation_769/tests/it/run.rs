@@ -16,6 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Settings, TranslateError, record_frames,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_registry_fixtures::translate_hop_down;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::json_to_text;
 use serde::Deserialize;
@@ -184,7 +185,7 @@ impl Run {
         let translated = if up {
             rules::up(&HOP, &mut ctx, phase, frame)
         } else {
-            rules::down(&HOP, &mut ctx, phase, frame)
+            translate_hop_down(&HOP, &mut ctx, phase, frame)
         }?;
         if translated == Translated::Unchanged {
             return Ok(vec![(packet, body.to_vec())]);

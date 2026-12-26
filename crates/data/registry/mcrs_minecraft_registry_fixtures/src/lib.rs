@@ -3,6 +3,8 @@ mod corpus_biomes;
 #[cfg(not(target_family = "wasm"))]
 mod corpus_error;
 #[cfg(not(target_family = "wasm"))]
+mod hop_chunk;
+#[cfg(not(target_family = "wasm"))]
 mod registries_over;
 #[cfg(not(target_family = "wasm"))]
 mod registry_lookup;
@@ -17,6 +19,8 @@ mod test_registries;
 pub use corpus_biomes::{Biomes, biome_id, biome_tags, biomes_of, corpus_biomes, corpus_climate};
 #[cfg(not(target_family = "wasm"))]
 pub use corpus_error::CorpusError;
+#[cfg(not(target_family = "wasm"))]
+pub use hop_chunk::translate_hop_down;
 #[cfg(not(target_family = "wasm"))]
 pub use registries_over::{biome_registry, preset_ids, registries_over, registry_numbered_as};
 #[cfg(not(target_family = "wasm"))]

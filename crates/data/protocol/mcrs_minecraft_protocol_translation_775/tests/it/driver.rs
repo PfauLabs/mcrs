@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_registry_fixtures::translate_hop_down;
 
 pub fn down(
     hop: &HopContext,
@@ -12,7 +13,7 @@ pub fn down(
     frame: Frame<'_>,
     out: &mut Records<'_>,
 ) -> Result<Translated, TranslateError> {
-    rules::down(
+    translate_hop_down(
         &HOP,
         &mut Ctx::new(
             hop,

@@ -12,6 +12,7 @@ use mcrs_minecraft_protocol_translation_core::{
     SessionState, Settings, record_frames,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, direct_sound};
+use mcrs_minecraft_registry_fixtures::translate_hop_down;
 use serde::Deserialize;
 
 use crate::hop::{encoded, holder, id, var};
@@ -54,7 +55,7 @@ impl Link {
         let translated = if up {
             rules::up(&HOP, &mut ctx, phase, frame)
         } else {
-            rules::down(&HOP, &mut ctx, phase, frame)
+            translate_hop_down(&HOP, &mut ctx, phase, frame)
         }
         .unwrap();
         if translated == Translated::Unchanged {

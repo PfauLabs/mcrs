@@ -12,6 +12,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Settings, TranslateError,
 };
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_registry_fixtures::translate_hop_down;
 
 pub type Packets = Vec<(i32, Vec<u8>)>;
 
@@ -63,7 +64,7 @@ impl Session {
 
     pub fn down(&mut self, phase: Phase, id: i32, body: &[u8]) -> Packets {
         let mut buf = Vec::new();
-        let translated = rules::down(
+        let translated = translate_hop_down(
             &HOP,
             &mut Ctx::new(
                 &self.hop,

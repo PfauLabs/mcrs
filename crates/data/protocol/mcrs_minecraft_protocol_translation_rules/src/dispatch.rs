@@ -17,8 +17,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::chunk::{
-    ChunkPlan, ChunkRules, ChunkScratch, LevelEvents, QuartWalk, block_entity_counted,
-    block_entity_nbt, block_entity_types, level_chunk, map_section_updates,
+    ChunkRules, LevelEvents, QuartWalk, block_entity_counted, block_entity_nbt, block_entity_types,
+    map_section_updates,
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
 use crate::entity::EntityDataRules;
@@ -530,7 +530,6 @@ impl<S> Hop<S> {
             Direction::Down => {
                 self.is_session(phase, id, Subjects::Any)
                     || self.down.hooked(phase, id)
-                    || (phase == Phase::Game && is_level_chunk(hop, id))
                     || (phase == Phase::Game && !matches!(item_route(&hop.plans, id), Ok(None)))
                     || edited_layout(hop, phase, id).is_some()
             }
@@ -601,9 +600,6 @@ pub fn down<S>(
     let start = ctx.out.buf.len();
     let plan = ctx.hop.plans.down(phase);
     let mut handled = hop.down.run(ctx, phase, plan, frame)?;
-    if handled == Handled::Pass && phase == Phase::Game && is_level_chunk(ctx.hop, frame.id) {
-        handled = chunk(hop, ctx, frame)?;
-    }
     if handled == Handled::Pass {
         handled = items(hop, ctx, phase, frame)?;
     }
@@ -637,28 +633,6 @@ pub fn dropped<S>(ctx: &mut Ctx<'_, S>, _: Frame<'_>) -> Result<Handled, Transla
 
 fn is_level_chunk(hop: &HopContext, id: i32) -> bool {
     hop.plans.native_play().renumber(id) == Ok(play_clientbound::LEVEL_CHUNK_WITH_LIGHT)
-}
-
-fn chunk<S>(
-    hop: &Hop<S>,
-    ctx: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let route = core::iter::once((hop.chunk, ctx.hop));
-    let plan = ChunkPlan::new(route).ok_or(TranslateError::Internal)?;
-    let session = &*ctx.session;
-    let state = &mut *ctx.state;
-    let quarts = hop.quarts.map(|walk| {
-        move |at, input: &mut &[u8], out: &mut Vec<u8>| walk(session, state, at, input, out)
-    });
-    let scratch = ChunkScratch {
-        sections: &mut *ctx.rebuilt,
-        entries: &mut Vec::new(),
-        biomes: &mut Vec::new(),
-    };
-    let lost = level_chunk(&plan, session, frame.body, scratch, &mut ctx.out, quarts)?;
-    ctx.session.count_degraded(lost);
-    Ok(Handled::Done)
 }
 
 fn items<S>(
