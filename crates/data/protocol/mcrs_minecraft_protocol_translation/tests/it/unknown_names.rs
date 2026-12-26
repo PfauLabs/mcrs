@@ -1245,7 +1245,6 @@ const D: Carrier = Carrier::Dialog;
 const B: Carrier = Carrier::BlockEntity;
 
 const GAPS: &[Row] = &[
-    (Kind::Leak, "block", "debug_stick_state.N", &[B], 769..=772),
     (
         Kind::Leak,
         "block_entity_type",
@@ -1290,7 +1289,7 @@ const GAPS: &[Row] = &[
         &[L],
         769..=769,
     ),
-    (Kind::Leak, "item", "id", &[H, D], 769..=772),
+    (Kind::Leak, "item", "id", &[D], 769..=770),
     (
         Kind::Leak,
         "sound_event",

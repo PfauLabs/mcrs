@@ -6,7 +6,6 @@ use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
 };
-use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
@@ -14,7 +13,6 @@ use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::debug_stick_node;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -22,8 +20,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     StackSplice, Stacks, TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
 
+use crate::body::HOVERS;
 use crate::profile;
-use crate::saved::{self, HOVERS};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 const NBT_COMPOUND: u8 = 10;
@@ -152,40 +150,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             Direction::Down => remaps.from,
             Direction::Up => remaps.to,
         }
-    }
-
-    fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let remaps = self.core.remaps();
-        if debug_stick_node(remaps.from, node) {
-            let mut tag = self.core.saved_tag(nbt)?;
-            let walked = saved::debug_stick(self.hop(), &mut tag);
-            return self.walked_saved(nbt, &tag, &walked);
-        }
-        let Some((place, root)) = SavedPlace::of(remaps.from.stacks, remaps.to.stacks, node) else {
-            return Ok(());
-        };
-        let mut tag = self.core.saved_tag(nbt)?;
-        match (
-            saved::walk(&HOVERS, self.hop(), remaps.to, root, &mut tag),
-            place,
-        ) {
-            (Ok(walked), _) => self.walked_saved(nbt, &tag, &walked),
-            (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
-            (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),
-        }
-    }
-
-    fn walked_saved(
-        &mut self,
-        nbt: Token<'a>,
-        tag: &NbtTag,
-        walked: &saved::Walked,
-    ) -> Result<(), ShapeError> {
-        self.core.count(walked.lost);
-        if walked.changed {
-            self.core.replace(nbt.at, nbt.rest, tag)?;
-        }
-        Ok(())
     }
 
     fn typed_down(
@@ -363,7 +327,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        special(self.core, component).is_some()
+        special(self.core, component).is_some() || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -374,6 +338,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        if self.core.filters_debug_stick(component) {
+            return self.core.debug_stick(&HOVERS, walk, root, input, level);
+        }
         match (special(self.core, component), self.hop()) {
             (Some(Special::EntityData), Direction::Down) => {
                 let keys = self.entity_names()?;
@@ -404,7 +371,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.saved_walk(node, nbt).map(|()| SavedNbt::Kept)
+        self.core.saved_nbt(&HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {

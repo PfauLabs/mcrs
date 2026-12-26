@@ -22,8 +22,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     DataEntry, DataPacket, Walks, entity_ref, map_entity_data_with, map_entity_value, map_particle,
 };
 
+use crate::body::HOVERS;
 use crate::profile;
-use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::Entries;
 

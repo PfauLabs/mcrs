@@ -48,7 +48,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{NbtRules, WalkedNbt, filter_debug_stick};
+use crate::text::{NbtRules, Place, Step, WalkedNbt};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -836,8 +836,12 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     ) -> Result<(), ShapeError> {
         self.rewrite_nbt(walk, root, input, level, |compound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-            let (keys, blocks) = (rules.keys, rules.blocks);
-            let lost = filter_debug_stick(keys, blocks, Direction::Down, &mut tag, |_, _| {});
+            let place = Some(Place::Component(DataComponentType::DebugStickState));
+            let converted = match rules.convert(Direction::Down, place, &mut tag) {
+                Step::Changed { lost } => lost,
+                Step::Kept | Step::Removed => 0,
+            };
+            let lost = converted.saturating_add(rules.filter_debug_stick(&mut tag));
             if let NbtTag::Compound(state) = tag {
                 *compound = state;
             }
@@ -862,10 +866,18 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         nbt: Token<'a>,
     ) -> Result<SavedNbt, ShapeError> {
         let hop = self.direction();
-        if hop == Direction::Up && rules.conversions.is_empty() {
+        if hop == Direction::Up && rules.conversions.is_empty() && rules.key_renames.is_empty() {
             return Ok(SavedNbt::Kept);
         }
         let (from, to) = (self.remaps.from, self.remaps.to);
+        if hop == Direction::Up && debug_stick_node(from, node) {
+            let mut tag = self.saved_tag(nbt)?;
+            let place = Some(Place::Component(DataComponentType::DebugStickState));
+            if rules.convert(hop, place, &mut tag) != Step::Kept {
+                self.replace(nbt.at, nbt.rest, &tag)?;
+            }
+            return Ok(SavedNbt::Kept);
+        }
         let Some((place, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
             return Ok(SavedNbt::Kept);
         };
@@ -882,6 +894,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                 SavedPlace::Predicate if self.edited(nbt)? => Ok(SavedNbt::Kept),
                 SavedPlace::Predicate => Ok(SavedNbt::Removed),
             },
+            Err(_) if hop == Direction::Up && place == SavedPlace::Lock => {
+                self.remove_later(nbt.at).map(|()| SavedNbt::Kept)
+            }
             Err(error) => Err(self.fail(TranslateError::from(error))),
         }
     }

@@ -61,6 +61,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     events: None,
     blocks: &BLOCK_RULES,
     renames: &[],
+    key_renames: &[],
 };
 
 pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {

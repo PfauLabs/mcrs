@@ -159,6 +159,7 @@ pub struct NbtRules {
     pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
     pub blocks: &'static [BlockRule],
     pub renames: &'static [(DataComponentType, &'static str)],
+    pub key_renames: &'static [KeySubstitute],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -556,7 +557,11 @@ impl NbtRules {
         })
     }
 
-    fn convert(&self, hop: Direction, place: Option<Place>, value: &mut NbtTag) -> Step {
+    pub(crate) fn filter_debug_stick(&self, state: &mut NbtTag) -> u64 {
+        filter_debug_stick(self.keys, self.blocks, Direction::Down, state, |_, _| {})
+    }
+
+    pub(crate) fn convert(&self, hop: Direction, place: Option<Place>, value: &mut NbtTag) -> Step {
         self.conversions
             .iter()
             .find(|conversion| Some(conversion.place) == place)
@@ -763,22 +768,19 @@ impl SavedSink for Down<'_> {
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
         let component = self.older.component_type(u32::from(component.0));
+        let place = component.map(Place::Component);
+        match self.rules.convert(Direction::Down, place, value) {
+            Step::Kept => {}
+            Step::Changed { lost } => self.lose(lost),
+            Step::Removed => return Err(ShapeError::Malformed),
+        }
         if component == Some(DataComponentType::DebugStickState) {
-            let (keys, blocks) = (self.rules.keys, self.rules.blocks);
-            let lost = filter_debug_stick(keys, blocks, Direction::Down, value, |_, _| {});
+            let lost = self.rules.filter_debug_stick(value);
             if lost > 0 {
                 self.lose(lost);
             }
         }
-        let place = component.map(Place::Component);
-        match self.rules.convert(Direction::Down, place, value) {
-            Step::Kept => Ok(()),
-            Step::Changed { lost } => {
-                self.lose(lost);
-                Ok(())
-            }
-            Step::Removed => Err(ShapeError::Malformed),
-        }
+        Ok(())
     }
 
     fn rejected(&mut self, key: Rejected, _: ShapeError) -> Result<(), ShapeError> {
@@ -794,6 +796,24 @@ struct Up<'h> {
 }
 
 impl SavedSink for Up<'_> {
+    fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
+        let NbtTag::String(key) = name else {
+            return Ok(());
+        };
+        let full = full_key(key);
+        let registry = table.registry();
+        if let Some(row) = self
+            .rules
+            .key_renames
+            .iter()
+            .find(|row| row.key == full && registry == row.registry)
+        {
+            *key = row.substitute.to_string();
+            self.changed = true;
+        }
+        Ok(())
+    }
+
     fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }

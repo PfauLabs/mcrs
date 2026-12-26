@@ -43,6 +43,7 @@ fn hovers(item: fn(&NbtRules, &mut NbtCompound) -> HoverItem) -> NbtRules {
         events: None,
         blocks: &[],
         renames: &[],
+        key_renames: &[],
     }
 }
 
