@@ -266,7 +266,8 @@ In a world with no write right, `World` keeps its changes in memory, and no reci
 
 The start reads the list and the recipe of each listed dimension. A closed dimension that is not
 listed costs nothing, so a thousand closed islands cost nothing. The world spawn falls back to the
-overworld when its dimension is not in the start list.
+overworld when its dimension is not in the start list. A start list with no overworld, as in a lobby server,
+uses its first dimension.
 
 The recipe of a key comes from the first source that has it:
 

@@ -42,7 +42,8 @@ SAVE-DIM-004. These are outside this document:
   have no server list.
 - **Start list**: the keys of the dimensions that the server opens at its start (DIM-GEN-004).
 - **Spawn dimension**: the dimension of the key `spawn` of `level.dat`. When the start list does not
-  have that dimension, the spawn dimension is the overworld (`player-death.md`, PLD-RSP-004).
+  have that dimension, the spawn dimension is the overworld (`player-death.md`, PLD-RSP-004). When the
+  start list has no overworld, the spawn dimension is the first dimension of the start list.
 
 ### 0.2 Provenance and kind
 
