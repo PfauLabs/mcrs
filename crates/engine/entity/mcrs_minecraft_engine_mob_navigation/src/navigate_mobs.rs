@@ -1,3 +1,5 @@
+use core::any::type_name;
+
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
@@ -24,6 +26,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
@@ -118,8 +121,12 @@ pub(crate) fn navigate_mobs(
 
 impl WalkPass<'_> {
     fn walk(&self, walker: WalkerItem<'_, '_>, commands: &ParallelCommands) {
-        let body = match walker.senses.body() {
-            Ok(body) => body,
+        let parts = walker.senses.body().and_then(|body| {
+            let missing = MissingPart(type_name::<(PathWalk, MobControl, Steering)>());
+            Ok((body, walker.drive.ok_or(missing)?))
+        });
+        let (body, (walk, control, steering)) = match parts {
+            Ok(parts) => parts,
             Err(MissingPart(part)) => {
                 tracing::error!(
                     entity = %walker.mob,
@@ -133,7 +140,7 @@ impl WalkPass<'_> {
         };
         let position = body.body.position;
         let navigation = walker.navigation.into_inner();
-        let walk = walker.walk.into_inner();
+        let walk = walk.into_inner();
         walk.begin_tick(navigation, position, self.changes, self.tick);
         if !body.alive || !self.blocks.takes_step(position, body.held) {
             return;
@@ -141,8 +148,7 @@ impl WalkPass<'_> {
         if let Some(search) = self.search(walker.mob, navigation, walk, &body) {
             self.requests.scope(|requests| requests.push(search));
         } else {
-            let control = walker.control.into_inner();
-            let steering = walker.steering;
+            let control = control.into_inner();
             steer(
                 &self.blocks,
                 self.tick,

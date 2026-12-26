@@ -117,7 +117,8 @@ impl SearchPass<'_> {
         turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
-        let Ok(body) = walker.senses.body() else {
+        let (Ok(body), Some((walk, control, steering))) = (walker.senses.body(), walker.drive)
+        else {
             return;
         };
         let blocks = MobBlocks {
@@ -125,13 +126,13 @@ impl SearchPass<'_> {
             table: &self.tables.collision,
         };
         let navigation = walker.navigation.into_inner();
-        let walk = walker.walk.into_inner();
+        let walk = walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
             let found = self.find(&blocks, &body, search, buffers);
             walk.accept(
                 navigation,
                 found.then_some(&mut buffers.path),
-                &control_input(&blocks, self.tick, &body, &walker.steering),
+                &control_input(&blocks, self.tick, &body, &steering),
                 |at| blocks.holds(at, BlockFlags::CAULDRON),
                 |at| blocks.holds(at, BlockFlags::WATER),
             );
@@ -141,8 +142,7 @@ impl SearchPass<'_> {
                     .record(walker.mob, search.request.target, &buffers.scratch);
             }
         }
-        let control = walker.control.into_inner();
-        let steering = walker.steering;
+        let control = control.into_inner();
         steer(
             &blocks, self.tick, &body, navigation, walk, control, steering,
         );

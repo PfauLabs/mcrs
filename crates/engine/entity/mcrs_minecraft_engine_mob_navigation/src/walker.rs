@@ -30,9 +30,11 @@ pub(crate) struct Walker {
     pub(crate) mob: Entity,
     pub(crate) senses: Senses,
     pub(crate) navigation: &'static mut Navigation,
-    pub(crate) walk: &'static mut PathWalk,
-    pub(crate) control: &'static mut MobControl,
-    pub(crate) steering: &'static mut Steering,
+    pub(crate) drive: Option<(
+        &'static mut PathWalk,
+        &'static mut MobControl,
+        &'static mut Steering,
+    )>,
 }
 
 #[derive(QueryData)]

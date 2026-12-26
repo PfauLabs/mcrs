@@ -1,4 +1,5 @@
 use bevy_app::FixedUpdate;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -24,6 +25,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
@@ -549,18 +551,32 @@ fn ord_010_a_mob_without_ai_does_not_follow_an_order() {
 }
 
 #[test]
-fn ord_002_an_entity_with_no_body_keeps_no_order() {
-    let mut errands = Errands::new(1);
-    let bodiless = errands
-        .scene
-        .app
-        .world_mut()
-        .spawn(Navigation::default())
-        .id();
-    errands.order(bodiless, Errands::to([5, 0, 0]), 0);
-    assert_eq!(errands.progress(bodiless), Some(Progress::Running));
-    errands.step();
-    assert_eq!(errands.progress(bodiless), None);
+fn ord_002_an_entity_that_misses_a_part_of_a_walk_keeps_no_order() {
+    type Make = fn(&mut Errands) -> Entity;
+    let cases: [(&str, Make); 4] = [
+        ("no body", |errands| {
+            let world = errands.scene.app.world_mut();
+            world.spawn(Navigation::default()).id()
+        }),
+        ("no path walk", pig_without::<PathWalk>),
+        ("no mob control", pig_without::<MobControl>),
+        ("no steering", pig_without::<Steering>),
+    ];
+    for (case, make) in cases {
+        let mut errands = Errands::new(1);
+        let mob = make(&mut errands);
+        errands.order(mob, Errands::to([5, 0, 0]), 0);
+        assert_eq!(errands.progress(mob), Some(Progress::Running), "{case}");
+        errands.step();
+        assert_eq!(errands.progress(mob), None, "{case}");
+    }
+}
+
+fn pig_without<T: Component>(errands: &mut Errands) -> Entity {
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(4);
+    errands.scene.app.world_mut().entity_mut(pig).remove::<T>();
+    pig
 }
 
 #[test]
