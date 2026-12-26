@@ -117,6 +117,7 @@ impl PreparedConfiguration {
                 if !translated.is_empty() {
                     parts.push(PreparedPart::Records(translated));
                 }
+                parts.extend(fact_of(session));
             }
             return Ok(Installed::Parts(parts));
         }
@@ -199,6 +200,11 @@ fn frame(
     Ok(Bytes::copy_from_slice(encoder.framed()))
 }
 
+fn fact_of(session: &mut Session) -> Option<PreparedPart> {
+    let fact = session.shared.registries.writer.take()?;
+    Some(PreparedPart::Fact(fact))
+}
+
 fn translate(
     session: &mut Session,
     record: &Bytes,
@@ -236,6 +242,7 @@ fn translate_framed(
                 PreparedPart::Records(record.freeze())
             });
         }
+        parts.extend(fact_of(session));
     }
     Ok(parts)
 }

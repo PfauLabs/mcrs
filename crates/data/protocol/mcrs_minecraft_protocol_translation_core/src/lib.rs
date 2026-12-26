@@ -22,7 +22,6 @@ pub use editor::Edits;
 pub use editor::Part;
 pub use editor::entry;
 pub use facts::ENTITY_RECORD;
-pub use facts::FACT_RECORD;
 pub use facts::Fingerprint;
 pub use facts::HolderId;
 pub use facts::HolderIds;

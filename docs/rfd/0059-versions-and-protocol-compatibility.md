@@ -394,7 +394,7 @@ registry of the oldest form. On the route to 775 that is the same registry. On t
 position of `minecraft:bounce` is the same in the recorded session, but no rule of hop 774 states
 that it keeps the keys and their order. A rule of hop 775 that reads the registry of a lower hop
 depends on that unstated invariant. This design does not take that dependency. The clock id needs
-the fact record in any case, so the holder ids use the same record.
+the outbound fact in any case, so the holder ids use the same fact.
 
 The reader copy sees only serverbound frames. No serverbound packet holds a registry or the game
 mode, so the reader copy cannot derive its facts either.
@@ -403,51 +403,31 @@ mode, so the reader copy cannot derive its facts either.
 
 - **Self-derivation first.** When a fact is in a packet that the writer copy translates, a rule in
   the writer copy reads it there. A fact of this section does not cross.
-- **Otherwise a fact record.** The queue copy sends the fact in the record stream. The record
-  stream is the only path from the queue to the writer task, so the fact keeps the order of the
-  records and adds no channel.
+- **Otherwise an outbound fact.** The queue of a connection asks its transform for a changed fact
+  after each append (`FrameTransform::take_outbound_fact`). It puts the fact in the queue of parts,
+  behind the packets of that append. So the fact keeps the order of the packets and adds no channel.
 - **Owner of the value.** The core crate holds the facts for the writer copy as one value type in
   the session state, with a version. A rule writes a fact through a method of the session state.
   That method adds 1 to the version, with wrapping.
-- **Write.** `chain::down` keeps the version before it runs the hops. When the version changes, the
-  chain appends one fact record after the records of the hops. The record id is `i32::MIN`. The body
-  is the value, encoded by the core with the codec of `mcrs_minecraft_protocol`.
-- **Unchanged packet.** When the hops leave the packet unchanged but the version changes, the chain
-  writes the input packet as a record, then the fact record, and returns `Written`.
-- **No hop sees the record.** The chain writes the record after the last hop. So no hop gets it in
-  `step`, and the hold of hop 777 with `Records::raw` never holds it.
-- **Id.** A mark of a claim is `-1 - id`. Only the source id `i32::MAX` gives `i32::MIN`, and no table
-  has that id. `chain::down` returns `Internal` for that source id.
-- **Read.** `chain::session_down` decodes a fact record into the session state of the writer copy.
-  It returns `Written` with no record. A body that does not decode is `Internal`.
-- **Rate.** The chain writes one fact record after each packet that changes a fact. The facts of
-  the table change only at a `registry_data` packet of the configuration phase. That is a few
-  records for each configuration.
+- **Form.** A fact is one `Bytes` value: the clock id, then the holder ids. A prepared configuration
+  holds the fact of its version as a part. The writer copy of each connection keeps that same
+  buffer and does not copy it.
+- **Read.** The writer task gives the fact to `FrameTransform::apply_outbound_fact` of its copy. A
+  fact that does not decode is `Internal`.
+- **Rate.** The facts of the table change only at a `registry_data` packet of the configuration
+  phase. That is a few facts for each configuration.
+- **Place in a block.** A block of packets gives its fact after its last packet. The writer copy
+  reads the facts only in the game phase, and the client must answer before that phase starts. So no
+  packet of the block needs the fact.
 
-The fact record never reaches the socket:
+A fact never reaches the socket, because it is not a packet:
 
-1. `FrameWriter::append` encodes the records that `FrameTransform::frame` writes. For a fact
-   record, `FrameTransform::frame` writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
-   writer never encodes the input record.
-2. A part with a frame of the shared cache or of the prepared configuration holds one packet with an id
-   that is not negative. A
-   translated output with a fact record has two records, so it gets no frame. The writer task does
-   not call `FrameTransform::frame` for such a part, and `session_down` would leave the packet
-   unchanged.
-3. A close encodes only the native disconnect body, renumbered by `disconnect`. No record goes
-   through the close path. The writer task frames each batch only through `FrameWriter::frame`, and it
-   drops the batches that are left after a stop.
-4. A broadcast packet goes through `translate_shared` of a connection, unless the connection
-   reuses a frame. A connection has a form only when its facts are published, so a reused frame
-   holds no fact. A fact record stays in the translated records of one connection, and that
-   connection appends them to its own queue. `append_shared` queues the native packet only when
-   the translation left it unchanged.
-5. A fact that a deferred record changes reaches the writer copy at the next fence, in order with
-   that record.
+1. A connection has a shared form only when its facts are taken, so a reused frame holds no fact.
+2. A fact of a deferred append goes behind the deferred records of that append.
+3. The writer task drops the facts that are left after a stop, with their batches.
 
-`append_records` and `append_deferred` count the records that they append. The fact record adds
-one to that count. The only reader of the count is the packet telemetry of the engine bridge, so
-this design accepts the difference.
+This rule replaces the fact record with the id `i32::MIN` (RFD 85). That record made each writer
+copy decode and keep its own registry names.
 
 ### Rule 2: from the queue copy to the reader copy
 
@@ -526,7 +506,7 @@ calls `pass` with the result, so the state of the three copies ends at the same 
 1. **Registry keys of hop 774.** Must be fixed. A valid creative action closes the session.
 2. **Holder ids of hop 775.** Must be fixed. The defect is in the default build. It gives a wrong
    song with no error and no counter.
-3. **Clock id of hop 774.** It goes in the fact record of rule 1, at no added cost.
+3. **Clock id of hop 774.** It goes in the outbound fact of rule 1, at no added cost.
 4. **Game mode of hop 774.** It goes in the reader facts of rule 2. An attack of a spectator behind a
    vanilla server of 26.x then translates to `spectator_action`.
 
@@ -703,7 +683,7 @@ is the only gate.
 
 2026-12-23: The cache of shared frames also serves translated connections. A transform gives the
 client form of a shared packet. RFD 60 gives the life of a frame. This amends point 4 of
-"The path of a frame" and points 2 and 4 of "The fact record never reaches the socket".
+"The path of a frame" and points 2 and 4 of "A fact never reaches the socket" as it was before RFD 85.
 
 2026-12-24: The prepared configuration holds finished frames, and a background task makes the entry
 of an older version. This amends "The prepared configuration" and point 2 of "The fact record never

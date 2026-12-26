@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hasher};
-use std::io::Write;
 
 use alloc::borrow::ToOwned;
 use alloc::string::String;
@@ -8,18 +7,14 @@ use alloc::vec::Vec;
 
 use glam::DVec3;
 use mcrs_minecraft_core::{Baked, Look, RelativeFlags};
-use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
+use mcrs_minecraft_protocol::bytes::{Buf, BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 
-use crate::records::seal;
 use crate::translate_error::{MALFORMED, TranslateError};
 
-pub const FACT_RECORD: i32 = i32::MIN;
-
-pub const ENTITY_RECORD: i32 = FACT_RECORD + 1;
+pub const ENTITY_RECORD: i32 = i32::MIN;
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
 const MIN_Y: &str = "min_y";
@@ -79,13 +74,17 @@ pub struct HolderId<'a> {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct HolderIds(Vec<u8>);
+pub struct HolderIds(Bytes);
 
 impl HolderIds {
-    pub const EMPTY: &'static Self = &Self(Vec::new());
+    #[must_use]
+    pub fn empty() -> &'static Self {
+        static EMPTY: HolderIds = HolderIds(Bytes::new());
+        &EMPTY
+    }
 
     pub fn iter(&self) -> impl Iterator<Item = HolderId<'_>> {
-        let mut input = self.0.as_slice();
+        let mut input: &[u8] = &self.0;
         let mut registry = "";
         core::iter::from_fn(move || {
             if input.is_empty() {
@@ -116,17 +115,19 @@ impl HolderIds {
     ) -> Result<(), TranslateError> {
         let last = self.iter().last();
         let mut last = last.map_or_else(String::new, |holder| holder.registry.to_owned());
+        let mut entries = self.0.to_vec();
         for HolderId { registry, key, id } in holders {
             let id = i32::try_from(id).map_err(|_| TranslateError::Internal)?;
             let named = if registry == last { "" } else { registry };
             (named, key, VarInt(id))
-                .encode(&mut self.0)
+                .encode(&mut entries)
                 .map_err(|_| TranslateError::Internal)?;
             if !named.is_empty() {
                 last.clear();
                 last.push_str(named);
             }
         }
+        self.0 = entries.into();
         Ok(())
     }
 }
@@ -209,42 +210,20 @@ impl RegistryFacts {
 }
 
 impl Tracked<Baked<WriterFacts>> {
-    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let facts = decode_whole(body).map_err(|_| TranslateError::Internal)?;
-        self.value = Baked::new(facts);
+    pub fn take(&mut self) -> Option<Bytes> {
+        let WriterFacts { holder_ids, clock } = &**self.unpublished()?;
+        let mut fact = BytesMut::with_capacity(size_of::<i32>().saturating_add(holder_ids.0.len()));
+        fact.put_i32(*clock);
+        fact.put_slice(&holder_ids.0);
+        Some(fact.freeze())
+    }
+
+    pub fn receive_fact(&mut self, mut fact: Bytes) -> Result<(), TranslateError> {
+        let clock = fact.try_get_i32().map_err(|_| TranslateError::Internal)?;
+        self.value = Baked::new(WriterFacts {
+            holder_ids: HolderIds(fact),
+            clock,
+        });
         Ok(())
-    }
-
-    pub fn publish(&mut self, records: &mut BytesMut) -> Result<(), TranslateError> {
-        let Some(facts) = self.unpublished() else {
-            return Ok(());
-        };
-        let start = records.len();
-        records.put_u32(0);
-        let written = VarInt(FACT_RECORD)
-            .encode((&mut *records).writer())
-            .and_then(|()| facts.encode((&mut *records).writer()))
-            .map_err(|_| TranslateError::Internal)
-            .and_then(|()| seal(records.get_mut(start..).ok_or(TranslateError::Internal)?));
-        if written.is_err() {
-            records.truncate(start);
-        }
-        written
-    }
-}
-
-impl Encode for WriterFacts {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.holder_ids.0.as_slice().encode(&mut w)?;
-        VarInt(self.clock).encode(w)
-    }
-}
-
-impl Decode<'_> for WriterFacts {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        Ok(Self {
-            holder_ids: HolderIds(<&[u8]>::decode(r)?.to_vec()),
-            clock: VarInt::decode(r)?.0,
-        })
     }
 }

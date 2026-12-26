@@ -251,7 +251,7 @@ fn creative_stack<S>(
     }
     let target = c.target()?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.up, HolderIds::EMPTY, &mut session.counters.pruned)
+    let mut stacks = Stacks::new(&c.hop.up, HolderIds::empty(), &mut session.counters.pruned)
         .with_registry_keys(session.registries.keys.get());
     creative_slot(
         rules,

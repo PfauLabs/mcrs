@@ -133,6 +133,9 @@ impl Pipeline {
                 }
             }
         }
+        if let Some(fact) = queue.shared.registries.writer.take() {
+            writer.shared.registries.writer.receive_fact(fact).unwrap();
+        }
     }
 
     pub fn queued(&self) -> Vec<Packet> {

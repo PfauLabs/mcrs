@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::{ConnectionState, Encode, VarInt};
 #[cfg(feature = "oldest-777")]
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
-    Direction, ENTITY_RECORD, FACT_RECORD, Frame, HopContext, Phase, Plan, Records, SessionState,
+    Direction, ENTITY_RECORD, Frame, HopContext, Phase, Plan, Records, SessionState,
     TranslateError, put_record, record_frames, renumber, split_id,
 };
 #[cfg(feature = "oldest-777")]
@@ -123,7 +123,6 @@ pub fn down(
         })
     };
     let state = &mut session.shared;
-    let written = written.and_then(|written| publish_facts(state, id, body, records, written));
     match written {
         Ok(Translated::Written) => {
             state.counters.translated = state.counters.translated.saturating_add(1);
@@ -134,23 +133,6 @@ pub fn down(
     written
 }
 
-fn publish_facts(
-    state: &mut SessionState,
-    id: i32,
-    body: &[u8],
-    records: &mut BytesMut,
-    written: Translated,
-) -> Result<Translated, TranslateError> {
-    if state.registries.writer.is_published() {
-        return Ok(written);
-    }
-    if written == Translated::Unchanged {
-        put_record(records, id, body)?;
-    }
-    state.registries.writer.publish(records)?;
-    Ok(Translated::Written)
-}
-
 pub fn session_down(
     session: &mut Session,
     packet: &[u8],
@@ -158,10 +140,6 @@ pub fn session_down(
     buffers: &mut TranslationBuffers,
 ) -> Result<Translated, TranslateError> {
     let Frame { id, body } = split_id(packet)?;
-    if id == FACT_RECORD {
-        session.shared.registries.writer.read(body)?;
-        return Ok(Translated::Written);
-    }
     if id == ENTITY_RECORD {
         session.shared.track_entity(body)?;
         return Ok(Translated::Written);

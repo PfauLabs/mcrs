@@ -25,37 +25,46 @@ const THRESHOLD: CompressionThreshold = CompressionThreshold(256);
 #[derive(Debug, PartialEq)]
 struct Configured {
     records: Vec<Vec<u8>>,
+    facts: Vec<Bytes>,
     shared: SessionState,
     states: HopStates,
     inbound_fact: Option<ReaderFacts>,
 }
 
-fn configured(mut transform: Transform, records: &[u8]) -> Configured {
+#[derive(Default)]
+struct Sent {
+    records: BytesMut,
+    facts: Vec<Bytes>,
+}
+
+fn configured(mut transform: Transform, Sent { records, facts }: Sent) -> Configured {
     let inbound_fact = transform.take_inbound_fact();
     let Transform::Translated(_, session, _) = &transform else {
         panic!("an older version is translated");
     };
     Configured {
-        records: records_of(records)
+        records: records_of(&records)
             .into_iter()
             .map(<[u8]>::to_vec)
             .collect(),
+        facts,
         shared: session.shared.clone(),
         states: session.states.clone(),
         inbound_fact,
     }
 }
 
-fn send(transform: &mut Transform, packets: &[u8]) -> BytesMut {
+fn send(transform: &mut Transform, packets: &[u8]) -> Sent {
     let mut buffers = TranslationBuffers::default();
-    let mut records = BytesMut::new();
+    let mut sent = Sent::default();
     for packet in records_of(packets) {
-        let written = transform.outbound(packet, Subjects::Any, &mut records, &mut buffers);
+        let written = transform.outbound(packet, Subjects::Any, &mut sent.records, &mut buffers);
         if written.unwrap() == Translated::Unchanged {
-            put_raw(&mut records, packet).unwrap();
+            put_raw(&mut sent.records, packet).unwrap();
         }
+        sent.facts.extend(transform.take_outbound_fact());
     }
-    records
+    sent
 }
 
 fn native() -> (Bytes, PreparedConfiguration) {
@@ -92,21 +101,22 @@ fn install(
     }
 }
 
-fn records_in(parts: &[PreparedPart]) -> BytesMut {
-    let mut records = BytesMut::new();
+fn sent_in(parts: &[PreparedPart]) -> Sent {
+    let mut sent = Sent::default();
     for part in parts {
         match part {
-            PreparedPart::Records(bytes) => records.extend_from_slice(bytes),
+            PreparedPart::Records(bytes) => sent.records.extend_from_slice(bytes),
+            PreparedPart::Fact(fact) => sent.facts.push(fact.clone()),
             PreparedPart::Frame { frame, id } => {
                 let mut decoder = PacketDecoder::new();
                 decoder.queue_bytes(BytesMut::from(&frame[..]));
                 let packet = decoder.try_next_packet(THRESHOLD).unwrap().unwrap();
                 assert_eq!(packet.id, *id);
-                put_record(&mut records, packet.id, &packet.body).unwrap();
+                put_record(&mut sent.records, packet.id, &packet.body).unwrap();
             }
         }
     }
-    records
+    sent
 }
 
 fn custom_registry() -> BytesMut {
@@ -167,17 +177,17 @@ fn a_prepared_configuration_is_what_each_packet_translates_to() {
             ("repeated", &configured_before, THRESHOLD),
         ] {
             let mut by_packet = start.clone();
-            let records = send(&mut by_packet, &native);
-            let expected = configured(by_packet, &records);
+            let sent = send(&mut by_packet, &native);
+            let expected = configured(by_packet, sent);
             let mut installed = start.clone();
             let parts = install(&mut prepared, &mut installed, threshold);
             let framed = parts
                 .iter()
                 .any(|part| matches!(part, PreparedPart::Frame { .. }));
             assert_eq!(framed, matches!(join, "first" | "second"), "{join} join");
-            let records = records_in(&parts);
+            let sent = sent_in(&parts);
             assert!(
-                configured(installed, &records) == expected,
+                configured(installed, sent) == expected,
                 "{} join of protocol {}",
                 join,
                 profile.protocol()
@@ -195,9 +205,9 @@ fn two_joins_of_one_version_share_the_prepared_records() {
             install(&mut prepared, &mut joining.clone(), THRESHOLD)
                 .iter()
                 .map(|part| match part {
-                    PreparedPart::Frame { frame: bytes, .. } | PreparedPart::Records(bytes) => {
-                        bytes.as_ptr()
-                    }
+                    PreparedPart::Frame { frame: bytes, .. }
+                    | PreparedPart::Records(bytes)
+                    | PreparedPart::Fact(bytes) => bytes.as_ptr(),
                 })
                 .collect::<Vec<_>>()
         });

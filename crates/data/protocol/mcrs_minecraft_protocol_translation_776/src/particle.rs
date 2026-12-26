@@ -51,7 +51,7 @@ pub(crate) fn level_particles(
     let start = out.buf.len();
     let mut excess = 0usize;
     let mut degraded = 0u64;
-    let mut stacks = Stacks::new(&hop.down, HolderIds::EMPTY, &mut degraded);
+    let mut stacks = Stacks::new(&hop.down, HolderIds::empty(), &mut degraded);
     let result = burst_packets(&mut stacks, body, rebuilt, out, &mut excess);
     if let Err(error) = result {
         out.buf.truncate(start);

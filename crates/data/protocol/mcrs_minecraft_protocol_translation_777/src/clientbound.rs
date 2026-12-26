@@ -46,7 +46,7 @@ pub(crate) fn lossy(
     let session = &mut *c.session;
     let mut stacks = Stacks::new(
         &c.hop.down,
-        HolderIds::EMPTY,
+        HolderIds::empty(),
         &mut session.counters.degraded,
     );
     c.out
@@ -301,7 +301,7 @@ pub(crate) fn entity_data(
                 stacks.count(1);
             }
             let mut discarded = 0u64;
-            let mut removed = Stacks::new(stacks.remaps(), HolderIds::EMPTY, &mut discarded);
+            let mut removed = Stacks::new(stacks.remaps(), HolderIds::empty(), &mut discarded);
             data_value(&mut removed, e)?;
             return Ok(DataEntry::Removed);
         }

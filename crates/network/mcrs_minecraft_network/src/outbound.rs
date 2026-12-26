@@ -32,6 +32,7 @@ enum OutboundPart {
         count: u32,
     },
     Headed(PacketHead, DeflatedBody),
+    Fact(Bytes),
     Compression(CompressionThreshold),
     Cipher(StreamKey),
     LoginAcknowledged,
@@ -41,9 +42,10 @@ enum OutboundPart {
 impl OutboundPart {
     fn len(&self) -> usize {
         match self {
-            Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed { frames: bytes, .. } => {
-                bytes.len()
-            }
+            Self::Packets(bytes)
+            | Self::Shared(bytes)
+            | Self::Fact(bytes)
+            | Self::Framed { frames: bytes, .. } => bytes.len(),
             Self::Headed(head, body) => head.bytes().len().saturating_add(body.compressed_len()),
             Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
@@ -207,6 +209,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let start = self.records.len();
         write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
         self.translate_from(start, buffers)?;
+        self.push_fact();
         self.bound_records();
         Ok(())
     }
@@ -220,6 +223,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let start = self.records.len();
         write_headed_record(&mut self.records, head, body).map_err(AppendError::Encode)?;
         self.translate_from(start, buffers)?;
+        self.push_fact();
         self.bound_records();
         Ok(())
     }
@@ -276,6 +280,7 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append_translated(&mut self, records: &[u8]) {
         self.records.extend_from_slice(records);
+        self.push_fact();
         self.bound_records();
     }
 
@@ -294,6 +299,14 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_shared(&mut self, packet: Bytes) {
         self.close_records();
         self.push(OutboundPart::Shared(packet));
+        self.push_fact();
+    }
+
+    fn push_fact(&mut self) {
+        if let Some(fact) = self.transform.take_outbound_fact() {
+            self.close_records();
+            self.push(OutboundPart::Fact(fact));
+        }
     }
 
     pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
@@ -306,9 +319,6 @@ impl<T: FrameTransform> WriterQueue<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, TransformFault> {
         let records = self.translate(records, Subjects::Any, buffers)?;
-        if records.is_empty() {
-            return Ok(0);
-        }
         let count = record_packets(&records).count();
         self.append_translated_records(records);
         Ok(count)
@@ -333,6 +343,7 @@ impl<T: FrameTransform> WriterQueue<T> {
                     count: 1,
                 },
                 PreparedPart::Records(records) => OutboundPart::Packets(records),
+                PreparedPart::Fact(fact) => OutboundPart::Fact(fact),
             });
         }
         Ok(true)
@@ -355,6 +366,7 @@ impl<T: FrameTransform> WriterQueue<T> {
             self.close_records();
             self.push(OutboundPart::Packets(records));
         }
+        self.push_fact();
     }
 
     pub(crate) fn append_deferred(
@@ -378,12 +390,13 @@ impl<T: FrameTransform> WriterQueue<T> {
     }
 
     fn defer(&mut self, records: Bytes) -> usize {
-        if records.is_empty() {
-            return 0;
-        }
         let count = record_packets(&records).count();
-        self.deferred_bytes = self.deferred_bytes.saturating_add(records.len());
-        self.deferred.push_back(OutboundPart::Packets(records));
+        let records = (!records.is_empty()).then_some(OutboundPart::Packets(records));
+        let fact = self.transform.take_outbound_fact().map(OutboundPart::Fact);
+        for part in [records, fact].into_iter().flatten() {
+            self.deferred_bytes = self.deferred_bytes.saturating_add(part.len());
+            self.deferred.push_back(part);
+        }
         count
     }
 
@@ -805,6 +818,10 @@ impl<T: FrameTransform> FrameWriter<T> {
                         None => self.chunks.append_headed(&head, &body),
                     };
                     self.framed(appended, Some(head.id()), 1)
+                }
+                OutboundPart::Fact(fact) => {
+                    let applied = self.transform.apply_outbound_fact(fact);
+                    applied.err().map(|fault| self.refuse(fault))
                 }
                 OutboundPart::Compression(threshold) => {
                     self.compression = threshold;

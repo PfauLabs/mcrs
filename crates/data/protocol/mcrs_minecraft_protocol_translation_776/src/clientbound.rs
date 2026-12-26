@@ -91,7 +91,11 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
     let hop = c.hop;
     let (play_sound, body) = frame.body.split_last().ok_or(MALFORMED)?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&hop.down, HolderIds::EMPTY, &mut session.counters.degraded);
+    let mut stacks = Stacks::new(
+        &hop.down,
+        HolderIds::empty(),
+        &mut session.counters.degraded,
+    );
     c.out
         .edit(target::EXPLODE, body, |e| {
             explosion(hop, &mut stacks, *play_sound, e)

@@ -89,6 +89,9 @@ fn deliver(session: &mut Session, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
     if down(session, &packet, &mut out, &mut buffers).unwrap() == Translated::Unchanged {
         return vec![(id, body.to_vec())];
     }
+    if let Some(fact) = session.shared.registries.writer.take() {
+        session.shared.registries.writer.receive_fact(fact).unwrap();
+    }
     let mut delivered = Vec::new();
     for (marked, body) in packets(&out) {
         let packet = [var_int(marked), body].concat();

@@ -100,6 +100,14 @@ impl Pipeline {
                 }
             }
         }
+        if let Some(fact) = queue.shared.registries.writer.take() {
+            writer
+                .shared
+                .registries
+                .writer
+                .receive_fact(fact)
+                .map_err(failed)?;
+        }
         Ok(passed + sent.len())
     }
 }

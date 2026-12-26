@@ -88,6 +88,9 @@ fn replay() -> Replay {
                 ),
             }
         }
+        if let Some(fact) = queue.shared.registries.writer.take() {
+            writer.shared.registries.writer.receive_fact(fact).unwrap();
+        }
     }
     result.counters = queue.shared.counters;
     result.counters.add(writer.shared.counters);

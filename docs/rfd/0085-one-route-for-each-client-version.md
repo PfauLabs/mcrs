@@ -3,7 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: protocol, translation, performance, memory
-- Amends: RFD 59, sections "The path of a frame", "What the copies share" and "State of a hop".
+- Amends: RFD 59, sections "The path of a frame", "What the copies share", "State of a hop" and "Rule 1".
   RFD 65: the engine gets a plan for a whole route beside the rules of one hop.
 
 This RFD says how the translator joins the rules of the hops before the first packet arrives, and
@@ -57,9 +57,12 @@ writes a table for a pair of versions.
 3. **A repeated value is compared by its fingerprint.** Hop 772 must know if the skin of an NPC
    changed. It keeps the length and a 64-bit hash of the last skin that it sent, not the skin. A
    skin that waits for its packet is kept in full.
-4. **Lists of small values are one buffer.** The registry names of the writer copy and the entity
-   data of an NPC are each one buffer of encoded entries, not one allocation for each entry.
-5. **The entity types are a sorted list.** A lookup is a binary search.
+4. **Lists of small values are one buffer.** The registry names and the entity data of an NPC are
+   each one buffer of encoded entries, not one allocation for each entry.
+5. **The registry names have one buffer for each version.** The queue gives them to the writer as
+   one `Bytes` value, beside the packets. The writer copies of all connections that join with one
+   prepared configuration keep the same buffer.
+6. **The entity types are a sorted list.** A lookup is a binary search.
 
 The scratch buffers stay as they are. They belong to a worker, not to a player, and each tick uses
 them. To release them after a tick means to allocate them in the next tick.
@@ -91,18 +94,18 @@ allocator:
 | Part | 777 | 773 | 772 | 769 |
 |---|---|---|---|---|
 | sessions | 3840 → 1344 | 3840 → 1344 | 3840 → 1344 | 3840 → 1344 |
-| registry facts | 64 → 0 | 376 → 440 | 376 → 440 | 3192 → 1032 |
+| registry facts and hop states of the configuration | 64 → 0 | 376 → 409 | 376 → 409 | 3192 → 409 |
 | world facts and hop states | 64 → 64 | 64 → 256 | 64 → 336 | 64 → 336 |
 | entity types | 640 → 512 | 640 → 512 | 640 → 512 | 640 → 512 |
 | NPCs | 0 | 0 | 6976 → 832 | 6976 → 832 |
-| total | 4608 → 1920 | 4920 → 2552 | 11896 → 3464 | 14712 → 4056 |
+| total | 4608 → 1920 | 4920 → 2521 | 11896 → 3433 | 14712 → 3433 |
 
 ## What is not done
 
 - Item stacks, texts, recipes and commands still go from stop to stop. Packets such as `add_entity`,
   `sound`, `recipe_book_add` and `player_info_update` gain at most 20 %.
-- The writer copy still decodes its own registry names. The path from the queue to the writer carries
-  only bytes. To share the names, `FrameTransform` must carry a value beside the bytes.
+- A connection that does not use the prepared configuration keeps its own registry names. This is a
+  join with another compression threshold, or a join after a registry of a plugin.
 
 ## Options not chosen
 
@@ -120,7 +123,6 @@ allocator:
 ## What would reopen this
 
 - A profile where item stacks or texts take most of the time of the translator.
-- A second path from the queue to the writer that can carry a value.
 - A hop whose chunk or entity data difference does not fit `ChunkRules` or `EntityDataRules`.
 
 ## Objections

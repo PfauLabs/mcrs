@@ -125,6 +125,9 @@ impl Driver {
                 }
             }
         }
+        if let Some(fact) = self.queue.shared.registries.writer.take() {
+            self.writer.shared.registries.writer.receive_fact(fact)?;
+        }
         Ok(sent)
     }
 }

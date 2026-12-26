@@ -544,6 +544,7 @@ pub struct TransformFault {
 pub enum PreparedPart {
     Frame { frame: Bytes, id: i32 },
     Records(Bytes),
+    Fact(Bytes),
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
@@ -628,6 +629,14 @@ pub trait FrameTransform: Clone + 'static {
     }
 
     fn apply_inbound_fact(&mut self, _fact: Self::InboundFact) {}
+
+    fn take_outbound_fact(&mut self) -> Option<Bytes> {
+        None
+    }
+
+    fn apply_outbound_fact(&mut self, _fact: Bytes) -> Result<(), TransformFault> {
+        Ok(())
+    }
 
     fn connection_packet<'a>(
         &'a mut self,

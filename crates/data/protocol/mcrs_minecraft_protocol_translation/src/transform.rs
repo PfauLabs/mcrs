@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, Subjects, TransformFault, Translated,
 };
@@ -299,6 +299,24 @@ impl FrameTransform for Transform {
             Self::Native => None,
             Self::Translated(_, session, _) => session.shared.take_reader_facts(),
         }
+    }
+
+    fn take_outbound_fact(&mut self) -> Option<Bytes> {
+        match self {
+            Self::Native => None,
+            Self::Translated(_, session, _) => session.shared.registries.writer.take(),
+        }
+    }
+
+    fn apply_outbound_fact(&mut self, fact: Bytes) -> Result<(), TransformFault> {
+        let Self::Translated(_, session, _) = self else {
+            return Ok(());
+        };
+        let received = session.shared.registries.writer.receive_fact(fact);
+        received.map_err(|error| TransformFault {
+            id: -1,
+            kind: error.into(),
+        })
     }
 
     fn apply_inbound_fact(&mut self, facts: ReaderFacts) {
