@@ -1,3 +1,4 @@
+mod block_path_type;
 mod ground_evaluator;
 mod ground_target;
 mod malus_table;
@@ -14,6 +15,7 @@ mod search_scratch;
 mod state_flags;
 mod targets;
 
+pub use block_path_type::block_path_type;
 pub use ground_evaluator::{GroundEvaluator, MobInputs};
 pub use ground_target::ground_target;
 pub use malus_table::MalusTable;

@@ -1,3 +1,4 @@
+use crate::block_path_type::{path_type_among_neighbours, path_type_over_floor};
 use crate::malus_table::TYPES;
 use crate::path_type_table::PathState;
 use crate::{MobFlags, PathInputs, PathScratch, PathTypeTable, SearchRegion, SectionCache};
@@ -64,28 +65,14 @@ impl<W: CollisionWorld> PathQueries<'_, '_, W> {
         kind
     }
     fn compute_block_type(&mut self, at: BlockPos) -> PathType {
-        let kind = self.state(at).kind;
-        if kind != PathType::Open || at.y == self.region.min_y {
-            return kind;
-        }
-        if let Some(kind) = PathType::over(self.state(at.below()).kind) {
+        let lowest_y = self.region.min_y;
+        if let Some(kind) = path_type_over_floor(at, lowest_y, |at| self.state(at).kind) {
             return kind;
         }
         if self.columns_around_are_safe(at) {
             return PathType::Walkable;
         }
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                for dz in -1..=1 {
-                    if (dx != 0 || dz != 0)
-                        && let Some(kind) = self.state(at.offset(dx, dy, dz)).kind.as_neighbour()
-                    {
-                        return kind;
-                    }
-                }
-            }
-        }
-        PathType::Walkable
+        path_type_among_neighbours(at, |at| self.state(at).kind)
     }
     fn columns_around_are_safe(&mut self, at: BlockPos) -> bool {
         for dx in -1..=1 {

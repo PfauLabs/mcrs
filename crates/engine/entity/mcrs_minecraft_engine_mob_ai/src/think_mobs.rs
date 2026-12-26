@@ -42,7 +42,7 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 struct ThinkPass<'a, A: 'static> {
     tick: u64,
     seed: WorldSeed,
-    world: BlockGoalWorld<'a>,
+    blocks: MobBlocks<'a>,
     players: AiPlayers<'a, 'a, 'a>,
     panic_causes: &'a AiPanicCauses<A>,
 }
@@ -81,10 +81,10 @@ pub(crate) fn think_mobs<A>(
     let pass = ThinkPass {
         tick: now,
         seed: *seed,
-        world: BlockGoalWorld(MobBlocks {
+        blocks: MobBlocks {
             blocks: &blocks,
             table: &tables.collision,
-        }),
+        },
         players: AiPlayers(&players),
         panic_causes: &panic_causes,
     };
@@ -109,7 +109,7 @@ where
         let Some(sensed) = senses.sensed() else {
             return;
         };
-        let step = if self.world.0.takes_step(sensed.body.position, sensed.held) {
+        let step = if self.blocks.takes_step(sensed.body.position, sensed.held) {
             AiStep::Run {
                 tick_count: u64::from(senses.age.get()).saturating_add(1),
             }
@@ -131,13 +131,17 @@ where
         if !is_full_evaluation(tick_count, sensed.key.phase_offset()) {
             return;
         }
+        let world = BlockGoalWorld {
+            blocks: self.blocks,
+            malus: sensed.malus,
+        };
         let turn = Turn {
             tick: self.tick,
             tick_count,
             seed: self.seed,
             view: &view,
             players: &self.players,
-            world: &self.world,
+            world: &world,
         };
         let mut intents = Intents::default();
         let goals = goals.into_inner();

@@ -4,6 +4,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Query;
+use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
@@ -23,12 +24,14 @@ use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AROUND;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AT_PLAYER;
 use mcrs_minecraft_vanilla_mob_ai::PANIC;
 use mcrs_minecraft_vanilla_mob_ai::STROLL;
+use mcrs_voxel::BlockStateId;
 
 const ERRAND: GoalKey = GoalKey::new("test:errand");
 const CACTUS: u32 = 7;
@@ -220,5 +223,38 @@ fn plg_003_a_mob_with_no_mind_runs_its_plugin_goal() {
             world.flush();
         }
         walk_the_errand(&mut errands, pig, case);
+    }
+}
+
+#[test]
+fn ani_005_a_panic_picks_water_only_at_a_water_malus_of_0_and_a_stroll_never_picks_it() {
+    for (costs, panics) in [
+        (None, false),
+        (Some(MalusTable::new([(PathType::Water, 0.0)])), true),
+    ] {
+        let (mut errands, pig) = scene(pig_minds, ControlFlags::MOVE);
+        let world = errands.scene.app.world_mut();
+        world.insert_resource(AiPanicCauses::<FarmAnimalGoals>::new([CACTUS]));
+        world
+            .entity_mut(pig)
+            .insert(costs.clone().unwrap_or_default());
+        let water = errands.blocks.water;
+        errands.fill([-12, 0, -12], [12, 0, 12], water).unwrap();
+        errands
+            .fill([0, 0, 0], [0, 0, 0], BlockStateId::AIR)
+            .unwrap();
+        assert!(
+            !step_until(&mut errands, 1200, |errands| runs(errands, pig, STROLL)),
+            "{costs:?}: each candidate of a stroll is water"
+        );
+        errands
+            .scene
+            .hit(pig, Hit::new(1.0, DamageSource::of(CACTUS)))
+            .expect("the pig has a key and a body");
+        assert_eq!(
+            step_until(&mut errands, 30, |errands| runs(errands, pig, PANIC)),
+            panics,
+            "{costs:?}"
+        );
     }
 }

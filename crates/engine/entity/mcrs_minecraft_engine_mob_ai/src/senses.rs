@@ -15,6 +15,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_pathfind::MalusTable;
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
@@ -28,6 +29,7 @@ pub(crate) struct Senses {
     dying: Has<Dying>,
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
+    malus: Option<&'static MalusTable>,
 }
 
 pub(crate) struct Sensed<'a> {
@@ -38,6 +40,7 @@ pub(crate) struct Sensed<'a> {
     pub(crate) alive: bool,
     pub(crate) held: bool,
     pub(crate) hits: Option<&'a HitRecordState>,
+    pub(crate) malus: Option<&'a MalusTable>,
 }
 
 impl SensesItem<'_, '_> {
@@ -50,6 +53,7 @@ impl SensesItem<'_, '_> {
             alive: !self.dying,
             held: self.held || self.travel.state() == TravelState::Closed,
             hits: self.hits.map(HitRecord::state),
+            malus: self.malus,
         })
     }
 }
