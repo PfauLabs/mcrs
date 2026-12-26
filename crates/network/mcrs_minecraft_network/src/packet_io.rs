@@ -24,8 +24,8 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{MoveGuard, Verdict};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
-    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
-    PacketLife, PreparedPart, Subjects, TransformFault, Translated,
+    Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketFrame,
+    PacketHead, PacketLife, PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -45,7 +45,6 @@ use std::io::ErrorKind;
 use std::mem::{self, MaybeUninit};
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
-#[cfg(not(target_family = "wasm"))]
 use std::pin::pin;
 use std::sync::Arc;
 use std::task::{Poll, ready};
@@ -340,15 +339,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             heartbeat,
         };
 
-        let batches = Batches {
+        let batches = Box::new(Batches {
             queued: outgoing_receiver,
             rest,
             left: None,
-        };
+        });
 
         let frames = FrameReader {
             raw: self.dec.into_unread(),
-            dec: PacketDecoder::new(),
             state: InboundState::new(
                 self.inbound,
                 from_client.then_some(ConnectionState::Login),
@@ -413,13 +411,28 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
 
 struct FrameReader<T: FrameTransform> {
     raw: BytesMut,
-    dec: PacketDecoder,
     state: InboundState,
     switches: flume::Receiver<InboundSwitch<T::InboundFact>>,
     transform: T,
     answers: Option<AnswerCheck>,
     traffic: watch::Sender<Traffic>,
     wake: Option<flume::Sender<()>>,
+}
+
+struct Decoding<T: FrameTransform> {
+    dec: PacketDecoder,
+    translated: Vec<PacketFrame>,
+    buffers: T::Buffers,
+}
+
+impl<T: FrameTransform> Default for Decoding<T> {
+    fn default() -> Self {
+        Self {
+            dec: PacketDecoder::new(),
+            translated: Vec::new(),
+            buffers: T::Buffers::default(),
+        }
+    }
 }
 
 fn spawn_reader<R, T>(
@@ -491,7 +504,6 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
 ) -> EndReason {
     let FrameReader {
         raw,
-        dec,
         state,
         switches,
         transform,
@@ -500,13 +512,17 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
         wake,
     } = frames;
     let mut last: Option<Instant> = None;
-    let mut translated = Vec::new();
-    let mut buffers = T::Buffers::default();
+    let mut decoding: Option<Box<Decoding<T>>> = None;
     let mut sources = 0u32;
     loop {
         if let Err(reason) = state.sync(switches, raw, transform).await {
             return reason;
         }
+        let Decoding {
+            dec,
+            translated,
+            buffers,
+        } = &mut **decoding.get_or_insert_default();
         let frame = match dec.try_next_packet(state.compression) {
             Ok(Some(frame)) => frame,
             Ok(None) => {
@@ -514,8 +530,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
                     dec.queue_bytes(raw.split_to(end));
                     continue;
                 }
-                *dec = PacketDecoder::new();
-                buffers = T::Buffers::default();
+                decoding = None;
                 if let Err(reason) = read_more(reader, raw, state, traffic).await {
                     return reason;
                 }
@@ -527,7 +542,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
             traffic.received_frames = traffic.received_frames.saturating_add(1);
         });
         sources = sources.saturating_add(1);
-        match transform.inbound(&frame, &mut translated, &mut buffers) {
+        match transform.inbound(&frame, translated, buffers) {
             Ok(Translated::Unchanged) => translated.push(frame),
             Ok(Translated::Written) if translated.is_empty() => {
                 if sources > MAX_SOURCES_WITHOUT_OUTPUT {
@@ -772,7 +787,7 @@ struct WriterTask<W, T: FrameTransform> {
 
 fn spawn_writer<W, T>(
     mut task: WriterTask<W, T>,
-    batches: Batches,
+    batches: Box<Batches>,
     end: watch::Sender<Option<EndReason>>,
     released: Released<T>,
 ) where
@@ -802,7 +817,7 @@ fn spawn_writer<W, T>(
 #[cfg(not(target_family = "wasm"))]
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
-    batches: Batches,
+    batches: Box<Batches>,
     end: &watch::Sender<Option<EndReason>>,
     released: &mut Released<T>,
 ) {
@@ -811,7 +826,8 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
         () = &mut writing => return,
         connection = released => drop(connection),
     }
-    if tokio::time::timeout(CLOSE_TIMEOUT, writing).await.is_err() {
+    let closing = Box::pin(tokio::time::timeout(CLOSE_TIMEOUT, writing));
+    if closing.await.is_err() {
         tracing::debug!(
             "the peer did not take its last packets after the connection closed; they were dropped"
         );
@@ -820,7 +836,7 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
 
 async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
-    batches: Batches,
+    batches: Box<Batches>,
     end: &watch::Sender<Option<EndReason>>,
 ) {
     let WriterTask {
@@ -846,7 +862,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
-    mut batches: Batches,
+    mut batches: Box<Batches>,
     writer: &mut PacedWriter<W>,
     frames: &mut FrameWriter<T>,
     signal: &Notify,
@@ -943,7 +959,8 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
                 traffic.sent_bytes = traffic.sent_bytes.saturating_add(bytes as u64);
             });
         };
-        in_time(self.stall, frames.write_to(&mut self.sink, count_sent)).await
+        let step = pin!(frames.write_to(&mut self.sink, count_sent));
+        in_time(self.stall, step).await
     }
 
     fn count_framing(&self, spent: Duration) {
@@ -1926,7 +1943,6 @@ mod tests {
         switches: flume::Receiver<InboundSwitch<()>>,
     ) -> FrameReader<Identity> {
         FrameReader {
-            dec: PacketDecoder::new(),
             raw: BytesMut::new(),
             state: InboundState::new(compression, None, None),
             switches,

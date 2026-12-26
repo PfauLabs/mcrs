@@ -298,7 +298,7 @@ impl<S: FnMut(usize)> Buf for Unsent<'_, S> {
 
 pub(crate) struct FrameChunks {
     encoder: PacketEncoder,
-    cipher: Option<StreamEncryptor>,
+    cipher: Option<Box<StreamEncryptor>>,
     chunks: VecDeque<WireChunk>,
 }
 
@@ -312,13 +312,14 @@ impl FrameChunks {
     }
 
     pub(crate) fn with_cipher(mut self, cipher: Option<StreamEncryptor>) -> Self {
-        self.cipher = cipher;
+        self.cipher = cipher.map(Box::new);
         self
     }
 
     pub(crate) fn switch_cipher(&mut self, key: &StreamKey) {
         self.close_framed();
-        self.cipher.get_or_insert_with(|| StreamEncryptor::new(key));
+        self.cipher
+            .get_or_insert_with(|| Box::new(StreamEncryptor::new(key)));
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &[u8]> {

@@ -71,7 +71,7 @@ const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
 const SHARED_BLOCK_BATCH_BYTES: usize = 16 * 1024;
 
-const PARTS_KEPT_WHILE_IDLE: usize = 16;
+const PARTS_KEPT_WHILE_IDLE: usize = 4;
 
 #[derive(Debug)]
 pub(crate) enum AppendError {
@@ -478,6 +478,7 @@ impl<T> WriterQueue<T> {
         if !self.open.parts.is_empty() {
             self.closed.push_back(mem::take(&mut self.open));
         }
+        self.records = BytesMut::new();
     }
 
     pub(crate) fn pop(&mut self) -> Option<OutboundBatch> {
@@ -667,10 +668,10 @@ pub(crate) enum Stop {
 
 pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     chunks: FrameChunks,
-    hooked: Option<Hooked>,
+    hooked: Option<Box<Hooked>>,
     compression: CompressionThreshold,
     transform: T,
-    buffers: FrameBuffers<T>,
+    buffers: Option<Box<FrameBuffers<T>>>,
     closer: Option<Closer>,
     frames: u64,
 }
@@ -686,14 +687,14 @@ impl<T: FrameTransform> FrameWriter<T> {
             hooked: None,
             compression,
             transform,
-            buffers: FrameBuffers::default(),
+            buffers: None,
             closer: None,
             frames: 0,
         }
     }
 
     pub(crate) fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
-        self.hooked = hook.map(Hooked::new);
+        self.hooked = hook.map(|hook| Box::new(Hooked::new(hook)));
         self
     }
 
@@ -742,8 +743,12 @@ impl<T: FrameTransform> FrameWriter<T> {
     fn capacity(&self) -> usize {
         self.chunks
             .capacity()
-            .saturating_add(self.hooked.as_ref().map_or(0, Hooked::capacity))
-            .saturating_add(self.buffers.capacity())
+            .saturating_add(self.hooked.as_ref().map_or(0, |hooked| hooked.capacity()))
+            .saturating_add(
+                self.buffers
+                    .as_ref()
+                    .map_or(0, |buffers| buffers.capacity()),
+            )
     }
 
     pub(crate) fn release_idle_buffers(&mut self) {
@@ -752,8 +757,8 @@ impl<T: FrameTransform> FrameWriter<T> {
             if let Some(hooked) = &mut self.hooked {
                 hooked.release_buffers();
             }
-            self.buffers = FrameBuffers::default();
         }
+        self.buffers = None;
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
     }
 
@@ -840,7 +845,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         let FrameBuffers {
             translated: record,
             translation,
-        } = &mut self.buffers;
+        } = &mut **self.buffers.get_or_insert_default();
         record.clear();
         let encoded = match state {
             ConnectionState::Configuration => {
@@ -862,20 +867,20 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn append(&mut self, packet: &[u8]) -> Option<Stop> {
-        self.buffers.translated.clear();
-        match self.transform.frame(
-            packet,
-            &mut self.buffers.translated,
-            &mut self.buffers.translation,
-        ) {
+        let FrameBuffers {
+            translated,
+            translation,
+        } = &mut **self.buffers.get_or_insert_default();
+        translated.clear();
+        match self.transform.frame(packet, translated, translation) {
             Ok(Translated::Unchanged) => self.encode(packet),
             Ok(Translated::Written) => {
-                let written = mem::take(&mut self.buffers.translated);
+                let written = mem::take(translated);
                 let stop = record_packets(&written).find_map(|packet| match packet {
                     Ok(packet) => self.encode(packet),
                     Err(truncated) => Some(self.refuse(truncated.into())),
                 });
-                self.buffers.translated = written;
+                self.buffers.get_or_insert_default().translated = written;
                 stop
             }
             Err(fault) => Some(self.refuse(fault)),
@@ -948,9 +953,10 @@ impl<T: FrameTransform> FrameWriter<T> {
         let Some(native) = closer.bodies.body(state, class) else {
             return;
         };
+        let buffers = self.buffers.get_or_insert_default();
         let body = self
             .transform
-            .connection_packet(state, native, &mut self.buffers.translation);
+            .connection_packet(state, native, &mut buffers.translation);
         match self.chunks.append_uncompressed(body, self.compression) {
             Ok(()) => self.frames = self.frames.saturating_add(1),
             Err(error) => warn!("the disconnect could not be framed: {error:#}"),
@@ -959,7 +965,7 @@ impl<T: FrameTransform> FrameWriter<T> {
 }
 
 fn append_packet(
-    hooked: &mut Option<Hooked>,
+    hooked: &mut Option<Box<Hooked>>,
     chunks: &mut FrameChunks,
     packet: &[u8],
     compression: CompressionThreshold,
