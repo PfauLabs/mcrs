@@ -40,9 +40,19 @@ not an exact gain. This RFD does not record the command that produced these valu
 The memory of epoll and io_uring is the mean of four runs, with gaps of 1 ms and 5 ms. No run in
 the table lost a player or had a tick of more than 50 ms.
 
-The mode `tokio` of the new version has only one run, and other work disturbed it. It used 12.2 s
-standing and 11.8 s for the join, with 162.0 MB, and one tick took more than 50 ms. This is more
-than `main` used. The cause can be the other work or the change, and this RFD does not know which.
+A second series compared the mode `tokio` of the new version with the same commit of `main`. The
+runs alternated, and the load of the machine was between 7 and 17 at the start and the end of each.
+
+| Version | Processor time in 20 s | Processor time of the join | Resident memory |
+|---|---|---|---|
+| new version, mode `tokio` | 11.4 s, 10.7 s | 10.0 s, 9.9 s | 160.7 MB, 160.0 MB |
+| `main`, one task for each connection | 11.0 s, 12.8 s | 10.0 s, 10.4 s | 156.9 MB, 158.3 MB |
+| new version, mode `io_uring` | 8.2 s | 9.3 s | 159.8 MB |
+
+The values of `tokio` and `main` overlap, so this series shows no extra processor time for the mode
+`tokio`. Two runs cannot exclude a difference of a few percent. The run of `main` with 12.8 s had one
+tick of more than 50 ms. The mode `tokio` used 1.7 MB to 3.8 MB more memory than `main` in this
+series. This RFD does not know the cause. The two binaries also differ in size.
 
 ## Decision
 
@@ -64,7 +74,8 @@ log names the chosen mode. It also names each mode that `auto` did not take, and
 If a server names io_uring or epoll and the backend does not work, the server does not start. It
 does not take another mode silently.
 
-The two backends exist only on Linux. On another system, `auto` takes tokio.
+The two backends exist only on Linux. On another system, `auto` takes tokio. io_uring needs Linux
+6.1 or newer, because an older kernel does not have all the setup flags that the ring uses.
 
 ### 2. A minimum gap, not a fixed period
 
@@ -97,8 +108,13 @@ cost. Between 0 ms and 1 ms, a shorter series showed for io_uring 10.2 s and 9.4
 does not wait and it does not read a socket. The tokio task and the reader thread both call it.
 A read mode thus changes only when the bytes arrive, not what the server does with them.
 
-When the inbound queue of a player is full, the thread stops the read of that socket. It tries
-again after 5 ms at the latest. The other players do not wait.
+When the inbound queue of a player is full, the thread stops the read of that socket. The same
+occurs while the server holds the packets of a player during a change of state. The thread tries
+again after 5 ms at the latest, so the packets of that player can be up to 5 ms late. The other
+players do not wait.
+
+A socket can fail while its player waits. The thread keeps the error, delivers the packets that it
+has, and then ends the session with that error.
 
 ### 4. A socket moves after the handshake
 
@@ -106,7 +122,10 @@ The tokio runtime accepts the connection, reads the handshake and answers a stat
 the client starts a login, the socket moves to the reader thread. The writer stays a tokio task. A
 connection that is not a TCP socket, such as WebTransport, stays with tokio in each mode.
 
-### 5. A flooder cannot starve a quiet connection
+### 5. A flooder cannot take the buffers of a quiet connection
+
+This rule covers buffers only. The thread also decodes the packets of all players, so the decode
+work of a flooder delays the other players. The section "What gets worse" names this cost.
 
 epoll reads at most 64 KiB from each socket in one pass.
 
@@ -128,22 +147,28 @@ a small read also uses a full buffer.
 A flooder can still empty the common group in the pass in which it starts. The quiet connections
 then get their data one pass later. This can occur one time for each connection.
 
-The test measured the time from a send to its read, with a gap of 1 ms. Each value is the longest
-wait of one run. All packets arrived.
+A separate test program produced the values below. It is not in the repository. It opens TCP
+connections on one machine and calls `Receiver` of `mcrs_socket_recv` directly. Each quiet socket
+sends its clock time, and each flooder writes without a pause for 4 s. The program does not decode
+packets. The gap is 1 ms, and each value is the longest wait of one run. All packets arrived.
 
 | Quiet sockets | Flooders | epoll | io_uring |
 |---|---|---|---|
-| 5 | 0 | 0.08 ms | 0.09 ms |
+| 5 | 0 | 0.09 ms | 0.12 ms |
 | 200 | 0 | 1.1 ms | 1.9 ms |
 | 200 | 1 | 1.1 ms | 1.7 ms |
-| 200 | 8 | 1.4 ms | 1.9 ms |
+| 200 | 8 | 2.1 ms | 1.9 ms |
 
 With only one buffer group and a fixed period of 5 ms, the longest wait of io_uring was about
 17 ms.
 
 ### 6. The players leave when the backend fails
 
-If the kernel returns an error for the backend itself, the thread writes an error to the log. It
+A kernel without memory can refuse a request to io_uring for a short time. The thread then waits
+for 1 ms and tries again. When epoll cannot take back one socket after a pause, only that
+connection ends.
+
+If the kernel returns another error for the backend itself, the thread writes an error to the log. It
 ends each of its connections with that error. A connection that moves to the thread after that
 also ends. The server does not change the read mode while it runs.
 
@@ -158,6 +183,14 @@ also ends. The server does not change the read mode while it runs.
 | The inbound queue of each player and its credits | The queue existed before this RFD. The tick reads it. |
 | The shared handle of the socket | The thread reads and a tokio task writes. The last handle that drops closes the socket. |
 
+The event descriptor also has shared ownership, in the type `Wake`. The thread waits on it. The
+readers and each connection that the thread holds can write to it. No holder is always the last
+one, and a number of a closed descriptor can belong to another file. The last `Wake` that drops
+thus closes the descriptor.
+
+The drop of the write half closes the write side of the connection. The player then sees the end
+of the connection while the thread still reads.
+
 A token has an index and a turn. A late message about an old connection thus cannot reach a new
 connection in the same slot.
 
@@ -169,10 +202,14 @@ thread leaks them. All `unsafe` code for this memory is in `mcrs_socket_recv`.
 
 - The time of arrival of a packet is the time of its pass. It can be up to 1 ms late, but only when
   packets come faster than one in each gap.
+- The packets of a player with a full queue, or of a player that the server holds, can be up to 5 ms
+  late.
+- One thread now decrypts and decodes the packets of all players. Before, tokio divided this work
+  between its threads. A player whose packets cost much decode work delays the other players.
 - The server sees no order between the packets of two players in the same pass. The order of one
   player does not change.
 - One thread holds the reads of all players. A failure of that thread ends all of them.
-- The mode `tokio` can cost more than before this change. The one run does not exclude it.
+- The mode `tokio` used about 3 MB more memory than `main` with 2000 players, in two runs of each.
 - io_uring needs `unsafe` code and about 1.1 MiB of buffers.
 
 ## Options that were rejected
@@ -204,7 +241,22 @@ thread leaks them. All `unsafe` code for this memory is in `mcrs_socket_recv`.
 
 ## Objections
 
-No second agent read this text.
+A review of the change read the code and this text. Its findings and the answers:
+
+1. **A temporary kernel error stopped the reader for all players.** Correct. Section 6 has the new
+   rule.
+2. **A dropped write half left the connection open.** Correct. The drop now closes the write side,
+   and a reset connection is not an error there. The tokio mode does the same.
+3. **io_uring lost the error of a socket that failed during a pause.** Correct. Section 3 has the
+   new rule.
+4. **The rings of io_uring had an alignment of 4096 bytes.** Correct. Some arm64 kernels have larger
+   pages. The kernel now maps the rings, so their alignment is its own page size.
+5. **An idle connection kept its last receive buffer.** Correct for io_uring and epoll. All modes
+   now free an empty buffer before the wait for more bytes.
+6. **Section 5 promised too much, and the source of its values was not clear.** Correct. The section
+   now covers buffers only and names the test program.
+
+Two objections from the author:
 
 1. **A new connection starts in the common group.** This stands. A client that opens many
    connections and floods each of them can delay the quiet connections by one pass each time. The
