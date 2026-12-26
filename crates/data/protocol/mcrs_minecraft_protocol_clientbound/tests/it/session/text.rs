@@ -13,7 +13,8 @@ use mcrs_minecraft_text::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::common::{hex, nbt_tree, sorted};
+use crate::common::{hex, nbt_tree};
+use mcrs_minecraft_registry_fixtures::sorted;
 
 #[test]
 fn non_object_data_types() {
