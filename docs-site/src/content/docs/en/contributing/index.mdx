@@ -17,6 +17,9 @@ sources:
   - .claude/agents/spec-author.md
   - .claude/agents/Explore.md
   - .claude/agents/log-reader.md
+  - .claude/agents/reviewer.md
+  - .agents/rules/translation.md
+  - .claude/hooks/agent-guard.sh
   - .claude/hooks/bash-guard.sh
   - .claude/hooks/edit-guard.sh
   - .github/workflows/checks.yml
@@ -34,9 +37,9 @@ sources:
   - docs/rfd/0002-mission-principles-values.md
   - docs/rfd/0003-using-llms.md
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 import { Aside } from '@astrojs/starlight/components';
@@ -83,13 +86,13 @@ Start from an open issue with a settled Decision and specification. Ask to take 
 | Design | A new crate, dependency or subsystem needs a published RFD. |
 | Project configuration | Changes to `.github/`, `xtask/`, `.config/`, `clippy.toml` or `AGENTS.md` need an issue that asks for them. |
 
-Show the commands you ran and their actual output. Client, renderer and GUI changes need screenshots before and after. In the PR's "Models" section, list every model used and what it did, including code, tests, specs, review or the PR text; write "none" if no model was used. The person opening the PR answers for every line and replies to review questions in their own words.
+Show the commands you ran and their actual output. Client, renderer and GUI changes need screenshots before and after. In a "Models" section of the PR body, list every model used and what it did, including code, tests, specs, review or the PR text; write "none" if no model was used. The person opening the PR answers for every line and replies to review questions in their own words.
 
 A rule violation gets a comment naming the rule and a 72-hour window to fix it before closure. A PR that conflicts with main for seven days without activity is closed. After closure, fix the problem and comment on the PR, or open a new one linking the old one. Following the rules does not guarantee a review or merge. Automated spam and behavior that obstructs review can lead to a ban.
 
 ## The path of a pull request
 
-1. Find or open an issue. A new issue uses one of two forms: a task, which asks for the goal, the settled decision, the observable result, what is out of scope, the check and the specification, or a bug report. A new game behavior needs two issues. The first asks for the specification, and the second asks for the implementation and cites the rule IDs of the specification. The section "A new behaviour" of `docs/clean-room.md` describes the pair.
+1. Find or open an issue. A new issue uses one of two forms: a task, which asks for the goal, the settled decision, the observable result, what is out of scope, the check and the specification, or a bug report. A new game behavior starts with a specification. The author writes it under `docs/spec/`, and the implementation cites its rule IDs. The section "A new behaviour" of `docs/clean-room.md` describes the steps.
 2. Write the specification, or implement an existing one. Implementation starts only when the specification is ready, which means that its section "Unresolved" is empty and no rule has the label `source_suggested`. A test names the rule ID it checks.
 3. Run the tests with the commands below.
 4. Open a PR. The [pull request template](https://github.com/PfauLabs/mcrs/blob/main/.github/pull_request_template.md) asks what you changed and why, what a player, a test or a number shows now, how you checked it, and whether the docs are updated.
@@ -97,7 +100,7 @@ A rule violation gets a comment naming the rule and a 72-hour window to fix it b
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo nextest run --workspace       # everything, before a push
+cargo run -p xtask -- test          # changed crates and their dependents, before a push
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 
@@ -118,8 +121,9 @@ The instructions for coding agents live in the repository. [AGENTS.md](https://g
 | Path | What is there |
 |---|---|
 | [.agents/skills](https://github.com/PfauLabs/mcrs/tree/main/.agents/skills) | Skills that `AGENTS.md` names, such as `rust-style` and `bevy-ecs`. `.claude/skills/` links to the same folders. |
-| [.agents/rules](https://github.com/PfauLabs/mcrs/tree/main/.agents/rules) | One rule file per domain: `codec`, `memory`, `rendering` and `simulation`. The header of a rule lists the crate paths it covers. `.claude/rules/` links to them. |
+| [.agents/rules](https://github.com/PfauLabs/mcrs/tree/main/.agents/rules) | One rule file per domain: `codec`, `memory`, `rendering`, `simulation` and `translation`. The header of a rule lists the crate paths it covers. `.claude/rules/` links to them. |
 | [.claude/agents](https://github.com/PfauLabs/mcrs/tree/main/.claude/agents) | The roles `implementer`, `spec-author` and `reviewer`, and two read-only helpers: `Explore` finds code, and `log-reader` reports the failures in a test or CI log. Each file sets the model of its role. |
+| [.claude/hooks/agent-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/agent-guard.sh) | A Claude Code hook that starts the `Explore` and `log-reader` helpers on the `haiku` model. |
 | [.claude/hooks/bash-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/bash-guard.sh) | A Claude Code hook that rejects `cargo test`, a wait with `sleep` or a polling loop, the debt-growth exception and a shell write to a lint baseline. [Build and test](/docs/en/contributing/build-and-test/) says why `cargo test` is not used. |
 | [.claude/hooks/edit-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/edit-guard.sh) | A Claude Code hook that rejects an edit of a lint baseline, and an edit that adds `#[allow(..)]` or `korsai-ignore` to a Rust file. |
 

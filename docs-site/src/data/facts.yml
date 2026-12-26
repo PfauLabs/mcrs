@@ -1,5 +1,5 @@
-crates: { value: 206, how: "find crates -mindepth 1 -maxdepth 1 -type d | wc -l" }
+crates: { value: 414, how: "find crates -name Cargo.toml | wc -l" }
 fixtures: { value: 57, how: "jq length tools/fixtures.json" }
-root_commands: { value: 22, how: "count literal(NodeId::ROOT, ...) in crates/vanilla/command/mcrs_minecraft_vanilla_command, crates/vanilla/server/mcrs_minecraft_vanilla_access and crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise, minus the alias tp (23 names)" }
-docs_commit: { value: "1cf84286c", how: "the origin/main commit that the last docs update checked against; move it with every update" }
-docs_commit_date: { value: "2026-11-29", how: "git show -s --format=%cs <docs_commit>" }
+root_commands: { value: 30, how: "count the distinct names of add_command(\"...\") in the src folders under crates/vanilla; the aliases tp, tell and w are extra names (33 names)" }
+docs_commit: { value: "5a134c1d0", how: "the origin/main commit that the last docs update checked against; move it with every update" }
+docs_commit_date: { value: "2026-12-27", how: "git show -s --format=%cs <docs_commit>" }

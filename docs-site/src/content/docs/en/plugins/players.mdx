@@ -14,6 +14,8 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
   - crates/engine/core/mcrs_minecraft_engine_bus/src/system_message.rs
   - crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge.rs
+  - docs/rfd/0088-what-a-joining-player-gets-first.md
+  - examples/hologram/src/hologram_plugin.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/player_entered_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
@@ -28,6 +30,9 @@ sources:
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/instance_edit.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/saved_modifier.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/mob_attributes_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/attributes.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/attribute_edit.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/apply_attribute_edit.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/sprint_attribute_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/creative_range_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/send_own_attributes.rs
@@ -80,9 +85,9 @@ sources:
   - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -142,7 +147,7 @@ Inside the world of a player you can insert or edit its components. Do not chang
 
 ## Change an attribute
 
-Max health, movement speed and the two interaction ranges that set the reach are attributes of a player. With `VanillaEntityAttributesPlugin` in the server, every player entity has the component `AttributeInstances` from the crate `mcrs_minecraft_entity_attribute`, and it starts with the bases of the player type, because `PlayerAttributesPlugin` registers it as a required component of `Player`. A system or an observer in the world of the player changes an attribute when it triggers `AttributeEdit` from the crate `mcrs_minecraft_engine_mob_attributes`. `AttributeEdit::instance` takes the entity, an `Attribute`, such as `Attribute::MaxHealth`, and an `InstanceEdit`: `SetBase` sets the base value, `Put` adds or replaces a modifier, and `Remove` takes a modifier away by its id. The sprint plugin puts its modifier on movement speed while a player sprints and removes it when the player stops:
+Max health, movement speed and the two interaction ranges that set the reach are attributes of a player. With `VanillaEntityAttributesPlugin` in the server, every player entity has the component `Attributes` from the crate `mcrs_minecraft_engine_mob_attributes`. It wraps the `AttributeInstances` of the crate `mcrs_minecraft_entity_attribute`, which you read with `instances()`, and it starts with the bases of the player type, because `MobAttributesPlugin` registers it as a required component of `Player`. A system or an observer in the world of the player changes an attribute when it triggers `AttributeEdit` from the same crate. `AttributeEdit::instance` takes the entity, an `Attribute`, such as `Attribute::MaxHealth`, and an `InstanceEdit`: `SetBase` sets the base value, `Put` adds or replaces a modifier, and `Remove` takes a modifier away by its id. The sprint plugin puts its modifier on movement speed while a player sprints and removes it when the player stops:
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/sprint_attribute_plugin.rs" from="fn give_sprint_modifier(" title="The sprint modifier on movement speed" />
 
@@ -201,6 +206,8 @@ mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a
 
 `system_message(session, &text)` builds a chat line, `to(session, payload)` builds any other packet, and `disconnect(session, cause, reason)` ends the connection of the player. All three are functions of `mcrs_minecraft_engine_bus`. Write their result with a `MessageWriter<OutboundPlayerPacket>`: `writer.write(...)` for `to` and `disconnect`, and `writer.write_batch(...)` for `system_message`. `system_message` returns an `Option`, which is `None` when the text cannot be encoded.
 
+A packet about an entity that only your plugin knows, such as an NPC that the plugin encodes itself, goes as `PacketPayload::Scenery { column, packet }` with the column of the entity. While the player joins a dimension, the server holds such a packet until it has sent that column, and for at most 5 seconds. After the join it sends the packet at once. The example `examples/hologram` shows one armor stand this way.[^pr1582]
+
 The three work in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world. When a packet names a player and does not reach them, the server counts it in the metric `mcrs_undeliverable_packets_total` and logs it at the level `debug`. `disconnect` also ends the connection of a player who is still joining. The packets that you wrote to the player before it arrive first, and the packets after it are dropped.
 
 From the host app, send only what does not depend on the world of the player: a chat line, a custom payload or a disconnect. A menu, the inventory, the health and the position belong to a dimension world, so send them from that world. If the host app sends `PacketPayload::OpenScreen`, the client shows a menu that the server does not have. During a change of dimension, a packet from the host app can also arrive before the `respawn` packet of the new world, and the client can then lose the state that it carried.
@@ -221,3 +228,4 @@ Next: [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).
 [^159]: <Status issue={159} /> One registry of persisted components for saving, handover and dimension travel.
 [^pr1064]: <Status pr={1064} state="works" /> Replicates player arm swings through a public request and replaceable input plugin.
 [^pr1079]: <Status pr={1079} state="works" /> Adds self-included swing requests and stationary mob swing replication.
+[^pr1582]: <Status pr={1582} state="works" /> Sends the columns around each joining player first and adds the scenery payload.

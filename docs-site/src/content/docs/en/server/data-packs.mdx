@@ -6,7 +6,7 @@ sidebar:
 kind: how-to
 audience: [admin, jvm]
 stability: changing
-tracking: [299, 316, 317, 876, 956, 1161, 1175]
+tracking: [299, 316, 317, 876, 956, 1161]
 sources:
   - src/main.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs
@@ -41,10 +41,12 @@ sources:
   - pr:1089
   - pr:1091
   - pr:1097
+  - pr:1176
+  - pr:1236
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 import Media from '~/components/Media.astro';
@@ -77,6 +79,8 @@ Invalid world-generation data can stop startup. If the server cannot build the s
 
 The same generator can run without a server or Bevy. The [`worldgen_preview` example](https://github.com/PfauLabs/mcrs/blob/main/examples/worldgen_preview/README.md) writes top views and vertical slices as PNG images, including terrain from extra standard data packs. [Use mcrs as a library](/docs/en/crates/use-as-library/#library-entry-points) describes the generator API.[^1097]
 
+Two more flags give the area as data. `--world <dir>` writes it as Anvil region files, `<dir>/region/r.<x>.<z>.mca`, at the status `full`, with blocks, biomes, heightmaps and block entities, and without light, ticks, structures, entities or `level.dat`. It is for reading the area, not for playing in it, and the columns of the area replace the same columns of an existing region file. `--climate <file>` writes the six climate signals of the dimension (`temperature`, `vegetation`, `continentalness`, `erosion`, `depth` and `weirdness`) as JSON on a grid at sea level, `--climate-step` blocks apart, 4 by default.[^1176] `--out` is optional. A run with only `--climate` samples the noise router and generates no chunk, so a grid over a large area stays cheap.[^1236]
+
 <div class="mcrs-media-row">
 <Media src="picture/worldgen-preview-top-block.png" alt="Top view of 384 by 384 blocks: forest, plains, a river and lakes" caption="top_block.png, the map colour of the highest block" />
 <Media src="picture/worldgen-preview-height.png" alt="Grey heightmap of the same area" caption="height.png, the surface height" />
@@ -90,9 +94,11 @@ The server cannot reload a pack while it runs, so restart it after changing one.
 
 ## Next
 
-[Connections, proxies and operators](/docs/en/server/connections/) covers how players reach the server and who receives operator rights.
+[Connections and proxies](/docs/en/server/connections/) and [Who can join: accounts, old clients and limits](/docs/en/server/login/) cover how players reach the server and who receives operator rights.
 
 [^1089]: <Status pr={1089} state="works" /> Adds extra local packs and a join position through server settings.
+[^1176]: <Status pr={1176} state="works" /> Writes the preview area as region files and its climate as JSON.
+[^1236]: <Status pr={1236} state="works" /> Writes the climate of the preview area without generating it.
 [^1097]: <Status pr={1097} state="works" /> Adds server-free area generation and previews, and stacks extra standard packs.
 [^pr1091]: <Status pr={1091} state="works" /> Builds the generator of a dimension without Bevy and exits with an error on invalid world-generation data.
 [^316]: <Status issue={316} /> Plans the reload of data packs while the server runs.

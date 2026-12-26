@@ -1,3 +1,555 @@
+- id: '2026-12-27'
+  date: '2026-12-27'
+  from_date: '2026-11-29'
+  from: 1cf84286c
+  to: 5a134c1d0
+  commits: 209
+  prs: 209
+  authors: 6
+  highlights:
+  - en: "The target is now the 26.4 release, and the server checks accounts in online mode by default; it can be started offline for local use, and the owner of an embedded server joins without an account."
+    ru: "Целевая версия теперь релиз 26.4, а сервер по умолчанию проверяет аккаунты в онлайн-режиме; для локальной работы его можно запустить офлайн, а владелец встроенного сервера входит без аккаунта."
+    prs: [1259]
+    issues: [914]
+  - en: "Vanilla clients of releases 1.21.4 to 26.3 can join the 26.4 server: the network edge translates the protocol step by step, a Cargo feature sets the oldest release that a build accepts, and the beta data pack now needs MCRS_LOCAL_PACKS=beta."
+    ru: "Ванильные клиенты версий с 1.21.4 по 26.3 заходят на сервер 26.4: протокол переводится по шагам на сетевой границе, самую старую версию, которую принимает сборка, задает feature в Cargo, а датапаку beta теперь нужен MCRS_LOCAL_PACKS=beta."
+    prs: [1316, 1317, 1324, 1326, 1370, 1433, 1575]
+    issues: [538, 539]
+  - en: "A player with a vanilla client of 26.1 or later now swims in water, and a client of 26.2 or older is no longer disconnected when another packet arrives between the two packets of its teleport confirmation."
+    ru: "Игрок с ванильным клиентом 26.1 и новее теперь плавает в воде, а клиент 26.2 и старше больше не отключается, когда между двумя пакетами его подтверждения телепорта приходит другой пакет."
+    prs: [1556, 1463]
+    issues: []
+  - en: "MCRS_MAX_PLAYERS, MCRS_MAX_PLAYERS_PER_IP and MCRS_JOIN_RATE set the join limits, MCRS_BIND_ADDRESS the address and MCRS_NETWORK_READ_MODE how the server reads sockets; it sends at most 16 columns of view unless MCRS_MAX_VIEW_DISTANCE is higher, and players see each other's skin layers and main arm."
+    ru: "MCRS_MAX_PLAYERS, MCRS_MAX_PLAYERS_PER_IP и MCRS_JOIN_RATE задают лимиты входа, MCRS_BIND_ADDRESS - адрес, который слушает сервер, MCRS_NETWORK_READ_MODE - способ чтения сокетов; сервер теперь отправляет не больше 16 колонок обзора, если не поднять MCRS_MAX_VIEW_DISTANCE, а игроки видят слои скина и основную руку друг друга."
+    prs: [1531, 1535, 1558, 1581]
+    issues: []
+  - en: "The server accepts players that BungeeCord forwards, with BungeeGuard tokens; MCRS_FORWARDING names the proxy, a proxy on another machine goes into MCRS_FORWARDING_PROXIES, and an embedding app can lay out compressed frames for its own proxy."
+    ru: "Сервер принимает игроков, которых пересылает BungeeCord, с токенами BungeeGuard; MCRS_FORWARDING называет прокси, прокси на другой машине указывают в MCRS_FORWARDING_PROXIES, а приложение со встроенным сервером может раскладывать сжатые фреймы под свой прокси."
+    prs: [1466, 1465]
+    issues: [1461]
+  - en: "MCRS_METRICS_ADDRESS turns on an endpoint in the Prometheus format with tick times, connections, joins, bytes, caches, entities and columns; it is off by default and has no password, so keep its port closed."
+    ru: "MCRS_METRICS_ADDRESS включает endpoint в формате Prometheus: время тиков, соединения, входы, байты, кеши, сущности и колонки; по умолчанию он выключен и пароля не имеет, поэтому порт наружу не открывайте."
+    prs: [1472]
+    issues: []
+  - en: "An embedding app can open a saved world read-only with WorldFolder::ReadOnly, leave out world generation or only the structures, and build without commands, gameplay or worldgen through Cargo features; the generate_structures option of a world now works."
+    ru: "Приложение со встроенным сервером может открыть сохраненный мир только для чтения через WorldFolder::ReadOnly, убрать генерацию мира или только структуры и собрать сервер без команд, геймплея или генерации мира через Cargo features commands, gameplay и worldgen; параметр мира generate_structures теперь работает."
+    prs: [1544, 1473, 1536, 1574]
+    issues: []
+  - en: "On Windows the server saves the world when its console window closes; on x86-64 Linux the server binary uses jemalloc, so its build needs make and a C compiler, and the brand shows the project, version and commit."
+    ru: "В Windows сервер сохраняет мир, когда закрывается окно консоли; на x86-64 под Linux бинарник сервера использует jemalloc, поэтому сборке нужны make и компилятор C, а бренд сервера показывает проект, версию и коммит."
+    prs: [1503, 1502, 1530, 1532, 1507]
+    issues: []
+    states: {"1503": "partial"}
+  - en: "The effect command adds and clears status effects; the client follows rain, thunder and the world clocks from the server and draws rain fog, void darkness and the fog of the medium around the camera, with blindness and darkness applied."
+    ru: "Команда effect выдает и снимает эффекты; клиент получает от сервера дождь, грозу и мировые часы и рисует туман дождя, тьму пустоты и туман среды, в которой находится камера, с учетом слепоты и тьмы."
+    prs: [1345, 1307, 1356, 1366]
+    issues: [339, 1220, 966]
+  - en: "Entity selectors find every loaded entity, so commands reach item entities and falling blocks; summon can spawn a warden, which stands still, execute can test predicates, and the environmentattribute command is new."
+    ru: "Селекторы находят любую загруженную сущность, поэтому команды достают до предметов на земле и падающих блоков; summon создает вардена, но он стоит на месте, execute проверяет предикаты, и появилась команда environmentattribute."
+    prs: [1315, 1415, 1259]
+    issues: []
+    states: {"1415": "partial"}
+  - en: "The say, me, msg, kick and stop commands work, one cancellable ChatEvent covers chat lines and the messages of say, me and msg, and the world has a difficulty that the difficulty command, a client request or MCRS_DIFFICULTY sets."
+    ru: "Работают команды say, me, msg, kick и stop, одно отменяемое событие ChatEvent охватывает строки чата и сообщения say, me и msg, а у мира появилась сложность: ее задают команда difficulty, запрос клиента или MCRS_DIFFICULTY."
+    prs: [1347, 1339]
+    issues: []
+  - en: "The client shows the health HUD with poisoned and withered hearts and the regeneration wave, air bubbles, an experience bar, a crosshair, an outline on the aimed block and a death screen; a dead player cannot act until the respawn."
+    ru: "Клиент показывает здоровье с отравленными и иссушенными сердцами и волной регенерации, пузырьки воздуха, полосу опыта, прицел, контур блока под прицелом и экран смерти; мертвый игрок не может действовать до возрождения."
+    prs: [1209, 1348, 1367, 1382, 1476, 1375]
+    issues: [1196]
+  - en: "The client draws the frog, the pig, the player and the warden from the original Bedrock files of the game, which it downloads itself, and plays their animation controllers; the mobs look and move as in the Bedrock edition."
+    ru: "Клиент рисует лягушку, свинью, игрока и вардена по исходным файлам Bedrock из игры, которые скачивает сам, и проигрывает их контроллеры анимаций; мобы выглядят и двигаются как в Bedrock Edition."
+    prs: [1431]
+    issues: []
+  - en: "Item tooltips show enchantment lines, italic text is drawn, keybind text shows its default key, and new client keys reload chunks (F3+A), clear the chat (F3+D), switch to spectator and back (F3+N) and toggle advanced tooltips (F3+H)."
+    ru: "В подсказках предметов видны строки зачарований, курсив рисуется, текст keybind показывает клавишу по умолчанию, а новые клавиши клиента перезагружают чанки (F3+A), очищают чат (F3+D), включают режим наблюдателя и возвращают прежний (F3+N) и включают расширенные подсказки (F3+H)."
+    prs: [1358, 1359, 1386, 1391, 1384]
+    issues: [1021, 1022, 1026, 1148, 1212]
+    states: {"1384": "partial"}
+  - en: "The client colours grass, leaves and water from the biomes around each block, with a Biome Blend option from 0 to 7, the Controls screen has an Operator Items Tab button, and creative tabs follow the server's feature flags."
+    ru: "Клиент красит траву, листву и воду по биомам вокруг каждого блока, в настройках появился параметр Biome Blend от 0 до 7, на экране управления - кнопка Operator Items Tab, а вкладки творческого инвентаря учитывают feature-флаги сервера."
+    prs: [1560, 1474, 1388]
+    issues: [1033, 1031]
+  - en: "Column loading no longer hangs or loses writes when a dimension closes, a failed generation is retried up to 3 times, and an I/O error or a block entity that fails to decode no longer costs the saved column."
+    ru: "Загрузка колонок больше не зависает и не теряет записи при закрытии измерения, неудачная генерация повторяется до 3 раз, а из-за ошибки ввода-вывода или блочной сущности, которая не декодируется, сохраненная колонка больше не теряется."
+    prs: [1225, 1238, 1240, 1460, 1529]
+    issues: [1239]
+  - en: "The latency of a player is the real round trip, a client that stops answering sees a timeout text, and a player gets the last packets before a ban, a second login or a shutdown disconnects them."
+    ru: "Пинг игрока равен реальному времени туда и обратно, клиент, который перестал отвечать, видит текст о тайм-ауте, а игрок получает последние пакеты до того, как его отключит бан, второй вход под тем же именем или остановка сервера."
+    prs: [1432, 1438, 1439, 1491, 1516, 1540]
+    issues: []
+  - en: "The server answers login and configuration packets between two ticks, translates and compresses shared packets, registries and tags once for each client version, and sends each joining player the 25 columns around it first; a benchmark joins thousands of bots."
+    ru: "Сервер отвечает на пакеты логина и конфигурации между двумя тиками, общие пакеты, реестры и теги транслирует и сжимает один раз на версию клиента, а каждому входящему игроку первыми отправляет 25 колонок вокруг него; бенчмарк подключает тысячи ботов."
+    prs: [1494, 1496, 1467, 1495, 1518, 1559, 1568, 1582]
+    issues: []
+  - en: "Columns are generated, lit and decoded from disk on one pool, dimensions open off the main thread, get no input while idle and give network ids to their own entities, and x86-64 Linux and Windows builds need AVX2 and FMA."
+    ru: "Колонки генерируются, освещаются и декодируются с диска в одном пуле, измерения открываются вне главного потока, не получают ввод в простое и сами выдают сетевые id своим сущностям, а сборкам для x86-64 под Linux и Windows нужны AVX2 и FMA."
+    prs: [1501, 1513, 1555, 1547, 1548, 1541, 1542, 1564, 1565, 1539, 1538]
+    issues: []
+  - en: "Fences, panes, bars, walls and fence gates connect to their neighbours; a sword attack on the ground also sweeps nearby mobs, an attack in a fall is a critical hit, and attacks add exhaustion, still without sounds and sweep particles."
+    ru: "Заборы, панели, решетки, стены и калитки соединяются с соседними блоками; удар мечом на земле задевает соседних мобов, удар в падении наносит критический урон, а атаки добавляют истощение, пока без звуков и частиц размашистого удара."
+    prs: [1344, 1396]
+    issues: []
+  - en: "A player under water loses air and then takes drowning damage, the client gets the air supply, and the game rules fall_damage, fire_damage, drowning_damage and freeze_damage switch those hits off for players."
+    ru: "Игрок под водой теряет воздух и затем получает урон от утопления, клиент получает запас воздуха, а игровые правила fall_damage, fire_damage, drowning_damage и freeze_damage отключают такие удары по игрокам."
+    prs: [1394]
+    issues: [108]
+  - en: "The client stays on the Joining world screen until the columns around the player are loaded and lit; MCRS_JOIN_DISTANCE sets how many columns the server waits for, and MCRS_KEEP_SPAWN_LOADED keeps the spawn columns loaded on an empty server."
+    ru: "Клиент остается на экране Joining world, пока колонки вокруг игрока не загружены и не освещены; MCRS_JOIN_DISTANCE задает, скольких колонок сервер ждет, а MCRS_KEEP_SPAWN_LOADED держит колонки у спавна мира загруженными на пустом сервере."
+    prs: [1371, 1493]
+    issues: []
+  - en: "MCRS_DEFAULT_GAMEMODE now also applies to a saved world and is written to its level.dat, a Creative player who leaves in flight joins in flight again, and a plugin changes the game mode of a player with the ChangeGameMode event."
+    ru: "MCRS_DEFAULT_GAMEMODE теперь действует и на сохраненный мир и записывается в его level.dat, игрок в креативе, который вышел в полете, после входа снова летит, а плагин меняет режим игры игрока событием ChangeGameMode."
+    prs: [1390, 1490]
+    issues: [1214]
+  - en: "A plugin can refuse a login and react to a join or a leave through the Auth, Login, Join and Leave events, and it can change or turn off the join and leave lines in chat."
+    ru: "Плагин может отказать во входе и реагировать на вход и выход игрока через события Auth, Login, Join и Leave, а строки о входе и выходе в чате можно изменить или выключить."
+    prs: [1464]
+    issues: [283]
+  - en: "A plugin builds the tab list as a tree of entities with columns, ranks, a header and a footer, shows another list to some players and hides a player for a typed reason; the cap of 80 entries is gone."
+    ru: "Плагин собирает список игроков как дерево сущностей с колонками, рангами, заголовком и подвалом, показывает части игроков другой список и скрывает игрока по причине, заданной типом; лимита в 80 записей больше нет."
+    prs: [1354, 1437, 1488, 1489]
+    issues: []
+  - en: "A plugin can place displays, item frames and armor stands, which the mcrs client does not draw yet, send a mob to a target and give it a goal; mobs walk around walls, and MCRS_DEBUG_VIEWS shows their paths to operators."
+    ru: "Плагин может ставить дисплеи, рамки и стойки для брони, которые клиент mcrs пока не рисует, отправить моба в нужное место и дать ему свою цель; мобы обходят стены, а MCRS_DEBUG_VIEWS показывает их пути операторам."
+    prs: [1426, 1523]
+    issues: [1416, 1203, 1218]
+  - en: "A plugin declares a command as a tree of nodes with add_command: the compiler checks the argument values, a system suggests values, a plugin adds its own argument type, and a handler can wait for data that loads later."
+    ru: "Плагин объявляет команду как дерево узлов через add_command: значения аргументов проверяет компилятор, подсказки дает система, плагин добавляет свой тип аргумента, а обработчик может дождаться данных, которые загружаются позже."
+    prs: [1528]
+    issues: [1509]
+  - en: "A program that builds the client passes resource packs above the vanilla pack, and the GUI takes sprites through atlases/gui.json; custom payloads and title, team, map, boss bar and sound packets are typed, and titles and boss bars are drawn."
+    ru: "Программа, которая собирает клиент, может передать ресурс-паки поверх ванильного пака, а GUI берет спрайты через atlases/gui.json; custom payload и пакеты title, team, map, boss bar и sound типизированы, а клиент рисует заголовки и боссбары."
+    prs: [1380, 1373, 1409, 1378, 1428, 1475]
+    issues: [1300, 1303, 1301, 1417, 1413]
+  - en: "Crates live in folders by layer under crates/, and many are renamed by capability; the packet, connection and login crates return their own error types, and no check confirms that a crate builds without Bevy, without std or for wasm32."
+    ru: "Крейты разложены по папкам слоев в crates/, многие переименованы по назначению; крейты пакетов, соединения и логина возвращают собственные типы ошибок, а сборку крейта без Bevy, без std и под wasm32 больше ничто не проверяет."
+    prs: [1248, 1251, 1262, 1280, 1422, 1470]
+    issues: [1271]
+  - en: "Health, body state and attributes of an entity are components with one owner plugin each; a plugin registers a persisted component once, writes an inventory slot in any game mode and learns each gesture on a menu button through EntryPress."
+    ru: "Здоровье, тело и атрибуты сущности стали компонентами, у каждого один плагин-владелец; плагин регистрирует сохраняемый компонент один раз, пишет в слот инвентаря в любом режиме игры и узнает каждый жест на кнопке меню через EntryPress."
+    prs: [1337, 1350, 1372, 1342, 1379, 1510]
+    issues: [1304, 1319, 1302]
+  breaking: []
+  all:
+  - pr: 1585
+    title: "fix(network): send the map pictures around a joining player before its far columns"
+  - pr: 1584
+    title: "fix(protocol): keep names and forms that an older client cannot read out of its packets"
+  - pr: 1582
+    title: "feat(network): send the columns around each joining player first"
+  - pr: 1581
+    title: "feat(network): read the sockets of players through io_uring or epoll"
+  - pr: 1579
+    title: "fix(protocol): correct the frostbite data and the block entity texts for older clients"
+  - pr: 1578
+    title: "feat(server): send only the tags that a client reads on request"
+  - pr: 1576
+    title: "refactor(protocol): translate a level chunk only through the plan of the route"
+  - pr: 1575
+    title: "perf(protocol)!: one route for each client version and only the missing registries for older clients"
+  - pr: 1574
+    title: "perf!: less memory for standing players and a lobby without unused parts"
+  - pr: 1568
+    title: "perf: less memory for each connection and faster first columns in a burst of joins"
+  - pr: 1565
+    title: "feat(entity)!: allocate entity ids in each dimension"
+  - pr: 1564
+    title: "refactor(engine)!: key a dimension by its label and drop the cell ids"
+  - pr: 1560
+    title: "feat(client)!: colour each block by the biomes around it"
+  - pr: 1559
+    title: "perf(engine)!: keep the tick under 50 ms while thousands of players join"
+  - pr: 1558
+    title: "fix(player)!: send the skin parts and the main arm, and limit the view distance"
+  - pr: 1556
+    title: "fix(world)!: send the fluid count of a chunk section, so that players swim"
+  - pr: 1555
+    title: "perf(engine)!: build a dimension off the main thread"
+  - pr: 1548
+    title: "perf(engine): send no input to an idle dimension"
+  - pr: 1547
+    title: "perf(engine)!: run the stages of all dimensions on shared pools"
+  - pr: 1544
+    title: "feat(world)!: open a saved world read-only"
+  - pr: 1543
+    title: "build: use chugun in place of kiln"
+  - pr: 1542
+    title: "perf(command)!: make the system of a command on its first run"
+  - pr: 1541
+    title: "perf(engine)!: bake the block and loot tables once for all dimensions"
+  - pr: 1540
+    title: "perf(network): hold no buffers and no copies of the state for an idle connection"
+  - pr: 1539
+    title: "perf(block): store each distinct per-state row once"
+  - pr: 1538
+    title: "perf(command): register a command system together with its input"
+  - pr: 1536
+    title: "feat(worldgen)!: make the structures a plugin and hold only what a server can place"
+  - pr: 1535
+    title: "feat(mcp): run the launcher and the client control on Windows"
+  - pr: 1532
+    title: "perf(server): keep freed pages of jemalloc for two seconds"
+  - pr: 1531
+    title: "feat(server): set the player limit and the limits of one address from the environment"
+  - pr: 1530
+    title: "perf(server): use jemalloc in the server binary on x86-64 Linux"
+  - pr: 1529
+    title: "feat(enchantment): type the effects of an enchantment"
+  - pr: 1528
+    title: "feat(command)!: give plugins typed commands, live suggestions and data that loads later"
+  - pr: 1523
+    title: "feat(mob-ai)!: send a mob to a block or to an entity, from its mind or from any system"
+  - pr: 1519
+    title: "fix(data)!: keep the JSON or NBT format of a value until its type is known"
+  - pr: 1518
+    title: "perf(network)!: compress the registries and the tags once for each client version"
+  - pr: 1517
+    title: "feat(network)!: send no ping in the play state"
+  - pr: 1516
+    title: "fix(server): send a player the last packets before a ban, a new login or a shutdown"
+  - pr: 1514
+    title: "feat(chat): check the chat session of a player against the services keys"
+  - pr: 1513
+    title: "perf(persistence)!: decode saved columns in the pool"
+  - pr: 1510
+    title: "feat(inventory)!: report each gesture on a menu button"
+  - pr: 1507
+    title: "feat(server): report the project, the version and the commit in the brand, and set version 0.6.0"
+  - pr: 1505
+    title: "fix(protocol)!: decode particle, profile and chat session data and ignore unknown registry fields"
+  - pr: 1503
+    title: "fix(server): save the world when the Windows console closes"
+  - pr: 1502
+    title: "build: link the Windows dev build with the LLVM backend"
+  - pr: 1501
+    title: "perf(worldgen)!: supply columns by readiness, on one pool and with one write"
+  - pr: 1497
+    title: "perf(worldgen): hand the parsed structure templates to the plan build and release them"
+  - pr: 1496
+    title: "perf(login)!: answer login and configuration packets between two ticks"
+  - pr: 1495
+    title: "perf(network): deflate a player chat line once for all its recipients"
+  - pr: 1494
+    title: "perf(login): send login and configuration packets in the tick that writes them"
+  - pr: 1493
+    title: "feat(respawn)!: keep the entry columns at the world spawn loaded on request"
+  - pr: 1492
+    title: "perf(server): add the lobby_load example that reports the cost of each player"
+  - pr: 1491
+    title: "fix(bridge)!: deliver a packet that a host system sends to one player"
+  - pr: 1490
+    title: "fix(server)!: let a stated default game mode win over the save"
+  - pr: 1489
+    title: "feat(engine)!: send no header or footer of the player list"
+  - pr: 1488
+    title: "fix(replication)!: give a hidden player no rank and no place in the cap"
+  - pr: 1478
+    title: "perf(replication): select the listed players in one pass over a reused buffer"
+  - pr: 1476
+    title: "feat(hud): render poison, wither, regeneration wave and hunger effects"
+  - pr: 1475
+    title: "feat(gui-atlas): resolve GUI sprites through atlases/gui.json and scale container backgrounds"
+  - pr: 1474
+    title: "feat(gui-options): add Operator Items Tab toggle to Controls screen"
+  - pr: 1473
+    title: "fix(engine)!: load the saved columns of a dimension that has no generator"
+  - pr: 1472
+    title: "feat(metrics)!: export the health of a server to Prometheus"
+  - pr: 1471
+    title: "feat(entity-gpu): draw more than 16 client entity definitions"
+  - pr: 1470
+    title: "test!: remove repeated tests, share set-ups and drop the portability check"
+  - pr: 1469
+    title: "fix(player)!: tell a player the properties of its own profile"
+  - pr: 1467
+    title: "perf(network)!: translate and compress a column once per client version"
+  - pr: 1466
+    title: "feat(network)!: accept players forwarded by BungeeCord"
+  - pr: 1465
+    title: "feat(network)!: lay out compressed frames for a proxy with a frame hook"
+  - pr: 1464
+    title: "feat(login)!: public connection events and removable join and leave announcers"
+  - pr: 1463
+    title: "fix(translation): confirm a teleport at the destination that the server sent"
+  - pr: 1460
+    title: "fix(persistence)!: never treat an I/O error of a region file as damage"
+  - pr: 1459
+    title: "fix(client-jar): build without warnings on Windows"
+  - pr: 1450
+    title: "refactor!: typed conversion errors, private region state and GUI fixtures out of the library"
+  - pr: 1446
+    title: "perf(client-light): scope reblock invalidation to affected sections and evict orphaned bricks"
+  - pr: 1445
+    title: "fix(client-terrain): compact draw buckets when dead quads grow large"
+  - pr: 1439
+    title: "fix(bridge): despawn the socket entity on disconnect"
+  - pr: 1438
+    title: "fix(protocol)!: keep no working memory for an idle connection"
+  - pr: 1437
+    title: "feat(player)!: let a plugin keep a player out of the player list"
+  - pr: 1435
+    title: "feat(translation)!: prepare the registries once for each client version"
+  - pr: 1433
+    title: "feat(translation): join from vanilla clients 1.21.4 and 1.21.5"
+  - pr: 1432
+    title: "fix(network): measure keep-alive in the connection tasks"
+  - pr: 1431
+    title: "feat(entity): draw the mobs from the original Bedrock files and play animation controllers"
+  - pr: 1428
+    title: "feat(protocol): type the title, team, map, boss bar and sound packets and draw titles and boss bars"
+  - pr: 1426
+    title: "feat(entity)!: let a plugin own still entities built from components"
+  - pr: 1425
+    title: "fix(command): deliver the kill of a player in another dimension"
+  - pr: 1422
+    title: "refactor!: return typed errors from the packet and login crates"
+  - pr: 1415
+    title: "feat(command): let summon spawn a warden"
+  - pr: 1409
+    title: "feat(client): let plugins intercept the mouse wheel"
+  - pr: 1406
+    title: "perf(entity-view): skip per-frame input updates for tick-rate and stopped entities"
+  - pr: 1405
+    title: "feat(entity-gpu): support Molang variables, random numbers, state channels and clip delays"
+  - pr: 1402
+    title: "fix(client-jar): report unreadable launcher settings instead of skipping them silently"
+  - pr: 1401
+    title: "build: drop a korsai finding that exists only on macOS"
+  - pr: 1400
+    title: "build: lint with korsai 0.13.0 and cache its driver through kiln"
+  - pr: 1399
+    title: "build: read workspace paths at run time instead of compile time"
+  - pr: 1397
+    title: "fix(network,recorder): remove TCP timing races in RawConnection::flush and tee tests"
+  - pr: 1396
+    title: "feat(player-attack): implement sweep attacks, crits, player KB, and exhaustion"
+  - pr: 1394
+    title: "feat(drowning): implement server air supply and drowning damage"
+  - pr: 1393
+    title: "fix(mcp): report exited and zombie clients in client_state and wait"
+  - pr: 1392
+    title: "fix(entity-render): fit entity frame buffer capacities to device storage limits"
+  - pr: 1391
+    title: "feat(font): resolve default keybind labels in ClientLanguage"
+  - pr: 1390
+    title: "fix(player): restore saved creative flight on join"
+  - pr: 1389
+    title: "feat(inventory): limit creative hotbar pick up all and drag to hotbar entries"
+  - pr: 1388
+    title: "feat(client): keep enabled features in session state for creative content"
+  - pr: 1387
+    title: "feat(gui): log item models that exceed item icon caps"
+  - pr: 1386
+    title: "feat(gui): draw italic text"
+  - pr: 1384
+    title: "feat(client): add F1 guard, F3+A/D/N/P chords, and chord movement suppression"
+  - pr: 1382
+    title: "feat(hud): render air supply bubbles from synced air and eyes_in_water"
+  - pr: 1380
+    title: "feat(assets): load resource packs above the vanilla pack"
+  - pr: 1379
+    title: "feat(inventory): add mode-agnostic player slot write action"
+  - pr: 1378
+    title: "feat(network): add typed play-state custom payloads"
+  - pr: 1377
+    title: "docs(spec): add client-sound and server-sounds specifications"
+  - pr: 1375
+    title: "feat(render): implement block selection outline and high-contrast option"
+  - pr: 1373
+    title: "feat(client): configure the offscreen frame period"
+  - pr: 1372
+    title: "feat(persistence): make the host the owner of persisted codecs"
+  - pr: 1371
+    title: "fix(login): prepare the spawn before the configuration ends"
+  - pr: 1370
+    title: "feat(translation): join from vanilla clients 1.21.6 to 26.3 through hops as rules"
+  - pr: 1369
+    title: "docs(spec): add client-air-hud and entity-fluids specs and confirm drowning/pose rules"
+  - pr: 1367
+    title: "feat(hud): render experience bar and level number from set_experience"
+  - pr: 1366
+    title: "feat(client): sync weather and clock state from network packets"
+  - pr: 1365
+    title: "fix: derive the player entity type and enchantment effects at the start of the tick"
+  - pr: 1364
+    title: "fix: clear the clippy, unused dependency and korsai findings on main"
+  - pr: 1363
+    title: "refactor: derive registry resources in systems and remove the registries-derived plugin"
+  - pr: 1361
+    title: "docs(ecs-lint): name the wrapper in the user Cargo config to lint without kiln"
+  - pr: 1360
+    title: "build: run the ECS lint driver through kiln and use the new front-end thread flag"
+  - pr: 1359
+    title: "feat(gui): show enchantment descriptions in tooltips"
+  - pr: 1358
+    title: "feat(hud): toggle advanced tooltips with F3+H"
+  - pr: 1357
+    title: "perf(client): load light colour corpora asynchronously"
+  - pr: 1356
+    title: "fix(environment): restore synced timeline periods"
+  - pr: 1355
+    title: "docs(agent): skeleton before logic and structure rules in review"
+  - pr: 1354
+    title: "feat(tab-list)!: move the player list to the host and build it from entities"
+  - pr: 1353
+    title: "docs(rfd): rewrite RFD 58 as the design of the entity physics pass"
+  - pr: 1352
+    title: "docs(agent): agent lifetime and an explicit model choice for the implementer"
+  - pr: 1350
+    title: "fix(physics): owned body, defences, AI state and client step (RFD 58 step 3, part 2)"
+  - pr: 1349
+    title: "docs(spec): owner login, guest fallback and two difficulty sets in one tick"
+  - pr: 1348
+    title: "feat(hud): client health HUD on the owned health components"
+  - pr: 1347
+    title: "feat(chat)!: signed chat commands with say, msg, me, kick and stop"
+  - pr: 1345
+    title: "feat(fog): rain, void and medium fog with status effects and the effect command"
+  - pr: 1344
+    title: "feat(block): implement fence, pane, bars, wall, and gate connections"
+  - pr: 1343
+    title: "refactor(world): column traces by channel and the block simulation state"
+  - pr: 1342
+    title: "feat(inventory)!: menu sync by change, one owner for sync state"
+  - pr: 1341
+    title: "perf(world): one column lifecycle state and a split tick pace"
+  - pr: 1340
+    title: "docs(spec): item_stack argument, clear command, component wire forms and command error trees"
+  - pr: 1339
+    title: "feat(world): difficulty state, requests and the level packets of a dimension change"
+  - pr: 1338
+    title: "docs(rfd): move command grammars to the wire layer"
+  - pr: 1337
+    title: "fix(physics): steps 1 to 3.6 of the entity physics pass: owned health, steering and the command settle"
+  - pr: 1336
+    title: "docs(agent): fix stale references and report caps in agent instructions"
+  - pr: 1335
+    title: "docs(spec): item contents, equipment effects, text parse, SNBT text tree and chat checks"
+  - pr: 1334
+    title: "build(agent): agent models, work shape, waiting and debt guards"
+  - pr: 1333
+    title: "docs(spec): msg, tellraw, kick, stop, item, difficulty and settled questions"
+  - pr: 1332
+    title: "fix(block-entity): send empty components of a plain banner"
+  - pr: 1331
+    title: "fix(translation): log the fault kind, share the section mapping and reuse the trade scratch"
+  - pr: 1327
+    title: "build(agent): land a branch that is only behind without a new unreviewed head"
+  - pr: 1326
+    title: "feat(translation): translate the native protocol for 26.2 and 26.1 clients"
+  - pr: 1325
+    title: "docs(spec): say, give, world border, particle options and translation 772 to 774"
+  - pr: 1324
+    title: "feat(translation): translate the native protocol for 26.3 clients"
+  - pr: 1317
+    title: "feat(data): carry the chunk codec, the biome zoom in random, the item shapes and the translation assets"
+  - pr: 1316
+    title: "feat(network)!: endpoint profile, frame transform seams, writer report and close texts"
+  - pr: 1315
+    title: "fix(command): select every loaded entity, not only players and mobs"
+  - pr: 1314
+    title: "fix(client): keep option overrides out of the saved options and let the cull keys be unbound"
+  - pr: 1313
+    title: "fix(server): broadcast scope, look on a pending teleport and the clock rate on join"
+  - pr: 1311
+    title: "build: mark generated sources, check crates with their own features, pick block and spectator_action"
+  - pr: 1310
+    title: "test(teleport): run each accept case through one fixture"
+  - pr: 1309
+    title: "fix(dimension): send the ticking state after the chunk load start"
+  - pr: 1308
+    title: "fix(ci): install korsai without shadowing cargo and rustc"
+  - pr: 1307
+    title: "fix(world-clock): send the clocks to a player that joins or changes dimension"
+  - pr: 1306
+    title: "build(xtask): lint with korsai instead of deslop-please"
+  - pr: 1305
+    title: "fix(teleport): take the rotation of an accepted teleport and reject non-finite accepts"
+  - pr: 1292
+    title: "chore(agents): cut agent instructions and process gates"
+  - pr: 1291
+    title: "perf(client-jar): fetch only the web build's assets, located by a baked hint instead of the central directory"
+  - pr: 1290
+    title: "refactor(mob-ai): apply a mob decision in the tick it is made"
+  - pr: 1289
+    title: "refactor(worldgen): borrowed buffers, staging fixes and one column extent"
+  - pr: 1287
+    title: "fix(workspace): set the workspace root for the fixture crates when MCRS_WORKSPACE_ROOT is unset"
+  - pr: 1283
+    title: "fix(client-jar): load the web client's vanilla assets in ranges on a slow link and report their progress"
+  - pr: 1280
+    title: "refactor: a dimension is one world; remove cells"
+  - pr: 1278
+    title: "docs: replicate entities inside the dimension world (RFD 57); logic over borrowed data"
+  - pr: 1267
+    title: "refactor(mob): run the mob AI as one pass over mob components"
+  - pr: 1266
+    title: "refactor(mob): split the mob AI crates into AI, goals and vanilla goals"
+  - pr: 1262
+    title: "refactor!: principles, crate boundaries by capability, the text model and the first fixes"
+  - pr: 1261
+    title: "ci(coderabbit): leave the generated item definitions out of the review"
+  - pr: 1260
+    title: "ci: use the toolchain baked into the self-hosted runner image"
+  - pr: 1259
+    title: "feat: target the 26.4 release with both online login forms"
+  - pr: 1258
+    title: "ci: keep the hosted test build within the runner memory"
+  - pr: 1257
+    title: "ci: restructure the checks workflow"
+  - pr: 1256
+    title: "fix(server): load the breaker client before the cross-cell break test sends its action"
+  - pr: 1254
+    title: "ci(nightly): repair the nightly full tests"
+  - pr: 1253
+    title: "ci(xtask): drop ecs-lint from the push trigger"
+  - pr: 1252
+    title: "ci: run the self-hosted checks in sequence with step timeouts"
+  - pr: 1251
+    title: "refactor(workspace): delete the deslop-please baseline and move items to the shape model"
+  - pr: 1248
+    title: "refactor(workspace): cut crates by the crate rule and make deslop-please green"
+  - pr: 1244
+    title: "test(worldgen): lay out each structure start once in the reaching oracle"
+  - pr: 1242
+    title: "fix(client-jar): fetch the jar in the test setup when the data pack cache is warm"
+  - pr: 1240
+    title: "fix: column loading hangs, lost writes on close and unbounded growth"
+  - pr: 1238
+    title: "fix(host): close a dimension without waiting, and check only the columns a view left"
+  - pr: 1236
+    title: "feat(worldgen): write the climate of the preview area without generating it"
+  - pr: 1225
+    title: "perf: keep singleplayer columns loading and frames steady while the player flies"
+  - pr: 1221
+    title: "perf(worldgen): cut full-chunk generation cost"
+  - pr: 1219
+    title: "docs(site): add screenshots, clips and a video from the media bucket"
+  - pr: 1217
+    title: "fix(client-gui): draw no chat and no hotbar under the level loading screen"
+  - pr: 1216
+    title: "docs(spec): hide the whole HUD while the level loading screen shows"
+  - pr: 1210
+    title: "ci: keep a lint baseline that only shrinks"
+  - pr: 1209
+    title: "feat(client-gui): open the screens as entities and keep a dead player out of the world"
+  - pr: 1208
+    title: "docs(site): update guides, news and status through 1cf84286c"
+  - pr: 1207
+    title: "perf(pathfind): cut the cost of a search and pin its results"
+  - pr: 1206
+    title: "perf(worldgen): use every core for generation and seed fresh light per column"
+  - pr: 1205
+    title: "feat(mob-control): follow a path of several nodes"
+  - pr: 1204
+    title: "feat(pathfind): add the path search"
+  - pr: 1176
+    title: "feat(worldgen): write the preview area as region files and its climate as JSON"
+  - pr: 1145
+    title: "docs(rfd): versions, network seams and the translation cursor"
+  - pr: 1121
+    title: "feat(pathfind): add the ground node evaluator"
 - id: '2026-11-29'
   date: '2026-11-29'
   from_date: '2026-11-23'

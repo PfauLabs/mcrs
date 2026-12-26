@@ -42,6 +42,11 @@ sources:
   - crates/app/client/mcrs_minecraft_client_entity_view/src/name_tag.rs
   - crates/app/mcrs_minecraft_client/src/web.rs
   - README.md
+  - docs/rfd/0059-versions-and-protocol-compatibility.md
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/block/block_connections.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/tests/it/online_login.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/effect_command.rs
+  - assets/mcrs/reports/packets.json
   - issue:180
   - issue:412
   - issue:388
@@ -51,9 +56,9 @@ sources:
   - crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs
   - tools/mcrs_minecraft_mcp/README.md
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -91,7 +96,7 @@ An issue that says "planned" states a direction. It has no date and it is not a 
 
 ## What is not planned
 
-- Saves, data packs and server cores of older game versions. mcrs implements one version at a time and translates only the protocol of older clients.[^412]
+- Older game versions in saves, data packs and game behavior. mcrs implements one version at a time, and an older client joins only through protocol translation at the network edge.[^412]
 - Datafixers. A save is read at exactly the targeted data version, and an unknown field is a loud error.[^388]
 - A facade or a Bukkit-like API crate.[^437] This decision covers only the facade. A plugin loader for jar, wasm or scripts has no decision yet.
 

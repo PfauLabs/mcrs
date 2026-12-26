@@ -11,8 +11,14 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_state.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_event.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
+  - examples/hologram/src/hologram_plugin.rs
+  - docs/rfd/0067-plugin-owned-entities.md
+  - pr:1426
   - issue:437
   - issue:180
   - issue:279
@@ -32,9 +38,9 @@ sources:
   - issue:316
   - issue:412
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -63,13 +69,14 @@ The table lists what your code can already do, with the issue or the pull reques
 | Intercept and cancel a chat line | `ChatEvent`, which an observer can cancel. `CommandEvent` does the same for a command line | <Status pr={636} state="works" /> |
 | Refuse a login, react to a join or a leave, change the join and leave lines | `Auth`, `Login`, `Join` and `Leave`; see [Observe a login, a join and a leave](/docs/en/plugins/players/#observe-a-login-a-join-and-a-leave) | <Status pr={1464} state="works" /> |
 | Register your own command | `add_command` with a typed command tree | <Status pr={579} state="works" /> |
-| Query mobs in your own system | Mobs are Bevy entities with motion and attributes; a supported brain adds an optional brain component | <Status pr={1077} state="works" /> |
+| Place an entity without physics or AI: a display, an item frame, an armor stand | Spawn it from components: a kind such as `TextDisplay`, `still_body` and one component for each value. [Spawn a hologram or another still entity](/docs/en/plugins/still-entities/) shows it | <Status pr={1426} state="works" /> |
+| Query mobs in your own system | Mobs are Bevy entities with motion and attributes; a mob with supported AI rules has the optional AI component `MobAiState` | <Status pr={1077} state="works" /> |
 | Send a mob somewhere, stop it, or give one mob a mind of its own | The component `Navigation` and the commands `set_mind` and `clear_mind`; see [Drive a mob](/docs/en/plugins/mobs/) | <Status pr={1523} /> |
 | Give one mob a goal of your own, or remove a vanilla goal of it | `add_mob_goal`, `MobGoals` and `remove_goal`; see [Give a goal to one mob](/docs/en/plugins/mobs/#give-a-goal-to-one-mob) | <Status pr={1523} /> |
 | See the path and the goals of a mob in a vanilla client | `MobDebugPlugin`; see [See what a mob does](/docs/en/plugins/mobs/#see-what-a-mob-does) | <Status pr={1523} /> |
 | Change damage and respawn rules | Filter `PendingHits`, read `Damaged` and `Died`, or write `RespawnRequest`; see [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) | <Status pr={1082} state="works" /> |
 
-The entry point is [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). It creates the app and adds `MinecraftServerPlugins`, [the plugin group](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) of the server.
+The entry point is [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). It creates the app and adds `MinecraftServerPlugins`, [the plugin group](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs) of the server.
 
 ## What is not there yet
 

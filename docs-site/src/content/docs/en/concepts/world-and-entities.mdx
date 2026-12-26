@@ -34,9 +34,9 @@ sources:
   - crates/data/protocol/mcrs_minecraft_client_column/src/columns.rs
   - crates/data/storage/mcrs_minecraft_volume/src/columns.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 
@@ -58,11 +58,11 @@ Each dimension has its own Bevy world and tick, and a local query sees only the 
 
 ## Tickets decide what is hot
 
-Player tickets keep columns loaded and supply simulation coverage. Loading tickets live on columns; simulation coverage and section stages live in the world module's `lifecycle/` code. Cold space stays outside the active simulation.
+Player tickets keep columns loaded and supply simulation coverage. Loading tickets and simulation coverage live in the crate `mcrs_minecraft_engine_column_lifecycle`, and the stages of a section in `mcrs_minecraft_engine_section`. Cold space stays outside the active simulation.
 
 ## Volumes become the one API for reading the world
 
-Several code paths read blocks: the chunk crate, the world generator, the light engine, the mesher and the client. Each of them had a view of its own and answered "section not loaded" in its own way. One layer-3 crate called `mcrs_minecraft_volume` now gives them one API.[^486]
+Several code paths read blocks: the chunk crate, the world generator, the light engine, the mesher and the client. Each of them had a view of its own and answered "section not loaded" in its own way. One crate of the game data layer called `mcrs_minecraft_volume` now gives them one API.[^486]
 
 A volume has bounds. For each section it says whether the section may be written, is read-only, belongs to another owner, is not loaded, or is outside. Nothing loads on access, and errors are types you can match.
 

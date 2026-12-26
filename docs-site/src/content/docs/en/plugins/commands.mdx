@@ -42,6 +42,8 @@ sources:
   - pr:1077
   - pr:1078
   - pr:1082
+  - pr:1315
+  - docs/spec/argument-entity.md
   - issue:283
   - issue:285
   - issue:1509
@@ -182,7 +184,7 @@ You can also stop a command before it runs. The server raises `CommandEvent` in 
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs" from="fn cancel_for_known_players(" title="Test: an observer that cancels a command" />
 
-[Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) explains when `/damage` and `/kill` take effect and how to observe or cancel their hits. A command that selects several mobs enumerates mobs within one tile by network entity id, rather than by insertion order.[^pr1077]
+[Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) explains when `/damage` and `/kill` take effect and how to observe or cancel their hits. A selector tests every entity that the server holds in a loaded chunk, whatever its type, so `kill` also reaches an item entity or a falling block.[^pr1315] A command that selects several mobs enumerates mobs within one tile by network entity id, rather than by insertion order.[^pr1077]
 
 ## What does not work yet
 
@@ -197,3 +199,4 @@ Next: [Read player data](/docs/en/plugins/players/).
 [^285]: <Status issue={285} /> Tracks the command tree with permission levels and the commands packet.
 [^283]: <Status issue={283} /> Tracks public player events that a plugin can cancel.
 [^pr1077]: <Status pr={1077} state="works" /> Moves vanilla command targets to ECS mobs and changes their order within a tile.
+[^pr1315]: <Status pr={1315} state="works" /> Makes every entity in a loaded chunk a candidate of an entity selector.

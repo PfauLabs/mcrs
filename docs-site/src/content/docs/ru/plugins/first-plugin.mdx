@@ -3,7 +3,7 @@ title: "Первый плагин: счетчик тиков"
 description: "Как добавить собственный Bevy-плагин в сервер mcrs: правка src/main.rs в клоне репозитория."
 sidebar:
   order: 5
-translated_from: 1cf84286c
+translated_from: f8fb518ba
 ---
 
 import Status from '~/components/Status.astro';
@@ -72,7 +72,7 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 Тестовый плагин ничего не печатает. Тест проверяет, что счетчик больше нуля в обоих мирах, через `ticks::<true>(...)` в том же файле. Команда ниже запускает этот тест, и тот же прием использует тест чата.[^pr636]
 
 ```bash
-cargo test -p mcrs_minecraft_server --test it dimension_plugins::
+cargo nextest run -p mcrs_minecraft_server --test it dimension_plugins::
 ```
 
 Для этой страницы мы команду не запускали. В репозитории нет строки лога для этого плагина, поэтому ожидаемого лога здесь нет. Если он вам нужен, добавьте вызов `tracing::info!` в свою систему.

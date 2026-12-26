@@ -9,6 +9,8 @@ stability: changing
 tracking: [17, 18, 330, 331, 332, 334, 335, 336, 337, 344, 346, 506, 1059, 1150, 1202]
 sources:
   - docs/entity-render.md
+  - docs/rfd/0069-entity-pose-model.md
+  - pr:1431
   - docs/entity-render-budget.md
   - crates/render/world/mcrs_minecraft_render_terrain/src/arenas.rs
   - crates/render/world/mcrs_minecraft_render_terrain/src/cull.rs
@@ -38,18 +40,14 @@ sources:
   - crates/render/world/mcrs_minecraft_render/src/name_tag.rs
   - crates/render/world/mcrs_minecraft_render/src/world_text.rs
   - crates/app/client/mcrs_minecraft_client_entity_view/src/sign_text_layout.rs
-  - crates/app/gui/mcrs_minecraft_gui_hud/src/health_hud.rs
-  - crates/app/gui/mcrs_minecraft_gui_in_world/src/death_screen_plugin.rs
   - crates/app/mcrs_minecraft_client/src/native.rs
   - crates/app/mcrs_minecraft_client/src/web.rs
   - crates/render/entity/mcrs_minecraft_entity_library/src/impostor_frame.rs
   - crates/render/entity/mcrs_minecraft_entity_gpu/src/impostor_atlas.rs
   - docs/spec/client-entity-render.md
   - docs/spec/client-sign-text.md
-  - docs/spec/client-health-hud.md
   - pr:1056
   - pr:1062
-  - pr:1085
   - issue:16
   - issue:37
   - issue:506
@@ -69,16 +67,18 @@ sources:
   - pr:1159
   - pr:1177
   - pr:1179
-  - pr:1187
+  - pr:1392
+  - crates/render/entity/mcrs_minecraft_entity_gpu/src/gpu_buffers.rs
+  - crates/app/client/mcrs_minecraft_client_entity_view/src/name_tag.rs
   - pr:1375
   - docs/rfd/0084-block-outlines-as-entities.md
   - docs/spec/client-block-visuals.md
   - crates/render/world/mcrs_minecraft_render/src/block_outline.rs
   - crates/app/client/mcrs_minecraft_client_terrain/src/block_outline.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -119,6 +119,8 @@ The design in `docs/entity-render.md` aims at 100,000 mobs in one world without 
 
 The ECS holds the state of each mob, and the GPU holds a projection of that state in a persistent slot. The CPU writes a slot only when something changes, which means a packet, a tick or a script input. The GPU does the rest, and only for visible mobs: it culls, computes the poses, expands the faces and draws. The poses come from Molang, the expression language that the client entity definitions use, and `mcrs_molang` lowers the Molang channels to WGSL shader code.
 
+The models and animations are the unmodified Bedrock files of the frog, the pig, the player and the warden. The repository keeps no copy of them: `bedrock_objects.json` in `mcrs_minecraft_client_jar` pins a tag of the `Mojang/bedrock-samples` repository with the size and SHA-1 of each file, and the client fetches the files itself. Without a connection on the first start, the client draws no mob and writes one line to the log. A mob therefore looks and moves as in the Bedrock edition, not as in the Java edition. Animation controllers play as well: the state of a controller lives on the CPU, and the GPU blends the poses of its states.[^pr1431] [RFD 69](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0069-entity-pose-model.md) records the decision.
+
 The note defines three execution paths of the mobs for graphics adapters of different capabilities.
 
 | Path | What it needs |
@@ -131,11 +133,11 @@ Only the full path of the mobs is built. The renderer runs the entity passes whe
 
 ## Far mobs are flat images
 
-A mob that is far away does not need its full rig, the set of bones that poses the model. For each pair of a model and a texture, the renderer bakes a small set of views. A set has 16 yaws and 9 elevations at 64 by 64 texels and takes about 4.7 MB. A far mob is then drawn as an impostor, which is one quad that shows the nearest view. The renderer bakes a set lazily, when a model and a texture first appear on an active mob. Full rigs have a cap, and impostors have none. The note records the cost of each step and the choices that did not help.
+A mob that is far away does not need its full rig, the set of bones that poses the model. For each pair of a model and a texture, the renderer bakes a small set of views. A set has 16 yaws and 9 elevations at 64 by 64 texels and takes about 4.7 MB. A far mob is then drawn as an impostor, which is one quad that shows the nearest view. The renderer bakes a set lazily, when a model and a texture first appear on an active mob. Full rigs have a cap, and impostors have none. The cap shrinks to fit the storage buffer limit of the device, 128 MiB by default, so a device with that limit draws fewer full rigs and a device that cannot hold even one skips the mobs with a warning.[^1392] The note records the cost of each step and the choices that did not help.
 
 <Media src="picture/client-mobs-near-and-far.png" alt="Fifty pigs on a flat world, from a few blocks away to the horizon" caption="Pigs from 8 to 125 blocks away" />
 
-A player draws through the same passes. Its skin is a layer of the entity textures that the renderer writes when the skin arrives, so a new skin needs no rebuild. A player with a skin keeps the full rig at each distance, because a baked view would keep an old skin. The server sends the pose of each player, and the client draws another player sneaking, swimming, crawling, sleeping, gliding or in a spin attack with the animations of the pinned Bedrock files. The camera and the ray that finds the target block follow the eye height of the pose of the local player.[^970] A program with no server, such as a world viewer, adds a player with `host_living_entity` from `mcrs_minecraft_entity_visual`, moves it through its `Motion` component, and gives it a model with the `PlayerModel` component and a skin with the `PlayerSkin` component. The rules are in `docs/spec/client-player-render.md`.
+A player draws through the same passes. Its skin is a layer of the entity textures that the renderer writes when the skin arrives, so a new skin needs no rebuild. A player with a skin keeps the full rig at each distance, because a baked view would keep an old skin. The server sends the pose of each player, and the client draws another player sneaking, swimming, crawling, sleeping, gliding or in a spin attack with the animations of the pinned Bedrock files. The camera and the ray that finds the target block follow the eye height of the pose of the local player.[^970] A program with no server, such as a world viewer, adds a player with `host_living_entity` from `mcrs_minecraft_engine_entity_visual`, moves it through its `Motion` component from `mcrs_minecraft_entity_visual`, and gives it a model with the `PlayerModel` component and a skin with the `PlayerSkin` component, both from `mcrs_minecraft_entity_view`. The rules are in `docs/spec/client-player-render.md`.
 
 <div class="mcrs-media-row">
 <Media src="picture/client-player-pose-standing.png" alt="Another player named Alex standing" caption="Another player standing" />
@@ -148,7 +150,7 @@ The survival inventory screen and the survival tab of the creative inventory dra
 
 The [crate map](/docs/en/crates/overview/) lists the reusable GUI crates and their responsibilities.
 
-Chat, container and creative screens and the game mode switcher use screen entities with an Escape policy. The remaining client screens still use `Screen`; the [GUI split RFD](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0005-gui-crates.md) lists the later migration steps. Changes between creative and survival inventories follow the [client screen rules](/docs/en/client/overview/#what-is-missing).
+Screens are entities on `ScreenStack`; [Extend the client from a plugin](/docs/en/client/extend/#screens-are-entities-on-screenstack) describes how a screen enters the stack and what its escape rule does.
 
 Chat, screens and tooltips flatten text through `mcrs_minecraft_text_flatten`. Selector text stays literal; unresolved score and NBT content display nothing. A malformed translation template displays the whole template. Chat and creative search use the same edit-box drawing model, with a caret that blinks from the time the box gains focus.
 
@@ -162,7 +164,7 @@ Name tags face the camera above players and named mobs. A host's `NameTag` takes
 <Media src="picture/client-name-tag-sneaking-hidden.png" alt="The same wall with no tag, because the player behind it is crouching" caption="A crouching player's tag stays hidden" />
 </div>
 
-`NameTagPlugin` in `mcrs_minecraft_client::name_tag` is included by `ClientTerrainPlugin`. A host can add it after the renderer and entity plugins, set `NameTag` on an entity and mark the camera's entity with `CameraEntity`. Tags are hidden while the HUD is hidden. The client does not yet supply the crosshair target or passenger state to the visibility check, so those rules do not affect tags yet. Team visibility and a score line below the name are also absent. The text pass works on the minimal WebGL2 path even though that path draws no entity models.[^1062]
+`NameTagPlugin` in `mcrs_minecraft_client_entity_view` is included by `ClientTerrainPlugin`. A host can add it after the renderer and entity plugins, set `NameTag` on an entity and mark the camera's entity with `CameraEntity`. The client supplies the hidden-HUD state, so F1 hides the tags. It does not yet supply the crosshair target or passenger state to the visibility check, so those rules do not affect tags yet. Team visibility and a score line below the name are also absent. The text pass works on the minimal WebGL2 path even though that path draws no entity models.[^1062]
 
 Signs share the font and glyph atlas with name tags. Standing and wall signs draw each side's text only toward its viewer, so looking from inside a sign no longer shows the far side mirrored. The fix applies to both rendering paths.[^1056]
 
@@ -180,10 +182,6 @@ Every block outline is an entity with an `Outline` component. `OutlineRenderPlug
 | Replace the shape | Leave out `BlockOutlinePlugin`, spawn an entity with `TargetOutline` and write its `Outline` after `TargetOutlineSystems`. |
 
 `OutlineStyle` holds the normal look and the high-contrast look separately, so a new normal colour keeps the accessibility option working. The [block outline example](https://github.com/PfauLabs/mcrs/blob/main/examples/block_outline/) restyles the aimed block and outlines a whole ore vein. The outline does not follow the random offset of flowers and bamboo yet, and it ignores the world border.[^1375]
-
-## Health and death use GUI plugins
-
-The health HUD draws hearts and food from the local player's `Health`, `FoodLevel` and maximum-health attribute, and the death screen's button requests respawn. [Health and death](/docs/en/client/overview/#health-and-death) lists the display limits; the [crate map](/docs/en/crates/overview/) lists the GUI crates, and the HUD rules are in [`docs/spec/client-health-hud.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/client-health-hud.md).[^1085]
 
 ## Where the rules are
 
@@ -204,5 +202,6 @@ Two more pieces of work are planned: a bound on memory at 96 columns, and render
 [^506]: <Status issue={506} /> Tracks rendering that embeds in a host app, which owns the window and the camera.
 [^1062]: <Status pr={1062} state="works" /> Adds name tags with host inputs and records the inputs the client does not yet supply.
 [^1056]: <Status pr={1056} state="works" /> Culls sign text seen from behind its plane.
+[^pr1431]: <Status pr={1431} state="works" /> Draws the mobs from the original Bedrock files and plays animation controllers.
+[^1392]: <Status pr={1392} state="works" /> Fits the entity frame buffers to the storage limits of the device.
 [^1375]: <Status pr={1375} state="works" /> Adds block outlines as entities and the high-contrast option.
-[^1085]: <Status pr={1085} state="works" /> Adds the removable health HUD and death-screen plugins.

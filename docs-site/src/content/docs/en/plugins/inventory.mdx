@@ -6,7 +6,7 @@ sidebar:
 kind: tutorial
 audience: [jvm, rust]
 stability: changing
-tracking: [115, 521, 660, 895, 896, 981]
+tracking: [115, 521, 660, 895, 896]
 sources:
   - crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs
   - crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_server_plugin.rs
@@ -83,7 +83,6 @@ sources:
   - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_creative_packet.rs
   - crates/data/protocol/mcrs_minecraft_protocol_serverbound/src/serverbound.rs
   - crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/item/stack/wire_frame.rs
-  - crates/render/gui/mcrs_minecraft_gui_screen/src/screen_entry.rs
   - crates/app/gui/mcrs_minecraft_gui_creative/src/creative_screen_state.rs
   - crates/app/gui/mcrs_minecraft_gui_container/src/menu_screen_kind.rs
   - crates/app/gui/mcrs_minecraft_gui_container/src/inventory_clicks.rs
@@ -92,11 +91,17 @@ sources:
   - pr:1135
   - pr:1137
   - pr:1186
-  - pr:1187
+  - pr:1342
+  - pr:1379
+  - docs/inventory-design.md
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/player_inventory_commands_ext.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/apply_creative_set.rs
+  - crates/engine/player/mcrs_minecraft_player_holders/src/player_inventory_action.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory_persistence/tests/it/server/set_slot.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -112,7 +117,7 @@ The stock decode of the inventory, `InventoryDecodePlugin`, has one observer for
 
 The command `ApplyInventoryInput` applies it when the server handles its packet, before the next packet, and writes it as a message to read. A click becomes a `Request`, a list of slot operations with an id, which carries the request source of the vanilla plugin. A hand action goes to a command of the vanilla plugin and becomes a request there. A click on a button entry of a menu moves no stack and writes `EntryPressed` instead.[^pr977]
 
-A request meets two checks, and each is a place where your plugin can say no. First the engine raises `RequestCheck` on the player, and an observer can deny the request. Then it plans the operations against the `SlotPolicy` of each holder, the entity that owns the slots, and one refused take or place rejects the whole request. Either way no slot changes. At the end the engine writes and triggers `RequestResult`, whose `outcome` is `Ok(())`, `Refusal::Denied` or `Refusal::Rejected`.
+A request meets two checks, and each is a place where your plugin can say no. First the engine raises `RequestCheck` on the player, and an observer can deny the request. Then it plans the operations against the `SlotPolicy` of each holder, the entity that owns the slots, and one refused take or place rejects the whole request. Either way no slot changes. At the end the engine writes the message `RequestResult`, whose `outcome` is `Ok(())`, `Refusal::Denied` or `Refusal::Rejected`.
 
 The close request, which moves the stacks of the cursor and the crafting grid back when a menu closes, skips `RequestCheck`, and take gates do not apply to it.
 
@@ -138,17 +143,19 @@ To decide for each stack, register a function with `register_slot_gate` of `Slot
 
 The policy guards requests only. `give` and `give_or_drop` of `HolderCommandsExt` make no request, so they ignore the policy and can put a stack into a locked slot.
 
+To write a stack into a player slot in every game mode, call `set_slot(slot, stack)` of `PlayerInventoryCommandsExt` on the player, or trigger `PlayerInventoryAction` with `InventoryActionKind::SetSlot`. The write is a request of the purpose `SetSlot`, so a `RequestCheck` observer can deny it, but the slot policy does not gate it. A `None` stack clears the slot, and a system ordered after the writer reads the new stack in the same tick. `creative_set` stays limited to creative mode.[^pr1379]
+
 ## Deny a request with RequestCheck
 
 In Paper you cancel an `InventoryClickEvent`. Here you write an observer of `RequestCheck`, an entity event that the engine raises on the player before it plans a request. `check.request()` returns the request with its id, its kind and its operations, and `check.deny(denial)` denies it. The first denial counts, and a later `deny` changes nothing.[^pr846]
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="fn veto_frozen(" title="Deny each request of a frozen player" />
 
-A `Denial` has a `code` that your plugin chooses and the `source` of your plugin. A request source is an opaque value that the world hands out to each plugin that asks, and `app.allocate_request_source()` of `RequestSourceAppExt` is the only way to get one. It fails with `RegisterError::SourcesExhausted` when no source is left. Your plugin puts its source into each `Denial` and into the `RequestId { source, serial }` of each request it makes, so a reader of `RequestResult` can tell its results from the others. The vanilla plugin keeps its own source in `VanillaInventoryRequests` and launches the drops of a request only when the request carries that source.[^pr988]
+A `Denial` has a `code` that your plugin chooses and the `source` of your plugin. A request source is an opaque value that the world hands out to each plugin that asks, and `app.allocate_request_source()` of `RequestSourceAppExt` is the only way to get one. It fails with `RegisterError::SourcesExhausted` when no source is left. Your plugin puts its source into each `Denial` and into the `RequestId { source, serial }` of each request it makes, so a reader of `RequestResult` can tell its results from the others. The vanilla plugin keeps its own source in `InventoryRequests` and launches the drops of a request only when the request carries that source.[^pr988]
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="impl Plugin for ArenaRulesPlugin" title="Allocate the source in build, then add the observers" />
 
-The plugin allocates its source in `build`, keeps it in the resource `ArenaRules` and adds nothing when no source is left. Its observer of `RequestResult` counts the denials with its own source in `Frozen::denied`.
+The plugin allocates its source in `build`, keeps it in the resource `ArenaRules` and adds nothing when no source is left. Its system `count_denials` reads the messages of `RequestResult` and counts the denials with its own source in `Frozen::denied`.
 
 ## Open a menu of your own
 
@@ -160,7 +167,7 @@ A menu is data. `MenuLayout` in `mcrs_minecraft_inventory_menu`, a crate without
 
 The holder of the shop has `SlotPolicy::locked()`. A click on a button entry moves no stack and writes the message `EntryPressed { viewer, menu, entry, press }`. The `EntryPress` in `press` names the gesture: `Primary`, `Secondary`, `ShiftPrimary`, `ShiftSecondary`, `HotbarKey { slot }`, `OffHandKey`, `DropOneKey`, `DropStackKey` or `PickItem`. Match the gestures that your menu supports and ignore the rest. A menu entry over a slot of the player can be a button too, and then a hotbar key does not take its stack. A double click with shift can press one button up to three times, and it can press each other button with the same item, because the vanilla client sends a click for each of them. The second click of a fast double click can give no press: on a slow connection the client sends only the gather click, which is not a press. Other clicks can still reach the shop slots, such as a shift-click from the player slots, and the locked policy refuses them. The shop system `give_offers` reads `EntryPressed` and gives the player the stack of the offer on a click with either mouse button. On a server, the packet edge sends the menu with its type and title to the client.
 
-`close_menu` closes the open menu, and opening a menu first closes any menu above the inventory. Each open and close triggers `MenuOpened` or `MenuClosed` on the player and writes it as a message. A menu whose holder loses its `Slots` closes by itself, and the shop despawns its holder when its menu goes away.
+`close_menu` closes the open menu, and opening a menu first closes any menu above the inventory. Each open and close triggers `MenuOpened` or `MenuClosed` on the player. They are observer events, and no message exists for them.[^pr1342] A menu whose holder loses its `Slots` closes by itself, and the shop despawns its holder when its menu goes away.
 
 ## The example runs in one world, a server in many
 
@@ -188,7 +195,7 @@ A successful vanilla hand-drop request emits `SwingPlayer` for the main hand, wi
 
 The mcrs client takes clicks in its inventory screen.[^129] It draws the eight generic container screens with item tooltips, drag previews and double clicks, so a player sees a menu your plugin opens.[^130] In creative mode the inventory key opens the creative screen with tabs, scrolling, search and stack clicks.[^131] The remaining screen limits are on [The client today](/docs/en/client/overview/#what-is-missing). The player inventory issue still covers agreement with a vanilla client and persistence across a rejoin.[^521]
 
-Container and creative screens are entities on `ScreenStack` from `mcrs_minecraft_gui_screen`; `ScreenEntry` controls how a new screen replaces existing ones. [The client today](/docs/en/client/overview/#what-is-missing) describes inventory screen changes when the creative ability changes.[^pr1187]
+Screens are entities on `ScreenStack`; [Extend the client from a plugin](/docs/en/client/extend/#screens-are-entities-on-screenstack) describes how a screen enters the stack and what its escape rule does.
 
 Next: [Dimensions are separate worlds](/docs/en/plugins/dimensions/).
 
@@ -200,10 +207,11 @@ Next: [Dimensions are separate worlds](/docs/en/plugins/dimensions/).
 [^130]: <Status issue={130} /> Tracks the container screens of the mcrs client.
 [^131]: <Status issue={131} /> Tracks the creative inventory screen of the mcrs client.
 [^521]: <Status issue={521} /> Tracks the specification and the plugin of the player inventory.
+[^pr1342]: <Status pr={1342} state="works" /> Syncs menus in proportion to the changed slots, and makes `MenuOpened` and `MenuClosed` observer events and `RequestResult` a message.
+[^pr1379]: <Status pr={1379} state="works" /> Adds the mode-agnostic player slot write action.
 [^pr1084]: <Status pr={1084} state="works" /> Adds death drops, including cursor and crafting-grid stacks, and shares `EnchantmentEffects` with the armour take rule.
 [^pr1064]: <Status pr={1064} state="works" /> Replicates player swings for hand drops, attacks and accepted placements.
 [^pr1063]: <Status pr={1063} state="works" /> Adds typed item animation inputs and the pure swing kernel.
 [^pr1186]: <Status pr={1186} state="works" /> Adds prototype-aware stacks and correct component-presence predicates.
 [^pr1137]: <Status pr={1137} state="works" /> Checks the creative-slot wire frame before semantic reading.
 [^pr1135]: <Status pr={1135} state="works" /> Moves container-click hashes to the registry-free stack type.
-[^pr1187]: <Status pr={1187} state="works" /> [Client inventory screen rules](/docs/en/client/overview/#what-is-missing).

@@ -3,7 +3,7 @@ title: Это не Paper API
 description: "В mcrs нет Bukkit-подобного API и загрузчика плагинов: код пишется на Rust и собирается в собственный серверный бинарник, как в Minestom."
 sidebar:
   order: 1
-translated_from: 1cf84286c
+translated_from: f8fb518ba
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -32,13 +32,14 @@ import { Aside } from '@astrojs/starlight/components';
 | Перехватить и отменить строку чата | `ChatEvent`, его может отменить наблюдатель. `CommandEvent` делает то же для строки команды | <Status pr={636} state="works" /> |
 | Отказать во входе, отреагировать на вход или выход, изменить строки о них | `Auth`, `Login`, `Join` и `Leave`; подробности в разделе [Вход и выход игрока](/docs/ru/plugins/players/#вход-и-выход-игрока) | <Status pr={1464} state="works" /> |
 | Зарегистрировать свою команду | `add_command` с типизированным деревом команд | <Status pr={579} state="works" /> |
-| Запрашивать мобов в своей системе | Мобы - сущности Bevy с движением и атрибутами; поддерживаемый мозг добавляет необязательный компонент ИИ | <Status pr={1077} state="works" /> |
+| Поставить сущность без физики и ИИ: дисплей, рамку, стойку для брони | Создайте ее из компонентов: вид, например `TextDisplay`, `still_body` и по компоненту на каждое значение. Как это делается, показано на странице [Голограмма и другие неподвижные сущности](/docs/ru/plugins/still-entities/) | <Status pr={1426} state="works" /> |
+| Запрашивать мобов в своей системе | Мобы - сущности Bevy с движением и атрибутами; у моба с поддерживаемыми правилами ИИ есть необязательный компонент ИИ `MobAiState` | <Status pr={1077} state="works" /> |
 | Отправить моба к цели, остановить его или дать одному мобу свой разум | Компонент `Navigation` и команды `set_mind` и `clear_mind`; см. [Управление мобом](/docs/ru/plugins/mobs/) | <Status pr={1523} /> |
 | Дать одному мобу свою цель или убрать у него ванильную | `add_mob_goal`, `MobGoals` и `remove_goal`; см. [Дать цель одному мобу](/docs/ru/plugins/mobs/#дать-цель-одному-мобу) | <Status pr={1523} /> |
 | Увидеть путь и цели моба в ванильном клиенте | `MobDebugPlugin`; см. [Посмотреть, что делает моб](/docs/ru/plugins/mobs/#посмотреть-что-делает-моб) | <Status pr={1523} /> |
 | Менять правила урона и возрождения | Фильтруйте `PendingHits`, читайте `Damaged` и `Died` или пишите `RespawnRequest`; подробности на странице [Урон, смерть и возрождение](/docs/ru/plugins/damage-and-death/) | <Status pr={1082} state="works" /> |
 
-Точка входа - [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). Он создает приложение и добавляет `MinecraftServerPlugins`, [группу плагинов](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) сервера.
+Точка входа - [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). Он создает приложение и добавляет `MinecraftServerPlugins`, [группу плагинов](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs) сервера.
 
 ## Чего пока нет
 

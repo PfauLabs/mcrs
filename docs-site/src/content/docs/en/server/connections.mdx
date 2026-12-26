@@ -1,65 +1,52 @@
 ---
-title: Connections, proxies and operators
-description: How to put the server behind Velocity, BungeeCord or a PROXY protocol proxy, how many players and logins it lets in, and who becomes an operator.
+title: Connections and proxies
+description: How to put the server behind Velocity, BungeeCord or a PROXY protocol proxy, and how it learns the real profile and address of a player behind one.
 sidebar:
   order: 3
 kind: how-to
 audience: [admin, jvm, rust]
 stability: changing
-tracking: [82, 296, 912, 916]
+tracking: [82, 296]
 sources:
   - src/main.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/engine/host/mcrs_minecraft_engine_login/src/login.rs
-  - crates/engine/host/mcrs_minecraft_engine_login/src/admission.rs
-  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/check_access_lists.rs
-  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/plugin.rs
-  - crates/engine/host/mcrs_minecraft_engine_login/src/loopback_ops.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/network/mcrs_minecraft_network_server/src/velocity.rs
   - crates/network/mcrs_minecraft_network_server/src/forwarding.rs
   - crates/network/mcrs_minecraft_network_server/src/bungeecord.rs
   - crates/network/mcrs_minecraft_network_server/src/proxy_header.rs
   - crates/network/mcrs_minecraft_network_server/src/accept.rs
-  - crates/network/mcrs_minecraft_network_server/src/intent.rs
-  - crates/wire/mcrs_minecraft_nbt/src/budget.rs
-  - crates/engine/core/mcrs_minecraft_engine_shared/src/ops.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/login_profile.rs
   - crates/engine/host/mcrs_minecraft_engine_connection/tests/it/proxy_protocol.rs
-  - crates/engine/host/mcrs_minecraft_engine_server/tests/it/connection_limits.rs
   - docs/spec/proxy-forwarding.md
   - docs/spec/proxy-protocol.md
-  - docs/spec/connection-limits.md
-  - docs/spec/nbt-quota.md
-  - docs/spec/loopback-operators.md
   - issue:82
   - issue:1461
   - pr:855
   - pr:927
-  - pr:933
-  - pr:939
-  - pr:1006
+  - pr:1259
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { Aside } from '@astrojs/starlight/components';
+import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
 
-This page is for an admin who puts the mcrs server behind a proxy and for a Rust developer who embeds the server. It shows how the server learns the real profile and address of a player, how many players and logins it lets in, and who becomes an operator.
+This page is for an admin who puts the mcrs server behind a proxy and for a Rust developer who embeds the server. It shows how the server learns the real profile and address of a player behind Velocity, BungeeCord or a PROXY protocol proxy. Online mode, older clients, limits and operators are on [Who can join: accounts, old clients and limits](/docs/en/server/login/).
 
 <Aside type="danger" title="A proxy adds no authentication">
-Forwarding works only with the online mode of the server off, so the server does not check a player name with Mojang.[^82] Velocity signs the player data with your secret. BungeeCord signs nothing, and a BungeeGuard token in the data shows that your proxy sent it. Neither proves who the player is. The proxy checks the player only when it runs in online mode itself. A PROXY header carries an address and no identity. With online mode off and without forwarding, anyone who reaches the port of the server past the proxy joins under any name, the name of an operator included. Do not open that port to the internet.
+[Online mode](/docs/en/server/login/#check-players-with-online-mode) is on by default, and the server then checks every player name with the Mojang session server.[^pr1259][^82] Forwarding works only with online mode off and replaces that check. Velocity signs the player data with your secret. BungeeCord signs nothing, and a BungeeGuard token in the data shows that your proxy sent it. Neither proves who the player is. The proxy checks the player only when it runs in online mode itself. A PROXY header carries an address and no identity. With online mode off and without forwarding, anyone who reaches the port of the server joins under any name, the name of an operator included. Do not open that port to the internet.
 </Aside>
 
 ## Put the server behind Velocity
 
 Velocity modern forwarding tells the server who the player is and where the player connects from. The server binary turns it on when `MCRS_FORWARDING` is `velocity`, and it takes the forwarding secret of your Velocity from `MCRS_FORWARDING_SECRET`. The values `on`, `1`, `true` and `yes` mean `velocity` too. Set `MCRS_ONLINE_MODE` to `off` as well, because it is on by default and the server does not start with both. The server uses the secret as it is and trims no whitespace. Velocity drops the line breaks from its secret file, so the secret must not contain one. A value of `MCRS_FORWARDING` that does not parse stops the binary, and so does `velocity` with an empty secret, which the log reports as "proxy forwarding is on, but its secret is empty". A secret with any other mode stops it too, so a forgotten `MCRS_FORWARDING` does not leave the server open.
 
-If Velocity runs on another machine or in another container, list its IP address in `MCRS_FORWARDING_PROXIES`. The server then skips it in the [limit on new connections](#limit-players-and-logins).
+If Velocity runs on another machine or in another container, list its IP address in `MCRS_FORWARDING_PROXIES`. The server then skips it in the [limit on new connections](/docs/en/server/login/#limit-players-and-logins).
 
 When forwarding is on, every login must come through the proxy. After the server checks the player name, it asks the proxy for the player data and checks the signature of the answer with the secret. A login that fails a check ends with its own message:
 
@@ -80,7 +67,7 @@ BungeeCord puts the address, the UUID and the profile properties of the player i
 1. Set `ip_forward: true` in the `config.yml` of BungeeCord.
 2. Install the BungeeGuard plugin on the proxy and take its token.
 3. Start the server with `MCRS_FORWARDING=bungeecord`, `MCRS_ONLINE_MODE=off` and the token in `MCRS_FORWARDING_TOKENS`.
-4. If the proxy runs on another machine or in another container, list its IP address in `MCRS_FORWARDING_PROXIES`. The server then skips it in the [limit on new connections](#limit-players-and-logins).
+4. If the proxy runs on another machine or in another container, list its IP address in `MCRS_FORWARDING_PROXIES`. The server then skips it in the [limit on new connections](/docs/en/server/login/#limit-players-and-logins).
 
 `MCRS_FORWARDING_TOKENS` takes several tokens separated by commas, so you can change a token without a gap or put several proxies in front of one server. The server trims the whitespace around each token, and a token cannot contain a comma. It does not start in the `bungeecord` mode with no token or with an empty one. It also does not start when `MCRS_FORWARDING_TOKENS` holds a token and the mode is anything else, so a forgotten `MCRS_FORWARDING` does not leave the server open. A server uses one mode, so it accepts either Velocity or BungeeCord. In the BungeeCord modes the server opens no WebTransport (UDP) listener.
 
@@ -112,9 +99,9 @@ The end-to-end test of Velocity forwarding logs in through a fake proxy, not thr
 
 A TCP proxy or a load balancer can send a PROXY protocol header before the first Minecraft byte. The header carries the address of the player and nothing else. List the exact IP addresses of your proxies, separated by commas, in `MCRS_PROXY_UPSTREAMS` or in the `upstreams` field of `ServerNetworkPlugin`, as `Upstream::new(address).with_proxy_header()`. An entry has no port and no range. A value that does not parse stops the binary, and without the variable the server reads no header.
 
-A connection from the address of such an entry must start with a header of version 1, which is text, or version 2, which is binary. Without a header, or with a broken one, the server closes the connection and sends no Minecraft packet. From any other address, a header breaks the handshake, and so does a header from an `Upstream` without `with_proxy_header()`. The source address and port of the header become the client address for the whole connection: the server list ping, the login, the limits below, the operator check and the log. An IPv4 address in IPv6 form, such as `::ffff:203.0.113.7`, counts as the plain IPv4 address.[^pr927]
+A connection from the address of such an entry must start with a header of version 1, which is text, or version 2, which is binary. Without a header, or with a broken one, the server closes the connection and sends no Minecraft packet. From any other address, a header breaks the handshake, and so does a header from an `Upstream` without `with_proxy_header()`. The source address and port of the header become the client address for the whole connection: the server list ping, the login, the [limits](/docs/en/server/login/#limit-players-and-logins), the [operator check](/docs/en/server/login/#who-becomes-an-operator) and the log. An IPv4 address in IPv6 form, such as `::ffff:203.0.113.7`, counts as the plain IPv4 address.[^pr927]
 
-The limit on new connections from the next section charges the address from the header and not the proxy. A version 2 header with the LOCAL command and a version 1 header with `UNKNOWN` keep the address of the proxy and get no charge, so the server never refuses a health check of the proxy for coming too often. When forwarding is on as well, the forwarded address replaces the address from the header after the check.
+The limit on new connections from [Limit players and logins](/docs/en/server/login/#limit-players-and-logins) charges the address from the header and not the proxy. A version 2 header with the LOCAL command and a version 1 header with `UNKNOWN` keep the address of the proxy and get no charge, so the server never refuses a health check of the proxy for coming too often. When forwarding is on as well, the forwarded address replaces the address from the header after the check.
 
 Nobody has run this feature against a real HAProxy or nginx yet. The tests write the headers by hand, so this page shows no proxy configuration. The [proxy-protocol spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/proxy-protocol.md) states the format rules.
 
@@ -122,40 +109,8 @@ Nobody has run this feature against a real HAProxy or nginx yet. The tests write
 
 Some proxies expect their own layout of a compressed frame, such as the packet id in front of the compressed data. An app that embeds the server gives `Upstream` a function with `with_frame_hook`. It applies only to connections from the address of that proxy, and all other players get the frames of the game. If every connection comes from a proxy, `Upstream::any()` matches all addresses, so you do not have to list each proxy. Use it only when nobody else can reach the port: with `with_proxy_header()`, anyone who can connect could claim any address. An entry with an exact address wins over it. The server binary has no variable for it. The [proxy_frames example](https://github.com/PfauLabs/mcrs/tree/main/examples/proxy_frames) is a complete server.
 
-## Limit players and logins
-
-The `join_limits` field of `ServerNetworkPlugin` holds a `JoinLimits` with three limits. The server binary reads them from `MCRS_MAX_PLAYERS`, `MCRS_MAX_PLAYERS_PER_IP` and `MCRS_JOIN_RATE`; see [Environment variables](/docs/en/reference/env-vars/) for the values.
-
-<Example file="crates/engine/host/mcrs_minecraft_engine_login/src/admission.rs" from="impl Default for JoinLimits" title="The default limits" />
-
-| Field | Default | What it limits |
-|---|---|---|
-| `max_players` | 20 | Players on the server. The server list ping shows the same number as the maximum. |
-| `per_ip` | 5 | Players joined from one address. `None` turns the check off. |
-| `join_rate` | 3 logins, one more every 4 seconds | Logins from one address, as a bucket of tokens. `None` turns the check off. |
-
-The server checks a login in this order: the ban list, then the whitelist, which every operator passes, then `max_players`, `per_ip` and `join_rate`. The ban list and the whitelist come from `AccessPlugin` of `mcrs_minecraft_vanilla_access`. The server binary adds it with the two files, and a host without it admits each player that passes the limits. The first check that fails ends the login with its reason, so a banned player learns about the ban and not about a full server. `max_players` counts every player who passed the checks, including those still in configuration, but not an older connection with the same UUID, so a player can reconnect to a full server. It makes no exception for an operator or a loopback address, and `0` refuses everyone. `per_ip` and `join_rate` skip a loopback address and read the client address after a PROXY header and after forwarding.[^pr939]
-
-Before the login starts, the network layer limits new TCP connections from one address to 5 at once and then one every 2 seconds. This limit has no setting, so it also bounds the logins from one address when `MCRS_JOIN_RATE` allows more. Loopback addresses are exempt, and so is the connection of a proxy from `upstreams`. An address from a PROXY header still counts, unless `upstreams` lists that exact address or `MCRS_FORWARDING_PROXIES` is `any`. Forwarding does not turn the limit off. List a proxy that forwards from another machine in `MCRS_FORWARDING_PROXIES`, or the server closes most of its connections, server list pings included. The log then names the address to add.
-
-The server knows a proxy only from `upstreams`. A proxy that is missing there and sends no address counts as one player address. With the defaults, at most 5 players then join through it, 3 logins in a row and then one every 4 seconds, and it opens 5 connections at once and then one every 2 seconds, server list pings included. The binary fills `upstreams` from `MCRS_PROXY_UPSTREAMS`, for a proxy that sends the PROXY header, and from `MCRS_FORWARDING_PROXIES`, for a proxy that forwards. An app that embeds the server can list a proxy that sends no address as `Upstream::new(address)`. The limits for one address then skip its players, and `max_players` still counts them. `prevent_proxy_connections` sends no address to Mojang for them, so it does not check them.
-
-The `nbt_budget` field, an `NbtBudget`, caps the total NBT that one serverbound packet may carry, by default 33554432 bytes and 262144 tags. A packet past the budget ends the connection, and the [nbt-quota spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/nbt-quota.md) states how the server counts bytes and tags.[^pr1006]
-
-## Who becomes an operator
-
-The server binary uses the public profile. A player becomes an operator only through `ops.json` in the working directory of the server or through the `op` command, and joining from the same machine gives no rights. No environment variable selects another profile.
-
-A host app that embeds the server can set `profile: ServerProfile::Local` on `ServerNetworkPlugin`. Then a player who joins from a loopback address and is missing from `ops.json` becomes an operator at level `owners` until the process ends or a `deop`, and the server does not write that player to `ops.json`. The grant comes only after the login passes the ban list, the whitelist and the limits, so it never lets a player past the whitelist.
-
-The loopback check reads the client address after a PROXY header and after forwarding, not the address of the socket. A forwarding proxy on the same machine therefore does not make its players loopback joins, because a forwarded login counts as one only when the forwarded address is a loopback address. A proxy on the same machine that is not in `upstreams` and sends neither forwarding nor a PROXY header gives every player a loopback address, and the local profile would make each of them an operator. That is why the binary uses the public profile. The [loopback-operators spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/loopback-operators.md) states the rules.[^pr933]
-
-[Environment variables](/docs/en/reference/env-vars/#server) lists the values that the variables of the binary accept, and [Server commands](/docs/en/reference/commands/) lists the commands that need operator rights.
-
 [^82]: <Status issue={82} /> Tracks online mode: encryption and session authentication.
+[^pr1259]: <Status pr={1259} state="works" /> Adds both online login forms and makes online mode the default.
 [^pr855]: <Status pr={855} state="works" /> Accepts players that Velocity forwards in modern mode.
 [^1461]: <Status issue={1461} /> Accepts players that BungeeCord forwards, next to Velocity.
 [^pr927]: <Status pr={927} state="works" /> Reads a PROXY protocol header from trusted upstreams.
-[^pr939]: <Status pr={939} state="works" /> Adds the player limit, the per-address cap, the join rate and the packet rate.
-[^pr1006]: <Status pr={1006} state="works" /> Adds a total NBT budget for each serverbound packet and each stack.
-[^pr933]: <Status pr={933} state="works" /> Gives operator rights to a loopback join only on the local profile.

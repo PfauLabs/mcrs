@@ -2,7 +2,7 @@
 title: Test a plugin without a client
 description: Run the server in a test, join a fake player, step ticks and check the packets that were sent.
 sidebar:
-  order: 15
+  order: 17
 kind: how-to
 audience: [jvm, contributor]
 stability: changing
@@ -16,9 +16,9 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_cells/src/dim_tick.rs
   - crates/engine/core/mcrs_engine_cell/src/sub_app_world.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -34,7 +34,7 @@ If you write Paper plugins, you may know MockBukkit, which gives you a fake serv
 All integration tests of the server crate are modules of one test binary, `tests/it/main.rs`, and a new file becomes a module there. To run one module, pass a filter. This is the command that runs the chat tests:[^pr636]
 
 ```bash
-cargo test -p mcrs_minecraft_server --test it chat::
+cargo nextest run -p mcrs_minecraft_server --test it chat::
 ```
 
 The harness is in `tests/it/host_app/mod.rs`. Its function `make_host_app()` builds a host app with the message sets and registries that a dimension tick needs.

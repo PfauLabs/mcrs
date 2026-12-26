@@ -8,6 +8,7 @@ audience: [contributor, rust]
 stability: stable
 tracking: [507, 715]
 sources:
+  - docs/spec/resource-pack-layers.md
   - docs/spec/README.md
   - docs/spec/registry.md
   - docs/clean-room.md
@@ -31,6 +32,9 @@ sources:
   - docs/spec/bedrock-handshake.md
   - docs/spec/bedrock-wire.md
   - docs/spec/biome-tint.md
+  - docs/spec/player-list.md
+  - docs/spec/client-player-list.md
+  - docs/spec/player-skin-parts.md
   - docs/spec/block-breaking.md
   - docs/spec/block-drops.md
   - docs/spec/block-entity-models.md
@@ -60,6 +64,7 @@ sources:
   - docs/spec/client-list.md
   - docs/spec/client-menu.md
   - docs/spec/client-player-render.md
+  - docs/spec/client-mob-warden.md
   - docs/spec/client-sign-text.md
   - docs/spec/client-sound.md
   - docs/spec/client-title-screen.md
@@ -110,6 +115,7 @@ sources:
   - docs/spec/login.md
   - docs/spec/loopback-operators.md
   - docs/spec/loot-conditions.md
+  - docs/spec/enchantment-effects.md
   - docs/spec/loot-functions.md
   - docs/spec/loot.md
   - docs/spec/mob-animals.md
@@ -149,15 +155,63 @@ sources:
   - docs/spec/block-connections.md
   - docs/spec/block-entity-sync.md
   - docs/spec/client-crosshair.md
+  - docs/spec/client-block-visuals.md
   - docs/spec/command-attribute.md
   - docs/spec/command-data.md
   - docs/spec/command-list.md
   - docs/spec/dialog.md
+  - docs/spec/argument-loot.md
+  - docs/spec/bundle.md
+  - docs/spec/chunk-data.md
+  - docs/spec/client-debug-keys.md
+  - docs/spec/client-effects.md
+  - docs/spec/client-experience-hud.md
+  - docs/spec/client-medium-fog.md
+  - docs/spec/client-weather-time.md
+  - docs/spec/command-clear.md
+  - docs/spec/command-effect.md
+  - docs/spec/command-environmentattribute.md
+  - docs/spec/command-item.md
+  - docs/spec/command-kick.md
+  - docs/spec/command-msg.md
+  - docs/spec/command-say.md
+  - docs/spec/command-stop.md
+  - docs/spec/command-tellraw.md
+  - docs/spec/difficulty.md
+  - docs/spec/dimension-generator.md
+  - docs/spec/dispenser.md
   - docs/spec/display-packets.md
+  - docs/spec/equipment.md
+  - docs/spec/feature-growth.md
+  - docs/spec/flat-generator.md
+  - docs/spec/generation-stages.md
+  - docs/spec/item-model.md
+  - docs/spec/item-use.md
+  - docs/spec/mob-warden.md
+  - docs/spec/particle-options.md
+  - docs/spec/pick-block.md
+  - docs/spec/server-console.md
+  - docs/spec/spectator-camera.md
+  - docs/spec/still-entity-data.md
+  - docs/spec/translation-769.md
+  - docs/spec/translation-770.md
+  - docs/spec/translation-771.md
+  - docs/spec/translation-772.md
+  - docs/spec/translation-773.md
+  - docs/spec/translation-774.md
+  - docs/spec/translation-775.md
+  - docs/spec/translation-776.md
+  - docs/spec/translation-777.md
+  - docs/spec/translation-claims.md
+  - docs/spec/translation-nbt.md
+  - docs/spec/world-border.md
+  - docs/spec/worldgen-feature.md
+  - docs/spec/worldgen-jigsaw.md
+  - docs/spec/worldgen-terrain.md
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -182,38 +236,49 @@ A rule id such as `CMD-TP-013` has a domain prefix, a topic and a number. Tests 
 | Connection limits and proxies | `connection-limits.md`, `proxy-forwarding.md`, `proxy-protocol.md` | `LIM-*`, `FWD-*`, `PXP-*` |
 | NBT budget of a serverbound packet | `nbt-quota.md` | `NBQ-*` |
 | Bedrock protocol | `bedrock-wire.md`, `bedrock-batch.md`, `bedrock-handshake.md`, `bedrock-game-packets.md` | `BEW-*`, `BEB-*`, `BEH-*`, `BEG-*` |
+| Protocol translation between releases | `translation-claims.md`, `translation-nbt.md`, `translation-777.md`, `translation-776.md`, `translation-775.md`, `translation-774.md`, `translation-773.md`, `translation-772.md`, `translation-771.md`, `translation-770.md`, `translation-769.md` | `TRC-*`, `TRN-*`, `TR777-*`, `TR776-*`, `TR775-*`, `TR774-*`, `TR773-*`, `TR772-*`, `TR771-*`, `TR770-*`, `TR769-*` |
+| Wire forms from protocol 772 to 778 | `chunk-data.md`, `particle-options.md`, `world-border.md` | `CHD-*`, `PTO-*`, `WBD-*` |
 | Whitelist, bans and operators | `whitelist.md`, `bans.md`, `loopback-operators.md` | `WL`, `BAN`, `LOOP-*` |
-| Commands: parser, tree, permissions | `command-parser.md`, `commands-packet.md`, `command-permissions.md`, `argument-block.md`, `argument-coordinates.md`, `argument-entity.md`, `argument-keywords.md`, `argument-resource.md` | `CMD`, `CMDP`, `PERM`, `ARG-*` |
-| Commands: each command | `command-attribute.md`, `command-data.md`, `command-list.md`, `command-execute.md`, `command-gamemode.md`, `command-teleport.md`, `command-locate.md`, `command-kill.md`, `command-damage.md`, `command-give.md`, `command-time.md`, `command-fill.md`, `command-forceload.md`, `command-gamerule.md`, `command-weather.md`, `command-tick.md`, `command-swing.md` | `CMD-*` |
+| Commands: parser, tree, permissions | `command-parser.md`, `commands-packet.md`, `command-permissions.md`, `argument-block.md`, `argument-coordinates.md`, `argument-entity.md`, `argument-keywords.md`, `argument-resource.md`, `argument-loot.md` | `CMD`, `CMDP`, `PERM`, `ARG-*` |
+| Commands: each command | `command-attribute.md`, `command-data.md`, `command-list.md`, `command-execute.md`, `command-gamemode.md`, `command-teleport.md`, `command-locate.md`, `command-kill.md`, `command-damage.md`, `command-give.md`, `command-time.md`, `command-fill.md`, `command-forceload.md`, `command-gamerule.md`, `command-weather.md`, `command-tick.md`, `command-swing.md`, `command-clear.md`, `command-effect.md`, `command-environmentattribute.md`, `command-item.md`, `command-kick.md`, `command-msg.md`, `command-say.md`, `command-stop.md`, `command-tellraw.md` | `CMD-*`, `CLR`, `KICK`, `MSG`, `STOP`, `TELLRAW` |
 | Registries and data packs | `registry.md`, `registry-fields.md`, `environment-attributes.md` | `REG-*`, `ENVA` |
 | Text formats and numbers | `snbt.md`, `numeric.md` | `SNBT`, `NUM` |
 | Text component | `text-component.md` | `TXT-*` |
 | World generation support | `heightmap.md` | `HM` |
+| World generation: generators, stages, features | `dimension-generator.md`, `flat-generator.md`, `generation-stages.md`, `worldgen-terrain.md`, `worldgen-feature.md`, `worldgen-jigsaw.md`, `feature-growth.md` | `DIM-GEN-*`, `FLAT-*`, `GEN-*`, `NTR-*`, `FEA-*`, `JIG-*`, `GRO-*` |
+| Difficulty | `difficulty.md` | `DIFF-*` |
+| Server console | `server-console.md` | `CON-OUT-*` |
 | Section biomes | `section-biomes.md` | `BIO-SEC-*` |
 | Saves | `persistence.md` | `SAVE-*` |
 | Block connections | `block-connections.md` | `CON-*` |
 | Block entity synchronization | `block-entity-sync.md` | `BES-NET-*` |
 | Blocks: simulation, breaking, placing, drops | `block-simulation.md`, `block-breaking.md`, `client-block-breaking.md`, `block-placing.md`, `block-support.md`, `block-drops.md`, `falling-block.md`, `explosions.md` | `SIM`, `BRK-*`, `CBK-*`, `PLC-*`, `SUP-*`, `BDR-*`, `FBK-*`, `EXP-*` |
 | Loot and predicates | `loot.md`, `loot-conditions.md`, `loot-functions.md`, `block-loot.md`, `container-loot.md`, `predicates.md` | `LOOT-*`, `CTL-*`, `PRED-*` |
-| Items and inventory | `item-stack.md`, `inventory.md`, `inventory-transactions.md`, `item-entity.md` | `STK-*`, `INV-*`, `ITX-*`, `IEN-*` |
-| Player movement and pose | `movement-checks.md`, `teleport-confirmation.md`, `dimension-change.md`, `player-pose.md` | `MVC-*`, `TP-CONFIRM-*`, `DIM`, `POSE-*` |
+| Enchantment effects | `enchantment-effects.md` | `ENCH-*` |
+| Items and inventory | `item-stack.md`, `inventory.md`, `inventory-transactions.md`, `item-entity.md`, `bundle.md`, `equipment.md`, `item-use.md`, `pick-block.md`, `dispenser.md` | `STK-*`, `INV-*`, `ITX-*`, `IEN-*`, `BND-*`, `EQP-*`, `ITU-*`, `PCK-*`, `DSP-*` |
+| Player movement and pose | `movement-checks.md`, `teleport-confirmation.md`, `dimension-change.md`, `player-pose.md`, `spectator-camera.md` | `MVC-*`, `TP-CONFIRM-*`, `DIM`, `POSE-*`, `SPC-*` |
 | Client knowledge and reach | `client-knowledge.md`, `reach.md` | `CK-*`, `RCH-*` |
 | Players: hunger, experience, death, melee attack | `hunger.md`, `experience.md`, `player-death.md`, `player-attack.md` | `HNG-*`, `XP-*`, `PLD-*`, `ATK-*` |
+| Player list, skin parts and main arm | `player-list.md`, `client-player-list.md`, `player-skin-parts.md` | `PLIST-*`, `CPL-*`, `SKP-*` |
 | Entities: physics, fluids, damage, effects, tracking, geometry | `entity-physics.md`, `entity-fluids.md`, `entity-damage.md`, `environment-damage.md`, `attributes.md`, `status-effects.md`, `projectiles.md`, `entity-tracking.md`, `entity-geometry.md`, `entity-animation.md`, `entity-ai-timing.md`, `arm-swing.md` | `PHY`, `FLD-*`, `DMG`, `ENV-*`, `ATR-*`, `EFX-*`, `PRJ-*`, `TRK`, `EGEO`, `EANIM`, `AIT`, `SWG` |
-| Mobs: brain, goals, pathfinding, species | `mob-brain.md`, `mob-brain-sensors.md`, `mob-goals.md`, `mob-combat-goals.md`, `pathfinding.md`, `mob-animals.md`, `mob-pig.md`, `mob-wolf.md`, `mob-llama.md`, `mob-frog.md` | `BRAIN-*`, `GOAL`, `CGOAL`, `PATH`, `ANIM`, `MPIG`, `WOLF`, `LLAMA`, `MFROG` |
+| Mobs: brain, goals, pathfinding, species | `mob-brain.md`, `mob-brain-sensors.md`, `mob-goals.md`, `mob-combat-goals.md`, `pathfinding.md`, `mob-animals.md`, `mob-pig.md`, `mob-wolf.md`, `mob-llama.md`, `mob-frog.md`, `mob-warden.md` | `BRAIN-*`, `GOAL`, `CGOAL`, `PATH`, `ANIM`, `MPIG`, `WOLF`, `LLAMA`, `MFROG`, `WARDEN-*` |
 | Debug views of mobs | `debug-views.md` | `DBGV-*` |
 | Molang | `molang.md`, `molang-queries.md` | `MOL`, `MOLQ` |
-| Client: world and entities | `client-camera.md`, `client-fog.md`, `client-entities.md`, `client-entity-definition.md`, `client-entity-render.md`, `client-player-render.md` | `CCAM`, `CFOG-*`, `CENTS`, `CENT`, `CEREN`, `CPR` |
+| Client: world and entities | `client-camera.md`, `client-fog.md`, `client-entities.md`, `client-entity-definition.md`, `client-entity-render.md`, `client-player-render.md`, `client-mob-warden.md`, `client-medium-fog.md`, `client-effects.md`, `client-weather-time.md` | `CCAM`, `CFOG-*`, `CENTS`, `CENT`, `CEREN`, `CPR`, `MWARD-*`, `CMFG-*`, `CEFX-*`, `CWT-*` |
 | Client: GUI widgets and text | `client-widget.md`, `client-list.md`, `client-edit-box.md`, `client-font.md`, `client-gui-sprite.md`, `client-tooltip.md` | `WID-*`, `LIST-*`, `SCRL-*`, `TAB-*`, `EDIT-*`, `FONT`, `GSPR`, `TIP` |
-| Client: screens, hotbar, chat, commands | `client-title-screen.md`, `client-world-screens.md`, `client-menu.md`, `client-controls.md`, `client-hotbar.md`, `client-chat.md`, `client-commands.md`, `client-game-mode-switcher.md` | `TITLE-*`, `WORLD-*`, `MENU-*`, `CTRL-*`, `CHB-*`, `CHAT`, `CCMD`, `CGMS-*` |
+| Client: screens, hotbar, chat, commands | `client-title-screen.md`, `client-world-screens.md`, `client-menu.md`, `client-controls.md`, `client-hotbar.md`, `client-chat.md`, `client-commands.md`, `client-game-mode-switcher.md`, `client-debug-keys.md` | `TITLE-*`, `WORLD-*`, `MENU-*`, `CTRL-*`, `CHB-*`, `CHAT`, `CCMD`, `CGMS-*`, `CDBG-*` |
 | Client: crosshair | `client-crosshair.md` | `CHR-*` |
+| Client: block outline and break cracks | `client-block-visuals.md` | `CBV-*` |
 | Server dialogs | `dialog.md` | `DLG-*` |
 | Title, team, map and boss bar packets | `display-packets.md` | `DISP-*` |
 | Client: titles and boss bars on the screen | `client-title.md`, `client-boss-bar.md` | `CTTL-*`, `CBAR-*` |
-| Client: health, food and air HUD | `client-health-hud.md`, `client-air-hud.md` | `CHH-*`, `CAH-*` |
+| Client: health, food, air and experience HUD | `client-health-hud.md`, `client-air-hud.md`, `client-experience-hud.md` | `CHH-*`, `CAH-*`, `CXH-*` |
+| Still entities: displays, interactions, item frames and armor stands | `still-entity-data.md` | `SED-*` |
 | Client: inventory, container screens, creative inventory | `client-inventory.md`, `client-container-screen.md`, `client-creative-inventory.md` | `CINV-*`, `CCS-*`, `CCI-*` |
 | Block models and light | `block-model-resolution.md`, `block-face-bake.md`, `block-entity-models.md`, `block-smooth-light.md`, `biome-tint.md`, `client-sign-text.md` | `BMR`, `BFB`, `BEM`, `BSL`, `TINT`, `SIGN` |
+| Client: item models | `item-model.md` | `IMD-*` |
 | Sound subsystem | `client-sound.md`, `server-sounds.md` | `CSND-*`, `SSND-*` |
+| Client: layers of resource packs | `resource-pack-layers.md` | `RPL-*` |
 
 An entry here means that a specification exists, not that its behavior is implemented or ready to implement. `client-knowledge.md` and `reach.md` still have unrun experiments and rules marked `source_suggested`. `client-crosshair.md`, `dialog.md`, `block-connections.md` and `text-component.md` also have unresolved cases. Crosshair sprite names and sizes are asset-confirmed, dialog and connection fixtures confirm some rules, and text output has fixture-confirmed rules; none of these facts makes the whole specification ready. For the implementation status of reach checks, see [Parity with vanilla](/docs/en/concepts/parity/).
 

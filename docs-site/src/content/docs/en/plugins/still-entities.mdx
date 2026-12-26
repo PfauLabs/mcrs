@@ -1,0 +1,104 @@
+---
+title: Spawn a hologram or another still entity
+description: Spawn a display, an item frame or an armor stand from a plugin, change its values and learn when somebody else removes it.
+sidebar:
+  order: 15
+kind: how-to
+audience: [jvm, rust]
+stability: changing
+tracking: [1427]
+sources:
+  - examples/hologram/README.md
+  - examples/hologram/src/hologram_plugin.rs
+  - examples/hologram/src/main.rs
+  - docs/rfd/0067-plugin-owned-entities.md
+  - docs/spec/still-entity-data.md
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/still.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/lib.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entity_data_app_ext.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entry_value.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/src/body_request.rs
+  - crates/data/entity/mcrs_minecraft_entity_kind/src/kind.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/tests/it/still.rs
+  - issue:1416
+  - issue:1427
+  - pr:1426
+verified:
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
+---
+
+import Status from '~/components/Status.astro';
+import Example from '~/components/Example.astro';
+
+This page is for a plugin developer who wants an entity that stands where the plugin puts it: a floating text, a block or an item on display, an item frame, an armor stand or a click area. On Paper you call `World.spawn` and then the setters of the entity. In mcrs you spawn a set of components, and each value of the entity is one component.[^pr1426]
+
+All the code on this page comes from the example `examples/hologram`. Its [README](https://github.com/PfauLabs/mcrs/tree/main/examples/hologram) gives the command that starts it and lists what a player sees. We did not run the example for this page. The mcrs client does not draw these kinds yet, so look at them with a vanilla client.[^1427]
+
+## Put the systems in the dimension world
+
+An `Entity` is valid only in the dimension world that spawned it. Add the systems of your plugin to each dimension world with `add_dimension_plugin`, as [Dimensions are separate worlds](/docs/en/plugins/dimensions/) describes. The host plugin of the example does only that:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="impl Plugin for HologramPlugin" title="The host plugin adds the dimension plugin" />
+
+## Spawn the entity
+
+An entity has three parts:
+
+- A kind component from `mcrs_minecraft_entity_kind::kind`: `TextDisplay`, `BlockDisplay`, `ItemDisplay`, `Interaction`, `ItemFrame`, `GlowItemFrame` or `ArmorStand`. Turn on the `bevy` feature of that crate.
+- `still_body(uuid, position, orientation)` from `mcrs_minecraft_engine_entity_motion`. It gives the entity a place and the marker `Still`.
+- One component of `mcrs_minecraft_engine_entity_data` for each value that differs from the default, such as `DisplayText` or `Billboard`.
+
+Add a marker component of your own, so that a query finds the entities that your plugin owns. In the example the marker is `Hologram`:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from={"    commands.spawn((\n        Hologram,\n        TextDisplay,"} title="A text display" />
+
+The UUID is the identity of the entity for clients and commands. The example takes one from `EntityBirths` with `BirthSource::Plugin`, which holds a 64-bit hash of the plugin name. If you need the same UUID after every start, store one and pass it to `still_body`.
+
+The kind of a mob works too. The example spawns a `Pig` with `still_body` and without the components of a mob, and that pig does not think or move.
+
+## Change a value
+
+Insert the component again with the new value. The viewers get the new entry in the same tick, and the insert of an equal value sends nothing. `remove` puts the value back to its default.
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="fn count_seconds(" title="A text that changes each second" />
+
+`InterpolationStart` is the exception: each insert of it starts a transition of a display, also with an equal value. The example uses it to make a block display grow and shrink.
+
+To move an entity, write a `BodyRequest` from `mcrs_minecraft_engine_entity_motion_state`. A still body takes the new position and rotation and ignores a velocity.
+
+## Send an entry that has no component
+
+The library has a component for the entries of the kinds above and for three shared ones: the flags, the custom name and its visibility. For another entry, write a component of your own and bind it to the index of the entry. The component must be immutable and implement `Default` and `EntryValue`:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="impl EntryValue for FrozenTicks" title="The wire value of the component" />
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="app.entity_data(EntityType::ALL)" to=".entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);" title="One row for every kind" />
+
+Add the row when the plugin is built. A second row for the same kind and index replaces the first one, and the server logs a warning.
+
+## Know when the entity is gone
+
+Remove your entity with `despawn`. The command `kill` and other plugins can remove it too. An observer of the removal of your marker tells you about each of these:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="fn report_removal(" title="An observer of the removal" />
+
+## What a still entity does not do
+
+| Work | A still entity |
+|---|---|
+| Physics, gravity, pushing by a crowd | No. It lacks the components that these systems ask for |
+| AI and knockback | No. It has no `Mob` component |
+| Saves | No. The server saves no entities, so spawn yours again after a restart |
+| Unloading with its column | No. It stays until your plugin despawns it or the dimension world ends |
+| Replication to players | Yes, as for a mob |
+
+The plugin owns the cleanup.
+
+Two tests show the path from components to packets: a text display spawns and reports each change once, and an item frame spawns with its front as the spawn data. Both are in `crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/tests/it/still.rs`. The [still-entity-data spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/still-entity-data.md) lists every entry with its default, and [RFD 67](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0067-plugin-owned-entities.md) explains the design.
+
+Next: [Test a plugin without a client](/docs/en/plugins/testing/).
+
+[^pr1426]: <Status pr={1426} state="works" /> Lets a plugin own an entity, edit its values and remove it.
+[^1427]: <Status issue={1427} /> Tracks the drawing of displays, item frames and armor stands in the mcrs client.

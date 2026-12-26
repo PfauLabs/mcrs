@@ -1,0 +1,106 @@
+---
+title: "Who can join: accounts, old clients and limits"
+description: How the server checks players with online mode, which older clients can join, how many players and logins it lets in, and who becomes an operator.
+sidebar:
+  order: 4
+kind: how-to
+audience: [admin, jvm, rust]
+stability: changing
+tracking: [82, 912, 916]
+sources:
+  - src/main.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/login.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/admission.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/check_access_lists.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/plugin.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/loopback_ops.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/network/mcrs_minecraft_network_server/src/accept.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/login_settings.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/online_login.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/tests/it/online_login.rs
+  - docs/spec/login.md
+  - docs/rfd/0059-versions-and-protocol-compatibility.md
+  - crates/network/mcrs_minecraft_network_server/src/intent.rs
+  - crates/wire/mcrs_minecraft_nbt/src/budget.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/ops.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/tests/it/connection_limits.rs
+  - docs/spec/connection-limits.md
+  - docs/spec/nbt-quota.md
+  - docs/spec/loopback-operators.md
+  - issue:82
+  - pr:933
+  - pr:939
+  - pr:1006
+  - pr:1259
+  - pr:1316
+  - pr:1324
+  - pr:1326
+  - pr:1370
+  - docs/spec/translation-769.md
+  - docs/spec/translation-770.md
+  - pr:1433
+verified:
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
+---
+import { fact } from '~/lib/facts.mjs';
+import Status from '~/components/Status.astro';
+import Example from '~/components/Example.astro';
+
+This page is for an admin who decides who may join an mcrs server and for a Rust developer who embeds the server. It shows how the server checks a player with online mode, which older clients can join, how many players and logins it lets in, and who becomes an operator.
+
+## Check players with online mode
+
+The server binary runs in online mode unless `MCRS_ONLINE_MODE` is `off`. A player joins when the session server confirms the name, and the server takes the profile, skin textures included, from the session server. Both login forms work: the RSA form of 26.3 and the X25519 form of the {fact('snapshot')} release. `MCRS_PREVENT_PROXY_CONNECTIONS` makes the server send the address of the client with its check, so the session server can refuse a player who joins through a proxy. `MCRS_KEY_ROTATION_PERIOD_SECONDS` sets how often the server replaces its key pair for the X25519 form, 60 seconds by default. [Environment variables](/docs/en/reference/env-vars/#server) lists the values.
+
+The session calls run on their own threads with a cap, and a closed connection cancels its call. A failure of the key exchange ends the login with one fixed reason, and a failed session check shows the client the translated text about an unverified name or about unavailable authentication servers. The [login spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/login.md) states both forms step by step. The test `login_seq_002_and_err_005_an_online_server_admits_a_verified_login_and_explains_a_refusal` logs in against a fake session server.
+
+An app that embeds the server sets the `login_mode` field of `ServerNetworkPlugin`: `LoginMode::Online` is the default, and `LoginMode::Offline` turns the check off, as `ServerNetworkPlugin::embedded()` does. The `login` field, a `LoginSettings`, holds the settings of the session check, such as `prevent_proxy_connections` and `key_rotation_period`. In an integrated server, the owner joins without an account from the same machine, and a guest with the same name does not.
+
+Online mode and [forwarding](/docs/en/server/connections/#put-the-server-behind-velocity) exclude each other. With both on, the server logs "MCRS_ONLINE_MODE is on, but proxy forwarding needs MCRS_ONLINE_MODE=off; the server does not start" and exits before it binds the port.
+
+## Join from an older client
+
+A client of any release from 1.21.4 to 26.3 can join a server of the {fact('snapshot')} release. The network edge translates its frames in both directions, one hop for each protocol step, so the game systems of the server see only the native packets. The default feature `oldest-769` of the server binary compiles every hop. Building with `oldest-777`, `oldest-776` and so on down to `oldest-770` keeps fewer hops and admits fewer old clients. A client of an unknown protocol gets a refusal text that names the supported range. The design is in the [versions and protocol compatibility RFD](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0059-versions-and-protocol-compatibility.md), and `docs/spec/translation-769.md` to `translation-777.md` state the rules of each hop.[^pr1324]
+
+An app that embeds the server can change two parts of the edge. The `disconnect` field of `ServerNetworkPlugin` holds the `DisconnectTexts` that a client sees when a packet is malformed or the server fails inside. The endpoint profile of a protocol and the frame transform and selector traits let a host replace the translation.[^pr1316]
+
+## Limit players and logins
+
+The `join_limits` field of `ServerNetworkPlugin` holds a `JoinLimits` with three limits. The server binary reads them from `MCRS_MAX_PLAYERS`, `MCRS_MAX_PLAYERS_PER_IP` and `MCRS_JOIN_RATE`; see [Environment variables](/docs/en/reference/env-vars/) for the values.
+
+<Example file="crates/engine/host/mcrs_minecraft_engine_login/src/admission.rs" from="impl Default for JoinLimits" title="The default limits" />
+
+| Field | Default | What it limits |
+|---|---|---|
+| `max_players` | 20 | Players on the server. The server list ping shows the same number as the maximum. |
+| `per_ip` | 5 | Players joined from one address. `None` turns the check off. |
+| `join_rate` | 3 logins, one more every 4 seconds | Logins from one address, as a bucket of tokens. `None` turns the check off. |
+
+The server checks a login in this order: the ban list, then the whitelist, which every operator passes, then `max_players`, `per_ip` and `join_rate`. The ban list and the whitelist come from `AccessPlugin` of `mcrs_minecraft_vanilla_access`. The server binary adds it with the two files, and a host without it admits each player that passes the limits. A plugin of the host can refuse a login in the same way, from an observer of `Auth` or `Login`; [Observe a login, a join and a leave](/docs/en/plugins/players/#observe-a-login-a-join-and-a-leave) shows the events. The first check that fails ends the login with its reason, so a banned player learns about the ban and not about a full server. The server checks duplicate sessions, the ban list and the whitelist again when the player enters the world, so a player who gets a ban during configuration is refused there.[^pr1371] `max_players` counts every player who passed the checks, including those still in configuration, but not an older connection with the same UUID, so a player can reconnect to a full server. It makes no exception for an operator or a loopback address, and `0` refuses everyone. `per_ip` and `join_rate` skip a loopback address and read the client address after a [PROXY header](/docs/en/server/connections/#read-the-player-address-from-a-proxy-header) and after [forwarding](/docs/en/server/connections/#put-the-server-behind-velocity).[^pr939]
+
+Before the login starts, the network layer limits new TCP connections from one address to 5 at once and then one every 2 seconds. This limit has no setting, so it also bounds the logins from one address when `MCRS_JOIN_RATE` allows more. Loopback addresses are exempt, and so is the connection of a proxy from `upstreams`. An address from a PROXY header still counts, unless `upstreams` lists that exact address or `MCRS_FORWARDING_PROXIES` is `any`. Forwarding does not turn the limit off. List a proxy that forwards from another machine in `MCRS_FORWARDING_PROXIES`, or the server closes most of its connections, server list pings included. The log then names the address to add.
+
+The server knows a proxy only from `upstreams`. A proxy that is missing there and sends no address counts as one player address. With the defaults, at most 5 players then join through it, 3 logins in a row and then one every 4 seconds, and it opens 5 connections at once and then one every 2 seconds, server list pings included. The binary fills `upstreams` from `MCRS_PROXY_UPSTREAMS`, for a proxy that sends the PROXY header, and from `MCRS_FORWARDING_PROXIES`, for a proxy that forwards. An app that embeds the server can list a proxy that sends no address as `Upstream::new(address)`. The limits for one address then skip its players, and `max_players` still counts them. `prevent_proxy_connections` sends no address to Mojang for them, so it does not check them.
+
+The `nbt_budget` field, an `NbtBudget`, caps the total NBT that one serverbound packet may carry, by default 33554432 bytes and 262144 tags. A packet past the budget ends the connection, and the [nbt-quota spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/nbt-quota.md) states how the server counts bytes and tags.[^pr1006]
+
+## Who becomes an operator
+
+The server binary uses the public profile. A player becomes an operator only through `ops.json` in the working directory of the server or through the `op` command, and joining from the same machine gives no rights. No environment variable selects another profile.
+
+A host app that embeds the server can set `profile: ServerProfile::Local` on `ServerNetworkPlugin`. Then a player who joins from a loopback address and is missing from `ops.json` becomes an operator at level `owners` until the process ends or a `deop`, and the server does not write that player to `ops.json`. The grant comes only after the login passes the ban list, the whitelist and the limits, so it never lets a player past the whitelist.
+
+The loopback check reads the client address after a [PROXY header](/docs/en/server/connections/#read-the-player-address-from-a-proxy-header) and after [forwarding](/docs/en/server/connections/#put-the-server-behind-velocity), not the address of the socket. A forwarding proxy on the same machine therefore does not make its players loopback joins, because a forwarded login counts as one only when the forwarded address is a loopback address. A proxy on the same machine that is not in `upstreams` and sends neither forwarding nor a PROXY header gives every player a loopback address, and the local profile would make each of them an operator. That is why the binary uses the public profile. The [loopback-operators spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/loopback-operators.md) states the rules.[^pr933]
+
+[Environment variables](/docs/en/reference/env-vars/#server) lists the values that the variables of the binary accept, and [Server commands](/docs/en/reference/commands/) lists the commands that need operator rights.
+
+[^pr1316]: <Status pr={1316} state="works" /> Adds the endpoint profile, the frame transform seams and the close texts.
+[^pr1324]: <Status pr={1324} state="works" /> Lets clients of 26.3 and, with <Status pr={1326} state="works" /> and <Status pr={1370} state="works" />, of every release down to 1.21.6 join through protocol translation; <Status pr={1433} state="works" /> extends the range to 1.21.4.
+[^pr939]: <Status pr={939} state="works" /> Adds the player limit, the per-address cap, the join rate and the packet rate.
+[^pr1006]: <Status pr={1006} state="works" /> Adds a total NBT budget for each serverbound packet and each stack.
+[^pr933]: <Status pr={933} state="works" /> Gives operator rights to a loopback join only on the local profile.
+[^pr1371]: <Status pr={1371} state="works" /> Prepares the spawn while the client is in configuration and repeats the access checks at the entry.

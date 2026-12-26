@@ -15,9 +15,9 @@ sources:
   - issue:280
   - issue:321
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -86,7 +86,7 @@ The test shows both calls and what the server builds from them:
 The test plugin prints nothing. The test asserts that the counter is above zero in both worlds, with `ticks::<true>(...)` in the same file. The command below runs this test, and the chat test uses the same pattern.[^pr636]
 
 ```bash
-cargo test -p mcrs_minecraft_server --test it dimension_plugins::
+cargo nextest run -p mcrs_minecraft_server --test it dimension_plugins::
 ```
 
 We did not run this command for this page. The repository has no log line for this plugin, so this page shows no expected log. If you want one, add a `tracing::info!` call to your system.

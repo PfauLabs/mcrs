@@ -3,7 +3,7 @@ title: Разбор SNBT в своем проекте
 description: Git-зависимость на mcrs_minecraft_snbt и около пятнадцати строк, которые разбирают строку stringified NBT и пишут ее обратно.
 sidebar:
   order: 2
-translated_from: 1cf84286c
+translated_from: f8fb518ba
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -21,22 +21,22 @@ import Status from '~/components/Status.astro';
 
 ```toml
 [dependencies]
-mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "51d45c26ae772bd71fb1e02caae8cab2e5ad4495" }
-mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "51d45c26ae772bd71fb1e02caae8cab2e5ad4495" }
+mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
+mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
 ```
 
 Всегда указывайте `rev`, потому что релизов на crates.io нет, а `main` двигается с каждым снапшотом игры. Одинаковый `rev` у двух крейтов нужен потому, что типы тегов, которые возвращает `mcrs_minecraft_snbt`, приходят из `mcrs_minecraft_nbt`.
 
 Еще понадобится nightly-компилятор. Репозиторий закрепляет `nightly-2026-09-02` в [`rust-toolchain.toml`](https://github.com/PfauLabs/mcrs/blob/main/rust-toolchain.toml), но этот файл действует только внутри чекаута mcrs, так что nightly для своего проекта вы выбираете сами. Собирается ли `mcrs_minecraft_snbt` еще и на stable, никто не проверял. Сборка на stable входит в работу, после которой крейты можно будет публиковать.[^321]
 
-Оба крейта входят в список тех, что CI собирает без Bevy, поэтому Bevy эта зависимость не подтянет. Убедиться в этом можно командой `cargo tree` со страницы [Использование крейтов в своем проекте](/docs/ru/crates/use-as-library/).
+Оба крейта лежат в слое wire, и в их манифестах нет зависимости от Bevy. Автоматически это никто не проверяет, поэтому посмотрите на свое дерево зависимостей командой `cargo tree` со страницы [Использование крейтов в своем проекте](/docs/ru/crates/use-as-library/).
 
 ## 2. Разберите и запишите
 
 Положите этот код в `src/main.rs`:
 
 ```rust
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_snbt::{parse_compound, write};
 
 fn main() {

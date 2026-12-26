@@ -61,10 +61,22 @@ sources:
   - pr:1082
   - pr:1084
   - pr:1106
+  - pr:1337
+  - pr:1350
+  - pr:1394
+  - pr:1425
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/player_order.rs
+  - crates/rules/entity/mcrs_minecraft_damage/src/air.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_set.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/drowning_plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/drowning.rs
+  - docs/damage.md
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/health.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -74,30 +86,31 @@ Use this page when your plugin needs to deal damage, cancel a hit or react to it
 
 ## Queue a hit in the right phase
 
-To deal damage, call `PendingHits::push(target, writer, tick, hit, crowd)` in the target's dimension. `target` is a `HitTarget` with the entity, its `EntityUuid` and its position; the push gives the hit its sequence. `tick` is the game time of the hit: `time_in_tick` gives it for a hit inside the tick, and `time_before_tick` for a hit before the tick, such as a packet attack. `DamagePlugin` has two chains in `FixedUpdate`, each with a filter before application and a report afterward:
+To deal damage, call `PendingHits::push(target, writer, hit, crowd)` in the target's dimension. `target` is a `HitTarget` with the entity, its `EntityUuid` and its position; the push gives the hit its sequence, and the apply stamps it with the game time, so a hit carries no tick of its own.[^pr1350] `DamagePlugin` applies hits at three points in `FixedUpdate`, each with a filter before application and a report afterward:
 
 | Requests ready at this point | DamageSet variants in order | When and in what order hits apply |
 |---|---|---|
 | Client packet attacks and other hits queued before the packet phase | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | after `TickSet::ClientInput`, before `TickSet::Simulate`, in queue order; packet attacks preserve arrival order |
-| Hits queued after the early batch, including motion hits | `Collect`, `Filter`, `Apply`, `Report` | in `TickSet::WorldWrite`, after `MotionPass`, sorted by target `EntityUuid`, `WriterKey`, write tick, sequence and original queue index |
+| Hits queued after the early batch, including motion hits | `Collect`, `Filter`, `Apply`, `Report` | in `TickSet::WorldWrite`, after `MotionPass`, sorted by target `EntityUuid`, `WriterKey`, sequence and original queue index |
+| The hits of a player's own tick, such as the drowning hit | `PlayerCollect`, `PlayerFilter`, `PlayerApply` | in `TickSet::WorldWrite`, inside `DamageSet::PlayerTick`, after `Apply` and before `Report`; `Report` shows the hits of both runs |
 
 The later batch uses the entity UUID, not a network id or the order in which worker threads finish. Packet attacks apply after all packets of the tick have been handled, so a packet attack can change a mob's motion through knockback in the same tick. Hits applied before simulation have their hurt and damage cooldown counters advanced in that tick; post-motion hits first advance on the next tick.[^pr1078][^pr1106]
 
-The vanilla `/damage` and `/kill` effects push their hits for players and mobs to `CommandHits`, a separate hit list. After each command with an effect, the command executor runs the `CommandSettle` schedule. There `DamageSet::PacketApply` applies the hits of that command in queue order, and `DamageSet::PacketReport` follows it. So the next command reads the health after the hit. `/damage` builds its reply from the kernel's `preview`, with the same `Defences` as the apply. Read `Damaged` or `Died` in `DamageSet::PacketReport` or `DamageSet::Report` of `FixedUpdate` for the applied result, later in the same tick.[^pr1082]
+The vanilla `/damage` and `/kill` effects push their hits for players and mobs to `CommandHits`, a separate hit list. A `/kill` of a player in another dimension than the command source goes to that dimension as `PlayerOrder::Hit` and joins its `PendingHits`, so it applies later in the same tick.[^pr1425] After each command with an effect, the command executor runs the `CommandSettle` schedule. There `DamageSet::PacketApply` applies the hits of that command in queue order, and `DamageSet::PacketReport` follows it. So the next command reads the health after the hit. `/damage` builds its reply from the kernel's `preview`, with the same `Defences` as the apply. Read `Damaged` or `Died` in `DamageSet::PacketReport` or `DamageSet::Report` of `FixedUpdate` for the applied result, later in the same tick.[^pr1082]
 
 ## Filter hits and read results
 
-To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. To cancel a command hit, add a system to `DamageSet::PacketFilter` of the `CommandSettle` schedule that edits `CommandHits`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. Each hook reads the requests with `requests()` and removes them with `retain()`.
+To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. To cancel a command hit, add a system to `DamageSet::PacketFilter` of the `CommandSettle` schedule that edits `CommandHits`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. The hits of a player's own tick, such as the drowning hit, pass only `DamageSet::PlayerFilter`, so a system that must see every hit joins all three filter sets.[^pr1394] Each hook reads the requests with `requests()` and removes them with `retain()`.
 
 Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel.
 
 ## Read health and defence
 
-`PlayerDeathPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Health`, `HurtTimers` and `HitRecord` components as mobs. `Health` holds current health and absorption, and `HurtTimers` holds the hurt and cooldown counters. `HitRecord` holds the last hit and its game time as a `u64`. A dying entity also has `Dying`, with the death counter. The persisted registry saves the health state. Food remains in `PlayerFileState` until hunger has its own owner.[^pr1082]
+`PlayerDeathPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Health`, `HurtTimers` and `HitRecord` components as mobs. `Health` holds current health and absorption, and `HurtTimers` holds the hurt and cooldown counters. `HitRecord` holds the last hit and its game time as a `u64`. A dying entity also has `Dying`, with the death counter. A player also has `Air`, the air supply in ticks: only `Air::breathe` changes it, and a health reset fills it. The persisted registry saves the health state. Food remains in `PlayerFileState` until hunger has its own owner.[^pr1082] To write health without a hit, send the message `HealthRequest`, built with `set`, `received`, `set_absorption`, `set_damage_cooldown` or `reset`. Requests for one target apply in arrival order.[^pr1337]
 
-Maximum health has one function: `max_health` of `mcrs_minecraft_damage`, over the attribute instances. `player_max_health` of `mcrs_minecraft_engine_damage` gives the value for a player. It uses the base of the player type when the player has no `Attributes`, because only `MobAttributesPlugin` inserts them. When an attribute change lowers maximum health, `clamp_health` lowers health to it in `DamageSet::Clamp`, before the health packet.
+Maximum health has one function: `max_health` of `mcrs_minecraft_damage`, over the attribute instances. `player_max_health` of `mcrs_minecraft_engine_damage` gives the value for a player. It uses the base of the player type when it gets no `Attributes`; `DamagePlugin` adds `MobAttributesPlugin`, which gives every player its `Attributes`. When an attribute change lowers maximum health, `clamp_health` lowers health to it in `DamageSet::Clamp`, before the health packet.
 
-No component holds a defence. At each hit, `Defences` builds two values. The `HitGate` comes first: the immunities of the entity type from `ImmunityTable`, and the invulnerability of the game mode. Creative and spectator players reject hits unless the damage type bypasses invulnerability. Only a hit that passes the gate gets a `Defence`, with armour and toughness from `Attributes`. This applies to players and mobs alike. Equipment does not feed armour or toughness into the attributes yet. The kernel can calculate resistance, but no effect system fills it on the server yet. A hit that lowers a resting mob's health is replicated even when the mob does not move.[^pr1078]
+No component holds a defence. At each hit, `Defences` builds two values. The `HitGate` comes first: the immunities of the entity type from `ImmunityTable`, and the invulnerability of the game mode. Creative and spectator players reject hits unless the damage type bypasses invulnerability. Only a hit that passes the gate gets a `Defence`, with armour and toughness from `Attributes`. This applies to players and mobs alike. For a player, the gate also rejects a fall, fire, drowning or freezing hit while the game rule of that damage is off (`fall_damage`, `fire_damage`, `drowning_damage`, `freeze_damage`), a hit of `/damage` included. Equipment does not feed armour or toughness into the attributes yet. The kernel can calculate resistance, but no effect system fills it on the server yet. A hit that lowers a resting mob's health is replicated even when the mob does not move.[^pr1078]
 
 ## Handle a player's death
 
@@ -113,11 +126,15 @@ The engine restores a dead player only after a `RespawnRequest`:
 
 `dimension` is the host's entity id for the target dimension. `VanillaRespawnPlugin` turns the client's respawn command into this request at the adjusted world spawn. Disable that plugin and write requests in the player's world to choose another policy. The engine restores vitals and food, sends the respawn and position packets, and shows the player to viewers again. A request for another dimension starts a dimension change.
 
-The vanilla policy currently treats bed and anchor spawn points as missing. Its surface search ignores the world border and caps the radius at 15. Respawn does not yet reset every effect, pose, motion, item cooldown or attribute modifier, or resend all inventory and experience state. Hunger simulation and environmental hit sources remain separate work.[^pr1082] Baseline melee attacks run, and an attacked player receives its own knockback velocity, with sweep and critical hits and exhaustion. Attack sounds remain unfinished.[^pr1106]
+The vanilla policy currently treats bed and anchor spawn points as missing. Its surface search ignores the world border and caps the radius at 15. Respawn does not yet reset every effect, pose, motion, item cooldown or attribute modifier, or resend all inventory and experience state. Hunger simulation remains separate work.[^pr1082] Drowning has its own hit source: `DrowningPlugin` of `mcrs_minecraft_vanilla_environment_damage` counts the air supply of a player and pushes the `drown` hit. Fall damage has no hit source yet.[^pr1394] Baseline melee attacks run, and an attacked player receives its own knockback velocity, with sweep and critical hits and exhaustion. Attack sounds remain unfinished.[^pr1106]
 
 Next: [Keep a player component across restarts and moves](/docs/en/plugins/persisted-components/).
 
 [^pr1078]: <Status pr={1078} state="works" /> Adds the sorted damage step, filter and report sets, mob defence and health replication for resting mobs.
 [^pr1082]: <Status pr={1082} state="works" /> Adds player vitals, death packets and replaceable respawn requests, with incomplete resets and spawn-point rules.
 [^pr1084]: <Status pr={1084} state="works" /> Adds vanilla death drops and death messages.
+[^pr1337]: <Status pr={1337} state="works" /> Splits the player vitals into the owned components `Health`, `HurtTimers` and `Dying`, and adds health requests and the command settle.
+[^pr1394]: <Status pr={1394} state="works" /> Adds the air supply of a player, drowning damage and the game rules of damage.
+[^pr1425]: <Status pr={1425} state="partial" /> Delivers `kill` to a player in another dimension; `damage` still fails for such a player.
+[^pr1350]: <Status pr={1350} state="works" /> Builds the hit gate and the defence at each hit, and removes the tick from a queued hit.
 [^pr1106]: <Status pr={1106} state="works" /> Adds baseline melee attacks, the pre-motion damage filter and arrival-order tests; [Parity with vanilla](/docs/en/concepts/parity/) describes the remaining validation work.

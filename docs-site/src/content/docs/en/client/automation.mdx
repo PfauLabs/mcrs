@@ -36,10 +36,13 @@ sources:
   - pr:1085
   - pr:1184
   - pr:1193
+  - pr:1373
+  - pr:1393
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/health.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 
@@ -49,7 +52,7 @@ Use this page when you want to drive the native client from a script or write a 
 
 For a bot that needs no images, pass `--headless` to the native client and set `MCRS_SERVER` to the server's `host:port`. This mode uses the same `ClientCorePlugins` as the rendered client, without a renderer or window, so it cannot capture images.
 
-For GUI input or screenshots without an OS window, set `MCRS_OFFSCREEN` to an image size such as `1280x720`. This keeps the renderer and a primary `Window` entity for GUI size and input.[^1184] The off-screen loop schedules frames at 1/60 s, nominally 60 FPS, by default; set `MCRS_OFFSCREEN_FPS` or `OffscreenPlugin::frame_period` to change it. This is a scheduling interval, not a measured frame rate, and it does not use the window's frame-limit option.[^1193]
+For GUI input or screenshots without an OS window, set `MCRS_OFFSCREEN` to an image size such as `1280x720`. This keeps the renderer and a primary `Window` entity for GUI size and input.[^1184] The off-screen loop schedules frames at 1/60 s, nominally 60 FPS, by default; set `MCRS_OFFSCREEN_FPS` or `OffscreenPlugin::frame_period` to change it.[^1373] This is a scheduling interval, not a measured frame rate, and it does not use the window's frame-limit option.[^1193]
 
 Cameras targeting a window draw the GUI. A camera targeting an image also draws it when it has the extracted `GuiCamera` component. The native off-screen entry point marks the player camera with that component, so captures include both the world and GUI.
 
@@ -61,13 +64,13 @@ Key chords, pointer movement, clicks, scrolling and typing need the primary `Win
 
 ## Use the MCP launcher
 
-The [MCP launcher](https://github.com/PfauLabs/mcrs/blob/main/tools/mcrs_minecraft_mcp/README.md) builds, starts and stops local servers and clients, waits for log output and drives client input. Its `build` tool enables `control`. Use `client_start` to start a client: it defaults to off-screen rendering at 1280x720; `offscreen` chooses another size, `window: true` opens an OS window and `headless: true` omits the renderer. The `screenshot` tool captures a window or off-screen image. The launcher's session variable is in the [environment reference](/docs/en/reference/env-vars/#developer-tools).
+The [MCP launcher](https://github.com/PfauLabs/mcrs/blob/main/tools/mcrs_minecraft_mcp/README.md) builds, starts and stops local servers and clients, waits for log output and drives client input. Its `build` tool enables `control`. Use `client_start` to start a client: it defaults to off-screen rendering at 1280x720; `offscreen` chooses another size, `window: true` opens an OS window and `headless: true` omits the renderer. The `screenshot` tool captures a window or off-screen image. When the client has exited, `client_state` and `wait` return an error with the last 20 lines of its log instead of waiting.[^1393] The launcher's session variable is in the [environment reference](/docs/en/reference/env-vars/#developer-tools).
 
 For development scenes, a native singleplayer build with the opt-in `dev` feature also reads `MCRS_MENU` to open a sample container after joining. Set `MCRS_PLAY=1` to start the world given as the argument when it belongs to the game directory's `saves` list. [Client variables](/docs/en/client/env-vars/#measurement-knobs) lists the settings.
 
 ## Read state and request respawn in a bot
 
-A bot can use the same state without a GUI. `mcrs_minecraft_client_world` keeps `Health` and `FoodLevel` on the local `Player`, emits `PlayerKilled` with the death message and `RespawnScreen`, and accepts the `RequestRespawn` message. Each request sends `ServerboundClientCommand` with `ClientCommandAction::PerformRespawn` when a connection exists. `mcrs_minecraft_client_entity` also emits `EntityDamaged` for damage to the local player or a tracked entity.[^1085]
+A bot can use the same state without a GUI. `mcrs_minecraft_client_player` keeps `FoodLevel` on the local player, next to the `Health` of `mcrs_minecraft_engine_damage`, the same component the server uses. `mcrs_minecraft_client_world` emits `PlayerKilled` with the death message and `RespawnScreen`, and accepts the `RequestRespawn` message. Each request sends `ServerboundClientCommand` with `ClientCommandAction::PerformRespawn` when a connection exists. `mcrs_minecraft_client_entity` also emits `EntityDamaged` for damage to the local player or a tracked entity.[^1085]
 
 ## Next
 
@@ -75,4 +78,6 @@ A bot can use the same state without a GUI. `mcrs_minecraft_client_world` keeps 
 
 [^1085]: <Status pr={1085} state="works" /> Adds the health HUD, death screen and headless respawn messages, with the remaining display and combat limits.
 [^1184]: <Status pr={1184} state="works" /> Adds off-screen rendering, capture and keyboard and pointer control over MCP.
-[^1193]: <Status pr={1193} state="works" /> Sets the off-screen frame interval to 50 ms.
+[^1193]: <Status pr={1193} state="works" /> Adds the off-screen frame interval.
+[^1373]: <Status pr={1373} state="works" /> Makes the off-screen frame period configurable by `MCRS_OFFSCREEN_FPS` and by `OffscreenPlugin::frame_period`.
+[^1393]: <Status pr={1393} state="works" /> Reports exited and zombie clients in `client_state` and `wait`.

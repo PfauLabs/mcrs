@@ -11,6 +11,7 @@ sources:
   - rust-toolchain.toml
   - README.md
   - Cargo.toml
+  - CLAUDE.md
   - crates/data/registry/mcrs_minecraft_client_jar/src/native.rs
   - crates/data/registry/mcrs_minecraft_client_jar/src/asset_object.rs
   - crates/app/mcrs_minecraft_client/Cargo.toml
@@ -20,12 +21,16 @@ sources:
   - .config/nextest.toml
   - assets/minecraft/version.json
   - tools/vanilla-oracle/build.gradle
+  - .cargo/config.toml
+  - src/main.rs
+  - pr:1502
+  - pr:1530
   - pr:1057
   - issue:321
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -40,13 +45,15 @@ A detailed install guide will come before the alpha. Today only developers use t
 
 ## What you need
 
-Install Rust through [rustup](https://rustup.rs). You do not pick a version, because [`rust-toolchain.toml`](https://github.com/PfauLabs/mcrs/blob/main/rust-toolchain.toml) pins `nightly-2026-09-02` and rustup downloads it on the first `cargo` call. It also adds rustfmt, clippy, the wasm32 targets and the Cranelift code generator, which a debug build uses for most workspace crates.
+Install Rust through [rustup](https://rustup.rs). You do not pick a version, because [`rust-toolchain.toml`](https://github.com/PfauLabs/mcrs/blob/main/rust-toolchain.toml) pins `nightly-2026-09-02` and rustup downloads it on the first `cargo` call. It also adds rustfmt, clippy, the wasm32 targets and the Cranelift code generator, which a debug build uses for most workspace crates. On Windows a debug build uses LLVM.
+
+On x86-64 Linux the server binary uses jemalloc as its allocator. The build compiles jemalloc from source, so it needs `make` and a C compiler there.
 
 On Linux the client supports both Wayland and X11.
 
 For an IDE, use RustRover, or IntelliJ IDEA with the Rust plugin, and open the repository root as a Cargo project. Check the current licence terms of RustRover yourself.
 
-mcrs needs the official client jar of the snapshot, but you do not download it by hand. It is taken from the launcher folder, or downloaded from Mojang into the same folder on the first run, and then checked by SHA-1. The client also needs the font files and the title screen panorama, which the game keeps outside the jar. It takes them from the `assets/objects` folder of the launcher or downloads them from Mojang into that folder, and checks each file by SHA-1. It also takes the Bedrock files of the frog, the pig and the player from the `Mojang/bedrock-samples` repository on GitHub, at a pinned tag, and checks them the same way.
+mcrs needs the official client jar of the game version, but you do not download it by hand. It is taken from the launcher folder, or downloaded from Mojang into the same folder on the first run, and then checked by SHA-1. The client also needs the font files and the title screen panorama, which the game keeps outside the jar. It takes them from the `assets/objects` folder of the launcher or downloads them from Mojang into that folder, and checks each file by SHA-1. It also takes the Bedrock files of the frog, the pig, the player and the warden from the `Mojang/bedrock-samples` repository on GitHub, at a pinned tag, and checks them the same way.
 
 The native client loads block definitions in the background, so the window can open before they are ready. An automatic join through `MCRS_SERVER` waits for those definitions. The web client still loads them synchronously.[^1057]
 
@@ -54,7 +61,7 @@ You do not need Java to run mcrs. The oracle and tools that launch vanilla need 
 
 The native client has been checked on Windows in a release build with a GTX 1080, including startup and joins to a local server.[^1057] CI runs checks on Ubuntu 24.04, and its default test profile skips GPU tests.
 
-The `crates/` directory has {fact('crates')} crates. This guide gives no estimate for the duration or disk use of a first build.
+The `crates/` directory has {fact('crates')} crates in the layer folders `base`, `wire`, `network`, `data`, `rules`, `engine`, `vanilla`, `render` and `app`. This guide gives no estimate for the duration or disk use of a first build.
 
 ## Cargo for people who know Gradle
 

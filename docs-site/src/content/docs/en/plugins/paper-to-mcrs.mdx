@@ -10,6 +10,11 @@ tracking: [82, 154, 162, 163, 266, 281, 283, 285, 296, 321, 537, 546, 912, 916, 
 sources:
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/access/ban.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/access/whitelist.rs
+  - pr:1259
+  - pr:1370
   - crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_thread.rs
@@ -27,6 +32,12 @@ sources:
   - crates/rules/command/mcrs_minecraft_command/src/command_level.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_event.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
+  - examples/hologram/src/hologram_plugin.rs
+  - examples/hologram/README.md
+  - docs/rfd/0067-plugin-owned-entities.md
+  - crates/data/protocol/mcrs_minecraft_protocol_clientbound/src/table.rs
+  - pr:1426
+  - pr:1428
   - issue:437
   - issue:159
   - pr:855
@@ -79,9 +90,9 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_cells/src/sub_app_builder.rs
   - crates/engine/world/mcrs_minecraft_engine_world/src/server_loop.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -99,8 +110,8 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 |---|---|---|---|
 | `JavaPlugin`, `onEnable` | `impl Plugin for X` with `fn build(&self, app: &mut App)` | <Status issue={279} /> | As in Minestom, you write your own `main`, see [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). There is no `plugin.yml` and no separate jar |
 | `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
-| `depend:` and `softdepend:` | A plugin group: a member that needs another fails in `build` and names the missing one | <Status issue={279} /> | See `MinecraftServerPlugins` in [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) |
-| Disabling a bundled feature | `server.disable::<SomePlugin>()` on the plugin group | <Status issue={282} /> | Used in [`main.rs`](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs) to switch the mob brain off |
+| `depend:` and `softdepend:` | A plugin group: a member that needs another fails in `build` and names the missing one | <Status issue={279} /> | See `MinecraftServerPlugins` in [minecraft_server_plugins.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs) |
+| Disabling a bundled feature | `server.disable::<SomePlugin>()` on the plugin group | <Status issue={282} /> | Used in [`main.rs`](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs) to switch the mob AI off |
 | `/reload`, PlugMan | None. Code is not reloaded | <Status issue={316} /> | Only data pack reload is planned |
 | NMS, CraftBukkit | Any public crate of the library layers | <Status issue={437} /> | There is no facade between you and the engine, so these crates are NMS and API at once |
 | Static `Bukkit.getServer()` | None. Take `Res<T>`, `Query<..>`, `Commands` as system parameters | <Status issue={437} /> | The static accessor was rejected |
@@ -146,7 +157,8 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | Minestom `Instance` | A dimension world (a sub-app) | <Status issue={280} /> | Add plugins with `add_dimension_plugin`, not `add_plugins` |
 | `ChunkGenerator` | A replaceable chunk source | <Status issue={281} /> | Today the generator is the vanilla one |
 | Saving the world, `world.save()` | No call. The server writes changed chunks to the region files on an autosave every 6000 ticks and on a clean shutdown | <Status state="works" /> | Saving is not a method that a plugin calls |
-| Boss bar | None | <Status issue={247} /> | |
+| Boss bar | No boss bar object. A plugin sends the typed packet `ClientboundBossEvent` itself, with the values of `mcrs_minecraft_boss_bar` | <Status issue={247} /> | The server keeps no boss bar and does not decide who sees one |
+| `World.spawn` of a `TextDisplay`, an `ItemFrame` or an `ArmorStand` | `commands.spawn((TextDisplay, still_body(uuid, position, orientation), DisplayText(text)))` in a dimension world | <Status pr={1426} state="works" /> | Each value is one component of `mcrs_minecraft_engine_entity_data`: `insert` changes it and `despawn` removes the entity. The entity is not saved, so the plugin spawns it again after a restart. See [Spawn a hologram or another still entity](/docs/en/plugins/still-entities/) |
 | Scoreboard | None. Only the planned owner of global state names scoreboards | <Status issue={154} /> | There is no scoreboard issue, and we found no code |
 
 ## Commands and permissions
@@ -155,8 +167,8 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 |---|---|---|---|
 | Brigadier, `registerCommand` | `add_command`, a typed command tree, literal and argument nodes | <Status pr={579} state="works" /> | The vanilla commands are the reference |
 | Tab completion and the commands packet with levels | The command tree with permission levels and the commands packet | <Status issue={285} /> | See [Add a command](/docs/en/plugins/commands/) |
-| `hasPermission("x.y")` | `PermissionCheck::Require(CommandLevel::..)`, operator level 0-4 in `PlayerOpLevel` | <Status issue={285} /> | No string permission nodes, no LuckPerms-like plugin |
-| Whitelist, ban list | A ban list resource and the `/ban` and `/whitelist` commands | <Status state="works" doc="crates/vanilla/server/mcrs_minecraft_server/tests/it/ban.rs" /> | Covered by tests in `ban.rs` and `whitelist.rs` |
+| `hasPermission("x.y")` | `requires(CommandLevel::..)` on a node, operator level 0-4 in `PlayerOpLevel` | <Status issue={285} /> | No string permission nodes, no LuckPerms-like plugin |
+| Whitelist, ban list | A ban list resource and the `/ban` and `/whitelist` commands | <Status state="works" doc="crates/vanilla/server/mcrs_minecraft_server/tests/it/access/ban.rs" /> | Covered by tests in `ban.rs` and `whitelist.rs` |
 | A custom argument type | `CustomArgument`: a native type that accepts less, with its own suggestions | <Status issue={1509} /> | See [Add a command](/docs/en/plugins/commands/) |
 
 ## Data and config
@@ -171,11 +183,12 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
 | Velocity `ProxyServer`, `@Subscribe` | A proxy library without Bevy: routing, online mode, modern forwarding, backend switch | <Status issue={296} /> | Not in the code yet |
-| Paper `proxies.velocity`, modern forwarding | The `login_mode` field of `ServerNetworkPlugin` with `LoginMode::Velocity(secret)`. The binary reads `MCRS_FORWARDING` and `MCRS_FORWARDING_SECRET` | <Status pr={855} state="works" /> | [Connections, proxies and operators](/docs/en/server/connections/#put-the-server-behind-velocity) says what the player gets and when the binary does not start |
-| `settings.bungeecord` in `spigot.yml`, BungeeGuard | The `login_mode` field of `ServerNetworkPlugin` with `LoginMode::BungeeCord(trust)`. The binary reads `MCRS_FORWARDING` and `MCRS_FORWARDING_TOKENS` | <Status issue={1461} /> | [Connections, proxies and operators](/docs/en/server/connections/#put-the-server-behind-bungeecord) says how to set up the proxy and what the unverified mode risks |
-| Paper `proxies.proxy-protocol` | The `upstreams` field of `ServerNetworkPlugin` with `Upstream::new(address).with_proxy_header()`. The binary reads `MCRS_PROXY_UPSTREAMS`, IP addresses separated by commas | <Status pr={927} state="works" /> | [Connections, proxies and operators](/docs/en/server/connections/#read-the-player-address-from-a-proxy-header) says which connections must send a header and what the server takes from it |
-| Online mode, Mojang authentication | The `login_mode` field of `ServerNetworkPlugin`, `LoginMode::Online` by default. The binary reads `MCRS_ONLINE_MODE` | <Status issue={82} /> | Proxy forwarding needs `MCRS_ONLINE_MODE=off`. With online mode off and no forwarding, do not expose the port |
-| ViaVersion | Protocol translation at the network edge, down to 1.21.4 | <Status issue={539} /> | Built in, on by default |
+| Paper `proxies.velocity`, modern forwarding | The `login_mode` field of `ServerNetworkPlugin` with `LoginMode::Velocity(secret)`. The binary reads `MCRS_FORWARDING` and `MCRS_FORWARDING_SECRET` | <Status pr={855} state="works" /> | [Connections and proxies](/docs/en/server/connections/#put-the-server-behind-velocity) says what the player gets and when the binary does not start |
+| `settings.bungeecord` in `spigot.yml`, BungeeGuard | The `login_mode` field of `ServerNetworkPlugin` with `LoginMode::BungeeCord(trust)`. The binary reads `MCRS_FORWARDING` and `MCRS_FORWARDING_TOKENS` | <Status issue={1461} /> | [Connections and proxies](/docs/en/server/connections/#put-the-server-behind-bungeecord) says how to set up the proxy and what the unverified mode risks |
+| Paper `proxies.proxy-protocol` | The `upstreams` field of `ServerNetworkPlugin` with `Upstream::new(address).with_proxy_header()`. The binary reads `MCRS_PROXY_UPSTREAMS`, IP addresses separated by commas | <Status pr={927} state="works" /> | [Connections and proxies](/docs/en/server/connections/#read-the-player-address-from-a-proxy-header) says which connections must send a header and what the server takes from it |
+| Online mode, Mojang authentication | The `login_mode` field of `ServerNetworkPlugin`, `LoginMode::Online` by default. The server binary runs in online mode unless `MCRS_ONLINE_MODE` is `off` | <Status pr={1259} state="works" /> | Both login forms work. [Who can join: accounts, old clients and limits](/docs/en/server/login/#check-players-with-online-mode) says what happens with online mode off |
+| ViaVersion | Protocol translation at the network edge: clients of 1.21.4 to 26.3 join a server of the current release | <Status pr={1370} state="works" /> | The range comes from the decision <Status issue={537} />. See [Who can join: accounts, old clients and limits](/docs/en/server/login/#join-from-an-older-client) |
+| Plugin messaging channels, `sendPluginMessage` | `PacketPayload::CustomPayload { channel, data }` on the server and `register_custom_payload::<P>()` with `CustomPayload<P>` on the client | <Status pr={1378} state="works" /> | [Extend the client from a plugin](/docs/en/client/extend/#send-a-typed-payload-to-a-client-plugin) lists the limits |
 
 ## Tests
 
