@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
@@ -80,7 +81,7 @@ pub(crate) fn grid_held(grid: Res<BodyGrid>) -> bool {
 }
 
 pub(crate) fn release_body_grid(mut grid: ResMut<BodyGrid>, mut buffers: ResMut<RebuildParts>) {
-    *grid = BodyGrid::default();
+    grid.set_if_neq(BodyGrid::default());
     *buffers = RebuildParts::default();
 }
 
