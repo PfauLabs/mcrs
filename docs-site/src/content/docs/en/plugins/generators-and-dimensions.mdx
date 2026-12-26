@@ -9,6 +9,7 @@ stability: changing
 tracking: [281, 546]
 sources:
   - examples/dimensions/src/sky_island.rs
+  - examples/dimensions/src/void_world.rs
   - examples/dimensions/src/dimensions_plugin.rs
   - examples/dimensions/README.md
   - crates/rules/worldgen/mcrs_minecraft_worldgen_column/src/column_generator.rs
@@ -45,6 +46,10 @@ A generator is a type that holds its settings. A world preset, a data pack and a
 The island of the example is a half ball of one block:
 
 <Example file="examples/dimensions/src/sky_island.rs" title="examples/dimensions/src/sky_island.rs" />
+
+The shortest generator makes an empty world. The engine gives each column as air, so `column` does nothing:
+
+<Example file="examples/dimensions/src/void_world.rs" title="examples/dimensions/src/void_world.rs" />
 
 `column` sees only its own column. A generator that needs the columns around it, or a scheduler of its own, uses the lower door `add_generator_type`, which takes a `GeneratorType` row of three functions. The vanilla noise generator uses it.
 

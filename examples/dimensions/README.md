@@ -26,6 +26,7 @@ cargo run -p mcrs_minecraft_dimensions -- 25565 my_world
 | `/island` | Opens your island, or makes it, and takes you there. |
 | `/dimensions create_island <dimension>` | Makes an island that opens at each start. |
 | `/dimensions create_arena <dimension>` | Makes an island that lives in memory only. |
+| `/dimensions create_void <dimension>` | Makes an empty dimension for your own builds. |
 | `/dimensions create_resource <dimension>` | Makes a vanilla overworld with a seed of its own. |
 | `/dimensions create_seeded <dimension>` | Makes a dimension with the vanilla overworld generator and another seed. |
 | `/dimensions open <dimension>` | Opens a saved dimension. |
@@ -37,5 +38,7 @@ cargo run -p mcrs_minecraft_dimensions -- 25565 my_world
 | `/dimensions start_on <dimension>`, `start_off` | Changes what opens at the next start. |
 
 `src/sky_island.rs` shows a generator: its settings, its plan and its columns. It needs no Bevy.
+
+`src/void_world.rs` shows the shortest generator: it leaves each column empty.
 
 `src/dimensions_plugin.rs` shows the calls of `Dimensions` and an observer that gets the answer.

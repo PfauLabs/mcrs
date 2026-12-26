@@ -1,5 +1,6 @@
 mod dimensions_plugin;
 mod sky_island;
+mod void_world;
 
 use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;

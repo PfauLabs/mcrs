@@ -26,6 +26,10 @@ import Example from '~/components/Example.astro';
 
 <Example file="examples/dimensions/src/sky_island.rs" title="examples/dimensions/src/sky_island.rs" />
 
+Самый короткий генератор делает пустой мир. Движок дает каждую колонку уже из воздуха, поэтому `column` ничего не делает:
+
+<Example file="examples/dimensions/src/void_world.rs" title="examples/dimensions/src/void_world.rs" />
+
 `column` видит только свою колонку. Генератору, которому нужны соседние колонки или свой планировщик, служит нижняя дверь `add_generator_type`: она принимает строку `GeneratorType` из трех функций. Так подключен ванильный шумовой генератор.
 
 ## Зарегистрируйте тип
