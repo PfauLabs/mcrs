@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Motion, SyncedData};
 
 use crate::block_target::{EntityBox, Reach, Target, target};
 use mcrs_minecraft_client_column_cache::ColumnStore;
@@ -24,6 +24,7 @@ pub type Targets = (
     &'static ClientEntity,
     &'static Motion,
     &'static SyncedData,
+    &'static BodyTicks,
 );
 
 const fn is_aimable(kind: EntityType) -> bool {
@@ -50,18 +51,20 @@ pub fn pick(
     let direction = look_direction(rotation.yaw(), rotation.pitch())
         .as_dvec3()
         .normalize();
-    let boxes = targets.iter().filter_map(|(entity, client, motion, data)| {
-        if !is_aimable(client.kind) || data.is_dying() {
-            return None;
-        }
-        let size = client.dimensions(data);
-        let aabb = Aabb::of_body(motion.current.position, size.width, size.height);
-        Some(EntityBox {
-            entity,
-            min: aabb.min,
-            max: aabb.max,
-        })
-    });
+    let boxes = targets
+        .iter()
+        .filter_map(|(entity, client, motion, data, ticks)| {
+            if !is_aimable(client.kind) || data.is_dying() {
+                return None;
+            }
+            let size = client.dimensions(data, *ticks);
+            let aabb = Aabb::of_body(motion.current.position, size.width, size.height);
+            Some(EntityBox {
+                entity,
+                min: aabb.min,
+                max: aabb.max,
+            })
+        });
     target(
         eye,
         direction,

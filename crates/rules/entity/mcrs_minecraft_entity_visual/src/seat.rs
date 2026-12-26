@@ -16,12 +16,14 @@ const HORSE_STANDING: u8 = 0x20;
 const POLAR_BEAR_STAND_TICKS: u8 = 6;
 const SHULKER_PEEK_UNIT: f32 = 0.01;
 const SHULKER_PEEK_STEP: f32 = 0.05;
-const SLEEPING_SIZE: f32 = 0.2;
-const BURIED_WARDEN_HEIGHT: f32 = 1.0;
-const HUMANOID_VEHICLE: f64 = 0.6;
 const SNIFFER_DIGGING_HEIGHT: f32 = 1.75 - 0.4;
 const CAMEL_SITTING_DROP: f32 = 1.43;
 const CAMEL_BABY_SITTING_HEIGHT: f32 = 0.425;
+const CAMEL_SITTING_EYE_HEIGHT: f32 = 0.845;
+const CAMEL_BABY_SITTING_EYE_HEIGHT: f32 = 0.41;
+const BURIED_WARDEN_HEIGHT: f32 = 1.0;
+const INTERACTION_EYE_FACTOR: f32 = 0.85;
+const HUMANOID_VEHICLE: f64 = 0.6;
 const CAMEL_SEAT_DROP: f32 = 0.2;
 const CAMEL_ADULT_ANCHOR: f64 = 0.375;
 const CAMEL_BABY_ANCHOR: f64 = 0.09375;
@@ -328,6 +330,140 @@ impl Factor {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct EntityBox {
+    base: Dimensions,
+    state: Factor,
+    scale: Factor,
+}
+
+impl EntityBox {
+    pub(crate) fn of(kind: EntityType, data: &SyncedData, ticks: BodyTicks) -> Self {
+        if data.pose == Pose::Sleeping {
+            return Self::fixed(Pose::Sleeping.player_dimensions());
+        }
+        if buried_warden(kind, data.pose) {
+            let width = EntitySize::of(kind).width;
+            return Self::fixed(Dimensions::fixed(width, BURIED_WARDEN_HEIGHT));
+        }
+        let scale = Factor::both(data.scale as f32);
+        if matches!(kind, EntityType::Player | EntityType::Mannequin) {
+            let base = data.pose.player_dimensions();
+            return match base.scaling {
+                Scaling::Fixed => Self::fixed(base),
+                Scaling::Scalable => Self {
+                    base,
+                    state: Factor::ONE,
+                    scale,
+                },
+            };
+        }
+        match data.body {
+            BodyData::Interaction { width, height, .. } => {
+                let point = data.body.interaction_point_height().unwrap_or(0.0);
+                return Self::fixed(
+                    Dimensions::fixed(width, height)
+                        .with_eye_height(INTERACTION_EYE_FACTOR * point),
+                );
+            }
+            BodyData::Marker(true) => return Self::fixed(Dimensions::fixed(0.0, 0.0)),
+            _ => {}
+        }
+        let size = if data.baby {
+            EntitySize::baby_of(kind)
+        } else {
+            EntitySize::of(kind)
+        };
+        let base = Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height);
+        let base = match (kind, data.body) {
+            (EntityType::Camel | EntityType::CamelHusk, _) if data.pose == Pose::Sitting => {
+                let (height, eye_height) = if data.baby {
+                    (CAMEL_BABY_SITTING_HEIGHT, CAMEL_BABY_SITTING_EYE_HEIGHT)
+                } else {
+                    (size.height - CAMEL_SITTING_DROP, CAMEL_SITTING_EYE_HEIGHT)
+                };
+                Dimensions {
+                    height,
+                    eye_height,
+                    ..base
+                }
+            }
+            (EntityType::Sniffer, BodyData::Digging(true)) => {
+                let age = if data.baby { AgeScale::of(kind).0 } else { 1.0 };
+                Dimensions {
+                    height: SNIFFER_DIGGING_HEIGHT * age,
+                    ..base
+                }
+            }
+            _ => base,
+        };
+        Self {
+            base,
+            state: state_factor(kind, data, ticks),
+            scale,
+        }
+    }
+
+    pub(crate) fn dimensions(self) -> Dimensions {
+        [self.state, self.scale]
+            .iter()
+            .fold(self.base, |dimensions, factor| Dimensions {
+                width: dimensions.width * factor.width,
+                height: dimensions.height * factor.height,
+                eye_height: dimensions.eye_height * factor.height,
+                ..dimensions
+            })
+    }
+
+    fn fixed(base: Dimensions) -> Self {
+        Self {
+            base,
+            state: Factor::ONE,
+            scale: Factor::ONE,
+        }
+    }
+}
+
+fn buried_warden(kind: EntityType, pose: Pose) -> bool {
+    kind == EntityType::Warden && matches!(pose, Pose::Digging | Pose::Emerging)
+}
+
+fn state_factor(kind: EntityType, data: &SyncedData, ticks: BodyTicks) -> Factor {
+    match (kind, data.body) {
+        (EntityType::Goat, _) if data.pose == Pose::LongJumping => Factor::both(0.7),
+        (EntityType::Phantom, BodyData::Size(size)) => Factor::both(1.0 + 0.15 * size as f32),
+        (EntityType::Pufferfish, BodyData::PuffState(state)) => Factor::both(match state {
+            0 => 0.5,
+            1 => 0.7,
+            _ => 1.0,
+        }),
+        (EntityType::Salmon, BodyData::SizeType(size)) => Factor::both(match size.clamp(0, 2) {
+            0 => 0.5,
+            2 => 1.5,
+            _ => 1.0,
+        }),
+        (
+            EntityType::Slime | EntityType::MagmaCube | EntityType::SulfurCube,
+            BodyData::Size(size),
+        ) => Factor::both(size as f32),
+        (
+            EntityType::Shulker,
+            BodyData::Shulker {
+                attach_face: Direction::Down,
+                ..
+            },
+        ) => Factor {
+            width: 1.0,
+            height: 1.0 + ticks.peek,
+        },
+        (EntityType::PolarBear, _) => Factor {
+            width: 1.0,
+            height: 1.0 + f32::from(ticks.stand_ticks) / 6.0,
+        },
+        _ => Factor::ONE,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Points {
     List(&'static [DVec3]),
     One(DVec3),
@@ -397,29 +533,20 @@ impl Shape {
 
 fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
     let data = body.data;
-    let scale = Factor::both(data.scale as f32);
-    if data.pose == Pose::Sleeping {
-        return Shape::fixed(SLEEPING_SIZE, SLEEPING_SIZE, f64::from(SLEEPING_SIZE));
-    }
-    if let Some(buried) = buried_warden(body.kind, data.pose) {
-        return Shape::fixed(buried.width, buried.height, f64::from(buried.height));
+    let entity_box = EntityBox::of(body.kind, data, body.ticks);
+    let factors = [entity_box.state, entity_box.scale];
+    let size = (entity_box.base.width, entity_box.base.height);
+    if data.pose == Pose::Sleeping || buried_warden(body.kind, data.pose) {
+        return Shape::fixed(size.0, size.1, f64::from(size.1));
     }
     let type_size = EntitySize::of(body.kind);
-    let (size, age) = if data.baby {
-        (
-            EntitySize::baby_of(body.kind),
-            Factor::both(AgeScale::of(body.kind).0),
-        )
+    let age = if data.baby {
+        Factor::both(AgeScale::of(body.kind).0)
     } else {
-        (type_size, Factor::ONE)
+        Factor::ONE
     };
     match (body.kind, data.body) {
         (EntityType::Player | EntityType::Mannequin, _) => {
-            let dimensions = data.pose.player_dimensions();
-            let factors = match dimensions.scaling {
-                Scaling::Fixed => [Factor::ONE; 2],
-                Scaling::Scalable => [Factor::ONE, scale],
-            };
             let vehicle = match data.pose {
                 Pose::FallFlying
                 | Pose::Swimming
@@ -429,53 +556,34 @@ fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
                 _ => HUMANOID_VEHICLE,
             };
             return Shape::new(
-                (dimensions.width, dimensions.height),
-                Points::One(DVec3::new(0.0, f64::from(dimensions.height), 0.0)),
+                size,
+                Points::One(DVec3::new(0.0, f64::from(size.1), 0.0)),
                 vehicle,
                 Factor::ONE,
                 factors,
             );
         }
-        (
-            EntityType::Interaction,
-            BodyData::Interaction {
-                width,
-                height,
-                size_received,
-            },
-        ) => {
-            let point = if size_received { height } else { 0.0 };
-            return Shape::fixed(width, height, f64::from(point));
+        (EntityType::Interaction, BodyData::Interaction { .. }) => {
+            let point = data.body.interaction_point_height().unwrap_or(0.0);
+            return Shape::fixed(size.0, size.1, f64::from(point));
         }
-        (EntityType::ArmorStand, BodyData::Marker(true)) => return Shape::fixed(0.0, 0.0, 0.0),
+        (EntityType::ArmorStand, BodyData::Marker(true)) => {
+            return Shape::fixed(size.0, size.1, 0.0);
+        }
         (EntityType::Camel | EntityType::CamelHusk, _) => {
-            let height = match (data.pose, data.baby) {
-                (Pose::Sitting, false) => size.height - CAMEL_SITTING_DROP,
-                (Pose::Sitting, true) => CAMEL_BABY_SITTING_HEIGHT,
-                _ => size.height,
-            };
-            return Shape::new(
-                (size.width, height),
-                Points::One(DVec3::ZERO),
-                0.0,
-                Factor::ONE,
-                [Factor::ONE, scale],
-            );
+            return Shape::new(size, Points::One(DVec3::ZERO), 0.0, Factor::ONE, factors);
         }
         (EntityType::Sniffer, BodyData::Digging(true)) => {
             return Shape::new(
-                (size.width, SNIFFER_DIGGING_HEIGHT * age.height),
+                size,
                 Points::One(DVec3::new(0.0, f64::from(SNIFFER_DIGGING_HEIGHT), 0.0)),
                 0.0,
                 age,
-                [Factor::ONE, scale],
+                factors,
             );
         }
         _ => {}
     }
-    let state = state_factor(body);
-    let factors = [state, scale];
-    let size = (size.width, size.height);
     match ride.baby {
         Some(baby) if data.baby => Shape::new(
             size,
@@ -492,42 +600,6 @@ fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
             };
             Shape::new(size, passengers, ride.vehicle, age, factors)
         }
-    }
-}
-
-fn state_factor(body: SeatBody<'_>) -> Factor {
-    match (body.kind, body.data.body) {
-        (EntityType::Goat, _) if body.data.pose == Pose::LongJumping => Factor::both(0.7),
-        (EntityType::Phantom, BodyData::Size(size)) => Factor::both(1.0 + 0.15 * size as f32),
-        (EntityType::Pufferfish, BodyData::PuffState(state)) => Factor::both(match state {
-            0 => 0.5,
-            1 => 0.7,
-            _ => 1.0,
-        }),
-        (EntityType::Salmon, BodyData::SizeType(size)) => Factor::both(match size.clamp(0, 2) {
-            0 => 0.5,
-            2 => 1.5,
-            _ => 1.0,
-        }),
-        (
-            EntityType::Slime | EntityType::MagmaCube | EntityType::SulfurCube,
-            BodyData::Size(size),
-        ) => Factor::both(size as f32),
-        (
-            EntityType::Shulker,
-            BodyData::Shulker {
-                attach_face: Direction::Down,
-                ..
-            },
-        ) => Factor {
-            width: 1.0,
-            height: 1.0 + body.ticks.peek,
-        },
-        (EntityType::PolarBear, _) => Factor {
-            width: 1.0,
-            height: 1.0 + f32::from(body.ticks.stand_ticks) / 6.0,
-        },
-        _ => Factor::ONE,
     }
 }
 
@@ -582,11 +654,6 @@ pub(crate) fn is_boat_or_minecart(kind: EntityType) -> bool {
         ride(kind).own,
         Own::Boat { .. } | Own::Raft { .. } | Own::Minecart
     )
-}
-
-pub(crate) fn buried_warden(kind: EntityType, pose: Pose) -> Option<Dimensions> {
-    (kind == EntityType::Warden && matches!(pose, Pose::Digging | Pose::Emerging))
-        .then(|| Dimensions::fixed(EntitySize::of(kind).width, BURIED_WARDEN_HEIGHT))
 }
 
 #[derive(Clone, Copy)]

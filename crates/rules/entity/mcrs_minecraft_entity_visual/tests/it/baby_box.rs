@@ -1,6 +1,6 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
-use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_entity_visual::{BodyData, BodyTicks, ClientEntity, SyncedData};
+use mcrs_minecraft_pose::{Dimensions, Pose};
 use uuid::Uuid;
 
 #[test]
@@ -31,7 +31,11 @@ fn cents_ride_010_a_baby_of_a_kind_has_the_baby_box_of_its_type() {
             kind,
         };
         let expected = Dimensions::scalable(width, height).with_eye_height(eye_height);
-        assert_eq!(entity.dimensions(&baby), expected, "{kind:?}");
+        assert_eq!(
+            entity.dimensions(&baby, BodyTicks::default()),
+            expected,
+            "{kind:?}"
+        );
     }
 }
 
@@ -52,5 +56,45 @@ fn cents_interp_005_each_type_has_the_interpolation_length_of_its_row() {
             kind,
         };
         assert_eq!(entity.interpolation_length(&data), length, "{kind:?}");
+    }
+}
+
+#[test]
+fn cents_ride_009_the_state_and_the_pose_change_the_entity_box() {
+    let slime = SyncedData {
+        body: BodyData::Size(4),
+        ..SyncedData::default()
+    };
+    let sleeping = SyncedData {
+        pose: Pose::Sleeping,
+        ..SyncedData::default()
+    };
+    for (kind, data, expected) in [
+        (
+            EntityType::Slime,
+            slime,
+            Dimensions::scalable(0.52 * 4.0, 0.52 * 4.0).with_eye_height(0.325 * 4.0),
+        ),
+        (
+            EntityType::Villager,
+            sleeping,
+            Dimensions::fixed(0.2, 0.2).with_eye_height(0.2),
+        ),
+        (
+            EntityType::Pig,
+            SyncedData::default(),
+            Dimensions::scalable(0.9, 0.9).with_eye_height(0.765),
+        ),
+    ] {
+        let entity = ClientEntity {
+            network_id: 1,
+            uuid: Uuid::nil(),
+            kind,
+        };
+        assert_eq!(
+            entity.dimensions(&data, BodyTicks::default()),
+            expected,
+            "{kind:?}"
+        );
     }
 }

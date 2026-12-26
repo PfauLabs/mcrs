@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData};
+use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Living, Motion, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_voxel::BlockPos;
@@ -147,7 +147,7 @@ fn aim_crosshair(
         With<LocalPlayer>,
     >,
     entities: Query<(&ClientEntity, &SyncedData, Has<Living>)>,
-    cats: Query<(&ClientEntity, &SyncedData, &Motion)>,
+    cats: Query<(&ClientEntity, &SyncedData, &Motion, &BodyTicks)>,
     stacks: Option<Stacks>,
     blocks: Option<Res<Blocks>>,
     store: Option<Res<ColumnStore>>,
@@ -199,13 +199,13 @@ fn aim_crosshair(
 }
 
 fn sitting_cat_in_box_above(
-    cats: &Query<(&ClientEntity, &SyncedData, &Motion)>,
+    cats: &Query<(&ClientEntity, &SyncedData, &Motion, &BodyTicks)>,
     pos: BlockPos,
 ) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(client, data, motion)| {
-        let size = client.dimensions(data);
+    cats.iter().any(|(client, data, motion, ticks)| {
+        let size = client.dimensions(data, *ticks);
         client.kind == EntityType::Cat
             && data.is_sitting()
             && Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
@@ -647,9 +647,11 @@ mod tests {
                 Motion::new(Placement::new(position, 0.0, 0.0), DVec3::ZERO),
             ));
             let found = world
-                .run_system_once(move |cats: Query<(&ClientEntity, &SyncedData, &Motion)>| {
-                    sitting_cat_in_box_above(&cats, lid)
-                })
+                .run_system_once(
+                    move |cats: Query<(&ClientEntity, &SyncedData, &Motion, &BodyTicks)>| {
+                        sitting_cat_in_box_above(&cats, lid)
+                    },
+                )
                 .unwrap();
             assert_eq!(found, expected, "{name}");
         }

@@ -5,7 +5,7 @@ use bevy::transform::TransformSystems;
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, TickRun};
+use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Motion, SyncedData, TickRun};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, NameTag, name_text};
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
@@ -237,6 +237,7 @@ fn sync_name_tags(
         &Motion,
         &TickRun,
         &SyncedData,
+        &BodyTicks,
         Option<&NameTag>,
         Option<&EntityLight>,
         Option<&EntityViews>,
@@ -261,7 +262,7 @@ fn sync_name_tags(
     } = &mut *scratch;
     through.clear();
     world.clear();
-    for (entity, motion, run, data, host, light, views, camera_entity) in &entities {
+    for (entity, motion, run, data, ticks, host, light, views, camera_entity) in &entities {
         let player = entity.kind == EntityType::Player;
         let profile = skins
             .as_deref()
@@ -304,7 +305,7 @@ fn sync_name_tags(
         );
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
-        let at = anchor(position, entity.box_height(data));
+        let at = anchor(position, entity.box_height(data, *ticks));
         let block = at.floor();
         let around = (at - block).as_vec3();
         let cell = block.as_ivec3().to_array();

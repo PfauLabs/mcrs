@@ -195,7 +195,7 @@ impl ControlledClient<'_, '_> {
             None => reply::Target::None,
             Some(block_target::Target::Entity(hit)) => self.entities.get(hit.entity).map_or(
                 reply::Target::None,
-                |(_, client, motion, _)| {
+                |(_, client, motion, ..)| {
                     reply::Target::Entity(entity_state(client, motion, position))
                 },
             ),
@@ -216,7 +216,7 @@ impl ControlledClient<'_, '_> {
         let mut entities: Vec<reply::EntityState> = self
             .entities
             .iter()
-            .map(|(_, client, motion, _)| entity_state(client, motion, position))
+            .map(|(_, client, motion, ..)| entity_state(client, motion, position))
             .filter(|entity| entity.distance <= radius)
             .collect();
         entities.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -265,8 +265,8 @@ impl ControlledClient<'_, '_> {
             .entities
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
-            .map(|(_, client, motion, data)| {
-                motion.current.position + DVec3::Y * client.box_height(data) / 2.0
+            .map(|(_, client, motion, data, ticks)| {
+                motion.current.position + DVec3::Y * client.box_height(data, *ticks) / 2.0
             })
             .ok_or(Missing::Entity)?;
         self.look_at(center)

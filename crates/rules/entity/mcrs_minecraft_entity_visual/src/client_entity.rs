@@ -1,12 +1,11 @@
-use mcrs_minecraft_entity_kind::{ClientMotion, EntitySize, UpdateInterval, is_living};
+use mcrs_minecraft_entity_kind::{ClientMotion, UpdateInterval, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
-use crate::seat::{buried_warden, is_boat_or_minecart};
+use crate::seat::{BodyTicks, EntityBox, is_boat_or_minecart};
 use crate::synced_data::{BodyData, SyncedData};
 
-const INTERACTION_EYE_FACTOR: f32 = 0.85;
 const FIXED_INTERPOLATION_TICKS: u32 = 3;
 
 #[cfg_attr(
@@ -45,40 +44,17 @@ impl ClientEntity {
     }
 
     #[must_use]
-    pub fn dimensions(&self, data: &SyncedData) -> Dimensions {
-        match data.body {
-            BodyData::Marker(true) => return Dimensions::fixed(0.0, 0.0),
-            BodyData::Interaction { width, height, .. } => {
-                return Dimensions::fixed(width, height);
-            }
-            _ => {}
-        }
-        if let Some(buried) = buried_warden(self.kind, data.pose) {
-            return buried;
-        }
-        let dimensions = if matches!(self.kind, EntityType::Player | EntityType::Mannequin) {
-            data.pose.player_dimensions()
-        } else {
-            let size = if data.baby {
-                EntitySize::baby_of(self.kind)
-            } else {
-                EntitySize::of(self.kind)
-            };
-            Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
-        };
-        dimensions.scaled(data.scale as f32)
+    pub fn dimensions(&self, data: &SyncedData, ticks: BodyTicks) -> Dimensions {
+        EntityBox::of(self.kind, data, ticks).dimensions()
     }
 
     #[must_use]
-    pub fn eye_height(&self, data: &SyncedData) -> f64 {
-        if let Some(height) = data.body.interaction_point_height() {
-            return f64::from(INTERACTION_EYE_FACTOR * height);
-        }
-        f64::from(self.dimensions(data).eye_height)
+    pub fn eye_height(&self, data: &SyncedData, ticks: BodyTicks) -> f64 {
+        f64::from(self.dimensions(data, ticks).eye_height)
     }
 
     #[must_use]
-    pub fn box_height(&self, data: &SyncedData) -> f64 {
-        f64::from(self.dimensions(data).height)
+    pub fn box_height(&self, data: &SyncedData, ticks: BodyTicks) -> f64 {
+        f64::from(self.dimensions(data, ticks).height)
     }
 }
