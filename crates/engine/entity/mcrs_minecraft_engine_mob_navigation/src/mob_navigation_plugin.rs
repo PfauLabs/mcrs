@@ -79,8 +79,8 @@ impl Plugin for MobNavigationPlugin {
                 collect_shape_changes
                     .run_if(on_message::<BlockPlaced>)
                     .in_set(TickSet::DomainInput),
+                decay_steering.in_set(MobTick).before(MobSet::Think),
                 (
-                    decay_steering,
                     navigate_mobs.run_if(resource_exists::<GameTime>),
                     (
                         search_paths.run_if(searches_wait),

@@ -133,6 +133,8 @@ The tick of the mobs has four sets, in this order. No set runs while the ticks a
 | `MobSet::Override` | Your systems that must have the last word, for example to stop the mob of another plugin |
 | `MobSet::Walk` | The engine follows the paths and searches new ones |
 
+A plugin can also drive a mob without the navigation: write the component `Steering` from a system in `MobSet::Order`, or in `MobSet::Override` for the last word. The input fades before `MobSet::Think`, so the mob moves with your exact values in the same tick. Do this only for a mob without a `Navigation`. `MobSet::Walk` writes the `Steering` of each mob that has one, also when the mob has no order.
+
 When two plugins order one mob in one tick, the last order holds, and the others leave no trace. This plugin stops each mob that has its component, whatever the others order:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="impl Plugin for HaltPlugin" to="fn halt(" title="A plugin that stops the mobs of other plugins" />

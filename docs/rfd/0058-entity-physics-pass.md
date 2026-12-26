@@ -173,7 +173,7 @@ temporal fact. A command is truth with one source.
 | `Attributes` (holds `AttributeInstances`) | `mcrs_minecraft_engine_mob_attributes` | `apply_attribute_edit` | truth |
 | `TeleportSync`, `PlayerSprinting`, the `Transform` of a server player | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
 | `EntityUuid`, `EntityType` | the key crates | only the spawner | truth, fixed at the spawn |
-| `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation` | command |
+| `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation`, or a system in `MobSet::Order` or `MobSet::Override` for a mob without one | command |
 | `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
 | `PathWalk` | `mcrs_minecraft_mob_control` | `navigate_mobs` and `search_paths` | truth |
 | `MobControl` | `mcrs_minecraft_mob_control` | the mind in `think_mobs<A>`; `navigate_mobs` and `search_paths` | truth |
@@ -219,11 +219,12 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    requests. These call points have no gate, so they also act in a frozen or paused game.
 4. **Count**: `count_timers` for each entity that is not a player, in `DamageSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
-5. **AI**, in four sets: `MobSet::Think` evaluates the minds, which give their orders to the
-   `Navigation` of their mob. `MobSet::Order` holds the other systems that order or stop a mob, and
-   `MobSet::Override` those that must have the last word.
-   `MobSet::Walk` decays the input of each mob that ticks, then follows or searches the path of each
-   mob with a `Navigation` and writes its `Steering`. The effect tick of a later domain runs before the
+5. **AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
+   evaluates the minds, which give their orders to the `Navigation` of their mob. `MobSet::Order`
+   holds the other systems that order or stop a mob, and `MobSet::Override` those that must have the
+   last word.
+   `MobSet::Walk` follows or searches the path of each mob with a `Navigation` and writes its
+   `Steering`. The effect tick of a later domain runs before the
    AI (PHY-ATT-004).
 6. **`Simulate`, rebuild**: one system computes `BodyGrid` from every body, players included.
 7. **`Simulate`, pass**: `par_iter_mut` over the bodies. Each body reads the grid and the blocks,
