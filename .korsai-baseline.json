@@ -2228,11 +2228,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_light_engine::world::Section::light",
-      "fingerprint": "b8917c330ca94439"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_light_engine::world::Section::new",
       "fingerprint": "b58333d2f935403f"
     },
