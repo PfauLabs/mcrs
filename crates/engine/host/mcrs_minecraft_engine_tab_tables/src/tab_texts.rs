@@ -35,18 +35,18 @@ impl Frame {
 #[derive(Debug)]
 pub(crate) struct HeldLook {
     name: NameId,
-    parts: TabLook,
+    parts: Option<Box<TabLook>>,
     skin: Option<SkinId>,
     frame: Frame,
 }
 
 impl HeldLook {
     pub(crate) fn order(&self) -> Option<i32> {
-        self.parts.order.map(|order| order.0)
+        self.parts.as_ref()?.order.map(|order| order.0)
     }
 
     pub(crate) fn ping(&self) -> Option<i32> {
-        self.parts.ping.map(|ping| ping.0)
+        self.parts.as_ref()?.ping.map(|ping| ping.0)
     }
 
     pub(crate) fn skin(&self) -> Option<SkinId> {
@@ -54,7 +54,7 @@ impl HeldLook {
     }
 
     pub(crate) fn game_mode(&self) -> Option<GameMode> {
-        self.parts.game_mode.map(|game_mode| game_mode.0)
+        self.parts.as_ref()?.game_mode.map(|game_mode| game_mode.0)
     }
 
     pub(crate) fn frame(&self) -> Frame {
@@ -62,11 +62,13 @@ impl HeldLook {
     }
 
     fn prefix(&self) -> Option<&Text> {
-        self.parts.prefix.as_ref().map(|prefix| &prefix.0)
+        let parts = self.parts.as_ref()?;
+        parts.prefix.as_ref().map(|prefix| &prefix.0)
     }
 
     pub(crate) fn name(&self) -> Option<&Text> {
-        self.parts.name.as_ref().map(|name| &name.0)
+        let parts = self.parts.as_ref()?;
+        parts.name.as_ref().map(|name| &name.0)
     }
 }
 
@@ -91,7 +93,7 @@ impl TabTexts {
     pub(crate) fn hold(&mut self, parts: &TabLook) -> HeldLook {
         let mut look = HeldLook {
             name: NameId(self.next()),
-            parts: TabLook::default(),
+            parts: None,
             skin: None,
             frame: Frame::default(),
         };
@@ -100,7 +102,8 @@ impl TabTexts {
     }
 
     pub(crate) fn replace(&mut self, look: &mut HeldLook, parts: &TabLook) -> bool {
-        let held = &look.parts;
+        let default = TabLook::default();
+        let held = look.parts.as_deref().unwrap_or(&default);
         if held == parts {
             return false;
         }
@@ -121,7 +124,7 @@ impl TabTexts {
             self.remove_skin(look.skin);
             look.skin = parts.skin.as_ref().and_then(|skin| self.add_skin(skin));
         }
-        look.parts = parts.clone();
+        look.parts = (*parts != default).then(|| Box::new(parts.clone()));
         if renamed {
             self.rename(look);
         }
@@ -182,7 +185,7 @@ impl TabTexts {
         &mut self,
         child: Option<&HeldLook>,
         player: &HeldLook,
-        username: &Text,
+        username: &RawText<'static>,
     ) -> Option<TextId> {
         let child_prefix = child.and_then(HeldLook::prefix);
         let child_name = child.and_then(HeldLook::name);
@@ -197,7 +200,21 @@ impl TabTexts {
             child: child.filter(|_| names_child).map(|child| child.name),
             player: names_player.then_some(player.name),
         };
-        self.name(key, prefix, name.unwrap_or(username))
+        if let Some(held) = self.names.get(&key) {
+            return *held;
+        }
+        match name {
+            Some(name) => self.name(key, prefix, name),
+            None => {
+                let username = username
+                    .to_text()
+                    .inspect_err(|error| {
+                        tracing::warn!("a tab list name did not decode: {error:#}")
+                    })
+                    .ok()?;
+                self.name(key, prefix, &username)
+            }
+        }
     }
 
     fn name(&mut self, key: NameKey, prefix: Option<&Text>, name: &Text) -> Option<TextId> {
