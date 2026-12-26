@@ -14,3 +14,6 @@ player.
 `src/guard_plugin.rs` spawns the golem from a bundle, gets its `Entity` at once, and adds an AI
 for the iron golem with `MobAiPlugin` and one goal of the vanilla AI. Each dimension world gets
 its own guard.
+
+An observer of `Mob` despawns each iron golem that is not a guard. This cancels the spawn before
+a viewer sees the golem.

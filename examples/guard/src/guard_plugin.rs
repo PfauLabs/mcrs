@@ -2,10 +2,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::component::Component;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::query::{With, Without};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::run_once;
-use bevy_ecs::system::{Commands, Local, Res};
+use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::CustomName;
@@ -55,6 +58,7 @@ impl Plugin for DimensionGuardPlugin {
             FixedUpdate,
             spawn_guard.run_if(run_once).in_set(TickSet::Simulate),
         );
+        app.add_observer(refuse_other_golems);
     }
 }
 
@@ -89,6 +93,18 @@ fn spawn_guard(
         .entity(guard)
         .try_insert(CustomName(Some("Guard".into_text())));
     bevy_log::info!("the guard {guard} is spawned");
+}
+
+/// Cancels each spawn of an iron golem that is not a guard. The golem has no network id yet, so no
+/// viewer sees it.
+fn refuse_other_golems(
+    spawn: On<Add<Mob>>,
+    golems: Query<(), (With<IronGolem>, Without<Guard>)>,
+    mut commands: Commands,
+) {
+    if golems.contains(spawn.entity) {
+        commands.entity(spawn.entity).despawn();
+    }
 }
 
 fn guard_ai(entity_type: EntityType) -> Option<GuardAi> {

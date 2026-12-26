@@ -72,6 +72,10 @@ MinecraftServerPlugins::default()
 
 <Example file="examples/guard/src/guard_plugin.rs" from="let guard = commands" to=".id();" title="Охранник - это набор компонентов" />
 
+Наблюдатель может отменить появление сущности. Пример guard удаляет каждого железного голема, который не охранник, откуда бы тот ни взялся: из команды или из другого плагина. Голем не получает сетевой id, поэтому игроки его не видят:
+
+<Example file="examples/guard/src/guard_plugin.rs" from="fn refuse_other_golems(" title="Наблюдатель отменяет появление" />
+
 Чтобы вообще не симулировать сущности, отключите еще три члена группы:
 
 ```rust

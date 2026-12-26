@@ -115,6 +115,10 @@ A plugin can still give AI to a mob of its own. [The guard example](https://gith
 
 <Example file="examples/guard/src/guard_plugin.rs" from="let guard = commands" to=".id();" title="The guard is a bundle" />
 
+An observer can cancel a spawn. The guard example despawns each iron golem that is not a guard, whether a command or another plugin adds it. The golem never gets a network id, so no player sees it:
+
+<Example file="examples/guard/src/guard_plugin.rs" from="fn refuse_other_golems(" title="An observer cancels the spawn" />
+
 To run no entity simulation at all, disable three more members:
 
 ```rust
