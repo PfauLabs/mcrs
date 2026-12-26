@@ -19,7 +19,7 @@ Three pigs stand in front of the spawn point:
 - **Ordinary** is a pig with no change, to compare.
 
 Walk away to see the difference. To see that a panic is more important than the pet goal, run
-`/damage @e[type=minecraft:pig] 0 minecraft:cactus`.
+`/damage @e[type=minecraft:pig,sort=nearest,limit=1] 1 minecraft:cactus`.
 
 `src/pets_plugin.rs` does these steps:
 

@@ -12,7 +12,6 @@ use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_data::NameVisible;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, MobSpawned, SpawnSetup};
 use mcrs_minecraft_engine_mob_ai::{MindCommandsExt, MobGoalAppExt};
@@ -109,7 +108,7 @@ fn spawn_pigs(
             entity_type: EntityType::Pig,
             position: origin.0 + DVec3::new(x, 0.0, 4.0),
             uuid: uuid.as_u128(),
-            // No random looks, so that the three pigs differ only by their names.
+            // No random looks, so that the three pigs differ only by their goals.
             setup: SpawnSetup::None,
             extras: MobExtras {
                 custom_name: Some(name.to_owned()),
@@ -139,7 +138,6 @@ fn give_roles(
             continue;
         };
         let mut mob = commands.entity(entity);
-        mob.insert(NameVisible(true));
         if uuid == roles.pet {
             mob.insert(Pet::default());
         } else if uuid == roles.stays {
