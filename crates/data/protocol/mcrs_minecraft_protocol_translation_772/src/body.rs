@@ -6,17 +6,14 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
-    Step, TextForm, apply_block_rules, filter_debug_stick, full_key, literal_object,
-    substitute_key,
+    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey,
+    SoundRule, Step, TextForm, full_key, substitute_key,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
 
 const BLOCK: &str = "minecraft:block";
-const COMPONENTS: &str = "components";
-const DEBUG_STICK_STATE: &str = "minecraft:debug_stick_state";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const UUID_INTS: usize = 4;
 
@@ -47,49 +44,22 @@ static CONVERSIONS: [NbtConversion; 2] = [
     },
 ];
 
-static WALK: KeyWalk<()> = KeyWalk::flat(
-    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-    SoundRule::of(
-        Schema::of(PROTOCOL_1_21_7),
-        0,
-        ListSounds::PerString,
-        SoundIdKey::Skip,
+static WALK: CompoundWalk<()> = CompoundWalk {
+    keys: KeyWalk::flat(
+        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
+        SoundRule::of(
+            Schema::of(PROTOCOL_1_21_7),
+            0,
+            ListSounds::PerString,
+            SoundIdKey::Skip,
+        ),
     ),
-);
-
-pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
-    let mut degraded = u64::from(literal_object(compound));
-    apply_block_rules(compound, &BLOCK_RULES);
-    for (name, child) in &mut compound.child_tags {
-        if name == COMPONENTS
-            && let NbtTag::Compound(components) = child
-        {
-            degraded = degraded.saturating_add(debug_stick(components));
-        }
-        degraded = degraded.saturating_add(WALK.child(name, child, &mut compound_keys));
-    }
-    degraded
-}
+    reshape: |_| {},
+    predicates: |_, _| 0,
+};
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(tag, (), &mut compound_keys)
-}
-
-fn debug_stick(components: &mut NbtCompound) -> u64 {
-    components
-        .child_tags
-        .iter_mut()
-        .filter(|(key, _)| full_key(key) == DEBUG_STICK_STATE)
-        .fold(0, |lost, (_, state)| {
-            renamed_blocks(Direction::Down, state);
-            lost.saturating_add(filter_debug_stick(
-                &KEY_SUBSTITUTES,
-                &BLOCK_RULES,
-                Direction::Down,
-                state,
-                |_, _| {},
-            ))
-        })
+    WALK.tag(&HOVERS, tag, ())
 }
 
 fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {

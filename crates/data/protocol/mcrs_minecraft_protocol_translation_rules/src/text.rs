@@ -1135,13 +1135,14 @@ impl<H: Copy> CompoundWalk<H> {
 
     pub fn compound(&self, rules: &NbtRules, compound: &mut NbtCompound) -> u64 {
         (self.reshape)(compound);
+        let literal = rules.objects == ObjectContent::Literal && literal_object(compound);
         apply_block_rules(compound, rules.blocks);
         let item = compound
             .get(COMPONENTS)
             .and(compound.get_string(ID))
             .map(ToString::to_string)
             .unwrap_or_default();
-        let mut dropped = 0u64;
+        let mut dropped = u64::from(literal);
         compound.child_tags.retain_mut(|(name, child)| {
             if same_key(LOCK, name) {
                 let lost = rules.lock(Direction::Down, child);

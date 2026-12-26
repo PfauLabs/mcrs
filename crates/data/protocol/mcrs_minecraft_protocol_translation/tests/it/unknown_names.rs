@@ -1322,11 +1322,10 @@ const GAPS: &[Row] = &[
         Kind::Leak,
         "entity_type",
         "entity_data.id",
-        &[W, CO, H, D],
+        &[W, CO, H, D, B],
         769..=772,
     ),
     (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=772),
-    (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
     (Kind::Leak, "item", "id", &[D], 769..=770),
     (
         Kind::Leak,
