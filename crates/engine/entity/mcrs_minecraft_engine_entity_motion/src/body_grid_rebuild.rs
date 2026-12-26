@@ -1,6 +1,6 @@
-use bevy_ecs::query::Or;
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
-use bevy_ecs::system::Local;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -13,6 +13,7 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::TileRows;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_collision_query::{GridFlags, GridRow, PushTargets, TeamSlot};
+use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -32,10 +33,7 @@ use crate::motion_row::motion_row;
 
 const BATCHES_PER_THREAD: usize = 4;
 
-type Bodies = Or<(
-    (With<Body>, With<Gait>, With<EntityType>, With<MotionId>),
-    (With<Player>, With<Owner>),
-)>;
+type Movers = (With<Body>, With<Gait>, With<EntityType>, With<MotionId>);
 
 type GridPlayers<'w, 's> = Query<
     'w,
@@ -51,14 +49,26 @@ type GridPlayers<'w, 's> = Query<
     With<Player>,
 >;
 
-#[derive(Default)]
+#[derive(Resource, Default)]
 pub(crate) struct RebuildParts {
     gathered: Parallel<TileRows>,
     parts: Vec<TileRows>,
 }
 
-pub(crate) fn rebuild_pending(bodies: Query<(), Bodies>, grid: Res<BodyGrid>) -> bool {
-    !bodies.is_empty() || !grid.is_empty()
+pub(crate) fn grid_read(
+    movers: Query<(), Movers>,
+    places: MessageReader<BlockPlaceRequest>,
+) -> bool {
+    !movers.is_empty() || !places.is_empty()
+}
+
+pub(crate) fn grid_held(grid: Res<BodyGrid>) -> bool {
+    !grid.is_empty()
+}
+
+pub(crate) fn release_body_grid(mut grid: ResMut<BodyGrid>, mut buffers: ResMut<RebuildParts>) {
+    *grid = BodyGrid::default();
+    *buffers = RebuildParts::default();
 }
 
 pub(crate) fn rebuild_body_grid(
@@ -76,7 +86,7 @@ pub(crate) fn rebuild_body_grid(
         With<Gait>,
     >,
     players: GridPlayers,
-    mut buffers: Local<RebuildParts>,
+    mut buffers: ResMut<RebuildParts>,
 ) {
     let RebuildParts { gathered, parts } = &mut *buffers;
     let located = &*grid;
