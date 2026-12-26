@@ -8399,6 +8399,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_guard"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_log",
+ "glam",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity_data",
+ "mcrs_minecraft_engine_entity_motion",
+ "mcrs_minecraft_engine_mob",
+ "mcrs_minecraft_engine_mob_ai",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_entity_data_key",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_kind",
+ "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_goals",
+ "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_server",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_vanilla_mob_ai",
+ "tokio",
+]
+
+[[package]]
 name = "mcrs_minecraft_gui_atlas"
 version = "0.6.0"
 dependencies = [
