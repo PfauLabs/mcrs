@@ -1,6 +1,9 @@
+use alloc::vec::Vec;
+
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{Frame, Phase, TranslateError};
+
 use mcrs_minecraft_protocol_translation_rules::{
     self as rules, ChunkPlan, ChunkScratch, Ctx, Hop, level_chunk,
 };
@@ -15,8 +18,8 @@ pub fn translate_hop_down<S>(
     if phase != Phase::Game || native != Ok(play_clientbound::LEVEL_CHUNK_WITH_LIGHT) {
         return rules::down(hop, ctx, phase, frame);
     }
-    let plan =
-        ChunkPlan::new(core::iter::once((hop.chunk, ctx.hop))).ok_or(TranslateError::Internal)?;
+    let plan = ChunkPlan::new(core::iter::once((hop.chunk, ctx.hop)));
+    let plan = plan.ok_or(TranslateError::Internal)?;
     let (session, state) = (&*ctx.session, &mut *ctx.state);
     let quarts = hop.quarts.map(|walk| {
         move |at, input: &mut &[u8], out: &mut Vec<u8>| walk(session, state, at, input, out)

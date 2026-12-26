@@ -277,8 +277,9 @@ fn a_warm_chain_translates_without_allocating() {
 }
 
 const BIOMES: i32 = 4;
-const BIOME_CELLS: usize = 4096;
+const BIOME_CELLS: u16 = 4096;
 const BIOME_BITS: usize = 8;
+const SECTIONS: i32 = 3;
 
 fn registry_data(registry: &str, entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let string = |value: &str| [var_int(value.len() as i32), value.as_bytes().to_vec()].concat();
@@ -307,7 +308,7 @@ fn level_configuration() -> Vec<Vec<u8>> {
     let dimension = [
         vec![10],
         int_tag("min_y", 0),
-        int_tag("height", 16),
+        int_tag("height", 16 * SECTIONS),
         vec![0],
     ]
     .concat();
@@ -328,29 +329,48 @@ fn level_configuration() -> Vec<Vec<u8>> {
     ]
 }
 
-fn mixed_biomes() -> Vec<u8> {
-    let per_long = 64 / BIOME_BITS;
-    let words: Vec<u8> = (0..BIOME_CELLS / per_long)
+fn packed(bits: usize, cells: &[u16]) -> Vec<u8> {
+    cells
+        .chunks(64 / bits)
         .flat_map(|word| {
-            let packed = (0..per_long).fold(0u64, |packed, slot| {
-                let cell = word * per_long + slot;
-                packed | (((cell & 1) as u64) << (slot * BIOME_BITS))
+            let packed = word.iter().enumerate().fold(0u64, |packed, (slot, cell)| {
+                packed | (u64::from(*cell) << (slot * bits))
             });
             packed.to_be_bytes()
         })
-        .collect();
+        .collect()
+}
+
+fn mixed_biomes() -> Vec<u8> {
+    let cells: Vec<u16> = (0..BIOME_CELLS).map(|cell| cell % 2).collect();
     [
         vec![BIOME_BITS as u8],
         var_int(2),
         var_int(0),
         var_int(1),
-        words,
+        packed(BIOME_BITS, &cells),
     ]
     .concat()
 }
 
 fn mixed_biome_chunk() -> Vec<u8> {
-    let section = [vec![0, 0, 0, 0, 0], var_int(0), mixed_biomes()].concat();
+    let indices: Vec<u16> = (0..4096u16).map(|cell| cell % 16).collect();
+    let palette: Vec<u8> = (1..=16).flat_map(var_int).collect();
+    let states: Vec<u16> = (0..4096u16).map(|cell| cell % 300 + 1).collect();
+    let single = [vec![0, 0, 0, 0, 0], var_int(0)].concat();
+    let indirect = [
+        vec![0x10, 0, 0, 0, 4],
+        var_int(16),
+        palette,
+        packed(4, &indices),
+    ]
+    .concat();
+    let direct = [vec![0x10, 0, 0, 0, 16], packed(16, &states)].concat();
+    let blocks: [Vec<u8>; SECTIONS as usize] = [single, indirect, direct];
+    let section: Vec<u8> = blocks
+        .into_iter()
+        .flat_map(|blocks| [blocks, mixed_biomes()].concat())
+        .collect();
     let heightmaps = [var_int(1), var_int(1), var_int(1), vec![0; 8]].concat();
     packet(
         clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
@@ -368,7 +388,7 @@ fn mixed_biome_chunk() -> Vec<u8> {
 }
 
 fn mixed_chunks_biomes() -> Vec<u8> {
-    let biomes = mixed_biomes();
+    let biomes = mixed_biomes().repeat(SECTIONS as usize);
     packet(
         clientbound_v778::play_clientbound::CHUNKS_BIOMES,
         &[

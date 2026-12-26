@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
-use mcrs_minecraft_registry_fixtures::translate_hop_down;
 
 pub type Packets = Vec<(i32, Vec<u8>)>;
 

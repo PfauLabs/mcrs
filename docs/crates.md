@@ -208,7 +208,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### registry
 
 - `mcrs_minecraft_registry_catalog`: The STATIC_REGISTRIES table: the entry locations of every static registry
-- `mcrs_minecraft_registry_fixtures`: The vanilla registries, the block and item corpus, the corpus biomes, the pack loaders and the chunk translation of one protocol hop that tests share, loaded once from the installed data pack
+- `mcrs_minecraft_registry_fixtures`: The vanilla registries, the block and item corpus, the corpus biomes and the pack loaders that tests share, loaded once from the installed data pack
 - `mcrs_minecraft_registry_load`: The data pack input of the registries builder: routes pack files to registries and resolves tag files
 - `mcrs_minecraft_registry_receive`: The network input of the registries builder: the registry data and tags that a server sends
 
@@ -683,6 +683,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
+- `mcrs_minecraft_protocol_translation_fixtures`: The translation of one protocol hop, level chunk included, that the tests of the hop crates share
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_translation_generator`: Writes the remap tables and the Rust tables of the translation hops from the stored protocol translation schemas

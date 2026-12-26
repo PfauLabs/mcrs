@@ -15,8 +15,8 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Edits, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings, TranslateError, record_frames,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
-use mcrs_minecraft_registry_fixtures::translate_hop_down;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::json_to_text;
 use serde::Deserialize;

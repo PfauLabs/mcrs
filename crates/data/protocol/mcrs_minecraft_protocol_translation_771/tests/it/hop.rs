@@ -19,8 +19,8 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_registry_fixtures::translate_hop_down;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const MUSIC_DISC: &[u8] = b"minecraft:music_disc.lava_chicken";
