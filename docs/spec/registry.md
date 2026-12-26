@@ -48,7 +48,7 @@ extension of it. The character order that matters is:
 - `assets/mcrs/reports/packets.json`: the game's packet id report.
 - `docs/spec/fixtures/registry/reconfiguration.jsonl`: what the vanilla client does after each later configuration phase. `tools/vanilla-server/experiments/reconfiguration/README.md` states its keys.
 - `docs/spec/fixtures/registry/short-update-tags.json`: the tag names of the short update tags packet (REG-NET-013) for a server with only the vanilla pack, per protocol and registry.
-- `docs/spec/fixtures/registry/short-update-tags-scenes.jsonl`: what the vanilla client does with the short packet and with the full packet.
+- `docs/spec/fixtures/registry/short-update-tags-scenes.jsonl`: what the vanilla client does with the short packet and with the full packet, and which forms of a set of entries the vanilla client and the vanilla server accept.
 - `assets/mcrs/reports/names.json`: entry names and tag names per registry, listed from the client jar. Use it as test data only. It is not produced by the game.
 
 ### 0.5 ID prefixes
@@ -1330,7 +1330,10 @@ off, REG-NET-008 states the content.
   - The *full packet* is the packet of REG-NET-008, with the tags of the release of the client.
   - A tag *stays* when the short packet holds it.
   - The *client list* is `assets/mcrs/protocol_translation/manifest/client_tags.json`. It holds
-    each tag that the code of the vanilla client reads by name, with its registry and the reason.
+    each tag that the vanilla client or the mcrs client reads by name, with its registry and the
+    reason. It has no tag that condition 7 keeps.
+  - A *recipe of the client* is a recipe of the built-in data pack (section 0.4) of the release of
+    the client, or a recipe that the server sends to the client.
 - **Inputs:** the full packet, the protocol of the client, the client list, and the data of
   condition 1 to condition 5.
 - **Behavior:** the short packet is the full packet without the tags that do not stay. A tag stays
@@ -1338,11 +1341,14 @@ off, REG-NET-008 states the content.
   1. An entry of a synced registry references the tag. The entry counts also when the server sends
      it without data (REG-NET-005), because the client then decodes its own copy.
   2. A default item component references the tag.
-  3. A recipe that the server has loaded references the tag, in an ingredient or in a display.
+  3. A recipe of the client references the tag, in an ingredient or in a display.
   4. The client list has the tag. A tag with a `last_protocol` stays only for a client of that
      protocol or an earlier one.
   5. The namespace of the tag is not `minecraft`. A mod of the client can read such a tag.
   6. The user adds the tag to the configuration of the setting.
+  7. The registry of the tag is `minecraft:damage_type` or `minecraft:banner_pattern`. The protocols
+     769 to 774 accept only a tag in some item components (REG-NET-014). An encoded stack has one
+     form for all clients, so it holds the name, and each client needs the tag.
 - **Content of a tag:** a tag that stays has the same members in the same order as in the full
   packet. The member list is complete (REG-TAG-005), so a tag that only a different tag includes
   does not stay.
@@ -1365,8 +1371,11 @@ off, REG-NET-008 states the content.
   leaves out tags. It tests condition 1 to condition 4 with the data of that release:
   - condition 1 uses the entries that this client decodes, and its own copy of a known pack;
   - condition 2 uses the default item components of that release;
-  - condition 3 uses the recipes in the packets of that release;
-  - condition 4 uses the protocol of the client.
+  - condition 3 uses the built-in recipes of that release, and the recipes that the server sends in
+    the packets of that release;
+  - condition 4 uses the protocol of the client;
+  - condition 7 keeps also a tag that only the release of the server has, because a stack can name it.
+    The full packet for the client holds this tag (`translation-777.md`, TR777-CFG-005).
 - **Clients outside the client list:** `protocols` of the client list holds the protocols that the
   list covers. A client of a different protocol must receive the full packet.
 - **Both states:** the rule applies to the update tags packet of the configuration state and of the
@@ -1374,28 +1383,32 @@ off, REG-NET-008 states the content.
 - **Edge cases:**
   - A tag of the client list that the full packet does not have is not an error.
   - A tag that a pack adds in the namespace `minecraft` stays only by condition 1 to condition 4,
-    or by condition 6.
+    or by condition 6 or condition 7.
+  - When a data pack adds a recipe that the server does not send, the tags of the recipe do not stay
+    by condition 3.
   - A left-out tag has no members on the client (REG-NET-009). Each test of it is false.
 - **Postconditions:** the client joins. Its prediction, sounds, render, tooltips, recipes and
   screens are the same as with the full packet. REG-DEV-005 lists the differences that a player can
   see.
 - **Conformance tests:** use a server with only the vanilla pack, and compare the tag names of the
   short packet with `docs/spec/fixtures/registry/short-update-tags.json`. The file has one object
-  for each protocol from 775 to 778.
+  for each protocol from 775 to 778. It is for a server of release 26.4.
   - The packet for protocol 778 has no record for `minecraft:worldgen/biome`,
     `minecraft:game_event`, `minecraft:point_of_interest_type` and `minecraft:potion`.
   - A world pack adds the item tag `t:x` and the item tag `minecraft:x`. No other data references
     them. The short packet has `t:x` and does not have `minecraft:x`.
-  - The same pack adds a recipe with the ingredient `#minecraft:x`. The short packet has
-    `minecraft:x`.
+  - The same pack adds a recipe with the ingredient `#minecraft:x`. When no packet of the server
+    holds the recipe, the short packet does not have `minecraft:x`. When a packet holds the recipe,
+    the short packet has `minecraft:x`.
 
 Provenance:
 
 - `source_suggested_black_box_confirmed` for the join of a vanilla client of the protocols 775 to
   778, and for the scenes of the experiment
   (`docs/spec/fixtures/registry/short-update-tags-scenes.jsonl`).
-- `source_suggested` for the other content of the client list.
-- `design` for condition 5, for condition 6 and for a client outside the client list.
+- `source_suggested` for the other tags that the vanilla client reads.
+- `design` for the tags that the mcrs client reads, for a recipe that the server does not send, for
+  condition 5 to condition 7 and for a client outside the client list.
 
 Kind: deviation (REG-DEV-005). Confidence: high for the join, medium for the client list.
 
@@ -1413,43 +1426,135 @@ Result: the client joins each time and stays connected. The client sends the sam
 `use_item_on` packets, jumps to the same height, and breaks the block in the same time for the two
 packets.
 
-### REG-NET-014: A reference to a tag that the client does not have
+### REG-NET-014: Sets of entries with the short packet
+
+This rule applies when the user turns the setting of REG-NET-013 on. With the setting off, each set
+keeps the form of the reference, and a set that names a tag goes with the name.
 
 - **Observer:** the vanilla client.
-- **Behavior:** with the short packet (REG-NET-013), a packet other than the update tags packet can
-  hold a set of entries that names a left-out tag. The server must then send the set as the list of
-  its members. Examples are an item component in a container packet, an item in the hover event of a
-  text, and an inline dialog.
-- **Forms:**
-  - In a binary set, the server sends the member count plus one and the member ids. It does not
-    send 0 and the tag id.
-  - In an NBT set, the server sends a list of entry ids. It does not send `"#<tag id>"`.
-- **Outcome without the rule:** the client cannot decode the packet, and it disconnects.
-- **Hash:** the client computes the hash of an item component from the form that it received. The
-  server must compare that hash with the hash of the list form.
-- **Creative mode:** the client sends the item back with the list form. The item then has the list
-  and no longer the name of the tag.
-- **Edge cases:** the default item components and the loaded recipes never name a left-out tag. An
-  empty tag gives an empty list.
-- **Conformance tests:** use the short packet for protocol 778. Give the player the item
-  `minecraft:stick[minecraft:can_break={blocks:"#minecraft:sand"}]`. The container packet has the
-  ids of the members of `minecraft:sand`. The client stays connected.
+- **Terms:**
+  - A *named set* is a set of entries that names a tag.
+  - The *list form* of a named set is the list of the members of the tag, in the order of
+    REG-TAG-005.
+- **Sets that keep the name:** a named set of `minecraft:damage_type` or `minecraft:banner_pattern`
+  must keep the name of the tag in each packet and in the hash. In a binary set, the name is the
+  VarInt 0 and the key of the tag. In an NBT set and in the hash, it is the String `"#<tag id>"`.
+  Condition 7 of REG-NET-013 keeps each such tag.
+- **Item components:** the server must send each named set of a different registry in an item
+  component in the list form.
+  - The rule applies also when the tag stays.
+  - The rule applies to each client, also to a client that receives the full packet.
+  - The rule applies to each packet that holds a stack, and to an item in the hover event of a text.
+- **Other sets:** a set outside an item component, for example in an inline dialog, must have the
+  list form when it names a left-out tag.
+- **Registry data:** the registry data packet does not change. Condition 1 of REG-NET-013 keeps each
+  tag that it names.
+- **Saves:** the world save and the player file keep the name of the tag.
+- **Forms:** the table gives the list form.
 
-Provenance: `source_suggested_black_box_confirmed` for a binary set, `source_suggested` for an NBT
-set, the hash and creative mode. Kind: deviation (REG-DEV-005). Confidence: high for a binary set,
-medium for the other content.
+| Members | Binary set | NBT set and hash |
+|---------|------------|------------------|
+| none | the VarInt 1 | an empty list |
+| one | the VarInt 2 and the id | a String with the key of the entry |
+| `n`, more than one | the VarInt `n + 1` and the ids | a list of `n` Strings |
+
+- **Accepted NBT forms:** a client accepts also a list with one String. The hash of such a set is
+  the hash of the String.
+- **Empty set:** no item component refuses an empty set. An empty set and a tag with no members
+  match the same entries.
+- **Hash:** the client computes the hash of an item component from the set that it received. The
+  server must compare that hash with the hash of the list form.
+- **Members that the client does not have:** a member can be an entry that the release of the client
+  does not have. The rule is the same for a binary set and for an NBT set:
+  1. The substitute of the entry replaces the member (`translation-777.md` to `translation-769.md`).
+  2. When the entry has no substitute, the member is left out of the set.
+  3. When no member remains, the set is empty. The component and the packet stay.
+  4. The server must not send the key of such an entry in an NBT set.
+- **Fields that accept only a tag:** in the protocols 769 to 774, these fields of an item component
+  accept a tag and no list:
+  - `types` of `minecraft:damage_resistant`, a tag of `minecraft:damage_type`;
+  - `bypassed_by` of `minecraft:blocks_attacks`, a tag of `minecraft:damage_type`;
+  - `minecraft:provides_banner_patterns`, a tag of `minecraft:banner_pattern`.
+
+  Each other set of an item component accepts a list in these protocols. Thus no component is lost
+  because of the setting.
+- **Outcome without the rule:** the client cannot decode a set that names an absent tag, or an NBT
+  set with a key that the client does not have. It disconnects.
+- **Creative mode:** the client sends the item back with the list form. The item then has the list
+  and no longer the name of the tag, also in the save.
+- **Reload:** a reload can change the members of a tag. An item that the client holds keeps the
+  former list until the server sends the item again.
+- **Plugins:** the server does not change a packet, a stack or a text that a plugin gives in its
+  encoded form. The plugin must write the list form in it.
+- **Edge cases:** the default item components are not in a stack that the client receives, so they
+  keep the name of the tag. Condition 2 of REG-NET-013 keeps these tags.
+- **Conformance tests:** use the short packet.
+  - Give a player of protocol 778 the item
+    `minecraft:stick[minecraft:can_break={blocks:"#minecraft:sand"}]`. The container packet has the
+    ids of the members of `minecraft:sand`. The client stays connected.
+  - Do the same with `blocks:"#minecraft:climbable"`. This tag stays. The container packet has the
+    ids of its members, for protocol 778 and for protocol 774.
+  - A world pack adds the block tag `t:one` with one member and the block tag `t:none` with no
+    member. In a hover event, the set of `t:one` is a String, and the set of `t:none` is an empty
+    list.
+  - Give a player the item `minecraft:stick[minecraft:damage_resistant={types:"#minecraft:is_fire"}]`.
+    The stack for protocol 778 has the VarInt 0 and the key `minecraft:is_fire`. The stack for
+    protocol 774 has the component with this key.
+  - Turn the setting off. The container packet of the first test has 0 and the key
+    `minecraft:sand`.
+
+Provenance:
+
+- `source_suggested_black_box_confirmed` for the forms of a binary set and of an NBT set, for a key
+  that the client does not have, and for the fields that accept a list or only a tag.
+- `source_suggested` for the hash, creative mode and the reload.
+- `design` for the registries that keep the name, for the list form of a tag that stays, for the substitutes, for a member that is left
+  out, and for the text of a plugin.
+
+Kind: deviation (REG-DEV-005). Confidence: high for the forms, medium for the hash.
 
 **Experiment** (`tools/vanilla-server/experiments/reconfiguration/`): send the short packet to a
-vanilla client of protocol 778. Then send the item of the conformance test.
+vanilla client of protocol 778. Then send the item of the first conformance test.
 
 - With the name of the tag, the client disconnects.
 - With the list of the members, the client stays connected.
 - With the full packet and the name of the tag, the client stays connected.
 
-The scenes `item-tag` and `item-list` of
+Do the same with a set of one member and with an empty set. The client stays connected. The scenes
+`item-tag`, `item-list`, `item-one` and `item-empty` of
 `docs/spec/fixtures/registry/short-update-tags-scenes.jsonl` hold the results.
 
-**Experiment** for the hash: with the short packet, the player moves the item with the list form to
+**Experiment for an NBT set** (the same folder): connect a vanilla client of each protocol from 775
+to 778. For the last two rows, use the protocols 775 and 778. Send a `system_chat` packet for each
+row of the table. Its text has a hover event with the action `show_item`, the item
+`minecraft:stick` and the component `minecraft:can_break`. After each packet, the player jumps.
+
+| Scene | `blocks` of the component | Result |
+|-------|---------------------------|--------|
+| `nbt-list` | a list of two known keys | the client stays connected |
+| `nbt-one` | the String of a known key | the client stays connected |
+| `nbt-one-list` | a list of one known key | the client stays connected |
+| `nbt-empty` | an empty list | the client stays connected |
+| `nbt-unknown` | a list of a known key and an unknown key | the client disconnects |
+| `nbt-stay`, with the short packet | the name of a tag that stays | the client stays connected |
+| `nbt-tag`, with the short packet | the name of a left-out tag | the client disconnects |
+
+**Experiment for the forms of a release:** on a vanilla server of each protocol of the scenes, put a stick with the component in a chest with `/item replace`. Then read the chest with
+`/data get`. The scenes with the prefix `command-` hold the results. `accepted` is false when the
+server reports a malformed component.
+
+- The server accepts a list of two keys, a list of one key and an empty list.
+- It writes the set of one key as a String, and the empty set as an empty list.
+- The server refuses a list with an unknown key.
+- To protocol 774, the server refuses a list in each field that accepts only a tag. From protocol
+  775, it accepts the list. The scenes are `command-damage-list`, `command-pattern-list` and
+  `command-bypass-list`.
+- To protocol 774, the server accepts a list in each other set. The sets are in
+  `minecraft:can_break`, `minecraft:can_place_on`, `minecraft:tool`, `minecraft:repairable`,
+  `minecraft:equippable`, the effects of `minecraft:consumable` and `minecraft:death_protection`, the
+  `type` of `minecraft:blocks_attacks`, and the component predicates.
+
+**Experiment for the hash:** with the short packet, the player moves the item with the list form to
 a different slot. Expected: the hash of `minecraft:can_break` in the container click packet is the
 hash of the list form.
 
@@ -1780,7 +1885,7 @@ vanilla biome id, and restart. Existing chunks keep their biomes (check with
 
 - **Rule:** REG-NET-013 and REG-NET-014. The deviation applies only when the user turns the setting on.
 - **Reference:** the vanilla server sends each tag of each static and synced registry (REG-NET-008), and it keeps the name of a tag in each later packet.
-- **Reason:** each join sends the packet, and most of its tags have no reader in the client.
+- **Reason:** each join sends the packet, and most of its tags have no reader in the client. An encoded stack goes to clients with different protocols and different tags, so it has one form for all of them. REG-NET-013, condition 7, keeps the tags of two registries, because the protocols 769 to 774 accept no list in their fields.
 - **Visible to the client:** yes, in these places:
   - The chat screen does not suggest a left-out tag in a command, and it shows no such tag as valid. The server still accepts the tag.
   - The debug screen does not show a left-out tag for the block, the fluid or the entity that the player looks at.
@@ -1788,8 +1893,10 @@ vanilla biome id, and restart. Existing chunks keep their biomes (check with
   - An item model of a resource pack can test an item component against a left-out tag. The test is then false.
   - A saved toolbar of the creative inventory can hold an item that names a left-out tag. The client shows an empty slot for that item.
   - A mod of the client that reads a left-out tag of the namespace `minecraft` finds no members.
-  - An item that comes back from a creative client has the list form (REG-NET-014).
+  - An item that comes back from a creative client has the list form for each set that REG-NET-014 sends in that form. A later change of the tag does not change that item.
+  - After a reload, an item that the client holds has the former members of a tag until the server sends the item again.
 
-  Condition 6 of REG-NET-013 prevents each of these results for the tags that the user adds.
+  Condition 6 of REG-NET-013 prevents the first six results for the tags that the user adds.
+- **Responsibility of a plugin:** a plugin can send its own encoded packet, its own encoded stack or its own encoded text. The server does not change it. When it names a left-out tag, the client disconnects. The plugin must write the list form, or the user must add the tag (condition 6).
 - **Bug reference:** none.
 - **Test:** a differential test of the update tags packet runs with the setting off.

@@ -1,19 +1,18 @@
 {
   "protocols": [775, 776, 777, 778],
   "tags": {
-    "minecraft:banner_pattern": {
-      "minecraft:no_item_required": {"reason": "the pattern buttons of the loom with no pattern item"}
-    },
     "minecraft:block": {
       "minecraft:all_hanging_signs": {"reason": "the attached state of a predicted hanging sign"},
       "minecraft:anvil": {"reason": "the anvil screen and the land sound of a falling anvil"},
       "minecraft:banners": {"reason": "the predicted use of a map on a banner"},
       "minecraft:bars": {"reason": "the hidden faces between two bars"},
       "minecraft:beacon_base_blocks": {"reason": "the levels of the beacon that the client computes"},
+      "minecraft:beds": {"reason": "the bounce of the local player on a bed and the direction of a sleeping player, in the mcrs client"},
       "minecraft:beehives": {"reason": "the state of a hive after a predicted use"},
       "minecraft:blocks_fluid_flow": {"reason": "the flow direction of a rendered fluid and its push"},
       "minecraft:blocks_motion_in_heightmap": {"reason": "the height where rain and snow stop"},
       "minecraft:blocks_motion_in_heightmap_no_leaves": {"reason": "the height that the client computes below leaves"},
+      "minecraft:buttons": {"reason": "the state of a button that an entity touches, in the mcrs client"},
       "minecraft:camel_sand_step_sound_blocks": {"reason": "the step sound of a camel"},
       "minecraft:campfires": {"reason": "the predicted use of a light item on a campfire"},
       "minecraft:can_glide_through": {"reason": "the movement of a gliding player in a climbable block"},
@@ -37,12 +36,14 @@
       "minecraft:crystal_sound_blocks": {"reason": "the chime of a step on amethyst"},
       "minecraft:cushion_uses_collision_shape": {"reason": "the predicted placement of a cushion"},
       "minecraft:default_immune_to": {"reason": "the predicted position of a dismount"},
+      "minecraft:doors": {"reason": "the path type of a door, in the mcrs client"},
       "minecraft:enables_bubble_column_drag_down": {"reason": "the predicted state and the pull of a bubble column"},
       "minecraft:enables_bubble_column_push_up": {"reason": "the predicted state and the push of a bubble column"},
       "minecraft:enchantment_power_provider": {"reason": "the letters that fly to an enchanting table"},
       "minecraft:enchantment_power_transmitter": {"reason": "the letters that fly to an enchanting table"},
       "minecraft:face_occluding_ice_blocks": {"reason": "the hidden faces between two ice blocks"},
       "minecraft:fall_damage_resetting": {"reason": "the fall distance of the local player"},
+      "minecraft:fence_gates": {"reason": "the block that supports the local player above a fence gate, in the mcrs client"},
       "minecraft:fences": {"reason": "the connection of a predicted fence, the use of a lead and the step sound"},
       "minecraft:fire": {"reason": "the predicted fall of a block and the predicted break of fire"},
       "minecraft:fox_immune_to": {"reason": "the predicted position of a dismount"},
@@ -50,6 +51,7 @@
       "minecraft:inside_step_sound_blocks": {"reason": "the step sound in a block"},
       "minecraft:invalid_spawn_inside": {"reason": "the predicted position of a dismount"},
       "minecraft:jukebox_containers": {"reason": "the predicted state of a jukebox"},
+      "minecraft:leaves": {"reason": "the push of the local player out of a block, in the mcrs client"},
       "minecraft:logs": {"reason": "the tree step of the tutorial"},
       "minecraft:maintains_farmland": {"reason": "the predicted placement of farmland"},
       "minecraft:melts_icicle_above": {"reason": "the drip particles of an icicle"},
@@ -57,8 +59,18 @@
       "minecraft:nylium": {"reason": "the hand swing for bone meal on netherrack"},
       "minecraft:overrides_mushroom_light_requirement": {"last_protocol": 777, "reason": "the predicted placement of a mushroom"},
       "minecraft:pale_oak_logs": {"reason": "the predicted state of a creaking heart and the sound of hanging moss"},
+      "minecraft:pathfinding/avoid_in_air": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/damage_cautious": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/damaging": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/drop_down": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/leaves": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/open": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/powder_snow": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/rails": {"reason": "the path type of a block, in the mcrs client"},
+      "minecraft:pathfinding/sticky": {"reason": "the path type of a block, in the mcrs client"},
       "minecraft:polar_bear_immune_to": {"reason": "the predicted position of a dismount"},
       "minecraft:portals": {"reason": "the position of a dismount in a portal"},
+      "minecraft:pressure_plates": {"reason": "the state of a pressure plate that an entity touches, in the mcrs client"},
       "minecraft:prevents_nearby_leaf_decay": {"reason": "the predicted distance state of leaves"},
       "minecraft:rails": {"reason": "the predicted placement and the movement of a minecart"},
       "minecraft:required_for_poplar_leaf_ambience": {"reason": "the ambient sound of poplar leaves"},
@@ -118,12 +130,6 @@
     },
     "minecraft:block_sound_set": {
       "minecraft:sounds_wooden": {"reason": "the step sound of a horse on wood"}
-    },
-    "minecraft:damage_type": {
-      "minecraft:bypasses_invulnerability": {"reason": "the predicted hit on an entity"},
-      "minecraft:is_fall": {"reason": "the predicted hit on an entity"},
-      "minecraft:is_fire": {"reason": "the predicted hit on an entity"},
-      "minecraft:no_hurt_sound": {"reason": "the silence of an entity at this damage"}
     },
     "minecraft:dialog": {
       "minecraft:pause_screen_additions": {"reason": "the dialog button of the pause screen"},

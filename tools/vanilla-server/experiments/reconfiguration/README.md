@@ -36,6 +36,14 @@ to the end of a copy of `commands-short.txt`. `connected` is false when the clie
     item replace entity @a weapon.offhand with minecraft:stick[minecraft:can_break={blocks:"#minecraft:sand"}]
     item replace entity @a weapon.offhand with minecraft:stick[minecraft:can_break={blocks:["minecraft:sand","minecraft:red_sand","minecraft:suspicious_sand"]}]
 
+The other scenes of that file have no input file here. REG-NET-014 states the steps of each one.
+
+- `item-one` and `item-empty` are as `item-list`, with one block and with `blocks:[]`.
+- The scenes with the prefix `nbt-` send a `system_chat` packet with an item in a hover event. Write
+  the bytes of the packet in a copy of `frames-short.txt`. For the full packet, leave out its lines.
+- The scenes with the prefix `command-` need no client. A vanilla server gets an `/item replace`
+  command with the component. `accepted` is false when the server reports a malformed component.
+
 The window of the client stays hidden. The packets that the client sends show the results.
 
 - The player holds a stone and looks at a note block. The client sends `use_item_on` only when its
