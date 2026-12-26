@@ -227,6 +227,7 @@ mod tests {
     use super::*;
     use bevy_ecs::message::MessageRegistry;
     use mcrs_minecraft_engine_shared::GameProfile;
+    use mcrs_minecraft_profile::ProfileProperties;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     fn depart(world: &mut World, dim: Entity, session: u32) {
@@ -236,7 +237,7 @@ mod tests {
             profile: GameProfile {
                 id: Uuid::nil(),
                 username: String::new(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             },
         });
     }

@@ -11,8 +11,11 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_engine_shared::{
+    GameProfile, InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot,
+};
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 
@@ -145,9 +148,12 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
         label_entity,
         ToDim::Spawn(InboundPlayerSpawn {
             session,
+            profile: GameProfile {
+                id: mcrs_minecraft_protocol::uuid::Uuid::nil(),
+                username: "readiness_player".into(),
+                properties: ProfileProperties::default(),
+            },
             snapshot: PersistedSnapshot::joining_player(
-                mcrs_minecraft_protocol::uuid::Uuid::nil(),
-                "readiness_player".into(),
                 bevy_math::DVec3::ZERO,
                 bevy_math::Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),

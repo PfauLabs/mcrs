@@ -2,8 +2,7 @@ use std::slice;
 
 use mcrs_minecraft_engine_tab_list::{TabLook, TabSkin};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication_codec::ListedProfile;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_tab_list::{SkinId, TextId};
 use mcrs_minecraft_text::{IntoText, RawText, Text};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -75,7 +74,7 @@ impl HeldLook {
 #[derive(Debug, Default)]
 pub(crate) struct TabTexts {
     texts: FxHashMap<TextId, RawText<'static>>,
-    skins: FxHashMap<SkinId, ListedProfile>,
+    skins: FxHashMap<SkinId, ProfileProperties>,
     names: FxHashMap<NameKey, Option<TextId>>,
     ended: FxHashSet<NameId>,
     last: u64,
@@ -86,7 +85,7 @@ impl TabTexts {
         self.texts.get(&id)
     }
 
-    pub(crate) fn skin(&self, id: SkinId) -> Option<&ListedProfile> {
+    pub(crate) fn skin(&self, id: SkinId) -> Option<&ProfileProperties> {
         self.skins.get(&id)
     }
 
@@ -247,7 +246,7 @@ impl TabTexts {
     }
 
     fn add_skin(&mut self, skin: &TabSkin) -> Option<SkinId> {
-        let skin = ListedProfile::encode(Uuid::nil(), "", slice::from_ref(&skin.0))
+        let skin = ProfileProperties::encode(slice::from_ref(&skin.0))
             .inspect_err(|error| tracing::warn!("a tab list skin did not encode: {error:#}"))
             .ok()?;
         let id = SkinId(self.next());

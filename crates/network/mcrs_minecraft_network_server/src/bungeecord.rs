@@ -2,7 +2,7 @@ use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
 use hmac::{Hmac, KeyInit, Mac};
-use mcrs_minecraft_profile::{Property, check_properties, read_profile_id};
+use mcrs_minecraft_profile::{ProfileProperties, Property, read_profile_id};
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -43,7 +43,8 @@ impl BungeeCordTrust {
         properties.retain(|property| property.name != TOKEN_PROPERTY);
         let address = read_address(address).ok_or(ForwardingRefusal::Malformed)?;
         let id = read_profile_id(id).ok_or(ForwardingRefusal::Malformed)?;
-        check_properties(&properties).map_err(|_| ForwardingRefusal::Malformed)?;
+        let properties =
+            ProfileProperties::encode(&properties).map_err(|_| ForwardingRefusal::Malformed)?;
         Ok((address, ForwardedIdentity { id, properties }))
     }
 }
@@ -205,7 +206,10 @@ mod tests {
     fn client(address: &str, properties: Vec<Property>) -> (IpAddr, ForwardedIdentity) {
         (
             address.parse().unwrap(),
-            ForwardedIdentity { id: ID, properties },
+            ForwardedIdentity {
+                id: ID,
+                properties: ProfileProperties::encode(&properties).unwrap(),
+            },
         )
     }
 

@@ -1,7 +1,7 @@
 use crate::delivery::Delivery;
 use crate::delta_base::DeltaBase;
 use crate::hold_set::HoldSet;
-use crate::list_packets::profile_record;
+use crate::list_packets::AddProfile;
 use crate::mob_trackers::MobTrackers;
 use crate::motion::Motion;
 use crate::player_input::PlayerInput;
@@ -88,28 +88,8 @@ struct Subject {
     attributes: SubjectAttributes,
     entries: PlayerEntries,
     sent_entries: PlayerEntries,
-    spawn_profile: SpawnProfile,
+    spawn_profile: Option<PlayerProfile>,
     is_hidden: bool,
-}
-
-#[derive(Debug)]
-enum SpawnProfile {
-    InList,
-    BeforeSpawn(Bytes),
-    Refused,
-}
-
-impl SpawnProfile {
-    fn new(uuid: Uuid, profile: Option<&PlayerProfile>) -> Self {
-        match profile.map(|profile| profile_record(uuid, profile)) {
-            None => Self::InList,
-            Some(Ok(packet)) => Self::BeforeSpawn(packet),
-            Some(Err(error)) => {
-                tracing::warn!(%uuid, "the profile of an unlisted player did not encode: {error:#}");
-                Self::Refused
-            }
-        }
-    }
 }
 
 impl Subject {
@@ -155,7 +135,7 @@ impl EntityCodec {
                 ),
                 entries: spawn.entries,
                 sent_entries: spawn.entries,
-                spawn_profile: SpawnProfile::new(spawn.uuid, spawn.spawn_profile.as_ref()),
+                spawn_profile: spawn.spawn_profile.clone(),
                 is_hidden: false,
             },
         );
@@ -266,7 +246,7 @@ impl EntityCodec {
             PlayerData::Signal(signal) => self.signal(subject, *signal, signal.recipients()),
             PlayerData::SpawnProfile(profile) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
-                    state.spawn_profile = SpawnProfile::new(state.uuid, profile.as_ref());
+                    state.spawn_profile.clone_from(profile);
                 }
             }
         }
@@ -438,10 +418,12 @@ impl EntityCodec {
         };
         let mut bundle = BytesMut::new();
         bundle.extend_from_slice(&delimiter);
-        match &state.spawn_profile {
-            SpawnProfile::InList => {}
-            SpawnProfile::BeforeSpawn(packet) => bundle.extend_from_slice(packet),
-            SpawnProfile::Refused => return Ok(None),
+        if let Some(profile) = &state.spawn_profile {
+            let add = AddProfile {
+                uuid: state.uuid,
+                profile,
+            };
+            write_record(&mut bundle, &add)?;
         }
         let id = wire_id(subject);
         write_record(

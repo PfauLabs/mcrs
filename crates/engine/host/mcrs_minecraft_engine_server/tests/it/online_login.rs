@@ -17,7 +17,7 @@ use mcrs_minecraft_network::join::{
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::Upstream;
-use mcrs_minecraft_profile::offline_player_uuid;
+use mcrs_minecraft_profile::{ProfileProperties, offline_player_uuid};
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::login_26_3;
@@ -68,7 +68,7 @@ fn fake_has_joined(_session: &SessionCall, request: &HasJoinedRequest<'_>) -> Ha
     if joined {
         HasJoinedClass::Verified(VerifiedProfile {
             id: ACCOUNT_ID,
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         })
     } else {
         HasJoinedClass::NotVerified

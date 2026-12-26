@@ -59,6 +59,7 @@ use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_r
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -247,9 +248,12 @@ pub fn join(
         label,
         ToDim::Spawn(InboundPlayerSpawn {
             session: PlayerSession(session.0),
+            profile: GameProfile {
+                id: Uuid::new_v4(),
+                username: "joining".into(),
+                properties: ProfileProperties::default(),
+            },
             snapshot: PersistedSnapshot::joining_player(
-                Uuid::new_v4(),
-                "joining".into(),
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),
@@ -595,8 +599,6 @@ pub fn acknowledge_configuration(app: &mut App, connection: Entity) {
 
 fn joining_snapshot(arrival: &Arrival<'_>) -> PersistedSnapshot {
     PersistedSnapshot::joining_player(
-        arrival.uuid,
-        arrival.name.into(),
         arrival.position,
         Vec2::ZERO,
         Some(crate::support::client_info_with_view_distance(
@@ -627,7 +629,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
             GameProfile {
                 id: arrival.uuid,
                 username: arrival.name.into(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             },
             SessionBundle::placed(session, SessionPlacement::new(place)),
         ))
@@ -638,17 +640,24 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
 
 fn submit_spawn(app: &mut App, dim: Entity, session: PlayerSession, snapshot: PersistedSnapshot) {
     let world = app.world();
-    let connection = world
+    let anchor = world
         .resource::<SessionAnchors>()
         .get(session)
-        .and_then(|anchor| world.get::<SessionConnection>(anchor))
+        .expect("the session has an anchor");
+    let connection = world
+        .get::<SessionConnection>(anchor)
         .expect("the session has a connection")
         .entity();
+    let profile = world
+        .get::<GameProfile>(anchor)
+        .expect("the session has a profile")
+        .clone();
     submit_to(
         app,
         dim,
         ToDim::Spawn(InboundPlayerSpawn {
             session,
+            profile,
             snapshot,
             dimensions: Vec::new().into(),
         }),

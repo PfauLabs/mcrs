@@ -28,6 +28,7 @@ use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use crate::mock_connection;
 use crate::support::{self, row, rows_hold};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_profile::ProfileProperties;
 use std::sync::Arc;
 
 fn build_host_app() -> App {
@@ -56,7 +57,7 @@ fn spawn_accepted_connection(app: &mut App) -> (Entity, Entity) {
     let profile = GameProfile {
         id: Uuid::new_v4(),
         username: "test_player".into(),
-        properties: vec![],
+        properties: ProfileProperties::default(),
     };
     let (raw, _) = mock_connection::make_mock_raw_connection();
     let connection_entity = app
@@ -308,9 +309,12 @@ fn no_duplicate_spawn_on_reread() {
         dim_label,
         InboundPlayerSpawn {
             session: PlayerSession(1),
+            profile: GameProfile {
+                id: Uuid::new_v4(),
+                username: "cursor_test".into(),
+                properties: ProfileProperties::default(),
+            },
             snapshot: PersistedSnapshot::joining_player(
-                Uuid::new_v4(),
-                "cursor_test".into(),
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),
@@ -498,9 +502,12 @@ fn a_registry_resource_is_not_changed_on_the_second_tick(app: &mut App) {
         overworld,
         InboundPlayerSpawn {
             session: PlayerSession(1),
+            profile: GameProfile {
+                id: Uuid::new_v4(),
+                username: "second_tick".into(),
+                properties: ProfileProperties::default(),
+            },
             snapshot: PersistedSnapshot::joining_player(
-                Uuid::new_v4(),
-                "second_tick".into(),
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),

@@ -22,8 +22,8 @@ use mcrs_minecraft_engine_player_state::{
 };
 use mcrs_minecraft_engine_session::PlayerViewDistance;
 use mcrs_minecraft_engine_shared::{
-    DefaultGameMode, DefaultOpLevel, GameProfile, InboundPlayerSpawn, OnlineMode, OpList,
-    PersistedSnapshot, PlayerEnteredWorld, PlayerFlying, PlayerOpLevel, SavedSpawn, SpawnOverride,
+    DefaultGameMode, DefaultOpLevel, InboundPlayerSpawn, OnlineMode, OpList, PersistedSnapshot,
+    PlayerEnteredWorld, PlayerFlying, PlayerOpLevel, SavedSpawn, SpawnOverride,
 };
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
@@ -68,10 +68,7 @@ pub(crate) fn consume_inbound_player_spawn(
         let Some((dim, dim_key, dimension_type, view_limit)) = dims.iter().next() else {
             continue;
         };
-        let Some(profile) = spawn.snapshot.profile() else {
-            tracing::error!(session = ?spawn.session, "the join snapshot has no profile; the player is not spawned");
-            continue;
-        };
+        let profile = &spawn.profile;
         let transform = join_transform(&spawn.snapshot, saved_spawn.as_deref());
         let client_info = spawn.snapshot.client_info();
         let view_distance = view_distance(client_info.as_ref(), None, view_limit);
@@ -87,7 +84,6 @@ pub(crate) fn consume_inbound_player_spawn(
             view_distance,
             op_level,
             default_game_mode.0,
-            profile.clone(),
         );
         commands.entity(new_entity).insert(teleport_state);
         if let Some(info) = client_info {
@@ -213,7 +209,6 @@ fn spawn_player_entity(
     view_distance: PlayerViewDistance,
     op_level: PlayerOpLevel,
     game_mode: GameMode,
-    profile: GameProfile,
 ) -> Entity {
     commands
         .spawn((
@@ -221,14 +216,14 @@ fn spawn_player_entity(
                 EntityBundle {
                     dimension: InDimension(dim),
                     transform,
-                    uuid: EntityUuid(profile.id),
+                    uuid: EntityUuid(spawn.profile.id),
                 },
                 spawn.session,
                 game_mode,
                 op_level,
             ),
             view_distance,
-            profile,
+            spawn.profile.clone(),
         ))
         .id()
 }
@@ -338,11 +333,7 @@ mod tests {
         if case.unreadable_uuid {
             dat.root.put_string("UUID", "not four ints".to_owned());
         }
-        let mut snapshot =
-            PersistedSnapshot::from_dat(&dat, registry, std::path::Path::new("player.dat"))
-                .unwrap();
-        snapshot.insert_profile(&test_profile());
-        snapshot
+        PersistedSnapshot::from_dat(&dat, registry, std::path::Path::new("player.dat")).unwrap()
     }
 
     #[test]
@@ -417,6 +408,7 @@ mod tests {
             let snapshot = snapshot(case, app.world().resource::<PersistedRegistry>());
             app.world_mut().write_message(InboundPlayerSpawn {
                 session: PlayerSession(1),
+                profile: test_profile(),
                 snapshot,
                 dimensions: std::sync::Arc::from([OVERWORLD.to_buf()]),
             });

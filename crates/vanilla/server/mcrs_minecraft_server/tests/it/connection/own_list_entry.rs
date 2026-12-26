@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
@@ -26,14 +26,7 @@ fn own_properties(
     session: PlayerSession,
     profile: &GameProfile,
 ) -> Vec<Vec<Property>> {
-    let mut snapshot = PersistedSnapshot::joining_player(
-        profile.id,
-        profile.username.clone(),
-        DVec3::new(8.5, 64.0, 8.5),
-        Vec2::ZERO,
-        None,
-    );
-    snapshot.insert_profile(profile);
+    let snapshot = PersistedSnapshot::joining_player(DVec3::new(8.5, 64.0, 8.5), Vec2::ZERO, None);
     let dim = server.dim;
     let world = server.app.world_mut();
     let anchor = world
@@ -47,6 +40,7 @@ fn own_properties(
         server.dim,
         ToDim::Spawn(InboundPlayerSpawn {
             session,
+            profile: profile.clone(),
             snapshot,
             dimensions: Vec::new().into(),
         }),
@@ -86,11 +80,11 @@ fn fwd_use_001_a_login_tells_the_player_the_properties_of_its_own_profile() {
         let profile = GameProfile {
             id: Uuid::from_u128(number.into()),
             username: format!("Player{number}"),
-            properties,
+            properties: ProfileProperties::encode(&properties).unwrap(),
         };
         assert_eq!(
             own_properties(&mut server, PlayerSession(number), &profile),
-            [profile.properties]
+            [properties]
         );
     }
 }

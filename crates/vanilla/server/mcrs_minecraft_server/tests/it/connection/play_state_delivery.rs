@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_dimension::{
 };
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
+use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 use crate::support;
@@ -83,6 +83,7 @@ fn play_login_targets_host_anchor() {
         use mcrs_minecraft_engine_channel::ToDim;
         use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
         use mcrs_minecraft_engine_shared::PersistedSnapshot;
+        use mcrs_minecraft_profile::ProfileProperties;
         let sent = app
             .world_mut()
             .resource_mut::<mcrs_minecraft_engine_bridge::DimInputs>()
@@ -90,9 +91,12 @@ fn play_login_targets_host_anchor() {
                 dim_label,
                 ToDim::Spawn(InboundPlayerSpawn {
                     session,
+                    profile: GameProfile {
+                        id: Uuid::new_v4(),
+                        username: "target_test".into(),
+                        properties: ProfileProperties::default(),
+                    },
                     snapshot: PersistedSnapshot::joining_player(
-                        Uuid::new_v4(),
-                        "target_test".into(),
                         DVec3::new(0.0, 64.0, 0.0),
                         bevy_math::Vec2::ZERO,
                         Some(crate::support::client_info_with_view_distance(12)),

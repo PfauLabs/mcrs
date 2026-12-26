@@ -6875,6 +6875,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_network",
  "mcrs_minecraft_numeric",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -7499,6 +7500,7 @@ dependencies = [
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_pose",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -7528,6 +7530,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_player_file_fixtures",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_replication",
@@ -7880,6 +7883,7 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tab_list",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_replication",
@@ -10639,6 +10643,7 @@ name = "mcrs_minecraft_player_file_fixtures"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "uuid",
 ]
@@ -10836,6 +10841,7 @@ name = "mcrs_minecraft_profile"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "bytes",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_resource",
