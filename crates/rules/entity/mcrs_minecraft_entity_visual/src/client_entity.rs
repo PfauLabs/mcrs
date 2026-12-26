@@ -55,7 +55,6 @@ impl ClientEntity {
             return None;
         }
         match self.kind {
-            EntityType::EnderDragon => None,
             EntityType::ItemFrame
             | EntityType::GlowItemFrame
             | EntityType::Painting
