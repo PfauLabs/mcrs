@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_pathfind::GroundEvaluator;
 use mcrs_minecraft_pathfind::MobInputs;
 use mcrs_minecraft_pathfind::SearchLimits;
@@ -55,7 +55,9 @@ fn base_y() -> i32 {
 }
 
 fn read<T: DeserializeOwned>(file: &str) -> T {
-    let folder = Path::new("../../../../tools/vanilla-server/experiments/mob-paths");
+    let folder = workspace_root()
+        .unwrap()
+        .join("tools/vanilla-server/experiments/mob-paths");
     let text = std::fs::read(folder.join(file)).unwrap();
     serde_json::from_slice(&text).unwrap()
 }
