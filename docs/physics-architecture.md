@@ -960,10 +960,10 @@ short.
     Does the engine load each section within one column and the footprint height of a section
     that runs scheduled ticks? If not, which rule holds: the section does not run ticks, or the
     tick waits?
-65. PATH-PRF-002, PATH-DET-001, the version of the path type table for each snapshot. Closed. The type of a state reads the `pathfinding/*` tags and `fire`, `campfires`, `fences`,
-    `walls` and `fence_gates`, so a data-pack reload changes it. `build_tables` builds
-    the tables again in `DomainInput` when `CurrentRegistries` changes, before `Simulate`, and the
-    decision run of PATH-DET-004 reads the table of the same tick, so no version is necessary.
+65. PATH-PRF-002, PATH-DET-001, the version of the path types for each snapshot. Closed. The search
+    reads the path types from the `CollisionTable`. The registries bake that table one time, and all
+    dimensions share it. The search of PATH-DET-004 reads the table of the tick of the search, so no
+    version is necessary.
 66. Mobs on entities (#1067), what the decision leaves open. Open (design). Who writes the player
     layer of `BodyGrid` after `predict`, when the grid has one owner system. Whether one serial
     system keeps the apply step within budget at 1M entities. The migration pull request measures
