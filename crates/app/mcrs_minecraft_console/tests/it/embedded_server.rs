@@ -26,7 +26,6 @@ use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text_flatten::plain_text;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -134,12 +133,7 @@ impl EmbeddedServer {
             }
         }));
         let mut app = App::new();
-        app.add_plugins(
-            plugins
-                .build()
-                .disable::<WorldGenPlugin>()
-                .disable::<LightingPlugin>(),
-        );
+        app.add_plugins(plugins.build().disable::<LightingPlugin>());
         app.add_plugins((
             AccessPlugin {
                 banlist,

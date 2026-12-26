@@ -17,7 +17,6 @@ use mcrs_minecraft_protocol::{Bounded, Decode, EndpointProfile, Packet, VarInt};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -83,12 +82,7 @@ fn bungeecord_server(accepted: Sender<(GameProfile, Peer)>) -> Result<App, Guard
     plugins.network.login_mode =
         LoginMode::BungeeCord(BungeeCordTrust::Tokens(GuardTokens::new([TOKEN])?));
     let mut server = App::new();
-    server.add_plugins(
-        plugins
-            .build()
-            .disable::<WorldGenPlugin>()
-            .disable::<LightingPlugin>(),
-    );
+    server.add_plugins(plugins.build().disable::<LightingPlugin>());
     report_logins(&mut server, accepted);
     Ok(server)
 }

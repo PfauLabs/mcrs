@@ -6228,7 +6228,6 @@ dependencies = [
  "mcrs_minecraft_text_flatten",
  "mcrs_minecraft_vanilla_access",
  "mcrs_minecraft_vanilla_light",
- "mcrs_minecraft_vanilla_worldgen",
  "serde_json",
  "tokio",
  "tracing",
