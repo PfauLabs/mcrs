@@ -2343,11 +2343,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::IN_LIQUID",
-      "fingerprint": "fdabc39dee8dd654"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::PASSENGER",
       "fingerprint": "21942f1c74021444"
     },
@@ -3085,11 +3080,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::Sheep",
       "fingerprint": "1509bc35856e18c7"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_vanilla_mob_ai::float::Immersion",
-      "fingerprint": "c98c62e1a3661d4b"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -6018,11 +6008,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_mob_control::control_input::BodyFlags::union",
-      "fingerprint": "91a7617b228b2391"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_mob_control::follower::Follower::accept",
       "fingerprint": "c382c46d32c74a37"
     },
@@ -6485,21 +6470,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_vanilla_mob_ai::farm_animal_goals::FarmAnimalGoals::selector",
       "fingerprint": "43f5900dde652477"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::float::float_holds",
-      "fingerprint": "65c6d60dd62d3845"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::float::float_jumps",
-      "fingerprint": "cc2d4f758bff0446"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_vanilla_mob_ai::parts::FLOAT_JUMP",
-      "fingerprint": "82ba6780d59aa0f9"
     },
     {
       "rule": "unwired-code",
