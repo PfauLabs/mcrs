@@ -6,35 +6,28 @@ use io_uring::types::{CancelBuilder, Fd, SubmitArgs, Timespec};
 use io_uring::{IoUring, cqueue, opcode, squeue};
 use rustix::io::Errno;
 
-use crate::buffers::Buffers;
+use crate::buffers::{Buffers, Group};
 use crate::slots::Slots;
 use crate::{Next, ReadHalf, Received, Token};
 
 const SUBMISSIONS: u32 = 256;
 const COMPLETIONS: u32 = 16_384;
-const BYTES_PER_PERIOD: usize = 64 * 1024;
+const FLOOD_BUFFERS_PER_PERIOD: u32 = 32;
 const CANCEL: u64 = u64::MAX;
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Request {
     Idle,
-    Armed,
+    Armed(Group),
     Canceled,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Goal {
-    Read,
-    Rest,
-    Pause,
-    Close,
 }
 
 struct Reading {
     request: Request,
-    goal: Goal,
-    taken: usize,
+    goal: Next,
+    group: Group,
+    taken: u32,
     period: u32,
 }
 
@@ -42,7 +35,6 @@ pub(crate) struct Ring {
     ring: IoUring,
     buffers: Option<Buffers>,
     slots: Slots<Reading>,
-    resting: Vec<Token>,
     changed: Vec<Token>,
     period: u32,
 }
@@ -63,7 +55,6 @@ impl Ring {
             ring,
             buffers: Some(buffers),
             slots: Slots::new(),
-            resting: Vec::new(),
             changed: Vec::new(),
             period: 0,
         })
@@ -76,7 +67,8 @@ impl Ring {
     pub(crate) fn add(&mut self, socket: ReadHalf) -> io::Result<Token> {
         let reading = Reading {
             request: Request::Idle,
-            goal: Goal::Read,
+            goal: Next::Read,
+            group: Group::Common,
             taken: 0,
             period: self.period,
         };
@@ -86,19 +78,10 @@ impl Ring {
     }
 
     pub(crate) fn set(&mut self, token: Token, next: Next) -> io::Result<()> {
-        let goal = match next {
-            Next::Read => Goal::Read,
-            Next::Pause => Goal::Pause,
-            Next::Close => Goal::Close,
-        };
-        self.aim(token, goal)
-    }
-
-    fn aim(&mut self, token: Token, goal: Goal) -> io::Result<()> {
         if let Some(slot) = self.slots.get_mut(token)
-            && slot.state.goal != Goal::Close
+            && slot.state.goal != Next::Close
         {
-            slot.state.goal = goal;
+            slot.state.goal = next;
             self.settle(token)?;
         }
         Ok(())
@@ -109,27 +92,27 @@ impl Ring {
             return Ok(());
         };
         let entry = match (slot.state.request, slot.state.goal) {
-            (Request::Idle, Goal::Read) => {
-                slot.state.request = Request::Armed;
+            (Request::Idle, Next::Read) => {
+                slot.state.request = Request::Armed(slot.state.group);
                 let socket = Fd(slot.socket.as_fd().as_raw_fd());
-                opcode::RecvMulti::new(socket, Buffers::GROUP)
+                opcode::RecvMulti::new(socket, slot.state.group.id())
                     .build()
                     .user_data(token.into())
             }
-            (Request::Idle, Goal::Close) => {
+            (Request::Idle, Next::Close) => {
                 self.slots.remove(token);
                 return Ok(());
             }
-            (Request::Armed, Goal::Rest | Goal::Pause | Goal::Close) => {
+            (Request::Armed(group), goal) if goal != Next::Read || group != slot.state.group => {
                 slot.state.request = Request::Canceled;
                 opcode::AsyncCancel::new(token.into())
                     .build()
                     .flags(squeue::Flags::SKIP_SUCCESS)
                     .user_data(CANCEL)
             }
-            (Request::Idle, Goal::Rest | Goal::Pause)
-            | (Request::Armed, Goal::Read)
-            | (Request::Canceled, _) => return Ok(()),
+            (Request::Idle, Next::Pause) | (Request::Armed(_) | Request::Canceled, _) => {
+                return Ok(());
+            }
         };
         self.push(&entry)
     }
@@ -149,13 +132,6 @@ impl Ring {
         mut each: impl FnMut(Token, Received<'_>) -> Next,
     ) -> io::Result<()> {
         self.period = self.period.wrapping_add(1);
-        while let Some(token) = self.resting.pop() {
-            if let Some(slot) = self.slots.get_mut(token)
-                && slot.state.goal == Goal::Rest
-            {
-                self.aim(token, Goal::Read)?;
-            }
-        }
         self.wait(period)?;
         self.take_completions(&mut each);
         while let Some(token) = self.changed.pop() {
@@ -185,7 +161,6 @@ impl Ring {
             ring,
             buffers,
             slots,
-            resting,
             changed,
             period,
         } = self;
@@ -205,13 +180,10 @@ impl Ring {
                 }
                 let received = received(completion.result(), buffer, buffers);
                 if let Some(received) = received
-                    && state.goal != Goal::Close
+                    && state.goal != Next::Close
                 {
-                    state.take(received, *period, each(token, received));
-                    if state.goal == Goal::Rest {
-                        resting.push(token);
-                    }
-                    if state.goal != Goal::Read {
+                    state.goal = each(token, received);
+                    if state.starts_flood(*period) || state.goal != Next::Read {
                         changed.push(token);
                     }
                 }
@@ -237,22 +209,17 @@ fn received(result: i32, buffer: Option<u16>, buffers: &Buffers) -> Option<Recei
 }
 
 impl Reading {
-    fn take(&mut self, received: Received<'_>, period: u32, next: Next) {
-        let bytes = match received {
-            Received::Bytes(bytes) => bytes.len(),
-            Received::End | Received::Failed(_) => 0,
-        };
+    fn starts_flood(&mut self, period: u32) -> bool {
         if self.period != period {
             self.period = period;
             self.taken = 0;
         }
-        self.taken = self.taken.saturating_add(bytes);
-        self.goal = match next {
-            Next::Pause => Goal::Pause,
-            Next::Close => Goal::Close,
-            Next::Read if self.taken > BYTES_PER_PERIOD => Goal::Rest,
-            Next::Read => Goal::Read,
-        };
+        self.taken = self.taken.saturating_add(1);
+        let starts = self.group == Group::Common && self.taken > FLOOD_BUFFERS_PER_PERIOD;
+        if starts {
+            self.group = Group::Flood;
+        }
+        starts
     }
 }
 
