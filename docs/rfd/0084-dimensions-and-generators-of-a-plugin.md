@@ -264,18 +264,20 @@ In a world with no write right, `World` keeps its changes in memory, and no reci
 | `dimensions/<namespace>/<path>/data/mcrs/dimension.dat` | the recipe of a created dimension, and the path of `Folder` | once, after a good build |
 | `data/mcrs/start_dimensions.dat` | the keys that open at the start, each with its autosave setting | when the list changes |
 
-The start reads one file for all created dimensions. Thus a thousand closed islands cost nothing.
+The start reads the list and the recipe of each listed dimension. A closed dimension that is not
+listed costs nothing, so a thousand closed islands cost nothing. The world spawn falls back to the
+overworld when its dimension is not in the start list.
 
 The recipe of a key comes from the first source that has it:
 
 1. `dimension.dat` of a created dimension;
-2. the list that the server plugin gives, as today;
-3. a dimension file of a pack;
+2. a dimension file of a pack;
+3. the list that the server plugin gives;
 4. `world_gen_settings.dat`.
 
-The order of 3 and 4 is the rule DIM-GEN-002. A pack can later add the key of a created dimension. The
-saved recipe then wins, because its columns exist, and the log names the conflict. `create` refuses a key
-of the sources 2 to 4. `delete` works for each key that has a `dimension.dat`, also when a pack names it.
+The order of 2 to 4 is that of today, and the order of 2 and 4 is the rule DIM-GEN-002. A pack
+can later add the key of a created dimension. The saved recipe then wins, because its columns exist, and
+the log names the conflict. `create` refuses a key of the sources 2 to 4. `delete` works for each key that has a `dimension.dat`, also when a pack names it.
 
 With `World`, a folder with columns and no recipe gives the error `ColumnsWithoutRecipe`, because nothing
 says what made them.
@@ -329,6 +331,9 @@ of a plugin is an open set, so the engine keeps the type id and the text of it.
 a type id and a `DataValue` (RFD 78). The engine selects a row by the id and never matches a
 variant. The `plan` of the row is the typed reader that the codec rule demands. Two rows with one id
 stop the start in `Plugin::finish`. An unknown type in the namespace `minecraft` stays a load error.
+
+A known consequence: the vanilla game cannot open a save whose `world_gen_settings.dat` names the type
+of a plugin. A created dimension is not in that file, so it does not cause this.
 
 The engine looks for a row only when a dimension opens. Thus a server without the noise plugin still loads
 the presets that name `minecraft:noise`. No plugin generates `minecraft:debug` today, so it has no row.

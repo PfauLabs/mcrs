@@ -3,7 +3,7 @@
 Version: see `assets/minecraft/version.json`.
 
 This document states how a dimension gets its generator. The generator comes from one of five
-places: the saved recipe of a created dimension, the server list, a dimension file, the save or a
+places: the saved recipe of a created dimension, a dimension file, the server list, the save or a
 world preset. It also states what occurs when a dimension cannot open. The flat generator is in
 `flat-generator.md`. The files of a created dimension are in `persistence.md`, SAVE-DIM-001 to
 SAVE-DIM-004. These are outside this document:
@@ -131,7 +131,8 @@ deviation (DIM-GEN-DEV-001). Confidence: high.
 ### DIM-GEN-002: The dimension file wins
 
 - **Observer:** a player in normal play, and a data pack.
-- **Scope:** this rule orders the data pack and the save. DIM-GEN-004 adds two sources before them.
+- **Scope:** this rule orders the data pack and the save. DIM-GEN-004 adds one source
+  before them and one source between them.
 - **Behavior:** at each start of the server, each dimension gets its generator from one source.
   The source is the first item of this list with an entry for the key of the dimension:
   1. a dimension file of an enabled pack;
@@ -155,13 +156,16 @@ a pack file for `minecraft:overworld` gives a flat overworld in a world with the
 | Number | Source | Seed and structure option |
 |--------|--------|---------------------------|
 | 1 | `dimension.dat` of a created dimension (`persistence.md`, SAVE-DIM-002) | those of the file |
-| 2 | the server list | the seed of the world; the structure option of the list, or of the world when the list has none |
-| 3 | a dimension file of an enabled pack | those of the world |
+| 2 | a dimension file of an enabled pack | the seed of the world; the structure option of the server list for the key, or of the world when the server list does not have the key |
+| 3 | the server list | the seed of the world; the structure option of the list |
 | 4 | for a new world with no `world_gen_settings.dat`, the world preset; for each other world, `world_gen_settings.dat` | those of the world |
 
 - **World values:** the seed and the structure option of the world are `seed` and
   `generate_structures` of `world_gen_settings.dat`. When the world generates no structures, the
   sources 2 to 4 give no structures.
+- **Structures of the server list:** the server list states a structure option for each of its
+  keys. The default is on. A dimension file replaces the dimension type and the generator of such a
+  key, and the structure option of the list stays.
 - **No second source:** the server uses only the first source that has the key. When the recipe of
   that source is damaged, or when the dimension cannot open, the server does not try the next
   source.
@@ -182,12 +186,15 @@ Examples:
 | `dimension.dat` | Server list | Dimension file | Save | Result |
 |-----------------|-------------|----------------|------|--------|
 | absent | absent | flat | noise | flat |
-| absent | noise | flat | flat | noise |
+| absent | noise | flat | noise | flat |
+| absent | noise | absent | flat | noise |
 | `plots:grid` | absent | flat | absent | `plots:grid`, and a message with the conflict |
 | damaged | absent | flat | absent | the dimension does not open |
 
-Provenance: `design`. Reason for source 1: its columns exist, and another generator makes a seam
-in the terrain. The order of the sources 3 and 4 is DIM-GEN-002. Kind: semantic. Confidence: high.
+Provenance: `design`. Reason for source 1: its columns exist, and another generator makes a seam in
+the terrain. The order of the sources 2 and 4 is DIM-GEN-002. Reason for source 2 before source 3:
+a data pack changes a dimension of the server with no change of the server. Kind: semantic.
+Confidence: high.
 
 ### DIM-GEN-005: A saved recipe wins
 
