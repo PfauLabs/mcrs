@@ -164,7 +164,8 @@ converts them. The new crate also has the function that inserts the kind for an
 **The place.** `mcrs_minecraft_engine_entity_motion` gets one function, `still_body`. It returns a
 bundle of `Body`, `Orientation`, `EntityUuid` and the marker `Still`. The replication plugin makes
 `Appearance` with the look `Custom` a required component of `Still`. So each kind works as a still
-body, also `Pig`, and the caller does not write an `Appearance`. 
+body, also `Pig`, and the caller does not write an `Appearance`.
+
 **The mob.** A plugin spawns a mob that thinks and moves with `commands.spawn(bundle)`:
 
 ```rust
