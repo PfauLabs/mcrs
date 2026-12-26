@@ -47,6 +47,8 @@ extension of it. The character order that matters is:
 - `assets/mcrs/reports/datapack.json`: the game's data pack structure report. For every registry it records `elements` (the registry is loaded from data packs), `tags` (it accepts tag files) and `stable`. For a data-pack registry, `stable: true` means it is reloadable (REG-SET-002). Every static registry is also marked `stable: true`; for them the flag carries no meaning here, since static registries have no entries to reload.
 - `assets/mcrs/reports/packets.json`: the game's packet id report.
 - `docs/spec/fixtures/registry/reconfiguration.jsonl`: what the vanilla client does after each later configuration phase. `tools/vanilla-server/experiments/reconfiguration/README.md` states its keys.
+- `docs/spec/fixtures/registry/short-update-tags.json`: the tag names of the short update tags packet (REG-NET-013) for a server with only the vanilla pack, per protocol and registry.
+- `docs/spec/fixtures/registry/short-update-tags-scenes.jsonl`: what the vanilla client does with the short packet and with the full packet.
 - `assets/mcrs/reports/names.json`: entry names and tag names per registry, listed from the client jar. Use it as test data only. It is not produced by the game.
 
 ### 0.5 ID prefixes
@@ -1248,7 +1250,7 @@ conformance test, by packet capture.
   - The default components of the items reference tags of blocks and of other registries. The client resolves them again at the end of each phase. A referenced tag that does not exist then is a failure.
   - Tags of static registries come only from the update tags packet, never from files. Member ids that name no entry the client knows are dropped silently (REG-NET-008).
   - Any failure ends the connection at `finish_configuration`. The client does not crash. The disconnected screen opens with the title `disconnect.lost` and the reason `disconnect.packetError` (`client-title-screen.md`, TITLE-DISC-005). The player does not see the name of the registry or of the entry.
-- **Postconditions:** a server must send every tag that a synced entry references. A record for a registry must hold each of its tags that a default item component references. Sending all tags (REG-NET-008) satisfies this.
+- **Postconditions:** a server must send every tag that a synced entry references. A record for a registry must hold each of its tags that a default item component references. Sending all tags (REG-NET-008) satisfies this. The short packet of REG-NET-013 also satisfies it.
 - **Behavior (conforming client):** it accepts the registry data packets in any order of registries and accepts a registry split over several packets, concatenating them in arrival order. This accepts at least everything the vanilla server sends, whatever OQ-06 finds. In a phase with registry data, a static registry with no record, or with a record of zero tags, has no tags (REG-DEV-003).
 
 Provenance:
@@ -1318,6 +1320,139 @@ Expected: the client disconnects.
 Provenance: `source_suggested`. Confidence: medium. Experiment: as in the
 conformance tests, by packet capture.
 
+### REG-NET-013: Short update tags packet
+
+A user can configure a short update tags packet. The setting is off by default. With the setting
+off, REG-NET-008 states the content.
+
+- **Observer:** the vanilla client, which reads the tags after it loads the registries.
+- **Terms:**
+  - The *full packet* is the packet of REG-NET-008, with the tags of the release of the client.
+  - A tag *stays* when the short packet holds it.
+  - The *client list* is `assets/mcrs/protocol_translation/manifest/client_tags.json`. It holds
+    each tag that the code of the vanilla client reads by name, with its registry and the reason.
+- **Inputs:** the full packet, the protocol of the client, the client list, and the data of
+  condition 1 to condition 5.
+- **Behavior:** the short packet is the full packet without the tags that do not stay. A tag stays
+  when one of these conditions is true:
+  1. An entry of a synced registry references the tag. The entry counts also when the server sends
+     it without data (REG-NET-005), because the client then decodes its own copy.
+  2. A default item component references the tag.
+  3. A recipe that the server has loaded references the tag, in an ingredient or in a display.
+  4. The client list has the tag. A tag with a `last_protocol` stays only for a client of that
+     protocol or an earlier one.
+  5. The namespace of the tag is not `minecraft`. A mod of the client can read such a tag.
+  6. The user adds the tag to the configuration of the setting.
+- **Content of a tag:** a tag that stays has the same members in the same order as in the full
+  packet. The member list is complete (REG-TAG-005), so a tag that only a different tag includes
+  does not stay.
+- **Records:** a registry with no tag that stays has no record.
+- **References:** each reference names a tag of the registry that the field accepts. The table
+  gives the forms. A text that starts with `#` in a colour field is not a reference.
+
+| Form in the data | Registry of the tag |
+|------------------|---------------------|
+| `"#<tag id>"` where a field accepts a set of entries, for example `supported_items`, `exclusive_set`, `blocks`, `items`, `infiniburn`, `timelines`, `dialogs` | the registry of the set |
+| `"#<tag id>"` where an entity condition gives an entity type | `minecraft:entity_type` |
+| `tags` of a damage condition: a list of objects, with the tag in `id`. To protocol 776, `id` has no `#` | `minecraft:damage_type` |
+| `tag` of a block condition with the type `minecraft:matching_block_tag`. The value has no `#` | `minecraft:block` |
+
+- **Default namespace:** a tag id with no namespace is in `minecraft` (REG-ID-001).
+- **Entry form:** condition 1 counts only the fields that the registry data packet holds
+  (REG-NET-005). For example, the packet has no `spawn_conditions` of a `minecraft:wolf_variant`,
+  so the biome tags in it do not count.
+- **Older clients:** the server makes the full packet for the release of the client, and then
+  leaves out tags. It tests condition 1 to condition 4 with the data of that release:
+  - condition 1 uses the entries that this client decodes, and its own copy of a known pack;
+  - condition 2 uses the default item components of that release;
+  - condition 3 uses the recipes in the packets of that release;
+  - condition 4 uses the protocol of the client.
+- **Clients outside the client list:** `protocols` of the client list holds the protocols that the
+  list covers. A client of a different protocol must receive the full packet.
+- **Both states:** the rule applies to the update tags packet of the configuration state and of the
+  play state (REG-NET-009). After a reload, the server tests the conditions with the new data.
+- **Edge cases:**
+  - A tag of the client list that the full packet does not have is not an error.
+  - A tag that a pack adds in the namespace `minecraft` stays only by condition 1 to condition 4,
+    or by condition 6.
+  - A left-out tag has no members on the client (REG-NET-009). Each test of it is false.
+- **Postconditions:** the client joins. Its prediction, sounds, render, tooltips, recipes and
+  screens are the same as with the full packet. REG-DEV-005 lists the differences that a player can
+  see.
+- **Conformance tests:** use a server with only the vanilla pack, and compare the tag names of the
+  short packet with `docs/spec/fixtures/registry/short-update-tags.json`. The file has one object
+  for each protocol from 775 to 778.
+  - The packet for protocol 778 has no record for `minecraft:worldgen/biome`,
+    `minecraft:game_event`, `minecraft:point_of_interest_type` and `minecraft:potion`.
+  - A world pack adds the item tag `t:x` and the item tag `minecraft:x`. No other data references
+    them. The short packet has `t:x` and does not have `minecraft:x`.
+  - The same pack adds a recipe with the ingredient `#minecraft:x`. The short packet has
+    `minecraft:x`.
+
+Provenance:
+
+- `source_suggested_black_box_confirmed` for the join of a vanilla client of the protocols 775 to
+  778, and for the scenes of the experiment
+  (`docs/spec/fixtures/registry/short-update-tags-scenes.jsonl`).
+- `source_suggested` for the other content of the client list.
+- `design` for condition 5, for condition 6 and for a client outside the client list.
+
+Kind: deviation (REG-DEV-005). Confidence: high for the join, medium for the client list.
+
+**Experiment** (`tools/vanilla-server/experiments/reconfiguration/`): connect a vanilla client of
+each protocol from 775 to 778 through a proxy, in survival mode, with a diamond axe. Run the
+experiment one time with the short packet and one time with the full packet.
+
+1. Send the packet in place of the update tags packet of the first configuration phase.
+2. Do the actions: press the use key on a note block, jump, break the block, and open the
+   inventory.
+3. Send the packet in the play state, and do the actions again.
+4. Start a later configuration phase with only this packet, and do the actions again.
+
+Result: the client joins each time and stays connected. The client sends the same number of
+`use_item_on` packets, jumps to the same height, and breaks the block in the same time for the two
+packets.
+
+### REG-NET-014: A reference to a tag that the client does not have
+
+- **Observer:** the vanilla client.
+- **Behavior:** with the short packet (REG-NET-013), a packet other than the update tags packet can
+  hold a set of entries that names a left-out tag. The server must then send the set as the list of
+  its members. Examples are an item component in a container packet, an item in the hover event of a
+  text, and an inline dialog.
+- **Forms:**
+  - In a binary set, the server sends the member count plus one and the member ids. It does not
+    send 0 and the tag id.
+  - In an NBT set, the server sends a list of entry ids. It does not send `"#<tag id>"`.
+- **Outcome without the rule:** the client cannot decode the packet, and it disconnects.
+- **Hash:** the client computes the hash of an item component from the form that it received. The
+  server must compare that hash with the hash of the list form.
+- **Creative mode:** the client sends the item back with the list form. The item then has the list
+  and no longer the name of the tag.
+- **Edge cases:** the default item components and the loaded recipes never name a left-out tag. An
+  empty tag gives an empty list.
+- **Conformance tests:** use the short packet for protocol 778. Give the player the item
+  `minecraft:stick[minecraft:can_break={blocks:"#minecraft:sand"}]`. The container packet has the
+  ids of the members of `minecraft:sand`. The client stays connected.
+
+Provenance: `source_suggested_black_box_confirmed` for a binary set, `source_suggested` for an NBT
+set, the hash and creative mode. Kind: deviation (REG-DEV-005). Confidence: high for a binary set,
+medium for the other content.
+
+**Experiment** (`tools/vanilla-server/experiments/reconfiguration/`): send the short packet to a
+vanilla client of protocol 778. Then send the item of the conformance test.
+
+- With the name of the tag, the client disconnects.
+- With the list of the members, the client stays connected.
+- With the full packet and the name of the tag, the client stays connected.
+
+The scenes `item-tag` and `item-list` of
+`docs/spec/fixtures/registry/short-update-tags-scenes.jsonl` hold the results.
+
+**Experiment** for the hash: with the short packet, the player moves the item with the list form to
+a different slot. Expected: the hash of `minecraft:can_break` in the container click packet is the
+hash of the list form.
+
 ### REG-NET-009: Updates during play (short form)
 
 Registry data is never sent in the play state. After every successful reload
@@ -1332,7 +1467,8 @@ and a tag the packet leaves out no longer exists on the client. A registry that 
 packet does not name keeps its previous tags. A registry with no tag at all is left
 out of the packet (REG-NET-008), so on the client it keeps its previous tags; see
 REG-RELOAD-003 for when that matters. The same content rules give the
-configuration-state and the play-state packet; only the packet id differs.
+configuration-state and the play-state packet; only the packet id differs. REG-NET-013
+states the content of the two packets when the user configures the short packet.
 
 A record can leave out a tag that a default item component references. In the play
 state, the vanilla client then stays connected. This is different from the
@@ -1596,6 +1732,9 @@ vanilla biome id, and restart. Existing chunks keep their biomes (check with
 - **OQ-08: Reference cycles between entries** (REG-REF-002).
   - **Question:** is an entry that references itself, directly or through other entries of the same registry (for example density functions), rejected at load, or only when it is used?
   - **Experiment:** a pack with `worldgen/density_function/t/a.json` = `"t:t/b"` and `t/b.json` = `"t:t/a"`, and a second pack with the self-reference `t/a.json` = `"t:t/a"`. Start the server, then create a world whose noise settings reference `t:t/a`.
+- **OQ-09: Tags that the client of an older release reads** (REG-NET-013).
+  - **Question:** which tags does the code of the vanilla client read by name in the protocols 769 to 774? The client list covers no such protocol, so these clients receive the full packet.
+  - **Experiment:** connect a client of each release through the proxy of `tools/vanilla-server/experiments/reconfiguration/`. Leave out one tag in each run, and compare the predicted result with the result of the full packet. A failed join shows only the references of the data, not the tags that the code reads.
 
 ---
 
@@ -1636,3 +1775,21 @@ vanilla biome id, and restart. Existing chunks keep their biomes (check with
 - **Visible to the client:** only when a server leaves out such a tag in the play state and then sends a phase with no registry data. The mcrs client joins again.
 - **Bug reference:** none.
 - **Test:** a differential test does not send that sequence.
+
+### REG-DEV-005: The short update tags packet
+
+- **Rule:** REG-NET-013 and REG-NET-014. The deviation applies only when the user turns the setting on.
+- **Reference:** the vanilla server sends each tag of each static and synced registry (REG-NET-008), and it keeps the name of a tag in each later packet.
+- **Reason:** each join sends the packet, and most of its tags have no reader in the client.
+- **Visible to the client:** yes, in these places:
+  - The chat screen does not suggest a left-out tag in a command, and it shows no such tag as valid. The server still accepts the tag.
+  - The debug screen does not show a left-out tag for the block, the fluid or the entity that the player looks at.
+  - A search for `#<tag>` in the creative inventory does not find a left-out tag.
+  - An item model of a resource pack can test an item component against a left-out tag. The test is then false.
+  - A saved toolbar of the creative inventory can hold an item that names a left-out tag. The client shows an empty slot for that item.
+  - A mod of the client that reads a left-out tag of the namespace `minecraft` finds no members.
+  - An item that comes back from a creative client has the list form (REG-NET-014).
+
+  Condition 6 of REG-NET-013 prevents each of these results for the tags that the user adds.
+- **Bug reference:** none.
+- **Test:** a differential test of the update tags packet runs with the setting off.
