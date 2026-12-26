@@ -12,8 +12,8 @@ cargo run -p mcrs_minecraft_pets -- 25565
 
 Three pigs stand in front of the spawn point:
 
-- **Pet** follows the nearest player who is more than 4 blocks away. The plugin adds a goal of
-  its own to this pig.
+- **Pet** follows the nearest player when that player is more than 4 blocks away. The plugin
+  adds a goal of its own to this pig.
 - **Stays** does not stroll, but it still looks at players. The plugin removes one goal of this
   pig.
 - **Ordinary** is a pig with no change, to compare.

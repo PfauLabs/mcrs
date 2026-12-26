@@ -45,7 +45,7 @@ This page is for a plugin that sends a mob to a place, follows a player with it,
 
 A mob that walks to a target has the component `Navigation`. It belongs to the mob and not to its AI, so each system of the dimension world can use it.[^1203] The minds of the vanilla animals use the same component.
 
-The code on this page comes from the example server [`examples/pets`](https://github.com/PfauLabs/mcrs/tree/main/examples/pets) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_pets -- 25565`. Three pigs stand in front of the spawn point: one follows you, one does not stroll, and one is unchanged.
+The code on this page comes from the example server [`examples/pets`](https://github.com/PfauLabs/mcrs/tree/main/examples/pets) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_pets -- 25565`. Three pigs stand in front of the spawn point: one follows the nearest player when that player is more than 4 blocks away, one does not stroll, and one is unchanged.
 
 ## Give a goal to one mob
 
