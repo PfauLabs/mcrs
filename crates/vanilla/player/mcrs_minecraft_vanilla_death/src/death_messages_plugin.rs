@@ -4,6 +4,7 @@ use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_damage::Died;
+use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_player_death::DeathMessage;
 use mcrs_minecraft_engine_player_death::PlayerDeathSet;
 
@@ -15,6 +16,9 @@ pub struct DeathMessagesPlugin;
 
 impl Plugin for DeathMessagesPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MobPlugin>() {
+            app.add_plugins(MobPlugin);
+        }
         app.add_message::<Died>()
             .add_message::<DeathMessage>()
             .add_systems(

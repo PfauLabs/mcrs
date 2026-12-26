@@ -86,7 +86,7 @@ pub struct VanillaWorld<'w, 's> {
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     bodies: Query<'w, 's, BodyItem>,
-    index: Option<Res<'w, EntityIndex>>,
+    index: Res<'w, EntityIndex>,
     grounded: Query<'w, 's, &'static ClientOnGround>,
     weather: Option<Res<'w, Weather>>,
     weather_dimensions: Query<'w, 's, (), (With<Dimension>, With<HasWeather>)>,
@@ -187,7 +187,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     fn holder_of(&self, uuid: u128) -> Option<Entity> {
-        self.index.as_deref()?.get(EntityUuid::from_u128(uuid))
+        self.index.get(EntityUuid::from_u128(uuid))
     }
 
     pub(crate) fn weather(&self) -> Option<WeatherLevel> {

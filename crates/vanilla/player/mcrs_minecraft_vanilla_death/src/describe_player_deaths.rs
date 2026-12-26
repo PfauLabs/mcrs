@@ -29,7 +29,7 @@ pub(crate) fn describe_player_deaths(
     rules: Option<Res<GameRules>>,
     registries: Option<Res<CurrentRegistries>>,
     players: Query<(&EntityUuid, &GameProfile), With<Player>>,
-    index: Option<Res<EntityIndex>>,
+    index: Res<EntityIndex>,
     mobs: Query<(Option<&CustomName>, &EntityType), With<Mob>>,
     mut messages: MessageWriter<DeathMessage>,
 ) {
@@ -53,7 +53,7 @@ pub(crate) fn describe_player_deaths(
         let cause = death.source.cause;
         let name = |uuid: EntityUuid| {
             player_name(&players, uuid).or_else(|| {
-                let mob = index.as_deref()?.get(uuid)?;
+                let mob = index.get(uuid)?;
                 mobs.get(mob)
                     .ok()
                     .map(|(name, &entity_type)| mob_name(name, entity_type))

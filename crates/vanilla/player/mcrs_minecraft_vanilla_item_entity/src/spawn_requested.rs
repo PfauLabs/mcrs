@@ -19,15 +19,13 @@ use crate::Owner;
 
 pub(crate) fn spawn_requested(
     mut requests: MessageReader<ItemSpawnRequest>,
-    index: Option<Res<EntityIndex>>,
+    index: Res<EntityIndex>,
     mut requested: Local<FxHashSet<EntityUuid>>,
     mut commands: Commands,
 ) {
     requested.clear();
     for request in requests.read() {
-        let held = index
-            .as_deref()
-            .is_some_and(|index| index.get(request.key).is_some());
+        let held = index.get(request.key).is_some();
         if held || !requested.insert(request.key) {
             tracing::warn!(
                 uuid = request.key.as_u128(),
