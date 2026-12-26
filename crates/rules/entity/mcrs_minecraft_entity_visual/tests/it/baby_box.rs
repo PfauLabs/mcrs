@@ -1,5 +1,7 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{BodyData, BodyTicks, ClientEntity, SyncedData};
+use mcrs_minecraft_entity_visual::{
+    BodyData, BodyTicks, ClientEntity, InterpolationForm, SyncedData,
+};
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use uuid::Uuid;
 
@@ -40,22 +42,22 @@ fn cents_ride_010_a_baby_of_a_kind_has_the_baby_box_of_its_type() {
 }
 
 #[test]
-fn cents_interp_005_each_type_has_the_interpolation_length_of_its_row() {
+fn cents_interp_005_each_type_has_the_form_and_the_length_of_its_row() {
     let data = SyncedData::default();
-    for (kind, length) in [
-        (EntityType::Arrow, 0),
-        (EntityType::FishingBobber, 3),
-        (EntityType::Player, 3),
-        (EntityType::Shulker, 0),
-        (EntityType::Pig, 3),
-        (EntityType::OakBoat, 3),
+    for (kind, form) in [
+        (EntityType::Arrow, InterpolationForm::None),
+        (EntityType::FishingBobber, InterpolationForm::Linear(3)),
+        (EntityType::Player, InterpolationForm::Path(3)),
+        (EntityType::Shulker, InterpolationForm::None),
+        (EntityType::Pig, InterpolationForm::Path(3)),
+        (EntityType::OakBoat, InterpolationForm::Linear(3)),
     ] {
         let entity = ClientEntity {
             network_id: 1,
             uuid: Uuid::nil(),
             kind,
         };
-        assert_eq!(entity.interpolation_length(&data), length, "{kind:?}");
+        assert_eq!(entity.interpolation_form(&data), form, "{kind:?}");
     }
 }
 

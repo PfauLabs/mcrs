@@ -8,13 +8,13 @@ use mcrs_minecraft_client_player::{LocalMotion, teleport_local_player};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::{Body, OrbTarget, PendingBodies};
+use mcrs_minecraft_engine_entity_motion::{Body, PendingBodies};
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyTeleport, BodyWrite};
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyData, ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    ClientEntity, InterpolationForm, Living, Motion, PacketPath, PathStep, Placement, Rotation,
     SyncedData,
 };
 use mcrs_minecraft_motion_state::BodyState;
@@ -233,7 +233,7 @@ fn on_teleport_entity(
             moved.teleport_write(position, request),
             &mut bodies,
         );
-        if moved.orb.is_some() {
+        if moved.is_orb() {
             moved.request(teleport_velocity(request), &mut bodies);
         }
     } else {
@@ -339,7 +339,6 @@ pub(crate) struct MovedEntity {
     pub(crate) motion: &'static mut Motion,
     data: &'static SyncedData,
     body: Option<&'static Body>,
-    orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: Option<&'static mut TrackedVelocity>,
 }
 
@@ -362,6 +361,10 @@ impl MovedEntityItem<'_, '_> {
         self.body.is_some()
     }
 
+    fn is_orb(&self) -> bool {
+        self.client.kind == EntityType::ExperienceOrb
+    }
+
     fn request(&self, write: BodyWrite, bodies: &mut BodyRequests) {
         if let Some(body) = self.body {
             bodies.pending.push(self.entity, *body.state(), write);
@@ -378,51 +381,14 @@ impl MovedEntityItem<'_, '_> {
     }
 
     pub(crate) fn reference(&self, bodies: &BodyRequests) -> Placement {
-        let current = self.current(bodies);
-        match (self.is_simulated(), &self.orb) {
-            (true, Some((orb, turn))) => {
-                let rotation = turn.reference(current.rotation());
-                Placement::new(
-                    orb.reference(current.position),
-                    rotation.yaw,
-                    rotation.pitch,
-                )
-            }
-            (true, None) => current,
-            (false, _) => self.motion.interpolation.reference(current),
-        }
+        self.motion.reference(self.current(bodies))
     }
 
     fn teleport_write(&self, position: DVec3, request: BodyTeleport) -> BodyWrite {
-        if self.orb.is_some() {
+        if self.is_orb() {
             BodyWrite::Position(position)
         } else {
             BodyWrite::Teleport(request)
-        }
-    }
-
-    fn start_orb(&mut self, end: Option<DVec3>, rotation: Option<Rotation>, bodies: &BodyRequests) {
-        let current = self.current(bodies);
-        if let Some((orb, turn)) = self.orb.as_mut() {
-            let position = end.unwrap_or(orb.reference(current.position));
-            let rotation = rotation.unwrap_or(turn.reference(current.rotation()));
-            let unchanged = orb.is_active()
-                && orb.reference(current.position) == position
-                && turn.reference(current.rotation()) == rotation;
-            if unchanged {
-                return;
-            }
-            orb.start(current.position, position);
-            turn.start(current.rotation(), rotation);
-        }
-    }
-
-    fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
-        let length = self.client.interpolation_length(self.data);
-        if let BodyData::TeleportDuration(_) = self.data.body {
-            self.motion.replace_target(path, rotation, length);
-        } else {
-            self.motion.start(path, rotation, length);
         }
     }
 
@@ -445,19 +411,18 @@ impl MovedEntityItem<'_, '_> {
         rotation: Option<Rotation>,
         bodies: &mut BodyRequests,
     ) {
-        let end = path.as_ref().and_then(PacketPath::end);
-        match (self.is_simulated(), self.orb.is_some()) {
-            (true, true) => self.start_orb(end, rotation, bodies),
-            (true, false) => {
-                if let Some(end) = end {
+        match self.client.interpolation_form(self.data) {
+            InterpolationForm::None if self.is_simulated() => {
+                if let Some(end) = path.as_ref().and_then(PacketPath::end) {
                     self.request(BodyWrite::Position(end), bodies);
                 }
                 if let Some(rotation) = rotation {
                     self.set_rotation(rotation);
                 }
             }
-            (false, _) => {
-                self.start_motion(path, rotation);
+            form => {
+                let current = self.current(bodies);
+                self.motion.start(current, path, rotation, form);
             }
         }
     }
@@ -468,21 +433,18 @@ impl MovedEntityItem<'_, '_> {
         request: BodyTeleport,
         bodies: &mut BodyRequests,
     ) {
-        match (self.is_simulated(), self.orb.is_some()) {
-            (true, true) => {
-                self.start_orb(Some(placement.position), Some(placement.rotation()), bodies);
-                self.request(teleport_velocity(request), bodies);
-            }
-            (true, false) => {
-                self.request(BodyWrite::Teleport(request), bodies);
-                self.set_rotation(placement.rotation());
-            }
-            (false, _) => {
-                self.start_motion(
-                    Some(PacketPath::Linear(placement.position)),
-                    Some(placement.rotation()),
-                );
-            }
+        if self.is_simulated() && !self.is_orb() {
+            self.request(BodyWrite::Teleport(request), bodies);
+            self.set_rotation(placement.rotation());
+            return;
+        }
+        self.update(
+            Some(PacketPath::Linear(placement.position)),
+            Some(placement.rotation()),
+            bodies,
+        );
+        if self.is_orb() {
+            self.request(teleport_velocity(request), bodies);
         }
     }
 

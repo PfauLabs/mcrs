@@ -6,8 +6,7 @@ use mcrs_minecraft_trig as trig;
 use crate::path::{PacketPath, PathStep};
 use crate::placement::{Placement, Rotation};
 
-pub const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
-pub const ORB_STEPS: u8 = 3;
+const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Segment {
@@ -44,7 +43,7 @@ impl Interpolation {
     }
 
     #[must_use]
-    pub fn reference(&self, current: Placement) -> Placement {
+    pub(crate) fn reference(&self, current: Placement) -> Placement {
         if self.is_active() {
             self.target
         } else {
@@ -65,7 +64,9 @@ impl Interpolation {
         rotation: Option<Rotation>,
         length: u32,
     ) -> Start {
-        let end = self.end(current, path.as_ref(), rotation);
+        let end = self
+            .reference(current)
+            .moved_to(path.as_ref().and_then(PacketPath::end), rotation);
         let rotation = end.rotation();
         let path = path.unwrap_or(PacketPath::Linear(end.position));
         if length == 0 {
@@ -97,40 +98,6 @@ impl Interpolation {
         self.target = end;
         self.remaining_time = length;
         Start::Extended
-    }
-
-    pub(crate) fn replace_target(
-        &mut self,
-        current: Placement,
-        path: Option<PacketPath>,
-        rotation: Option<Rotation>,
-        length: u32,
-    ) -> Start {
-        let end = self.end(current, path.as_ref(), rotation);
-        if self.target != end {
-            self.clear();
-        }
-        self.start(
-            current,
-            Some(PacketPath::Linear(end.position)),
-            Some(end.rotation()),
-            length,
-        )
-    }
-
-    fn end(
-        &self,
-        current: Placement,
-        path: Option<&PacketPath>,
-        rotation: Option<Rotation>,
-    ) -> Placement {
-        let reference = self.reference(current);
-        let rotation = rotation.unwrap_or(reference.rotation());
-        Placement::new(
-            path.and_then(PacketPath::end).unwrap_or(reference.position),
-            rotation.yaw,
-            rotation.pitch,
-        )
     }
 
     fn push(&mut self, end: Placement, weight: f32) {
@@ -216,22 +183,21 @@ impl Interpolation {
     }
 }
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct OrbTurn {
-    target: Rotation,
-    last: Rotation,
-    remaining_steps: u8,
+pub struct LinearInterpolation {
+    target: Placement,
+    last: Placement,
+    remaining_steps: u32,
 }
 
-impl OrbTurn {
+impl LinearInterpolation {
     #[must_use]
     pub fn is_active(&self) -> bool {
         self.remaining_steps > 0
     }
 
     #[must_use]
-    pub fn reference(&self, current: Rotation) -> Rotation {
+    pub(crate) fn reference(&self, current: Placement) -> Placement {
         if self.is_active() {
             self.target
         } else {
@@ -239,31 +205,43 @@ impl OrbTurn {
         }
     }
 
-    pub fn start(&mut self, current: Rotation, target: Rotation) {
+    pub(crate) fn start(&mut self, current: Placement, target: Placement, length: u32) {
+        if self.is_active() && self.target == target {
+            return;
+        }
         self.target = target;
-        self.remaining_steps = ORB_STEPS;
         self.last = current;
+        self.remaining_steps = length;
     }
 
     #[must_use]
-    pub fn step(&mut self, current: Rotation) -> Rotation {
+    pub fn step(&mut self, current: Placement) -> Placement {
         if !self.is_active() {
             return current;
         }
-        self.target.yaw += current.yaw - self.last.yaw;
-        self.target.pitch += current.pitch - self.last.pitch;
+        self.follow(current);
         let fraction = 1.0 / f64::from(self.remaining_steps);
         let (yaw, pitch) = (f64::from(current.yaw), f64::from(current.pitch));
         let yaw =
             (yaw + fraction * trig::wrap_degrees_f64(f64::from(self.target.yaw) - yaw)) as f32;
         let pitch = (pitch + fraction * (f64::from(self.target.pitch) - pitch)) as f32;
-        let next = Rotation {
-            yaw: yaw % 360.0,
-            pitch: (pitch % 360.0).clamp(-90.0, 90.0),
-        };
+        let next = Placement::new(
+            current.position.lerp(self.target.position, fraction),
+            yaw % 360.0,
+            (pitch % 360.0).clamp(-90.0, 90.0),
+        );
         self.remaining_steps = self.remaining_steps.saturating_sub(1);
         self.last = next;
         next
+    }
+
+    fn follow(&mut self, current: Placement) {
+        let shift = current.position - self.last.position;
+        if shift.length_squared() > MIN_FOLLOW_DISTANCE_SQUARED {
+            self.target.position += shift;
+        }
+        self.target.yaw += current.yaw - self.last.yaw;
+        self.target.pitch += current.pitch - self.last.pitch;
     }
 }
 

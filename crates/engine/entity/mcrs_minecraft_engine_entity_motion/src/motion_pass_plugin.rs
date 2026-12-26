@@ -45,7 +45,7 @@ use crate::motion_collection::step_effects_pending;
 use crate::motion_step::step_player_climb;
 use crate::motion_step::step_server_bodies;
 use crate::motion_step::step_viewer_bodies;
-use crate::orb_target::step_orb_targets;
+use crate::orb_interpolation::step_orb_interpolations;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MotionPassPlugin;
@@ -72,7 +72,6 @@ impl Plugin for MotionPassPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                step_orb_targets.in_set(MotionPass).before(MotionRelease),
                 rebuild_body_grid
                     .run_if(rebuild_pending)
                     .in_set(MotionPass)
@@ -194,6 +193,14 @@ impl<S: BlockSource + 'static> Plugin for ViewerMotionPlugin<S> {
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
         }
-        app.add_systems(FixedUpdate, step_viewer_bodies::<S>.in_set(MotionSteps));
+        app.add_systems(
+            FixedUpdate,
+            (
+                step_orb_interpolations
+                    .in_set(MotionPass)
+                    .before(MotionRelease),
+                step_viewer_bodies::<S>.in_set(MotionSteps),
+            ),
+        );
     }
 }

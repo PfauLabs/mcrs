@@ -3,6 +3,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
+use crate::motion::InterpolationForm;
 use crate::seat::{BodyTicks, EntityBox, is_boat_or_minecart};
 use crate::synced_data::{BodyData, SyncedData};
 
@@ -22,19 +23,24 @@ pub struct ClientEntity {
 
 impl ClientEntity {
     #[must_use]
-    pub fn interpolation_length(&self, data: &SyncedData) -> u32 {
+    pub fn interpolation_form(&self, data: &SyncedData) -> InterpolationForm {
         if let BodyData::TeleportDuration(ticks) = data.body {
-            return ticks.max(0).cast_unsigned();
+            return InterpolationForm::Linear(ticks.max(0).cast_unsigned());
         }
         match self.kind {
-            EntityType::Player | EntityType::FishingBobber => FIXED_INTERPOLATION_TICKS,
-            EntityType::Shulker => 0,
-            kind if is_boat_or_minecart(kind) => FIXED_INTERPOLATION_TICKS,
+            EntityType::Player => InterpolationForm::Path(FIXED_INTERPOLATION_TICKS),
+            EntityType::Shulker => InterpolationForm::None,
+            EntityType::FishingBobber | EntityType::ExperienceOrb => {
+                InterpolationForm::Linear(FIXED_INTERPOLATION_TICKS)
+            }
+            kind if is_boat_or_minecart(kind) => {
+                InterpolationForm::Linear(FIXED_INTERPOLATION_TICKS)
+            }
             kind if is_living(kind) => match UpdateInterval::of(kind) {
-                UpdateInterval::Ticks(ticks) => ticks.get(),
-                UpdateInterval::Never => 0,
+                UpdateInterval::Ticks(ticks) => InterpolationForm::Path(ticks.get()),
+                UpdateInterval::Never => InterpolationForm::None,
             },
-            _ => 0,
+            _ => InterpolationForm::None,
         }
     }
 

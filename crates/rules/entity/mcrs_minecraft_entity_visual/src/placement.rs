@@ -29,6 +29,16 @@ impl Placement {
     }
 
     #[must_use]
+    pub(crate) fn moved_to(self, position: Option<DVec3>, rotation: Option<Rotation>) -> Self {
+        let rotation = rotation.unwrap_or(self.rotation());
+        Self::new(
+            position.unwrap_or(self.position),
+            rotation.yaw,
+            rotation.pitch,
+        )
+    }
+
+    #[must_use]
     pub fn rotation(&self) -> Rotation {
         Rotation {
             yaw: self.yaw,

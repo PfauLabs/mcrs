@@ -18,8 +18,7 @@ use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_kind::{has_kind, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyData, ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
-    SyncedData,
+    BodyData, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, SyncedData,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -42,7 +41,7 @@ use crate::passengers::{on_set_passengers, remember_carried_player};
 use crate::receive_movement;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::tracked_velocity::TrackedVelocity;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, OrbTarget, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_body};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -116,9 +115,6 @@ fn on_add_entity(
         });
         spawn_body(spawned.reborrow(), client.kind, start);
         match client.kind {
-            EntityType::ExperienceOrb => {
-                spawned.insert((OrbTarget::default(), OrbTurn::default()));
-            }
             EntityType::Tnt => {
                 spawned.insert(Fuse::default());
             }

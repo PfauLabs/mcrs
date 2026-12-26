@@ -1,8 +1,15 @@
 use glam::DVec3;
 
-use crate::interpolation::{Interpolation, Start};
+use crate::interpolation::{Interpolation, LinearInterpolation, Start};
 use crate::path::PacketPath;
 use crate::placement::{Placement, Rotation};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InterpolationForm {
+    Path(u32),
+    Linear(u32),
+    None,
+}
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, PartialEq)]
@@ -13,6 +20,7 @@ pub struct Motion {
     pub on_ground: bool,
     pub in_water: bool,
     pub interpolation: Interpolation,
+    pub linear: LinearInterpolation,
 }
 
 impl Motion {
@@ -25,6 +33,7 @@ impl Motion {
             on_ground: false,
             in_water: false,
             interpolation: Interpolation::default(),
+            linear: LinearInterpolation::default(),
         }
     }
 
@@ -33,26 +42,31 @@ impl Motion {
         self.previous = placement;
     }
 
-    pub fn start(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>, length: u32) {
-        if let Start::Snap(placement) =
-            self.interpolation
-                .start(self.current, path, rotation, length)
-        {
-            self.snap(placement);
-        }
+    #[must_use]
+    pub fn reference(&self, current: Placement) -> Placement {
+        self.linear.reference(self.interpolation.reference(current))
     }
 
-    pub fn replace_target(
+    pub fn start(
         &mut self,
+        current: Placement,
         path: Option<PacketPath>,
         rotation: Option<Rotation>,
-        length: u32,
+        form: InterpolationForm,
     ) {
-        if let Start::Snap(placement) =
-            self.interpolation
-                .replace_target(self.current, path, rotation, length)
-        {
-            self.snap(placement);
+        let position = path.as_ref().and_then(PacketPath::end);
+        let end = self.reference(current).moved_to(position, rotation);
+        match form {
+            InterpolationForm::Path(length) => {
+                if let Start::Snap(placement) =
+                    self.interpolation.start(current, path, rotation, length)
+                {
+                    self.snap(placement);
+                }
+            }
+            InterpolationForm::Linear(0) => self.snap(end),
+            InterpolationForm::Linear(length) => self.linear.start(current, end, length),
+            InterpolationForm::None => self.current = end,
         }
     }
 
