@@ -9,6 +9,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::not;
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::BodyGridRequest;
 use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -63,6 +64,7 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<Expired>();
         app.add_message::<BodyRequest>();
         app.add_message::<BlockPlaceRequest>();
+        app.add_message::<BodyGridRequest>();
         app.configure_sets(
             FixedUpdate,
             (

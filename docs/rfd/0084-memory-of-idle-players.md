@@ -81,7 +81,11 @@ A tick builds the body grid only when the tick has a reader. These are the reade
 
 - a body that moves;
 - a request to place a block;
-- an attack between players, when the attack plugin is present, PvP is on and two players exist.
+- a `BodyGridRequest` message.
+
+A plugin that reads the grid writes a `BodyGridRequest` before the motion pass in each tick that
+it needs the grid. The motion pass reads the message. The attack plugin writes it when PvP is on
+and two players exist. A message stays for one more tick after its writer stops.
 
 A tick without a reader releases the grid and its buffers.
 
@@ -169,7 +173,7 @@ No second agent read this text.
 
 1. **The body grid is released and built again when its readers come and go.** This stands. Such
    ticks allocate.
-2. **A lobby with `gameplay` and PvP on builds the grid in each tick.** This stands. The attack is a
-   reader also when no player attacks.
+2. **A lobby with `gameplay` and PvP on builds the grid in each tick.** This stands. The attack
+   plugin asks for the grid also when no player attacks.
 3. **CI checks only the server with all three features off.** This stands. It does not check one
    feature alone.

@@ -1,15 +1,21 @@
 use bevy_app::{App, FixedUpdate, Plugin};
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::system::{Query, Res};
 use mcrs_minecraft_attack_cooldown::AttackCounter;
+use mcrs_minecraft_body_grid::BodyGridRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity_motion::AttacksReadBodyGrid;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, MotionPass};
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_swing::SwingPlayer;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 use crate::attack_counter::{reset_on_punch, reset_on_swing, start_counting};
 use crate::attack_knockback::{AttackKnockbacks, has_attack_knockbacks};
@@ -31,7 +37,6 @@ impl Plugin for PlayerAttackPlugin {
         app.init_resource::<PendingHits>()
             .init_resource::<BirthClock>()
             .init_resource::<AttackKnockbacks>()
-            .init_resource::<AttacksReadBodyGrid>()
             .add_message::<OutboundPlayerPacket>()
             .add_message::<Damaged>()
             .add_message::<BodyRequest>()
@@ -43,6 +48,10 @@ impl Plugin for PlayerAttackPlugin {
             .add_systems(
                 FixedUpdate,
                 (
+                    request_body_grid
+                        .run_if(players_can_attack)
+                        .in_set(TickSet::Simulate)
+                        .before(MotionPass),
                     knock_back
                         .run_if(has_attack_knockbacks)
                         .in_set(DamageSet::PacketReport),
@@ -55,4 +64,15 @@ impl Plugin for PlayerAttackPlugin {
                 ),
             );
     }
+}
+
+fn players_can_attack(
+    rules: Option<Res<GameRules>>,
+    players: Query<(), (With<Player>, With<Owner>)>,
+) -> bool {
+    rules.is_none_or(|rules| rules.is_on(GameRule::Pvp)) && players.iter().nth(1).is_some()
+}
+
+fn request_body_grid(mut requests: MessageWriter<BodyGridRequest>) {
+    requests.write(BodyGridRequest);
 }
