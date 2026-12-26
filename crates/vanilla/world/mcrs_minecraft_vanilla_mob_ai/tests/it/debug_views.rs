@@ -24,8 +24,8 @@ use mcrs_minecraft_engine_shared::PlayerOpLevel;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundDebugSubscriptionRequest;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
-use mcrs_minecraft_vanilla_mob_ai::Pig;
 use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::Encode;
 
@@ -95,7 +95,7 @@ fn a_mob_has_debug_values_and_traced_searches_only_while_an_operator_listens() {
     app.add_plugins((
         MobDebugPlugin,
         MobAiPlugin::new(
-            |kind| (kind == EntityType::Pig).then(FarmAnimalGoals::<Pig>::default),
+            |kind| (kind == EntityType::Pig).then(|| FarmAnimalGoals::new(FarmAnimal::Pig)),
             PANIC_CAUSES,
         ),
     ));

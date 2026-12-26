@@ -23,11 +23,11 @@ use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AROUND;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AT_PLAYER;
 use mcrs_minecraft_vanilla_mob_ai::PANIC;
-use mcrs_minecraft_vanilla_mob_ai::Pig;
 use mcrs_minecraft_vanilla_mob_ai::STROLL;
 
 const ERRAND: GoalKey = GoalKey::new("test:errand");
@@ -51,7 +51,7 @@ fn run_errands(mut mobs: Query<(&mut Errand, &mut MobGoals, &mut Navigation)>) {
 
 fn pig_minds(app: &mut App) {
     app.add_plugins(MobAiPlugin::new(
-        |kind| (kind == EntityType::Pig).then(FarmAnimalGoals::<Pig>::default),
+        |kind| (kind == EntityType::Pig).then(|| FarmAnimalGoals::new(FarmAnimal::Pig)),
         PANIC_CAUSES,
     ));
 }
@@ -190,7 +190,7 @@ fn plg_002_a_plugin_goal_gives_way_to_the_panic_and_its_order_is_dropped() {
         .scene
         .app
         .world_mut()
-        .insert_resource(AiPanicCauses::<FarmAnimalGoals<Pig>>::new([CACTUS]));
+        .insert_resource(AiPanicCauses::<FarmAnimalGoals>::new([CACTUS]));
     send(&mut errands, pig, [14, 0, 14]);
     assert!(step_until(&mut errands, 10, |errands| {
         sent(errands, pig).is_some()

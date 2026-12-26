@@ -1,7 +1,3 @@
-use core::fmt::Debug;
-use core::hash::Hash;
-use core::marker::PhantomData;
-
 use glam::DVec3;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
@@ -39,36 +35,22 @@ const PIG_GOALS: [KeyedGoal; 4] = [
     ),
 ];
 
-pub(crate) trait FarmAnimal: Clone + Copy + Debug + Default + PartialEq + Eq + Hash {
-    const PANIC_SPEED: f32;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FarmAnimal {
+    Pig,
+    Cow,
+    Sheep,
+    Chicken,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Pig;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Cow;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Sheep;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Chicken;
-
-impl FarmAnimal for Pig {
-    const PANIC_SPEED: f32 = 1.25;
-}
-
-impl FarmAnimal for Cow {
-    const PANIC_SPEED: f32 = 2.0;
-}
-
-impl FarmAnimal for Sheep {
-    const PANIC_SPEED: f32 = 1.25;
-}
-
-impl FarmAnimal for Chicken {
-    const PANIC_SPEED: f32 = 1.4;
+impl FarmAnimal {
+    const fn panic_speed(self) -> f32 {
+        match self {
+            Self::Pig | Self::Sheep => 1.25,
+            Self::Cow => 2.0,
+            Self::Chicken => 1.4,
+        }
+    }
 }
 
 const PANIC: usize = 0;
@@ -79,10 +61,10 @@ const LOOK_AROUND: usize = 3;
 const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct FarmAnimalGoals<A> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FarmAnimalGoals {
+    pub animal: FarmAnimal,
     goals: GoalStates,
-    animal: PhantomData<A>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -91,7 +73,17 @@ struct GoalStates {
     look_around: LookAroundGoal,
 }
 
-impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
+impl FarmAnimalGoals {
+    #[must_use]
+    pub fn new(animal: FarmAnimal) -> Self {
+        Self {
+            animal,
+            goals: GoalStates::default(),
+        }
+    }
+}
+
+impl MobAi for FarmAnimalGoals {
     fn rules(&self) -> &'static AiRules {
         &AiRules {
             idle_reset_range: IDLE_RESET_RANGE,
@@ -107,12 +99,12 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        let mut mind = PigTurn::<A, W, P> {
+        let mut mind = PigTurn {
+            animal: self.animal,
             turn,
             goals: &mut self.goals,
             intents,
             destination: None,
-            animal: PhantomData,
         };
         goals.evaluate(&mut mind, turn.view.disabled);
         intents.panic = Some(if goals.is_running(goal_names::PANIC) {
@@ -123,17 +115,15 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
     }
 }
 
-struct PigTurn<'s, 't, 'a, A, W: ?Sized, P: ?Sized> {
+struct PigTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     turn: &'t Turn<'a, W, P>,
     goals: &'s mut GoalStates,
     intents: &'s mut Intents,
     destination: Option<DVec3>,
-    animal: PhantomData<A>,
+    animal: FarmAnimal,
 }
 
-impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
-    for PigTurn<'_, '_, '_, A, W, P>
-{
+impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PigTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
         let turn = self.turn;
         self.destination = match goal {
@@ -165,7 +155,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
         match goal {
             PANIC | STROLL => {
                 let speed = if goal == PANIC {
-                    A::PANIC_SPEED
+                    self.animal.panic_speed()
                 } else {
                     STROLL_SPEED
                 };

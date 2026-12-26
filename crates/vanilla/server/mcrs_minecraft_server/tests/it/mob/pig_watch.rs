@@ -6,8 +6,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{KeyedGoal, MobGoals};
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
 use mcrs_minecraft_mob_view::{DamageRecord, Intents};
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
-use mcrs_minecraft_vanilla_mob_ai::Pig;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SeenTurn {
@@ -15,9 +15,9 @@ pub(crate) struct SeenTurn {
     pub(crate) damage: Option<DamageRecord>,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct PigWatch {
-    pub(crate) goals: FarmAnimalGoals<Pig>,
+    pub(crate) goals: FarmAnimalGoals,
     pub(crate) turns: Vec<SeenTurn>,
 }
 
@@ -44,7 +44,10 @@ impl MobAi for PigWatch {
 }
 
 fn pig_watch(entity_type: EntityType) -> Option<PigWatch> {
-    (entity_type == EntityType::Pig).then(PigWatch::default)
+    (entity_type == EntityType::Pig).then(|| PigWatch {
+        goals: FarmAnimalGoals::new(FarmAnimal::Pig),
+        turns: Vec::new(),
+    })
 }
 
 pub(crate) fn add_pig_watch(app: &mut App) {

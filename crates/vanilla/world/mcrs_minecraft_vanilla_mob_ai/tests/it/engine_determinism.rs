@@ -56,19 +56,19 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::PANIC;
-use mcrs_minecraft_vanilla_mob_ai::Pig;
 
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 17_645_130_707_521_398_936;
+const SHORT_GOLDEN: u64 = 431_927_346_050_227_913;
 
-fn pig_goals(entity_type: EntityType) -> Option<FarmAnimalGoals<Pig>> {
-    (entity_type == EntityType::Pig).then(FarmAnimalGoals::default)
+fn pig_goals(entity_type: EntityType) -> Option<FarmAnimalGoals> {
+    (entity_type == EntityType::Pig).then(|| FarmAnimalGoals::new(FarmAnimal::Pig))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,9 +82,8 @@ struct Seen {
     panic: Option<Panic>,
 }
 
-#[derive(Default)]
 struct Watched {
-    goals: FarmAnimalGoals<Pig>,
+    goals: FarmAnimalGoals,
     seen: Vec<Seen>,
 }
 
@@ -116,7 +115,10 @@ impl MobAi for Watched {
 }
 
 fn watched(entity_type: EntityType) -> Option<Watched> {
-    (entity_type == EntityType::Pig).then(Watched::default)
+    (entity_type == EntityType::Pig).then(|| Watched {
+        goals: FarmAnimalGoals::new(FarmAnimal::Pig),
+        seen: Vec::new(),
+    })
 }
 
 fn seen(scene: &TestScene, pig: Entity) -> Vec<Seen> {
@@ -258,7 +260,7 @@ impl Run {
         let mut query = world.query::<(
             &EntityUuid,
             &MotionId,
-            &MobAiState<FarmAnimalGoals<Pig>>,
+            &MobAiState<FarmAnimalGoals>,
             &MobGoals,
         )>();
         let mut entries: Vec<_> = query.iter(world).collect();
@@ -333,7 +335,7 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
     ));
 }
 
-struct SecondAi(FarmAnimalGoals<Pig>);
+struct SecondAi(FarmAnimalGoals);
 
 impl MobAi for SecondAi {
     fn rules(&self) -> &'static AiRules {
@@ -354,7 +356,7 @@ impl MobAi for SecondAi {
 }
 
 fn second_ai(entity_type: EntityType) -> Option<SecondAi> {
-    (entity_type == EntityType::Pig).then(|| SecondAi(FarmAnimalGoals::default()))
+    (entity_type == EntityType::Pig).then(|| SecondAi(FarmAnimalGoals::new(FarmAnimal::Pig)))
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {

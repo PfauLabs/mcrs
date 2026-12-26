@@ -22,7 +22,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_ai::{PANIC, VanillaAi, VanillaMobAiPlugin};
+use mcrs_minecraft_vanilla_mob_ai::{FarmAnimal, FarmAnimalGoals, PANIC, VanillaMobAiPlugin};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -71,7 +71,7 @@ fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
 fn any_pig_panics(server: &mut PlayServer) -> bool {
     let world = server.world();
     world
-        .query_filtered::<&MobGoals, With<MobAiState<VanillaAi>>>()
+        .query_filtered::<&MobGoals, With<MobAiState<FarmAnimalGoals>>>()
         .iter(world)
         .any(|goals| goals.is_running(PANIC))
 }
@@ -199,14 +199,14 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let world = server.world();
     let mut with_ai = 0;
     for (&entity_type, ai) in world
-        .query_filtered::<(&EntityType, &MobAiState<VanillaAi>), With<Mob>>()
+        .query_filtered::<(&EntityType, &MobAiState<FarmAnimalGoals>), With<Mob>>()
         .iter(world)
     {
-        let expected = match &ai.0 {
-            VanillaAi::Pig(_) => EntityType::Pig,
-            VanillaAi::Cow(_) => EntityType::Cow,
-            VanillaAi::Sheep(_) => EntityType::Sheep,
-            VanillaAi::Chicken(_) => EntityType::Chicken,
+        let expected = match ai.0.animal {
+            FarmAnimal::Pig => EntityType::Pig,
+            FarmAnimal::Cow => EntityType::Cow,
+            FarmAnimal::Sheep => EntityType::Sheep,
+            FarmAnimal::Chicken => EntityType::Chicken,
         };
         assert_eq!(
             entity_type, expected,
@@ -319,7 +319,7 @@ fn ord_009_a_plugin_leads_one_pig_and_another_plugin_stops_it() {
     assert!(led.x > 9.0, "the pet follows its owner: {led}");
     let mind = |server: &mut PlayServer, pig: Entity| {
         let world = server.world();
-        world.get::<MobAiState<VanillaAi>>(pig).is_some()
+        world.get::<MobAiState<FarmAnimalGoals>>(pig).is_some()
     };
     assert!(!mind(&mut server, pet), "the plugin drives the pet");
     assert!(mind(&mut server, other), "the other pig keeps its mind");
