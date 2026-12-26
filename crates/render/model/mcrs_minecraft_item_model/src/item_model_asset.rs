@@ -3,34 +3,26 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::fmt;
 
 use mcrs_minecraft_codec::{
-    CompactList, ObjectOnly, RgbInt, Validate, default_true, is_default, is_true,
+    CompactList, ObjectOnly, RgbInt, Validate, default_true, is_default, is_one, is_true, one,
 };
 
 use crate::item_model_error::ClientItemError;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item::{DyeColor, ScratchNames};
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TrimMaterial;
 use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape_codec::{InternedNames, SavedSeed};
 use serde::de::{DeserializeSeed, Error as _};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component_case::ComponentCase;
 use crate::item_model_transform::Transformation;
-
-fn one() -> f32 {
-    1.0
-}
-
-fn is_one(value: &f32) -> bool {
-    *value == 1.0
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientItem {
@@ -300,7 +292,7 @@ fn predicate_bytes(kind: ComponentKind, saved: DataValueRef<'_>) -> Result<Vec<u
             ));
         }
         ComponentKind::Predicate(kind) => {
-            let names = ScratchNames::of([saved]);
+            let names = InternedNames::of([], [saved]);
             SavedSeed::at_root(
                 SHAPES,
                 RootId::Predicate(kind.id().number()),
@@ -587,23 +579,39 @@ pub enum CompassTarget {
 #[serde(tag = "type")]
 pub enum TintSource {
     #[serde(rename = "minecraft:constant", alias = "constant")]
-    Constant { value: RgbInt },
+    Constant {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        value: RgbInt,
+    },
     #[serde(rename = "minecraft:dye", alias = "dye")]
-    Dye { default: RgbInt },
+    Dye {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
     #[serde(rename = "minecraft:potion", alias = "potion")]
-    Potion { default: RgbInt },
+    Potion {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
     #[serde(rename = "minecraft:firework", alias = "firework")]
-    Firework { default: RgbInt },
+    Firework {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
     #[serde(rename = "minecraft:grass", alias = "grass")]
     Grass { temperature: f32, downfall: f32 },
     #[serde(rename = "minecraft:custom_model_data", alias = "custom_model_data")]
     CustomModelData {
         #[serde(default, skip_serializing_if = "is_default")]
         index: u32,
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
         default: RgbInt,
     },
     #[serde(rename = "minecraft:team", alias = "team")]
-    Team { default: RgbInt },
+    Team {
+        #[serde(deserialize_with = "RgbInt::deserialize_cut")]
+        default: RgbInt,
+    },
 }
 
 impl Validate for TintSource {

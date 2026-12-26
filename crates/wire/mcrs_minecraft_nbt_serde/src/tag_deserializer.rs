@@ -455,7 +455,7 @@ mod test {
         assert_eq!(from_tag::<u16>(NbtTag::Short(-1)).unwrap(), u16::MAX);
         assert_eq!(from_tag::<u32>(NbtTag::Int(-1)).unwrap(), u32::MAX);
         assert_eq!(from_tag::<u64>(NbtTag::Long(-1)).unwrap(), u64::MAX);
-        assert!(from_tag::<u32>(NbtTag::Double(1.0)).is_err());
+        assert_eq!(from_tag::<u32>(NbtTag::Double(1.0)).unwrap(), 1);
     }
 
     #[test]
@@ -473,26 +473,30 @@ mod test {
 
     #[test]
     fn an_int_is_read_from_every_numeric_tag() {
-        let int = |tag| from_tag::<i32>(tag).unwrap();
-        assert_eq!(int(NbtTag::Byte(-7)), -7);
-        assert_eq!(int(NbtTag::Short(-300)), -300);
-        assert_eq!(int(NbtTag::Int(i32::MIN)), i32::MIN);
-        assert_eq!(int(NbtTag::Long((1 << 32) + 5)), 5);
-        assert_eq!(int(NbtTag::Long(1 << 31)), i32::MIN);
-        assert_eq!(int(NbtTag::Long(-1)), -1);
-        assert_eq!(int(NbtTag::Double(2.9)), 2);
-        assert_eq!(int(NbtTag::Double(-0.5)), -1);
-        assert_eq!(int(NbtTag::Double(1e10)), i32::MAX);
-        assert_eq!(int(NbtTag::Double(-1e10)), i32::MIN);
-        assert_eq!(int(NbtTag::Double(f64::NAN)), 0);
-        assert_eq!(int(NbtTag::Double(f64::INFINITY)), i32::MAX);
-        assert_eq!(int(NbtTag::Double(f64::NEG_INFINITY)), i32::MIN);
-        assert_eq!(int(NbtTag::Float(2.9)), 2);
-        assert_eq!(int(NbtTag::Float(-0.5)), -1);
-        assert_eq!(int(NbtTag::Float(3e9)), i32::MAX);
-        assert_eq!(int(NbtTag::Float(-3e9)), i32::MIN);
-        assert_eq!(int(NbtTag::Float(f32::NAN)), 0);
-        assert_eq!(int(NbtTag::Float(f32::INFINITY)), i32::MAX);
-        assert_eq!(int(NbtTag::Float(f32::NEG_INFINITY)), i32::MIN);
+        let int = |tag| from_tag::<i32>(tag).ok();
+        for (tag, expected) in [
+            (NbtTag::Byte(-7), Some(-7)),
+            (NbtTag::Short(-300), Some(-300)),
+            (NbtTag::Int(i32::MIN), Some(i32::MIN)),
+            (NbtTag::Long(-1), Some(-1)),
+            (NbtTag::Long((1 << 32) + 5), None),
+            (NbtTag::Long(1 << 31), None),
+            (NbtTag::Double(2.9), Some(2)),
+            (NbtTag::Double(-0.5), Some(0)),
+            (NbtTag::Double(1e10), None),
+            (NbtTag::Double(-1e10), None),
+            (NbtTag::Double(f64::NAN), None),
+            (NbtTag::Double(f64::INFINITY), None),
+            (NbtTag::Double(f64::NEG_INFINITY), None),
+            (NbtTag::Float(2.9), Some(2)),
+            (NbtTag::Float(-0.5), Some(0)),
+            (NbtTag::Float(3e9), None),
+            (NbtTag::Float(-3e9), None),
+            (NbtTag::Float(f32::NAN), None),
+            (NbtTag::Float(f32::INFINITY), None),
+            (NbtTag::Float(f32::NEG_INFINITY), None),
+        ] {
+            assert_eq!(int(tag.clone()), expected, "{tag:?}");
+        }
     }
 }

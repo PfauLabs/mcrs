@@ -10,7 +10,7 @@ pub fn nbt_flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::E
         type Value = bool;
 
         fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-            write!(formatter, "a boolean or the byte NBT stores one as")
+            write!(formatter, "a boolean or the number NBT stores one as")
         }
 
         fn visit_bool<E: Error>(self, v: bool) -> Result<Self::Value, E> {
@@ -23,6 +23,10 @@ pub fn nbt_flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::E
 
         fn visit_u64<E: Error>(self, v: u64) -> Result<Self::Value, E> {
             Ok(v != 0)
+        }
+
+        fn visit_f64<E: Error>(self, v: f64) -> Result<Self::Value, E> {
+            Ok(v != 0.0)
         }
 
         fn visit_some<D: Deserializer<'de>>(

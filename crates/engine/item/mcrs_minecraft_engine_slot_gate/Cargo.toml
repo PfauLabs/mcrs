@@ -16,3 +16,4 @@ bevy_ecs.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_inventory_transaction.workspace = true
+mcrs_minecraft_numeric.workspace = true

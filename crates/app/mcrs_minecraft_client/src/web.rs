@@ -15,10 +15,12 @@ use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_player::{ClientPlayerPlugin, TICKS_PER_SECOND, player_at};
 use mcrs_minecraft_client_session::ClientRegistriesPlugin;
+use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
+use mcrs_minecraft_render::block_outline::OutlineRenderPlugin;
 
 pub const CANVAS: &str = "#mcrs";
 
@@ -121,6 +123,11 @@ pub fn run() {
         limits: TERRAIN_LIMITS,
         cull_keys: CullKeys::Bound,
     });
+    app.add_plugins((
+        OutlineRenderPlugin,
+        VanillaOutlineRulePlugin,
+        BlockOutlinePlugin,
+    ));
     #[cfg(feature = "dev")]
     app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
         preselected_world: None,

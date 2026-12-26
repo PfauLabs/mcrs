@@ -92,12 +92,13 @@ fn on_connection_state_change_handle(
 mod tests {
     use super::*;
     use mcrs_minecraft_network::RawConnection;
+    use mcrs_minecraft_profile::ProfileProperties;
 
     fn profile(number: u128) -> GameProfile {
         GameProfile {
             id: Uuid::from_u128(number),
             username: format!("player{number}"),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         }
     }
 

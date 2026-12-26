@@ -27,8 +27,6 @@ use mcrs_minecraft_engine_bus::{
     PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
 };
 
-const COLUMNS_KEPT_WHILE_EMPTY: usize = 32;
-
 const MAX_BATCH_BYTES: usize = 4 * mcrs_minecraft_network::MAX_QUEUED_BYTES_PER_SOCKET;
 
 const VERSION_LIFE_TICKS: u64 = 600;
@@ -263,7 +261,7 @@ impl PlayerColumns {
 fn take_out(columns: &mut FxHashSet<ColumnPos>, column: ColumnPos) -> bool {
     let held = columns.remove(&column);
     if held && columns.is_empty() {
-        columns.shrink_to(COLUMNS_KEPT_WHILE_EMPTY);
+        *columns = FxHashSet::default();
     }
     held
 }

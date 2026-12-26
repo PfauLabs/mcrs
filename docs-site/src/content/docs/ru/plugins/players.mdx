@@ -25,7 +25,9 @@ import Example from '~/components/Example.astro';
 
 `GameProfile` - профиль, с которым клиент вошел на сервер:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]\npub struct GameProfile"} title="GameProfile" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component)]\npub struct GameProfile"} title="GameProfile" />
+
+В `properties` скин и остальные свойства профиля лежат одним неизменяемым буфером. Метод `iter()` отдает каждое свойство без копирования. Чтобы собрать значение, вызовите `ProfileProperties::encode`.
 
 Режим игры лежит в крейте `mcrs_minecraft_game_mode`, поэтому сервер и клиент используют один и тот же компонент. `bevy` добавляет через feature-флаг derive `Component`:
 

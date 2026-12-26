@@ -551,8 +551,8 @@ gets.
 
 **PLD-DRP-002** (`source_suggested`, semantic, confidence: medium). In the case of PLD-DRP-001, the
 server first deletes each stack that has an enchantment with the effect
-`minecraft:prevent_equipment_drop`. The vanilla enchantment with that effect is
-`vanishing_curse`. The server checks each slot of the inventory. These are the 36 main slots, the off-hand
+`minecraft:prevent_equipment_drop`. ENCH-MRK-001 of `enchantment-effects.md` states this test. The
+vanilla enchantment with that effect is `vanishing_curse`. The server checks each slot of the inventory. These are the 36 main slots, the off-hand
 slot, the four armor slots, the body slot and the saddle slot. A deleted stack makes no item
 entity. Then the server drops the stacks in the order of IEN-SPN-009. A player who has
 `keep_inventory` keeps a stack with this enchantment.

@@ -3,7 +3,7 @@ use crate::issue_owner::IssueOwner;
 use crate::loot_issue::{LootIssue, LootProblem};
 use crate::loot_table_file::LootTableFile;
 use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
@@ -79,7 +79,7 @@ fn bake_item_rules(registries: &Registries, items: &ItemTable) -> ItemRules {
             supported.dedup();
             EnchantmentRule {
                 id,
-                max_level: file.max_level,
+                max_level: file.max_level.0,
                 supported: supported.into_boxed_slice(),
             }
         })

@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication::{Listing, PlayerData, PlayerProfile, ReplicationData};
 
@@ -41,7 +42,7 @@ fn spawn_player(app: &mut App, dimension: Entity, session: u32) -> Entity {
             GameProfile {
                 id: Uuid::from_u128(u128::from(session)),
                 username: "Alice".to_owned(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             },
             Transform::default(),
             InDimension(dimension),
@@ -93,7 +94,7 @@ fn listings(app: &mut App) -> Vec<Listing> {
 fn alice() -> Option<PlayerProfile> {
     Some(PlayerProfile {
         username: "Alice".to_owned(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     })
 }
 

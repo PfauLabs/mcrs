@@ -1021,3 +1021,6 @@ columns, not the release rule of the first text. The merge by move, the byte bud
 generator and the batched light epochs are not built. Section "Result" gives the measurement.
 
 2026-12-25: adds the section "Tickets by area".
+
+2026-12-26: RFD 84 widens the use of determination 2. The properties of a profile are one
+immutable value with shared ownership, and connections and dimension worlds hold it.

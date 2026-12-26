@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::shapes::{ITEM_PREDICATE_ROOT, SHAPES};
-use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed};
+use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, Saved, SavedSeed};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, read_saved_template, write_saved};
 use mcrs_minecraft_item_table::ItemTable;
@@ -80,9 +79,9 @@ fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String
 
 fn predicate_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
     let names = names(items);
-    let view =
-        DataValue::deserialize(TagDeserializer(source)).map_err(|error| error.to_string())?;
-    BakedItemPredicate::read(view.as_ref(), &names, test_registries())
+    let file = ItemPredicateFile::deserialize(TagDeserializer(source))
+        .map_err(|error| error.to_string())?;
+    BakedItemPredicate::read(&file, &names, test_registries())
         .map_err(|error| format!("{error:?}"))?;
     let mut bytes = Vec::new();
     SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, &names, &mut bytes)

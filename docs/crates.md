@@ -97,7 +97,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_block`: Block and fluid definitions, block tags, map colours and the side height of a wall side
 - `mcrs_minecraft_block_entity`: Block entities in the typed shape the save, the chunk packet and the anvil reader share
-- `mcrs_minecraft_block_key`: The keys of the block, fluid and block entity registries and of their tags
+- `mcrs_minecraft_block_key`: The keys of the block, fluid, block entity and game event registries and of their tags
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
 
 ### chunk
@@ -118,7 +118,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### enchantment
 
-- `mcrs_minecraft_enchantment`: The enchantment file, its cost and its level-based values
+- `mcrs_minecraft_enchantment`: The level-based values of an enchantment and the enchantments of a stack
+- `mcrs_minecraft_enchantment_file`: The saved form of an enchantment, with its cost and its effects
 - `mcrs_minecraft_enchantment_key`: The keys of the enchantment registries
 
 ### entity
@@ -159,6 +160,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_saved`: The saved form of an item stack and of each item component
 - `mcrs_minecraft_item_stack_wire`: The wire forms of an item stack: the stack, the stack with its length and the hashed stack
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack, and the default component history of each protocol
+
+### loot
+
+- `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
+- `mcrs_minecraft_loot_condition_file`: The saved forms of the loot conditions and the number providers
 
 ### particle
 
@@ -250,7 +256,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_instrument`: The value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader
 - `mcrs_minecraft_location_predicate`: The location, block, fluid and light predicates, the world view that they read, and the smoke table
-- `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
 - `mcrs_minecraft_map_decoration`: The keys of the map decoration type registry
 - `mcrs_minecraft_menu_key`: The keys of the menu registry
 - `mcrs_minecraft_mob_effect_key`: The keys of the mob effect registry
@@ -679,6 +684,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
+- `mcrs_minecraft_protocol_translation_fixtures`: The translation of one protocol hop, level chunk included, that the tests of the hop crates share
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_translation_generator`: Writes the remap tables and the Rust tables of the translation hops from the stored protocol translation schemas

@@ -45,6 +45,7 @@ bitflags::bitflags! {
         const STICKY = 1 << 12;
         const LEGACY_SOLID = 1 << 13;
         const SHADES_CORNERS = 1 << 14;
+        const OPENS_MENU = 1 << 15;
     }
 }
 
@@ -219,7 +220,7 @@ impl BlockEntry {
 
 #[derive(Debug)]
 pub struct BlockDefinitions {
-    states: Vec<BlockStateData>,
+    states: Box<[BlockStateData]>,
     shapes: Vec<Box<[Aabb]>>,
     loot: Vec<ResourceLocationBuf>,
     experience: Vec<IntProvider>,
@@ -230,7 +231,7 @@ pub struct BlockDefinitions {
     ignite_of: FxHashMap<BlockStateId, u32>,
     full_faces: Vec<DirectionSet>,
     blocks: Vec<BlockEntry>,
-    owners: Vec<Id<Block>>,
+    owners: Box<[Id<Block>]>,
     ids: hashbrown::HashMap<ResourceLocationBuf, Id<Block>>,
 }
 
@@ -862,6 +863,10 @@ impl Builder {
         );
         flag(movable.sticky == Sticky::Same, BlockStateFlags::STICKY);
         flag(
+            components.opens_menu.unwrap_or(false),
+            BlockStateFlags::OPENS_MENU,
+        );
+        flag(
             components
                 .redstone_conductivity
                 .ok_or("minecraft:redstone_conductivity")?
@@ -968,7 +973,7 @@ impl Builder {
             .collect::<Result<_, _>>()?;
         let full_faces = self.bake_full_faces();
         Ok(BlockDefinitions {
-            states: std::mem::take(&mut self.states),
+            states: std::mem::take(&mut self.states).into_boxed_slice(),
             shapes: std::mem::take(&mut self.shapes),
             loot: std::mem::take(&mut self.loot).into_values(),
             experience: std::mem::take(&mut self.experience),

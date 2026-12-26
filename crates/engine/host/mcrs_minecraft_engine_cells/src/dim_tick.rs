@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::{mem, time::Instant};
 
 use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
@@ -264,8 +264,8 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
             .set_if_neq(input.players.unwrap_or_default());
     }
     if let Some(mut inbox) = world.get_resource_mut::<DimInbox>() {
-        inbox.control.extend(input.control);
-        inbox.serverbound.extend(input.serverbound);
+        queue(&mut inbox.control, input.control);
+        queue(&mut inbox.serverbound, input.serverbound);
     }
     if !input.column_requests.is_empty()
         && let Some(mut requests) = world.get_resource_mut::<ColumnRequests>()
@@ -306,6 +306,14 @@ fn evict_players(world: &mut World, spawn: &WorldSpawn) {
     world.write_message_batch(evicted);
 }
 
+fn queue<T>(held: &mut Vec<T>, arrived: Vec<T>) {
+    if held.is_empty() {
+        *held = arrived;
+    } else {
+        held.extend(arrived);
+    }
+}
+
 fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     let mut output = DimOutput {
         idle: ran_since.is_none(),
@@ -342,7 +350,7 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         .get_resource::<CommandWaits>()
         .is_some_and(CommandWaits::is_ready);
     if let Some(mut own) = world.get_resource_mut::<OwnPlayers>() {
-        output.roster = std::mem::take(&mut own.0);
+        output.roster = mem::take(&mut own.0);
         let departures = &output.departures;
         output.roster.retain(|row| {
             !departures
@@ -351,13 +359,13 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         });
     }
     if let Some(mut mail) = world.get_resource_mut::<DimMail>() {
-        output.client.orders = std::mem::take(&mut mail.orders);
-        output.clock_edits = std::mem::take(&mut mail.clock_edits);
-        output.whitelist_edits = std::mem::take(&mut mail.whitelist_edits);
-        output.ban_edits = std::mem::take(&mut mail.ban_edits);
-        output.ops_edits = std::mem::take(&mut mail.ops_edits);
-        output.server_edits = std::mem::take(&mut mail.server_edits);
-        output.client.handoffs = std::mem::take(&mut mail.handoffs);
+        output.client.orders = mem::take(&mut mail.orders);
+        output.clock_edits = mem::take(&mut mail.clock_edits);
+        output.whitelist_edits = mem::take(&mut mail.whitelist_edits);
+        output.ban_edits = mem::take(&mut mail.ban_edits);
+        output.ops_edits = mem::take(&mut mail.ops_edits);
+        output.server_edits = mem::take(&mut mail.server_edits);
+        output.client.handoffs = mem::take(&mut mail.handoffs);
     }
     if let Some(mut orders) = world.get_resource_mut::<DimensionOrders>() {
         output.dimension_orders = std::mem::take(&mut orders.0);
@@ -413,7 +421,7 @@ pub(crate) fn drain_dim_inbox(
     mut handoffs: ResMut<Messages<CommandHandoff>>,
 ) {
     let inbox = &mut *inbox;
-    for message in inbox.control.drain(..) {
+    for message in mem::take(&mut inbox.control) {
         match message {
             ToDim::Prepare(join) => match prepares.as_deref_mut() {
                 Some(prepares) => {
@@ -444,7 +452,7 @@ pub(crate) fn drain_dim_inbox(
             }
         }
     }
-    serverbound.write_batch(inbox.serverbound.drain(..));
+    serverbound.write_batch(mem::take(&mut inbox.serverbound));
 }
 
 pub(crate) fn inbox_holds_messages(inbox: Res<DimInbox>) -> bool {

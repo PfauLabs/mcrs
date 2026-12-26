@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use crate::plain_golden::hash_of;
 use crate::plain_golden::json_of;
+use crate::plain_golden::read_golden_input;
 use crate::plain_golden::read_json;
 use crate::plain_golden::same_value;
 use crate::plain_golden::type_of;
@@ -47,7 +48,7 @@ fn tree(json: &str) -> NbtTag {
 fn check_case(case: &Case, scratch: &mut HashScratch) -> Result<(), String> {
     let component = type_of(&case.kind);
     let label = format!("{} {}", case.kind, case.input);
-    let read = read_json(component, &case.input).map_err(|error| format!("{label}: {error}"))?;
+    let read = read_golden_input(component, &case.kind, &case.input, &case.json)?;
     let written = json_of(component, &read);
     if !same(&tree(&written), &case.json) {
         return Err(format!("{label}: json {written}"));

@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::borrow::Cow;
 
 use mcrs_minecraft_protocol::Decode;
@@ -164,21 +165,5 @@ fn a_body_takes_the_1_21_11_form() {
             sorted(parse_tag(expected).unwrap()),
             "{registry}: {source}"
         );
-    }
-}
-
-fn sorted(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(mut compound) => {
-            compound.child_tags = compound
-                .child_tags
-                .into_iter()
-                .map(|(name, child)| (name, sorted(child)))
-                .collect();
-            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(compound)
-        }
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(sorted).collect()),
-        other => other,
     }
 }

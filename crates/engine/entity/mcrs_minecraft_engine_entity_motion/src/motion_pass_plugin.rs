@@ -6,8 +6,11 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::not;
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::BodyGridRequest;
+use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
@@ -27,8 +30,11 @@ use crate::Crowding;
 use crate::Expired;
 use crate::PendingBodies;
 use crate::StirredTiles;
+use crate::body_grid_rebuild::RebuildParts;
+use crate::body_grid_rebuild::grid_held;
+use crate::body_grid_rebuild::grid_read;
 use crate::body_grid_rebuild::rebuild_body_grid;
-use crate::body_grid_rebuild::rebuild_pending;
+use crate::body_grid_rebuild::release_body_grid;
 use crate::body_requests::CallPoint;
 use crate::body_requests::apply_body_requests;
 use crate::body_requests::bodies_pending;
@@ -53,9 +59,12 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
         app.init_resource::<BodyGrid>();
+        app.init_resource::<RebuildParts>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
         app.add_message::<BodyRequest>();
+        app.add_message::<BlockPlaceRequest>();
+        app.add_message::<BodyGridRequest>();
         app.configure_sets(
             FixedUpdate,
             (
@@ -69,8 +78,11 @@ impl Plugin for MotionPassPlugin {
             FixedUpdate,
             (
                 step_orb_targets.in_set(MotionPass).before(MotionRelease),
-                rebuild_body_grid
-                    .run_if(rebuild_pending)
+                (
+                    rebuild_body_grid.run_if(grid_read),
+                    release_body_grid.run_if(grid_held).run_if(not(grid_read)),
+                )
+                    .chain()
                     .in_set(MotionPass)
                     .after(MotionRelease)
                     .before(MotionSteps),

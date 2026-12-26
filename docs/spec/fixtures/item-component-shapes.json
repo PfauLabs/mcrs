@@ -381,8 +381,8 @@
     "firework_explosion": {
       "record": [
         {"name": "shape", "shape": {"use": "firework_shape"}},
-        {"name": "colors", "shape": {"list": {"item": "fixed_int"}}, "default": []},
-        {"name": "fade_colors", "shape": {"list": {"item": "fixed_int"}}, "default": []},
+        {"name": "colors", "shape": {"list": {"item": {"fixed_int": "int_colour"}}}, "default": []},
+        {"name": "fade_colors", "shape": {"list": {"item": {"fixed_int": "int_colour"}}}, "default": []},
         {"name": "has_trail", "shape": "bool", "default": false},
         {"name": "has_twinkle", "shape": "bool", "default": false}
       ]
@@ -858,7 +858,7 @@
     "minecraft:potion_contents": {
       "record": [
         {"name": "potion", "shape": {"optional": {"entry": "potion"}}},
-        {"name": "custom_color", "shape": {"optional": "fixed_int"}},
+        {"name": "custom_color", "shape": {"optional": {"fixed_int": "int_colour"}}},
         {
           "name": "custom_effects",
           "shape": {"list": {"item": {"use": "potion_effect_instance"}}},

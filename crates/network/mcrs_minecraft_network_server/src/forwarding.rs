@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
@@ -8,7 +8,7 @@ use mcrs_minecraft_text::Text;
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct ForwardedIdentity {
     pub id: Uuid,
-    pub properties: Vec<Property>,
+    pub properties: ProfileProperties,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

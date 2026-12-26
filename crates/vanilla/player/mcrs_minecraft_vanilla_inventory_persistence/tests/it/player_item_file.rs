@@ -25,6 +25,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::PlayerDat;
@@ -330,24 +331,6 @@ fn vanilla_player() -> NbtCompound {
     compound_of(entries)
 }
 
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut entries: Vec<(String, NbtTag)> = compound
-                .child_tags
-                .iter()
-                .map(|(key, value)| (key.clone(), sorted(value)))
-                .collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(NbtCompound {
-                child_tags: entries,
-            })
-        }
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
-}
-
 fn write_file(dir: &std::path::Path, root: NbtCompound) {
     write_player_dat(
         dir,
@@ -385,8 +368,8 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
 
     assert_eq!(
-        sorted(&NbtTag::Compound(rewritten.root)),
-        sorted(&NbtTag::Compound(written))
+        sorted(NbtTag::Compound(rewritten.root)),
+        sorted(NbtTag::Compound(written))
     );
     let _ = std::fs::remove_dir_all(dir);
 }

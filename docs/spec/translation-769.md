@@ -285,11 +285,10 @@ Confidence: medium.
 ### TR769-CFG-001: Known packs
 
 - **Observer:** the 1.21.4 client.
-- **Behavior:** as TR777-CFG-001, with 1.21.5 and 1.21.4 in place of 26.4 and 26.3. The down hop
-  sends the offer of the server as it is. TR769-SB-003 states the answer.
+- **Behavior:** as TR777-CFG-001, with 1.21.5 and 1.21.4 in place of 26.4 and 26.3. TR769-SB-003
+  states the answer.
 
-Provenance: `design`. Reason: the down hop changes some bodies (TR769-CFG-003), so the server must
-send each body. Kind: wire. Confidence: high.
+Provenance: `design`. Reason: TR777-CFG-001 gives it. Kind: wire. Confidence: high.
 
 ### TR769-CFG-002: Synchronized registries
 
@@ -1418,12 +1417,11 @@ would give a false match that no packet corrects. Kind: semantic. Confidence: hi
 ### TR769-SB-003: Answer of known packs
 
 - **Observer:** the 1.21.5 server, the 1.21.4 client and a user of the library.
-- **Behavior:** as TR771-SB-003. The up hop writes the answer of `select_known_packs` as an empty
-  list. Each pack that it removes adds 1 to `pruned`.
-- **Result:** the 1.21.5 server sends each body, so the down hop can change it (TR769-CFG-003).
+- **Behavior:** as TR771-SB-003, with 770 and 769 in place of 772 and 771. The core pack of `1.21.4`
+  becomes the core pack of `1.21.5`.
 
-Provenance: `design`. Reason: the down hop cannot change a body that it does not get. Kind: wire.
-Confidence: medium.
+Provenance: `design`. Reason: TR777-CFG-001 gives the change of the version. Kind: wire. Confidence:
+medium.
 
 ### TR769-SB-004: Chat from the client
 

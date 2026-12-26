@@ -5,7 +5,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_codec::BoundedString;
 use mcrs_minecraft_data_value::{DataKind, DataValue};
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 
 use crate::{MAX_PROPERTIES, ProfileError};
 
@@ -50,7 +50,7 @@ pub(crate) fn same_groups(left: &[Property], right: &[Property]) -> bool {
         })
 }
 
-pub fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>> {
+pub(crate) fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>> {
     for property in properties {
         BoundedString::<64>::check(&property.name)?;
         BoundedString::<32767>::check(&property.value)?;
@@ -113,4 +113,43 @@ impl<'a, S: Decode<'a>> Decode<'a> for Property<S> {
             signature: Option::decode(r)?,
         })
     }
+}
+
+pub(crate) struct WireProperty<'a> {
+    pub(crate) name: Bounded<&'a str, 64>,
+    pub(crate) value: Bounded<&'a str, 32767>,
+    pub(crate) signature: Option<Bounded<&'a str, 1024>>,
+}
+
+impl Encode for WireProperty<'_> {
+    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        self.name.encode(&mut w)?;
+        self.value.encode(&mut w)?;
+        self.signature.encode(w)
+    }
+}
+
+impl<'a> Decode<'a> for WireProperty<'a> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
+        Ok(WireProperty {
+            name: Bounded::decode(r)?,
+            value: Bounded::decode(r)?,
+            signature: Option::decode(r)?,
+        })
+    }
+}
+
+pub(crate) fn encode_properties(
+    properties: &[Property],
+    w: impl Write,
+) -> mcrs_minecraft_wire::Result<()> {
+    let wire = properties
+        .iter()
+        .map(|property| WireProperty {
+            name: Bounded(&property.name),
+            value: Bounded(&property.value),
+            signature: property.signature.as_deref().map(Bounded),
+        })
+        .collect();
+    Bounded::<Vec<WireProperty>, MAX_PROPERTIES>(wire).encode(w)
 }

@@ -4,7 +4,6 @@ extern crate alloc;
 
 mod biome;
 mod body;
-mod chunk;
 mod clientbound;
 mod climate;
 mod configuration;

@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -14,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Domain, Edits, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings, TranslateError, record_frames,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::json_to_text;
@@ -104,7 +106,7 @@ impl Run {
         let (newer, older) = (Schema::of(NEWER).unwrap(), Schema::of(OLDER).unwrap());
         Self {
             hop: HopContext::new(newer, older).unwrap(),
-            session: SessionState::new(Settings::default(), newer, older).unwrap(),
+            session: SessionState::new(Settings::default()),
             state: State::default(),
         }
     }
@@ -183,7 +185,7 @@ impl Run {
         let translated = if up {
             rules::up(&HOP, &mut ctx, phase, frame)
         } else {
-            rules::down(&HOP, &mut ctx, phase, frame)
+            translate_hop_down(&HOP, &mut ctx, phase, frame)
         }?;
         if translated == Translated::Unchanged {
             return Ok(vec![(packet, body.to_vec())]);
@@ -231,24 +233,6 @@ pub fn creative(protocol: i32, key: &str, values: &Values) -> Vec<u8> {
 
 pub fn tag(json: &str) -> NbtTag {
     json_to_text(json).unwrap()
-}
-
-pub fn sorted(mut tag: NbtTag) -> NbtTag {
-    match &mut tag {
-        NbtTag::Compound(compound) => {
-            for (_, child) in &mut compound.child_tags {
-                *child = sorted(child.clone());
-            }
-            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-        }
-        NbtTag::List(list) => {
-            for child in list {
-                *child = sorted(child.clone());
-            }
-        }
-        _ => {}
-    }
-    tag
 }
 
 pub fn chat(run: &mut Run, text: &str) -> NbtTag {

@@ -77,9 +77,12 @@ pub(crate) fn held_copy(
     replace(&mut copy.attrs, dropped, [parse_quote!(remote = #remote)])?;
     if let Data::Enum(data) = &mut copy.data {
         for variant in &mut data.variants {
-            let skip =
-                (read_elsewhere == Some(&variant.ident)).then(|| parse_quote!(skip_deserializing));
-            replace(&mut variant.attrs, &[], skip)?;
+            if read_elsewhere == Some(&variant.ident) {
+                let skip: Meta = parse_quote!(skip_deserializing);
+                replace(&mut variant.attrs, &["untagged"], [skip])?;
+            } else {
+                replace(&mut variant.attrs, &[], [])?;
+            }
         }
     }
     let mut flattened = Vec::new();

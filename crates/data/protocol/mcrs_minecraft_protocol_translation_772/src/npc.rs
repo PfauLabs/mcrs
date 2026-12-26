@@ -25,7 +25,7 @@ use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 use crate::entity::Subject;
 use crate::entity::{self, Spawn};
 use crate::stack;
-use crate::state::{Npc, NpcHold, NpcPose, NpcSlot, Npcs, State};
+use crate::state::{Entries, Npc, NpcHold, NpcPose, Npcs, Skin, State};
 
 pub(crate) const TEAM: &str = "mcrs.npc";
 
@@ -175,7 +175,7 @@ fn add_entity(
     if !is_mannequin(hop, spawn.kind)? {
         return entity::add_entity(hop, body, out);
     }
-    if !state.entities.contains_key(&spawn.entity) {
+    if !state.entities.contains(spawn.entity) {
         state.count_drop();
         return Ok(());
     }
@@ -209,10 +209,10 @@ fn npc(spawn: &Spawn) -> Npc {
             yaw: spawn.yaw,
             head_yaw: spawn.head_yaw,
         },
-        properties: Vec::new(),
+        skin: Skin::Due(Vec::new()),
         spawned: false,
-        values: Vec::new(),
-        equipment: Vec::new(),
+        values: Entries::default(),
+        equipment: Entries::default(),
     }
 }
 
@@ -253,19 +253,16 @@ fn entity_data(
     let Some(npc) = npcs.get_mut(entity) else {
         return Ok(());
     };
-    for value in data.values {
-        match npc.values.iter_mut().find(|kept| kept.index == value.index) {
-            Some(kept) => *kept = value,
-            None => npc.values.push(value),
-        }
+    for value in data.values.iter() {
+        npc.values.set(value)?;
     }
     let Some(properties) = data.properties else {
         return Ok(());
     };
-    if properties == npc.properties {
+    if npc.skin.is(&properties) {
         return Ok(());
     }
-    npc.properties = properties;
+    npc.skin = Skin::Due(properties);
     if !npc.spawned {
         return Ok(());
     }
@@ -291,19 +288,20 @@ fn respawn(
     VarInt(entity)
         .encode(&mut data)
         .map_err(|_| TranslateError::Internal)?;
-    for value in &npc.values {
-        data.extend_from_slice(&value.entry);
+    for value in npc.values.iter() {
+        data.extend_from_slice(value);
     }
     data.push(METADATA_END);
     let mut equipment = Vec::new();
     VarInt(entity)
         .encode(&mut equipment)
         .map_err(|_| TranslateError::Internal)?;
-    let last = npc.equipment.len().saturating_sub(1);
-    for (at, slot) in npc.equipment.iter().enumerate() {
+    let last = npc.equipment.iter().count().saturating_sub(1);
+    for (at, entry) in npc.equipment.iter().enumerate() {
+        let (slot, stack) = entry.split_first().ok_or(TranslateError::Internal)?;
         let more = if at < last { MORE_SLOTS } else { 0 };
-        equipment.push(slot.slot | more);
-        equipment.extend_from_slice(&slot.stack);
+        equipment.push(slot | more);
+        equipment.extend_from_slice(stack);
     }
     let has_values = !npc.values.is_empty();
     let has_equipment = !npc.equipment.is_empty();
@@ -364,12 +362,13 @@ fn spawn_npc(
         return Err(TranslateError::Internal);
     };
     npc.spawned = true;
-    let npc = npc.clone();
+    let (uuid, data, velocity, pose) = (npc.uuid, npc.data, npc.velocity, npc.pose);
     let name = name(entity);
-    let properties: &[u8] = if npc.properties.is_empty() {
+    let skin = npc.skin.show();
+    let properties: &[u8] = if skin.is_empty() {
         &NO_PROPERTIES
     } else {
-        &npc.properties
+        &skin
     };
     out.edit(target::PLAYER_INFO_UPDATE, &[], |e| {
         let here = e.here();
@@ -378,7 +377,7 @@ fn spawn_npc(
             &(
                 PlayerListActions::new().with_add_player(true).into_bits(),
                 ONE,
-                npc.uuid,
+                uuid,
                 (name.as_str(), RawBytes(properties)),
             ),
         )
@@ -402,7 +401,6 @@ fn spawn_npc(
             )
         })?;
     }
-    let pose = npc.pose;
     let player = hop
         .down
         .to
@@ -414,10 +412,10 @@ fn spawn_npc(
         e.insert(
             &here,
             &(
-                (VarInt(entity), npc.uuid, VarInt(player.cast_signed())),
+                (VarInt(entity), uuid, VarInt(player.cast_signed())),
                 pose.position,
                 (pose.pitch, pose.yaw, pose.head_yaw),
-                (VarInt(npc.data), npc.velocity),
+                (VarInt(data), velocity),
             ),
         )
     })?;
@@ -457,6 +455,7 @@ fn store_equipment(hop: &HopContext, npcs: &mut Npcs, body: &[u8]) -> Result<(),
     let Some(npc) = npcs.get_mut(entity) else {
         return Ok(());
     };
+    let mut entry = Vec::new();
     loop {
         let slot = u8::decode(&mut input).map_err(|_| MALFORMED)?;
         let stack = input;
@@ -472,17 +471,10 @@ fn store_equipment(hop: &HopContext, npcs: &mut Npcs, body: &[u8]) -> Result<(),
             .checked_sub(input.len())
             .ok_or(TranslateError::Internal)?;
         let stack = stack.get(..len).ok_or(TranslateError::Internal)?;
-        let index = slot & SLOT;
-        match npc.equipment.iter_mut().find(|kept| kept.slot == index) {
-            Some(kept) => {
-                kept.stack.clear();
-                kept.stack.extend_from_slice(stack);
-            }
-            None => npc.equipment.push(NpcSlot {
-                slot: index,
-                stack: stack.to_vec(),
-            }),
-        }
+        entry.clear();
+        entry.push(slot & SLOT);
+        entry.extend_from_slice(stack);
+        npc.equipment.set(&entry)?;
         if slot & MORE_SLOTS == 0 {
             return Ok(());
         }

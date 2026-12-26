@@ -309,14 +309,12 @@ Confidence: medium.
 
 - **Observer:** the 1.21.5 client.
 - **Behavior:** as TR777-CFG-001, with 771 and 770 in place of 778 and 777. The version of the
-  core pack is the name of the release, `1.21.5` or `1.21.6`. The down hop sends the offer of the
-  server as it is. TR770-SB-005 states the answer.
+  core pack is the name of the release, `1.21.5` or `1.21.6`. TR770-SB-005 states the answer.
 - **Experiment, server capture:** the server of each release offers the core pack with the name of
   its release.
 
-Provenance: `black_box_confirmed` (server capture) for the pack version, `design` for the full
-bodies. Reason: the down hop changes a body (TR770-CFG-003), so the server must send each body.
-Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (server capture) for the pack version, `design` for the rest. Kind:
+wire. Confidence: high.
 
 ### TR770-CFG-002: Synchronized registries
 
@@ -1440,12 +1438,11 @@ and it never gives a false match. Kind: semantic. Confidence: medium.
 ### TR770-SB-005: Answer of known packs
 
 - **Observer:** the 1.21.6 server, the 1.21.5 client and a user of the library.
-- **Behavior:** as TR771-SB-003, with 771 and 770 in place of 772 and 771. The up hop writes the
-  answer `select_known_packs` as an empty list. Each pack that it removes adds 1 to `pruned`.
-- **Result:** the server sends the body of each entry of each synchronized registry.
+- **Behavior:** as TR771-SB-003, with 771 and 770 in place of 772 and 771. The core pack of `1.21.5`
+  becomes the core pack of `1.21.6`.
 
-Provenance: `design`. Reason: the down hop cannot change a body that it does not get
-(TR770-CFG-003). Kind: wire. Confidence: medium.
+Provenance: `design`. Reason: TR777-CFG-001 gives the change of the version. Kind: wire. Confidence:
+medium.
 
 ### TR770-SB-006: Packets that the client cannot send
 

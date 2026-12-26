@@ -39,7 +39,7 @@ fn pose(transform: &Transform) -> Pose {
         reason = "allocates only when a player first enters replication: a copy of the attributes and, for an unlisted player, of the profile for the spawn data"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub fn publish_player_tiles(
     mut events: ResMut<TileEvents>,
     dimensions: Query<(), With<DimensionTypeConfig>>,

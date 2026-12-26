@@ -74,7 +74,6 @@ impl JoinSources<'_> {
                 JoinPose::Facing(Rotation::new(0.0, 0.0))
             })
         });
-        snapshot.insert_profile(profile);
         JoiningPlayer {
             request: JoinRequest {
                 saved_dimension: if spawn_override.is_some() {
@@ -280,6 +279,7 @@ pub(crate) fn send_entries(
         Entity,
         &Session,
         &SessionConnection,
+        &GameProfile,
         &PreparedJoin,
         &mut EntrySnapshot,
         &mut SessionPlacement,
@@ -289,7 +289,8 @@ pub(crate) fn send_entries(
     running: Res<RunningDimensions>,
     mut commands: Commands,
 ) {
-    for (anchor, &Session(session), connection, prepared, mut entry, mut placement) in &mut sessions
+    for (anchor, &Session(session), connection, profile, prepared, mut entry, mut placement) in
+        &mut sessions
     {
         let connection = connection.entity();
         let dim = prepared.dim;
@@ -302,6 +303,7 @@ pub(crate) fn send_entries(
         entry.write_pose(prepared);
         let spawn = InboundPlayerSpawn {
             session,
+            profile: profile.clone(),
             snapshot: mem::take(&mut entry.0),
             dimensions: running.iter().map(|open| open.key.clone()).collect(),
         };

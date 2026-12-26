@@ -1,7 +1,10 @@
 use crate::{ErrorKind, Result};
 
+#[inline]
 pub(crate) fn take<const N: usize>(r: &mut &[u8]) -> Result<[u8; N]> {
-    let (bytes, rest) = r.split_first_chunk::<N>().ok_or(ErrorKind::UnexpectedEnd)?;
+    let Some((bytes, rest)) = r.split_first_chunk::<N>() else {
+        return Err(ErrorKind::UnexpectedEnd.into());
+    };
     *r = rest;
     Ok(*bytes)
 }

@@ -373,6 +373,46 @@ pub(super) const TEXT_FRAME_STRUCT: StructDef = StructDef {
     consts: &[],
 };
 
+pub(super) const OUTLINE_FRAME_STRUCT: StructDef = StructDef {
+    rust_name: "OutlineFrame",
+    wgsl_name: "OutlineFrame",
+    size_const: Some(("pub", "OUTLINE_FRAME_SIZE")),
+    words_const: None,
+    min_stride_bytes: 0,
+    uniform: true,
+    visibility: "pub",
+    fields: &[
+        field("view_from_relative", FieldTy::Mat4x4F32),
+        field("clip_from_view", FieldTy::Mat4x4F32),
+        field("fog_color", FieldTy::Vec4F32),
+        field("viewport", FieldTy::Vec2F32),
+        field("fog_environmental", FieldTy::Vec3F32),
+        field("fog_render_distance", FieldTy::Vec3F32),
+        field("camera_offset", FieldTy::Vec3F32),
+        field("view_scale", FieldTy::F32),
+        field("section", FieldTy::Vec3I32),
+        field("view_z_offset", FieldTy::F32),
+    ],
+    consts: &[],
+};
+
+pub(super) const OUTLINE_STROKE_STRUCT: StructDef = StructDef {
+    rust_name: "OutlineStroke",
+    wgsl_name: "OutlineStroke",
+    size_const: Some(("pub", "OUTLINE_STROKE_SIZE")),
+    words_const: None,
+    min_stride_bytes: 0,
+    uniform: true,
+    visibility: "pub",
+    fields: &[
+        field("color", FieldTy::Vec4F32),
+        field("block", FieldTy::Vec3I32),
+        field("min_width", FieldTy::F32),
+        field("width_per_viewport_pixel", FieldTy::F32),
+    ],
+    consts: &[],
+};
+
 pub(super) const DRAW_ARGS_WGSL_FIELDS: &[FieldDef] = &[
     field("vertex_count", FieldTy::AtomicU32),
     field("instance_count", FieldTy::U32),
@@ -1070,5 +1110,30 @@ pub(super) const WORLD_TEXT_TEXTURES_BINDINGS: &[BindingDef] = &[
         "LIGHTMAP_SAMPLER",
         Stages::Fragment,
         BindingKind::Sampler { filtering: true },
+    ),
+];
+
+pub(super) const BLOCK_OUTLINE_VIEW_BINDINGS: &[BindingDef] = &[
+    bind(
+        0,
+        "frame",
+        "FRAME",
+        Stages::VertexFragment,
+        BindingKind::UniformBuffer {
+            size_expr: "NonZeroU64::new(OUTLINE_FRAME_SIZE)",
+            dynamic: false,
+            wgsl_ty: "OutlineFrame",
+        },
+    ),
+    bind(
+        1,
+        "stroke",
+        "STROKE",
+        Stages::VertexFragment,
+        BindingKind::UniformBuffer {
+            size_expr: "NonZeroU64::new(OUTLINE_STROKE_SIZE)",
+            dynamic: true,
+            wgsl_ty: "OutlineStroke",
+        },
     ),
 ];

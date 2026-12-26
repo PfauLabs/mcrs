@@ -86,7 +86,7 @@ fn reset_on_main_hand_change(
     for (mut counter, mut last, slots, selected) in &mut players {
         let held = slots
             .zip(selected)
-            .and_then(|(slots, selected)| slots.get(usize::from(selected.0)))
+            .and_then(|(slots, selected)| slots.selected(*selected))
             .and_then(|stack| kinds.get(stack).ok().copied());
         if last.0 != held {
             last.0 = held;

@@ -4,10 +4,11 @@ use alloc::vec::Vec;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::frame::TransformSelector;
-use mcrs_minecraft_protocol_translation_core::{Schema, SessionState, Settings};
+use mcrs_minecraft_protocol_translation_core::{CorePack, SessionState, Settings};
 
 use crate::hop::Hop;
-use crate::session::{RouteTable, Session};
+use crate::route::RouteTable;
+use crate::session::Session;
 use crate::transform::Transform;
 
 #[derive(Clone, Debug)]
@@ -27,7 +28,7 @@ impl From<Settings> for Selector {
         Self {
             settings,
             tables: Hop::compiled()
-                .filter_map(|hop| Some((hop, Baked::new(hop.table()?))))
+                .filter_map(|hop| Some((hop, Baked::new(RouteTable::of(hop)?))))
                 .collect(),
         }
     }
@@ -51,11 +52,20 @@ impl Selector {
     }
 
     #[must_use]
+    pub fn with_client_core_pack(self) -> Self {
+        Self {
+            settings: self.settings.with_core_pack(CorePack::OfClient),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn session(&self, hop: Hop) -> Option<Session> {
         let (_, table) = self.tables.iter().find(|(own, _)| *own == hop)?;
-        let target = Schema::of(hop.profile()?.protocol())?;
-        let state = SessionState::new(self.settings, Schema::native(), target)?;
-        Some(Session::new(state, table.clone()))
+        Some(Session::new(
+            SessionState::new(self.settings),
+            table.clone(),
+        ))
     }
 }
 

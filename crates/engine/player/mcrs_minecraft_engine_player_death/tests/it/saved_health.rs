@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, load_player, wr
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_file_fixtures::temp_world_dir;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 
@@ -34,7 +35,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     let profile = GameProfile {
         id,
         username: "hurt".to_owned(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     };
     let player = app
         .world_mut()
@@ -67,7 +68,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
     let newcomer = GameProfile {
         id: Uuid::from_u128(0x8),
         username: "new".to_owned(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     };
     let newcomer = app
         .world_mut()
@@ -102,7 +103,7 @@ fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
         let profile = GameProfile {
             id,
             username: "edge".to_owned(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         };
         let player = app
             .world_mut()
@@ -134,7 +135,7 @@ fn a_dead_saved_player_loads_dying_and_its_death_time_counts_on() {
     let profile = GameProfile {
         id,
         username: "dead".to_owned(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     };
     let player = app
         .world_mut()

@@ -1,20 +1,30 @@
+use mcrs_minecraft_chunk::SECTION_COUNTS_BYTES;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, NodeChecks, PhaseHook, award_stats_round_trip, command_tree,
-    creative_slot_packet, dropped, level_event, no_known_packs, section_blocks_update, update_tags,
+    ChunkRules, HookRow, Hooks, Hop, LevelEvents, NodeChecks, PhaseHook, SectionCounts,
+    award_stats_round_trip, command_tree, creative_slot_packet, dropped, level_event,
+    section_blocks_update, update_tags,
 };
 
 use crate::configuration::HOVERS;
 use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, serverbound, stack};
+
+const CHUNK: ChunkRules = ChunkRules {
+    counts: SectionCounts {
+        read: SECTION_COUNTS_BYTES,
+        kept: SECTION_COUNTS_BYTES,
+    },
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_3,
@@ -26,6 +36,12 @@ pub static HOP: Hop<State> = Hop {
     ],
     hovers: &HOVERS,
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: Some(chunk::section_quarts),
+    entity_data: EntityDataRules {
+        index: clientbound::data_index,
+        holds: |_| false,
+    },
     down: Hooks {
         phases: &[PhaseHook {
             phase: Phase::Configuration,
@@ -104,7 +120,6 @@ const DOWN: &[HookRow<State>] = &[
         c.session.enter_respawn(f.body)?;
         clientbound::respawn(c.session, f.body, &mut c.out)
     }),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::CHUNKS_BIOMES, chunk::chunks_biomes_packet),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, |c, f| {
@@ -170,11 +185,6 @@ const DOWN: &[HookRow<State>] = &[
 ];
 
 const UP: &[HookRow<State>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(upward::PLAYER_ACTION, serverbound::player_action),
     HookRow::play(upward::SET_CREATIVE_MODE_SLOT, |c, f| {
         creative_slot_packet(c, f, &stack::RULES)

@@ -1071,17 +1071,41 @@ fn read_schemas(translation: &Path) -> Result<Vec<Schema>> {
     Ok(schemas)
 }
 
+fn added_entries(schema: &Schema, older: &Schema) -> Vec<String> {
+    schema
+        .core_entries
+        .iter()
+        .filter(|(registry, _)| {
+            (older.data_registries.as_ref()).is_none_or(|names| names.contains(registry))
+        })
+        .flat_map(|(registry, entries)| {
+            let held = older.core_entries.get(registry);
+            entries
+                .iter()
+                .filter(move |entry| held.is_none_or(|held| !held.contains(*entry)))
+                .map(move |entry| format!("({registry:?}, {entry:?})"))
+        })
+        .collect()
+}
+
 fn schema_rows(schemas: &[Schema]) -> Result<String> {
     let mut rows = String::new();
+    let mut older = None;
     for (index, schema) in schemas.iter().enumerate() {
+        let added = older
+            .replace(schema)
+            .map_or_else(Vec::new, |older| added_entries(schema, older));
         let data_registries = match &schema.data_registries {
             Some(names) => format!("Some(&{names:?})"),
             None => "None".to_owned(),
         };
         writeln!(
             rows,
-            "SchemaRow {{ index: {index}, protocol: {}, data_registries: {data_registries} }},",
+            "SchemaRow {{ index: {index}, protocol: {}, data_registries: {data_registries}, \
+             releases: &{:?}, added_entries: &[{}] }},",
             schema.protocol,
+            schema.releases,
+            added.join(", "),
         )
         .map_err(invalid)?;
     }

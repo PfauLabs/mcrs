@@ -2,6 +2,7 @@ use crate::sign_text_layout::{SignQuad, span_quads};
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
+use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
@@ -12,13 +13,6 @@ use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
 use crate::player_skins::ProfileSkins;
-
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum NameTagVisibility {
-    #[default]
-    Shown,
-    Hidden,
-}
 
 pub const SCALE: f32 = 0.025;
 pub const MAX_DISTANCE_SQUARED: f64 = 64.0 * 64.0;
@@ -179,7 +173,7 @@ pub struct NameTagPlugin;
 impl Plugin for NameTagPlugin {
     fn build(&self, app: &mut App) {
         ensure_loaded(app);
-        app.init_resource::<NameTagVisibility>().add_systems(
+        app.add_systems(
             PostUpdate,
             sync_name_tags
                 .run_if(resource_exists::<TextAssets>)
@@ -231,7 +225,7 @@ fn sync_name_tags(
     camera: Query<&GlobalTransform, With<Camera3d>>,
     clock: Option<Res<EntityClock>>,
     skins: Option<Res<ProfileSkins>>,
-    visibility: Res<NameTagVisibility>,
+    hud: Option<Res<HudVisibility>>,
     entities: Query<(
         &ClientEntity,
         &Motion,
@@ -251,7 +245,7 @@ fn sync_name_tags(
     };
     let eye = camera.translation().as_dvec3();
     let partial_tick = clock.map_or(0.0, |clock| clock.partial_tick);
-    let hud_hidden = *visibility == NameTagVisibility::Hidden;
+    let hud_hidden = hud_hidden(hud.as_deref());
     let matrix = tag_matrix(camera.rotation().as_dquat());
     let assets = &mut *assets;
     let Scratch {
@@ -621,7 +615,7 @@ mod tests {
             0,
             "a named pig near the camera shows its tag"
         );
-        app.insert_resource(NameTagVisibility::Hidden);
+        app.insert_resource(HudVisibility::Hidden);
         assert_eq!(drawn(&mut app), 0, "hidden name tags draw nothing");
     }
 }

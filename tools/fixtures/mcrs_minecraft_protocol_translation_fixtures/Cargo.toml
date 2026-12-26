@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_fixtures"
+description = "The translation of one protocol hop, level chunk included, that the tests of the hop crates share"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_translation_core.workspace = true
+mcrs_minecraft_protocol_translation_rules.workspace = true

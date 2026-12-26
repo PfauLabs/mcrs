@@ -751,6 +751,18 @@ fn a_dialog_value_outside_its_range_fails() {
             "did not match any variant",
         ),
         (
+            notice(
+                r#""body":{"type":"minecraft:item","item":{"id":"minecraft:apple","count":1.5}}"#,
+            ),
+            "expected an integer from",
+        ),
+        (
+            notice(
+                r#""body":{"type":"minecraft:item","item":{"id":"minecraft:apple","components":{"minecraft:max_stack_size":16.5}}}"#,
+            ),
+            "does not match its shape",
+        ),
+        (
             action(r#"{"type":"minecraft:open_file","path":"x"}"#),
             "open_file",
         ),

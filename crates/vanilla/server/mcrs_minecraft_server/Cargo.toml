@@ -15,14 +15,14 @@ workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_chat.workspace = true
-mcrs_minecraft_vanilla_mob_ai.workspace = true
+mcrs_minecraft_vanilla_mob_ai = { workspace = true, optional = true }
 mcrs_minecraft_collision_table.workspace = true
-mcrs_minecraft_command_context.workspace = true
-mcrs_minecraft_command_effects.workspace = true
-mcrs_minecraft_command_engine.workspace = true
-mcrs_minecraft_vanilla_block_drops.workspace = true
-mcrs_minecraft_vanilla_command.workspace = true
-mcrs_minecraft_vanilla_command_set.workspace = true
+mcrs_minecraft_command_context = { workspace = true, optional = true }
+mcrs_minecraft_command_effects = { workspace = true, optional = true }
+mcrs_minecraft_command_engine = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_block_drops = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_command = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_command_set = { workspace = true, optional = true }
 mcrs_minecraft_vanilla_server_state.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_block.workspace = true
@@ -44,9 +44,8 @@ mcrs_minecraft_engine_player_death.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_generation.workspace = true
-mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_entity_key.workspace = true
-mcrs_minecraft_falling_block.workspace = true
+mcrs_minecraft_falling_block = { workspace = true, optional = true }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
@@ -54,9 +53,9 @@ mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_loot_table.workspace = true
-mcrs_minecraft_loot_table_bake.workspace = true
-mcrs_minecraft_block_support.workspace = true
+mcrs_minecraft_loot_table = { workspace = true, optional = true }
+mcrs_minecraft_loot_table_bake = { workspace = true, optional = true }
+mcrs_minecraft_block_support = { workspace = true, optional = true }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_minecraft_engine_registries.workspace = true
@@ -74,8 +73,8 @@ mcrs_minecraft_simulation.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_attributes.workspace = true
-mcrs_minecraft_vanilla_block_place.workspace = true
-mcrs_minecraft_vanilla_falling_block.workspace = true
+mcrs_minecraft_vanilla_block_place = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_falling_block = { workspace = true, optional = true }
 mcrs_minecraft_inventory_server.workspace = true
 mcrs_minecraft_inventory_server_decode.workspace = true
 mcrs_minecraft_inventory_server_sync.workspace = true
@@ -83,20 +82,20 @@ mcrs_minecraft_vanilla_inventory.workspace = true
 mcrs_minecraft_vanilla_inventory_persistence.workspace = true
 mcrs_minecraft_vanilla_item_entity.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true
-mcrs_minecraft_vanilla_player_attack.workspace = true
-mcrs_minecraft_vanilla_death.workspace = true
-mcrs_minecraft_vanilla_environment_damage.workspace = true
+mcrs_minecraft_vanilla_player_attack = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_death = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_environment_damage = { workspace = true, optional = true }
 mcrs_minecraft_vanilla_respawn.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true
-mcrs_minecraft_vanilla_worldgen.workspace = true
-mcrs_minecraft_vanilla_worldgen_flat.workspace = true
-mcrs_minecraft_vanilla_worldgen_noise.workspace = true
-mcrs_minecraft_worldgen_builtin.workspace = true
+mcrs_minecraft_vanilla_worldgen = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_worldgen_flat = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_worldgen_noise = { workspace = true, optional = true }
+mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_utils.workspace = true
 serde_json.workspace = true
-smallvec.workspace = true
+smallvec = { workspace = true, optional = true }
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
@@ -112,6 +111,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_datapack.workspace = true
 base64.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_tab_list.workspace = true
@@ -247,9 +247,39 @@ mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
 
 [features]
-default = ["client-jar"]
+default = ["client-jar", "commands", "gameplay", "worldgen"]
 client-jar = ["mcrs_minecraft_engine_server/client-jar"]
-telemetry-tracy = ["mcrs_minecraft_engine_server/telemetry-tracy", "mcrs_minecraft_vanilla_worldgen/telemetry-tracy"]
+commands = [
+    "dep:mcrs_minecraft_command_context",
+    "dep:mcrs_minecraft_command_effects",
+    "dep:mcrs_minecraft_command_engine",
+    "dep:mcrs_minecraft_vanilla_command",
+    "dep:mcrs_minecraft_vanilla_command_set",
+    "dep:smallvec",
+    "mcrs_minecraft_vanilla_chat/commands",
+    "mcrs_minecraft_vanilla_server_state/commands",
+]
+gameplay = [
+    "dep:mcrs_minecraft_block_support",
+    "dep:mcrs_minecraft_falling_block",
+    "dep:mcrs_minecraft_loot_table",
+    "dep:mcrs_minecraft_loot_table_bake",
+    "dep:mcrs_minecraft_vanilla_block_drops",
+    "dep:mcrs_minecraft_vanilla_block_place",
+    "dep:mcrs_minecraft_vanilla_death",
+    "dep:mcrs_minecraft_vanilla_environment_damage",
+    "dep:mcrs_minecraft_vanilla_falling_block",
+    "dep:mcrs_minecraft_vanilla_mob_ai",
+    "dep:mcrs_minecraft_vanilla_player_attack",
+]
+worldgen = [
+    "commands",
+    "dep:mcrs_minecraft_vanilla_worldgen",
+    "dep:mcrs_minecraft_vanilla_worldgen_flat",
+    "dep:mcrs_minecraft_vanilla_worldgen_noise",
+    "dep:mcrs_minecraft_worldgen_builtin",
+]
+telemetry-tracy = ["mcrs_minecraft_engine_server/telemetry-tracy", "mcrs_minecraft_vanilla_worldgen?/telemetry-tracy"]
 
 [[bench]]
 name = "bot_load"

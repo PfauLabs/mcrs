@@ -372,7 +372,14 @@ fn a_direct_container_repacks_at_the_target_width() {
     let container = WireContainer::read::<Blocks>(&mut input, DirectWidth::Declared).unwrap();
     let mut out = Vec::new();
     container
-        .write_mapped_direct(&mut out, 14, Ok::<_, ()>)
+        .write_mapped(
+            &mut out,
+            WireLayout {
+                direct_bits: Some(14),
+                words: WordCount::Implied,
+            },
+            Ok::<_, ()>,
+        )
         .unwrap();
     assert_eq!(out[0], 14);
     let mut output = out.as_slice();
@@ -381,7 +388,14 @@ fn a_direct_container_repacks_at_the_target_width() {
     repacked.unpack(&mut unpacked).unwrap();
     assert_eq!(unpacked, cells);
     assert!(output.is_empty());
-    let narrow = container.write_mapped_direct(Vec::new(), 12, Ok::<_, ()>);
+    let narrow = container.write_mapped(
+        Vec::new(),
+        WireLayout {
+            direct_bits: Some(12),
+            words: WordCount::Implied,
+        },
+        Ok::<_, ()>,
+    );
     assert!(matches!(
         narrow,
         Err(MapError::Container(ContainerError::MappedWidth {

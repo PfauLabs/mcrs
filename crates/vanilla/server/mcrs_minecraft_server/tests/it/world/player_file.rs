@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, load_player, write_
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 
@@ -51,7 +52,7 @@ pub(crate) fn a_vanilla_player_file_writes_back_equal(world: &mut World, dir: &P
             GameProfile {
                 id,
                 username: "vanilla".to_owned(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             },
             Transform::default(),
             PlayerGameMode::default(),

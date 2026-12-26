@@ -1687,7 +1687,7 @@ Confidence: high.
 
 Provenance: `source_suggested_black_box_confirmed` for the saved position, the absent `Pos` and the
 size of the square: experiments LOGIN-JOIN-E1, LOGIN-JOIN-E2 and LOGIN-JOIN-E3. `design` for a
-saved dimension that is closed or evicted (`persistence.md`, SAVE-DEV-021). `source_suggested`
+saved dimension that is closed or evicted (`persistence.md`, SAVE-DEV-022). `source_suggested`
 for the light and the time limit. The edge case follows from PLD-RSP-006 and its experiment PLD-E7.
 Kind: semantic. Confidence: high.
 

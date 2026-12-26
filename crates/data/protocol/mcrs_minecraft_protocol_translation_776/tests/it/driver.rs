@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
 pub type Packet = (i32, Vec<u8>);
@@ -26,7 +27,7 @@ pub fn hop_down(
     out: Records<'_>,
     rebuilt: &mut Vec<u8>,
 ) -> Result<Translated, TranslateError> {
-    rules::down(
+    translate_hop_down(
         &HOP,
         &mut Ctx::new(hop, session, state, out, rebuilt),
         phase,
@@ -110,33 +111,23 @@ impl Driver {
     }
 
     pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
-        let route = Hop::V776.route();
         let mut queued = BytesMut::new();
-        let packets = match down(
-            route,
-            &mut self.queue,
-            packet,
-            &mut queued,
-            &mut self.buffers,
-        )? {
+        let packets = match down(&mut self.queue, packet, &mut queued, &mut self.buffers)? {
             Translated::Unchanged => vec![packet.to_vec()],
             Translated::Written => split_records(&queued),
         };
         let mut sent = Vec::new();
         for packet in packets {
             let mut records = BytesMut::new();
-            match session_down(
-                route,
-                &mut self.writer,
-                &packet,
-                &mut records,
-                &mut self.buffers,
-            )? {
+            match session_down(&mut self.writer, &packet, &mut records, &mut self.buffers)? {
                 Translated::Unchanged => sent.push(split(&packet)),
                 Translated::Written => {
                     sent.extend(split_records(&records).iter().map(|packet| split(packet)));
                 }
             }
+        }
+        if let Some(fact) = self.queue.shared.registries.writer.take() {
+            self.writer.shared.registries.writer.receive_fact(fact)?;
         }
         Ok(sent)
     }

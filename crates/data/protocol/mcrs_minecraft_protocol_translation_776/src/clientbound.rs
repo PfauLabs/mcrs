@@ -9,6 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
+use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Teleport;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError, split_login,
@@ -90,7 +91,11 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
     let hop = c.hop;
     let (play_sound, body) = frame.body.split_last().ok_or(MALFORMED)?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
+    let mut stacks = Stacks::new(
+        &hop.down,
+        HolderIds::empty(),
+        &mut session.counters.degraded,
+    );
     c.out
         .edit(target::EXPLODE, body, |e| {
             explosion(hop, &mut stacks, *play_sound, e)

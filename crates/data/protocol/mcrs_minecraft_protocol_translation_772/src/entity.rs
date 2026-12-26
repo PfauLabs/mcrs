@@ -25,7 +25,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::profile;
 use crate::saved::HOVERS;
 use crate::stack;
-use crate::state::NpcValue;
+use crate::state::Entries;
 
 const ANGLES: usize = 3;
 const ON_SHELF: u8 = 9;
@@ -52,7 +52,7 @@ pub(crate) struct Spawn {
 #[derive(Debug, Default)]
 pub(crate) struct NpcData {
     pub(crate) properties: Option<Vec<u8>>,
-    pub(crate) values: Vec<NpcValue>,
+    pub(crate) values: Entries,
 }
 
 pub(crate) fn spawn(body: &[u8]) -> Result<Spawn, TranslateError> {
@@ -151,6 +151,7 @@ pub(crate) fn entity_data(
         kind => kind,
     };
     let mut data = NpcData::default();
+    let mut kept = Ok(());
     let packet = DataPacket {
         target: target::SET_ENTITY_DATA,
         body,
@@ -208,13 +209,27 @@ pub(crate) fn entity_data(
             stacks.count(lost);
             Ok(DataEntry::Kept)
         },
-        |index, entry| {
-            if subject == Subject::Npc {
-                keep(&mut data.values, index, entry);
+        |_, entry| {
+            if subject == Subject::Npc && kept.is_ok() {
+                kept = data.values.set(entry);
             }
         },
     )?;
-    Ok(data)
+    kept.map(|()| data)
+}
+
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    let rewritten = matches!(
+        (kind, index),
+        (EntityType::Mannequin, _)
+            | (
+                EntityType::Player,
+                PLAYER_LEFT_SHOULDER_773 | PLAYER_RIGHT_SHOULDER_773
+            )
+            | (EntityType::ItemDisplay, ITEM_DISPLAY_CONTEXT_773)
+    );
+    let kind = Some(kind);
+    (!rewritten && !removed(kind, index)).then(|| moved_index(kind, index))
 }
 
 fn moved_index(kind: Option<EntityType>, index: u8) -> u8 {
@@ -256,19 +271,6 @@ fn removed_loss(
         MANNEQUIN_IMMOVABLE_773 => Ok(u64::from(first == Some(TRUE))),
         MANNEQUIN_DESCRIPTION_773 => Ok(u64::from(first.is_some_and(|byte| byte != ABSENT))),
         _ => Ok(0),
-    }
-}
-
-fn keep(values: &mut Vec<NpcValue>, index: u8, entry: &[u8]) {
-    match values.iter_mut().find(|value| value.index == index) {
-        Some(value) => {
-            value.entry.clear();
-            value.entry.extend_from_slice(entry);
-        }
-        None => values.push(NpcValue {
-            index,
-            entry: entry.to_vec(),
-        }),
     }
 }
 

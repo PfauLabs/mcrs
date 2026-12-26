@@ -1,46 +1,19 @@
-use alloc::vec::Vec;
-use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_translation_rules::Handled;
-use mcrs_minecraft_protocol_translation_rules::chunk_sections;
 
-use mcrs_minecraft_chunk::section::Blocks;
-use mcrs_minecraft_chunk::{
-    BIT_SET_WORD_BYTES, BLOCK_ENTITY_HEADER_BYTES, DirectWidth, LIGHT_BIT_SETS, POSITION_BYTES,
-    SECTION_COUNTS_BYTES, WireContainer, direct_bits,
-};
+use mcrs_minecraft_chunk::{BIT_SET_WORD_BYTES, LIGHT_BIT_SETS, POSITION_BYTES};
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
-use mcrs_minecraft_protocol_translation_core::{
-    Domain, Editor, Frame, HopContext, MALFORMED, Remap, TranslateError,
-};
+use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::{container_error, copy_biomes};
 
 use crate::block_entity;
 use crate::state::State;
 
 const END_TAG: u8 = 0;
-
-pub(crate) fn level_chunk_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let hop = c.hop;
-    let session = &mut *c.session;
-    let width = state_width(hop)?;
-    let sections = &mut *c.rebuilt;
-    let degraded = &mut session.counters.degraded;
-    c.out.edit(
-        clientbound_v776::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-        frame.body,
-        |e| level_chunk(e, sections, &hop.down.block_state, width, degraded),
-    )?;
-    Ok(Handled::Done)
-}
 
 pub(crate) fn light_update(
     c: &mut Ctx<'_, State>,
@@ -77,54 +50,11 @@ pub(crate) fn block_entity_data(
         .map(Handled::edited)
 }
 
-fn state_width(hop: &HopContext) -> Result<u32, TranslateError> {
-    let len = hop
-        .older
-        .domain_len(Domain::BlockState)
-        .ok_or(TranslateError::Internal)?;
-    let len = usize::try_from(len).map_err(|_| TranslateError::Internal)?;
-    Ok(direct_bits(len))
-}
-
-fn level_chunk(
-    e: &mut Editor<'_, '_>,
-    sections: &mut Vec<u8>,
-    states: &Remap,
-    width: u32,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let data = chunk_sections(e)?;
-    let mut input = *data.value();
-    sections.clear();
-    while !input.is_empty() {
-        let (counts, rest) = input
-            .split_at_checked(SECTION_COUNTS_BYTES)
-            .ok_or(MALFORMED)?;
-        input = rest;
-        sections.extend_from_slice(counts);
-        map_block_states_direct(&mut input, sections, states, width)?;
-        copy_biomes(&mut input, sections)?;
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    match tag {
+        NbtTag::Compound(compound) => block_entity::down(compound),
+        _ => 0,
     }
-    let len = i32::try_from(sections.len()).map_err(|_| MALFORMED)?;
-    e.replace(&data, &(VarInt(len), RawBytes(sections)))?;
-    for _ in 0..*e.length()?.value() {
-        e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
-        e.read::<VarInt>()?;
-        nbt(e, degraded)?;
-    }
-    light(e)
-}
-
-fn map_block_states_direct(
-    input: &mut &[u8],
-    out: &mut Vec<u8>,
-    states: &Remap,
-    direct_bits: u32,
-) -> Result<(), TranslateError> {
-    WireContainer::read::<Blocks>(input, DirectWidth::Declared)
-        .map_err(|_| MALFORMED)?
-        .write_mapped_direct(out, direct_bits, |id| states.map_cell(id))
-        .map_err(container_error)
 }
 
 fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {

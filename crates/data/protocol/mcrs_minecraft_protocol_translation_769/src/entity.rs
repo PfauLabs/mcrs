@@ -105,6 +105,19 @@ fn shifted(kind: EntityType, index: u8) -> u8 {
     }
 }
 
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    let rewritten = match (kind, index) {
+        (EntityType::ExperienceOrb, ORB_VALUE_INDEX)
+        | (EntityType::Mooshroom | EntityType::Frog, 17)
+        | (EntityType::Cat, 19)
+        | (EntityType::Wolf, 22) => true,
+        (_, HORSE_FLAGS_INDEX) => is_horse(kind),
+        (_, CART_BLOCK_INDEX | CART_OFFSET_INDEX) => is_minecart(kind),
+        _ => false,
+    };
+    (!rewritten && !removed(kind, index)).then(|| shifted(kind, index))
+}
+
 struct Row<'r, 'a> {
     hop: &'r HopContext,
     entity: i32,

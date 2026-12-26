@@ -18,9 +18,8 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
 };
-use mcrs_minecraft_loot_condition_bake::{
-    ConditionBaker, ConditionFile, ConditionProblem, ConditionRejection,
-};
+use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionProblem, ConditionRejection};
+use mcrs_minecraft_loot_condition_file::ConditionFile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -282,23 +281,15 @@ fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
     }
 }
 
-fn an_unknown_block_of_a_location_is_named_in_the_problem() {
-    let file: ConditionFile = serde_json::from_str(
+fn an_unknown_block_of_a_location_is_named_by_the_decode_error() {
+    let decoded = serde_json::from_str::<ConditionFile>(
         r#"{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:no_such_block"}}}"#,
-    )
-    .expect("the condition file decodes");
-    let items = test_item_table();
-    let names = RegistryNames::new(loot_registries(), &items);
-    let problems = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
-        .expect("the loot registries are declared")
-        .condition(&file)
-        .report
-        .problems;
-    let text: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    );
     assert!(
-        text.iter()
-            .any(|problem| problem.contains("minecraft:no_such_block")),
-        "{text:?}"
+        decoded
+            .as_ref()
+            .is_err_and(|error| error.to_string().contains("minecraft:no_such_block")),
+        "{decoded:?}"
     );
 }
 
@@ -690,20 +681,53 @@ fn loot_cnd_014_weather_check_compares_each_present_field() {
 }
 
 #[test]
-fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
+fn loot_cnd_014_flags_decode_from_the_number_tags_of_nbt() {
     let cases = [
-        ("minecraft:weather_check", "raining", 1i8),
-        ("minecraft:weather_check", "thundering", 0),
-        ("minecraft:enchantment_active_check", "active", 1),
+        ("minecraft:weather_check", "raining", NbtTag::Byte(1), true),
+        (
+            "minecraft:weather_check",
+            "thundering",
+            NbtTag::Byte(0),
+            false,
+        ),
+        (
+            "minecraft:enchantment_active_check",
+            "active",
+            NbtTag::Byte(1),
+            true,
+        ),
+        (
+            "minecraft:weather_check",
+            "raining",
+            NbtTag::Float(2.5),
+            true,
+        ),
+        (
+            "minecraft:weather_check",
+            "raining",
+            NbtTag::Double(0.0001),
+            true,
+        ),
+        (
+            "minecraft:weather_check",
+            "raining",
+            NbtTag::Double(0.0),
+            false,
+        ),
     ];
-    for (kind, field, value) in cases {
+    for (kind, field, value, expected) in cases {
         let tag = NbtTag::Compound(NbtCompound::from_iter([
             ("type".to_owned(), kind.into()),
-            (field.to_owned(), NbtTag::Byte(value)),
+            (field.to_owned(), value),
         ]));
+        let decoded = from_tag::<ConditionFile>(tag.clone()).ok();
+        let json = format!(r#"{{"type": "{kind}", "{field}": {expected}}}"#);
+        let same = serde_json::from_str::<ConditionFile>(&json).ok();
+        assert_eq!(decoded, same, "{tag:?}");
+        assert!(decoded.is_some(), "{tag:?}");
         let chance = NbtTag::Compound(NbtCompound::from_iter([
             ("type".to_owned(), "minecraft:conditional".into()),
-            ("condition".to_owned(), tag.clone()),
+            ("condition".to_owned(), tag),
             ("on_true".to_owned(), NbtTag::Int(1)),
             ("on_false".to_owned(), NbtTag::Int(0)),
         ]));
@@ -711,10 +735,8 @@ fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
             ("type".to_owned(), "minecraft:random_chance".into()),
             ("chance".to_owned(), chance),
         ]));
-        for tag in [tag, nested] {
-            let decoded: Result<ConditionFile, _> = from_tag(tag);
-            assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
-        }
+        let decoded: Result<ConditionFile, _> = from_tag(nested);
+        assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
     }
 }
 
@@ -862,7 +884,7 @@ fn conditions_validate_and_test_against_the_vanilla_registries() {
     a_condition_is_validated_against_the_key_set_of_the_node();
     loot_cnd_a_condition_without_its_parameter();
     reg_fld_614_the_block_of_a_location_is_one_predicate();
-    an_unknown_block_of_a_location_is_named_in_the_problem();
+    an_unknown_block_of_a_location_is_named_by_the_decode_error();
     loot_cnd_006_match_block_reads_the_block_entity();
     loot_cnd_007_match_tool_matches_components();
     loot_cnd_009_entity_properties_tests_its_target();

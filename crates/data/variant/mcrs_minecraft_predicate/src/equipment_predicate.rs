@@ -1,24 +1,32 @@
-use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::entity_view::EntityView;
 use crate::predicate_issue::PredicateIssue;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub(crate) struct EquipmentPredicate {
-    head: Option<DataValue>,
-    chest: Option<DataValue>,
-    legs: Option<DataValue>,
-    feet: Option<DataValue>,
-    body: Option<DataValue>,
-    saddle: Option<DataValue>,
-    mainhand: Option<DataValue>,
-    offhand: Option<DataValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    head: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chest: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    legs: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    feet: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    saddle: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mainhand: Option<ItemPredicateFile>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offhand: Option<ItemPredicateFile>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +56,7 @@ impl EquipmentPredicate {
         .map(|(slot, item)| {
             Ok(BakedEquipmentTest {
                 slot,
-                item: BakedItemPredicate::read(item.as_ref(), names, registries)?,
+                item: BakedItemPredicate::read(item, names, registries)?,
             })
         })
         .collect()

@@ -208,7 +208,7 @@ mod tests {
         &'static str,
     );
 
-    const OPTION_CHANGES: [OptionChange; 18] = [
+    const OPTION_CHANGES: [OptionChange; 19] = [
         (
             VIDEO,
             &[(58, 60)],
@@ -313,6 +313,13 @@ mod tests {
             |o| o.operator_items_tab = true,
             controls_screen::OPERATOR_ITEMS_TAB,
             "Operator Items Tab: ON",
+        ),
+        (
+            ACCESSIBILITY,
+            &[(65, 95)],
+            |o| o.high_contrast_block_outline = true,
+            accessibility_settings_screen::HIGH_CONTRAST_BLOCK_OUTLINE,
+            "High Contrast Block Outlines: ON",
         ),
         (
             MOUSE_SETTINGS,

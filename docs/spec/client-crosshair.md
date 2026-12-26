@@ -225,18 +225,20 @@ Confidence: medium.
 - **Behavior:** the frame target is a spectator target in each of these cases:
   1. It is an entity target, and the entity type is `minecraft:chest_minecart`,
      `minecraft:hopper_minecart`, or a type whose id ends in `_chest_boat` or `_chest_raft`.
-  2. It is a block target, and the block is in the list of blocks with a menu below.
-  3. It is a block target on a block with a menu of the chest group, and that chest is not
-     blocked. The chest group is `minecraft:chest`, `minecraft:trapped_chest` and each block whose
-     id ends in `copper_chest`.
+  2. It is a block target, the block state opens a menu, and the block is not of the chest group.
+     The block definition gives this as `mcrs:opens_menu`.
+  3. It is a block target on a block state of the chest group that opens a menu, and that chest is
+     not blocked. The chest group is each block that opens a menu and has the property `type` with
+     the values `left` and `right`.
   4. It is a block target on `minecraft:nether_portal`, `minecraft:end_portal` or
      `minecraft:end_gateway`.
-- **Blocks with a menu:** `crafting_table`, `cartography_table`, `smithing_table`, `loom`,
-  `stonecutter`, `grindstone`, `anvil`, `chipped_anvil`, `damaged_anvil`, `enchanting_table`,
-  `furnace`, `smoker`, `blast_furnace`, `brewing_stand`, `beacon`, `barrel`, `dispenser`,
-  `dropper`, `hopper`, `crafter`, `shulker_box` and each block whose id ends in `_shulker_box`.
-  `lectern` is in the list only when its property `has_book` is `true`. Each id has the namespace
-  `minecraft`.
+- **Blocks with a menu in the target version:** `crafting_table`, `cartography_table`,
+  `smithing_table`, `loom`, `stonecutter`, `grindstone`, `anvil`, `chipped_anvil`,
+  `damaged_anvil`, `enchanting_table`, `furnace`, `smoker`, `blast_furnace`, `brewing_stand`,
+  `beacon`, `barrel`, `dispenser`, `dropper`, `hopper`, `crafter`, `shulker_box` and each block
+  whose id ends in `_shulker_box`. `lectern` opens a menu only when its property `has_book` is
+  `true`. The chest group is `chest`, `trapped_chest` and each block whose id ends in
+  `copper_chest`. Each id has the namespace `minecraft`.
 - **Blocked chest:** a chest is blocked when one of these conditions is true:
   1. The block above it is a redstone conductor.
   2. A cat (`minecraft:cat`) that sits is in the box of one block above it. A cat sits when its

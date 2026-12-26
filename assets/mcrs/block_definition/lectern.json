@@ -130,6 +130,12 @@
         }
       },
       {
+        "condition": "q.block_state(\u0027has_book\u0027) \u003d\u003d true",
+        "components": {
+          "mcrs:opens_menu": true
+        }
+      },
+      {
         "condition": "q.block_state(\u0027powered\u0027) \u003d\u003d true",
         "components": {
           "minecraft:redstone_producer": {

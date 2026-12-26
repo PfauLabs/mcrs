@@ -1,7 +1,7 @@
 # RFD 84: Dimensions and generators of a plugin
 
 - Authors: andreypfau
-- State: discussion
+- State: committed
 - Labels: engine, worldgen, plugin, persistence, architecture
 
 This RFD gives a plugin one way to make, open and close a dimension, at the start and while the

@@ -31,6 +31,11 @@ of an arena, a vanished player and a row for one viewer.
 own format.
 [Worldgen preview](worldgen_preview/) draws the terrain of a data pack as PNG maps without
 Bevy, the engine or a server.
+[Block outline](block_outline/) is a client that joins a server and restyles the outline of the
+aimed block. It also outlines the ore vein of that block. Run it with
+`cargo run -p mcrs_minecraft_block_outline_demo -- [host:port]`; the default address is
+`127.0.0.1:25565`. To replace the vanilla rule, leave out `VanillaOutlineRulePlugin`
+and write `TargetOutline` from your own system in `TargetOutlineSystems`.
 
 Run `cargo run -p xtask -- lint` to check the policies. CI runs the same trigger.
 The check reads workspace membership through Cargo

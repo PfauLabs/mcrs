@@ -5,12 +5,13 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::{Domain, Frame, HopContext, Registry};
+use mcrs_minecraft_protocol_translation_core::{
+    Domain, Frame, HopContext, Registry, decode_registry_data,
+};
 
 use crate::dispatch::{Ctx, Handled};
 use crate::stack::record_holders;
@@ -39,10 +40,6 @@ enum TagRemap {
     Keep,
     Drop,
     Join(TagJoin),
-}
-
-pub fn decode_registry_data(body: &[u8]) -> Result<ClientboundRegistryData<'_>, TranslateError> {
-    Ok(without_nbt_budget(|| decode_whole(body))?)
 }
 
 pub fn decode_tags(body: &[u8]) -> Result<ClientboundUpdateTags<'_>, TranslateError> {
@@ -91,7 +88,7 @@ pub fn translate_registry<S>(
         return Ok(Outcome::SourceOnly);
     }
     c.session.note_synced_registry(c.hop.older, &registry);
-    record_holders(c.session, c.hop, &registry, &packet.entries);
+    record_holders(c.session, c.hop, &registry, &packet.entries)?;
     for (index, item) in packet.entries.iter_mut().enumerate() {
         let data = item.data.as_mut().ok_or(TranslateError::Unsupported)?;
         let current = RegistryEntry {

@@ -1,53 +1,17 @@
-use alloc::vec::Vec;
-
-use mcrs_minecraft_chunk::{BLOCK_EVENT_HEAD, POSITION_BYTES, SECTION_COUNTS_BYTES};
+use mcrs_minecraft_chunk::{BLOCK_EVENT_HEAD, POSITION_BYTES};
 use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_voxel::{SectionPos, SectionUpdate};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Frame, HopContext, MALFORMED, Records, TranslateError,
 };
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, block_entities, block_entity_types};
-use mcrs_minecraft_protocol_translation_rules::{SectionCounts, map_chunk_sections};
+use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
 
 use crate::block_entity;
-use crate::body;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_target;
 use mcrs_minecraft_protocol_layout::registry_ids::v776::NEW_ENTITY_BLOCKS;
-
-const SECTIONS: SectionCounts = SectionCounts {
-    read: SECTION_COUNTS_BYTES,
-    kept: SECTION_COUNTS_BYTES,
-};
-
-pub(crate) fn level_chunk(
-    hop: &HopContext,
-    session: &mut SessionState,
-    rebuilt: &mut Vec<u8>,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<(), TranslateError> {
-    let min_y = session.level_min_y.ok_or(TranslateError::Internal)?;
-    let types = block_entity_types(hop)?;
-    let bed = block_entity::bed_type(hop)?;
-    let degraded = &mut session.counters.degraded;
-    out.edit(
-        clientbound_target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-        body,
-        |e| {
-            let sections = map_chunk_sections(e, rebuilt, &hop.down.block_state, SECTIONS)?;
-            block_entities(
-                e,
-                &types,
-                body::keys,
-                |e, count| block_entity::bed_entries(bed, sections, min_y, e, count),
-                degraded,
-            )
-        },
-    )
-}
 
 pub(crate) fn block_update(
     hop: &HopContext,

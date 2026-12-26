@@ -77,6 +77,14 @@ impl Records<'_> {
         self.seal(start)
     }
 
+    pub fn write<R>(
+        &mut self,
+        id: i32,
+        rule: impl FnOnce(&mut Vec<u8>) -> Result<R, TranslateError>,
+    ) -> Result<R, TranslateError> {
+        transaction(self.buf, id, rule)
+    }
+
     pub fn copy(&mut self, id: i32, body: &[u8]) -> Result<(), TranslateError> {
         put_record(&mut *self.buf, id, body)
     }
@@ -91,26 +99,28 @@ impl Records<'_> {
 }
 
 fn put_edited(buf: &mut Vec<u8>, id: i32, editor: Editor<'_, '_>) -> Result<(), TranslateError> {
+    transaction(buf, id, |buf| editor.finish(buf))
+}
+
+fn transaction<R>(
+    buf: &mut Vec<u8>,
+    id: i32,
+    body: impl FnOnce(&mut Vec<u8>) -> Result<R, TranslateError>,
+) -> Result<R, TranslateError> {
     let start = buf.len();
-    let written = append_edited(buf, start, id, editor);
+    buf.extend_from_slice(&[0; RECORD_LENGTH_BYTES]);
+    let written = VarInt(id)
+        .encode(&mut *buf)
+        .map_err(|_| TranslateError::Internal)
+        .and_then(|()| body(buf))
+        .and_then(|value| {
+            seal(buf.get_mut(start..).ok_or(TranslateError::Internal)?)?;
+            Ok(value)
+        });
     if written.is_err() {
         buf.truncate(start);
     }
     written
-}
-
-fn append_edited(
-    buf: &mut Vec<u8>,
-    start: usize,
-    id: i32,
-    editor: Editor<'_, '_>,
-) -> Result<(), TranslateError> {
-    buf.extend_from_slice(&[0; RECORD_LENGTH_BYTES]);
-    VarInt(id)
-        .encode(&mut *buf)
-        .map_err(|_| TranslateError::Internal)?;
-    editor.finish(buf)?;
-    seal(buf.get_mut(start..).ok_or(TranslateError::Internal)?)
 }
 
 pub(crate) fn seal(record: &mut [u8]) -> Result<(), TranslateError> {

@@ -495,16 +495,8 @@ mod tests {
         use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 
         let runtime = runtime();
-        let vanilla = || KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: VERSION.id,
-        };
-        let other = KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: "an-older-snapshot",
-        };
+        let vanilla = || KnownPack::core(VERSION.id);
+        let other = KnownPack::core("an-older-snapshot");
         let answer = |holds: bool, offered: Vec<KnownPack<'static>>| {
             let mut client = Harness::configuring(&runtime);
             if holds {

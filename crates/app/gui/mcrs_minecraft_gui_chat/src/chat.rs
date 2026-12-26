@@ -12,10 +12,10 @@ use crate::chat_view::{
 };
 use mcrs_minecraft_client_chat::{Chat, ChatOptions};
 use mcrs_minecraft_client_options::TextBackground;
+use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::{GuiAtlasLayout, StitchRequests};
-use mcrs_minecraft_gui_hud::{HudVisibility, hud_hidden};
 use mcrs_minecraft_gui_menu_draw::{EditBoxRun, draw_edit_box_part};
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::{draw_centered_text, draw_tinted_text};

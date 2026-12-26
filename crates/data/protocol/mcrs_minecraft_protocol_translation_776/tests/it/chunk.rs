@@ -23,7 +23,7 @@ pub fn schema(protocol: i32) -> Schema {
 
 fn translate(id: i32, body: &[u8]) -> (i32, Vec<u8>) {
     let hop = HopContext::new(schema(777), schema(776)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut buf = Vec::new();
     hop_down(
         &hop,

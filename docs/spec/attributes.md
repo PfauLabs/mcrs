@@ -385,7 +385,8 @@ are the sources:
 | creative mode | `block_interaction_range`, `entity_interaction_range` | `minecraft:creative_mode_block_range`, `minecraft:creative_mode_entity_range` | transient | ATR-SRC-003 |
 | a status effect | the table of EFX-ATT-002 | `minecraft:effect.<name>` | permanent | EFX-ATT-001 of `status-effects.md` |
 | the frozen ticks | `movement_speed` | `minecraft:powder_snow` | transient | ENV-FRZ-005 of `environment-damage.md` |
-| an item in a slot of its slot group | the component `minecraft:attribute_modifiers` (STK-SHP-016 of `item-stack.md`) | the identifier of the component entry | transient | no specification yet; issues #121 and #214 |
+| an enchantment of an item in a slot that the enchantment matches | the field `attribute` of its effect `minecraft:attributes` | the field `id`, then `/`, then the name of the slot | transient | ENCH-ATT-001 of `enchantment-effects.md` |
+| an item in a slot of its slot group | the component `minecraft:attribute_modifiers` (STK-SHP-016 of `item-stack.md`) | the identifier of the component entry | transient | no specification yet; issue #121 |
 | a baby mob | `movement_speed` | `minecraft:baby` | transient | the specification of the mob; TRK-E2 shows the modifier |
 | the command `/attribute` | each | the identifier of the command line | permanent | no specification yet |
 

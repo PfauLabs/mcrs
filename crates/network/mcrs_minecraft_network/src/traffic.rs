@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
+use crate::keep_alive::{Answer, Challenge};
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Traffic {
     pub received_bytes: u64,
@@ -21,16 +23,32 @@ impl Traffic {
     }
 }
 
-pub struct TrafficMeter(watch::Receiver<Traffic>);
+#[derive(Default)]
+pub(crate) struct LinkState {
+    traffic: Traffic,
+    pub(crate) challenge: Option<Challenge>,
+    pub(crate) answer: Option<Answer>,
+    pub(crate) reader_waits: bool,
+    pub(crate) reader_wait_count: u32,
+}
+
+impl LinkState {
+    pub(crate) fn count_reader_wait(&mut self) {
+        self.reader_waits = true;
+        self.reader_wait_count = self.reader_wait_count.wrapping_add(1);
+    }
+}
+
+pub struct TrafficMeter(watch::Receiver<LinkState>);
 
 impl TrafficMeter {
-    pub(crate) fn new(traffic: watch::Receiver<Traffic>) -> Self {
-        Self(traffic)
+    pub(crate) fn new(link: watch::Receiver<LinkState>) -> Self {
+        Self(link)
     }
 
     #[must_use]
     pub fn read(&self) -> Traffic {
-        *self.0.borrow()
+        self.0.borrow().traffic
     }
 
     #[must_use]
@@ -39,9 +57,13 @@ impl TrafficMeter {
     }
 }
 
-pub(crate) fn count(traffic: &watch::Sender<Traffic>, add: impl FnOnce(&mut Traffic)) {
-    traffic.send_if_modified(|traffic| {
-        add(traffic);
+pub(crate) fn update(link: &watch::Sender<LinkState>, change: impl FnOnce(&mut LinkState)) {
+    link.send_if_modified(|state| {
+        change(state);
         false
     });
+}
+
+pub(crate) fn count(link: &watch::Sender<LinkState>, add: impl FnOnce(&mut Traffic)) {
+    update(link, |state| add(&mut state.traffic));
 }

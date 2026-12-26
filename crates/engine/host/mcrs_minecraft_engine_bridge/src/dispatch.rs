@@ -741,7 +741,7 @@ fn drop_queue(
     None
 }
 
-const PACKETS_KEPT_WHILE_IDLE: usize = 32;
+const PACKETS_KEPT_WHILE_IDLE: usize = 4;
 
 fn write_queue(
     entity: Entity,

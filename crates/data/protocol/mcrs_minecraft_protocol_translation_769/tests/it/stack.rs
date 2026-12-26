@@ -477,11 +477,12 @@ fn a_stack_loses_what_the_older_release_lacks() {
             .edit()
             .own()
             .holder_ids
-            .push(HolderId {
-                registry: "minecraft:instrument".to_string(),
-                key: "minecraft:ponder_goat_horn".to_string(),
+            .extend([HolderId {
+                registry: "minecraft:instrument",
+                key: "minecraft:ponder_goat_horn",
                 id: 4,
-            });
+            }])
+            .unwrap();
         assert_eq!(
             run.send(
                 false,

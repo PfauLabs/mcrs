@@ -1,6 +1,7 @@
 use crate::WeightedDistribution;
 use crate::constant_or_dispatch::ConstantOrDispatch;
 use crate::sample::normal;
+use mcrs_minecraft_codec::{Bounded, Int, int_value};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_random::Random;
 use serde::de::Error as _;
@@ -15,8 +16,8 @@ pub enum IntProvider {
 
 impl<'de> Deserialize<'de> for IntProvider {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match ConstantOrDispatch::<i32, DispatchedIntProvider>::deserialize(deserializer)? {
-            ConstantOrDispatch::Bare(value)
+        match ConstantOrDispatch::<Int, DispatchedIntProvider>::deserialize(deserializer)? {
+            ConstantOrDispatch::Bare(Bounded(value))
             | ConstantOrDispatch::Dispatched(DispatchedIntProvider::Constant { value }) => {
                 Ok(Self::Constant(value))
             }
@@ -84,6 +85,7 @@ impl DispatchedIntProvider {
 #[derive(Debug, Clone, PartialEq)]
 pub enum DispatchedIntProvider {
     Constant {
+        #[serde(deserialize_with = "int_value")]
         value: i32,
     },
     Uniform {

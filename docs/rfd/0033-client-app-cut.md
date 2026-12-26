@@ -391,7 +391,10 @@ test. Neither new crate gets a file `menu_test_app` and neither gets a directory
   `gui_screen`, beside `WorldPause`, `EscapeRule` and `Backdrop`. `LevelLoadingScreen`
   requires it. `crosshair` and `health_hud` query `HidesHud` and name `LevelLoadingScreen` no
   more. `HudVisibility`, its F1 key and `hud_hidden` stay in `client_gui` until step 18
-  creates `gui_hud`, and they move there with `hud_visibility`. No third crate reads `HudVisibility`: the name tag has its own resource
+  creates `gui_hud`, and they move there with `hud_visibility`. Superseded by RFD 84: a fact that
+  several client crates read lives in the session crate, so `HudVisibility` and
+  `hud_hidden` are in `mcrs_minecraft_client_session`, and the name tag reads them there. The text that follows up to
+  `client_gui` is the old decision. No third crate reads `HudVisibility`: the name tag has its own resource
   `NameTagVisibility` in `client_entity_view`, and the program sets it from `HudVisibility`.
   Thus `client_entity_view` no longer depends on `client_gui`. The pair `gui_chat` and `gui_hud` has no
   witness, because no crate takes one without the other. Thus no crate `gui_chat` exists, and the
@@ -503,7 +506,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 10 | `client`, `client_camera`, `client_terrain`, `client_light`, `client_sky` | In this order, one commit for each crate. The tests read the private arena state, so `loader_tests` stays in `src/` until the arena packing becomes a kernel crate. | 65 to 44 | the tree of `client_sky` holds `client_camera` and no `client_terrain` | 8, 11, 12 |
 | 11 | `client`, `client_entity_view`, `client_capture`, `client_scene_capture` | The entity and name view; the capture tools. | 44 to 32 | the tree of `client` without the feature `scene` holds no `client_scene_capture` | 10, 22 |
 | 12 | `client`, `client_dev`, `client_local_server`, `client_options` | The two feature parts and `options_file`. | 32 to 15 | the tree of `client` with `--no-default-features` holds no `client_local_server`, no `server` and no `client_dev` | 10, 11 |
-| 13 | `client_gui`, `gui_screen`, `client_entity_view`, `client` | `HidesHud` to `gui_screen`; `close_top_screen` into `gui_screen_plugin`; `NameTagVisibility` for the name tag; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 126; `gui_screen` 15; `client_entity_view` 12 to 13 | none | 1217, 17, 18 |
+| 13 | `client_gui`, `gui_screen`, `client_entity_view`, `client` | `HidesHud` to `gui_screen`; `close_top_screen` into `gui_screen_plugin`; `NameTagVisibility` for the name tag (superseded by RFD 84); the fact that `pause_plugin` reads; `open_start_options`. | 126 to 126; `gui_screen` 15; `client_entity_view` 12 to 13 | none | 1217, 17, 18 |
 | 14 | `client_gui`, `client_world`, `client` | Step 11 of RFD 5: the world screens as entities; the central modules end. | 125 to about 121 | none | 20, 21 |
 | 15 | `gui_menu`, `gui_menu_draw`, `client_gui`, `client` | Step 16 of RFD 5, as two crates. 14 files go to `gui_menu`, and `menu_cursor` goes into `menu_plugin`. Five draw files go to `gui_menu_draw`, with the new `menu_draw_plugin` and `menu_draw_systems`. `MenuScreensPlugin` loses the menu draw and orders the message and title draw after `MenuDrawSystems`. `native.rs` adds `MenuDrawPlugin`. The tests move as the section "The tests of the menu cut" says. The step edits one `use` line of `chat.rs`. | 20 files leave `client_gui`; new 15 and 8 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step; 8 to 12 by `native.rs`; 1217 by one line of `chat.rs` |
 | 16 | `client_widget`, `gui_layout`, `client_gui` | Done: `gui_layout` has 13 entries, `client_widget` has 14, and the tree of `gui_menu` holds `client_widget` and no `gui_layout`. | 26 to 14; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |

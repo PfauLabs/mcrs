@@ -1,23 +1,22 @@
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
+use std::hash::{DefaultHasher, Hasher};
 
+use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use glam::DVec3;
 use mcrs_minecraft_core::{Baked, Look, RelativeFlags};
-use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
+use mcrs_minecraft_protocol::bytes::{Buf, BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::wire::decode_whole;
-use mcrs_minecraft_protocol::{Decode, Encode, Error, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 
-use crate::records::seal;
 use crate::translate_error::{MALFORMED, TranslateError};
 
-pub const FACT_RECORD: i32 = i32::MIN;
-
-pub const ENTITY_RECORD: i32 = FACT_RECORD + 1;
+pub const ENTITY_RECORD: i32 = i32::MIN;
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
 const MIN_Y: &str = "min_y";
@@ -69,11 +68,92 @@ pub struct Teleport {
     pub flags: RelativeFlags,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HolderId {
-    pub registry: String,
-    pub key: String,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HolderId<'a> {
+    pub registry: &'a str,
+    pub key: &'a str,
     pub id: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HolderIds(Bytes);
+
+impl HolderIds {
+    #[must_use]
+    pub fn empty() -> &'static Self {
+        static EMPTY: HolderIds = HolderIds(Bytes::new());
+        &EMPTY
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = HolderId<'_>> {
+        let mut input: &[u8] = &self.0;
+        let mut registry = "";
+        core::iter::from_fn(move || {
+            if input.is_empty() {
+                return None;
+            }
+            let (named, key, VarInt(id)) = <(&str, &str, VarInt)>::decode(&mut input).ok()?;
+            if !named.is_empty() {
+                registry = named;
+            }
+            let id = u32::try_from(id).ok()?;
+            Some(HolderId { registry, key, id })
+        })
+    }
+
+    pub fn retain(
+        &mut self,
+        keep: impl FnMut(&HolderId<'_>) -> bool,
+    ) -> Result<(), TranslateError> {
+        let mut kept = Self::default();
+        kept.extend(self.iter().filter(keep))?;
+        *self = kept;
+        Ok(())
+    }
+
+    pub fn extend<'h>(
+        &mut self,
+        holders: impl IntoIterator<Item = HolderId<'h>>,
+    ) -> Result<(), TranslateError> {
+        let last = self.iter().last();
+        let mut last = last.map_or_else(String::new, |holder| holder.registry.to_owned());
+        let mut entries = self.0.to_vec();
+        for HolderId { registry, key, id } in holders {
+            let id = i32::try_from(id).map_err(|_| TranslateError::Internal)?;
+            let named = if registry == last { "" } else { registry };
+            (named, key, VarInt(id))
+                .encode(&mut entries)
+                .map_err(|_| TranslateError::Internal)?;
+            if !named.is_empty() {
+                last.clear();
+                last.push_str(named);
+            }
+        }
+        self.0 = entries.into();
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fingerprint {
+    length: usize,
+    hash: u64,
+}
+
+impl Fingerprint {
+    #[must_use]
+    pub fn of(bytes: &[u8]) -> Self {
+        let mut hasher = DefaultHasher::new();
+        hasher.write(bytes);
+        Self {
+            length: bytes.len(),
+            hash: hasher.finish(),
+        }
+    }
+}
+
+pub fn decode_registry_data(body: &[u8]) -> Result<ClientboundRegistryData<'_>, TranslateError> {
+    Ok(without_nbt_budget(|| decode_whole(body))?)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +164,7 @@ pub struct RegistryKeys {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WriterFacts {
-    pub holder_ids: Vec<HolderId>,
+    pub holder_ids: HolderIds,
     pub clock: i32,
 }
 
@@ -96,9 +176,14 @@ pub struct ReaderFacts {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Heights {
+    pub(crate) min_y: Vec<Option<i32>>,
+    pub(crate) height: Vec<Option<i32>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegistryFacts {
-    pub min_y: Vec<Option<i32>>,
-    pub height: Vec<Option<i32>>,
+    pub(crate) heights: Baked<Heights>,
     pub biome_count: Option<usize>,
     pub synced: Baked<HashMap<i32, HashSet<String>>>,
     pub writer: Tracked<Baked<WriterFacts>>,
@@ -122,75 +207,29 @@ impl RegistryFacts {
                 })
                 .collect::<Result<_, TranslateError>>()
         };
-        self.min_y = int(MIN_Y)?;
-        self.height = int(HEIGHT)?;
+        self.heights = Baked::new(Heights {
+            min_y: int(MIN_Y)?,
+            height: int(HEIGHT)?,
+        });
         Ok(())
     }
 }
 
 impl Tracked<Baked<WriterFacts>> {
-    pub fn read(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let facts = decode_whole(body).map_err(|_| TranslateError::Internal)?;
-        self.value = Baked::new(facts);
+    pub fn take(&mut self) -> Option<Bytes> {
+        let WriterFacts { holder_ids, clock } = &**self.unpublished()?;
+        let mut fact = BytesMut::with_capacity(size_of::<i32>().saturating_add(holder_ids.0.len()));
+        fact.put_i32(*clock);
+        fact.put_slice(&holder_ids.0);
+        Some(fact.freeze())
+    }
+
+    pub fn receive_fact(&mut self, mut fact: Bytes) -> Result<(), TranslateError> {
+        let clock = fact.try_get_i32().map_err(|_| TranslateError::Internal)?;
+        self.value = Baked::new(WriterFacts {
+            holder_ids: HolderIds(fact),
+            clock,
+        });
         Ok(())
-    }
-
-    pub fn publish(&mut self, records: &mut BytesMut) -> Result<(), TranslateError> {
-        let Some(facts) = self.unpublished() else {
-            return Ok(());
-        };
-        let start = records.len();
-        records.put_u32(0);
-        let written = VarInt(FACT_RECORD)
-            .encode((&mut *records).writer())
-            .and_then(|()| facts.encode((&mut *records).writer()))
-            .map_err(|_| TranslateError::Internal)
-            .and_then(|()| seal(records.get_mut(start..).ok_or(TranslateError::Internal)?));
-        if written.is_err() {
-            records.truncate(start);
-        }
-        written
-    }
-}
-
-const HOLDER_ID_RANGE: &str = "a holder id is out of the VarInt range";
-
-fn id(value: u32) -> mcrs_minecraft_protocol::Result<VarInt> {
-    i32::try_from(value)
-        .map(VarInt)
-        .map_err(|_| Error::invalid(HOLDER_ID_RANGE))
-}
-
-impl Encode for HolderId {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.registry.encode(&mut w)?;
-        self.key.encode(&mut w)?;
-        id(self.id)?.encode(w)
-    }
-}
-
-impl Decode<'_> for HolderId {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        let registry = String::decode(r)?;
-        let key = String::decode(r)?;
-        let id =
-            u32::try_from(VarInt::decode(r)?.0).map_err(|_| Error::invalid(HOLDER_ID_RANGE))?;
-        Ok(Self { registry, key, id })
-    }
-}
-
-impl Encode for WriterFacts {
-    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_protocol::Result<()> {
-        self.holder_ids.encode(&mut w)?;
-        VarInt(self.clock).encode(w)
-    }
-}
-
-impl Decode<'_> for WriterFacts {
-    fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
-        Ok(Self {
-            holder_ids: Vec::decode(r)?,
-            clock: VarInt::decode(r)?.0,
-        })
     }
 }

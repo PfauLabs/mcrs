@@ -468,11 +468,7 @@ impl Configuration {
     {
         if id == ClientboundSelectKnownPacks::ID {
             let offer = decode_body::<ClientboundSelectKnownPacks>(body)?;
-            let vanilla = KnownPack {
-                namespace: "minecraft",
-                id: "core",
-                version: VERSION.id,
-            };
+            let vanilla = KnownPack::core(VERSION.id);
             let known_packs =
                 if vanilla_pack == VanillaPack::Held && offer.known_packs.contains(&vanilla) {
                     vec![vanilla]

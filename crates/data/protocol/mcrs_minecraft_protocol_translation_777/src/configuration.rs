@@ -16,9 +16,9 @@ use crate::state::State;
 
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::decode_registry_data;
 use mcrs_minecraft_protocol_translation_rules::{
     Ctx, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, Outcome,
     RegistryEntry, SoundIdKey, SoundRule, apply_block_rules, child_mut, default_counted,

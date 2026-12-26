@@ -1,17 +1,31 @@
+use mcrs_minecraft_chunk::SECTION_COUNTS_BYTES;
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, NodeChecks, command_tree, creative_slot_packet, decode_tags, dropped,
-    registry_data, section_blocks_update, suggestion_name, tags,
+    ChunkLight, ChunkRules, DirectStates, HookRow, Hooks, Hop, NodeChecks, SectionCounts,
+    command_tree, creative_slot_packet, decode_tags, dropped, registry_data, section_blocks_update,
+    suggestion_name, tags,
 };
 
 use crate::body::HOVERS;
 use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, entity, particle, serverbound, stack};
+
+const CHUNK: ChunkRules = ChunkRules {
+    counts: SectionCounts {
+        read: SECTION_COUNTS_BYTES,
+        kept: SECTION_COUNTS_BYTES,
+    },
+    light: ChunkLight::Words,
+    direct_states: DirectStates::RegistryWidth,
+    saved: Some(chunk::saved),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_2,
@@ -19,6 +33,9 @@ pub static HOP: Hop<State> = Hop {
     entities: &[],
     hovers: &HOVERS,
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules::KEPT,
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -44,7 +61,6 @@ const DOWN: &[HookRow<State>] = &[
         configuration_source::UPDATE_TAGS,
         |c, f| tags(c, decode_tags(f.body)?, &[], configuration::claim),
     ),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk_packet),
     HookRow::play(source::LIGHT_UPDATE, chunk::light_update),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
     HookRow::play(source::LOGIN, clientbound::login),

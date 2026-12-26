@@ -52,7 +52,7 @@ impl Inbound {
         let mut state = session.shared;
         state.phase = Phase::Game;
         Self {
-            hop: session.table.hops[1],
+            hop: session.table.steps()[1].hop,
             state,
             local: State::default(),
         }

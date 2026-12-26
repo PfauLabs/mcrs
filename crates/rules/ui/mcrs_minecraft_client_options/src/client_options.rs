@@ -52,6 +52,7 @@ pub struct ClientOptions {
     pub text_background_opacity: f32,
     pub text_background: TextBackground,
     pub pause_on_lost_focus: bool,
+    pub high_contrast_block_outline: bool,
 }
 
 impl Default for ClientOptions {
@@ -80,6 +81,7 @@ impl Default for ClientOptions {
             text_background_opacity: 0.5,
             text_background: TextBackground::default(),
             pause_on_lost_focus: true,
+            high_contrast_block_outline: false,
         }
     }
 }
@@ -123,110 +125,50 @@ impl ClientOptions {
     }
 
     pub fn take_changes(&mut self, before: &Self, after: &Self) -> bool {
-        let Self {
-            fov,
-            fov_effect_scale,
-            smooth_light,
-            clouds,
-            brightness,
-            view_distance,
-            gui_scale,
-            sensitivity,
-            vsync,
-            fullscreen,
-            max_framerate,
-            improved_transparency,
-            improved_fog,
-            biome_blend_radius,
-            simulation_distance,
-            menu_background_blur,
-            operator_items_tab,
-            advanced_tooltips,
-            save_unsent_chats,
-            auto_suggest_commands,
-            text_background_opacity,
-            text_background,
-            pause_on_lost_focus,
-        } = *after;
-        let kept = *self;
-        take_change(&mut self.fov, before.fov, fov);
-        take_change(
-            &mut self.fov_effect_scale,
-            before.fov_effect_scale,
-            fov_effect_scale,
-        );
-        take_change(&mut self.smooth_light, before.smooth_light, smooth_light);
-        take_change(&mut self.clouds, before.clouds, clouds);
-        take_change(&mut self.brightness, before.brightness, brightness);
-        take_change(&mut self.view_distance, before.view_distance, view_distance);
-        take_change(&mut self.gui_scale, before.gui_scale, gui_scale);
-        take_change(&mut self.sensitivity, before.sensitivity, sensitivity);
-        take_change(&mut self.vsync, before.vsync, vsync);
-        take_change(&mut self.fullscreen, before.fullscreen, fullscreen);
-        take_change(&mut self.max_framerate, before.max_framerate, max_framerate);
-        take_change(
-            &mut self.improved_transparency,
-            before.improved_transparency,
-            improved_transparency,
-        );
-        take_change(&mut self.improved_fog, before.improved_fog, improved_fog);
-        take_change(
-            &mut self.biome_blend_radius,
-            before.biome_blend_radius,
-            biome_blend_radius,
-        );
-        take_change(
-            &mut self.simulation_distance,
-            before.simulation_distance,
-            simulation_distance,
-        );
-        take_change(
-            &mut self.menu_background_blur,
-            before.menu_background_blur,
-            menu_background_blur,
-        );
-        take_change(
-            &mut self.operator_items_tab,
-            before.operator_items_tab,
-            operator_items_tab,
-        );
-        take_change(
-            &mut self.advanced_tooltips,
-            before.advanced_tooltips,
-            advanced_tooltips,
-        );
-        take_change(
-            &mut self.save_unsent_chats,
-            before.save_unsent_chats,
-            save_unsent_chats,
-        );
-        take_change(
-            &mut self.auto_suggest_commands,
-            before.auto_suggest_commands,
-            auto_suggest_commands,
-        );
-        take_change(
-            &mut self.text_background_opacity,
-            before.text_background_opacity,
-            text_background_opacity,
-        );
-        take_change(
-            &mut self.text_background,
-            before.text_background,
-            text_background,
-        );
-        take_change(
-            &mut self.pause_on_lost_focus,
-            before.pause_on_lost_focus,
-            pause_on_lost_focus,
-        );
-        *self != kept
+        let versions = [&*self, before, after];
+        let merged = Self {
+            fov: merged(versions, |options| options.fov),
+            fov_effect_scale: merged(versions, |options| options.fov_effect_scale),
+            smooth_light: merged(versions, |options| options.smooth_light),
+            clouds: merged(versions, |options| options.clouds),
+            brightness: merged(versions, |options| options.brightness),
+            view_distance: merged(versions, |options| options.view_distance),
+            gui_scale: merged(versions, |options| options.gui_scale),
+            sensitivity: merged(versions, |options| options.sensitivity),
+            vsync: merged(versions, |options| options.vsync),
+            fullscreen: merged(versions, |options| options.fullscreen),
+            max_framerate: merged(versions, |options| options.max_framerate),
+            improved_transparency: merged(versions, |options| options.improved_transparency),
+            improved_fog: merged(versions, |options| options.improved_fog),
+            biome_blend_radius: merged(versions, |options| options.biome_blend_radius),
+            simulation_distance: merged(versions, |options| options.simulation_distance),
+            menu_background_blur: merged(versions, |options| options.menu_background_blur),
+            operator_items_tab: merged(versions, |options| options.operator_items_tab),
+            advanced_tooltips: merged(versions, |options| options.advanced_tooltips),
+            save_unsent_chats: merged(versions, |options| options.save_unsent_chats),
+            auto_suggest_commands: merged(versions, |options| options.auto_suggest_commands),
+            text_background_opacity: merged(versions, |options| options.text_background_opacity),
+            text_background: merged(versions, |options| options.text_background),
+            pause_on_lost_focus: merged(versions, |options| options.pause_on_lost_focus),
+            high_contrast_block_outline: merged(versions, |options| {
+                options.high_contrast_block_outline
+            }),
+        };
+        let changed = *self != merged;
+        *self = merged;
+        changed
     }
 }
 
-fn take_change<T: PartialEq>(kept: &mut T, before: T, after: T) {
-    if before != after {
-        *kept = after;
+fn merged<T: PartialEq>(
+    [kept, before, after]: [&ClientOptions; 3],
+    field: impl Fn(&ClientOptions) -> T,
+) -> T {
+    let next = field(after);
+    if field(before) == next {
+        field(kept)
+    } else {
+        next
     }
 }
 

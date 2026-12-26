@@ -503,17 +503,15 @@ is in that copy. Kind: semantic. Confidence: high.
 ### TR772-CFG-001: Known packs
 
 - **Observer:** the client of 772.
-- **Behavior:** the version of the core pack of the game is the name of the game version. Thus a
-  client of 1.21.8 never has the core pack of 1.21.10.
-- **Behavior:** the server sends the body of each entry of each synchronized registry. It does not
-  use a known pack for the target version.
+- **Behavior:** as `translation-777.md`, TR777-CFG-001, with 773 and 772 in place of 778 and 777. The
+  version of the core pack of the game is the name of the game version. Protocol 772 has the releases
+  `1.21.7` and `1.21.8`, so the offer has two core packs.
 - **Experiment, server capture:** in `select_known_packs`, the server of 1.21.8 offers the pack
   `minecraft:core` with the version `1.21.8`. The server of 1.21.10 offers it with `1.21.10`.
 - **Experiment, client join:** the client of 1.21.8 answers with the pack of version `1.21.8`.
 
-Provenance: `black_box_confirmed` (server capture, client join) for the pack version, `design` for
-the full bodies. Reason: the down hop changes some bodies (TR772-CFG-003). Kind: wire. Confidence:
-high.
+Provenance: `black_box_confirmed` (server capture, client join) for the pack version and the answer,
+`design` for the rest. Kind: wire. Confidence: high.
 
 ### TR772-CFG-002: Synchronized registries
 

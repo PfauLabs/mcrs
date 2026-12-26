@@ -371,20 +371,41 @@ cites. Kind: semantic. Confidence: medium.
 ### TR777-CFG-001: Known packs
 
 - **Observer:** the 26.3 client.
-- **Behavior:** the version of the core pack of the game is the name of the game version, `26.3`
-  or `26.4`. Thus the 26.3 client never has the core pack of 26.4.
-- **Behavior:** the server sends the body of each entry of each synchronized registry to the 26.3
-  client. It does not use a known pack for the target version.
-- **Answer of the client:** the 26.3 client answers `select_known_packs` with each offered pack
-  that it has, with the same namespace, id and version. It has no pack of version `26.4`, so a
-  vanilla 26.3 client answers with an empty list. The server ignores each pack in the answer of a
-  26.3 client. Thus each body is present in the registry data, also for a client that names a
-  pack of 26.4.
+- **Core pack:** the core pack of the game has the namespace `minecraft` and the id `core`. Its version
+  is the name of the game version, `26.3` or `26.4`. Thus the 26.3 client never has the core pack of 26.4.
+- **Offer:** the down hop replaces the core pack of the newer version in `select_known_packs` with
+  the core pack of the older version. When the older protocol has more than one release, the offer has
+  one core pack for each release, from the oldest to the newest. Each other pack does not change.
+- **Answer of the client:** a client answers with each offered pack that it has, with the same
+  namespace, id and version. Thus a vanilla client answers with the core pack of its own release.
+- **Answer to the server:** the up hop replaces the core pack of a release of the older protocol with
+  the core pack of the newer version. When the newer protocol has more than one release, it writes one
+  core pack for each release. It removes a core pack with another version, and a second core pack.
+- **Bodies:** an entry has no body when these three conditions are true:
+  1. The answer that the server gets is equal to its offer, pack by pack.
+  2. The entry of the server comes from the core pack, and no other pack overrides it.
+  3. The core pack of the client version has an entry with the same key in the same registry.
+- **Other bodies:** each other entry has its body, in the form of the client version. Examples are a
+  new key of 26.4 (TR777-CFG-002) and an entry of a data pack.
+- **Value of an entry without a body:** the client reads the entry from its own core pack. The value
+  is that of the client version, also when 26.4 has another value for the same key.
+- **Order and tags:** the presence of a body does not change the order of the entries, their ids or
+  the tags.
+- **Translation:** the down hop reads the body of each entry of the server, also of an entry that it
+  sends without a body. The chunk rules need the body of each dimension type (TR777-CHK-004).
+- **Server without all bodies:** the steps above need a sender that has the body of each entry. A proxy
+  translates the packets of another server and does not have them. For such a user, the down hop does
+  not change the offer, and the up hop writes the answer as an empty list. Each entry then has a body.
+- **Limit:** an answer with more than 64 packs does not decode (TR777-GEN-003).
+- **Count:** when the answer to the server has fewer packs than the answer of the client, each missing
+  pack adds 1 to `pruned` (TR777-GEN-004).
 
-Provenance: `source_suggested` for the pack version and the answer, `design` for the full bodies.
-Reason: the down hop changes some bodies (TR777-CFG-004), so the client must not take a body from
-its own pack. The chunk rules need the body of each dimension type (TR777-CHK-004). Kind: wire.
-Confidence: medium.
+Provenance: `source_suggested` for the pack version and the answer of the client, `design` for the
+rest. Reason: a client that loads its own vanilla entries shows what a vanilla server of its version
+shows. The bodies of about 400 entries are most of the configuration data. The `min_y` and the
+`height` of each vanilla dimension type are equal in all versions from 1.21.4 to 26.4, so the chunks
+of the server decode. Each tag that a vanilla entry of a client version names is in the tags that the
+hops write (TR773-CFG-008 adds the one that is not in 1.21.11). Kind: wire. Confidence: medium.
 
 ### TR777-CFG-002: Synchronized registries
 

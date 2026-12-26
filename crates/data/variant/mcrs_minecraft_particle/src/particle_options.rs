@@ -4,7 +4,7 @@ use std::io::Write;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{
-    ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, text_entries,
+    ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, is_one, one, text_entries,
 };
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::ItemValue;
@@ -279,10 +279,6 @@ pub struct GeyserBaseParticle {
     pub burst_impulse_base: f32,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
 pub struct PowerParticle {
     #[serde(default = "one")]
@@ -334,10 +330,6 @@ fn white() -> RgbInt {
 
 fn is_white(color: &RgbInt) -> bool {
     *color == white()
-}
-
-fn is_one(power: &f32) -> bool {
-    *power == 1.0
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]

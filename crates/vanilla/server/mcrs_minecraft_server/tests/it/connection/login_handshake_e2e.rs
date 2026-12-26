@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn build_join_host_app() -> App {
@@ -52,7 +53,7 @@ fn e2e_join_releases_joining_world() {
         GameProfile {
             id: Uuid::new_v4(),
             username: "e2e_join_test".into(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         },
         LoginState::Accepted,
     ));

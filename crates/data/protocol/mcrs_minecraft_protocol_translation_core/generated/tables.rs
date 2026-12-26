@@ -41,6 +41,8 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/template_pool",
             "minecraft:worldgen/world_preset",
         ]),
+        releases: &["1.21.4"],
+        added_entries: &[],
     },
     SchemaRow {
         index: 1,
@@ -88,6 +90,8 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/template_pool",
             "minecraft:worldgen/world_preset",
         ]),
+        releases: &["1.21.5"],
+        added_entries: &[],
     },
     SchemaRow {
         index: 2,
@@ -136,6 +140,8 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/template_pool",
             "minecraft:worldgen/world_preset",
         ]),
+        releases: &["1.21.6"],
+        added_entries: &[("minecraft:jukebox_song", "minecraft:tears")],
     },
     SchemaRow {
         index: 3,
@@ -184,6 +190,11 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/template_pool",
             "minecraft:worldgen/world_preset",
         ]),
+        releases: &["1.21.7", "1.21.8"],
+        added_entries: &[
+            ("minecraft:jukebox_song", "minecraft:lava_chicken"),
+            ("minecraft:painting_variant", "minecraft:dennis"),
+        ],
     },
     SchemaRow {
         index: 4,
@@ -232,6 +243,8 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/template_pool",
             "minecraft:worldgen/world_preset",
         ]),
+        releases: &["1.21.9", "1.21.10"],
+        added_entries: &[],
     },
     SchemaRow {
         index: 5,
@@ -282,6 +295,11 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/world_preset",
             "minecraft:zombie_nautilus_variant",
         ]),
+        releases: &["1.21.11"],
+        added_entries: &[
+            ("minecraft:damage_type", "minecraft:spear"),
+            ("minecraft:enchantment", "minecraft:lunge"),
+        ],
     },
     SchemaRow {
         index: 6,
@@ -339,6 +357,8 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/world_preset",
             "minecraft:zombie_nautilus_variant",
         ]),
+        releases: &["26.1", "26.1.1", "26.1.2"],
+        added_entries: &[],
     },
     SchemaRow {
         index: 7,
@@ -397,6 +417,12 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/world_preset",
             "minecraft:zombie_nautilus_variant",
         ]),
+        releases: &["26.2"],
+        added_entries: &[
+            ("minecraft:damage_type", "minecraft:sulfur_cube_hot"),
+            ("minecraft:jukebox_song", "minecraft:bounce"),
+            ("minecraft:worldgen/biome", "minecraft:sulfur_caves"),
+        ],
     },
     SchemaRow {
         index: 8,
@@ -463,6 +489,8 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/world_preset",
             "minecraft:zombie_nautilus_variant",
         ]),
+        releases: &["26.3"],
+        added_entries: &[("minecraft:worldgen/biome", "minecraft:dappled_forest")],
     },
     SchemaRow {
         index: 9,
@@ -531,6 +559,13 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
             "minecraft:worldgen/world_preset",
             "minecraft:zombie_nautilus_variant",
         ]),
+        releases: &["26.4"],
+        added_entries: &[
+            ("minecraft:block_transformer", "minecraft:honeycomb"),
+            ("minecraft:jukebox_song", "minecraft:flurry"),
+            ("minecraft:sulfur_cube_archetype", "minecraft:cold"),
+            ("minecraft:worldgen/biome", "minecraft:ice_caves"),
+        ],
     },
 ];
 pub(crate) const NATIVE: usize = 9;

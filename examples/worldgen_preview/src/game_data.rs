@@ -10,8 +10,7 @@ use mcrs_minecraft_block::definition::{self, Blocks, CORPUS_DIRECTORY};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_datapack::{
-    DirectoryPacks, Level, PackContent, PackFiles, PackSource, PackStack, REPOSITORY_PACKS,
-    RootPacks,
+    DirectoryPacks, Level, PackContent, PackFiles, PackSource, PackStack, RootPacks,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_game_registries::registries::declarations;
@@ -150,7 +149,7 @@ fn load_registries(packs: &DirectoryPacks) -> anyhow::Result<(Registries, PackSt
     let mut additions = RegistryAdditions::default();
     additions
         .local_packs
-        .extend(REPOSITORY_PACKS.map(str::to_owned));
+        .extend(["mcrs", "beta"].map(str::to_owned));
     add_vanilla_worldgen(&mut additions)?;
     let extra = std::mem::take(&mut additions.declarations);
     let reports = Reports {

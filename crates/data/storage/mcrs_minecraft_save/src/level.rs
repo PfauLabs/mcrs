@@ -8,7 +8,7 @@ use mcrs_minecraft_core::{VERSION, WorldDifficulty};
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
-use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
+use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
 };
@@ -187,23 +187,12 @@ pub struct WeatherData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct GameRules(SortedVec<(GameRule, i32), ByRule>);
-
-struct ByRule;
-
-impl SortKey<'_, (GameRule, i32)> for ByRule {
-    type Key = GameRule;
-
-    fn key(&(rule, _): &(GameRule, i32)) -> GameRule {
-        rule
-    }
-}
+pub struct GameRules(SortedVec<(GameRule, i32), ByFirst>);
 
 impl GameRules {
     #[must_use]
     pub fn get(&self, rule: GameRule) -> Option<i32> {
-        let index = self.0.binary_search_by_key(&rule, |&(set, _)| set).ok()?;
-        self.0.get(index).map(|&(_, value)| value)
+        self.0.find(&rule).map(|&(_, value)| value)
     }
 
     pub fn set(&mut self, rule: GameRule, value: i32) {

@@ -164,8 +164,11 @@ and its context ends after `}`. Then send
 
 ### ARG-LOOT-008: A number tag at a number place
 
-- **Inputs:** a tag of the type byte, short, int, long, float or double, at a place of the decode
-  that takes a Boolean, an int, a long, a float or a double.
+- **Inputs:** a tag of the type byte, short, int, long, float or double, at a place that takes a
+  Boolean, an int, a long, a float or a double. The decode is a decode of a registry value from
+  tags, for example an inline value of ARG-LOOT-003, a registry value of the network form, or a
+  registry value in a saved file. An item component value inside it follows STK-SHP-002, and a
+  text follows TXT-SAV-009 and TXT-SAV-010.
 - **Behavior:**
   1. The place reads the value of the tag. The type of the tag does not matter. Thus `1b`, `1`,
      `1L`, `1.0f` and `1.0d` fill an int place in the same way.
@@ -374,16 +377,16 @@ and the command of ARG-LOOT-005. The replies have the three keys of the table, i
 
 ### ARG-LOOT-DEV-001: A number outside the range of its place fails
 
-- **Rule**: ARG-LOOT-008.
+- **Rule**: ARG-LOOT-008 and REG-FLD-012.
 - **Reference**: a long tag at an int place keeps the lowest 32 bits, so `4294967301L` reads as 5.
   A float tag or a double tag outside the range of an int place or a long place reads as the
-  nearest limit, so `3000000000.0d` reads as 2147483647 at an int place.
+  nearest limit, so `3000000000.0d` reads as 2147483647 at an int place. A NaN reads as 0.
 - **Reason**: a number that does not fit is a fault of the text. A silent change of the number
   changes the loot or the test that the command makes.
 - **Visible to the client**: yes. The vanilla client accepts such a number and does not
   underline it. The server replies with `argument.resource_or_id.failed_to_parse`.
 - **Bug reference**: none.
-- **Test**: a differential test uses no number outside the range of its place.
+- **Test**: a differential test uses no tag with a number outside the range of its place.
 
 ### ARG-LOOT-DEV-002: A part that reads a parameter of the context is checked
 

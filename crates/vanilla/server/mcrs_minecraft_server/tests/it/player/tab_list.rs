@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_tab_list::{
     TabName, TabOrder, TabPlayer, TabPlayers, TabPrefix, TabSkin, TabText, ViewsList,
 };
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -592,12 +592,12 @@ fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_body() {
     watched.lobby.server.set_game_mode(near, adventure);
     let before = near_entries(&mut watched);
     let world = watched.lobby.server.world();
-    let skin = TabSkin(Property {
+    let skin = ProfileProperties::encode(&[Property {
         name: "textures".to_owned(),
         value: "skin".to_owned(),
         signature: Some("signature".to_owned()),
-    });
-    let look = (skin, TabGameMode(GameMode::Spectator));
+    }]);
+    let look = (TabSkin(skin.unwrap()), TabGameMode(GameMode::Spectator));
     world.entity_mut(near).insert(look);
 
     let expected = [GameMode::Survival, adventure, GameMode::Survival].map(|game_mode| {

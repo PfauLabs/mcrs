@@ -3,6 +3,8 @@ use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
+use mcrs_minecraft_client_jar::Directory;
+use mcrs_minecraft_reports::Datapack;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,12 +12,50 @@ use sha2::{Digest, Sha256};
 
 use crate::error::UpdateError;
 use crate::generator::ServerJar;
+use crate::names;
 use crate::release;
 
 const ITEM_REGISTRY: &str = "minecraft:item";
 const ITEMS_REPORT: &str = "items.json";
 const ITEM_COMPONENTS: &str = "minecraft/components/item";
 const NAMESPACE: &str = "minecraft:";
+const BUNDLED_JARS: &str = "META-INF/versions/";
+const NETWORK_REGISTRIES: [&str; 34] = [
+    "minecraft:banner_pattern",
+    "minecraft:block_sound_set",
+    "minecraft:block_transformer",
+    "minecraft:cat_sound_variant",
+    "minecraft:cat_variant",
+    "minecraft:chat_type",
+    "minecraft:chicken_sound_variant",
+    "minecraft:chicken_variant",
+    "minecraft:cow_sound_variant",
+    "minecraft:cow_variant",
+    "minecraft:damage_type",
+    "minecraft:decorated_pot_pattern",
+    "minecraft:dialog",
+    "minecraft:dimension_type",
+    "minecraft:dispense_behavior",
+    "minecraft:enchantment",
+    "minecraft:frog_variant",
+    "minecraft:instrument",
+    "minecraft:jukebox_song",
+    "minecraft:painting_variant",
+    "minecraft:pig_sound_variant",
+    "minecraft:pig_variant",
+    "minecraft:sulfur_cube_archetype",
+    "minecraft:test_environment",
+    "minecraft:test_instance",
+    "minecraft:timeline",
+    "minecraft:trim_material",
+    "minecraft:trim_pattern",
+    "minecraft:wolf_sound_variant",
+    "minecraft:wolf_variant",
+    "minecraft:world_clock",
+    "minecraft:worldgen/biome",
+    "minecraft:worldgen/block_state_provider",
+    "minecraft:zombie_nautilus_variant",
+];
 const TRANSLATION_ROOT: &str = "assets/mcrs/protocol_translation";
 
 pub struct Table {
@@ -137,6 +177,10 @@ pub fn tables(
             text: data_registries(reports)?,
         },
         Table {
+            file: "core_entries.json",
+            text: core_entries(jar, reports)?,
+        },
+        Table {
             file: "blocks.json",
             text: blocks(release, reports)?,
         },
@@ -248,6 +292,24 @@ fn data_registries(reports: &Path) -> Result<String, UpdateError> {
         .map(|(name, _)| name.as_str())
         .collect();
     Ok(format!("{}\n", compact(&names)?))
+}
+
+fn core_entries(jar: &ServerJar, reports: &Path) -> Result<String, UpdateError> {
+    let bundle = fs::read(&jar.path).map_err(|error| UpdateError::io(&jar.path, error))?;
+    let (_, server) = Directory::of(&bundle)?
+        .read(&bundle, |name| {
+            name.starts_with(BUNDLED_JARS) && name.ends_with(".jar")
+        })?
+        .pop()
+        .ok_or_else(|| invalid(&jar.version.id, format!("no jar under {BUNDLED_JARS}")))?;
+    let names = names::from_jar(&server, &Datapack::read(reports)?)?;
+    let rows = names
+        .entries
+        .iter()
+        .filter(|(registry, _)| NETWORK_REGISTRIES.contains(&registry.as_str()))
+        .map(|(registry, entries)| Ok((registry.clone(), compact(entries)?)))
+        .collect::<Result<Vec<_>, UpdateError>>()?;
+    object(&rows)
 }
 
 fn block_row<'a>(

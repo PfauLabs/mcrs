@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_enchantment"
-description = "The enchantment file, its cost and its level-based values"
+description = "The level-based values of an enchantment and the enchantments of a stack"
 version.workspace = true
 edition.workspace = true
 
@@ -11,16 +11,10 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_data_value.workspace = true
-mcrs_minecraft_registries.workspace = true
-mcrs_minecraft_item.workspace = true
-mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
-mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_resource_id.workspace = true
-mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_numeric = { workspace = true, features = ["std"] }
 serde = { workspace = true, features = ["derive"] }
 mcrs_minecraft_enchantment_key.workspace = true

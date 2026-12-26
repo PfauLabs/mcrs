@@ -36,6 +36,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_disk::{RegionDisk, region_dir};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -215,7 +216,7 @@ fn a_restart_brings_the_world_back_and_a_failed_player_write_fails_the_shutdown(
     world.entity_mut(player).insert(GameProfile {
         id: Uuid::new_v4(),
         username: "walker".into(),
-        properties: vec![],
+        properties: ProfileProperties::default(),
     });
     let exit = if block_player_files(&save_dir) {
         AppExit::error()
@@ -501,7 +502,7 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let profile = GameProfile {
         id: Uuid::new_v4(),
         username: "Scorer".into(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     };
     let mut dat = PlayerDat::default();
     dat.root.put_int(SCORE_KEYS[0], 42);
