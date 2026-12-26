@@ -1280,18 +1280,22 @@ Provenance: source_suggested. Kind: semantic. Confidence: low.
   1. In the configuration phase, the client shows no world. The current screen is the screen
      of the connection. A dialog has that screen as its previous screen.
   2. A server can start the configuration phase again from the play phase. Then the client
-     removes the world, and the screen of the reconfiguration replaces each screen, also an open
-     dialog. No action runs. A dialog of this phase has the screen of the reconfiguration as its
-     previous screen.
+     removes the world, and the reconfiguration screen (`client-title-screen.md`,
+     TITLE-LOAD-007) replaces each screen, also an open dialog. No action runs. A dialog of this
+     phase has the reconfiguration screen as its previous screen.
   3. A `custom` click event sends `custom_click_action` in the configuration phase.
   4. A `run_command` click event sends no command. The client shows the target screen.
-  5. At the start of the play phase, the screen that loads the level replaces an open dialog
-     (DLG-FLOW-004).
+  5. When the client accepts the configuration at `finish_configuration`, the current screen does
+     not change. At the `login` packet, the level loading screen replaces the current screen, also
+     an open dialog (DLG-FLOW-004).
+  6. When the configuration fails at `finish_configuration`, the disconnected screen opens
+     (`registry.md`, REG-NET-007).
 - **Postconditions:** a server can ask for input before the play phase with a dialog and a
   `custom` action. A dialog of the configuration phase has the default background with no world
   (`client-widget.md`, WID-SCR-004): the panorama, the blur and the menu background texture.
 
-Provenance: source_suggested. Kind: deviation: see DLG-DEV-002. Confidence: medium.
+Provenance: source_suggested. Kind: semantic; deviation for step 4 (DLG-DEV-002). Confidence:
+medium.
 
 ---
 

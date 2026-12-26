@@ -1,5 +1,7 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
@@ -13,11 +15,10 @@ use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::tick_player;
-use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
+use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAbilities;
 
 use mcrs_minecraft_client_column_cache::{ClientBlocks, ColumnStore};
-use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, Sprint};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, LocalPlayer};
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
@@ -47,7 +48,7 @@ pub(crate) fn walk(
         ),
         With<LocalPlayer>,
     >,
-    connection: Option<Single<(&mut ClientConnection, &ConnectionState)>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
     let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, health, rules) =
         player.into_inner();
@@ -79,8 +80,7 @@ pub(crate) fn walk(
         scratch,
     );
     actions.clear();
-    if let Some(connection) = connection
-        && let (mut connection, ConnectionState::Game) = connection.into_inner()
+    if let Some(mut connection) = connection.and_then(|connection| connection.into_inner().writer())
     {
         let mut told = start.flight0;
         for flying in [ticked.flight1, next.flight0] {

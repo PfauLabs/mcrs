@@ -27,8 +27,6 @@ pub struct DeathScreenPlugin;
 impl Plugin for DeathScreenPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<PlayerKilled>()
-            .add_message::<RequestRespawn>()
-            .add_message::<LeaveRequest>()
             .add_observer(despawn_without_entry::<DeathScreen>)
             .add_systems(
                 PreUpdate,

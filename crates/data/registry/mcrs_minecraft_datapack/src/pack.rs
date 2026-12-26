@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
-use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocationBuf};
 
 use crate::PackDiagnostic;
 use crate::Typed;
@@ -111,7 +111,7 @@ pub struct Features {
 
 impl Features {
     pub fn vanilla() -> Self {
-        let vanilla: ResourceLocationBuf = rl!("minecraft:vanilla").into();
+        let vanilla = EnabledFeatures::VANILLA.to_buf();
         Self {
             known: vec![vanilla.clone()],
             vanilla: vec![vanilla],
@@ -170,7 +170,7 @@ impl StackedPack {
 pub struct PackStack {
     pub(crate) pack_type: PackType,
     pub(crate) packs: Vec<StackedPack>,
-    pub(crate) enabled_features: Vec<ResourceLocationBuf>,
+    pub(crate) enabled_features: EnabledFeatures,
 }
 
 pub enum PackContent<'f> {
@@ -211,7 +211,7 @@ impl PackStack {
         self.packs.iter().filter_map(StackedPack::known_pack)
     }
 
-    pub fn enabled_features(&self) -> &[ResourceLocationBuf] {
+    pub fn enabled_features(&self) -> &EnabledFeatures {
         &self.enabled_features
     }
 

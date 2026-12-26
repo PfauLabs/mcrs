@@ -18,6 +18,7 @@ mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_pack.workspace = true
+mcrs_minecraft_resource_set.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wgpu-types.workspace = true

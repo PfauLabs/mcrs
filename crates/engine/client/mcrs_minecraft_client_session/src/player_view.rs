@@ -4,7 +4,7 @@ use bevy::ecs::prelude::{
     SystemCondition, resource_exists, resource_exists_and_changed,
 };
 use bevy::time::{Real, Time};
-use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems, SentViewDistance};
+use mcrs_minecraft_client_connection::{ClientNetworkSystems, PlayConnection, SentViewDistance};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::join;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -64,20 +64,19 @@ fn send_view_distance(
     time: Res<Time<Real>>,
     requested: Res<RequestedViewDistance>,
     mut changed_at: Local<Duration>,
-    mut connections: Query<(
-        &mut ClientConnection,
-        &mut SentViewDistance,
-        &ConnectionState,
-    )>,
+    mut connections: Query<(PlayConnection, &mut SentViewDistance)>,
 ) {
     let now = time.elapsed();
     if requested.is_changed() {
         *changed_at = now;
     }
-    let Ok((mut connection, mut sent, state)) = connections.single_mut() else {
+    let Ok((connection, mut sent)) = connections.single_mut() else {
         return;
     };
-    if *state != ConnectionState::Game || requested.0 == sent.0 {
+    let Some(mut connection) = connection.writer() else {
+        return;
+    };
+    if requested.0 == sent.0 {
         return;
     }
     if requested.0 < sent.0 && now.saturating_sub(*changed_at) < SMALLER_VIEW_DISTANCE_WAIT {

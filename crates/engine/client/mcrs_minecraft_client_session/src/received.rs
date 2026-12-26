@@ -8,8 +8,10 @@ use mcrs_minecraft_protocol::configuration::{
 use mcrs_minecraft_protocol::{Context as _, Decode};
 use mcrs_minecraft_registry_receive::{Received, ReceivedTags};
 
-pub(crate) fn received(configuration: &Configuration) -> mcrs_minecraft_protocol::Result<Received> {
-    let mut received = Received::default();
+pub(crate) fn received(
+    configuration: &Configuration,
+    mut received: Received,
+) -> mcrs_minecraft_protocol::Result<Received> {
     for body in &configuration.registry_data {
         let data =
             ClientboundRegistryData::decode(&mut &body[..]).context("reading the registry data")?;
@@ -123,11 +125,12 @@ mod tests {
                 probe_tags("minecraft:old", &[0]),
                 probe_tags("minecraft:t", &[2, 0]),
             ],
+            enabled_features: None,
             vanilla_known: false,
         };
 
         assert_eq!(
-            received(&configuration).unwrap(),
+            received(&configuration, Received::default()).unwrap(),
             Received {
                 registries: vec![(
                     name(PROBE_NAME),

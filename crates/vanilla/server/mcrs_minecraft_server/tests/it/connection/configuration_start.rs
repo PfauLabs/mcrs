@@ -1,5 +1,5 @@
 use crate::mock_connection;
-use crate::support::known_packs;
+use crate::support::selected_packs;
 
 use bevy_app::{App, Update};
 use bevy_state::app::{AppExtStates, StatesPlugin};
@@ -8,7 +8,6 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_login::configuration::{ServerBrand, start_configuration};
-use mcrs_minecraft_engine_registries::EnabledFeatures;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
@@ -17,18 +16,14 @@ use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
 };
-
-fn enabled_features() -> EnabledFeatures {
-    EnabledFeatures(vec!["minecraft:vanilla".parse().unwrap()])
-}
+use mcrs_minecraft_resource::EnabledFeatures;
 
 #[test]
 fn a_connection_that_reaches_configuration_while_loading_waits_for_the_registries() {
     let mut app = App::new();
     app.add_plugins(StatesPlugin)
         .init_state::<AppState>()
-        .insert_resource(known_packs())
-        .insert_resource(enabled_features())
+        .insert_resource(selected_packs())
         .init_resource::<ServerBrand>()
         .add_systems(Update, start_configuration());
     let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
@@ -67,8 +62,7 @@ fn the_first_configuration_frame_is_the_brand() {
     let mut app = App::new();
     app.add_plugins(StatesPlugin)
         .init_state::<AppState>()
-        .insert_resource(known_packs())
-        .insert_resource(enabled_features())
+        .insert_resource(selected_packs())
         .init_resource::<ServerBrand>()
         .add_systems(Update, start_configuration());
     let (raw, mut outgoing) = mock_connection::make_mock_raw_connection();
@@ -108,14 +102,7 @@ fn the_first_configuration_frame_is_the_brand() {
     };
     assert_eq!(brand.brand, identity::BRAND);
     let features = ClientboundUpdateEnabledFeatures::decode(&mut &frames[1].body[..]).unwrap();
-    assert_eq!(
-        features
-            .features
-            .iter()
-            .map(|feature| feature.to_buf())
-            .collect::<Vec<_>>(),
-        enabled_features().0
-    );
+    assert_eq!(features.features, [EnabledFeatures::VANILLA]);
     assert!(
         app.world()
             .entity(connection)

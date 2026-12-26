@@ -4,6 +4,8 @@ use mcrs_minecraft_protocol::PacketError;
 use mcrs_minecraft_protocol::frame::FrameError;
 use thiserror::Error;
 
+use crate::session_end::SendError;
+
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum PacketIoError {
@@ -11,6 +13,8 @@ pub enum PacketIoError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Packet(#[from] PacketError),
+    #[error(transparent)]
+    Send(#[from] SendError),
     #[error("expected {expected} (id {expected_id}), received id {received}")]
     UnexpectedPacket {
         expected: &'static str,

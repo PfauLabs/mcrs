@@ -1,4 +1,4 @@
-use bevy::math::{IRect, IVec2, Rect};
+use bevy::math::{IRect, IVec2};
 use bevy::prelude::Entity;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_container_gesture::DragPreview;
@@ -6,18 +6,17 @@ use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 use mcrs_minecraft_inventory_drag::EntryPreview;
 use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::{Overlays, StackOverlay};
-use mcrs_minecraft_menu_geometry::{BackgroundPart, MenuGeometry};
+use mcrs_minecraft_menu_geometry::MenuGeometry;
 
 use crate::menu_label_text::MenuLabelText;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
-use mcrs_minecraft_gui_atlas::background_region;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
+use mcrs_minecraft_gui_primitives::draw_background;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
-use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::{GuiQuad, sprite};
 use mcrs_minecraft_gui_slots::MenuStacks;
 
@@ -97,7 +96,9 @@ pub fn menu_screen(
     let inventory = geometry.is_inventory();
     let mut out = layer.redraw();
     for part in geometry.background() {
-        background(atlas, top_left, part, &mut out);
+        if let Some(region) = atlas.find_background(part.texture) {
+            draw_background(region, top_left, part, &mut out);
+        }
     }
     if let Some(rect) = figure {
         out.push(GuiQuad::Figure { rect });
@@ -203,40 +204,13 @@ fn recipe_book(out: &mut impl QuadSink, corner: GuiPoint, pointer: GuiPoint) {
     ));
 }
 
-pub fn background(
-    atlas: &GuiAtlasLayout,
-    top_left: IVec2,
-    part: BackgroundPart,
-    out: &mut impl QuadSink,
-) {
-    let Some(region) = background_region(part.texture).and_then(|name| atlas.find_region(name))
-    else {
-        return;
-    };
-    let source = IRect::new(
-        part.source.x,
-        part.source.y,
-        part.source.x.saturating_add(part.source.width),
-        part.source.y.saturating_add(part.source.height),
-    );
-    let at = top_left + part.destination.ivec2();
-    out.push(GuiQuad::Texels {
-        rect: IRect::from_corners(at, at + source.size()),
-        texels: Rect::from_corners(
-            (region.min + source.min).as_vec2(),
-            (region.min + source.max).as_vec2(),
-        ),
-        color: WHITE,
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::LazyLock;
 
     use crate::container_test_app::ATLAS;
     use bevy::app::App;
-    use bevy::math::{UVec2, Vec2};
+    use bevy::math::{Rect, UVec2, Vec2};
     use mcrs_minecraft_engine_inventory_menu::MenuParts;
     use mcrs_minecraft_engine_inventory_menu::MenuTitle;
     use mcrs_minecraft_engine_inventory_menu::Menus;
@@ -246,6 +220,7 @@ mod tests {
     use mcrs_minecraft_engine_slots::Slots;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
+    use mcrs_minecraft_gui_scene::WHITE;
     use mcrs_minecraft_inventory_drag::DragEntry;
     use mcrs_minecraft_inventory_drag::DragKind;
     use mcrs_minecraft_inventory_drag::DragSplit;
@@ -262,7 +237,7 @@ mod tests {
     use mcrs_minecraft_player_holders::PlayerHolders;
     use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
     use mcrs_minecraft_player_holders::restore_holders;
-    use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_resource::{ResourceLocation, rl};
 
     use crate::container_screen::inventory_window_corner;
     use mcrs_minecraft_gui_scene::GuiSize;
@@ -511,7 +486,11 @@ mod tests {
         );
         let out = &layer.quads();
 
-        let image = ATLAS.layout.region("container/generic_54").min.as_vec2();
+        let image = ATLAS
+            .layout
+            .region("textures/gui/container/generic_54.png")
+            .min
+            .as_vec2();
         assert_eq!(
             texels(out),
             vec![
@@ -571,5 +550,65 @@ mod tests {
     fn the_menu_screen_previews_a_drag_and_draws_a_chest() {
         a_drag_of_ten_over_three_empty_entries_previews_three_and_caps_the_small_one();
         a_chest_screen_draws_the_background_labels_and_stacks_of_its_menu_type();
+    }
+
+    #[test]
+    fn the_container_background_scales_as_a_fraction_of_the_sheet() {
+        let geometry =
+            MenuGeometry::of_layout(&MenuLayout::of(MenuType::Generic9x3).unwrap()).unwrap();
+        let parts: Vec<_> = geometry.background().collect();
+        let top_left = IVec2::new(5, 7);
+        for (origin, side, expected) in [
+            (
+                IVec2::new(10, 20),
+                512,
+                [
+                    GuiQuad::Texels {
+                        rect: IRect::from_corners(top_left, top_left + IVec2::new(176, 71)),
+                        texels: Rect::from_corners(Vec2::new(10.0, 20.0), Vec2::new(362.0, 162.0)),
+                        color: WHITE,
+                    },
+                    GuiQuad::Texels {
+                        rect: IRect::from_corners(
+                            top_left + IVec2::new(0, 71),
+                            top_left + IVec2::new(176, 167),
+                        ),
+                        texels: Rect::from_corners(Vec2::new(10.0, 272.0), Vec2::new(362.0, 464.0)),
+                        color: WHITE,
+                    },
+                ],
+            ),
+            (
+                IVec2::new(40, 50),
+                16,
+                [
+                    GuiQuad::Texels {
+                        rect: IRect::from_corners(top_left, top_left + IVec2::new(176, 71)),
+                        texels: Rect::from_corners(Vec2::new(40.0, 50.0), Vec2::new(51.0, 54.4375)),
+                        color: WHITE,
+                    },
+                    GuiQuad::Texels {
+                        rect: IRect::from_corners(
+                            top_left + IVec2::new(0, 71),
+                            top_left + IVec2::new(176, 167),
+                        ),
+                        texels: Rect::from_corners(
+                            Vec2::new(40.0, 57.875),
+                            Vec2::new(51.0, 63.875),
+                        ),
+                        color: WHITE,
+                    },
+                ],
+            ),
+        ] {
+            let region = IRect::from_corners(origin, origin + IVec2::splat(side));
+            let mut quads = Vec::new();
+            for part in &parts {
+                draw_background(region, top_left, *part, &mut quads);
+            }
+            assert_eq!(quads, expected, "side {side}");
+        }
+        let unknown = rl!("minecraft:textures/gui/container/unknown.png");
+        assert_eq!(ATLAS.layout.find_background(unknown), None);
     }
 }

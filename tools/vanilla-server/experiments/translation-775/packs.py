@@ -13,22 +13,17 @@ bot = inj.bot
 VERSION = sys.argv[5]
 
 
-def read_string(data, at):
-    length, at = bot.read_varint(data, at)
-    return data[at:at + length].decode(), at + length
-
-
 class Proxy(inj.Proxy):
     def name(self, direction, packet):
         result = super().name(direction, packet)
         if self.state[direction] == "configuration" and result[0] == "select_known_packs":
             self.log("%s select_known_packs %s" % (direction, packet[result[1]:].hex()))
         if direction == "clientbound" and self.state[direction] == "configuration" and result[0] == "registry_data":
-            reg, at = read_string(packet, result[1])
+            reg, at = bot.read_string(packet, result[1])
             count, at = bot.read_varint(packet, at)
             bodies = 0
             for _ in range(count):
-                _, at = read_string(packet, at)
+                _, at = bot.read_string(packet, at)
                 if packet[at]:
                     bodies += 1
                     break
@@ -43,9 +38,9 @@ class Proxy(inj.Proxy):
                 count, pos = bot.read_varint(frame, at)
                 body = bot.varint(count)
                 for _ in range(count):
-                    namespace, pos = read_string(frame, pos)
-                    name, pos = read_string(frame, pos)
-                    _, pos = read_string(frame, pos)
+                    namespace, pos = bot.read_string(frame, pos)
+                    name, pos = bot.read_string(frame, pos)
+                    _, pos = bot.read_string(frame, pos)
                     body += bot.string(namespace) + bot.string(name) + bot.string(VERSION)
                 frame = frame[:at] + body
                 self.log("offer version %s" % VERSION)

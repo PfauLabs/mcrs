@@ -111,12 +111,9 @@ fn size(width: u32, height: u32) -> Result<IVec2, ScalingError> {
 }
 
 impl Scaling {
-    pub fn read(mcmeta: Option<&[u8]>) -> Result<Self, ScalingError> {
-        let Some(bytes) = mcmeta else {
-            return Ok(Self::Stretch);
-        };
+    pub fn read(mcmeta: &[u8]) -> Result<Self, ScalingError> {
         let ObjectOnly(meta): ObjectOnly<Meta> =
-            serde_json::from_slice(bytes).map_err(ScalingError::Json)?;
+            serde_json::from_slice(mcmeta).map_err(ScalingError::Json)?;
         let Some(ObjectOnly(scaling)) = meta.gui.and_then(|ObjectOnly(gui)| gui.scaling) else {
             return Ok(Self::Stretch);
         };
@@ -198,34 +195,25 @@ mod tests {
             stretch_inner,
         };
         for (json, scaling) in [
-            (None, Scaling::Stretch),
-            (Some(r#"{"animation": {}}"#), Scaling::Stretch),
-            (Some(r#"{"gui": {"extra": 1}}"#), Scaling::Stretch),
+            (r#"{"animation": {}}"#, Scaling::Stretch),
+            (r#"{"gui": {"extra": 1}}"#, Scaling::Stretch),
             (
-                Some(r#"{"gui": {"scaling": {"type": "tile", "width": 16, "height": 8}}}"#),
+                r#"{"gui": {"scaling": {"type": "tile", "width": 16, "height": 8}}}"#,
                 Scaling::Tile {
                     size: IVec2::new(16, 8),
                 },
             ),
             (
-                Some(
-                    r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "border": 9}}}"#,
-                ),
+                r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "border": 9}}}"#,
                 nine(Border::splat(9), false),
             ),
             (
-                Some(
-                    r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "stretch_inner": true,
+                r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "stretch_inner": true,
                     "border": {"left": 20, "top": 0, "right": 79, "bottom": 19}}}}"#,
-                ),
                 nine(sides(20, 0, 79, 19), true),
             ),
         ] {
-            assert_eq!(
-                Scaling::read(json.map(str::as_bytes)).ok(),
-                Some(scaling),
-                "{json:?}"
-            );
+            assert_eq!(Scaling::read(json.as_bytes()).ok(), Some(scaling), "{json}");
         }
         for json in [
             "{",
@@ -243,7 +231,7 @@ mod tests {
             r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 100,
                 "border": {"left": -1, "top": 1, "right": 1, "bottom": 1}}}}"#,
         ] {
-            assert!(Scaling::read(Some(json.as_bytes())).is_err(), "{json}");
+            assert!(Scaling::read(json.as_bytes()).is_err(), "{json}");
         }
     }
 }

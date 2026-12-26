@@ -15,7 +15,7 @@ use bevy::time::Real;
 use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::PermissionLevel;
-use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_client_session::{LastConfiguration, LocalPlayer};
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_geometry::CreativeGeometry;
 use mcrs_minecraft_creative_geometry::CreativeTabKind;
@@ -26,7 +26,6 @@ use mcrs_minecraft_gui_atlas::StitchRequest;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::container_screen::placed_at;
 use mcrs_minecraft_gui_container::item_tooltip_plugin::ItemTooltipPlugin;
-use mcrs_minecraft_gui_container::menu_background::background_request;
 use mcrs_minecraft_gui_container::menu_item_tooltip::tooltip_sources_changed;
 use mcrs_minecraft_gui_container::menu_screen::slot_sprites;
 use mcrs_minecraft_gui_menu::capture_key;
@@ -131,6 +130,7 @@ struct CreativeSession<'w, 's> {
     items: Option<Res<'w, ItemTable>>,
     enchantments: Res<'w, EnchantmentTooltips>,
     language: Option<Res<'w, ClientLanguage>>,
+    configuration: Option<Single<'w, 's, Ref<'static, LastConfiguration>>>,
     options: Option<Res<'w, ClientOptions>>,
     player: Query<
         'w,
@@ -169,11 +169,17 @@ impl CreativeSession<'_, '_> {
                 .language
                 .as_ref()
                 .is_some_and(DetectChanges::is_changed)
+            || self
+                .configuration
+                .as_ref()
+                .is_some_and(|configuration| configuration.is_changed())
             || self.operator() != shown_operator
     }
 
     fn build(&self, report: Option<&CreativeReport>) -> Option<CreativeTabContent> {
-        let (Some(registries), Some(items)) = (&self.registries, &self.items) else {
+        let (Some(registries), Some(items), Some(configuration)) =
+            (&self.registries, &self.items, &self.configuration)
+        else {
             return None;
         };
         Some(CreativeTabContent::build(CreativeInputs {
@@ -182,6 +188,7 @@ impl CreativeSession<'_, '_> {
             items,
             enchantments: &self.enchantments,
             language: self.language.as_deref(),
+            enabled_features: &configuration.enabled_features,
             operator: self.operator(),
         }))
     }
@@ -241,7 +248,10 @@ fn follow_creative_content(
 pub(crate) fn creative_stitch_requests() -> impl Iterator<Item = StitchRequest> {
     CreativeGeometry::sprites()
         .filter_map(StitchRequest::sprite)
-        .chain(CreativeTabKind::backgrounds().filter_map(background_request))
+        .chain(
+            CreativeTabKind::backgrounds()
+                .filter_map(|part| StitchRequest::background(part.texture)),
+        )
 }
 
 pub(crate) fn open_creative_screen(

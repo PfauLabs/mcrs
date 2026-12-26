@@ -105,12 +105,7 @@ fn is_enabled<L: NameLookup>(
     let Some(item) = session.names.name(NameTable::Item, stack.kind().0) else {
         return false;
     };
-    report.item_features(item).all(|flag| {
-        session
-            .enabled_features
-            .iter()
-            .any(|enabled| *enabled == flag)
-    })
+    session.enabled_features.allows(report.item_features(item))
 }
 
 pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {

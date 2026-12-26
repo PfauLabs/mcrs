@@ -351,7 +351,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 | Select World, confirmation of a delete | default | — | `client-world-screens.md` |
 | Create New World | default, and the tab header texture over the header | — | `client-list.md`, TAB-AREA-001, step 6 |
 | Error screen of the saves folder | a vertical gradient from `FF402020` to `FF501010`; no panorama, no blur, no menu background texture | — | `client-world-screens.md`, WORLD-LIST-007 |
-| Connect screen, disconnected screen | default | — | `client-title-screen.md`, TITLE-PAN-004, step 5 |
+| Connect screen, reconfiguration screen, disconnected screen | default | — | `client-title-screen.md`, TITLE-PAN-004, step 5 |
 | Message screen | the panorama, the blur, `menu_background.png` | the panorama, the blur, `inworld_menu_background.png`; the panorama covers the world | TITLE-PAN-004, step 3 |
 | Level loading screen with the panorama | as the message screen | as the message screen; the HUD does not draw | TITLE-PAN-004, step 4 |
 | Pause screen with its menu | — | default | `client-menu.md`, MENU-PAUSE-001 |

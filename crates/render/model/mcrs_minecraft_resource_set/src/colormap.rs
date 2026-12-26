@@ -73,15 +73,7 @@ mod tests {
                     [r, g, b, 255]
                 })
                 .collect();
-            let mut encoded = Vec::new();
-            let mut encoder = png::Encoder::new(&mut encoded, side, side);
-            encoder.set_color(png::ColorType::Rgba);
-            encoder
-                .write_header()
-                .unwrap()
-                .write_image_data(&image)
-                .unwrap();
-            encoded
+            crate::sprite_image::encoded_rgba(side, side, &image)
         };
         for (file, expected, reports) in [
             (Some(encoded(256)), Some(44338), 0),

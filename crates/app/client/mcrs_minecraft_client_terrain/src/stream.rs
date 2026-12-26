@@ -436,7 +436,7 @@ mod tests {
     fn session(edit: impl FnOnce(&mut Received)) -> CurrentRegistries {
         let mut configuration = LastConfiguration {
             received: sent_by(test_registries(), ClientPacks::Unknown),
-            vanilla_known: false,
+            ..LastConfiguration::default()
         };
         edit(&mut configuration.received);
         let (registries, _) = mcrs_minecraft_client_session::load_registries(&configuration, None)

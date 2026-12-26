@@ -52,13 +52,16 @@ mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_gui_item_icon.workspace = true
+mcrs_minecraft_menu_geometry.workspace = true
 mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_gui_slots.workspace = true
 mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
@@ -69,7 +72,6 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_gui_fixtures.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_entity.workspace = true

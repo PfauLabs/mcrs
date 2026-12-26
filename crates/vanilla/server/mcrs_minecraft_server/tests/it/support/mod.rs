@@ -15,7 +15,7 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
+use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
@@ -78,8 +78,11 @@ pub fn loot_registries() -> &'static Registries {
     &LOOT_REGISTRIES
 }
 
-pub fn known_packs() -> KnownPacks {
-    KnownPacks(test_known_packs().to_vec())
+pub fn selected_packs() -> SelectedPacks {
+    SelectedPacks {
+        known: test_known_packs().to_vec(),
+        ..SelectedPacks::default()
+    }
 }
 
 pub fn insert_registries(app: &mut App) {

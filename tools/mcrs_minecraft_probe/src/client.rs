@@ -6,7 +6,7 @@ use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::{Direction, VERSION};
 use mcrs_minecraft_network::PacketIoError;
-use mcrs_minecraft_network::join::{Configuration, VanillaPack};
+use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
     AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
@@ -15,7 +15,6 @@ use mcrs_minecraft_probe_trace::{
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
-use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation as ConfigClientInformation, ServerboundFinishConfiguration,
 };
@@ -220,20 +219,19 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
                 None
             }
             ConnectionState::Login => anyhow::bail!("unexpected login packet {id:#04x}"),
-            ConnectionState::Configuration if id == ConfigurationDisconnect::ID => {
-                let packet: ConfigurationDisconnect = decode(&body)?;
-                Some(packet.reason)
-            }
             ConnectionState::Configuration => {
-                if configuration
-                    .read(id, &body, VanillaPack::Held, &mut io)?
-                    .is_some()
-                {
-                    io.write_packet_fallible(&ServerboundFinishConfiguration)?;
-                    state = ConnectionState::Play;
-                }
+                let step = configuration.read(id, &body, VanillaPack::Held, &mut io)?;
+                let reason = match step {
+                    ConfigurationStep::Pending => None,
+                    ConfigurationStep::Finished(_) => {
+                        io.write_packet_fallible(&ServerboundFinishConfiguration)?;
+                        state = ConnectionState::Play;
+                        None
+                    }
+                    ConfigurationStep::Refused(reason) => Some(reason),
+                };
                 io.flush().await?;
-                None
+                reason
             }
             ConnectionState::Play if id == ClientboundDisconnect::ID => {
                 let packet: ClientboundDisconnect = decode(&body)?;

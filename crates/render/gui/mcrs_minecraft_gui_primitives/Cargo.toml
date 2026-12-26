@@ -17,6 +17,7 @@ mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
+mcrs_minecraft_menu_geometry.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_window", "keyboard", "mouse"] }
 
 [dev-dependencies]

@@ -4,37 +4,46 @@ use std::collections::{BTreeMap, HashMap};
 use mcrs_minecraft_codec::ObjectOnly;
 use mcrs_minecraft_datapack::Pattern;
 use mcrs_minecraft_resource::{
-    DEFAULT_NAMESPACE, InvalidResourceLocation, ResourceLocation, ResourceLocationBuf,
+    DEFAULT_NAMESPACE, InvalidResourceLocation, ResourceLocation, ResourceLocationBuf, rl,
 };
-use mcrs_minecraft_resource_pack::pack_path;
+use mcrs_minecraft_resource_pack::{RgbaImage, pack_path};
 use serde::Deserialize;
 
 use crate::atlas_notice::AtlasNotice;
 use crate::resource_set::ResourceSet;
 use crate::sprite_atlas::{MISSING_SPRITE, SpriteAtlas};
 use crate::sprite_error::SpriteError;
-use crate::sprite_image::{Rectangle, argb};
+use crate::sprite_image::{Rectangle, argb, crop_image, rgba};
 
-const MODEL_ATLASES: [(&str, &str, SpriteAtlas); 2] = [
-    (
-        "minecraft:items",
-        "minecraft/atlases/items.json",
-        SpriteAtlas::Item,
-    ),
-    (
-        "minecraft:blocks",
-        "minecraft/atlases/blocks.json",
-        SpriteAtlas::Block,
-    ),
+const MODEL_ATLASES: [(ResourceLocation<'static>, SpriteAtlas); 2] = [
+    (rl!("minecraft:items"), SpriteAtlas::Item),
+    (rl!("minecraft:blocks"), SpriteAtlas::Block),
 ];
 
 #[derive(Default)]
-pub(crate) struct Atlases(Vec<Atlas>);
+pub(crate) struct Atlases(Vec<ModelAtlas>);
 
-struct Atlas {
-    id: &'static str,
+struct ModelAtlas {
     sprites: SpriteAtlas,
+    atlas: AtlasSources,
+}
+
+pub struct AtlasSources {
+    id: String,
     sources: Vec<SpriteSource>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpriteMetadata<'a> {
+    pub path: String,
+    pub pack: &'a str,
+    pub bytes: &'a [u8],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AtlasSprite<'a> {
+    pub image: RgbaImage,
+    pub metadata: Option<SpriteMetadata<'a>>,
 }
 
 enum SpriteSource {
@@ -90,8 +99,8 @@ pub(crate) struct Region {
 impl Region {
     pub(crate) fn rectangle(&self, divisor: (f64, f64), image: (u32, u32)) -> Option<Rectangle> {
         let (width, height) = (f64::from(image.0), f64::from(image.1));
-        let across = |value: f64| (value * width / divisor.0).floor();
-        let down = |value: f64| (value * height / divisor.1).floor();
+        let across = |value: f64| (width / divisor.0 * value).floor();
+        let down = |value: f64| (height / divisor.1 * value).floor();
         let (x, y) = (across(self.x), down(self.y));
         let (columns, rows) = (across(self.width), down(self.height));
         let inside = x >= 0.0
@@ -109,57 +118,21 @@ impl Region {
     }
 }
 
-pub(crate) enum Listing<'a> {
-    Listed {
-        atlas: SpriteAtlas,
-        origin: Origin<'a>,
-    },
+pub(crate) enum Listing<T> {
+    Listed(T),
     Removed,
     Unlisted,
 }
 
 impl Atlases {
     pub(crate) fn load(pack: &ResourceSet, notices: &mut Vec<AtlasNotice>) -> Self {
-        let files = pack.files();
-        let reserved = ResourceLocation::read(MISSING_SPRITE).ok();
-        let mut atlases = Vec::new();
-        for (id, path, sprites) in MODEL_ATLASES {
-            let mut sources = Vec::new();
-            for file in files.stack(path) {
-                let pack_id = files.pack_id(file);
-                let ObjectOnly(definition) =
-                    match serde_json::from_slice::<ObjectOnly<Definition>>(&file.bytes) {
-                        Ok(definition) => definition,
-                        Err(error) => {
-                            notices.push(AtlasNotice::IgnoredFile {
-                                atlas: id.to_owned(),
-                                pack: pack_id.to_owned(),
-                                reason: error.to_string(),
-                            });
-                            continue;
-                        }
-                    };
-                let origin = Definer {
-                    atlas: id,
-                    pack: pack_id,
-                };
-                for ObjectOnly(source) in definition.sources {
-                    let source = SpriteSource::load(source, pack, &origin, notices);
-                    if reserved.is_some_and(|name| source.origin(pack, name).is_some()) {
-                        notices.push(AtlasNotice::ReservedName {
-                            atlas: id.to_owned(),
-                            pack: pack_id.to_owned(),
-                        });
-                    }
-                    sources.push(source);
-                }
-            }
-            atlases.push(Atlas {
-                id,
+        let atlases = MODEL_ATLASES
+            .into_iter()
+            .map(|(atlas, sprites)| ModelAtlas {
                 sprites,
-                sources,
-            });
-        }
+                atlas: AtlasSources::load(pack, atlas, notices),
+            })
+            .collect();
         Self(atlases)
     }
 
@@ -168,11 +141,11 @@ impl Atlases {
         pack: &ResourceSet,
         name: ResourceLocation<'_>,
         notices: &mut Vec<AtlasNotice>,
-    ) -> Listing<'_> {
+    ) -> Listing<(SpriteAtlas, Origin<'_>)> {
         let mut found = Listing::Unlisted;
-        for atlas in &mut self.0 {
-            match atlas.find(pack, name, notices) {
-                listed @ Listing::Listed { .. } => return listed,
+        for model in &mut self.0 {
+            match model.atlas.find(pack, name, notices) {
+                Listing::Listed(origin) => return Listing::Listed((model.sprites, origin)),
                 Listing::Removed => found = Listing::Removed,
                 Listing::Unlisted => {}
             }
@@ -181,18 +154,90 @@ impl Atlases {
     }
 
     pub(crate) fn sprites(&self, pack: &ResourceSet) -> BTreeMap<String, Origin<'_>> {
-        let sources = self.0.iter().flat_map(|atlas| &atlas.sources);
+        let sources = self.0.iter().flat_map(|model| &model.atlas.sources);
         sources.flat_map(|source| source.sprites(pack)).collect()
     }
 }
 
-impl Atlas {
+impl AtlasSources {
+    #[must_use]
+    pub fn load(
+        pack: &ResourceSet,
+        atlas: ResourceLocation<'_>,
+        notices: &mut Vec<AtlasNotice>,
+    ) -> Self {
+        let id = atlas.to_string();
+        let path = pack_path(atlas, "atlases", "json");
+        let files = pack.files();
+        let reserved = ResourceLocation::read(MISSING_SPRITE).ok();
+        let mut sources = Vec::new();
+        for file in files.stack(&path) {
+            let pack_id = files.pack_id(file);
+            let ObjectOnly(definition) =
+                match serde_json::from_slice::<ObjectOnly<Definition>>(&file.bytes) {
+                    Ok(definition) => definition,
+                    Err(error) => {
+                        notices.push(AtlasNotice::IgnoredFile {
+                            atlas: id.clone(),
+                            pack: pack_id.to_owned(),
+                            reason: error.to_string(),
+                        });
+                        continue;
+                    }
+                };
+            let origin = Definer {
+                atlas: &id,
+                pack: pack_id,
+            };
+            for ObjectOnly(source) in definition.sources {
+                let source = SpriteSource::load(source, pack, &origin, notices);
+                if reserved.is_some_and(|name| source.origin(pack, name).is_some()) {
+                    notices.push(AtlasNotice::ReservedName {
+                        atlas: id.clone(),
+                        pack: pack_id.to_owned(),
+                    });
+                }
+                sources.push(source);
+            }
+        }
+        Self { id, sources }
+    }
+
+    pub fn sprite<'a>(
+        &mut self,
+        pack: &'a ResourceSet,
+        name: ResourceLocation<'_>,
+        limit: u32,
+        notices: &mut Vec<AtlasNotice>,
+    ) -> Result<AtlasSprite<'a>, SpriteError> {
+        let Listing::Listed(origin) = self.find(pack, name, notices) else {
+            return Err(SpriteError::NotInAtlas {
+                id: name.to_string(),
+                atlas: self.id.clone(),
+            });
+        };
+        let image = read_origin(pack, name, &origin, Some(limit))?;
+        let files = pack.files();
+        let metadata = match origin {
+            Origin::Texture(texture) => files.metadata(&texture).map(|file| SpriteMetadata {
+                path: texture,
+                pack: files.pack_id(file),
+                bytes: file.bytes.as_slice(),
+            }),
+            Origin::Permuted { .. } | Origin::Region { .. } | Origin::Missing => None,
+        };
+        Ok(AtlasSprite { image, metadata })
+    }
+
     fn find(
         &mut self,
         pack: &ResourceSet,
         name: ResourceLocation<'_>,
         notices: &mut Vec<AtlasNotice>,
-    ) -> Listing<'_> {
+    ) -> Listing<Origin<'_>> {
+        if name == MISSING_SPRITE {
+            return Listing::Unlisted;
+        }
         let mut removed = false;
         for source in self.sources.iter_mut().rev() {
             if let SpriteSource::Filter {
@@ -209,7 +254,7 @@ impl Atlas {
                     Err(error) if !*reported => {
                         *reported = true;
                         notices.push(AtlasNotice::FilterNotEvaluated {
-                            atlas: self.id.to_owned(),
+                            atlas: self.id.clone(),
                             pack: pack.clone(),
                             error,
                         });
@@ -220,14 +265,59 @@ impl Atlas {
                 return if removed {
                     Listing::Removed
                 } else {
-                    Listing::Listed {
-                        atlas: self.sprites,
-                        origin,
-                    }
+                    Listing::Listed(origin)
                 };
             }
         }
         Listing::Unlisted
+    }
+}
+
+pub(crate) fn read_origin(
+    pack: &ResourceSet,
+    name: ResourceLocation<'_>,
+    origin: &Origin<'_>,
+    limit: Option<u32>,
+) -> Result<RgbaImage, SpriteError> {
+    let files = pack.files();
+    let whole = |texture: &str| match limit {
+        Some(limit) => files.image_within(texture, limit),
+        None => files.image(texture),
+    };
+    match origin {
+        Origin::Texture(texture) => Ok(whole(texture)?),
+        Origin::Permuted { texture, mapping } => {
+            let mut image = whole(texture)?;
+            mapping.recolor(&mut image.rgba);
+            Ok(image)
+        }
+        Origin::Region {
+            texture,
+            region,
+            divisor,
+        } => {
+            let image = files.image(texture)?;
+            let Some(rectangle) = region.rectangle(*divisor, (image.width, image.height)) else {
+                return Err(SpriteError::RegionOutOfBounds {
+                    id: name.to_string(),
+                    path: (*texture).to_owned(),
+                    image: (image.width, image.height),
+                });
+            };
+            if let Some(limit) = limit
+                && rectangle.width.max(rectangle.height) > limit
+            {
+                return Err(SpriteError::RegionTooLarge {
+                    id: name.to_string(),
+                    region: (rectangle.width, rectangle.height),
+                    limit,
+                });
+            }
+            Ok(crop_image(&image, &rectangle))
+        }
+        Origin::Missing => Err(SpriteError::BrokenPalette {
+            id: name.to_string(),
+        }),
     }
 }
 
@@ -555,12 +645,18 @@ impl PaletteMapping {
         let target_alpha = target >> 24;
         (alpha * target_alpha / 255) << 24 | (target & 0x00FF_FFFF)
     }
+
+    pub(crate) fn recolor(&self, pixels: &mut [u8]) {
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            *pixel = rgba(self.apply(argb(pixel)));
+        }
+    }
 }
 
 #[cfg(test)]
 pub(crate) fn permutation_count(pack: &ResourceSet) -> usize {
     let atlases = Atlases::load(pack, &mut Vec::new()).0;
-    let sources = atlases.iter().flat_map(|atlas| &atlas.sources);
+    let sources = atlases.iter().flat_map(|model| &model.atlas.sources);
     sources
         .map(|source| match source {
             SpriteSource::Paletted(sprites) => sprites.len(),
@@ -574,9 +670,12 @@ pub(crate) fn permutation_count(pack: &ResourceSet) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_resource_pack::{PackContents, PackError, PackFiles, StackedFiles};
+    use mcrs_minecraft_resource_pack::{
+        PackContents, PackError, PackFiles, PngError, StackedFiles,
+    };
 
     use super::*;
+    use crate::sprite_image::encoded_rgba;
 
     const DEFINITION: &str = "minecraft/atlases/blocks.json";
     const DIRECTORY: &str = r#"{"type":"directory","source":"block","prefix":"block/"}"#;
@@ -760,19 +859,12 @@ mod tests {
     ) -> [String; 3] {
         ["block/a", "block/ab", "block/b"].map(|name| {
             match atlases.find(pack, ResourceLocation::read(name).unwrap(), notices) {
-                Listing::Listed {
-                    origin: Origin::Texture(texture),
-                    ..
-                } => texture,
-                Listing::Listed {
-                    origin: Origin::Region { texture, .. },
-                    ..
-                } => format!("region of {texture}"),
-                Listing::Listed {
-                    origin: Origin::Missing,
-                    ..
-                } => "missing".to_owned(),
-                Listing::Listed { .. } => "permuted".to_owned(),
+                Listing::Listed((_, Origin::Texture(texture))) => texture,
+                Listing::Listed((_, Origin::Region { texture, .. })) => {
+                    format!("region of {texture}")
+                }
+                Listing::Listed((_, Origin::Missing)) => "missing".to_owned(),
+                Listing::Listed(_) => "permuted".to_owned(),
                 Listing::Removed => "removed".to_owned(),
                 Listing::Unlisted => "unlisted".to_owned(),
             }
@@ -843,7 +935,7 @@ mod tests {
         ] {
             let mut notices = Vec::new();
             let atlases = Atlases::load(&stacked(&definitions), &mut notices);
-            assert_eq!(atlases.0[1].sources.len(), 2);
+            assert_eq!(atlases.0[1].atlas.sources.len(), 2);
             assert_eq!(
                 notices,
                 [AtlasNotice::BrokenPalette {
@@ -869,5 +961,279 @@ mod tests {
         assert_eq!(mapping.apply(0x00AA_BBCC), 0x00AA_BBCC);
         assert_eq!(mapping.apply(0xFFAA_BBCC), 0xFFAA_BBCC);
         assert!(PaletteMapping::create(&Palette(vec![1]), &Palette(vec![1, 2])).is_err());
+    }
+
+    fn solid_png(width: u32, height: u32, color: [u8; 4]) -> Vec<u8> {
+        let pixels = color.repeat((width * height) as usize);
+        encoded_rgba(width, height, &pixels)
+    }
+
+    fn gui_sprite_fixture() -> ResourceSet {
+        let gui_json = |sources: &[&str]| definition(sources).into_bytes();
+        let file = |path: &str, bytes: Vec<u8>| (format!("assets/minecraft/{path}"), bytes);
+        let sheet: Vec<u8> = (0..2)
+            .flat_map(|y| (0..4).flat_map(move |x| [x * 40, y * 80, 10, 255]))
+            .collect();
+        let mut base = vec![file(
+            "atlases/gui.json",
+            gui_json(&[
+                r#"{"type":"directory","source":"gui/sprites","prefix":""}"#,
+                r#"{"type":"single","resource":"gui/sprites/gone_src","sprite":"gone"}"#,
+                r#"{"type":"single","resource":"gui/sprites/gone_src","sprite":"readded"}"#,
+                r#"{"type":"single","resource":"gui/sprites/src_tex","sprite":"redir"}"#,
+                r#"{"type":"single","resource":"gui/sprites/src_tex","sprite":"corrupt_over"}"#,
+                r#"{"type":"single","resource":"gui/sprites/newer","sprite":"stale_meta"}"#,
+                r#"{"type":"single","resource":"gui/sprites/src_tex","sprite":"minecraft:missingno"}"#,
+                r#"{"type":"unstitch","resource":"gui/sheet","divisor_x":4,"divisor_y":2,"regions":[{"sprite":"crop","x":1.9,"y":1,"width":1,"height":1},{"sprite":"big_crop","x":0,"y":0,"width":2,"height":2},{"sprite":"oob","x":4,"y":0,"width":1,"height":1}]}"#,
+                r#"{"type":"paletted_permutations","textures":["gui/pal_base"],"palette_key":"key","permutations":{"alt":"alt"}}"#,
+                r#"{"type":"paletted_permutations","textures":["gui/pal_base"],"palette_key":"key","permutations":{"bad":"no"}}"#,
+            ]),
+        )];
+        for (path, color) in [
+            ("textures/gui/sprites/dir_spr.png", [1, 2, 3, 255]),
+            ("textures/gui/sprites/gone_src.png", [9, 9, 9, 255]),
+            ("textures/gui/sprites/src_tex.png", [10, 20, 30, 255]),
+            ("textures/gui/sprites/newer.png", [40, 50, 60, 255]),
+            ("textures/palettes/key.png", [10, 20, 30, 255]),
+            ("textures/palettes/alt.png", [200, 100, 50, 128]),
+            ("textures/unlisted_raw.png", [7, 8, 9, 255]),
+        ] {
+            base.push(file(path, solid_png(1, 1, color)));
+        }
+        for (path, bytes) in [
+            ("textures/gui/sprites/dir_spr.png.mcmeta", r#"{"dir":true}"#),
+            ("textures/gui/sprites/redir.png.mcmeta", r#"{"wrong":true}"#),
+            ("textures/gui/sprites/newer.png.mcmeta", r#"{"stale":true}"#),
+            ("textures/gui/sheet.png.mcmeta", r#"{"sheet":true}"#),
+            ("textures/gui/pal_base.png.mcmeta", r#"{"pal":true}"#),
+        ] {
+            base.push(file(path, bytes.as_bytes().to_vec()));
+        }
+        base.push(file("textures/gui/sheet.png", encoded_rgba(4, 2, &sheet)));
+        base.push(file(
+            "textures/gui/pal_base.png",
+            encoded_rgba(2, 1, &[10, 20, 30, 128, 1, 2, 3, 255]),
+        ));
+        let broken = PackContents {
+            id: "broken".to_owned(),
+            files: vec![file(
+                "atlases/gui.json",
+                br#"{"sources":[{"type":"no"}]}"#.to_vec(),
+            )],
+        };
+        let top = PackContents {
+            id: "top".to_owned(),
+            files: vec![
+                file(
+                    "atlases/gui.json",
+                    gui_json(&[
+                        r#"{"type":"filter","pattern":{"path":"^(gone|readded)$"}}"#,
+                        r#"{"type":"single","resource":"gui/sprites/dir_spr","sprite":"readded"}"#,
+                        r#"{"type":"directory","source":"gui/extra","prefix":"extra/"}"#,
+                        r#"{"type":"single","resource":"gui/sprites/bad_png","sprite":"corrupt_over"}"#,
+                    ]),
+                ),
+                file(
+                    "textures/gui/extra/badge.png",
+                    encoded_rgba(2, 1, &[5, 6, 7, 255, 8, 9, 10, 255]),
+                ),
+                file(
+                    "textures/gui/extra/badge.png.mcmeta",
+                    br#"{"extra":true}"#.to_vec(),
+                ),
+                file("textures/gui/sprites/bad_png.png", b"not a png".to_vec()),
+                file(
+                    "textures/gui/sprites/src_tex.png.mcmeta",
+                    br#"{"src":true}"#.to_vec(),
+                ),
+                file(
+                    "textures/gui/sprites/newer.png",
+                    solid_png(1, 1, [70, 80, 90, 255]),
+                ),
+            ],
+        };
+        let StackedFiles { files, diagnostics } = PackFiles::from_packs(base, vec![broken, top]);
+        assert_eq!(diagnostics, []);
+        ResourceSet::from(files)
+    }
+
+    type GuiSpriteResult = Result<AtlasSprite<'static>, SpriteError>;
+
+    fn not_in_gui_atlas(id: &str) -> GuiSpriteResult {
+        Err(SpriteError::NotInAtlas {
+            id: id.to_owned(),
+            atlas: "minecraft:gui".to_owned(),
+        })
+    }
+
+    fn gui_sprite(
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+        metadata: Option<(&str, &'static str, &'static [u8])>,
+    ) -> GuiSpriteResult {
+        Ok(AtlasSprite {
+            image: RgbaImage {
+                rgba,
+                width,
+                height,
+            },
+            metadata: metadata.map(|(path, pack, bytes)| SpriteMetadata {
+                path: path.to_owned(),
+                pack,
+                bytes,
+            }),
+        })
+    }
+
+    fn expected_gui_sprites() -> Vec<(&'static str, GuiSpriteResult)> {
+        let dir_spr = gui_sprite(
+            1,
+            1,
+            vec![1, 2, 3, 255],
+            Some((
+                "minecraft/textures/gui/sprites/dir_spr.png",
+                "vanilla",
+                br#"{"dir":true}"#,
+            )),
+        );
+        vec![
+            ("dir_spr", dir_spr.clone()),
+            (
+                "redir",
+                gui_sprite(
+                    1,
+                    1,
+                    vec![10, 20, 30, 255],
+                    Some((
+                        "minecraft/textures/gui/sprites/src_tex.png",
+                        "top",
+                        br#"{"src":true}"#,
+                    )),
+                ),
+            ),
+            ("stale_meta", gui_sprite(1, 1, vec![70, 80, 90, 255], None)),
+            ("gone", not_in_gui_atlas("minecraft:gone")),
+            ("readded", dir_spr),
+            (
+                "extra/badge",
+                gui_sprite(
+                    2,
+                    1,
+                    vec![5, 6, 7, 255, 8, 9, 10, 255],
+                    Some((
+                        "minecraft/textures/gui/extra/badge.png",
+                        "top",
+                        br#"{"extra":true}"#,
+                    )),
+                ),
+            ),
+            ("crop", gui_sprite(1, 1, vec![40, 80, 10, 255], None)),
+            (
+                "gui/pal_base_alt",
+                gui_sprite(2, 1, vec![200, 100, 50, 64, 1, 2, 3, 255], None),
+            ),
+            (
+                "minecraft:missingno",
+                not_in_gui_atlas("minecraft:missingno"),
+            ),
+            ("unlisted_raw", not_in_gui_atlas("minecraft:unlisted_raw")),
+            (
+                "oob",
+                Err(SpriteError::RegionOutOfBounds {
+                    id: "minecraft:oob".to_owned(),
+                    path: "minecraft/textures/gui/sheet.png".to_owned(),
+                    image: (4, 2),
+                }),
+            ),
+            (
+                "corrupt_over",
+                Err(SpriteError::Pack(PackError::Image {
+                    path: "minecraft/textures/gui/sprites/bad_png.png".to_owned(),
+                    pack: "top".to_owned(),
+                    error: RgbaImage::decode_png(b"not a png").unwrap_err(),
+                })),
+            ),
+            (
+                "gui/pal_base_bad",
+                Err(SpriteError::BrokenPalette {
+                    id: "minecraft:gui/pal_base_bad".to_owned(),
+                }),
+            ),
+        ]
+    }
+
+    #[test]
+    fn atlas_sources_sprite_applies_metadata_filters_limits_and_reserved_names() {
+        let pack = gui_sprite_fixture();
+        let mut notices = Vec::new();
+        let mut atlas = AtlasSources::load(&pack, rl!("minecraft:gui"), &mut notices);
+        assert_eq!(
+            notices,
+            [
+                AtlasNotice::ReservedName {
+                    atlas: "minecraft:gui".to_owned(),
+                    pack: "vanilla".to_owned(),
+                },
+                AtlasNotice::BrokenPalette {
+                    atlas: "minecraft:gui".to_owned(),
+                    pack: "vanilla".to_owned(),
+                    error: SpriteError::Pack(PackError::Missing {
+                        path: "minecraft/textures/palettes/no.png".to_owned(),
+                    }),
+                },
+                AtlasNotice::IgnoredFile {
+                    atlas: "minecraft:gui".to_owned(),
+                    pack: "broken".to_owned(),
+                    reason: "sources[0]: unknown variant `no`, expected one of `minecraft:paletted_permutations`, `paletted_permutations`, `directory`, `minecraft:directory`, `minecraft:single`, `single`, `minecraft:unstitch`, `unstitch`, `filter`, `minecraft:filter`".to_owned(),
+                },
+            ]
+        );
+        for (name, expected) in expected_gui_sprites() {
+            let mut query_notices = Vec::new();
+            let got = atlas.sprite(
+                &pack,
+                ResourceLocation::read(name).unwrap(),
+                16,
+                &mut query_notices,
+            );
+            assert_eq!(got, expected, "{name}");
+            assert_eq!(query_notices, [], "{name}");
+        }
+        let mut query_notices = Vec::new();
+        let big_crop = atlas.sprite(
+            &pack,
+            ResourceLocation::read("big_crop").unwrap(),
+            1,
+            &mut query_notices,
+        );
+        assert_eq!(
+            big_crop,
+            Err(SpriteError::RegionTooLarge {
+                id: "minecraft:big_crop".to_owned(),
+                region: (2, 2),
+                limit: 1,
+            })
+        );
+        let big_perm = atlas.sprite(
+            &pack,
+            ResourceLocation::read("gui/pal_base_alt").unwrap(),
+            1,
+            &mut query_notices,
+        );
+        assert_eq!(
+            big_perm,
+            Err(SpriteError::Pack(PackError::Image {
+                path: "minecraft/textures/gui/pal_base.png".to_owned(),
+                pack: "vanilla".to_owned(),
+                error: PngError::Size {
+                    width: 2,
+                    height: 1,
+                    limit: 1,
+                    texels: 1 << 26,
+                },
+            }))
+        );
+        assert_eq!(query_notices, []);
     }
 }

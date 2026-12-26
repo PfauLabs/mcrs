@@ -1,5 +1,5 @@
 use crate::mock_connection;
-use crate::support::known_packs;
+use crate::support::selected_packs;
 use bevy_app::{App, AppExit};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
@@ -361,7 +361,7 @@ fn an_entry_of_a_negotiated_pack_is_sent_without_its_data() {
 
 #[test]
 fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
-    let offer = known_pack_offer(true, &known_packs());
+    let offer = known_pack_offer(true, &selected_packs());
     let exactly: Vec<KnownPack> = offer.iter().map(offered_pack).collect();
     let core = |version| KnownPack {
         namespace: "minecraft",
@@ -391,7 +391,7 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
 
 #[test]
 fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
-    let offered = known_pack_offer(true, &known_packs());
+    let offered = known_pack_offer(true, &selected_packs());
     let offered: Vec<KnownPack> = offered.iter().map(offered_pack).collect();
     assert_eq!(
         offered,
@@ -401,7 +401,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
             version: VERSION.id,
         }]
     );
-    assert!(known_pack_offer(false, &known_packs()).is_empty());
+    assert!(known_pack_offer(false, &selected_packs()).is_empty());
 
     let mut app = crate::host_app::make_host_app();
     app.insert_resource(KnownPackOffer(true))
@@ -423,7 +423,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
 
     app.world_mut().insert_resource(KnownPackOffer(false));
     let mut reply = Vec::new();
-    let offered = known_pack_offer(true, &known_packs());
+    let offered = known_pack_offer(true, &selected_packs());
     ServerboundSelectKnownPacks {
         known_packs: offered.iter().map(offered_pack).collect(),
     }
@@ -466,7 +466,7 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
     let mut app = crate::host_app::make_host_app();
     app.add_plugins(ConfigurationStatePlugin);
     app.finish();
-    let offer = known_pack_offer(true, &known_packs());
+    let offer = known_pack_offer(true, &selected_packs());
     let replies: [Vec<KnownPack>; 3] = [
         offer.iter().map(offered_pack).collect(),
         offer.iter().map(offered_pack).collect(),

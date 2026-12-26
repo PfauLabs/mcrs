@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fs;
 
 use mcrs_minecraft_core::VERSION;
@@ -293,9 +292,8 @@ fn enabled_features_are_the_union_of_the_stack_and_the_world() {
             StackMode::Normal,
         );
         assert_eq!(stack.packs()[1].features(), [rl("t:extra")]);
-        let enabled: BTreeSet<_> = stack.enabled_features().iter().cloned().collect();
-        let expected: BTreeSet<_> = expected.iter().map(|f| rl(f)).collect();
-        assert_eq!(enabled, expected, "{world:?}");
+        let expected = expected.iter().map(|f| rl(f)).collect();
+        assert_eq!(stack.enabled_features(), &expected, "{world:?}");
     }
 }
 

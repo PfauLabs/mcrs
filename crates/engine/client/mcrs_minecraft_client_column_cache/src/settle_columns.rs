@@ -1,9 +1,10 @@
 use bevy::ecs::change_detection::{DetectChangesMut, Mut};
 use bevy::ecs::message::MessageWriter;
-use bevy::ecs::prelude::{Commands, Entity, Local, Res, ResMut, Single};
+use bevy::ecs::prelude::{Commands, Entity, Local, Res, ResMut, Single, With};
 use bevy::tasks::futures::check_ready;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_connection::{ClientConnection, ConnectionEnd, close_connection_later};
+use mcrs_minecraft_client_connection::{ConnectionEnd, PlayConnection, close_connection_later};
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_protocol::{Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -116,10 +117,14 @@ pub(crate) fn settle_columns(
     mut drained: Local<Vec<ColumnChange>>,
     mut due: Local<Vec<ColumnPos>>,
     mut checks: Local<Vec<LightCheck>>,
-    connection: Option<Single<(Entity, &mut ClientConnection)>>,
+    connection: Option<Single<(Entity, PlayConnection), With<JoinedGame>>>,
     mut commands: Commands,
 ) {
-    let mut connection = connection.map(Single::into_inner);
+    let (entity, connection) = connection
+        .map(Single::into_inner)
+        .map(|(entity, connection)| (entity, connection.writer()))
+        .unzip();
+    let mut connection = connection.flatten();
     let arrivals = arrivals.bypass_change_detection();
     let mut light = LightStep {
         blocks: blocks.as_deref(),
@@ -164,7 +169,7 @@ pub(crate) fn settle_columns(
             }
             Arrival::BatchEnd { size, elapsed } => {
                 let desired_chunks_per_tick = arrivals.rate_after_batch(size, elapsed);
-                if let Some((_, connection)) = connection.as_mut() {
+                if let Some(connection) = connection.as_mut() {
                     connection.write_packet(&ServerboundChunkBatchReceived {
                         desired_chunks_per_tick,
                     });
@@ -183,7 +188,7 @@ pub(crate) fn settle_columns(
                 Some(Err(error)) => {
                     refuse(
                         commands.reborrow(),
-                        connection.as_ref().map(|(entity, _)| *entity),
+                        entity,
                         ClientboundLevelChunkWithLight::NAME,
                         &error,
                     );
@@ -199,7 +204,7 @@ pub(crate) fn settle_columns(
             Arrival::Biomes(Err(error)) => {
                 refuse(
                     commands.reborrow(),
-                    connection.as_ref().map(|(entity, _)| *entity),
+                    entity,
                     ClientboundChunksBiomes::NAME,
                     &error,
                 );

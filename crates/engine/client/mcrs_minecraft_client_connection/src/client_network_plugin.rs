@@ -1,6 +1,6 @@
 use crate::configuration::{HoldsVanillaPack, on_configuration_packet, on_start_configuration};
 use crate::connection::{ClientPlayTable, flush, on_keep_alive, receive_packets};
-use crate::connection_end::{ConnectionEnded, on_configuration_disconnect, on_disconnect};
+use crate::connection_end::{ConnectionEnded, on_disconnect};
 #[cfg(not(target_family = "wasm"))]
 use crate::join::ClientRuntime;
 use crate::join::{
@@ -82,9 +82,12 @@ pub(crate) fn add_packet_observers(app: &mut App) {
         on_configuration_packet::<configuration::ClientboundSelectKnownPacks<'static>>,
     );
     app.add_observer(on_configuration_packet::<configuration::ClientboundRegistryData<'static>>);
+    app.add_observer(
+        on_configuration_packet::<configuration::ClientboundUpdateEnabledFeatures<'static>>,
+    );
     app.add_observer(on_configuration_packet::<configuration::ClientboundUpdateTags<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundKeepAlive>);
-    app.add_observer(on_configuration_disconnect);
+    app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundFinishConfiguration>);
     app.add_observer(on_disconnect);
     app.add_observer(on_start_configuration);
@@ -100,9 +103,10 @@ mod tests {
     use crate::connection_end::ConnectionEnd;
     use crate::join::{ClientSession, PendingJoin};
     use bevy_ecs::entity::Entity;
-    use bevy_ecs::prelude::{Commands, On, Query, ResMut};
+    use bevy_ecs::prelude::{Commands, On, Query, ResMut, With};
     use bevy_ecs::resource::Resource;
     use bytes::{Bytes, BytesMut};
+    use mcrs_minecraft_client_fixtures::Server;
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_engine_packet_events::Received;
@@ -118,7 +122,7 @@ mod tests {
     use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
     use mcrs_minecraft_protocol::configuration::{
         ClientboundFinishConfiguration, ClientboundRegistryData, ClientboundSelectKnownPacks,
-        ClientboundUpdateTags, RegistryTags, TagGroup,
+        ClientboundUpdateEnabledFeatures, ClientboundUpdateTags, RegistryTags, TagGroup,
     };
     use mcrs_minecraft_protocol::decode::PacketDecoder;
     use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
@@ -127,8 +131,9 @@ mod tests {
         ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
     };
     use mcrs_minecraft_protocol::{Encode, Packet};
-    use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, rl};
     use mcrs_minecraft_text::Text;
+    use std::net::TcpListener;
     use tokio::sync::mpsc;
     use tokio::sync::oneshot;
 
@@ -236,6 +241,49 @@ mod tests {
         );
         app.update();
         assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
+    }
+
+    #[test]
+    fn a_disconnect_packet_in_the_first_configuration_kicks_the_client() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut app = App::new();
+        app.add_plugins(ClientNetworkPlugin {
+            holds_vanilla_pack: false,
+            play: None,
+            account: None,
+        });
+        app.world_mut().write_message(JoinRequest {
+            server: listener.local_addr().unwrap(),
+            username: "Steve".to_owned(),
+            profile_id: None,
+            view_distance: 8,
+        });
+        app.update();
+        let session = app
+            .world_mut()
+            .query_filtered::<Entity, With<PendingJoin>>()
+            .single(app.world())
+            .unwrap();
+        let mut server = Server::log_in(&listener).unwrap();
+        server
+            .send(&ConfigurationDisconnect {
+                reason: Text::text("You are banned"),
+            })
+            .unwrap();
+        let end = app
+            .world_mut()
+            .entity_mut(session)
+            .take::<PendingJoin>()
+            .unwrap()
+            .joined
+            .blocking_recv()
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(
+            matches!(&end, ConnectionEnd::Kicked(reason) if *reason == Text::text("You are banned")),
+            "the client shows the reason of the server: {end:?}"
+        );
     }
 
     fn body<P: Encode>(packet: &P) -> Bytes {
@@ -421,6 +469,7 @@ mod tests {
             [Configuration {
                 registry_data: vec![body(&first), body(&second)],
                 tags: vec![body(&old_tags), body(&new_tags)],
+                enabled_features: None,
                 vanilla_known: false,
             }]
         );
@@ -429,17 +478,17 @@ mod tests {
     }
 
     #[test]
-    fn a_registry_packet_that_does_not_decode_drops_the_connection() {
+    fn a_configuration_packet_that_does_not_decode_drops_the_connection() {
         let runtime = runtime();
-        let mut client = Harness::configuring(&runtime);
-        deliver_frame(
-            &runtime,
-            &client.inbound,
+        for id in [
             ClientboundRegistryData::ID,
-            Bytes::from_static(&[0xff]),
-        );
-        client.app.update();
-        assert!(client.dropped());
+            ClientboundUpdateEnabledFeatures::ID,
+        ] {
+            let mut client = Harness::configuring(&runtime);
+            deliver_frame(&runtime, &client.inbound, id, Bytes::from_static(&[0xff]));
+            client.app.update();
+            assert!(client.dropped(), "packet {id}");
+        }
     }
 
     #[test]
@@ -538,5 +587,35 @@ mod tests {
             [body(&again)]
         );
         assert_eq!(client.state(), ConnectionState::Game);
+    }
+
+    #[test]
+    fn a_configuration_carries_the_last_enabled_features_that_it_received() {
+        let runtime = runtime();
+        let mut client = Harness::configuring(&runtime);
+        let first = ClientboundUpdateEnabledFeatures {
+            features: vec![EnabledFeatures::VANILLA, rl!("minecraft:bundle")],
+        };
+        let second = ClientboundUpdateEnabledFeatures {
+            features: vec![rl!("minecraft:trade_rebalance")],
+        };
+        client.deliver(&runtime, &first);
+        client.deliver(&runtime, &second);
+        client.deliver(&runtime, &ClientboundFinishConfiguration);
+        client.app.update();
+        assert_eq!(
+            client.handed().configurations[0].enabled_features,
+            Some(
+                [rl!("minecraft:trade_rebalance").to_buf()]
+                    .into_iter()
+                    .collect()
+            )
+        );
+
+        client.deliver(&runtime, &ClientboundStartConfiguration);
+        client.app.update();
+        client.deliver(&runtime, &ClientboundFinishConfiguration);
+        client.app.update();
+        assert_eq!(client.handed().configurations[1].enabled_features, None);
     }
 }

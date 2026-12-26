@@ -1,0 +1,16 @@
+auto 1000
+chat 0 joined-axe
+160 use
+162 none
+170 jump
+190 none
+230 attack
+236 none
+chat 240 tags-in-play
+400 use
+402 none
+410 jump
+430 none
+480 attack
+540 none
+600 leave

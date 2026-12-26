@@ -1,6 +1,6 @@
 use crate::configuration::{HoldsVanillaPack, RegistriesReceived};
 use crate::connection::{ClientConnection, ClientPlayTable, DeferredRows, client_dispatcher};
-use crate::connection_end::{ConnectionEnd, close_connection_later};
+use crate::connection_end::{ConnectionEnd, close_connection_later, configuration_end};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageReader};
@@ -58,7 +58,7 @@ pub struct CancelJoin;
 #[derive(Component, Debug)]
 pub struct ClientSession;
 
-type JoinOutcome = Result<Joined, Text>;
+type JoinOutcome = Result<Joined, ConnectionEnd>;
 
 #[derive(Component)]
 pub(crate) struct PendingJoin {
@@ -133,7 +133,7 @@ pub(crate) fn start_joins(
             })
             .await;
             if let Some(outcome) = outcome {
-                let _ = send.send(outcome.map_err(join_failure_text));
+                let _ = send.send(outcome.map_err(join_end));
             }
         };
         #[cfg(not(target_family = "wasm"))]
@@ -168,9 +168,9 @@ pub(crate) fn collect_joins(
         let outcome = match join.joined.try_recv() {
             Ok(outcome) => outcome,
             Err(oneshot::error::TryRecvError::Empty) => continue,
-            Err(oneshot::error::TryRecvError::Closed) => {
-                Err(Text::text("the join stopped without an outcome"))
-            }
+            Err(oneshot::error::TryRecvError::Closed) => Err(ConnectionEnd::JoinFailed(
+                Text::text("the join stopped without an outcome"),
+            )),
         };
         let Joined {
             connection,
@@ -178,8 +178,8 @@ pub(crate) fn collect_joins(
             configuration,
         } = match outcome {
             Ok(joined) => joined,
-            Err(e) => {
-                close_connection_later(commands.reborrow(), session, ConnectionEnd::JoinFailed(e));
+            Err(end) => {
+                close_connection_later(commands.reborrow(), session, end);
                 continue;
             }
         };
@@ -201,10 +201,12 @@ pub(crate) fn collect_joins(
     }
 }
 
-fn join_failure_text(error: JoinError) -> Text {
+fn join_end(error: JoinError) -> ConnectionEnd {
     match error {
-        JoinError::Refused(reason) => reason,
-        error => Text::text(error.to_string()),
+        JoinError::Refused(reason) => ConnectionEnd::JoinFailed(reason),
+        JoinError::Kicked(reason) => ConnectionEnd::Kicked(reason),
+        JoinError::Configuration(error) => configuration_end(error),
+        error => ConnectionEnd::JoinFailed(Text::text(error.to_string())),
     }
 }
 

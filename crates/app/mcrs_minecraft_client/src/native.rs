@@ -573,7 +573,7 @@ fn load_gui_atlas(
     commands: Commands,
 ) {
     let limit = texture_side(device.as_deref());
-    mcrs_minecraft_gui_atlas::load_gui_atlas(pack.files(), &font, &requests, limit, commands);
+    mcrs_minecraft_gui_atlas::load_gui_atlas(&pack, &font, &requests, limit, commands);
 }
 
 fn log_registry_counts(registries: Res<CurrentRegistries>) {

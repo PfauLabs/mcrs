@@ -5,7 +5,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use bevy::prelude::*;
 use mcrs_minecraft_chat_message::{Outgoing, Signing};
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_connection::PlayWriter;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::MessageSignature;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -47,9 +49,10 @@ const NOTHING_SEEN: MessageSignature = MessageSignature {
 )]
 pub(crate) fn send_chat(
     mut sent: MessageReader<SendChat>,
-    connection: Option<Single<&mut ClientConnection>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
-    let Some(mut connection) = connection else {
+    let Some(mut connection) = connection.and_then(|connection| connection.into_inner().writer())
+    else {
         sent.clear();
         return;
     };
@@ -58,7 +61,7 @@ pub(crate) fn send_chat(
     }
 }
 
-fn send(connection: &mut ClientConnection, send: &Outgoing) {
+fn send(connection: &mut PlayWriter<'_>, send: &Outgoing) {
     match send {
         Outgoing::Chat(message) => connection.write_packet(&ServerboundChat {
             message: Bounded(message),

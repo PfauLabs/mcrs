@@ -13,6 +13,8 @@ fi
 [ $# -ge 2 ] || { echo "usage: [VANILLA_RELEASE=ID] $0 SERVER INPUT_FILE [MAX_FPS]" >&2; exit 2; }
 server=$1 input=$2 max_fps=${3:-260} minimize=$([ $# -ge 3 ] && echo false || echo true)
 name=${VANILLA_CLIENT_NAME:-Recorder}
+hidden=${VANILLA_CLIENT_HIDDEN:-false}
+[ "$hidden" = false ] || minimize=false
 [[ $name =~ ^[A-Za-z0-9_]{3,16}$ ]] || { echo "VANILLA_CLIENT_NAME must be 3 to 16 letters, digits or _" >&2; exit 2; }
 
 resolve_release || exit 2
@@ -56,6 +58,7 @@ done | xargs -P 16 -n 1 sh -c '
 
 mappings=
 if jq -e '.downloads.client_mappings' "$package" >/dev/null; then
+    [ "$hidden" = false ] || { echo "VANILLA_CLIENT_HIDDEN needs a release without client_mappings" >&2; exit 2; }
     mappings="$work/client_mappings.txt"
     fetch_verified "$mappings" \
         "$(jq -r '.downloads.client_mappings.url' "$package")" \
@@ -106,7 +109,7 @@ SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 exec java \
     --enable-native-access=ALL-UNNAMED --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
     -Dorg.lwjgl.system.SharedLibraryExtractPath="$game/natives/lwjgl" \
     -Djna.tmpdir="$game/natives/jna" -Dio.netty.native.workdir="$game/natives/netty" \
-    -Dmcrs.minimize="$minimize" -Dmcrs.mappings="$mappings" -javaagent:"$agent"="$input" \
+    -Dmcrs.minimize="$minimize" -Dmcrs.hidden="$hidden" -Dmcrs.mappings="$mappings" -javaagent:"$agent"="$input" \
     -cp "$classpath" "$(jq -r '.mainClass' "$package")" \
     --username "$name" --version "$id" --gameDir "$game" --assetsDir "$assets" \
     --assetIndex "$index_id" --uuid 00000000-0000-3000-8000-000000000000 --accessToken 0 \

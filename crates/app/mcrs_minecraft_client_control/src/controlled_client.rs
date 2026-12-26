@@ -34,7 +34,6 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
-use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
@@ -66,7 +65,7 @@ pub(crate) struct OwnPlayer {
 
 #[derive(SystemParam)]
 pub(crate) struct ControlledClient<'w, 's> {
-    connections: Query<'w, 's, (&'static ConnectionState, Has<JoinedGame>)>,
+    joined: Query<'w, 's, (), With<JoinedGame>>,
     player: Query<'w, 's, OwnPlayer, With<LocalPlayer>>,
     entities: Query<'w, 's, Targets, Pickable>,
     columns: Option<Res<'w, ColumnStore>>,
@@ -125,10 +124,7 @@ pub(crate) enum Chat {
 
 impl ControlledClient<'_, '_> {
     pub(crate) fn ready(&self) -> reply::Ready {
-        let joined = self
-            .connections
-            .iter()
-            .any(|(state, joined)| joined && *state == ConnectionState::Game);
+        let joined = !self.joined.is_empty();
         let player = self.player.single().ok().filter(|_| joined);
         let placed = player
             .as_ref()

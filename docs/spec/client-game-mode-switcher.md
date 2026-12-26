@@ -67,7 +67,7 @@ Out of scope:
 |-------|------|------|
 | Number of entries | 4 | CGMS-ENT-001 |
 | Count of an icon stack | 1 | CGMS-ENT-002 |
-| Size of the background | 125 × 75, from a texture of 128 × 128 | CGMS-LAY-001 |
+| Size of the background | 125 × 75, from a texture with the nominal size 128 × 128 | CGMS-LAY-001 |
 | Size of a slot | 26 × 26 | CGMS-LAY-003 |
 | Distance from the left edge of a slot to the left edge of the next slot | 31 | CGMS-LAY-003 |
 | Position of the icon in its slot | (5, 5) | CGMS-LAY-003 |
@@ -122,13 +122,15 @@ Provenance: `source_suggested`. Kind: layout. Confidence: high.
   1. The switcher is not an in-game screen. It draws its own background in place of the
      background of `client-widget.md`, WID-SCR-004. It draws no gradient, no blur and no menu
      background texture.
-  2. The background copies the source rectangle (0, 0, 125, 75) of the texture
-     `minecraft:textures/gui/container/gamemode_switcher.png` to the destination
-     (`cx − 62`, `cy − 58`). One texel is one GUI unit, and the texture is 128 × 128 texels.
+  2. The background draws the source rectangle (0, 0, 125, 75) of the texture
+     `minecraft:textures/gui/container/gamemode_switcher.png` at (`cx − 62`, `cy − 58`), with the
+     size 125 × 75. The nominal size of the texture is 128 × 128 (RPL-TEX-008, item 5, of
+     `resource-pack-layers.md`).
 - **Postconditions:** the world stays visible around the background.
 
 Provenance: `source_suggested_black_box_confirmed` (the texture of the client jar is 128 × 128
-pixels). Kind: layout. Confidence: high.
+pixels); `source_suggested` for the nominal size. Kind: layout. Confidence: high, and medium for the
+nominal size. Experiment: RPL-EXP-10 of `resource-pack-layers.md` for the nominal size.
 
 ### CGMS-LAY-002: The text lines
 

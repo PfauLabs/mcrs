@@ -316,7 +316,7 @@ fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_select
         DrawRow {
             name: "a full items tab",
             tab: BUILDING_BLOCKS,
-            background: "container/creative_inventory/tab_items",
+            background: "textures/gui/container/creative_inventory/tab_items.png",
             thumb: Some("container/creative_inventory/scroller"),
             grid: true,
             items: &[(9, 112)],
@@ -325,7 +325,7 @@ fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_select
         DrawRow {
             name: "the survival inventory tab",
             tab: SURVIVAL_INVENTORY,
-            background: "container/creative_inventory/tab_inventory",
+            background: "textures/gui/container/creative_inventory/tab_inventory.png",
             thumb: None,
             grid: false,
             items: &[(54, 6), (9, 54), (9, 112), (35, 20)],

@@ -95,3 +95,7 @@ never takes the focus. Without `MAX_FPS`, the agent minimises the window. A mini
 draws 10 frames each second; it still runs 20 client ticks each second. `MAX_FPS` keeps the
 window open and sets `maxFps` with vsync off. `inactivityFpsLimit:minimized` keeps the frame
 rate when nobody touches the keyboard.
+
+`VANILLA_CLIENT_HIDDEN=true` keeps the window hidden from the start to the end: the agent removes the
+call that shows it. Use it for an experiment that reads packets and takes no screenshot. It needs a
+release without `client_mappings`.

@@ -1,5 +1,7 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_client_world::request_respawn::RequestRespawn;
 use mcrs_minecraft_gui_fixtures::gui_test_app::menu_app;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_gui_render::{BackdropLayer, project_backdrop};
@@ -22,7 +24,9 @@ pub(crate) enum Stacked {
 
 pub(crate) fn in_world_app() -> App {
     let mut app = menu_app();
-    app.add_plugins((MenuDrawPlugin, PausePlugin));
+    app.add_plugins((MenuDrawPlugin, PausePlugin))
+        .add_message::<LeaveRequest>()
+        .add_message::<RequestRespawn>();
     app.world_mut().spawn(LocalPlayer);
     app.update();
     app

@@ -1,7 +1,9 @@
-use bevy::math::IVec2;
+use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems};
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -13,20 +15,22 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChangeGameMode;
+use mcrs_minecraft_resource::rl;
 
 use mcrs_minecraft_client_chat::DebugFeedback;
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::{GuiAtlasLayout, StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
+use mcrs_minecraft_gui_primitives::draw_background;
 use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_scene::{
@@ -39,6 +43,7 @@ use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::close_top_screen;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
+use mcrs_minecraft_menu_geometry::{BackgroundPart, SheetSize, TextureRect};
 
 const SWITCH: KeyCode = KeyCode::F4;
 const SPECTATE: KeyCode = KeyCode::KeyN;
@@ -56,8 +61,12 @@ const ICON_ITEMS: [Item; ICONS.len()] = [
     Item::BuriedTreasureMap,
     Item::EnderEye,
 ];
-const WINDOW: IVec2 = IVec2::new(125, 75);
-const WINDOW_REGION: &str = "container/gamemode_switcher";
+const WINDOW: BackgroundPart = BackgroundPart::new(
+    rl!("minecraft:textures/gui/container/gamemode_switcher.png"),
+    TextureRect::new(0, 0, 125, 75),
+    GuiPoint::new(0, 0),
+    SheetSize::new(128, 128),
+);
 const SLOT_SPRITE: &str = "gamemode_switcher/slot";
 const SELECTION_SPRITE: &str = "gamemode_switcher/selection";
 const SLOT_SIZE: i32 = 26;
@@ -124,10 +133,7 @@ impl Plugin for GameModeSwitcherPlugin {
         keys.register(SWITCH);
         keys.register(SPECTATE);
         let mut requests = app.world_mut().get_resource_or_init::<StitchRequests>();
-        requests.extend([StitchRequest::Background {
-            region: WINDOW_REGION,
-            extent: WINDOW.as_uvec2(),
-        }]);
+        requests.extend(StitchRequest::background(WINDOW.texture));
         requests.extend([SLOT_SPRITE, SELECTION_SPRITE]);
         app.add_message::<DebugFeedback>()
             .init_resource::<SwitcherText>()
@@ -177,7 +183,7 @@ fn switch_game_mode(
     >,
     mut switchers: Query<(Entity, &mut GameModeSwitcher)>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
-    connection: Option<Single<&mut ClientConnection>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
     mut feedback: MessageWriter<DebugFeedback>,
     mut commands: Commands,
 ) {
@@ -189,7 +195,8 @@ fn switch_game_mode(
         let selected = switcher.0;
         if keys.just_released(DEBUG_MODIFIER) {
             if let Some(send) = mode_to_send(selected, mode.map(|(current, _)| current), permission)
-                && let Some(mut connection) = connection
+                && let Some(mut connection) =
+                    connection.and_then(|connection| connection.into_inner().writer())
             {
                 connection.write_packet(&ServerboundChangeGameMode { mode: send });
             }
@@ -227,10 +234,11 @@ fn cycle_spectator(
         ),
         With<LocalPlayer>,
     >,
-    mut connection: Option<Single<&mut ClientConnection>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
     mut feedback: MessageWriter<DebugFeedback>,
 ) {
     let presses = chord.presses(SPECTATE);
+    let mut connection = connection.and_then(|connection| connection.into_inner().writer());
     let target = player
         .single()
         .ok()
@@ -244,7 +252,7 @@ fn cycle_spectator(
             )
         });
     for _ in 0..presses {
-        match (target, connection.as_deref_mut()) {
+        match (target, connection.as_mut()) {
             (Some(mode), Some(connection)) => {
                 connection.write_packet(&ServerboundChangeGameMode { mode });
             }
@@ -266,6 +274,7 @@ fn icon_stacks(table: &ItemTable) -> IconStacks {
 }
 
 pub fn draw(
+    atlas: Option<Res<GuiAtlasLayout>>,
     font: Option<Res<Font>>,
     language: Option<Res<ClientLanguage>>,
     table: Option<Res<ItemTable>>,
@@ -280,8 +289,15 @@ pub fn draw(
     }
     for (switcher, mut layer) in &mut switchers {
         layer.redraw();
-        if let (Some(font), Some(_)) = (font.as_deref(), language.as_deref()) {
-            draw_switcher(&mut layer, *size, switcher.0, font, &text, &icons, &stacks);
+        if let (Some(atlas), Some(font), Some(_)) =
+            (atlas.as_deref(), font.as_deref(), language.as_deref())
+        {
+            let frame = SwitcherFrame {
+                size: *size,
+                selected: switcher.0,
+                background: atlas.find_background(WINDOW.texture),
+            };
+            draw_switcher(&mut layer, frame, font, &text, &icons, &stacks);
         }
     }
 }
@@ -303,26 +319,30 @@ pub fn rebuild_switcher_text(language: Res<ClientLanguage>, mut text: ResMut<Swi
     text.map_unchanged(|text| &mut text.hint).set_if_neq(hint);
 }
 
-fn draw_switcher(
-    layer: &mut GuiLayer,
+struct SwitcherFrame {
     size: GuiSize,
     selected: GameMode,
+    background: Option<IRect>,
+}
+
+fn draw_switcher(
+    layer: &mut GuiLayer,
+    frame: SwitcherFrame,
     font: &Font,
     text: &SwitcherText,
     icons: &ItemIcons,
     stacks: &IconStacks,
 ) {
-    let (cx, cy) = (size.width / 2, size.height / 2);
+    let (cx, cy) = (frame.size.width / 2, frame.size.height / 2);
     let mut out = layer.redraw();
-    out.push(sprite(
-        IVec2::new(cx - 62, cy - SLOT_AREA_PADDED - 27),
-        WINDOW,
-        WINDOW_REGION,
-    ));
+    if let Some(region) = frame.background {
+        let at = IVec2::new(cx - 62, cy - SLOT_AREA_PADDED - 27);
+        draw_background(region, at, WINDOW, &mut out);
+    }
     let name = text
         .names
         .iter()
-        .find(|(mode, _)| *mode == selected)
+        .find(|(mode, _)| *mode == frame.selected)
         .map_or(&[][..], |(_, name)| name.as_slice());
     draw_centered_text(font, cx, cy - SLOT_AREA_PADDED - 20, name, &mut out);
     draw_centered_text(font, cx, cy + 5, &text.hint, &mut out);
@@ -332,7 +352,7 @@ fn draw_switcher(
             cy - SLOT_AREA_PADDED,
         );
         layer.push(sprite(at, IVec2::splat(SLOT_SIZE), SLOT_SPRITE));
-        if mode == selected {
+        if mode == frame.selected {
             layer.push(sprite(at, IVec2::splat(SLOT_SIZE), SELECTION_SPRITE));
         }
         if let Some(stack) = stack {
@@ -346,10 +366,12 @@ mod tests {
     use super::*;
     use bevy::input::InputPlugin;
     use bevy::input::keyboard::Key;
+    use bevy::math::Rect;
     use bevy::window::CursorGrabMode;
     use mcrs_minecraft_gui_debug::DebugOverlayPlugin;
     use mcrs_minecraft_gui_fixtures::gui_test_app::{drained, hold, release};
     use mcrs_minecraft_gui_scene::DebugOverlay;
+    use mcrs_minecraft_gui_scene::GuiQuad;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
     fn key_app(permission: u8) -> App {
@@ -440,9 +462,8 @@ mod tests {
 
         use super::*;
         use mcrs_minecraft_gui_fixtures::gui_test_assets::{
-            ATLAS, MODELS, TABLE, corpus_font, corpus_language,
+            ATLAS, MODELS, TABLE, atlas_for, corpus_font, corpus_language,
         };
-        use mcrs_minecraft_gui_scene::GuiQuad;
         use mcrs_minecraft_gui_scene::GuiSize;
         use mcrs_minecraft_gui_scene::SceneIcon;
 
@@ -530,6 +551,110 @@ mod tests {
                     icon(247, 3),
                 ]
             );
+        }
+
+        #[test]
+        fn the_switcher_background_scales_to_the_region_and_draws_when_the_atlas_arrives() {
+            const SIZE: GuiSize = GuiSize {
+                width: 427,
+                height: 240,
+                scale: 1,
+                framebuffer: UVec2::new(427, 240),
+            };
+            fn draw_with_region(
+                In(background): In<Option<IRect>>,
+                font: Res<Font>,
+                text: Res<SwitcherText>,
+                icons: ItemIcons,
+            ) -> Vec<GuiQuad> {
+                let mut layer = GuiLayer::new(GuiBand::Screen, 5);
+                let frame = SwitcherFrame {
+                    size: SIZE,
+                    selected: GameMode::Creative,
+                    background,
+                };
+                let stacks = [const { None }; ICONS.len()];
+                draw_switcher(&mut layer, frame, &font, &text, &icons, &stacks);
+                layer
+                    .quads()
+                    .iter()
+                    .copied()
+                    .filter(|quad| matches!(quad, GuiQuad::Texels { .. }))
+                    .collect()
+            }
+
+            let at = IVec2::new(427 / 2 - 62, 240 / 2 - SLOT_AREA_PADDED - 27);
+            let rect = IRect::from_corners(at, at + IVec2::new(125, 75));
+            let mut app = App::new();
+            app.add_plugins((InputPlugin, GuiScreenPlugin, GameModeSwitcherPlugin))
+                .insert_resource(corpus_font().clone())
+                .insert_resource(corpus_language().clone())
+                .insert_resource(*TABLE)
+                .insert_resource(MODELS.clone())
+                .insert_resource(SIZE)
+                .init_resource::<Time<Real>>();
+            app.world_mut().spawn(GameModeSwitcher(GameMode::Creative));
+            app.update();
+            let texels = |app: &mut App| -> Vec<GuiQuad> {
+                app.world_mut()
+                    .query::<&GuiLayer>()
+                    .single(app.world())
+                    .unwrap()
+                    .quads()
+                    .iter()
+                    .copied()
+                    .filter(|quad| matches!(quad, GuiQuad::Texels { .. }))
+                    .collect()
+            };
+            assert_eq!(texels(&mut app), vec![]);
+
+            let layout = atlas_for(GameModeSwitcherPlugin).layout;
+            app.insert_resource(layout.clone());
+            app.update();
+            let switcher = layout.find_background(WINDOW.texture).unwrap();
+            assert_eq!(switcher.size(), IVec2::splat(128));
+            let switcher_origin = switcher.min.as_vec2();
+            assert_eq!(
+                texels(&mut app),
+                vec![GuiQuad::Texels {
+                    rect,
+                    texels: Rect::from_corners(
+                        switcher_origin,
+                        switcher_origin + Vec2::new(125.0, 75.0),
+                    ),
+                    color: WHITE,
+                }]
+            );
+
+            let origin = IVec2::new(10, 20);
+            for (sheet, expected) in [
+                (
+                    Some(IRect::from_corners(origin, origin + IVec2::splat(256))),
+                    vec![GuiQuad::Texels {
+                        rect,
+                        texels: Rect::from_corners(Vec2::new(10.0, 20.0), Vec2::new(260.0, 170.0)),
+                        color: WHITE,
+                    }],
+                ),
+                (
+                    Some(IRect::from_corners(origin, origin + IVec2::splat(16))),
+                    vec![GuiQuad::Texels {
+                        rect,
+                        texels: Rect::from_corners(
+                            Vec2::new(10.0, 20.0),
+                            Vec2::new(25.625, 29.375),
+                        ),
+                        color: WHITE,
+                    }],
+                ),
+                (None, Vec::new()),
+            ] {
+                let quads = app
+                    .world_mut()
+                    .run_system_cached_with(draw_with_region, sheet)
+                    .unwrap();
+                assert_eq!(quads, expected, "{sheet:?}");
+            }
         }
     }
 

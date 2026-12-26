@@ -15,6 +15,8 @@ import java.security.ProtectionDomain;
 
 public final class Agent {
     private static final String CLIENT = "net/minecraft/client/Minecraft";
+    private static final String WINDOW = "com/mojang/blaze3d/platform/Window";
+    private static final boolean HIDDEN = Boolean.getBoolean("mcrs.hidden");
 
     static Path script;
 
@@ -26,17 +28,35 @@ public final class Agent {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> redefined,
                     ProtectionDomain domain, byte[] bytes) {
-                if (!CLIENT.equals(name)) {
+                boolean window = HIDDEN && WINDOW.equals(name);
+                if (!CLIENT.equals(name) && !window) {
                     return null;
                 }
                 try {
-                    return hook(bytes);
+                    return window ? neverShow(bytes) : hook(bytes);
                 } catch (RuntimeException exception) {
                     exception.printStackTrace();
                     throw exception;
                 }
             }
         });
+    }
+
+    private static byte[] neverShow(byte[] bytes) {
+        ClassFile file = ClassFile.of();
+        CodeTransform nothing = new CodeTransform() {
+            @Override
+            public void atStart(CodeBuilder builder) {
+                builder.return_();
+            }
+
+            @Override
+            public void accept(CodeBuilder builder, CodeElement element) {}
+        };
+        return file.transformClass(file.parse(bytes), ClassTransform.transformingMethodBodies(
+                method -> method.methodName().equalsString("show")
+                        && method.methodType().equalsString("()V"),
+                nothing));
     }
 
     private static byte[] hook(byte[] bytes) {

@@ -1,11 +1,9 @@
 use crate::{ItemsTab, ListKind, ReportError, StackList};
 use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, ResourceLocationBuf};
 use serde::Deserialize;
 use std::collections::BTreeMap;
-
-const VANILLA: ResourceLocation<'static> = rl!("minecraft:vanilla");
 
 const OTHER_TABS: [ResourceLocation<'static>; 3] = [
     creative_mode_tab::HOTBAR,
@@ -69,7 +67,7 @@ impl CreativeReport {
             .unwrap_or_default()
             .iter()
             .map(|flag| flag.as_location())
-            .chain(listed.is_none().then_some(VANILLA))
+            .chain(listed.is_none().then_some(EnabledFeatures::VANILLA))
     }
 }
 

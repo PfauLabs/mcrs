@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_network::join::{
-    Configuration, Join, OnlineLogin, VanillaPack, client_information, log_in,
+    Configuration, ConfigurationStep, Join, OnlineLogin, VanillaPack, client_information, log_in,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::common::{Brand, ServerboundPayload};
@@ -155,11 +155,15 @@ impl Bot {
         loop {
             let (id, body) = io.recv_frame().await.context("configuration")?;
             let id = speech.configuration_id(id);
-            let finished = collected
+            let step = collected
                 .read(id, &body, VanillaPack::Held, &mut io)
                 .context("configuration")?;
-            if finished.is_some() {
-                break;
+            match step {
+                ConfigurationStep::Pending => {}
+                ConfigurationStep::Finished(_) => break,
+                ConfigurationStep::Refused(reason) => {
+                    anyhow::bail!("the server ended the configuration: {reason:?}")
+                }
             }
             io.flush().await?;
         }

@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use mcrs_minecraft_client_session_fixtures::Joined;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
@@ -15,6 +16,7 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
+use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
 use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
@@ -34,9 +36,9 @@ use crate::fixture::body;
 use crate::fixture::client_with_player;
 use crate::fixture::content;
 use crate::fixture::cursor;
+use crate::fixture::joined_client_with_player;
 use crate::fixture::stack;
 use crate::fixture::wire;
-use crate::server::Server;
 
 const OPEN_ID: i32 = 3;
 const STALE_ID: i32 = 4;
@@ -217,6 +219,7 @@ enum Leave {
     ServerClose,
     ClientClose,
     Respawn,
+    StartConfiguration,
 }
 
 struct LeaveRow {
@@ -246,13 +249,24 @@ const LEAVE_ROWS: &[LeaveRow] = &[
         open_after: None,
         sent: &[],
     },
+    LeaveRow {
+        leave: Leave::StartConfiguration,
+        open_after: None,
+        sent: &[],
+    },
 ];
 
 #[test]
 fn a_container_menu_takes_its_holder_and_the_cursor_with_it() {
     for row in LEAVE_ROWS {
-        let (mut app, player) = client_with_player();
-        let mut server = Server::join(&mut app);
+        let (
+            Joined {
+                mut app,
+                mut server,
+                ..
+            },
+            player,
+        ) = joined_client_with_player();
         let world = app.world_mut();
         open_screen(world, OPEN_ID);
         set_slot(world, OPEN_ID, 1, STONES);
@@ -284,6 +298,9 @@ fn a_container_menu_takes_its_holder_and_the_cursor_with_it() {
                     Vec::new().into(),
                 ));
                 world.flush();
+            }
+            Leave::StartConfiguration => {
+                deliver::<ClientboundStartConfiguration>(world, &ClientboundStartConfiguration);
             }
         }
         app.update();
@@ -322,6 +339,7 @@ fn a_container_menu_takes_its_holder_and_the_cursor_with_it() {
         app.update();
         let sent: Vec<i32> = server
             .each_before::<ServerboundContainerClose, ServerboundContainerClick>()
+            .expect("the client sends the packets")
             .iter()
             .map(|packet| packet.container_id.0)
             .collect();

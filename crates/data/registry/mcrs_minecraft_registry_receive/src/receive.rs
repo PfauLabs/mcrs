@@ -1,7 +1,7 @@
 use mcrs_minecraft_datapack::{ReadError, entry_path};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use mcrs_minecraft_registries::{
     Content, Coverage, Declaration, Diagnostics, Entry, EntryTable, Registries, RegistriesBuilder,
@@ -27,6 +27,23 @@ impl Received {
                 None => self.tags.push((registry, tags)),
             }
         }
+    }
+
+    pub fn replace_members(&mut self, mut update: ReceivedTags) {
+        for (registry, tags) in &mut update {
+            let Some((_, held)) = self.tags.iter().find(|(held, _)| held == registry) else {
+                continue;
+            };
+            let left_out: Vec<_> = {
+                let sent: HashSet<_> = tags.iter().map(|(name, _)| name).collect();
+                held.iter()
+                    .filter(|(name, _)| !sent.contains(name))
+                    .map(|(name, _)| (name.clone(), Vec::new()))
+                    .collect()
+            };
+            tags.extend(left_out);
+        }
+        self.replace_tags(update);
     }
 }
 

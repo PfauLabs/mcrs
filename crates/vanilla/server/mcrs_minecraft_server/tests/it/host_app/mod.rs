@@ -46,7 +46,6 @@ use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_registries::EnabledFeatures;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -125,8 +124,7 @@ pub fn make_host_app() -> App {
     app.init_resource::<DimDespawnQueue>();
     app.insert_resource(LevelEntropy(0));
     app.insert_resource(mcrs_minecraft_random::WorldSeed(0));
-    app.insert_resource(crate::support::known_packs());
-    app.init_resource::<EnabledFeatures>();
+    app.insert_resource(crate::support::selected_packs());
     crate::support::insert_registries(&mut app);
 
     app

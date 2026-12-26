@@ -36,7 +36,6 @@ mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
-mcrs_minecraft_protocol.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem", "Win32_System_SystemServices"] }

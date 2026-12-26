@@ -624,7 +624,7 @@ Steps 2 to 4 are implemented. This section lists each place where the code diffe
 above. The text above stays as the record of the design.
 
 - `Registries::stack` and `known_packs` do not exist. `Loaded.stack` holds the pack stack. The new
-  resource `KnownPacks` in `mcrs_minecraft_engine_registries` serves `start_configuration`.
+  resource `SelectedPacks` in `mcrs_minecraft_engine_registries` serves `start_configuration`.
 - `Origin` keeps one field, `known: bool`.
 - `Typed` is in `mcrs_minecraft_datapack`.
 - `mcrs_minecraft_registry_receive` depends on `mcrs_minecraft_datapack`, because it uses

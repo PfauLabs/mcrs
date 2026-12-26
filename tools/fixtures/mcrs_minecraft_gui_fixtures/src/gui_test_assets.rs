@@ -38,7 +38,7 @@ pub const GUI: GuiExtent = GuiExtent::new(427, 240);
 #[must_use]
 pub fn gui_atlas(requests: &StitchRequests) -> GuiAtlasParts {
     build_gui_atlas(
-        ResourceSet::corpus().unwrap().files(),
+        ResourceSet::corpus().unwrap(),
         corpus_font(),
         requests,
         2048,

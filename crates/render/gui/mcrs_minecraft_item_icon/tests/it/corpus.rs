@@ -18,7 +18,7 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation};
 
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
@@ -33,16 +33,13 @@ pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
     .expect("the creative report is in the assets");
     let report = CreativeReport::read(&bytes).expect("the creative report is valid");
     let registries = test_registries();
-    let vanilla = [ResourceLocation::read("minecraft:vanilla")
-        .expect("a valid feature id")
-        .to_buf()];
     let built = BuiltCreativeContent::build(
         &report,
         SessionInputs {
             names: &RegistryNames::new(registries, &TABLE),
             items: &TABLE,
             registries,
-            enabled_features: &vanilla[..],
+            enabled_features: &EnabledFeatures::default(),
             operator: OperatorCondition::Met,
         },
     );

@@ -9,7 +9,9 @@ use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::join::{Configuration, VanillaPack, client_information};
+use mcrs_minecraft_network::join::{
+    Configuration, ConfigurationStep, VanillaPack, client_information,
+};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{FORWARDING_CHANNEL, ForwardingSecret};
 use mcrs_minecraft_profile::Property;
@@ -178,12 +180,14 @@ async fn fakeproxy(
     let mut configuration = Configuration::default();
     loop {
         let (id, body) = io.recv_frame().await.unwrap();
-        let finished = configuration
+        let step = configuration
             .read(id, &body, VanillaPack::Absent, &mut io)
             .unwrap();
         io.flush().await.unwrap();
-        if finished.is_some() {
-            break;
+        match step {
+            ConfigurationStep::Pending => {}
+            ConfigurationStep::Finished(_) => break,
+            ConfigurationStep::Refused(reason) => panic!("the server refused: {reason:?}"),
         }
     }
     io.send_packet(&ServerboundFinishConfiguration)

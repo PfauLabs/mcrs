@@ -5,7 +5,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chat_client::{
     ChatAbilities, ChatLog, ChatScreen, Context, History, Overlay, RequestIds, Tag,
 };
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, LocalPlayer};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
@@ -280,7 +280,7 @@ pub(crate) fn log_messages(
 
 pub(crate) fn request_suggestions(
     mut screens: Query<&mut ChatScreen>,
-    connection: Option<Single<&mut ClientConnection>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
     let Ok(mut screen) = screens.single_mut() else {
         return;
@@ -289,7 +289,8 @@ pub(crate) fn request_suggestions(
     let Some(request) = screen.take_request() else {
         return;
     };
-    if let Some(mut connection) = connection {
+    if let Some(mut connection) = connection.and_then(|connection| connection.into_inner().writer())
+    {
         connection.write_packet(&ServerboundCommandSuggestion {
             id: VarInt(request.id),
             text: Bounded(screen.input().get(..request.end).unwrap_or_default()),

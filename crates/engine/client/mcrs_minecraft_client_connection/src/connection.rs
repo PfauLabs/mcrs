@@ -2,6 +2,7 @@ use crate::connection_end::{ConnectionEnd, close_connection_later};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Commands, On, Query};
+use bevy_ecs::query::QueryData;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Populated;
 use bytes::Bytes;
@@ -20,7 +21,7 @@ use tracing::warn;
 
 #[derive(Component)]
 pub struct ClientConnection {
-    raw: Box<RawConnection>,
+    pub(crate) raw: Box<RawConnection>,
     dispatcher: PacketDispatcher,
     bundle: Option<Vec<(Option<Trigger>, Bytes)>>,
     ended: Option<ConnectionState>,
@@ -67,14 +68,37 @@ impl DeferredRows {
     }
 }
 
-impl WritePacket for ClientConnection {
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub struct PlayConnection {
+    connection: &'static mut ClientConnection,
+    state: &'static ConnectionState,
+}
+
+impl<'w> PlayConnectionItem<'w, '_> {
+    #[must_use]
+    pub fn writer(self) -> Option<PlayWriter<'w>> {
+        (*self.state == ConnectionState::Game)
+            .then(|| PlayWriter(&mut self.connection.into_inner().raw))
+    }
+}
+
+pub struct PlayWriter<'w>(&'w mut RawConnection);
+
+impl WritePacket for PlayWriter<'_> {
     type Error = SendError;
 
     fn write_packet_fallible<P>(&mut self, packet: &P) -> Result<(), SendError>
     where
         P: Encode + Packet,
     {
-        self.raw.write_packet_fallible(packet)
+        const {
+            assert!(
+                matches!(P::STATE, ConnectionState::Game),
+                "only a packet of the play state goes through the play writer"
+            );
+        }
+        self.0.write_packet_fallible(packet)
     }
 }
 
@@ -220,11 +244,15 @@ pub(crate) fn flush(
 
 pub(crate) fn on_keep_alive(
     event: On<Received<GameKeepAlive>>,
-    mut connections: Query<&mut ClientConnection>,
+    mut connections: Query<PlayConnection>,
 ) {
-    let (Some(keep_alive), Ok(mut connection)) =
-        (event.packet(), connections.get_mut(event.entity))
-    else {
+    let (Some(keep_alive), Some(mut connection)) = (
+        event.packet(),
+        connections
+            .get_mut(event.entity)
+            .ok()
+            .and_then(PlayConnectionItem::writer),
+    ) else {
         return;
     };
     connection.write_packet(&ServerboundGameKeepAlive(KeepAlive {

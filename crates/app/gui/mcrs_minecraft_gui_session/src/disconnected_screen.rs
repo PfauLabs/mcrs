@@ -41,6 +41,7 @@ pub struct DisconnectReason(pub Option<Reason>);
 
 #[derive(Clone, Debug)]
 pub enum Reason {
+    Aborted,
     Connection(ConnectionEnd),
     LocalServer(LocalServerError),
     WorldStore(WorldStoreError),
@@ -50,13 +51,14 @@ impl Reason {
     pub(crate) fn title_key(&self) -> &'static str {
         match self {
             Self::Connection(ConnectionEnd::JoinFailed(_)) => "connect.failed",
-            Self::Connection(_) => "disconnect.lost",
+            Self::Aborted | Self::Connection(_) => "disconnect.lost",
             Self::LocalServer(_) | Self::WorldStore(_) => "selectWorld.access_failure",
         }
     }
 
     pub(crate) fn text(&self, language: &ClientLanguage) -> String {
         match self {
+            Self::Aborted => language.get("connect.aborted").to_owned(),
             Self::Connection(ConnectionEnd::Kicked(text)) => language.plain_text(text),
             Self::Connection(ConnectionEnd::JoinFailed(cause)) => language.plain_text(cause),
             Self::Connection(ConnectionEnd::Lost(cause)) => cause.clone(),
@@ -96,6 +98,18 @@ impl WidgetScreen for DisconnectedScreen {
     }
 }
 
+pub(crate) fn centred_cell(padding: i32) -> LayoutCell {
+    LayoutCell {
+        padding: Padding {
+            left: padding,
+            top: padding,
+            right: padding,
+            bottom: padding,
+        },
+        alignment: Alignment { x: 0.5, y: 0.0 },
+    }
+}
+
 pub(crate) fn disconnected_screen(
     screen: GuiExtent,
     language: &ClientLanguage,
@@ -116,27 +130,18 @@ pub(crate) fn disconnected_screen(
         .iter()
         .map(|row| row.iter().map(|span| span.text.as_str()).collect())
         .collect();
-    let cell = |padding| LayoutCell {
-        padding: Padding {
-            left: padding,
-            top: padding,
-            right: padding,
-            bottom: padding,
-        },
-        alignment: Alignment { x: 0.5, y: 0.0 },
-    };
     let children = [
         Child::new(
             text_line_extent(font.str_width(title), None),
-            cell(TEXT_PADDING),
+            centred_cell(TEXT_PADDING),
         ),
         Child::new(
             text_lines_extent(lines.iter().map(|line| font.str_width(line))),
-            cell(TEXT_PADDING),
+            centred_cell(TEXT_PADDING),
         ),
         Child::new(
             GuiExtent::new(BUTTON_WIDTH, BUTTON_HEIGHT),
-            cell(BUTTON_PADDING),
+            centred_cell(BUTTON_PADDING),
         ),
     ];
     let column = Stack::column(0, &children);

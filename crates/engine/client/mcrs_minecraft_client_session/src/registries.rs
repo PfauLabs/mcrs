@@ -1,4 +1,3 @@
-use crate::joined_game::JoinedGamePlugin;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -16,7 +15,6 @@ use mcrs_minecraft_client_connection::{
     close_connection_later, finish_configuration,
 };
 use mcrs_minecraft_datapack::{DirectoryPacks, PackSource, read_vanilla};
-use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_registries::{
     BlockLoadError, WorldClockPlugin, load_block_definitions, load_item_definitions, load_items,
@@ -30,17 +28,19 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_registries::item_table_inputs::ItemTableInputs;
 use mcrs_minecraft_item_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
-use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::configuration::{
     ClientboundFinishConfiguration, ClientboundRegistryData,
 };
+use mcrs_minecraft_protocol::{ConnectionState, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateTags;
 use mcrs_minecraft_registries::{CurrentRegistries, Diagnostics, Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_receive::{Received, receive};
+use mcrs_minecraft_resource::EnabledFeatures;
 
 use crate::collision_tables::{ClientPhysicsTables, build_collision_tables};
-use crate::joined_game::CurrentDimension;
+use crate::joined_game::{JoinedGamePlugin, PlayPhase};
 use crate::receive_error::ReceiveError;
 use crate::received::{received, received_tags};
 use crate::session::session_boundary;
@@ -53,10 +53,32 @@ const REPORTS: Reports<'static> = Reports {
 #[derive(Resource)]
 pub struct LocalCorpus(DirectoryPacks);
 
-#[derive(Component)]
+#[derive(Component, Default)]
 pub struct LastConfiguration {
     pub received: Received,
+    pub enabled_features: EnabledFeatures,
     pub vanilla_known: bool,
+}
+
+impl LastConfiguration {
+    fn next(
+        previous: Option<&Self>,
+        configuration: &Configuration,
+    ) -> mcrs_minecraft_protocol::Result<Self> {
+        let kept = previous.filter(|_| configuration.registry_data.is_empty());
+        Ok(Self {
+            received: received(
+                configuration,
+                kept.map(|last| last.received.clone()).unwrap_or_default(),
+            )?,
+            enabled_features: configuration
+                .enabled_features
+                .clone()
+                .or_else(|| previous.map(|last| last.enabled_features.clone()))
+                .unwrap_or_default(),
+            vanilla_known: kept.map_or(configuration.vanilla_known, |last| last.vanilla_known),
+        })
+    }
 }
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -193,57 +215,47 @@ fn install(
     (assets, blocks): (&AssetServer, &Blocks),
     (cache, current): (&ItemTableCache, Option<&ItemTable>),
     mut commands: Commands<'_, '_>,
-) {
+) -> Result<(), ReceiveError> {
     let inputs = ItemTableInputs::of(&registries);
     let reused = cache
         .0
         .as_ref()
         .filter(|baked| baked.inputs == inputs)
         .map(|baked| baked.table);
-    let loaded = match reused {
+    let LoadedItems { definitions, table } = match reused {
         Some(table) => load_item_definitions(assets, &registries, &table, blocks)
             .map(|definitions| LoadedItems { definitions, table }),
         None => load_items(assets, &registries, blocks),
-    };
-    match loaded {
-        Ok(LoadedItems { definitions, table }) => {
-            info!(
-                items = definitions.len(),
-                rebaked = reused.is_none(),
-                "derived the item table from the session registries"
-            );
-            commands.insert_resource(Items(Arc::new(definitions)));
-            if reused.is_none() || current.is_none() {
-                commands.insert_resource(table);
-            }
-            if reused.is_none() {
-                commands.insert_resource(ItemTableCache(Some(BakedItemTable { inputs, table })));
-            }
-        }
-        Err(error) => {
-            error!(%error, "the item definitions do not fit the session registries");
-            commands.remove_resource::<CurrentRegistries>();
-            commands.remove_resource::<Items>();
-            commands.remove_resource::<ItemTable>();
-            return;
-        }
+    }
+    .map_err(ReceiveError::Items)?;
+    info!(
+        items = definitions.len(),
+        rebaked = reused.is_none(),
+        "derived the item table from the session registries"
+    );
+    commands.insert_resource(Items(Arc::new(definitions)));
+    if reused.is_none() || current.is_none() {
+        commands.insert_resource(table);
+    }
+    if reused.is_none() {
+        commands.insert_resource(ItemTableCache(Some(BakedItemTable { inputs, table })));
     }
     commands.insert_resource(CurrentRegistries::new(registries));
+    Ok(())
 }
 
 fn load_server_registries(
     event: On<RegistriesReceived>,
+    connections: Query<&LastConfiguration>,
     corpus: Option<Res<LocalCorpus>>,
     assets: Res<AssetServer>,
     blocks: Res<Blocks>,
     (cache, current): (Res<ItemTableCache>, Option<Res<ItemTable>>),
     mut commands: Commands,
 ) {
-    let configuration = match received(&event.configuration) {
-        Ok(received) => LastConfiguration {
-            received,
-            vanilla_known: event.configuration.vanilla_known,
-        },
+    let previous = connections.get(event.entity).ok();
+    let configuration = match LastConfiguration::next(previous, &event.configuration) {
+        Ok(configuration) => configuration,
         Err(error) => {
             close_connection_later(
                 commands.reborrow(),
@@ -256,14 +268,16 @@ fn load_server_registries(
             return;
         }
     };
-    match load_registries(&configuration, corpus.as_deref()) {
-        Ok(loaded) => {
-            install(
-                loaded,
-                (&assets, &blocks),
-                (&cache, current.as_deref()),
-                commands.reborrow(),
-            );
+    let installed = load_registries(&configuration, corpus.as_deref()).and_then(|loaded| {
+        install(
+            loaded,
+            (&assets, &blocks),
+            (&cache, current.as_deref()),
+            commands.reborrow(),
+        )
+    });
+    match installed {
+        Ok(()) => {
             commands.entity(event.entity).insert(configuration);
             finish_configuration(commands.reborrow(), event.entity);
         }
@@ -301,22 +315,25 @@ fn replace_server_tags(
         );
         return;
     };
-    last.received.replace_tags(received_tags(update.registries));
-    match load_registries(&last, corpus.as_deref()) {
-        Ok(loaded) => install(
+    last.received
+        .replace_members(received_tags(update.registries));
+    let installed = load_registries(&last, corpus.as_deref()).and_then(|loaded| {
+        install(
             loaded,
             (&assets, &blocks),
             (&cache, current.as_deref()),
             commands.reborrow(),
-        ),
-        Err(error) => close_connection_later(
+        )
+    });
+    if let Err(error) = installed {
+        close_connection_later(
             commands.reborrow(),
             event.entity,
             ConnectionEnd::PacketError {
                 packet: ClientboundUpdateTags::NAME,
                 cause: error.to_string(),
             },
-        ),
+        );
     }
 }
 
@@ -336,7 +353,7 @@ fn check_corpus_version(assets: &AssetServer) -> Result<(), String> {
 
 fn clear_derived_tables(
     mut clocks: ResMut<WorldClocks>,
-    dimensions: Query<Entity, With<CurrentDimension>>,
+    connections: Query<Entity, With<ConnectionState>>,
     mut commands: Commands,
 ) {
     commands.remove_resource::<CurrentRegistries>();
@@ -347,10 +364,8 @@ fn clear_derived_tables(
     if !clocks.is_empty() {
         *clocks = WorldClocks::default();
     }
-    for connection in &dimensions {
-        commands
-            .entity(connection)
-            .remove::<(CurrentDimension, WeatherLevel)>();
+    for connection in &connections {
+        commands.entity(connection).remove::<PlayPhase>();
     }
 }
 
@@ -403,7 +418,7 @@ mod tests {
     fn the_client_gets_every_table_and_tag_of_the_reports_from_the_server() {
         let configuration = LastConfiguration {
             received: sent_by(test_registries(), ClientPacks::Unknown),
-            vanilla_known: false,
+            ..LastConfiguration::default()
         };
         let (registries, _) = load_registries(&configuration, None).unwrap();
         let items = test_item_table();
@@ -440,7 +455,8 @@ mod tests {
                         (&assets, &blocks),
                         (&cache, current.as_deref()),
                         commands.reborrow(),
-                    );
+                    )
+                    .unwrap();
                 },
             )
             .unwrap();

@@ -4,6 +4,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_resource::EnabledFeatures;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -13,8 +14,6 @@ use crate::SaveLock;
 use crate::level::{decode, uuid_from_ints};
 
 const CONVERSION_STORAGE_VERSION: i32 = 19132;
-
-const VANILLA_FEATURE: &str = "minecraft:vanilla";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldSummary {
@@ -184,9 +183,11 @@ impl SummaryData {
                 .difficulty_settings
                 .is_some_and(|difficulty| difficulty.hardcore),
             allow_commands: self.allow_commands.unwrap_or(game_type == 1),
-            experimental: self
-                .enabled_features
-                .is_some_and(|features| features.iter().any(|flag| flag != VANILLA_FEATURE)),
+            experimental: self.enabled_features.is_some_and(|features| {
+                features
+                    .iter()
+                    .any(|flag| EnabledFeatures::VANILLA != **flag)
+            }),
             host: self
                 .singleplayer_uuid
                 .and_then(|ints| <[i32; 4]>::try_from(ints).ok())

@@ -74,7 +74,6 @@ sources:
   - issue:131
   - issue:137
   - issue:1032
-  - issue:1031
   - issue:1036
   - issue:1021
   - issue:1022
@@ -160,7 +159,6 @@ mcrs has its own client, written in Rust on Bevy and wgpu. You can explore world
 | Weather (rain, snow, lightning) | <Status issue={341} />. Today rain only dims the sun and the moon |
 | Combat | The client ignores velocity packets for its own player, so received knockback is missing, as is camera tilt on a hit. Attack sounds remain follow-up work on the server[^1106] |
 | Creative inventory details | Saved hotbars have no content (<Status issue={1032} />) |
-| Creative session settings | The client assumes only the `minecraft:vanilla` feature flag (<Status issue={1031} />) |
 | Item icons | Special models such as chests and shields draw no icon. Dynamic icons such as clocks and compasses do not refresh while their slot stays unchanged (<Status issue={1036} />) |
 | Item tooltips | Enchantment lines are missing (<Status issue={1021} />), and the advanced component count can be low (<Status issue={1023} />). Disabled-item warnings and map summaries are not filled in yet, and creative stew tooltips do not list effects |
 | A web build | <Status issue={344} />. Chrome draws the world over WebGPU and over WebGL2. On WebGL2 the browser draws no mobs, and the CPU and GPU times of the web build are not measured yet |

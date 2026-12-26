@@ -4,13 +4,15 @@ use std::path::PathBuf;
 use bevy::asset::io::file::FileAssetReader;
 use bevy::ecs::system::NonSendMarker;
 use bevy::prelude::*;
-use mcrs_minecraft_client_connection::{CancelJoin, ConnectionEnded, JoinRequest};
+use mcrs_minecraft_client_connection::{
+    CancelJoin, ClientConnection, ConnectionEnded, JoinRequest,
+};
 use mcrs_minecraft_client_local_world::{
     LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldError,
     OpenLocalWorld, WorldStoreError,
 };
 use mcrs_minecraft_client_options::VIEW_DISTANCE_DEFAULT;
-use mcrs_minecraft_client_session::{JoinedGame, RequestedViewDistance};
+use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_client_world_time::{LocalWorldPause, world_ticks_run};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_datapack::DirectoryPacks;
@@ -103,14 +105,12 @@ impl Plugin for LocalServerPlugin {
 fn follow_world_pause(
     server: Option<ResMut<LocalServerThread>>,
     settings: Res<Settings>,
-    joined: Query<(), With<JoinedGame>>,
+    connections: Query<(), With<ClientConnection>>,
     top: Query<&WorldPause, With<TopScreen>>,
     mut pause: ResMut<LocalWorldPause>,
 ) {
-    let in_play = !joined.is_empty();
     let paused = server.is_some()
         && !settings.0.open_to_lan
-        && in_play
         && top.iter().any(|screen| *screen == WorldPause::Pause);
     let wish = if paused {
         PauseWish::Pause
@@ -121,7 +121,7 @@ fn follow_world_pause(
         return;
     }
     match server {
-        Some(mut server) if in_play => server.thread.set_paused(wish),
+        Some(mut server) if !connections.is_empty() => server.thread.set_paused(wish),
         Some(_) => return,
         None => {}
     }

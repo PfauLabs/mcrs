@@ -13,8 +13,8 @@ architecture.
 ### 0.1 Terms
 
 - **GUI unit**: as `client-chat.md`, section 0.1, defines it.
-- **GUI sprite**: an image of the GUI atlas. The name `ns:p` of a GUI sprite is the file
-  `assets/ns/textures/gui/sprites/p.png` of the resource pack.
+- **GUI sprite**: an image of the atlas `minecraft:gui` (`resource-pack-layers.md`, RPL-TEX-008).
+  A resource pack can add, replace or remove it through `atlases/gui.json`.
 - **Sprite metadata**: the file with the same path as the image and the extra extension
   `.mcmeta`. It is JSON.
 - **Scaling**: the value of the field `gui.scaling` of the sprite metadata (GSPR-META-001).
@@ -63,12 +63,12 @@ A colour is a 32-bit ARGB value in hexadecimal.
 ### 0.5 Scope
 
 In scope: the `gui` section of the sprite metadata, the three scaling types, the missing
-sprite, and the glint over an item icon in the GUI. The `texture` section of the metadata of the
-glint texture is in scope (GSPR-GLINT-001).
+sprite, and the glint over an item icon in the GUI. The effect of the `animation` section of the
+sprite metadata is in scope (GSPR-META-003). The `texture` section of the metadata of the glint
+texture is in scope (GSPR-GLINT-001).
 
-Out of scope: the animation section of the sprite metadata, the `texture` section of each other
-sprite, the layout of
-the atlas, and the tint colour of a draw. The glint of an item in the world, in the hand and on
+Out of scope: the `texture` section of each other sprite, the layout of the atlas, and the tint
+colour of a draw. The glint of an item in the world, in the hand and on
 armour is out of scope. The colour of an item icon before the glint is out of scope.
 
 ---
@@ -102,6 +102,7 @@ armour is out of scope. The colour of an item icon before the glint is out of sc
      repeated key and a field that the table does not name.
 - **Postconditions:** the `width` and the `height` of `tile` and `nine_slice` are the size of
   the sprite in GUI units. The size of the image in pixels does not change them.
+- **Edge cases:** GSPR-META-004 states the GUI sprites that use their scaling.
 - **Example:**
 
 ```json
@@ -125,6 +126,46 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 - **Postconditions:** an error in one sprite metadata never stops the load of the resource pack.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+
+### GSPR-META-003: The section `animation` of a GUI sprite
+
+- **Observer:** a player: the look of a GUI sprite whose sprite metadata has the section `animation`.
+- **Behavior:**
+  1. The section `animation` has no effect. The GUI sprite is the whole image, with all its frames,
+     and it does not change with time.
+  2. A content error in the section `animation` is not an error of GSPR-META-002.
+- **Example:** the image has 16 × 128 pixels, and the section is `{"frametime": 2}`. In a target of
+  16 × 16 GUI units, the player sees eight frames, one below the other. Each frame is 16 × 2 GUI
+  units.
+
+Provenance: `design`. Kind: deviation (GSPR-DEV-002). Confidence: high.
+
+### GSPR-META-004: The GUI sprites that use their scaling
+
+- **Observer:** a player: the look of a GUI sprite in a target that does not have the size of the
+  sprite.
+- **Behavior:**
+  1. The GUI sprites of the table use the scaling of GSPR-META-001. Each name has the namespace
+     `minecraft`.
+
+| Names | Sprites |
+|-------|---------|
+| `tooltip/` | `background`, `frame` |
+| `widget/` | `button`, `button_highlighted`, `button_disabled` |
+| `widget/` | `slider`, `slider_highlighted`, `slider_handle`, `slider_handle_highlighted` |
+| `widget/` | `checkbox`, `checkbox_highlighted`, `checkbox_selected`, `checkbox_selected_highlighted` |
+| `widget/` | `text_field`, `text_field_highlighted`, `scroller_background`, `scroller` |
+| `widget/` | `tab`, `tab_highlighted`, `tab_selected`, `tab_selected_highlighted` |
+| `icon/` | `language`, `accessibility` |
+
+  2. Each other GUI sprite draws as `stretch` (GSPR-DRAW-001), with each value of its scaling. The
+     two sprites of a tooltip style are the exception (`client-tooltip.md`, TIP-BG-002).
+  3. An error of GSPR-META-002 has its result for each GUI sprite, also for a sprite of item 2.
+- **Example:** the vanilla pack gives `minecraft:container/slot_highlight_back` a `nine_slice`
+  scaling of 24 × 24. The sprite stretches over its target of 24 × 24 GUI units (CCS-LAY-005 of
+  `client-container-screen.md`). A `tile` scaling of 8 × 8 from a pack does not repeat the image.
+
+Provenance: `design`. Kind: deviation (GSPR-DEV-003). Confidence: high.
 
 ---
 
@@ -362,3 +403,32 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Bug reference:** none.
 - **Test:** a differential test compares the scale, the angle, the motion and the blend of the
   glint with the vanilla resource pack. It does not compare the origin of a sprite.
+
+### GSPR-DEV-002: A GUI sprite has no animation
+
+- **Rule:** GSPR-META-003.
+- **Reference:** the GUI sprite shows one frame at a time. The section `animation` gives the size,
+  the order and the time of the frames (RPL-TEX-002 and RPL-TEX-010 of `resource-pack-layers.md`). A
+  content error in the section makes the sprite the missing sprite.
+- **Reason:** mcrs draws each GUI sprite from one still image.
+- **Visible to the client:** yes, for a GUI sprite with the section `animation`. With mcrs, the
+  player sees all frames at the same time, and each frame is compressed. In the vanilla pack, these
+  sprites have the section:
+  - `hud/locator_bar_arrow_up` and `hud/locator_bar_arrow_down`;
+  - `icon/music_notes` and `icon/trial_available`;
+  - `realm_status/expires_soon`;
+  - `widget/loading`.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare a GUI sprite with the section `animation`.
+
+### GSPR-DEV-003: Only some GUI sprites use their scaling
+
+- **Rule:** GSPR-META-004.
+- **Reference:** each GUI sprite uses the scaling of its sprite metadata.
+- **Reason:** mcrs keeps the scaling only for the sprites of the tooltip and of the widgets, whose
+  targets have many sizes. It finds each other GUI sprite as an image without its scaling.
+- **Visible to the client:** yes, for a GUI sprite of GSPR-META-004, item 2, with a `tile` or a
+  `nine_slice` scaling. The result is different when the target does not have the `width` and
+  the `height` of the scaling. With mcrs, the borders and the tiles of the sprite are stretched.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare such a GUI sprite in a target of another size.

@@ -1,5 +1,5 @@
 use crate::connection::ClientConnection;
-use crate::connection_end::{ConnectionEnd, close_connection_later};
+use crate::connection_end::{ConnectionEnd, close_connection_later, configuration_end};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
@@ -7,7 +7,7 @@ use bevy_ecs::prelude::{Commands, On, Query, Res};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::join::{Configuration, VanillaPack};
+use mcrs_minecraft_network::join::{Configuration, ConfigurationStep, VanillaPack};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
@@ -30,7 +30,7 @@ pub fn finish_configuration(mut commands: Commands, connection: Entity) {
             return;
         };
         if let Some(mut client) = entity.get_mut::<ClientConnection>() {
-            client.write_packet(&ServerboundFinishConfiguration);
+            client.raw.write_packet(&ServerboundFinishConfiguration);
         }
         if let Some(mut state) = entity.get_mut::<ConnectionState>() {
             state.set_if_neq(ConnectionState::Game);
@@ -55,21 +55,21 @@ pub(crate) fn on_configuration_packet<R: Row>(
         } else {
             VanillaPack::Absent
         },
-        &mut *connection,
+        &mut *connection.raw,
     ) {
-        Ok(None) => {}
-        Ok(Some(configuration)) => commands.trigger(RegistriesReceived {
+        Ok(ConfigurationStep::Pending) => {}
+        Ok(ConfigurationStep::Finished(configuration)) => commands.trigger(RegistriesReceived {
             entity: event.entity,
             configuration,
         }),
-        Err(error) => close_connection_later(
+        Ok(ConfigurationStep::Refused(reason)) => close_connection_later(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::PacketError {
-                packet: <R::Packet<'static> as Packet>::NAME,
-                cause: format!("{error}"),
-            },
+            ConnectionEnd::Kicked(reason),
         ),
+        Err(error) => {
+            close_connection_later(commands.reborrow(), event.entity, configuration_end(error));
+        }
     }
 }
 
@@ -84,7 +84,9 @@ pub(crate) fn on_start_configuration(
     let Ok((mut connection, mut state, mut collected)) = connections.get_mut(event.entity) else {
         return;
     };
-    connection.write_packet(&ServerboundConfigurationAcknowledged);
+    connection
+        .raw
+        .write_packet(&ServerboundConfigurationAcknowledged);
     state.set_if_neq(ConnectionState::Configuration);
     collected.set_if_neq(Configuration::default());
 }

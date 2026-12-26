@@ -7,14 +7,14 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
+use mcrs_minecraft_protocol::table::Row;
 
 use crate::RemoteMenu;
 use crate::leave_container_menu;
 use crate::shows_inventory_menu;
 
-pub(crate) fn respawn(
-    _: On<Received<ClientboundRespawn>>,
+pub(crate) fn leave_world<R: Row>(
+    _: On<Received<R>>,
     player: Single<(Entity, &PlayerHolders, &Menus)>,
     holders: Query<&Slots>,
     mut commands: Commands,

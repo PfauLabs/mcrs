@@ -17,7 +17,7 @@ needs them.
 - The terms of `registry.md` §0.1 apply. "Key", "tag", "inline value" and "entry set" have the meaning of REG-REF-001.
 - The provenance labels and confidence levels of `registry.md` §0.3 apply.
 - The names rule of `registry.md` §0.7 applies. This document names data, never code.
-- The rule prefix is `REG-FLD`. The prefix `REG-FLD-DEV` names an intentional deviation (section 11). Rules 001 to 099 are general. Rules 101 to 133 are the synced registries, in the order of REG-NET-004. Rules from 200 are value types.
+- The rule prefix is `REG-FLD`. The prefix `REG-FLD-DEV` names an intentional deviation (section 11). Rules 001 to 099 are general. Rules 101 to 134 are the synced registries, in the order of REG-NET-004. Rules from 200 are value types.
 
 ### 0.2 How to read a rule
 

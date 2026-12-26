@@ -1,10 +1,10 @@
 use crate::anim;
 use crate::atlas_notice::AtlasNotice;
-use crate::atlas_sources::{Atlases, Listing, Origin};
+use crate::atlas_sources::{Atlases, Listing, Origin, read_origin};
 use crate::resource_set::ResourceSet;
 use crate::sprite_atlas::{ArrayPlan, MISSING_SPRITE, SpriteAtlas, SpriteLimits};
 use crate::sprite_error::SpriteError;
-use crate::sprite_image::{Source, argb, rgba};
+use crate::sprite_image::Source;
 use bevy::prelude::*;
 use core::num::NonZero;
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
@@ -80,7 +80,7 @@ pub struct SpriteRegistry {
 
 impl Default for SpriteRegistry {
     fn default() -> Self {
-        let missing = Source::missing(SpriteAtlas::Block);
+        let missing = Source::new(RgbaImage::missing(), None, SpriteAtlas::Block);
         Self {
             arrays: vec![SpriteArray {
                 size: missing.width,
@@ -231,41 +231,14 @@ impl SpriteRegistry {
     ) -> Result<Source, SpriteError> {
         let path = pack_path(location, "textures", "png");
         match self.atlases.find(pack, location, &mut self.notices) {
-            Listing::Listed {
-                atlas,
-                origin: Origin::Texture(texture),
-            } => Source::read(pack, &texture, atlas),
-            Listing::Listed {
-                atlas,
-                origin: Origin::Permuted { texture, mapping },
-            } => {
-                let mut source = Source::image(pack, texture, atlas)?;
-                for pixel in source.data.as_chunks_mut::<4>().0 {
-                    *pixel = rgba(mapping.apply(argb(pixel)));
-                }
-                Ok(source)
+            Listing::Listed((atlas, origin)) => {
+                let animation = match &origin {
+                    Origin::Texture(texture) => anim::read(pack, texture)?,
+                    Origin::Permuted { .. } | Origin::Region { .. } | Origin::Missing => None,
+                };
+                let image = read_origin(pack, location, &origin, None)?;
+                Ok(Source::new(image, animation, atlas))
             }
-            Listing::Listed {
-                atlas,
-                origin:
-                    Origin::Region {
-                        texture,
-                        region,
-                        divisor,
-                    },
-            } => {
-                let image = Source::image(pack, texture, atlas)?;
-                Ok(region
-                    .rectangle(divisor, (image.width, image.height))
-                    .map_or_else(
-                        || Source::missing(atlas),
-                        |rectangle| image.crop(&rectangle),
-                    ))
-            }
-            Listing::Listed {
-                atlas,
-                origin: Origin::Missing,
-            } => Ok(Source::missing(atlas)),
             Listing::Unlisted if pack.get(&path).is_some() => {
                 Source::read(pack, &path, SpriteAtlas::Block)
             }
@@ -1034,15 +1007,7 @@ mod tests {
         let image: Vec<u8> = (0..height)
             .flat_map(|y| (0..width).flat_map(move |x| [x as u8, y as u8, 0, 255]))
             .collect();
-        let mut encoded = Vec::new();
-        let mut encoder = png::Encoder::new(&mut encoded, width, height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder
-            .write_header()
-            .unwrap()
-            .write_image_data(&image)
-            .unwrap();
-        encoded
+        crate::sprite_image::encoded_rgba(width, height, &image)
     }
 
     #[test]
@@ -1150,17 +1115,35 @@ mod tests {
     #[test]
     fn an_unstitched_region_takes_the_pixels_of_its_rectangle_or_the_missing_texture() {
         const GRID: &str = r#""divisor_x":4,"divisor_y":2,"#;
-        for (divisors, region, expected) in [
+        let out_of_bounds = SpriteError::RegionOutOfBounds {
+            id: "minecraft:block/part".to_owned(),
+            path: "minecraft/textures/block/sheet.png".to_owned(),
+            image: (4, 2),
+        };
+        for (divisors, region, expected, errors) in [
             (
                 GRID,
                 r#""x":1.9,"y":1,"width":1,"height":1"#,
                 vec![1, 1, 0, 255],
+                vec![],
             ),
-            ("", r#""x":0,"y":0,"width":2,"height":1"#, missing_pixels()),
+            (
+                r#""divisor_x":49,"divisor_y":2,"#,
+                r#""x":0,"y":0,"width":49,"height":1"#,
+                [0, 0, 0, 255, 1, 0, 0, 255, 2, 0, 0, 255].repeat(3),
+                vec![],
+            ),
+            (
+                "",
+                r#""x":0,"y":0,"width":2,"height":1"#,
+                missing_pixels(),
+                vec![out_of_bounds.clone()],
+            ),
             (
                 GRID,
                 r#""x":4,"y":0,"width":1,"height":1"#,
                 missing_pixels(),
+                vec![out_of_bounds],
             ),
         ] {
             let atlas = format!(
@@ -1180,7 +1163,10 @@ mod tests {
             let mut registry = SpriteRegistry::default();
             registry.load_atlases(&pack, SpriteLimits::default());
             assert_eq!(registry.take_notices(), []);
-            let part = registry.intern(&pack, "minecraft:block/part").unwrap();
+            let mut lacking = Vec::new();
+            let part =
+                sprite_or_missing(registry.intern(&pack, "minecraft:block/part"), &mut lacking);
+            assert_eq!(lacking, errors, "{atlas}");
             assert_eq!(registry.frames(part), [expected.as_slice()], "{atlas}");
         }
     }

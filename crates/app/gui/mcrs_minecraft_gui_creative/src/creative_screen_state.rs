@@ -109,9 +109,7 @@ impl CreativeScreenState {
 
     pub fn content_changed(&mut self, content: &CreativeTabContent) {
         self.match_search(content);
-        if self.selected().kind() == CreativeTabKind::Items
-            && content.tab_list(self.selected).is_empty()
-        {
+        if !content.visible_tabs().contains(self.selected) {
             self.apply_selection(CreativeTab::FIRST, SearchReset::Clear, content);
             return;
         }

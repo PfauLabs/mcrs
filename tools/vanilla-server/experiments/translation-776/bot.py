@@ -82,6 +82,11 @@ def read_varint(data, pos):
             return result, pos
 
 
+def read_string(data, pos):
+    length, pos = read_varint(data, pos)
+    return data[pos:pos + length].decode(), pos + length
+
+
 def string(text):
     raw = text.encode()
     return varint(len(raw)) + raw

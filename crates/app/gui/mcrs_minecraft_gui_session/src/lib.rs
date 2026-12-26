@@ -1,6 +1,7 @@
 mod disconnected_screen;
 mod level_loading_screen;
 mod message_screen;
+mod reconfiguring_screen;
 mod session_screens;
 mod session_screens_plugin;
 #[cfg(test)]

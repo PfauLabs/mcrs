@@ -5,7 +5,9 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_connection::PlayWriter;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_item::Stacks;
@@ -16,7 +18,6 @@ use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -229,7 +230,7 @@ struct ClientWorld<'a, 'w, 's> {
     store: Mut<'a, ColumnStore>,
     predictions: Mut<'a, BlockPredictions>,
     blocks: &'a BlockDefinitions,
-    connection: &'a mut ClientConnection,
+    connection: PlayWriter<'a>,
     permission: PermissionLevel,
     piercing: bool,
     using_item: bool,
@@ -344,7 +345,7 @@ fn attack(
     >,
     stacks: Option<Stacks>,
     tick: Option<Res<GuiTick>>,
-    connection: Option<Single<(&mut ClientConnection, &ConnectionState)>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
@@ -357,7 +358,7 @@ fn attack(
         attributes
             .map(Attributes::instances)
             .and_then(Reach::from_instances),
-        connection,
+        connection.and_then(|connection| connection.into_inner().writer()),
         mode,
         blocks,
         store,
@@ -365,10 +366,6 @@ fn attack(
     ) else {
         return;
     };
-    let (mut connection, state) = connection.into_inner();
-    if *state != ConnectionState::Game {
-        return;
-    }
     let target = pick(
         transform,
         motion.as_deref(),
@@ -389,7 +386,7 @@ fn attack(
         store: store.into(),
         predictions: predictions.into(),
         blocks: &blocks,
-        connection: &mut connection,
+        connection,
         permission: permission.copied().unwrap_or_default(),
         piercing: slots
             .zip(selected)

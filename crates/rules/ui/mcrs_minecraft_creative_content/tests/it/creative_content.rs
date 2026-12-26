@@ -19,7 +19,6 @@ use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_item_table, test_packs, test_registries,
 };
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 
 const REPORT: &str = r#"{
   "item_features": { "minecraft:cyan_wool": ["minecraft:vanilla", "minecraft:trade_rebalance"] },
@@ -430,7 +429,7 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
             Session::HugeLevel => &HUGE_LEVEL_REGISTRIES,
         };
         let names = RegistryNames::new(registries, &ITEMS);
-        let features: Vec<ResourceLocationBuf> = row
+        let features = row
             .features
             .iter()
             .map(|flag| location(flag).to_buf())

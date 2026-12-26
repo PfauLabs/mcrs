@@ -16,7 +16,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### resource
 
-- `mcrs_minecraft_resource`: Resource locations, resource keys, tag keys and registry keys
+- `mcrs_minecraft_resource`: Resource locations, resource keys, tag keys, registry keys and the enabled feature flags
 - `mcrs_minecraft_resource_id`: Registry ids, tag ids and their resolution from names and back
 
 ### Other

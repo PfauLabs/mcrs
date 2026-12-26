@@ -62,12 +62,11 @@ fn on_joined(
         if let Some(bases) = mcrs_minecraft_entity::attribute_bases(EntityType::Player) {
             spawn_attributes(player.reborrow(), AttributeInstances::new(bases));
         }
-        let player = player.id();
-        commands.run_system_cached_with(restore_holders, (player, PlayerItems::default()));
-        player
+        player.id()
     } else {
         return;
     };
+    commands.run_system_cached_with(restore_holders, (player, PlayerItems::default()));
     commands.entity(player).insert(game_modes(&settings.spawn));
     commands.trigger(LocalPlayerSpawned {
         entity: player,
