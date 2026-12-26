@@ -2104,6 +2104,7 @@ Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high
 | The key has a `dimension.dat`, and the storage of the template is not the saved storage. The error names both. | create when the dimension does not exist |
 | The storage is "world", no source has the key, and `region` of the dimension directory has a region file. | create |
 | The dimension opens at the start, and its storage is "read-only folder" or "memory". | create; a change of the setting |
+| The key has no `dimension.dat`, and another source of DIM-GEN-004 has it. | a change of the setting "opens at the start" |
 | The path of the storage "folder" is not valid Unicode. | create |
 | The path is in the save directory of the server (SAVE-LOCK-004). | create |
 | The world is read-only, and the storage is "folder". | create |
@@ -2211,6 +2212,9 @@ Each compound in `dimensions` has one key:
   another value.
 - **Content:** the file holds only created dimensions with the storage "world" or "folder". Each
   other dimension of the start list opens at each start without an entry.
+- **Other source:** a key that has a recipe only in another source of DIM-GEN-004 gets no entry. A
+  call that opens it with a template writes no entry. A change of the setting "opens at the start"
+  gets an error for both values. For a key with no recipe, a call can remove the entry.
 - **Write:** the server writes the file each time its content changes:
   - A call creates or opens a dimension with a template. The template states whether the dimension
     opens at the start, also for a saved dimension. The key then comes in or goes out, and the entry

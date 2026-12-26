@@ -83,8 +83,6 @@ pub enum DimensionError {
     },
     #[error("the dimension was not built: {0}")]
     NotBuilt(String),
-    #[error("the opening that this order waited for failed: {0}")]
-    EarlierOpening(String),
     #[error("the registries are not loaded")]
     NoRegistries,
     #[error(transparent)]

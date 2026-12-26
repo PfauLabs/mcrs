@@ -19,9 +19,11 @@ use mcrs_engine_store::{
     Backing, ChunkVersion, SharedStore, StoreInput, StoreOutput, VersionedChunk,
 };
 use mcrs_minecraft_core::WorldDifficulty;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::RegionDisk;
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::Autosave;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
@@ -116,6 +118,16 @@ impl ClosingStore {
     }
 }
 
+fn record_end(unwritten: &mut BTreeSet<Entity>, closed: Entity, written: bool) {
+    if !written {
+        unwritten.insert(closed);
+        tracing::error!(
+            label = ?closed,
+            "the columns of a closed dimension were not all written"
+        );
+    }
+}
+
 impl PendingDisk {
     fn into_store(mut self) -> SharedStore<RegionDisk> {
         for input in self.held {
@@ -126,6 +138,7 @@ impl PendingDisk {
 }
 
 struct Retiring {
+    key: Option<ResourceKeyBuf<Dimension>>,
     dim: Dim,
     stage: RetireStage,
 }
@@ -254,18 +267,23 @@ impl DimCells {
         }
     }
 
-    pub(crate) fn remove(&mut self, label: Entity) -> bool {
+    pub(crate) fn remove(&mut self, label: Entity, key: Option<ResourceKeyBuf<Dimension>>) -> bool {
         let Some(dim) = self.dims.remove(&label) else {
             return false;
         };
         self.retiring.insert(
             label,
             Retiring {
+                key,
                 dim,
                 stage: RetireStage::Leaving,
             },
         );
         true
+    }
+
+    pub(crate) fn retiring_key(&self, label: Entity) -> Option<&ResourceKeyBuf<Dimension>> {
+        self.retiring.get(&label)?.key.as_ref()
     }
 
     pub(crate) fn retire_saved(&mut self, pool: Option<&AsyncComputeTaskPool>) -> Vec<Entity> {
@@ -310,13 +328,7 @@ impl DimCells {
                 || match check_ready(&mut pin!(closing.store.flushed())) {
                     None => true,
                     Some(written) => {
-                        if !written {
-                            self.unwritten.insert(closing.label);
-                            tracing::error!(
-                                label = ?closing.label,
-                                "the columns of a closed dimension were not all written"
-                            );
-                        }
+                        record_end(&mut self.unwritten, closing.label, written);
                         false
                     }
                 };
@@ -401,13 +413,15 @@ impl DimCells {
         match self.saving.get(&label) {
             None => Written::No,
             Some(DimSave::Requested) => Written::Waiting,
-            Some(DimSave::Flushing) => match check_ready(&mut pin!(dim.store.flushed())) {
-                None => Written::Waiting,
-                Some(written) => {
-                    self.saving.remove(&label);
-                    written.into()
+            Some(DimSave::Flushing) => {
+                match check_ready(&mut pin!(dim.store.watched_flush_ended())) {
+                    None => Written::Waiting,
+                    Some(written) => {
+                        self.saving.remove(&label);
+                        written.into()
+                    }
                 }
-            },
+            }
         }
     }
 
@@ -424,7 +438,7 @@ impl DimCells {
                 && let Some(dim) = self.dims.get_mut(label)
                 && dim.pending.is_none()
             {
-                dim.store.request_flush();
+                dim.store.request_watched_flush();
                 *save = DimSave::Flushing;
             }
         }
@@ -681,16 +695,17 @@ impl DimCells {
 
     fn flush_stores_and_wait(&mut self) {
         let mut ok = true;
-        for closing in &mut self.closing {
+        for mut closing in self.closing.drain(..) {
             closing.install_pending();
-            ok &= block_on(closing.store.flushed());
+            let written = block_on(closing.store.flushed());
+            record_end(&mut self.unwritten, closing.label, written);
+            ok &= written;
         }
         for retiring in self.retiring.values_mut() {
             retiring.dim.install_pending();
             retiring.dim.store.request_flush();
             ok &= block_on(retiring.dim.store.flushed());
         }
-        self.closing.clear();
         for dim in self.dims.values_mut() {
             dim.install_pending();
             dim.store.request_flush();
@@ -1077,7 +1092,10 @@ mod tests {
         );
 
         cells.set_disk(opened, Backing::None, Placement::Thread);
-        assert!(cells.remove(closed), "the closed dimension had an entry");
+        assert!(
+            cells.remove(closed, None),
+            "the closed dimension had an entry"
+        );
         cells.settle_closing();
         assert!(
             cells.dims[&opened].pending.is_some(),
@@ -1146,7 +1164,10 @@ mod tests {
             },
         });
 
-        assert!(cells.remove(closed), "the closed dimension had an entry");
+        assert!(
+            cells.remove(closed, None),
+            "the closed dimension had an entry"
+        );
         for retiring in cells.retiring.values_mut() {
             retiring.stage = RetireStage::Saved;
         }
@@ -1193,7 +1214,7 @@ mod tests {
             };
             tick(&mut cells);
             if close {
-                assert!(cells.remove(label), "the dimension had an entry");
+                assert!(cells.remove(label, None), "the dimension had an entry");
                 tick(&mut cells);
             } else {
                 cells.request_last_save();
@@ -1267,7 +1288,10 @@ mod tests {
                 chunk: column(7),
             },
         });
-        assert!(cells.remove(closed), "the closed dimension had an entry");
+        assert!(
+            cells.remove(closed, None),
+            "the closed dimension had an entry"
+        );
 
         cells.flush_stores_and_wait();
         assert!(!cells.save_failed(), "the save of all columns failed");

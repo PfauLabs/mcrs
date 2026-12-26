@@ -12,6 +12,12 @@ pub struct SharedStore<D: DiskStore> {
     ready: VecDeque<StoreOutput<D::Key, D::Chunk>>,
     flushes_owed: usize,
     last_flush_ok: bool,
+    watched: WatchedFlush,
+}
+
+enum WatchedFlush {
+    Owed { earlier: usize },
+    Ended { ok: bool },
 }
 
 impl<D: DiskStore> SharedStore<D> {
@@ -21,6 +27,7 @@ impl<D: DiskStore> SharedStore<D> {
             ready: VecDeque::new(),
             flushes_owed: 0,
             last_flush_ok: true,
+            watched: WatchedFlush::Ended { ok: true },
         }
     }
 
@@ -39,6 +46,7 @@ impl<D: DiskStore> SharedStore<D> {
                 StageOutput::Flushed { ok } => {
                     self.flushes_owed = self.flushes_owed.saturating_sub(1);
                     self.last_flush_ok = ok;
+                    self.watched.count(ok);
                 }
                 StageOutput::Answer(output) => self.ready.push_back(output),
             }
@@ -58,6 +66,35 @@ impl<D: DiskStore> SharedStore<D> {
         self.link.answered().await;
         self.collect();
         self.flushes_owed == 0 && self.last_flush_ok
+    }
+
+    pub fn request_watched_flush(&mut self) {
+        self.watched = WatchedFlush::Owed {
+            earlier: self.flushes_owed,
+        };
+        self.request_flush();
+    }
+
+    pub async fn watched_flush_ended(&mut self) -> bool {
+        self.collect();
+        if let WatchedFlush::Ended { ok } = self.watched {
+            return ok;
+        }
+        self.link.answered().await;
+        self.collect();
+        matches!(self.watched, WatchedFlush::Ended { ok: true })
+    }
+}
+
+impl WatchedFlush {
+    fn count(&mut self, ok: bool) {
+        *self = match *self {
+            Self::Owed { earlier: 0 } => Self::Ended { ok },
+            Self::Owed { earlier } => Self::Owed {
+                earlier: earlier - 1,
+            },
+            Self::Ended { ok } => Self::Ended { ok },
+        };
     }
 }
 

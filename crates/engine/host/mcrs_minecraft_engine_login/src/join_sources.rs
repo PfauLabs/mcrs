@@ -82,6 +82,7 @@ impl JoinSources<'_> {
                     saved_dimension.or_else(|| spawn.map(|spawn| spawn.dimension.clone()))
                 },
                 pose,
+                spawn_rotation: spawn_rotation(spawn),
             },
             snapshot,
         }
@@ -97,6 +98,7 @@ struct JoiningPlayer {
 pub(crate) struct JoinRequest {
     saved_dimension: Option<ResourceKeyBuf<Dimension>>,
     pose: JoinPose,
+    spawn_rotation: Rotation,
 }
 
 #[derive(Component, Clone, Copy, Debug)]
@@ -132,15 +134,23 @@ impl From<&JoinPrepared> for PreparedJoin {
     }
 }
 
+fn spawn_rotation(spawn: Option<&RespawnData>) -> Rotation {
+    spawn.map_or(Rotation::new(0.0, 0.0), |spawn| {
+        Rotation::new(spawn.yaw, spawn.pitch)
+    })
+}
+
 fn join_placement(
     snapshot: &PersistedSnapshot,
     spawn: Option<&RespawnData>,
     spawn_override: Option<DVec3>,
 ) -> Result<JoinPose, PersistedError> {
     let pos = snapshot.pos()?;
-    let spawn_rotation = spawn.map_or([0.0; 2], |spawn| [spawn.yaw, spawn.pitch]);
-    let [yaw, pitch] = snapshot.rotation()?.unwrap_or(spawn_rotation);
-    let rotation = Rotation::new(yaw, pitch);
+    let rotation = snapshot
+        .rotation()?
+        .map_or(spawn_rotation(spawn), |[yaw, pitch]| {
+            Rotation::new(yaw, pitch)
+        });
     Ok(match spawn_override.or(pos) {
         Some(translation) => JoinPose::At(Transform {
             translation,
@@ -197,7 +207,7 @@ pub(crate) fn place_joins(
         let at_spawn = || {
             Some((
                 world_spawn.label()?,
-                JoinPose::Facing(request.pose.rotation()),
+                JoinPose::Facing(request.spawn_rotation),
             ))
         };
         let Some((dim, pose)) = asked.map(|dim| (dim, request.pose)).or_else(at_spawn) else {
@@ -255,11 +265,10 @@ pub(crate) fn enter_world(
             .get(anchor)
             .ok()
             .filter(|(placement, prepared)| prepared.is_for(placement.place()))
-            .map(|_| ())
             .ok_or_else(invalid_player_data),
     };
     match prepared {
-        Ok(()) => {
+        Ok(_) => {
             let mut entry = EntrySnapshot(sources.read(profile).snapshot);
             if let Some(info) = info {
                 entry.0.insert_client_info(info);
