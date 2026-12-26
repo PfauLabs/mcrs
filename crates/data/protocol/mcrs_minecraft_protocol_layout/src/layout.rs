@@ -321,8 +321,8 @@ pub struct Layouts {
     pub stacks: ShapeTable<'static>,
     pub entity_data: EntityDataTable,
     pub items: Option<&'static KeyOrder<Item>>,
-    pub data_component_types: Option<&'static KeyOrder<DataComponentType>>,
-    pub data_component_predicate_types: Option<&'static KeyOrder<DataComponentPredicateType>>,
+    pub data_component_types: &'static KeyOrder<DataComponentType>,
+    pub data_component_predicate_types: &'static KeyOrder<DataComponentPredicateType>,
     pub entity_types: Option<&'static KeyOrder<EntityType>>,
     pub block_entity_types: Option<&'static KeyOrder<BlockEntityType>>,
     pub particle_types: Option<&'static KeyOrder<ParticleType>>,
@@ -340,7 +340,7 @@ pub struct Layouts {
     pub enchantment_location_based_effect_types:
         Option<&'static KeyOrder<EnchantmentLocationBasedEffectType>>,
     pub enchantment_value_effect_types: Option<&'static KeyOrder<EnchantmentValueEffectType>>,
-    pub consume_effect_types: Option<&'static KeyOrder<ConsumeEffectType>>,
+    pub consume_effect_types: &'static KeyOrder<ConsumeEffectType>,
     pub decorated_pot_patterns: Option<&'static [&'static str]>,
     pub default_patches: Option<&'static DefaultPatches>,
     pub component_defaults: Option<&'static DefaultHistory>,
@@ -371,7 +371,7 @@ impl Layouts {
             KeyTable::Attribute => self.attributes.map(KeyOrder::names),
             KeyTable::BlockEntityType => self.block_entity_types.map(KeyOrder::names),
             KeyTable::DataComponentPredicateType => {
-                self.data_component_predicate_types.map(KeyOrder::names)
+                Some(self.data_component_predicate_types.names())
             }
             KeyTable::EnchantmentEffectComponentType => {
                 self.enchantment_effect_component_types.map(KeyOrder::names)
@@ -399,11 +399,11 @@ impl Layouts {
         match table {
             NameTable::Attribute => self.attributes.map(KeyOrder::names),
             NameTable::BlockEntityType => self.block_entity_types.map(KeyOrder::names),
-            NameTable::ConsumeEffectType => self.consume_effect_types.map(KeyOrder::names),
+            NameTable::ConsumeEffectType => Some(self.consume_effect_types.names()),
             NameTable::DataComponentPredicateType => {
-                self.data_component_predicate_types.map(KeyOrder::names)
+                Some(self.data_component_predicate_types.names())
             }
-            NameTable::DataComponentType => self.data_component_types.map(KeyOrder::names),
+            NameTable::DataComponentType => Some(self.data_component_types.names()),
             NameTable::DecoratedPotPattern => self.decorated_pot_patterns,
             NameTable::EntityType => self.entity_types.map(KeyOrder::names),
             _ => None,
@@ -566,12 +566,12 @@ const fn lookup(
 impl Layouts {
     #[must_use]
     pub fn component_id(&self, component: DataComponentType) -> Option<u16> {
-        self.data_component_types?.id_u16(component)
+        self.data_component_types.id_u16(component)
     }
 
     #[must_use]
     pub fn component_type(&self, id: u32) -> Option<DataComponentType> {
-        self.data_component_types?.key(id)
+        self.data_component_types.key(id)
     }
 
     #[must_use]
@@ -592,10 +592,7 @@ impl Layouts {
 
     #[must_use]
     pub fn profile(&self) -> Option<u16> {
-        match self.data_component_types {
-            Some(order) => order.id_u16(DataComponentType::Profile),
-            None => Some(DataComponentType::Profile.id().number()),
-        }
+        self.component_id(DataComponentType::Profile)
     }
 }
 

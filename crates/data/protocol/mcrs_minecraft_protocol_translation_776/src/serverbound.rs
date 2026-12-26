@@ -194,10 +194,7 @@ fn never_component(remaps: &Remaps, id: i32) -> bool {
     };
     id == MAP_COLOR_776
         || matches!(
-            remaps
-                .from
-                .data_component_types
-                .and_then(|order| order.key(id)),
+            remaps.from.data_component_types.key(id),
             Some(
                 DataComponentType::Trim
                     | DataComponentType::ProvidesTrimMaterial
@@ -214,7 +211,7 @@ fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         return remaps
             .to
             .data_component_types
-            .and_then(|order| order.id(newer))
+            .id(newer)
             .and_then(|id| i32::try_from(id).ok())
             .ok_or(TranslateError::Internal);
     }

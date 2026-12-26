@@ -522,17 +522,14 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
 
     #[must_use]
     pub fn component_key(&self, component: ComponentType) -> Option<DataComponentType> {
-        self.remaps
-            .from
-            .data_component_types?
-            .key(u32::from(component.0))
+        self.remaps.from.component_type(u32::from(component.0))
     }
 
     #[must_use]
     pub fn predicate_key(&self, id: i32) -> Option<DataComponentPredicateType> {
         self.remaps
             .from
-            .data_component_predicate_types?
+            .data_component_predicate_types
             .key(u32::try_from(id).ok()?)
     }
 
@@ -821,12 +818,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
 
     #[must_use]
     pub fn filters_debug_stick(&self, component: ComponentType) -> bool {
-        let key = match self.remaps.from.data_component_types {
-            Some(_) => self.component_key(component),
-            None => DataComponentType::ALL
-                .get(usize::from(component.0))
-                .copied(),
-        };
+        let key = self.component_key(component);
         self.direction() == Direction::Down && key == Some(DataComponentType::DebugStickState)
     }
 

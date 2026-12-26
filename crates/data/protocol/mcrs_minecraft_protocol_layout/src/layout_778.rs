@@ -1,3 +1,15 @@
+use mcrs_minecraft_attribute_key::attribute_keys::ATTRIBUTE_778;
+use mcrs_minecraft_block_key::block_entity_type_keys::BLOCK_ENTITY_TYPE_778;
+use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::ENCHANTMENT_EFFECT_COMPONENT_TYPE_778;
+use mcrs_minecraft_enchantment_key::enchantment_entity_effect_type_keys::ENCHANTMENT_ENTITY_EFFECT_TYPE_778;
+use mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_778;
+use mcrs_minecraft_enchantment_key::enchantment_location_based_effect_type_keys::ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_778;
+use mcrs_minecraft_enchantment_key::enchantment_value_effect_type_keys::ENCHANTMENT_VALUE_EFFECT_TYPE_778;
+use mcrs_minecraft_environment_key::environment_attribute_keys::ENVIRONMENT_ATTRIBUTE_778;
+use mcrs_minecraft_game_registries::test_environment_definition_type_keys::TEST_ENVIRONMENT_DEFINITION_TYPE_778;
+use mcrs_minecraft_item_component_key::consume_effect_type_keys::CONSUME_EFFECT_TYPE_778;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_778;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_778;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_protocol_field::ENTITY_DATA_778;
 
@@ -747,23 +759,23 @@ pub(crate) static LAYOUTS_778: Layouts = Layouts {
     stacks: SHAPES,
     entity_data: ENTITY_DATA_778,
     items: None,
-    data_component_types: None,
-    data_component_predicate_types: None,
+    data_component_types: &DATA_COMPONENT_TYPE_778,
+    data_component_predicate_types: &DATA_COMPONENT_PREDICATE_TYPE_778,
     entity_types: None,
-    block_entity_types: None,
+    block_entity_types: Some(&BLOCK_ENTITY_TYPE_778),
     particle_types: None,
     slot_displays: None,
-    attributes: None,
-    environment_attributes: None,
-    test_environment_definition_types: None,
+    attributes: Some(&ATTRIBUTE_778),
+    environment_attributes: Some(&ENVIRONMENT_ATTRIBUTE_778),
+    test_environment_definition_types: Some(&TEST_ENVIRONMENT_DEFINITION_TYPE_778),
     entity_sub_predicate_types: None,
     custom_stats: None,
-    enchantment_effect_component_types: None,
-    enchantment_entity_effect_types: None,
-    enchantment_level_based_value_types: None,
-    enchantment_location_based_effect_types: None,
-    enchantment_value_effect_types: None,
-    consume_effect_types: None,
+    enchantment_effect_component_types: Some(&ENCHANTMENT_EFFECT_COMPONENT_TYPE_778),
+    enchantment_entity_effect_types: Some(&ENCHANTMENT_ENTITY_EFFECT_TYPE_778),
+    enchantment_level_based_value_types: Some(&ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_778),
+    enchantment_location_based_effect_types: Some(&ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_778),
+    enchantment_value_effect_types: Some(&ENCHANTMENT_VALUE_EFFECT_TYPE_778),
+    consume_effect_types: &CONSUME_EFFECT_TYPE_778,
     decorated_pot_patterns: None,
     default_patches: None,
     component_defaults: None,

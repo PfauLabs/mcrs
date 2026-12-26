@@ -130,12 +130,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn component_down(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
         let is_value = self.reads_value();
         let id = u32::try_from(raw).map_err(|_| self.malformed())?;
-        let key = self
-            .core
-            .remaps()
-            .from
-            .data_component_types
-            .and_then(|order| order.key(id));
+        let key = self.core.remaps().from.data_component_types.key(id);
         match key {
             Some(DataComponentType::TooltipDisplay) => {
                 if is_value {
@@ -167,7 +162,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let remaps = self.core.remaps();
         let name = u32::try_from(raw)
             .ok()
-            .and_then(|id| remaps.from.data_component_types?.name(id));
+            .and_then(|id| remaps.from.data_component_types.name(id));
         let hidden = match name {
             Some(HIDE_TOOLTIP) => Display {
                 hides_all: true,
@@ -194,12 +189,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn close_down(mut self) -> Result<(), ShapeError> {
         let remaps = self.core.remaps();
-        let (Some(newer), Some(older)) = (
-            remaps.from.data_component_types,
-            remaps.to.data_component_types,
-        ) else {
-            return Err(self.internal());
-        };
+        let newer = remaps.from.data_component_types;
+        let older = remaps.to.data_component_types;
         let display = self.display.unwrap_or_default();
         let additional = Types::additional(remaps.from);
         for (name, hides) in [
@@ -259,7 +250,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .remaps()
             .to
             .data_component_types
-            .and_then(|order| order.id(DataComponentType::TooltipDisplay))
+            .id(DataComponentType::TooltipDisplay)
             .ok_or_else(|| self.internal())?;
         let id = self.core.var_int(id)?;
         self.core.add_entry(&(id, display))
@@ -294,7 +285,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                 .remaps()
                 .to
                 .data_component_types
-                .and_then(|order| order.id(component))
+                .id(component)
                 .ok_or_else(|| self.internal())?;
             let mut hidden = Types::default();
             hidden.insert(id);

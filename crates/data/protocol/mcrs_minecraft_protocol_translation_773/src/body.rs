@@ -62,12 +62,8 @@ fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) ->
     let Some(pair) = layouts else {
         return 0;
     };
-    let (Some(older), Some(newer)) = (
-        pair.older.data_component_predicate_types,
-        pair.newer.data_component_types,
-    ) else {
-        return 0;
-    };
+    let older = pair.older.data_component_predicate_types;
+    let newer = pair.newer.data_component_types;
     retain_counted(&mut predicates.child_tags, |(key, _)| {
         let predicate = older.names().iter().any(|known| same_key(known, key));
         let component = newer.names().iter().any(|known| same_key(known, key));

@@ -1,3 +1,5 @@
+use mcrs_minecraft_item_component_key::consume_effect_type_keys::CONSUME_EFFECT_TYPE_769;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DATA_COMPONENT_PREDICATE_TYPE_769;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DATA_COMPONENT_TYPE_769;
 use mcrs_minecraft_item_key::item_keys::ITEM_769;
 use mcrs_minecraft_item_shape::SHAPES_769;
@@ -29,8 +31,8 @@ pub(crate) static LAYOUTS_769: Layouts = Layouts {
     stacks: SHAPES_769,
     entity_data: ENTITY_DATA_769,
     items: Some(&ITEM_769),
-    data_component_types: Some(&DATA_COMPONENT_TYPE_769),
-    data_component_predicate_types: None,
+    data_component_types: &DATA_COMPONENT_TYPE_769,
+    data_component_predicate_types: &DATA_COMPONENT_PREDICATE_TYPE_769,
     entity_types: Some(&mcrs_minecraft_entity_type_key::entity_type_keys::ENTITY_TYPE_769),
     block_entity_types: Some(
         &mcrs_minecraft_block_key::block_entity_type_keys::BLOCK_ENTITY_TYPE_769,
@@ -47,7 +49,7 @@ pub(crate) static LAYOUTS_769: Layouts = Layouts {
     enchantment_level_based_value_types: Some(&mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_769),
     enchantment_location_based_effect_types: Some(&mcrs_minecraft_enchantment_key::enchantment_location_based_effect_type_keys::ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_769),
     enchantment_value_effect_types: Some(&mcrs_minecraft_enchantment_key::enchantment_value_effect_type_keys::ENCHANTMENT_VALUE_EFFECT_TYPE_769),
-    consume_effect_types: None,
+    consume_effect_types: &CONSUME_EFFECT_TYPE_769,
     decorated_pot_patterns: None,
     default_patches: None,
     component_defaults: Some(&COMPONENT_DEFAULTS_769),

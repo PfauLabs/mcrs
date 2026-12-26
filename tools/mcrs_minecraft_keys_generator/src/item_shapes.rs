@@ -605,6 +605,26 @@ const HISTORY_REGISTRIES: [&str; 18] = [
     "minecraft:enchantment_value_effect_type",
 ];
 
+const FORMER_NAMES: [(&str, &str); 1] = [(
+    "minecraft:data_component_predicate_type",
+    "minecraft:item_sub_predicate_type",
+)];
+
+const NATIVE_TABLES: [&str; 12] = [
+    "minecraft:attribute",
+    "minecraft:block_entity_type",
+    "minecraft:consume_effect_type",
+    "minecraft:data_component_predicate_type",
+    "minecraft:data_component_type",
+    "minecraft:enchantment_effect_component_type",
+    "minecraft:enchantment_entity_effect_type",
+    "minecraft:enchantment_level_based_value_type",
+    "minecraft:enchantment_location_based_effect_type",
+    "minecraft:enchantment_value_effect_type",
+    "minecraft:environment_attribute",
+    "minecraft:test_environment_definition_type",
+];
+
 pub struct ProtocolRegistries {
     pub protocol: u32,
     pub lists: BTreeMap<String, Vec<String>>,
@@ -624,7 +644,7 @@ pub fn protocol_registries(root: &Path) -> Result<Vec<ProtocolRegistries>, KeysE
         })?;
         let name = entry.file_name().to_string_lossy().into_owned();
         if let Ok(protocol) = name.parse::<u32>()
-            && protocol < NATIVE_PROTOCOL
+            && protocol <= NATIVE_PROTOCOL
         {
             protocols.insert(protocol);
         }
@@ -700,7 +720,14 @@ fn history_text(
     let stem = constant_name::identity(registry)?.to_ascii_uppercase();
     let mut out = format!("\nuse {key_order};\n");
     for ProtocolRegistries { protocol, lists } in protocols {
-        let Some(keys) = lists.get(registry) else {
+        let former = FORMER_NAMES
+            .iter()
+            .filter(|(current, _)| *current == registry)
+            .find_map(|(_, former)| lists.get(*former));
+        if *protocol == NATIVE_PROTOCOL && !NATIVE_TABLES.contains(&registry) {
+            continue;
+        }
+        let Some(keys) = lists.get(registry).or(former) else {
             continue;
         };
         let mut ids: Vec<Option<usize>> = vec![None; native.len()];

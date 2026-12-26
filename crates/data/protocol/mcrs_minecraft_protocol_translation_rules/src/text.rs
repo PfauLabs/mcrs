@@ -555,9 +555,7 @@ impl NbtRules {
         let Some(pair) = self.layouts else {
             return false;
         };
-        let Some(older) = pair.older.data_component_types else {
-            return false;
-        };
+        let older = pair.older.data_component_types;
         let newer = pair.newer.data_component_types;
         let holds = |known: &[&str], name: &str| known.iter().any(|known| same_key(known, name));
         let mut changed = false;
@@ -571,8 +569,7 @@ impl NbtRules {
                 changed = true;
                 return true;
             }
-            let kept = holds(older.names(), name)
-                || newer.is_some_and(|newer| !holds(newer.names(), name));
+            let kept = holds(older.names(), name) || !holds(newer.names(), name);
             changed |= !kept;
             kept
         });
@@ -855,7 +852,7 @@ impl SavedSink for Walker<'_> {
         let kind = self
             .source
             .data_component_predicate_types
-            .and_then(|order| order.key(u32::from(id)));
+            .key(u32::from(id));
         self.converts_predicate(kind, value)
     }
 

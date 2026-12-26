@@ -13,7 +13,7 @@ pub(crate) const CUSTOM_STATS: [(CustomStat, CustomStat); 1] =
 pub(crate) fn older_component(older: &Layouts, newer: DataComponentType) -> Option<u32> {
     let name = COMPONENTS.iter().find(|row| row.0 == newer)?.1;
     let at = older
-        .data_component_types?
+        .data_component_types
         .names()
         .iter()
         .position(|known| *known == name)?;
@@ -22,7 +22,7 @@ pub(crate) fn older_component(older: &Layouts, newer: DataComponentType) -> Opti
 
 pub(crate) fn newer_component(older: &Layouts, id: u32) -> Option<DataComponentType> {
     let name = older
-        .data_component_types?
+        .data_component_types
         .names()
         .get(usize::try_from(id).ok()?)?;
     COMPONENTS

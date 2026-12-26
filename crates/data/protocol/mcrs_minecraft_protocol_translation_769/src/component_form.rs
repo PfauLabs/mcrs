@@ -102,7 +102,7 @@ impl<'n> Key<'n> {
 }
 
 fn number_of(layouts: &Layouts, component: DataComponentType) -> Option<u32> {
-    layouts.data_component_types?.id(component)
+    layouts.data_component_types.id(component)
 }
 
 pub(crate) fn item_id(layouts: &Layouts, item: &str) -> Option<u32> {
@@ -430,7 +430,7 @@ impl Forms {
             let hidden = display
                 .hidden
                 .iter()
-                .filter_map(|id| newer.data_component_types?.name(id))
+                .filter_map(|id| newer.data_component_types.name(id))
                 .map(NbtTag::from)
                 .collect::<Vec<_>>();
             let mut form = NbtCompound::new();

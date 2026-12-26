@@ -41,15 +41,7 @@ pub fn source_only_component(layouts: Option<LayoutPair>, key: &str) -> bool {
     let Some(component) = DataComponentType::read(key) else {
         return false;
     };
-    let older_lacks = pair
-        .older
-        .data_component_types
-        .is_some_and(|order| order.id(component).is_none());
-    let newer_has = pair
-        .newer
-        .data_component_types
-        .is_none_or(|order| order.id(component).is_some());
-    older_lacks && newer_has
+    pair.older.component_id(component).is_none() && pair.newer.component_id(component).is_some()
 }
 
 fn default_counted(layouts: Option<LayoutPair>, item: &str, key: &str) -> bool {

@@ -62,16 +62,11 @@ fn component(remaps: &Remaps, source: u32) -> Option<u32> {
         Direction::Down => remaps
             .from
             .data_component_types
-            .and_then(|order| order.key(source))
+            .key(source)
             .and_then(|key| renames::older_component(remaps.to, key))
             .or_else(mapped),
         Direction::Up => renames::newer_component(remaps.from, source)
-            .and_then(|key| {
-                remaps
-                    .to
-                    .data_component_types
-                    .and_then(|order| order.id(key))
-            })
+            .and_then(|key| remaps.to.data_component_types.id(key))
             .or_else(mapped),
     }
 }

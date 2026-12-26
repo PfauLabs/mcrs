@@ -641,7 +641,7 @@ fn potions(
     let potion_contents = remaps
         .to
         .data_component_types
-        .and_then(|types| types.id(DataComponentType::PotionContents))
+        .id(DataComponentType::PotionContents)
         .and_then(|id| i32::try_from(id).ok())
         .ok_or(TranslateError::Internal)?;
     e.remove(&display)?;
