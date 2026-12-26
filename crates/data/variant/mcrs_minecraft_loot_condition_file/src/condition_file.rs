@@ -27,7 +27,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::attribute_check::AttributeCheck;
 use crate::entity_target::EntityTarget;
 use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
-use crate::provider_form::{NumberValue, ProviderForm};
+use crate::provider_form::ProviderForm;
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
@@ -148,7 +148,7 @@ pub enum ConditionShape<K: fmt::Display = ResourceLocationBuf> {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(transparent)]
 pub struct IntProviderFile<K: fmt::Display = ResourceLocationBuf>(
-    pub ProviderForm<i32, TypedInt<K>, K>,
+    pub ProviderForm<mcrs_minecraft_codec::Int, TypedInt<K>, K>,
 );
 
 impl mcrs_minecraft_resource::RegistryValue for IntProviderFile {
@@ -172,7 +172,7 @@ impl<K: Serialize + fmt::Display> Serialize for IntProviderFile<K> {
 
 fn zero_int<K: fmt::Display>(provider: &Option<Int<K>>) -> bool {
     provider.as_ref().is_none_or(|provider| match &provider.0 {
-        ProviderForm::Constant(value) => *value == 0,
+        ProviderForm::Constant(value) => value.0 == 0,
         ProviderForm::Key(_) => false,
         ProviderForm::Inline(typed) => {
             matches!(**typed, TypedInt::Constant { value } if value.0 == 0)
@@ -187,7 +187,7 @@ type Int<K> = IntProviderFile<K>;
 #[serde(tag = "type")]
 pub enum TypedInt<K: fmt::Display = ResourceLocationBuf> {
     #[serde(rename = "minecraft:constant", alias = "constant")]
-    Constant { value: NumberValue<i32> },
+    Constant { value: mcrs_minecraft_codec::Int },
     #[serde(rename = "minecraft:abs", alias = "abs")]
     Abs { input: Int<K> },
     #[serde(rename = "minecraft:negate", alias = "negate")]
@@ -292,7 +292,7 @@ fn zero_float<K: fmt::Display>(provider: &Option<Float<K>>) -> bool {
         ProviderForm::Constant(value) => zero(*value),
         ProviderForm::Key(_) => false,
         ProviderForm::Inline(typed) => {
-            matches!(**typed, TypedFloat::Constant { value } if zero(value.0))
+            matches!(**typed, TypedFloat::Constant { value } if zero(value))
         }
     })
 }
@@ -304,7 +304,7 @@ type Float<K> = FloatProviderFile<K>;
 #[serde(tag = "type")]
 pub enum TypedFloat<K: fmt::Display = ResourceLocationBuf> {
     #[serde(rename = "minecraft:constant", alias = "constant")]
-    Constant { value: NumberValue<f32> },
+    Constant { value: f32 },
     #[serde(rename = "minecraft:abs", alias = "abs")]
     Abs { input: Float<K> },
     #[serde(rename = "minecraft:negate", alias = "negate")]

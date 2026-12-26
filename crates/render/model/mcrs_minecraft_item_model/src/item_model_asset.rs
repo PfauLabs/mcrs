@@ -3,7 +3,7 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::fmt;
 
 use mcrs_minecraft_codec::{
-    CompactList, ObjectOnly, RgbInt, Validate, default_true, is_default, is_true,
+    CompactList, ObjectOnly, RgbInt, Validate, default_true, is_default, is_one, is_true, one,
 };
 
 use crate::item_model_error::ClientItemError;
@@ -23,14 +23,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component_case::ComponentCase;
 use crate::item_model_transform::Transformation;
-
-fn one() -> f32 {
-    1.0
-}
-
-fn is_one(value: &f32) -> bool {
-    *value == 1.0
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientItem {

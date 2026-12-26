@@ -2,7 +2,8 @@ use mcrs_minecraft_nbt_serde::nbt_int_array;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::int_value::{cut_int_value, int_value};
+use crate::bounded::Int;
+use crate::int_value::cut_int_value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct IntArray<const N: usize>(pub [i32; N]);
@@ -19,14 +20,6 @@ impl<const N: usize> Serialize for IntArray<N> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CutIntArray<const N: usize>(pub [i32; N]);
-
-struct Exact(i32);
-
-impl<'de> Deserialize<'de> for Exact {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        int_value(d).map(Exact)
-    }
-}
 
 struct Cut(i32);
 
@@ -53,7 +46,7 @@ where
 
 impl<'de, const N: usize> Deserialize<'de> for IntArray<N> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        ints(d, |Exact(v)| v).map(IntArray)
+        ints(d, |v: Int| v.0).map(IntArray)
     }
 }
 

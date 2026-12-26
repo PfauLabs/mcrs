@@ -282,13 +282,6 @@ impl<M: Refs> EnchantmentEffects<M> {
             Component::TridentSpinAttackStrength => self.trident_spin_attack_strength.is_some(),
         }
     }
-
-    #[must_use]
-    pub(crate) fn is_empty(&self) -> bool {
-        !EnchantmentEffectComponentType::ALL
-            .iter()
-            .any(|&component| self.contains(component))
-    }
 }
 
 impl<'de> Deserialize<'de> for EnchantmentEffects<Named> {

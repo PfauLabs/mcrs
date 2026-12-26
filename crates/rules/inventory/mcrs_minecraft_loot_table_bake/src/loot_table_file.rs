@@ -5,7 +5,7 @@ use mcrs_minecraft_item_shape_codec::ComponentPatchFile;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_file::{
-    ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
+    ConditionFile, EntityTarget, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Named;
@@ -16,8 +16,8 @@ use crate::element_file::ElementFile;
 use crate::list_operation::{self, ListOperation, StandaloneList};
 use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
-    CopySource, EntityTarget, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget,
-    NbtSourceFile, StewEffectFile,
+    CopySource, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget, NbtSourceFile,
+    StewEffectFile,
 };
 use crate::shaped_value::{
     BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile, WrittenPageFile,

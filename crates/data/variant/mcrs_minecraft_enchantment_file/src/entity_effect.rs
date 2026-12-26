@@ -8,7 +8,7 @@ use mcrs_minecraft_block_key::game_event_keys::GameEvent;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::provider::BlockStateProvider;
 use mcrs_minecraft_codec::{
-    CompactList, IntArray, NonNegativeInt, Validate, is_default, validated,
+    CompactList, IntArray, NonNegativeInt, Validate, is_default, is_one, one, validated,
 };
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
@@ -19,7 +19,7 @@ use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_value_provider::{DispatchedFloatProvider, FloatProvider};
+use mcrs_minecraft_value_provider::FloatProvider;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -249,14 +249,6 @@ pub struct SummonEntity<M: Refs = Resolved> {
     pub join_team: bool,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
-fn is_one(value: &f32) -> bool {
-    value.to_bits() == 1.0f32.to_bits()
-}
-
 fn is_zero(value: &f32) -> bool {
     value.to_bits() == 0
 }
@@ -320,21 +312,8 @@ fn within<'de, D: Deserializer<'de>>(
     low: f32,
     high: f32,
 ) -> Result<FloatProvider, D::Error> {
-    use DispatchedFloatProvider as Typed;
-
     let provider = FloatProvider::deserialize(deserializer)?;
-    let (min, max) = match provider {
-        FloatProvider::Constant(value) | FloatProvider::Dispatched(Typed::Constant { value }) => {
-            (value, value)
-        }
-        FloatProvider::Dispatched(Typed::Uniform {
-            min_inclusive,
-            max_exclusive,
-        }) => (min_inclusive, max_exclusive),
-        FloatProvider::Dispatched(
-            Typed::ClampedNormal { min, max, .. } | Typed::Trapezoid { min, max, .. },
-        ) => (min, max),
-    };
+    let (min, max) = provider.bounds();
     if !(low <= min && max <= high) {
         return Err(D::Error::custom(format!(
             "a float provider from {min} to {max} leaves the range {low} to {high}"

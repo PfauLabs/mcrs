@@ -18,7 +18,7 @@ pub use bounded::{
 pub use bounded_string::{BoundedString, OwnedStringTooLong, StringTooLong};
 pub use color::{ArgbInt, HexRgb, RgbInt};
 pub use compact_list::CompactList;
-pub use default_value::{default_true, is_default, is_true};
+pub use default_value::{default_true, is_default, is_one, is_true, one};
 pub use either::Either;
 pub use int_array::{CutIntArray, IntArray};
 pub use int_value::{color_value, cut_int_value, int_value};

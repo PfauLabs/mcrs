@@ -15,7 +15,7 @@ use crate::effects::EnchantmentEffects;
 #[serde(bound(
     serialize = "Text<M>: Serialize, M::Set<Item>: Serialize, \
                  M::Set<Enchantment>: Serialize + Default + PartialEq, \
-                 EnchantmentEffects<M>: Serialize",
+                 EnchantmentEffects<M>: Serialize + Default + PartialEq",
     deserialize = "Text<M>: Deserialize<'de>, M::Set<Item>: Deserialize<'de>, \
                    M::Set<Enchantment>: Deserialize<'de> + Default, \
                    EnchantmentEffects<M>: Deserialize<'de>"
@@ -33,7 +33,7 @@ pub struct EnchantmentFile<M: Refs = Resolved> {
     pub max_level: Bounded<1, 255>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub exclusive_set: M::Set<Enchantment>,
-    #[serde(skip_serializing_if = "EnchantmentEffects::is_empty")]
+    #[serde(skip_serializing_if = "is_default")]
     pub effects: EnchantmentEffects<M>,
 }
 

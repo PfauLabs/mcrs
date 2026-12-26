@@ -15,4 +15,4 @@ pub use condition_file::{
 };
 pub use entity_target::EntityTarget;
 pub use environment_read::{EnvironmentNumber, EnvironmentRead};
-pub use provider_form::{NumberValue, ProviderForm};
+pub use provider_form::ProviderForm;

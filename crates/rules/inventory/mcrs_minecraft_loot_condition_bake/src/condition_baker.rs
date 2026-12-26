@@ -548,7 +548,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn int_node(&mut self, file: &IntProviderFile) -> IntProvider {
         match &file.0 {
-            ProviderForm::Constant(value) => IntProvider::Constant(*value),
+            ProviderForm::Constant(value) => IntProvider::Constant(value.0),
             ProviderForm::Key(key) => self.named_int(key),
             ProviderForm::Inline(typed) => self.typed_int(typed),
         }
@@ -696,7 +696,7 @@ impl<'a> ConditionBaker<'a> {
             )
         };
         match typed {
-            TypedFloat::Constant { value } => FloatProvider::Constant(value.0),
+            TypedFloat::Constant { value } => FloatProvider::Constant(*value),
             TypedFloat::Abs { input } => unary(self, FloatUnary::Abs, input),
             TypedFloat::Negate { input } => unary(self, FloatUnary::Negate, input),
             TypedFloat::Floor { input } => unary(self, FloatUnary::Floor, input),
