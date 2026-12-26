@@ -962,7 +962,8 @@ no statistic of 773 counts the same distance, and a substitute does not count th
   versions (TR773-SUB-001, TR773-CFG-002). The layout of the chunk data and of the light data is
   the same. Thus `level_chunk_with_light`, `chunks_biomes` and `light_update` keep their bodies.
 - **Block entity data:** each text, item stack and id in the data of a block entity maps by
-  sections 3, 7 and 8.
+  sections 3, 7 and 8. The item component `minecraft:block_entity_data` holds the same data, and
+  it maps by TR773-ITEM-006.
 - **Beds:** the input of this hop has a bed entry for each block with a bed state
   (`translation-775.md`, TR775-CHK-002). Each entry keeps its place, and its type maps by a join
   by key. This hop adds no bed entry.
@@ -1551,6 +1552,36 @@ in the hop of `translation-772.md`. Kind: wire. Confidence: high.
 Provenance: `black_box_confirmed` (`registries.json` and `blocks.json` of both versions, lock
 capture, lock injection). Kind: wire. Confidence: high.
 
+### TR773-ITEM-006: Block entity data of an item
+
+- **Observer:** the client of 773 and a player.
+- **Form:** the value of `minecraft:block_entity_data` is the VarInt id of a block entity type and
+  one network NBT with a Compound. In NBT, it is a Compound with the type in the key `id`. Each
+  form is equal in both versions.
+- **Behavior:** the down hop maps the Compound as the NBT of the packet `block_entity_data`
+  (TR773-CHK-001, item "Block entity data"). The rule applies in a patch, in an exact component
+  list and in a compound `components` in NBT, at each depth.
+- **Type:** the block entity types are equal in both versions, so the type does not change.
+- **Reader:** the client of 773 reads one name of this Compound. The tooltip of the items
+  `minecraft:spawner` and `minecraft:trial_spawner` reads the entity type in
+  `SpawnData.entity.id`.
+  - When the client has the entity type, the tooltip shows the name of that type.
+  - Otherwise, the tooltip shows the general text of a spawner with no entity type.
+- **Result for a player:** the tooltip of a spawner item with `minecraft:nautilus` shows the name of
+  the substitute of TR773-SUB-002, the squid. This is also the entity that the placed spawner shows.
+  With no map, the tooltip shows the general text, and the session stays open.
+- **Up hop:** the Compound keeps its keys, because each key of 773 is also a key of 774. A creative
+  player who moves the spawner item thus puts the substitute on the server.
+- **Count:** a substitute adds to no counter (TR777-GEN-004, step 5). A removal adds to the same
+  counter as the same removal in the block entity data packet.
+- **Hash:** a Compound with a change has another hash in the client, with the result of
+  TRC-CLM-005.
+
+Provenance: `black_box_confirmed` (`registries.json` of both versions) for the types and the
+source-only entity types, `source_suggested` for the reader, because no run shows the tooltip,
+`design` for the map. Reason: the item and the placed block then show the same entity. Kind:
+semantic. Confidence: medium.
+
 ---
 
 ## 9. Command tree
@@ -1631,6 +1662,8 @@ wire. Confidence: medium.
     The type is safe (TRC-HOP-001).
   - The source-only types of TR773-ITEM-001 have no 773 form.
   - `minecraft:lock` with a substitute or with a removed entry (TR773-ITEM-004). The type is safe.
+  - `minecraft:block_entity_data` with a substitute or with a removed value (TR773-ITEM-006). The
+    type is safe.
   - `minecraft:can_place_on` and `minecraft:can_break` with a check of any value: the down hop
     removes the check (TR773-ITEM-001). The persistent form of the result is that of the 774 value
     with no such check. Each other value has the same persistent form in both versions. The type
@@ -1675,6 +1708,8 @@ Each row is a result that a player of 773 sees, and the rule that states it.
 | a nautilus and a zombie nautilus look like a squid | TR773-SUB-002 |
 | a spear looks like a trident | TR773-SUB-003 |
 | nautilus armour looks like horse armour | TR773-SUB-003 |
+| the tooltip of a spawner item with a new entity type names the substitute entity | TR773-ITEM-006 |
+| a creative player who moves a spawner item with a new entity type puts the substitute on the server | TR773-ITEM-006 |
 | some new sounds do not play | TR773-SUB-004 |
 | breath of the nautilus shows as water breathing | TR773-SUB-005 |
 | the distance on a nautilus is not in the statistics | TR773-SUB-006 |

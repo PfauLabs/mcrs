@@ -26,12 +26,13 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::configuration::HOVERS;
 use crate::state::State;
 
-const ZOMBIE_FAMILY: [EntityType; 5] = [
+const ZOMBIE_FAMILY: [EntityType; 6] = [
     EntityType::Zombie,
     EntityType::Husk,
     EntityType::Drowned,
     EntityType::ZombifiedPiglin,
     EntityType::ZombieVillager,
+    EntityType::Frostbite,
 ];
 
 const KNOCKBACK_CENTER: [f64; 3] = [0.0, 10_000_000.0, 0.0];

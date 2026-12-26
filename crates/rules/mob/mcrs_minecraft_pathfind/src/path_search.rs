@@ -1,6 +1,7 @@
 use crate::GroundEvaluator;
 use crate::targets;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_voxel::BlockPos;
@@ -18,6 +19,7 @@ pub struct PathSearch<'e, 'a, 'w, W: CollisionWorld + 'w> {
     reach: u32,
     popped: usize,
     status: SearchStatus,
+    stopped_at_length: bool,
 }
 
 impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
@@ -34,7 +36,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         evaluator.scratch.targets.set(targets);
         let start = evaluator.start();
         let at = evaluator.scratch.node(start)?.position;
-        if !evaluator.region.contains(at) {
+        if !evaluator.region.contains_node(at) {
             return None;
         }
         let scratch = &mut evaluator.scratch;
@@ -44,6 +46,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         node.h = heuristic;
         node.f = heuristic;
         scratch.open.insert(&mut scratch.nodes, start);
+        scratch.start = Some(start);
         Some(Self {
             evaluator,
             start: at,
@@ -51,6 +54,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             reach,
             popped: 0,
             status: SearchStatus::Pending,
+            stopped_at_length: false,
         })
     }
 
@@ -90,10 +94,12 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         let walked = node.walked;
         let cost = node.g;
         if scratch.targets.mark_reached(at, self.reach) {
+            scratch.reached = Some(id);
             self.status = SearchStatus::Complete;
             return;
         }
         if targets::distance(at, self.start) >= self.limits.length {
+            self.stopped_at_length = true;
             return;
         }
         let mut neighbours = [None; 8];
@@ -108,7 +114,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
             let tentative = cost + distance + node.malus;
             if node.walked < self.limits.length
                 && (node.heap_index.is_none() || tentative < node.g)
-                && self.evaluator.region.contains(node.position)
+                && self.evaluator.region.contains_node(node.position)
             {
                 node.previous = Some(id);
                 node.g = tentative;
@@ -121,6 +127,18 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
                     scratch.open.insert(&mut scratch.nodes, neighbour);
                 }
             }
+        }
+    }
+
+    fn partial_status(&self) -> PathStatus {
+        let scratch = &self.evaluator.scratch;
+        let length = self.limits.length;
+        let left_out = |node: &Node| !node.closed && node.walked >= length;
+        if self.stopped_at_length || !scratch.open.is_empty() || scratch.nodes.iter().any(left_out)
+        {
+            PathStatus::SearchLimit
+        } else {
+            PathStatus::NoWay
         }
     }
 
@@ -143,7 +161,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         path.status = if target.reached {
             PathStatus::Reached
         } else {
-            PathStatus::Partial
+            self.partial_status()
         };
         Some(path)
     }

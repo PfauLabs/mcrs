@@ -29,6 +29,13 @@ impl SearchRegion {
     }
     #[inline]
     #[must_use]
+    pub(crate) fn contains_node(&self, at: BlockPos) -> bool {
+        at.y >= self.min_y
+            && self.chunks_x.contains(&(at.x >> 4))
+            && self.chunks_z.contains(&(at.z >> 4))
+    }
+    #[inline]
+    #[must_use]
     pub fn contains(&self, at: BlockPos) -> bool {
         (self.min_y..=self.max_y).contains(&at.y) && self.contains_section(SectionPos::from(at))
     }

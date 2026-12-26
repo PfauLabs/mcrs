@@ -41,6 +41,7 @@ mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_mob_effect.workspace = true
+mcrs_minecraft_engine_mob_navigation.workspace = true
 mcrs_minecraft_engine_player_death.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
@@ -126,6 +127,9 @@ mcrs_minecraft_engine_column_lifecycle = { workspace = true, features = ["test-s
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_pathfind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_mob_control = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_goals.workspace = true
 mcrs_minecraft_mob_ai.workspace = true
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true

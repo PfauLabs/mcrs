@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_section::{
     spawn_block_entities,
 };
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -217,6 +218,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
                 &wire_form(app.world(), *entity),
                 BlockStateId::AIR,
                 mcrs_minecraft_registry_fixtures::blocks(),
+                None::<&RegistryNames<'static>>,
             )
             .expect("the wire entry encodes"),
         );

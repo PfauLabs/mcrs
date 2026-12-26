@@ -21,6 +21,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::block_pos_seed;
+use mcrs_minecraft_random::fnv1a;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf, rl};
@@ -58,8 +59,6 @@ use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement};
 const MAGIC: &[u8; 8] = b"MCTMPLP2";
 const BIOME: &str = "minecraft:plains";
 const WORLD_SEED: i64 = 0x5EED;
-const FNV_OFFSET: u64 = 0xcbf29ce484222325;
-const FNV_PRIME: u64 = 0x100000001b3;
 
 struct DumpEntity {
     pos: [i32; 3],
@@ -289,16 +288,12 @@ pub(crate) fn canonical_tag(tag: &NbtTag) -> NbtTag {
 }
 
 pub(crate) fn fnv(entries: &[([i32; 3], u32)]) -> u64 {
-    let mut hash = FNV_OFFSET;
-    for (pos, index) in entries {
-        for word in [pos[0], pos[1], pos[2], *index as i32] {
-            for byte in word.to_le_bytes() {
-                hash ^= u64::from(byte);
-                hash = hash.wrapping_mul(FNV_PRIME);
-            }
-        }
-    }
-    hash
+    let bytes: Vec<u8> = entries
+        .iter()
+        .flat_map(|&([x, y, z], index)| [x, y, z, index as i32])
+        .flat_map(i32::to_le_bytes)
+        .collect();
+    fnv1a(&bytes)
 }
 
 pub(crate) fn written(writes: &[(BlockPos, VoxelId)]) -> Vec<(BlockPos, VoxelId)> {

@@ -20,20 +20,18 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource};
 use mcrs_minecraft_entity_kind::kind::IronGolem;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_goals::{GoalSpec, Goals, Selector};
-use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
-use mcrs_minecraft_mob_view::{ControlFlags, Intents};
+use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRow, PlayerRows, Turn};
+use mcrs_minecraft_mob_view::{Intents, LookIntent};
 use mcrs_minecraft_text::IntoText;
-use mcrs_minecraft_vanilla_mob_ai::{IDLE_RESET_RANGE, LookAtPlayerGoal};
 
 const LOOK_RANGE: f64 = 8.0;
+// The AI runs in each second tick, so one look lasts until the next.
+const LOOK_HOLD: u8 = 2;
 
 static RULES: AiRules = AiRules {
-    idle_reset_range: IDLE_RESET_RANGE,
-    floats: false,
+    idle_reset_range: 32.0,
 };
-
-const GOALS: [GoalSpec; 1] = [GoalSpec::new(1, ControlFlags::LOOK)];
 
 /// Spawns an iron golem with an AI of its own at `post`, in each dimension world.
 #[derive(Clone, Copy, Debug)]
@@ -109,63 +107,36 @@ fn refuse_other_golems(
 }
 
 fn guard_ai(entity_type: EntityType) -> Option<GuardAi> {
-    (entity_type == EntityType::IronGolem).then(GuardAi::default)
+    (entity_type == EntityType::IronGolem).then_some(GuardAi)
 }
 
 /// Looks at the nearest player, and does nothing else.
-#[derive(Clone, Copy, Default)]
-struct GuardAi {
-    selector: Selector,
-    look: LookAtPlayerGoal,
-}
+#[derive(Clone, Copy)]
+struct GuardAi;
 
 impl MobAi for GuardAi {
     fn rules(&self) -> &'static AiRules {
         &RULES
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        let mut goals = GuardTurn {
-            turn,
-            look: &mut self.look,
-            intents,
-        };
-        self.selector.evaluate(&mut goals, turn.view.disabled);
-    }
-}
-
-struct GuardTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
-    turn: &'t Turn<'a, W, P>,
-    look: &'s mut LookAtPlayerGoal,
-    intents: &'s mut Intents,
-}
-
-impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for GuardTurn<'_, '_, '_, W, P> {
-    fn specs(&self) -> &[GoalSpec] {
-        &GOALS
-    }
-
-    fn can_start(&mut self, _goal: usize) -> bool {
-        self.look.can_start(self.turn, LOOK_RANGE)
-    }
-
-    fn can_continue(&mut self, _goal: usize) -> bool {
-        self.look.can_continue(self.turn, LOOK_RANGE)
-    }
-
-    fn start(&mut self, _goal: usize) {
-        self.look.start(self.turn);
-    }
-
-    fn stop(&mut self, _goal: usize) {
-        self.look.stop();
-    }
-
-    fn tick(&mut self, _goal: usize) {
-        self.look.tick(self.turn, self.intents);
+        let distance = |row: &PlayerRow| row.position.distance(turn.view.position);
+        let nearest = turn
+            .players
+            .players()
+            .filter(|row| row.is_qualified() && distance(row) <= LOOK_RANGE)
+            .min_by(|a, b| distance(a).total_cmp(&distance(b)));
+        if let Some(player) = nearest {
+            intents.look = Some(LookIntent::At {
+                point: player.eye(),
+                turn_speed: None,
+                pitch_limit: None,
+                hold: LOOK_HOLD,
+            });
+        }
     }
 }

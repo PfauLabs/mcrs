@@ -1,6 +1,6 @@
 # translation-770
 
-Inputs for the experiments of `docs/spec/translation-770.md`. The runs use `run.sh`, `bot.py`,
+Inputs for the experiments of `docs/spec/translation-770.md`. The runs use `../bot.py`, and `run.sh`,
 `decode.py` and `inject.py` of `../translation-776/`. Give `run.sh` the release 1.21.5 (protocol 770)
 or 1.21.6 (protocol 771).
 

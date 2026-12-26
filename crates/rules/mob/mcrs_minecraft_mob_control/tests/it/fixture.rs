@@ -7,11 +7,12 @@ use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Follower;
+use mcrs_minecraft_mob_control::FollowerStep;
 use mcrs_minecraft_mob_control::LookDefaults;
-use mcrs_minecraft_mob_control::PathResult;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
+use mcrs_minecraft_path::PathStatus;
 use mcrs_voxel::BlockPos;
 
 pub(super) const PIG_LOOK: LookDefaults = LookDefaults {
@@ -42,6 +43,7 @@ pub(super) fn input(position: DVec3) -> ControlInput {
 
 pub(super) fn path(positions: impl IntoIterator<Item = BlockPos>) -> Path {
     let mut path = Path::default();
+    path.status = PathStatus::Reached;
     for position in positions {
         let mut node = Node::new(position);
         node.kind = PathType::Walkable;
@@ -51,8 +53,12 @@ pub(super) fn path(positions: impl IntoIterator<Item = BlockPos>) -> Path {
     path
 }
 
-pub(super) fn following(route: Path, input: &ControlInput) -> Follower {
+pub(super) fn following(mut route: Path, input: &ControlInput) -> Follower {
     let mut follower = Follower::default();
-    follower.accept(PathResult::Search(route), 1.0, input, |_| false, |_| false);
+    follower.accept(&mut route, 1.0, input, |_| false, |_| false);
     follower
+}
+
+pub(super) fn step(follower: &mut Follower, input: &ControlInput) -> FollowerStep {
+    follower.step(input, |_| false, |_| None)
 }

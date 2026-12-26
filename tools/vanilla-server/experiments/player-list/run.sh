@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
-bot="$here/../translation-776/bot.py"
+bot="$here/../bot.py"
 [ -n "${1:-}" ] || { echo "usage: run.sh <output directory> dimensions|cap|renamed|duplicate" >&2; exit 2; }
 mode=${2:-}
 case "$mode" in dimensions | cap | renamed | duplicate) ;; *) echo "the second argument is dimensions, cap, renamed or duplicate" >&2; exit 2 ;; esac

@@ -79,7 +79,7 @@
 213: { state: wip, title: "Enchantment effects: specification and dispatcher" }
 224: { state: wip, title: "Mobs appear and disappear as in vanilla" }
 228: { state: undecided, title: "Mobs decide and move on their own" }
-231: { state: partial }
+231: { state: partial, title: "Pathfinding on land, in water and in the air" }
 233: { state: wip, title: "Farm animals, pets and mounts live, breed and give resources" }
 238: { state: wip, title: "Villages work: villagers claim beds and workstations and trade" }
 242: { state: wip, title: "Hostile mobs fight and raids run as in vanilla" }
@@ -270,5 +270,7 @@
 1198: { state: works }
 1200: { state: works }
 1202: { state: wip, title: "Client terrain arenas grow to about 2 GB while the player stands still" }
+1203: { state: undecided, title: "RFD: where the navigation of a mob lives" }
+1218: { state: wip, title: "Specification: debug view of mob paths" }
 1461: { state: works, title: "Accept players forwarded by BungeeCord, next to Velocity" }
 1509: { state: works, title: "Command engine: plugin-supplied dynamic argument suggestions for ask_server nodes" }

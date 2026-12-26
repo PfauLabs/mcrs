@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -108,10 +109,12 @@ pub(crate) fn publish_stacks(
     mut bytes: Local<Vec<u8>>,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
+    form: Option<Res<SetForm>>,
     takes: Res<Takes>,
     mut events: ResMut<TileEvents>,
 ) {
-    let names = RegistryNames::new(&registries, &table);
+    let names = RegistryNames::new(&registries, &table)
+        .in_form(form.as_deref().copied().unwrap_or_default());
     for (stack, id, published) in &items {
         if id.is_added() {
             continue;

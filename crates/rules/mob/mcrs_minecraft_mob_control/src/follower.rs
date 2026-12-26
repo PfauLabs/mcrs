@@ -1,23 +1,21 @@
 use crate::{BodyFlags, ControlInput, PathEnd};
-use core::slice;
+use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_mob_view::{PathIntent, Progress};
-use mcrs_minecraft_path::{Node, Path};
+use mcrs_minecraft_path::{Node, Path, PathStatus};
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Follower {
     path: Path,
     speed_modifier: f32,
-    floor: Option<f64>,
     ticks: u64,
-    stuck: Option<StuckCheck>,
+    stuck: StuckCheck,
     timeout: Timeout,
-    end_reason: Option<PathEnd>,
+    leg_start: DVec3,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct StuckCheck {
     tick: u64,
     position: DVec3,
@@ -43,18 +41,10 @@ pub struct Wanted {
     pub speed_modifier: f32,
 }
 
-const STUCK_TICKS: u64 = 100;
+pub(crate) const STUCK_TICKS: u64 = 100;
+const OFF_PATH: f64 = 1.0;
 
 impl Follower {
-    #[must_use]
-    pub const fn applied(&self) -> Progress {
-        if self.is_running() {
-            Progress::Running
-        } else {
-            Progress::Ended
-        }
-    }
-
     #[must_use]
     pub const fn is_running(&self) -> bool {
         self.path.next < self.path.nodes.len()
@@ -65,94 +55,86 @@ impl Follower {
         self.is_running().then_some(&self.path)
     }
 
-    #[must_use]
-    pub const fn end_reason(&self) -> Option<PathEnd> {
-        self.end_reason
+    pub(crate) fn stuck_countdown(&self) -> u64 {
+        STUCK_TICKS.saturating_sub(self.ticks.saturating_sub(self.stuck.tick))
     }
 
     pub fn accept(
         &mut self,
-        mut result: PathResult,
+        path: &mut Path,
         speed_modifier: f32,
         input: &ControlInput,
         is_cauldron: impl Fn(BlockPos) -> bool,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
     ) -> PathAcceptance {
-        if let PathResult::Search(path) = &mut result {
-            raise_cauldrons(path, is_cauldron);
-        }
-        let outcome = acceptance(&self.path, &result);
-        if matches!(result, PathResult::NoPathToEntity) {
-            return outcome;
-        }
+        raise_cauldrons(path, is_cauldron);
+        let outcome = acceptance(&self.path, &path.nodes, path.next);
         if outcome == PathAcceptance::Dropped {
             self.drop_path();
             return outcome;
         }
-        if let PathResult::Search(path) = result {
-            if outcome == PathAcceptance::Changed {
-                self.path = path;
-                self.floor = None;
-            } else {
-                self.path.target = path.target;
-                self.path.reach = path.reach;
-            }
-        }
         if outcome == PathAcceptance::Changed {
-            self.start_path();
-            self.reset_stuck(temporary_position(input, has_floatable_fluid));
+            mem::swap(&mut self.path, path);
+            self.leg_start = input.position;
+            self.start_path(temporary_position(input, has_floatable_fluid));
+        } else {
+            self.path.target = path.target;
+            self.path.reach = path.reach;
+            self.path.status = path.status;
         }
         self.speed_modifier = speed_modifier;
         outcome
     }
 
-    pub fn apply(&mut self, intent: &PathIntent) {
-        match *intent {
-            PathIntent::Walk {
-                target,
-                speed_modifier,
-            } => {
-                let mut node = Node::new(BlockPos::from(target));
-                node.kind = PathType::Walkable;
-                let outcome = nodes_acceptance(&self.path, slice::from_ref(&node), 0);
-                if outcome == PathAcceptance::Changed {
-                    self.path.clear();
-                    self.path.target = node.position;
-                    self.path.nodes.push(node);
-                    self.start_path();
-                }
-                self.floor = Some(target.y);
-                self.speed_modifier = speed_modifier;
-            }
-            PathIntent::Clear => self.drop_path(),
-        }
+    #[must_use]
+    pub(crate) fn leads_to(&self, target: BlockPos, reach: u32) -> bool {
+        self.path.target == target && self.path.reach <= reach
+            || self.path.status == PathStatus::Reached
+                && self.path.nodes.last().is_some_and(|end| {
+                    end.position
+                        .checked_manhattan_distance(*target)
+                        .is_some_and(|distance| distance <= reach)
+                })
+    }
+
+    pub(crate) fn is_off_path(&self, position: DVec3, width: f32) -> bool {
+        let Some(node) = self.path.nodes.get(self.path.next) else {
+            return false;
+        };
+        let start = self.leg_start;
+        let end = node_point(node.position, width);
+        let leg = (end - start).with_y(0.0);
+        let along = (position - start).with_y(0.0);
+        let length = leg.length_squared();
+        let share = if length > 0.0 {
+            (along.dot(leg) / length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        along.distance_squared(leg * share) > OFF_PATH * OFF_PATH
+            || position.y > start.y.max(end.y) + OFF_PATH
+            || position.y < start.y.min(end.y) - OFF_PATH
+    }
+
+    pub(crate) const fn status(&self) -> PathStatus {
+        self.path.status
+    }
+
+    pub(crate) fn set_speed_modifier(&mut self, speed_modifier: f32) {
+        self.speed_modifier = speed_modifier;
     }
 
     pub fn step(
         &mut self,
         input: &ControlInput,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
-    ) -> FollowerStep {
-        let floor = self.floor;
-        self.step_with(input, has_floatable_fluid, |_| floor)
-    }
-
-    pub fn step_with(
-        &mut self,
-        input: &ControlInput,
-        has_floatable_fluid: impl Fn(BlockPos) -> bool,
         floor_level: impl Fn(BlockPos) -> Option<f64>,
     ) -> FollowerStep {
-        let started = self.ticks;
         self.ticks = self.ticks.saturating_add(1);
         let Some(node) = self.path.nodes.get(self.path.next) else {
             return FollowerStep::default();
         };
         let temporary = temporary_position(input, has_floatable_fluid);
-        let stuck = *self.stuck.get_or_insert(StuckCheck {
-            tick: started,
-            position: temporary,
-        });
         let can_update = input.flags.contains(BodyFlags::ON_GROUND)
             || input.flags.contains(BodyFlags::IN_LIQUID)
             || input.flags.contains(BodyFlags::PASSENGER);
@@ -166,16 +148,15 @@ impl Follower {
         if advance {
             self.path.next = self.path.next.saturating_add(1);
             self.reset_stuck(temporary);
+            self.leg_start = input.position;
             if !self.is_running() {
                 return self.end(PathEnd::Done);
             }
         }
         if can_update {
-            if self.ticks.saturating_sub(stuck.tick) > STUCK_TICKS {
-                let speed = input.speed;
-                let scale = if speed >= 1.0 { speed } else { speed * speed };
-                let reach = f64::from(scale * STUCK_TICKS as f32 * 0.25);
-                let moved = temporary.distance_squared(stuck.position);
+            if self.ticks.saturating_sub(self.stuck.tick) > STUCK_TICKS {
+                let reach = stuck_reach(input.speed);
+                let moved = temporary.distance_squared(self.stuck.position);
                 self.reset_stuck(temporary);
                 if moved < reach * reach {
                     return self.end(PathEnd::Stuck);
@@ -252,31 +233,33 @@ impl Follower {
     }
 
     fn reset_stuck(&mut self, position: DVec3) {
-        self.stuck = Some(StuckCheck {
+        self.stuck = StuckCheck {
             tick: self.ticks,
             position,
-        });
+        };
     }
 
-    fn start_path(&mut self) {
-        self.stuck = None;
+    fn start_path(&mut self, position: DVec3) {
+        self.reset_stuck(position);
         self.timeout = Timeout::default();
-        self.end_reason = None;
     }
 
-    fn drop_path(&mut self) {
-        self.path.nodes.clear();
-        self.path.next = 0;
+    pub(crate) fn drop_path(&mut self) {
+        self.path.next = self.path.nodes.len();
     }
 
     fn end(&mut self, end: PathEnd) -> FollowerStep {
         self.drop_path();
-        self.end_reason = Some(end);
         FollowerStep {
             wanted: None,
             ended: Some(end),
         }
     }
+}
+
+pub(crate) fn stuck_reach(speed: f32) -> f64 {
+    let scale = if speed >= 1.0 { speed } else { speed * speed };
+    f64::from(scale * STUCK_TICKS as f32 * 0.25)
 }
 
 fn temporary_position(
@@ -310,13 +293,17 @@ fn node_point(node: BlockPos, width: f32) -> DVec3 {
     )
 }
 
-fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
-    let width = input.body.width;
-    let limit = f64::from(if width > 0.75 {
+#[must_use]
+pub fn waypoint_distance(width: f32) -> f32 {
+    if width > 0.75 {
         width / 2.0
     } else {
         0.75 - width / 2.0
-    });
+    }
+}
+
+fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
+    let limit = f64::from(waypoint_distance(input.body.width));
     let position = input.position;
     (position.x - (f64::from(node.x) + 0.5)).abs() < limit
         && (position.z - (f64::from(node.z) + 0.5)).abs() < limit
@@ -340,23 +327,7 @@ pub enum PathAcceptance {
 }
 
 #[must_use]
-fn acceptance(current: &Path, result: &PathResult) -> PathAcceptance {
-    match result {
-        PathResult::NoPathToEntity => PathAcceptance::Same,
-        PathResult::NoPath => PathAcceptance::Dropped,
-        PathResult::Current => {
-            if current.next < current.nodes.len() {
-                PathAcceptance::Same
-            } else {
-                PathAcceptance::Dropped
-            }
-        }
-        PathResult::Search(result) => nodes_acceptance(current, &result.nodes, result.next),
-    }
-}
-
-#[must_use]
-fn nodes_acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
+fn acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
     if next >= nodes.len() {
         PathAcceptance::Dropped
     } else if current.next < current.nodes.len()
@@ -371,15 +342,6 @@ fn nodes_acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptan
     } else {
         PathAcceptance::Changed
     }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum PathResult {
-    Search(Path),
-    Current,
-    NoPath,
-    NoPathToEntity,
 }
 
 fn raise_cauldrons(path: &mut Path, is_cauldron: impl Fn(BlockPos) -> bool) {

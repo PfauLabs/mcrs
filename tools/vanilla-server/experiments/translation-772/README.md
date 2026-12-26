@@ -1,6 +1,6 @@
 # translation-772
 
-Inputs for the experiments of `docs/spec/translation-772.md`. The runs use `run.sh`, `bot.py`,
+Inputs for the experiments of `docs/spec/translation-772.md`. The runs use `../bot.py`, and `run.sh`,
 `decode.py` and `inject.py` of `../translation-776/`. Give `run.sh` the release 1.21.8 (protocol 772) or
 1.21.10 (protocol 773). Each line `OUT` below is an output directory.
 

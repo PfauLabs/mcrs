@@ -21,6 +21,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Age;
@@ -58,6 +59,7 @@ pub(crate) fn spawn_motions(
     mut stacks: Stacks,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
+    form: Option<Res<SetForm>>,
     mut bytes: Local<Vec<u8>>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
@@ -69,7 +71,8 @@ pub(crate) fn spawn_motions(
             stack,
         });
     }
-    let names = RegistryNames::new(&registries, &table);
+    let names = RegistryNames::new(&registries, &table)
+        .in_form(form.as_deref().copied().unwrap_or_default());
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
     for newcomer in &batch {
         let Ok((stack, dropped, launching, uuid)) = pending.get(newcomer.stack) else {

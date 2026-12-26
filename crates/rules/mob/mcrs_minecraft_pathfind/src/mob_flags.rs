@@ -1,3 +1,4 @@
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MobFlags(u8);
 

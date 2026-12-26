@@ -1,30 +1,37 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
+use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
+use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_ai::{VanillaAi, VanillaMobAiPlugin};
+use mcrs_minecraft_vanilla_mob_ai::{FarmAnimal, FarmAnimalGoals, PANIC, VanillaMobAiPlugin};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::mob::mob_replication::mob_entities;
+use crate::mob::pets::{HaltPlugin, Halted, Pet, PetPlugin};
 use crate::mob::pig_watch::{PigWatch, add_pig_watch};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
-const PANIC: usize = 0;
 
 fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
@@ -62,22 +69,12 @@ fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
         .collect()
 }
 
-fn pig_panics(ai: &VanillaAi) -> bool {
-    let selector = match ai {
-        VanillaAi::Pig(goals) => goals.selector(),
-        VanillaAi::Cow(goals) => goals.selector(),
-        VanillaAi::Sheep(goals) => goals.selector(),
-        VanillaAi::Chicken(goals) => goals.selector(),
-    };
-    selector.is_running(PANIC)
-}
-
 fn any_pig_panics(server: &mut PlayServer) -> bool {
     let world = server.world();
     world
-        .query::<&MobAiState<VanillaAi>>()
+        .query_filtered::<&MobGoals, With<MobAiState<FarmAnimalGoals>>>()
         .iter(world)
-        .any(|ai| pig_panics(&ai.0))
+        .any(|goals| goals.is_running(PANIC))
 }
 
 fn horizontal_distance(from: DVec3, to: DVec3) -> f64 {
@@ -203,14 +200,14 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let world = server.world();
     let mut with_ai = 0;
     for (&entity_type, ai) in world
-        .query_filtered::<(&EntityType, &MobAiState<VanillaAi>), With<Mob>>()
+        .query_filtered::<(&EntityType, &MobAiState<FarmAnimalGoals>), With<Mob>>()
         .iter(world)
     {
-        let expected = match &ai.0 {
-            VanillaAi::Pig(_) => EntityType::Pig,
-            VanillaAi::Cow(_) => EntityType::Cow,
-            VanillaAi::Sheep(_) => EntityType::Sheep,
-            VanillaAi::Chicken(_) => EntityType::Chicken,
+        let expected = match ai.0.animal {
+            FarmAnimal::Pig => EntityType::Pig,
+            FarmAnimal::Cow => EntityType::Cow,
+            FarmAnimal::Sheep => EntityType::Sheep,
+            FarmAnimal::Chicken => EntityType::Chicken,
         };
         assert_eq!(
             entity_type, expected,
@@ -219,6 +216,17 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
         with_ai += 1;
     }
     assert_eq!(with_ai, 9, "each animal has an AI");
+    let mut crosses_water = Vec::new();
+    for (&entity_type, costs) in world
+        .query_filtered::<(&EntityType, &MalusTable), With<Mob>>()
+        .iter(world)
+    {
+        assert!(costs.get(PathType::Fire) < 0.0, "{entity_type:?}");
+        if costs.get(PathType::Water) == 0.0 {
+            crosses_water.push(entity_type);
+        }
+    }
+    assert_eq!(crosses_water, [EntityType::Chicken; 3]);
 
     server.ticks(operator, 1200);
 
@@ -295,5 +303,58 @@ fn a_pig_that_sinks_in_a_deep_pool_floats_to_the_surface() {
         pig.body.position.y > 67.5 && pig.body.fluid.in_water(),
         "the pig holds its head above the water: {:?}",
         pig.body
+    );
+}
+
+#[test]
+fn ord_009_a_plugin_leads_one_pig_and_another_plugin_stops_it() {
+    let (mut server, operator) = start_with(|app| {
+        app.add_dimension_plugin(PetPlugin)
+            .add_dimension_plugin(HaltPlugin);
+    });
+    run(&mut server, operator, "gamemode spectator");
+    for z in [4, 12] {
+        run(
+            &mut server,
+            operator,
+            &format!("summon minecraft:pig 2 64 {z} {{PersistenceRequired:1b}}"),
+        );
+    }
+    server.ticks(operator, 6);
+    let world = server.world();
+    let mut pigs = world.query_filtered::<(Entity, &Body), With<Mob>>();
+    let mut pigs: Vec<(Entity, DVec3)> = pigs
+        .iter(world)
+        .map(|(pig, body)| (pig, body.state().position))
+        .collect();
+    pigs.sort_by(|(_, a), (_, b)| a.z.total_cmp(&b.z));
+    let [(pet, _), (other, _)] = pigs[..] else {
+        panic!("two pigs: {pigs:?}");
+    };
+    let owner = world
+        .query_filtered::<Entity, With<Player>>()
+        .single(world)
+        .expect("one player");
+    world.entity_mut(pet).insert(Pet { owner, rest: 0 });
+    let lead_to = |server: &mut PlayServer, x: f64| {
+        let world = server.world();
+        world.get_mut::<Transform>(owner).unwrap().translation = DVec3::new(x, 64.0, 4.5);
+        server.ticks(operator, 120);
+        let world = server.world();
+        world.get::<Body>(pet).unwrap().state().position
+    };
+    let led = lead_to(&mut server, 13.5);
+    assert!(led.x > 9.0, "the pet follows its owner: {led}");
+    let mind = |server: &mut PlayServer, pig: Entity| {
+        let world = server.world();
+        world.get::<MobAiState<FarmAnimalGoals>>(pig).is_some()
+    };
+    assert!(!mind(&mut server, pet), "the plugin drives the pet");
+    assert!(mind(&mut server, other), "the other pig keeps its mind");
+    server.world().entity_mut(pet).insert(Halted);
+    let halted = lead_to(&mut server, 2.5);
+    assert!(
+        horizontal_distance(led, halted) < 0.5,
+        "the other plugin stops the pet: {led} to {halted}"
     );
 }

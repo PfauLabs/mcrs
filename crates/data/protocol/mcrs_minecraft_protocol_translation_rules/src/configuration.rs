@@ -131,7 +131,7 @@ fn tag_remap(hop: &HopContext, name: &str) -> Result<TagRemap, TranslateError> {
     })
 }
 
-pub fn tags<'b, S>(
+fn tags<'b, S>(
     c: &mut Ctx<'_, S>,
     packet: ClientboundUpdateTags<'b>,
     added: &[AddedTag],

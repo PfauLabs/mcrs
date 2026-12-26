@@ -17,8 +17,8 @@ bitflags::bitflags! {
         const INSIDE_ACTION = 1 << 13;
         const OFF_GRID = 1 << 14;
         const COARSE_NEAR = 1 << 15;
-        const COARSE_BUBBLE_COLUMN = 1 << 16;
-        const COARSE_POTENT_SULFUR = 1 << 17;
+        const AIR = 1 << 16;
+        const CAULDRON = 1 << 17;
         const COARSE_PISTON = 1 << 18;
         const SUFFOCATES = 1 << 19;
         const SOLID_RENDER = 1 << 20;

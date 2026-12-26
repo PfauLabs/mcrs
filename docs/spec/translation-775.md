@@ -140,7 +140,7 @@ compare the bodies of each packet name with the report `body`.
   `update_attributes`, `section_blocks_update`, `block_update` and `level_particles` with the
   report `body`. Run `tree.py` of `translation-775/` with the parser id 16.
 - **Pack answer:** run `run.sh` for 26.2 with `--known-packs`, and again with no flag. Then let
-  the bot of `translation-776/` answer a 26.2 server with `minecraft:core` of version `26.1.2`.
+  the bot of `experiments/bot.py` answer a 26.2 server with `minecraft:core` of version `26.1.2`.
   Decode `select_known_packs` and `registry_data` of each capture.
 - **Client pack answer:** run `run.sh` for 26.1.2 with `commands-hover-client.txt` of
   `translation-775/`, `CLIENT_INPUT=client-hover-input.txt`, `NO_TEE=1`, an empty `INJECT` file,
@@ -520,7 +520,10 @@ Confidence: high.
   the tags `minecraft:sulfur_cube_archetype/<a>` of items. The 26.1 client uses no such tag.
 - **Renamed tag:** the block tag `minecraft:concrete_powder` of 26.1 has the name
   `minecraft:concrete_powders` in 26.2. The down hop keeps the 26.2 tag, and it adds the tag
-  `minecraft:concrete_powder` with the same entries. Thus each tag of 26.1.2 is present.
+  `minecraft:concrete_powder` with the same entries.
+- **Tags from the previous hop:** the 26.1 client also reads `minecraft:convertable_to_mud` of blocks
+  and `minecraft:brewing_fuel` of items. The 26.2 packet has them (`translation-776.md`,
+  TR776-CFG-005), and they keep their names.
 - **Experiment, server capture:** 26.1.2 has one tag that 26.2 does not have:
   `minecraft:concrete_powder` of blocks. 26.2 has 37 tags that 26.1.2 does not have. For the tags
   of both versions in `minecraft:block`, `minecraft:item`, `minecraft:entity_type` and
@@ -529,8 +532,8 @@ Confidence: high.
 
 Provenance: `black_box_confirmed` (server capture) for the tags, `design` for the contents and the
 added tag. Reason: the 26.1 client predicts with the tags of its blocks, so a substitute must not
-change them. With the added tag, the 26.1 client has each tag that a 26.1.2
-server sends.
+change them. With the added tag and the tags of the previous hop, the 26.1 client has each tag of
+26.1.2 that it reads.
 Kind: wire. Confidence: high.
 
 ### TR775-CFG-007: References by key in NBT

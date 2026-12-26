@@ -22,7 +22,9 @@ use crate::inside_shape::inside_shape;
 use crate::named_block::NamedBlock;
 use crate::path_types::PathTypes;
 
-const TAG_FLAGS: [(TagKey<'static, Block>, BlockFlags); 13] = [
+const TAG_FLAGS: [(TagKey<'static, Block>, BlockFlags); 15] = [
+    (block_tag_keys::AIR, BlockFlags::AIR),
+    (block_tag_keys::CAULDRONS, BlockFlags::CAULDRON),
     (block_tag_keys::DOORS, BlockFlags::DOOR),
     (block_tag_keys::CLIMBABLE, BlockFlags::CLIMBABLE),
     (block_tag_keys::FENCES, BlockFlags::FENCE),

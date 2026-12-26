@@ -8,9 +8,10 @@ use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
-use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
@@ -41,6 +42,7 @@ pub struct ServerNetworkPlugin {
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
+    pub update_tags: UpdateTags,
     pub worker_threads: Option<NonZeroUsize>,
 }
 
@@ -76,6 +78,7 @@ impl Default for ServerNetworkPlugin {
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
+            update_tags: UpdateTags::default(),
             worker_threads: None,
         }
     }
@@ -114,9 +117,15 @@ impl Plugin for ServerNetworkPlugin {
         app.add_plugins(StatusPlugin);
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(self.profile);
+        app.insert_resource(match self.update_tags {
+            UpdateTags::Full => SetForm::Names,
+            UpdateTags::Short { .. } => SetForm::Members,
+        });
+        app.insert_resource(self.update_tags.clone());
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.seed::<LoginMode>();
         builders.add(insert_online_mode);
+        builders.share::<SetForm>();
         app.add_plugins(ServicesKeysPlugin);
     }
 }

@@ -6,7 +6,11 @@ use mcrs_minecraft_engine_entity_data::{EntryChanges, EntryTable};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_replication::MobReport;
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape_codec::listed_value;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_replication::{MobReport, ReportedEntry};
 
 use crate::PublishedTile;
 use crate::assign_ids::Assigned;
@@ -34,11 +38,16 @@ pub(crate) fn read_spawn_entries(
     entities: Query<(&EntityType, FilteredEntityRef)>,
     table: Res<EntryTable>,
     mut assigned: ResMut<Assigned>,
+    listed: ListedNames,
 ) {
+    let names = listed.get();
     for release in &mut assigned.0 {
         if let Ok((&entity_type, entity)) = entities.get(release.subject.entity) {
             release.spawn_data = table.spawn_data(entity_type, &entity);
             release.entries = table.spawn_entries(entity_type, &entity);
+            if let Some(names) = &names {
+                list_entries(&mut release.entries, names);
+            }
         }
     }
 }
@@ -48,7 +57,9 @@ pub(crate) fn publish_entity_data(
     table: Res<EntryTable>,
     mut changes: ResMut<EntryChanges>,
     mut events: ResMut<TileEvents>,
+    listed: ListedNames,
 ) {
+    let names = listed.get();
     changes.take_by_entity(|entity, changes| {
         let Ok((&entity_type, id, published, entity)) = entities.get(entity) else {
             return;
@@ -56,7 +67,10 @@ pub(crate) fn publish_entity_data(
         let Some(tile) = published.tile() else {
             return;
         };
-        let entries = table.changed_entries(entity_type, &entity, changes);
+        let mut entries = table.changed_entries(entity_type, &entity, changes);
+        if let Some(names) = &names {
+            list_entries(&mut entries, names);
+        }
         if !entries.is_empty() {
             events.push(
                 tile,
@@ -65,4 +79,16 @@ pub(crate) fn publish_entity_data(
             );
         }
     });
+}
+
+fn list_entries(entries: &mut [ReportedEntry], names: &impl NameLookup) {
+    for reported in entries {
+        let text = match &mut reported.entry.value {
+            MetaDataValue::Text(text) | MetaDataValue::OptionalText(Some(text)) => text,
+            _ => continue,
+        };
+        if let Some(listed) = listed_value(text, names) {
+            *text = listed;
+        }
+    }
 }

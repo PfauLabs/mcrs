@@ -10,5 +10,5 @@ cd "$out/server"
 java -Xmx2G -jar server.jar nogui </dev/null >restart.log 2>&1 & server=$!
 trap 'kill $server 2>/dev/null || true' EXIT
 until grep -q "Done (" restart.log; do sleep 1; done
-python3 -I "$here/../translation-776/bot.py" "$port" 778 "$root/assets/mcrs/protocol_translation/778/packets.json" \
+python3 -I "$here/../bot.py" "$port" 778 "$root/assets/mcrs/protocol_translation/778/packets.json" \
     "$out/restart.cap" Bot "$seconds" >"$out/restart.out" 2>&1

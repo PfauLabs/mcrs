@@ -15,6 +15,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
+use crate::mob::mob_replication::mob_entities;
 use crate::support::{chats, stone_items};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
@@ -67,36 +68,57 @@ fn summoned_items_need_a_stack_match_selectors_and_fall() {
 
     a_summoned_item_without_its_stack_or_with_an_unknown_key_fails(&mut server, operator);
     an_entity_selector_finds_a_summoned_item_and_kill_removes_it(&mut server, operator);
-    a_mob_with_the_uuid_of_an_item_of_the_same_tick_fails(&mut server, operator);
+    a_summon_with_the_uuid_of_an_online_player_fails(&mut server, operator);
+    the_second_of_two_summons_with_one_uuid_in_one_tick_fails(&mut server, operator);
     ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(&mut server, operator);
 }
 
-fn a_mob_with_the_uuid_of_an_item_of_the_same_tick_fails(
+fn a_summon_with_the_uuid_of_an_online_player_fails(server: &mut PlayServer, operator: Entity) {
+    for line in [
+        "summon minecraft:pig 4 64 4 {UUID:[I;0,0,0,1]}",
+        r#"summon minecraft:item 4 70 4 {UUID:[I;0,0,0,1],Item:{id:"minecraft:stone",count:1}}"#,
+    ] {
+        assert_eq!(
+            run(server, operator, line),
+            "commands.summon.failed.uuid",
+            "{line}"
+        );
+    }
+}
+
+fn the_second_of_two_summons_with_one_uuid_in_one_tick_fails(
     server: &mut PlayServer,
     operator: Entity,
 ) {
-    for line in [
-        r#"summon minecraft:item 4 70 4 {UUID:[I;7,7,7,7],Item:{id:"minecraft:stone",count:1}}"#,
-        "summon minecraft:pig 4 70 4 {UUID:[I;7,7,7,7]}",
-    ] {
-        server.queue(
-            operator,
-            &ServerboundChatCommand {
-                command: Bounded(line),
-            },
+    let item =
+        r#"summon minecraft:item 4 70 4 {UUID:[I;7,7,7,7],Item:{id:"minecraft:stone",count:1}}"#;
+    let pig = "summon minecraft:pig 4 70 4 {UUID:[I;7,7,7,7]}";
+    for (lines, counts) in [([item, pig], (1, 0)), ([pig, item], (0, 1))] {
+        for line in lines {
+            server.queue(
+                operator,
+                &ServerboundChatCommand {
+                    command: Bounded(line),
+                },
+            );
+        }
+        let answers: Vec<String> = chats(&server.ticks(operator, 2))
+            .iter()
+            .map(translated)
+            .collect();
+        assert_eq!(
+            answers,
+            ["commands.summon.success", "commands.summon.failed.uuid"]
         );
+        assert_eq!(
+            (items(server).len(), mob_entities(server).len()),
+            counts,
+            "{lines:?}"
+        );
+        let kill = "kill 00000007-0000-0007-0000-000700000007";
+        assert_eq!(run(server, operator, kill), "commands.kill.success.single");
+        server.ticks(operator, 25);
     }
-    let answers: Vec<String> = chats(&server.ticks(operator, 2))
-        .iter()
-        .map(translated)
-        .collect();
-    assert_eq!(
-        answers,
-        ["commands.summon.success", "commands.summon.failed.uuid"]
-    );
-    assert_eq!(items(server).len(), 1);
-    let kill = "kill 00000007-0000-0007-0000-000700000007";
-    assert_eq!(run(server, operator, kill), "commands.kill.success.single");
 }
 
 fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(

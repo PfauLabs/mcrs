@@ -94,6 +94,11 @@ These tools run an experiment against the game:
 - `tools/mcrs_minecraft_client_recorder` records a vanilla client that the input agent of
   `tools/vanilla-client` plays.
 - `tools/vanilla-server` starts the vanilla server for a script.
+  - `experiments/harness.py` starts the server for a Python script. It sends console lines and waits
+    for log lines.
+  - `experiments/bot.py` joins the server as a client with no game. It writes each packet to a
+    capture file.
+  - A new experiment uses these two files.
 
 A confirmed label cites one of these artefacts by its path:
 

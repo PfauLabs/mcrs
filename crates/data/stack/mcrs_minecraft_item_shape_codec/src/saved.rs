@@ -37,6 +37,7 @@ use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Write;
 
+use crate::listed_tags::listed_tape;
 use crate::stack_key::COMPONENTS;
 use crate::stack_key::COUNT;
 use crate::stack_key::ID;
@@ -449,7 +450,10 @@ impl<'a, L: NameLookup> Value<'a, L> {
                     .map_err(|_| S::Error::custom(walk.bad()))?;
                 text.serialize(serializer)
             }
-            Shape::Text => TextTape::binary(bytes).serialize(serializer),
+            Shape::Text => match listed_tape(bytes, walk.names) {
+                Some(text) => text.serialize(serializer),
+                None => TextTape::binary(bytes).serialize(serializer),
+            },
             Shape::Nbt(NbtForm::Network | NbtForm::Compound) => {
                 NetworkNbt(bytes).serialize(serializer)
             }
@@ -702,27 +706,60 @@ impl<'a, L: NameLookup> Value<'a, L> {
         match walk.count(input).map_err(S::Error::custom)? {
             0 => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;
-                let name = walk.tag_name(table, id).map_err(S::Error::custom)?;
-                Named {
-                    marker: Some(TAG_MARKER),
-                    name,
+                let members = u16::try_from(id)
+                    .ok()
+                    .and_then(|id| walk.names.tag_members(table, id));
+                match members {
+                    Some(&[id]) => self.one_entry(table, i32::from(id), serializer),
+                    Some(members) => {
+                        let ids = members.iter().map(|&id| Ok(i32::from(id)));
+                        self.entry_list(table, members.len(), ids, serializer)
+                    }
+                    None => {
+                        let name = walk.tag_name(table, id).map_err(S::Error::custom)?;
+                        Named {
+                            marker: Some(TAG_MARKER),
+                            name,
+                        }
+                        .serialize(serializer)
+                    }
                 }
-                .serialize(serializer)
             }
             2 => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;
-                serializer.collect_str(&walk.name(table, id).map_err(S::Error::custom)?)
+                self.one_entry(table, id, serializer)
             }
             size => {
-                let mut list = serializer.serialize_seq(Some(size.saturating_sub(1)))?;
-                for _ in 1..size {
-                    let id = walk.var_int(input).map_err(S::Error::custom)?;
-                    let name = walk.name(table, id).map_err(S::Error::custom)?;
-                    list.serialize_element(&Named::plain(name))?;
-                }
-                list.end()
+                let count = size.saturating_sub(1);
+                let ids = (0..count).map(|_| walk.var_int(input));
+                self.entry_list(table, count, ids, serializer)
             }
         }
+    }
+
+    fn one_entry<S: Serializer>(
+        &self,
+        table: NameTable,
+        id: i32,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&self.walk.name(table, id).map_err(S::Error::custom)?)
+    }
+
+    fn entry_list<S: Serializer>(
+        &self,
+        table: NameTable,
+        count: usize,
+        ids: impl Iterator<Item = Result<i32, ShapeError>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut list = serializer.serialize_seq(Some(count))?;
+        for id in ids {
+            let id = id.map_err(S::Error::custom)?;
+            let name = self.walk.name(table, id).map_err(S::Error::custom)?;
+            list.serialize_element(&Named::plain(name))?;
+        }
+        list.end()
     }
 
     fn choice<S: Serializer>(

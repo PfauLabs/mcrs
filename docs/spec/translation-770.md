@@ -83,6 +83,12 @@ run. A rule cites an experiment by its name.
   run. The files are `inject-click-custom.txt`, `inject-click-dialog.txt`, `inject-source-ui.txt`,
   `inject-hover-item.txt` and `inject-hover-attribute.txt`. Read whether the client closes the
   session, and the packet that its report names.
+- **Server load of texts:** run `run.sh` for 1.21.5 and for 1.21.6. The console sets each block of
+  the table of TR770-TXT-001, and summons a pig and a text display. It does this three times for
+  each text field, with a click event `custom`, `show_dialog` and, as the control, `open_url`. Read
+  the data of each block and of each entity with `data get`, and read the log. The experiment makes
+  no stack in a brushable block or a vault, and no spawner. A campfire cooks its items at once, so
+  it gives no result.
 - **Client disconnect:** the injector sends a `disconnect` of CONFIGURATION with a literal text to
   the client of 1.21.5 (`inject-disconnect.txt`).
 - **Client packets:** the client of 1.21.5 decodes the frames of `translation-772/inject-t.txt`.
@@ -794,13 +800,14 @@ Reason: the client ignores the bytes, so they only cost space. Kind: wire. Confi
   - a reference by key, by TR770-CFG-005. Examples are the sherds of a decorated pot, the item in
     it, the display item of a vault and the entity of a spawner;
   - a compound `components` of an item stack, by TR770-ITEM-006;
-  - a text, by TR770-TXT-001 and TR770-TXT-002. Examples are the lines of a sign and a custom
-    name.
-- **Experiment, line of a sign:** the 1.21.6 server sends a sign with the click event `custom` in
-  one line. When the click event stays, the 1.21.5 client discards the four lines of that side.
+  - a text, by TR770-TXT-001 and TR770-TXT-002. The table of TR770-TXT-001 names each text field.
+- **Result of an unknown value:** the client decodes the NBT when it loads the block entity, not
+  when it decodes the packet. A value that does not decode writes an error to the log. It does not
+  close the session.
 - **Dried ghast:** the block has no block entity, and its substitute has none.
 
 Provenance: `black_box_confirmed` (packet sweeps, `registries.json` of both folders) for the form,
+`source_suggested` for the result of an unknown value, because no run gives such NBT to the client,
 `design` for the map. Kind: wire. Confidence: medium.
 
 ---
@@ -1026,15 +1033,17 @@ Confidence: medium.
   - `custom`, with the String `id` and the optional NBT `payload`.
 - **Same actions:** `open_url`, `run_command`, `suggest_command`, `change_page` and
   `copy_to_clipboard` have the same form in both versions.
-- **Client agreement:** the client of 770 decodes each click event when it decodes the packet. An
-  action that it does not have closes the session.
+- **Client agreement:** the client of 770 decodes a text of a packet, of a component or of a hover
+  when it decodes the packet. An action that it does not have then closes the session. The NBT of a
+  block entity is different, as item "Block entity" states.
 - **Behavior:** the down hop removes `click_event` from a style when its action is `show_dialog` or
   `custom`. The text, its hover and the other fields of the style stay.
 - **Count:** each removed click event adds 1 to `degraded`.
 - **Where:** each text and each style of TR775-SUB-016, at each depth (TR775-SUB-015, item
   "Depth"). This includes:
   - the texts in a component of an item stack and in the entity data;
-  - the texts in a body and in the NBT of a block entity;
+  - the texts in a body;
+  - each text field of the NBT of a block entity, as item "Text fields of a block entity" states;
   - the texts of a compound `components` in NBT.
 - **Page of a book in NBT:** an entry of `pages` of `minecraft:written_book_content` is a text, or a
   compound with the text `raw` and the optional text `filtered`. The rule applies to each of these
@@ -1042,16 +1051,60 @@ Confidence: medium.
 - **Experiment, page of a book:** the 1.21.6 server sends the hover of a written book in
   `system_chat`. The page is a compound with the key `raw`. The 1.21.5 client closes the session when
   the click event `show_dialog` stays in `raw`.
+- **Text fields of a block entity:** the table gives each text that `block_entity_data` and the
+  block entities of a chunk can hold (`block-entity-sync.md`, BES-KEY-001).
+
+| Block entity | Text fields |
+|--------------|-------------|
+| sign, hanging sign | each element of `messages` and of `filtered_messages`, in `front_text` and in `back_text` |
+| banner, beacon, command block | `CustomName` |
+| skull | `custom_name` |
+| command block | `LastOutput` |
+| test instance block | `error_message` in the compound `data` |
+| spawner | `CustomName` and `text` of the compound `entity` in `SpawnData`, and of each entity in its `Passengers` |
+| trial spawner | the same fields of the compound `entity` in `spawn_data` |
+| banner, and each block entity with an item stack | each text of a compound `components` (TR770-ITEM-006) |
+
+- **Stacks of a block entity:** the last row includes these stacks:
+  - `item` of a decorated pot and of a brushable block;
+  - `Items` of a campfire;
+  - `display_item` of a vault;
+  - a stack of the entity of a spawner.
+- **Not a text:** these values are Strings with no style, and they stay:
+  - `message` of a test block;
+  - `name`, `author` and `metadata` of a structure block;
+  - each value of a jigsaw block.
+- **Field with no reader:** the client of 770 does not read `errors` of a test instance block. The
+  down hop does not have to change its texts.
+- **Block entity:** the client of 770 decodes these texts when it loads the NBT into the block
+  entity. An unknown action does not close the session. When the click event stays, the client has
+  these results:
+
+| Field | Result of an unknown action |
+|-------|-----------------------------|
+| `messages`, `CustomName`, `custom_name`, `LastOutput`, a text in `components` | the text stays, and only its click event is lost |
+| `filtered_messages` | the list is lost, and the side shows `messages` to each player |
+| `error_message` | the full compound `data` is lost, and the block has its default values |
+| `text` of a text display | the full text is lost |
+
+- **Last output:** the client reads `LastOutput` only when `TrackOutput` is true. The screen of the
+  command block shows it as a String with no style, so a player cannot click it.
 - **Result for a player:** the text shows, and a click on it does nothing.
+- **Experiment, server load of texts:** the 1.21.5 server gives the results of the table for
+  `custom` and for `show_dialog`. It writes the unknown name to its log. The control keeps each
+  value. The 1.21.6 server keeps each click event in each field.
 - **Experiment, new features:** the 1.21.6 server sends both actions in `system_chat`, in these
   forms.
 - **Experiment, client injection, source form:** the 1.21.5 client closes the session at a
   `system_chat` with the action `custom`, and at one with the action `show_dialog`.
 
 Provenance: `black_box_confirmed` (new features, client injection, source form) for the forms and
-the close, `design` for the removal. Reason: no action of 770 opens a dialog or sends an id to the
-server. A command in place of the action would run in the name of the player. Kind: wire.
-Confidence: high.
+the close, `source_suggested_black_box_confirmed` (server load of texts) for the results in a block
+entity, `design` for the removal. `source_suggested` for the same decode in the client and for the
+item "Last output", because no run gives such NBT to the client. Reason: no action of 770
+opens a dialog or sends an id to the server. A command in place of the action would run in the name
+of the player. In a block entity, the removal keeps each value that the client would lose, and it
+writes no error to the log. Kind: wire. Confidence: high for a packet, medium for a block entity.
 
 ### TR770-TXT-002: Hover of a text
 

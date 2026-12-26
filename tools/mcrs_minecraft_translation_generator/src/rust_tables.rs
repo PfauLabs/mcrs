@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use crate::default_wire;
 use crate::error::TranslationError;
 use crate::hidden_default;
+use crate::kept_tags::kept_tags;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, falling_blocks, flowing_fluids,
@@ -1219,6 +1220,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
     source.push_str(&source_only_sounds(&schemas)?);
     source.push_str(&older_only_sounds(&schemas)?);
     source.push_str(&flowing_fluids(&schemas)?);
+    source.push_str(&kept_tags(&translation)?);
     let mut outputs = vec![
         Output {
             path: TABLES.to_owned(),

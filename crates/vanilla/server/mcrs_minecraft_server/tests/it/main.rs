@@ -73,6 +73,7 @@ mod mob {
     pub(crate) mod mob_ai;
     mod mob_kinds;
     pub(crate) mod mob_replication;
+    pub(crate) mod pets;
     pub(crate) mod pig_watch;
 }
 mod player {

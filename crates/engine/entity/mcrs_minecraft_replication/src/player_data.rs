@@ -3,6 +3,8 @@ use crate::mob_signal::MobSignal;
 use crate::player_entries::PlayerEntries;
 use crate::pose::Pose;
 use mcrs_engine_tile_delta::ViewerId;
+use mcrs_minecraft_debug_value::DebugType;
+use mcrs_minecraft_debug_value::DebugTypes;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -22,6 +24,26 @@ pub enum PlayerData {
     },
     Signal(MobSignal),
     SpawnProfile(Option<PlayerProfile>),
+    DebugReceiver(DebugReceiver),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DebugReceiver {
+    pub types: DebugTypes,
+    pub operator: OperatorStatus,
+}
+
+impl DebugReceiver {
+    #[must_use]
+    pub fn receives(&self, kind: DebugType) -> bool {
+        self.operator == OperatorStatus::Operator && self.types.contains(kind)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OperatorStatus {
+    Operator,
+    NotOperator,
 }
 
 #[derive(Clone, Debug, PartialEq)]

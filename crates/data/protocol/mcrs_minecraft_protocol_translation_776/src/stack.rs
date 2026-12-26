@@ -14,6 +14,7 @@ use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
+use mcrs_minecraft_item_shape::PatchEntry;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Tag;
@@ -46,6 +47,7 @@ use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
+use mcrs_minecraft_protocol_translation_rules::nbt_sets_down;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
@@ -675,6 +677,14 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
             (None, _) => walk.value(root, input, level, self),
         }
+    }
+
+    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
+        self.core.walked(entry)
+    }
+
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+        nbt_sets_down(self.core, &body::HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {

@@ -1,34 +1,14 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::{
-    Aabb, BlockFlags, BlockMotion, CollisionTable, CollisionTableBuilder, InsideBoxes,
-    InsideEffect, PathType, StateSpec,
+    Aabb, BlockFlags, BlockMotion, CollisionTableBuilder, InsideBoxes, InsideEffect, PathType,
+    StateSpec,
 };
-use mcrs_minecraft_pathfind::{PathTypeTable, PathTypeTableError, StateFlags};
 use mcrs_voxel::BlockStateId;
 use std::collections::HashMap;
 
-pub fn table(
-    collision: &CollisionTable,
-    water: Option<BlockStateId>,
-) -> Result<PathTypeTable, PathTypeTableError> {
-    let flags = (0..collision.len())
-        .map(|index| {
-            if index == 0 {
-                StateFlags::AIR.union(StateFlags::LAND_PATHFINDABLE)
-            } else if water.is_some_and(|water| water.index() == index) {
-                StateFlags::FLOATABLE_FLUID.union(StateFlags::LAND_PATHFINDABLE)
-            } else {
-                StateFlags::default()
-            }
-        })
-        .collect::<Vec<_>>();
-    PathTypeTable::new(collision, &flags)
-}
-
 pub struct Special {
     pub tables: Tables,
-    pub types: PathTypeTable,
     states: HashMap<PathType, BlockStateId>,
 }
 
@@ -73,7 +53,11 @@ impl Special {
             let id = builder.push(StateSpec {
                 boxes: &boxes,
                 context: None,
-                flags: BlockFlags::empty(),
+                flags: match path {
+                    Open => BlockFlags::AIR,
+                    Water => BlockFlags::WATER,
+                    _ => BlockFlags::empty(),
+                },
                 fluid_amount: 0,
                 inside: InsideEffect::None,
                 inside_shape: InsideBoxes::FullCube,
@@ -84,12 +68,7 @@ impl Special {
         })
         .collect::<Option<_>>()?;
         let tables = Tables::new(builder.build());
-        let types = table(&tables.collision, states.get(&Water).copied()).ok()?;
-        Some(Self {
-            tables,
-            types,
-            states,
-        })
+        Some(Self { tables, states })
     }
 
     pub fn id(&self, kind: PathType) -> Option<BlockStateId> {

@@ -776,7 +776,7 @@ The teleport to the owner makes 10 tries around the block position `O` of the ow
 `dx` and `dz` uniform in `[-3, 3]`. When both `|dx|` and `|dz|` are less than 2, the try fails.
 Else it draws `dy` uniform in `[-1, 1]`, and tests the block position `O + (dx, dy, dz)`:
 
-- its mob path type for the mob is `WALKABLE` (PATH-TYP-004);
+- its block path type is `WALKABLE` (PATH-TYP-003);
 - the block below is not a leaves block, unless the type can fly to its owner;
 - the box of the mob, moved by the offset from its block position to the tested position, has no
   collision.

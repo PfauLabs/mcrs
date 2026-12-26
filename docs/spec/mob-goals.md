@@ -5,7 +5,8 @@ Version: see `assets/minecraft/version.json`.
 This document states what the goals of a mob do, as behaviour that an observer can see. An
 observer is a player, a farm, a vanilla client or a test. The document states the goal framework,
 the controls that turn and move a mob, and the goals of the pig, the cow, the sheep and the
-chicken. It gives hooks for the goals of hostile mobs.
+chicken. It also states the goals that a plugin gives to a mob. It gives hooks for the goals of
+hostile mobs.
 
 The rules state results, not algorithms. Each rule states how much freedom an implementation has,
 with a fidelity class (section 0.3).
@@ -28,8 +29,10 @@ each animal type, for example its attributes, its food items, its love state and
   **look control**, **jump control**, **look target**, **line of sight**, **idle time**,
   **follow range**, **reflex**, **decision**, **pair action**, **proposal**, **grant**: as
   `entity-ai-timing.md`, section 0.1, defines them.
-- **Request**, **reach range**, **speed modifier**, **done**, **mob path type**, **malus**:
+- **Request**, **reach range**, **speed modifier**, **done**, **block path type**, **malus**:
   as `pathfinding.md`, section 0.1 and PATH-REQ-001, define them.
+- **Mind**, **order**, **orderer**, **identity**, **take away**, **progress**: as `pathfinding.md`,
+  section 0.1, defines them.
 - **Solid**: as `block-support.md`, SUP-SOLID-001, defines it.
 - **Order key**: the UUID of an entity, compared as PHY-CMP-013 states.
 - **Feet point**: the position of an entity.
@@ -41,6 +44,12 @@ each animal type, for example its attributes, its food items, its love state and
 - **Priority**: an integer of each goal in a goal list. A smaller number is a higher priority.
 - **Target list**: the goal list of the target selection. The goals of a target list hold the flag
   `target`.
+- **Goal of the mind**: a goal that the mind of a mob evaluates. Each goal of section 4 is one.
+- **Plugin goal**: a goal that a plugin gives to one mob beside its mind (GOAL-PLG-001).
+- **Goal name**: the resource location that names one goal, for example `minecraft:stroll`.
+- **Wish**: the value, true or false, with which a plugin tells its plugin goal to run
+  (GOAL-PLG-003).
+- **Direct order**: an order that comes from neither a mind nor a plugin goal (GOAL-PLG-006).
 - **Active goal**: a goal that started and did not stop.
 - **Holder**: the active goal that holds a control flag.
 - **Examined**: a goal that does not run is examined in a full evaluation when each of its flags is
@@ -137,6 +146,7 @@ Each rule has an ID with the prefix `GOAL`. The second part names the section.
 | Prefix | Subject |
 |--------|---------|
 | `GOAL-FRM` | the goal framework |
+| `GOAL-PLG` | the goals of plugins and the removal of a goal |
 | `GOAL-CTL` | the controls: move, look, jump and body rotation |
 | `GOAL-QRY` | the common parts of world queries |
 | `GOAL-NAV` | the path requests of goals |
@@ -174,6 +184,7 @@ This document states:
 
 - the goal framework: priorities, control flags, the start, the continue, the stop and the tick of
   a goal, and the interrupt of an active goal;
+- the goals of plugins, and the removal of one goal of the mind for one mob;
 - the look control, the body rotation and the rotations that a client sees;
 - the requests that goals make to the navigation, and the random position searches;
 - the goals of the pig, the cow, the sheep and the chicken.
@@ -218,7 +229,7 @@ in each AI step (AIT-VAN-001).
 
 Each goal of a list has a priority. Two goals can have the same priority. The list keeps the order
 of section 5, also for two goals with the same priority. Each goal of the animals of section 5
-permits an interrupt.
+permits an interrupt. GOAL-PLG-002 states the place of a plugin goal in the goal list.
 
 **GOAL-FRM-002** (`source_suggested`, semantic, confidence: high, fidelity: exact). A full
 evaluation of one list does these steps (AIT-VAN-002):
@@ -255,7 +266,7 @@ exact). A goal that holds no flag is examined in each full evaluation while it d
 does not block another goal, and no other goal interrupts it. It runs beside the holders of all flags.
 
 A goal with no flag can write the path of the mob. Such a write replaces the path that a holder of
-`move` requested (GOAL-NAV-005).
+`move` requested (GOAL-NAV-005). GOAL-PLG-005 states the exception for a plugin goal that holds `move`.
 
 **GOAL-FRM-004** (`source_suggested`, semantic, confidence: high, fidelity: exact). The stop action
 of a goal applies at once. When a goal stops in step 3 of GOAL-FRM-002, its stop action applies
@@ -323,6 +334,104 @@ states which of its parts are reflexes and which are decisions, by the rule AIT-
 applies in the AI step that computes it (AIT-LAG-002). Thus a goal that starts in a full evaluation
 takes its flags and does its start action in that evaluation, as GOAL-FRM-002 states. A timer that
 a goal starts counts from that evaluation.
+
+### 1.4 The goals of plugins
+
+The rules of this section are choices of mcrs. The observer is the author of a plugin, and the player who
+sees the mob. The phases are those of PATH-ORD-009.
+
+**GOAL-PLG-001** (`design`, semantic, confidence: medium, fidelity: exact). A plugin can give a goal to one
+mob, whatever mind the mob has. A mob with no mind can also have plugin goals. The plugin registers a
+goal one time and then gives it to each mob that it selects. A plugin goal has these values:
+
+- a goal name;
+- a priority;
+- its control flags, or no flag;
+- whether it permits an interrupt.
+
+Two goals must not have the same goal name. The server must report the second registration of a goal name
+as an error. A plugin goal and a goal of the mind of one mob also must not have the same goal name. The goal
+that comes second then gets no place in the goal list, and the server must report an error. The other goals of
+the mind keep their places.
+
+The rules of the goal framework apply to a plugin goal as to each other goal of the goal list. A plugin goal
+has no start action and no goal tick. The plugin does the work of the goal in phase 2.
+
+The plugin can withdraw its goal from the mob at each time. The goal then stops and leaves the goal list at
+once, and its flags are free. The goal list can change in this way while other goals run. The change
+itself does not start or stop another goal.
+
+**GOAL-PLG-002** (`design`, semantic, confidence: medium, fidelity: exact). A plugin goal has its place in
+the goal list by these keys, in this order:
+
+1. The priority: a smaller number comes first.
+2. At the same priority, the goals of the mind come before the plugin goals.
+3. Plugin goals of the same priority have the order in which the plugins registered them.
+
+The order of the goals of the mind does not change. Thus a plugin goal needs a smaller priority number to
+interrupt a goal of the mind (GOAL-FRM-002).
+
+**GOAL-PLG-003** (`design`, semantic, confidence: medium, fidelity: exact). A plugin writes the wish of its
+plugin goal in phase 2. The start condition and the continue condition of the goal are both the wish. The
+wish of a new plugin goal is false. The wish stays until the plugin changes it, also when another goal
+interrupts the plugin goal.
+
+The next full evaluation of the mob reads the wish. It is 1 or 2 ticks later when the mob does each AI
+step. A wish is not a start: the goal starts only when GOAL-FRM-002 permits it.
+
+A mob evaluates its plugin goals in each full evaluation. This is also true for a mob with no mind, and for a
+mob whose mind does not select goals, for example a brain. The goal list of such a mob holds only the
+plugin goals.
+
+**GOAL-PLG-004** (`design`, semantic, confidence: medium, fidelity: exact). A plugin goal gives orders only
+while it runs. When it does not run, its order is refused: the plugin gets no identity, and the order of the
+mob does not change. A plugin goal does not need the flag `move` to give an order, as GOAL-FRM-003 states for
+each goal.
+
+When a plugin goal stops or leaves the goal list, its order is taken away at once. This does nothing when the
+order of the mob is not an order of that goal. A plugin goal that runs does not stop when its order ends or is
+taken away. The plugin reads the progress of the order (PATH-ORD-002) and writes the wish.
+
+**GOAL-PLG-005** (`design`, semantic, confidence: medium, fidelity: exact). A plugin goal that holds a flag
+holds it against the whole mind:
+
+- When a plugin goal takes `move`, the order of the mind is taken away. While the goal runs with `move`, the
+  mind gives no order and does no stop.
+- While a plugin goal runs with `look`, the mind sets no look target.
+
+This also applies to a goal of the mind that does not hold the flag. For example, the follow goal of a baby
+holds no flag (GOAL-FOL-001). It does not replace the path of a plugin goal that holds `move`.
+
+A mind that does not select goals has no priority against a plugin goal. Thus a plugin goal wins against
+a brain with each priority number.
+
+**GOAL-PLG-006** (`design`, semantic, confidence: medium, fidelity: exact). An orderer can give a direct
+order. A direct order has no priority, and no flag blocks it. The last order of a tick acts (PATH-ORD-001).
+Thus a direct order can replace the path of each goal, also the path of a panic or of a plugin goal that
+holds `move`.
+
+The goals of the mind then read that the path is done, because the progress of the order of the mind is
+"dropped". A goal whose continue condition reads the path stops in the next full evaluation. When its stop
+action clears the path, the direct order stays (PATH-ORD-001).
+
+A later order of the mind takes the direct order away. Thus a direct order is sufficient for a plugin that
+accepts the loss of its order. A plugin that must drive the mob for longer uses a plugin goal with the flag
+`move`.
+
+**GOAL-PLG-007** (`design`, semantic, confidence: medium, fidelity: exact). A plugin can remove one goal of
+the mind for one mob, by its goal name. The panic, the stroll, the look at a player and the look around have
+public goal names. The removal acts in the next full evaluation of the mob:
+
+- When the goal runs, it stops in step 1 of GOAL-FRM-002 and does its stop action.
+- The goal is not examined.
+
+A removal belongs to the mob and not to the mind. It can come before the mob has a mind, and it stays after a
+change of the mind (PATH-ORD-010). A plugin can restore the goal. The goal is then examined again from the
+next full evaluation. A save does not hold a removal, as it holds no goal (AIT-DEC-008).
+
+**GOAL-PLG-008** (`design`, semantic, confidence: medium, fidelity: exact). The goal list of one mob holds at
+most 32 goals. The goals of the mind and the plugin goals count together. A goal that gets no place does
+not run, and the server must report an error.
 
 ## 2. The controls
 
@@ -546,7 +655,8 @@ reach range 1. When the search gives no path, the mob keeps its current path (PA
 
 **GOAL-NAV-003** (`source_suggested`, semantic, confidence: high, fidelity: exact). A goal can clear
 the path. Then the mob has no path, and the move control stops the forward input in the next step
-`move_to` (PATH-MOV-001).
+`move_to` (PATH-MOV-001). A goal of the mind clears only the path of an order of the mind
+(PATH-ORD-001).
 
 **GOAL-NAV-004** (`source_suggested`, semantic, confidence: high, fidelity: exact). A request with
 the target of the current path, while that path is not done, gives the current path and keeps its
@@ -556,8 +666,9 @@ only when the entity moves into another block position. An implementation can sk
 when it knows that the result is the current path.
 
 **GOAL-NAV-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
-exact). A mob has one path. Each goal reads and writes the same path. A continue condition that
-reads "the path is not done" reads that path, also when another goal wrote it.
+exact). A mob has one path. Each goal of the mind reads and writes the same path. A continue condition
+that reads "the path is not done" reads that path, also when another goal of the mind wrote it.
+GOAL-PLG-006 states what the goals of the mind read when another orderer replaces the path.
 
 **GOAL-NAV-006** (`design`, semantic, confidence: medium, fidelity: exact). Each request is a
 decision (PATH-REQ-005). The new path applies in the AI step of the request (AIT-LAG-002).
@@ -587,7 +698,8 @@ distribution). The default search `D(h, v)` makes 10 tries. Each try does these 
    - its `y` is outside the build height of the dimension;
    - it fails the home test (GOAL-POS-001);
    - it is not a stable floor;
-   - the malus of its mob path type for this mob is not 0 (PATH-TYP-004, PATH-MAL-001).
+   - the malus of this mob for its block path type is not 0 (PATH-TYP-003, PATH-MAL-001). The test
+     reads one block position. It does not use the size of the mob.
 
 The result is the candidate with the largest walk value. Of two candidates with the same walk
 value, the earlier try wins. The search gives the bottom centre of that block position. When each
@@ -604,8 +716,8 @@ search `L(h, v)` makes 10 tries. Each try does steps 1 to 3 of GOAL-POS-002, and
    when it is not a stable floor.
 2. While the block at the candidate is solid, and the `y` is not more than the
    highest `y` of the dimension, move the candidate up by 1.
-3. Reject the candidate when its block has water, or when the malus of its mob path type for this
-   mob is not 0.
+3. Reject the candidate when its block has water, or when the malus of this mob for its block path
+   type is not 0.
 
 The selection of the result is that of GOAL-POS-002.
 

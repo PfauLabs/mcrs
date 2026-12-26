@@ -43,7 +43,7 @@ All of this was read in the code at `d185a4968a`. Nothing in this section is a m
 | The replication gives a network id to each entity with `Body` and `Appearance`, and reads `Appearance` once, for the spawn. | `assign_ids.rs`, `publish_motion.rs` |
 | A despawn already reaches the viewers, through an observer of the removal of `Body`. | `departures.rs` |
 | The motion pass queries `NoGravity`, `Rest`, `Travel` and `StepOutcome` beside `Body`. The body grid queries `Gait` and `Attributes`. An entity without them is in no archetype that these systems visit. | `motion_step.rs`, `body_grid_rebuild.rs` |
-| The AI, the knockback and the mob index query `Mob`. | `think_mobs.rs`, `knock_back.rs`, `mob_index.rs` |
+| The AI and the knockback query `Mob`. | `think_mobs.rs`, `knock_back.rs` |
 | `mcrs` has no mob cap and saves no entity other than a player. | search of `crates/engine` and `crates/vanilla` |
 | The commands find an entity through `Body`, `MotionId`, `EntityUuid` and `EntityType`, when the type has a row in `EntityTypeData`. | `set.rs` of `mcrs_minecraft_vanilla_command_set` |
 | `Orientation` exists only on kinds that move as living entities, and `kill` uses its presence to decide if the target is living. | `body.rs`, `body_view.rs` |

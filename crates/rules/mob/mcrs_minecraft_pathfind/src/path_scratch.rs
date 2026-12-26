@@ -1,37 +1,18 @@
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_collision_world::SectionLookup;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashMap;
 
-pub struct PathScratch<S> {
+#[derive(Default)]
+pub struct PathScratch {
     pub(crate) block_types: FxHashMap<BlockPos, PathType>,
     pub(crate) mob_types: FxHashMap<BlockPos, PathType>,
     pub(crate) safe_columns: FxHashMap<BlockPos, bool>,
-    pub(crate) sections: [Option<(SectionPos, SectionLookup<S>)>; 64],
-    pub(crate) next_section: usize,
-    pub(crate) last_section: usize,
 }
 
-impl<S> Default for PathScratch<S> {
-    fn default() -> Self {
-        Self {
-            block_types: FxHashMap::default(),
-            mob_types: FxHashMap::default(),
-            safe_columns: FxHashMap::default(),
-            sections: core::array::from_fn(|_| None),
-            next_section: 0,
-            last_section: 0,
-        }
-    }
-}
-
-impl<S> PathScratch<S> {
+impl PathScratch {
     pub fn clear(&mut self) {
         self.block_types.clear();
         self.mob_types.clear();
         self.safe_columns.clear();
-        self.sections.fill_with(|| None);
-        self.next_section = 0;
-        self.last_section = 0;
     }
 }
