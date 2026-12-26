@@ -1,7 +1,9 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_behaviour::WriteKind;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, CellWrite};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_registries::install_registries;
 use mcrs_minecraft_engine_section::SectionIndex;
@@ -211,13 +213,17 @@ fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_
     );
     ticks(&mut server, 2);
 
-    write_block(
-        &mut server,
-        dimension,
-        support,
-        BlockStateId::AIR,
-        BlockUpdateFlags::ALL,
-    );
+    let world = server.world();
+    let removal = CellWrite {
+        pos: support,
+        state: BlockStateId::AIR,
+        kind: WriteKind::Set,
+        flags: BlockUpdateFlags::ALL,
+    };
+    world
+        .commands()
+        .apply_blocks(BlockTurn::Write(vec![removal]));
+    world.flush();
     server.queue(placer.anchor, &use_on(ground, Direction::Up, 1));
     ticks(&mut server, 1);
 

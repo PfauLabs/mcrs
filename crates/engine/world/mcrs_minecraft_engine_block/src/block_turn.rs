@@ -2,8 +2,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_block_behaviour::WriteKind;
-use mcrs_minecraft_block_behaviour::WriteRefusal;
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_simulation::PlaceWrite;
 use mcrs_voxel::BlockPos;
@@ -19,8 +17,6 @@ pub enum BlockTurn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockBreak {
     pub pos: BlockPos,
-    pub state: BlockStateId,
-    pub breaker: PlayerSession,
     pub player: Entity,
     pub drops: bool,
 }
@@ -36,7 +32,6 @@ pub struct CellWrite {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TurnReport {
     pub changed: u32,
-    pub refusal: Option<WriteRefusal>,
 }
 
 #[derive(Resource, Clone, Copy)]

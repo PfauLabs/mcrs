@@ -66,6 +66,9 @@ The write and its application are one operation. An earlier version of this sect
 the write and a public command `run_block_ingress` that applied it. A caller that did not queue the
 command got no error, and its write moved to the end of the tick.
 
+Two breaks at one position in one tick must not roll the same drops. So the seed of the drops holds the
+number of the turn since the last change of the game time. The block tick has the number 0.
+
 `BlockSetRequest` stays for a writer that wants the end of the tick, such as a falling block that
 lands. Only the block tick reads it.
 
@@ -192,8 +195,8 @@ The kernel returns the result of each write and of each placement in the order o
 `Written { state, changed }` or `Refused(reason)`. `state` is the state that the world holds after the
 write, so it differs from the written state when a callback replaced it. The reasons are `Unloaded`,
 `OutsideWorld`, `NotWritable` (the section is readable but this shard does not write it),
-`NotPlaceable`, `Unsupported` and `Obstructed`. The turn reduces these results to a `TurnReport`: the
-number of changed positions and the first refusal.
+`NotPlaceable`, `Unsupported` and `Obstructed`. The turn reduces these results to a `TurnReport`,
+which holds the number of changed positions.
 
 The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 

@@ -103,7 +103,7 @@ struct Answer {
 
 #[expect(
     clippy::too_many_lines,
-    reason = "the checks of PLC-ORD-001 that read no block run in their order over one request"
+    reason = "the checks of PLC-ORD-001 that need no target run in their order over one request"
 )]
 fn request_placement(
     used: On<UseItemOnRequest>,

@@ -28,6 +28,7 @@ impl StrayedBodies {
 
     pub fn extend(&mut self, strayed: impl IntoIterator<Item = Entity>) {
         self.0.extend(strayed);
+        self.0.sort_unstable();
     }
 
     pub fn clear(&mut self) {

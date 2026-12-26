@@ -27,6 +27,7 @@ pub struct DroppingBlock {
     pub tool: Option<ItemStack>,
     pub breaker: Option<Entity>,
     pub tick: u64,
+    pub turn: u32,
     pub world_seed: u64,
 }
 

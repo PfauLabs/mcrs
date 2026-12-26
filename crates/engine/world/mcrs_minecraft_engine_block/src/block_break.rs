@@ -255,6 +255,7 @@ pub(crate) fn break_block(
     definitions: Res<Blocks>,
     world: WorldView,
     dimensions: Query<Entity, With<Dimension>>,
+    players: Query<&Owner>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
     mut commands: Commands,
@@ -262,16 +263,24 @@ pub(crate) fn break_block(
     let Some(view) = (dimensions.single().ok()).and_then(|dimension| world.get(dimension)) else {
         return Vec::new();
     };
-    let hit_part = (hit.pos, hit.state);
+    let Ok(&Owner(breaker)) = players.get(hit.player) else {
+        return Vec::new();
+    };
+    let (state, inside) = match view.block(hit.pos) {
+        Ok(state) => (state, true),
+        Err(Unavailable::Outside) => (definitions.default_state_of(Block::VoidAir.id()), false),
+        Err(Unavailable::Unloaded | Unavailable::Foreign) => return Vec::new(),
+    };
+    let hit_part = (hit.pos, state);
     let mut events: SmallVec<[(BlockPos, BlockStateId); 3]> = SmallVec::new();
     events.push(hit_part);
     let mut changed: SmallVec<[(BlockPos, BlockStateId); 2]> = SmallVec::new();
-    if view.block(hit.pos) != Err(Unavailable::Outside) {
+    if inside {
         changed.push(hit_part);
     }
 
     if let Some((other, other_state)) =
-        paired_part(|pos| view.block(pos).ok(), &definitions, hit.state, hit.pos)
+        paired_part(|pos| view.block(pos).ok(), &definitions, state, hit.pos)
     {
         events.push((other.pos, other_state));
         let at = usize::from(!other.hit_is_main);
@@ -284,11 +293,11 @@ pub(crate) fn break_block(
         } else {
             (other.pos, other_state)
         };
-        packets.write(to(hit.breaker, break_event(main.0, main.1)));
+        packets.write(to(breaker, break_event(main.0, main.1)));
     }
 
     for (pos, state) in events {
-        changes.write(observed(pos, break_event(pos, state), Some(hit.breaker)));
+        changes.write(observed(pos, break_event(pos, state), Some(breaker)));
     }
     let replaced: SmallVec<[Replaced; 2]> = changed
         .into_iter()
@@ -297,7 +306,7 @@ pub(crate) fn break_block(
             Some(Replaced { pos, old, new })
         })
         .collect();
-    if let Some(broken) = broken(&definitions, &hit, &replaced) {
+    if let Some(broken) = broken(&definitions, &hit, state, &replaced) {
         commands.trigger(broken);
     }
     replaced
@@ -314,6 +323,7 @@ pub(crate) fn break_block(
 fn broken(
     definitions: &BlockDefinitions,
     hit: &BlockBreak,
+    state: BlockStateId,
     replaced: &[Replaced],
 ) -> Option<BlockBroken> {
     let left = replaced.iter().find(|part| part.pos == hit.pos)?.new;
@@ -323,11 +333,11 @@ fn broken(
         .map(|part| (part.pos, part.old));
     Some(BlockBroken {
         at: hit.pos,
-        state: hit.state,
+        state,
         left,
         other,
         drops: hit.drops,
-        harvests: harvests(definitions, hit.state),
+        harvests: harvests(definitions, state),
         breaker: hit.player,
     })
 }
@@ -472,8 +482,6 @@ pub(crate) fn break_requested_block(
     }
     commands.apply_blocks(BlockTurn::Break(BlockBreak {
         pos,
-        state: old_state,
-        breaker: session,
         player: request.entity,
         drops: mode.0 == GameMode::Survival,
     }));

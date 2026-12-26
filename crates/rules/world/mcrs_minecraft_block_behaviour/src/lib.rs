@@ -17,4 +17,4 @@ pub use step_blocks::StepBlocks;
 pub use step_schedule::StepSchedule;
 pub use step_updates::StepUpdates;
 pub use step_writes::StepWrites;
-pub use world_kinds::{WorldFacts, WorldKinds};
+pub use world_kinds::{KnownStates, WorldFacts, WorldKinds};

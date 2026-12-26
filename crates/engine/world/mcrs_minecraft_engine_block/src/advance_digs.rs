@@ -143,11 +143,11 @@ pub(crate) fn advance_digs(
 
 fn break_dug_block(
     In((player, dug)): In<(Entity, DelayedBreak)>,
-    players: Query<(&Owner, &InDimension)>,
+    players: Query<&InDimension>,
     world: WorldView,
     mut commands: Commands,
 ) {
-    let Ok((&Owner(breaker), dimension)) = players.get(player) else {
+    let Ok(dimension) = players.get(player) else {
         return;
     };
     let pos = dug.crack.pos;
@@ -157,8 +157,6 @@ fn break_dug_block(
     if stands {
         commands.apply_blocks(BlockTurn::Break(BlockBreak {
             pos,
-            state: dug.state,
-            breaker,
             player,
             drops: true,
         }));

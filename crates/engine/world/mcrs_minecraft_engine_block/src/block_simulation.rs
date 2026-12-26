@@ -12,12 +12,12 @@ use bevy_ecs::prelude::{Query, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::{not, resource_exists_and_changed};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
-use bevy_ecs::system::{Commands, InMut, IntoSystem, Local, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, InMut, Local, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, WorldFacts, WorldKinds, WriteKind, WriteResult,
+    BlockBehaviour, KnownStates, WorldFacts, WorldKinds, WriteKind, WriteResult,
 };
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
@@ -80,6 +80,7 @@ impl BlockDrops for InertBlocks {
 pub struct BlockRules<B> {
     behaviour: B,
     footprints: Footprints,
+    known: KnownStates,
 }
 
 impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
@@ -87,6 +88,7 @@ impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
         let states = || definitions.states();
         Self {
             footprints: Footprints::new(states(), |state| behaviour.reach(state)),
+            known: KnownStates::of(definitions),
             behaviour,
         }
     }
@@ -207,6 +209,7 @@ where
         app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.init_resource::<StepScratch>();
+        app.init_resource::<TurnNumber>();
         app.insert_resource(TurnRunner(take_turn::<B, D>));
         app.add_message::<ItemDropped>();
         app.add_observer(drop_broken_blocks::<D>);
@@ -216,10 +219,7 @@ where
                 index_random_ticks.run_if(resource_exists_and_changed::<Baked<RandomTickTable>>),
                 drop_unrouted_requests
                     .run_if(messages_pending::<BlockSetRequest>.and_then(not(tables_baked::<B>))),
-                step_blocks::<B, D>
-                    .with_input(StepTurn::Tick)
-                    .map(drop::<TurnReport>)
-                    .run_if(tables_baked::<B>),
+                run_block_simulation::<B, D>.run_if(tables_baked::<B>),
             )
                 .chain()
                 .in_set(BlockSimulationSet),
@@ -243,6 +243,22 @@ enum StepTurn {
     Cells(Vec<CellWrite>),
     Place(PlaceWrite),
     Tick,
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct TurnNumber {
+    time: i64,
+    number: u32,
+}
+
+impl TurnNumber {
+    fn advance(&mut self, time: i64) {
+        let last = if self.time == time { self.number } else { 0 };
+        *self = Self {
+            time,
+            number: last.saturating_add(1),
+        };
+    }
 }
 
 #[derive(Resource, Default)]
@@ -319,13 +335,14 @@ impl RandomTicking<'_> {
         StreamSeed::new(self.world_seed() as i64, key)
     }
 
-    fn dropping(&self, block: &Destroyed, tick: u64) -> DroppingBlock {
+    fn dropping(&self, block: &Destroyed, tick: u64, turn: u32) -> DroppingBlock {
         DroppingBlock {
             at: block.pos,
             state: block.state,
             tool: None,
             breaker: None,
             tick,
+            turn,
             world_seed: self.world_seed(),
         }
     }
@@ -392,6 +409,8 @@ where
     if !world.run_system_cached(tables_baked::<B>)? {
         return Ok(TurnReport::default());
     }
+    let time = world.resource::<GameTime>().0;
+    world.resource_mut::<TurnNumber>().advance(time);
     let mut step = match turn {
         BlockTurn::Break(hit) => StepTurn::Cells(world.run_system_cached_with(break_block, hit)?),
         BlockTurn::Place(place) => StepTurn::Place(place),
@@ -400,32 +419,79 @@ where
     if matches!(&step, StepTurn::Cells(cells) if cells.is_empty()) {
         return Ok(TurnReport::default());
     }
-    Ok(world.run_system_cached_with(step_blocks::<B, D>, &mut step)?)
+    Ok(world.run_system_cached_with(step_turn::<B, D>, &mut step)?)
+}
+
+#[derive(SystemParam)]
+struct BlockStep<
+    'w,
+    's,
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+> {
+    requests: ResMut<'w, Messages<BlockSetRequest>>,
+    blocks: WorldViewMut<'w, 's>,
+    placed: MessageWriter<'w, BlockPlaced>,
+    bodies: LiveBodies<'w, 's>,
+    dims: Query<'w, 's, SteppedDimension<'static>, With<Dimension>>,
+    block_entities: BlockEntities<'w, 's>,
+    kernel: Kernel<'w, B>,
+    drop_rules: Option<Res<'w, Baked<BlockDropRules<D>>>>,
+    loot: Option<Res<'w, Baked<<D as BlockDrops>::Loot>>>,
+    random: RandomTicking<'w>,
+    turns: Res<'w, TurnNumber>,
+    outlets: StepOutlets<'w, 's>,
+    scratch: ResMut<'w, StepScratch>,
+}
+
+fn step_turn<B, D>(InMut(turn): InMut<StepTurn>, step: BlockStep<B, D>) -> TurnReport
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    step_blocks(turn, step)
+}
+
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "the broadcast marks allocate only for a section whose blocks change in this tick: the block update entries, and the simulation shard steps that grow their scheduling queues in the simulation crate, and the update entries and the data of a changed block entity move into the outbound packets"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+fn run_block_simulation<B, D>(step: BlockStep<B, D>)
+where
+    B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
+    step_blocks(&StepTurn::Tick, step);
 }
 
 #[expect(
     clippy::too_many_lines,
     reason = "the sync point, the four phases and the hand-off of their output are one ordered step"
 )]
-fn step_blocks<B, D>(
-    InMut(turn): InMut<StepTurn>,
-    mut requests: ResMut<Messages<BlockSetRequest>>,
-    mut blocks: WorldViewMut,
-    mut placed: MessageWriter<BlockPlaced>,
-    bodies: LiveBodies,
-    dims: Query<SteppedDimension, With<Dimension>>,
-    block_entities: BlockEntities,
-    mut kernel: Kernel<B>,
-    drop_rules: Option<Res<Baked<BlockDropRules<D>>>>,
-    loot: Option<Res<Baked<D::Loot>>>,
-    random: RandomTicking,
-    mut outlets: StepOutlets,
-    mut scratch: ResMut<StepScratch>,
-) -> TurnReport
+fn step_blocks<B, D>(turn: &StepTurn, step: BlockStep<B, D>) -> TurnReport
 where
     B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
+    let BlockStep {
+        mut requests,
+        mut blocks,
+        mut placed,
+        bodies,
+        dims,
+        block_entities,
+        mut kernel,
+        drop_rules,
+        loot,
+        random,
+        turns,
+        mut outlets,
+        mut scratch,
+    } = step;
     let ticks = matches!(turn, StepTurn::Tick);
     let Ok((dimension, dimension_key, section_simulation)) = dims.single() else {
         if ticks {
@@ -434,10 +500,10 @@ where
         return TurnReport::default();
     };
     let definitions = &*kernel.definitions;
-    let now = if ticks {
-        random.now()
+    let (now, turn_number) = if ticks {
+        (random.now(), 0)
     } else {
-        random.between_ticks()
+        (random.between_ticks(), turns.number)
     };
     let partition = ShardId(0);
     let shard = &mut kernel.simulation.shard;
@@ -522,7 +588,7 @@ where
         .random_seed
         .get_or_insert_with(|| random.stream_seed(dimension_key));
 
-    let facts = WorldFacts::new(definitions);
+    let facts = WorldFacts::new(definitions, &rules.known);
     let config = kernel.config.0;
     let env = Env {
         partition,
@@ -680,13 +746,6 @@ where
             .iter()
             .filter(|outcome| matches!(outcome.result, WriteResult::Written { changed: true, .. }))
             .fold(0, |changed: u32, _| changed.saturating_add(1)),
-        refusal: out
-            .outcomes
-            .iter()
-            .find_map(|outcome| match outcome.result {
-                WriteResult::Refused(refusal) => Some(refusal),
-                WriteResult::Written { .. } => None,
-            }),
     };
     if !out.delivered.is_empty()
         && let Some(streams) = streams
@@ -696,7 +755,7 @@ where
     if let (Some(loot), Some(drop_rules)) = (loot.as_deref(), drop_rules.as_deref()) {
         let (loot, drop_rules) = (&**loot, &**drop_rules);
         for block in out.destroyed.iter().filter(|block| block.drops) {
-            let dropping = random.dropping(block, now.0.cast_unsigned());
+            let dropping = random.dropping(block, now.0.cast_unsigned(), turn_number);
             let view = &volume.view;
             drop_rules.0.drops(
                 loot,
@@ -736,6 +795,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     rules: Option<Res<Baked<BlockDropRules<D>>>>,
     loot: Option<Res<Baked<D::Loot>>>,
     random: RandomTicking,
+    turns: Res<TurnNumber>,
     mut drops: Local<Vec<ItemStack>>,
     mut dropped: DropOutlet,
 ) {
@@ -761,6 +821,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
             tool: None,
             breaker: None,
             tick,
+            turn: turns.number,
             world_seed,
         };
         let after_hit = |pos| {
@@ -782,6 +843,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         tool: None,
         breaker: Some(broken.breaker),
         tick,
+        turn: turns.number,
         world_seed,
     };
     rules

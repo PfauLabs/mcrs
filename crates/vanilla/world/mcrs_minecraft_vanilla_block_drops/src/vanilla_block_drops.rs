@@ -61,6 +61,7 @@ impl BlockDrops for VanillaBlockDrops {
             table,
             origin: block.at,
             tick: block.tick,
+            turn: block.turn,
             cause: match block.breaker {
                 Some(_) => BREAK,
                 None => REMOVAL,

@@ -6,7 +6,9 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_behaviour::{BlockFacts, PlaceRequest, WorldFacts, WorldKinds, WriteKind};
+use mcrs_minecraft_block_behaviour::{
+    BlockFacts, KnownStates, PlaceRequest, WorldFacts, WorldKinds, WriteKind,
+};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_support::{
@@ -48,6 +50,8 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
             },
         )
     });
+
+static KNOWN: LazyLock<KnownStates> = LazyLock::new(|| KnownStates::of(RULES.0));
 
 struct Host(SparseVolume);
 
@@ -134,7 +138,7 @@ impl Default for World {
             shard: BlockShard::new(),
             block_ticks: TickQueue::new(),
             fluid_ticks: TickQueue::new(),
-            facts: WorldFacts::new(RULES.0),
+            facts: WorldFacts::new(RULES.0, &KNOWN),
             config: KernelConfig::default(),
             now: 1,
             counter: 0,
