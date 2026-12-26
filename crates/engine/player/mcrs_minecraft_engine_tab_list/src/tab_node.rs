@@ -6,11 +6,12 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Changed, Populated, Query, Res, ResMut};
 use bevy_ecs::query::{Has, Or, With};
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 
 use crate::tab_changes::TabNodeChanges;
-use crate::tab_look::{TabLook, TabLookParts};
+use crate::tab_look::{TabLook, TabLookParts, list_text};
 use crate::tab_tree::{
     DefaultTabList, IsTabNode, OnlyFor, TabColumn, TabLimit, TabList, TabPlayer, TabPlayers,
     TabText,
@@ -105,7 +106,9 @@ pub(crate) fn report_tab_nodes(
     >,
     profiles: Query<&GameProfile>,
     mut reports: MessageWriter<OutboundTabNode>,
+    listed: ListedNames,
 ) {
+    let names = listed.get();
     for entity in changes.drain() {
         let node = nodes.get(entity).ok().and_then(
             |(is_list, is_default, is_column, text, sources, family, look, only_for)| {
@@ -122,7 +125,11 @@ pub(crate) fn report_tab_nodes(
                         children: children(),
                     }
                 } else if let Some(text) = text {
-                    TabNodeKind::Text(text.0.clone())
+                    let mut text = text.0.clone();
+                    if let Some(names) = &names {
+                        list_text(&mut text, names);
+                    }
+                    TabNodeKind::Text(text)
                 } else {
                     let set = set.map(|&set| TabSource::Set(set));
                     TabNodeKind::Players {
@@ -130,10 +137,14 @@ pub(crate) fn report_tab_nodes(
                         limit: limit.map(|limit| limit.0),
                     }
                 };
+                let mut look = look.look();
+                if let Some(names) = &names {
+                    look.list_tags(names);
+                }
                 Some(TabNode {
                     kind,
                     parent: parent.map(ChildOf::parent),
-                    look: look.look(),
+                    look,
                     only_for: match only_for {
                         Some(only) => Some(profiles.get(only.0).ok()?.id),
                         None => None,

@@ -3,9 +3,10 @@ use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity_data::{
-    DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
+    CustomName, DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
 };
 use mcrs_minecraft_engine_entity_motion::still_body;
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -13,8 +14,14 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::{ItemFrame, TextDisplay};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_registries::{CurrentRegistries, Named};
+use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_registries};
 use mcrs_minecraft_replication::{
     MobReport, MobSpawn, MobState, ReplicationData, ReportedEntry, SpawnLook,
 };
@@ -145,4 +152,54 @@ fn an_item_frame_spawns_with_its_front_as_the_spawn_data() {
             .into()
         )]
     );
+}
+
+fn named_stick(blocks: &str) -> Text<Named> {
+    let snbt = format!(
+        r#"{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{"minecraft:can_break":{{blocks:{blocks}}}}}}}}}"#
+    );
+    let tag = mcrs_minecraft_snbt::parse_compound(&snbt).expect("the text is SNBT");
+    from_tag(NbtTag::Compound(tag)).expect("the text reads")
+}
+
+#[test]
+fn a_custom_name_reaches_a_client_without_the_tag_as_the_members() {
+    let mut app = app(|blocks| blocks.stone);
+    let items = test_item_table();
+    app.insert_resource(SetForm::Members)
+        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .insert_resource(items);
+    let members = tag_members::<Block>(test_registries(), "minecraft:sand").join("\",\"");
+    let tagged = named_stick("\"#minecraft:sand\"");
+    let listed = entry(
+        2,
+        MetaDataValue::OptionalText(Some(named_stick(&format!("[\"{members}\"]")))),
+    );
+    let frame = app
+        .world_mut()
+        .spawn((
+            ItemFrame,
+            still_body(
+                EntityUuid::from_u128(9),
+                DVec3::new(0.0, 3.0, 0.0),
+                OrientationState::default(),
+            ),
+            CustomName(Some(tagged.clone())),
+        ))
+        .id();
+    let spawned: Vec<_> = tick(&mut app)
+        .into_iter()
+        .filter_map(|event| match event {
+            EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
+                Some(spawn.entries)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(spawned, [vec![listed.clone()]]);
+
+    app.world_mut()
+        .entity_mut(frame)
+        .insert(CustomName(Some(tagged)));
+    assert_eq!(tick(&mut app), entries(vec![listed]));
 }

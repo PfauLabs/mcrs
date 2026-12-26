@@ -4,9 +4,12 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{NameLookup, NameTable, ShapeError, TextTape, shapes::SHAPES};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::without_nbt_budget;
-use mcrs_minecraft_nbt_serde::to_nbt_tag;
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::saved_walk::{SavedSink, walk_saved};
 use crate::stack_key::TAG_MARKER;
@@ -14,6 +17,9 @@ use crate::stack_key::TAG_MARKER;
 const TAG: u8 = b'#';
 const ID: &str = "id";
 const COMPONENTS: &str = "components";
+const ACTION: &str = "action";
+const CUSTOM: &str = "custom";
+const PAYLOAD: &str = "payload";
 
 pub fn list_tag_members<L: NameLookup>(compound: &mut NbtCompound, names: &L) {
     if names.lists_tags() {
@@ -26,55 +32,79 @@ pub fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> 
         return None;
     }
     let mut tag = without_nbt_budget(|| NbtTag::decode(&mut bytes)).ok()?;
-    walk_tag(&mut tag, names);
-    Some(tag)
+    walk_tag(&mut tag, names).then_some(tag)
 }
 
-pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<NbtTag> {
+pub fn listed_value<T: Serialize + DeserializeOwned, L: NameLookup>(
+    value: &T,
+    names: &L,
+) -> Option<T> {
+    if !names.lists_tags() {
+        return None;
+    }
+    relisted(value, names)
+}
+
+pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text> {
     if !may_list(bytes, names) {
         return None;
     }
-    let mut tag = to_nbt_tag(&TextTape::binary(bytes)).ok()?;
-    walk_tag(&mut tag, names);
-    Some(tag)
+    relisted(&TextTape::binary(bytes), names)
 }
 
 fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
     names.lists_tags() && bytes.contains(&TAG)
 }
 
-fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) {
+fn relisted<T: DeserializeOwned, L: NameLookup>(value: &impl Serialize, names: &L) -> Option<T> {
+    let mut tag = to_nbt_tag(value).ok()?;
+    if !walk_tag(&mut tag, names) {
+        return None;
+    }
+    from_tag(tag).ok()
+}
+
+fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) -> bool {
     match tag {
         NbtTag::Compound(compound) => walk_compound(compound, names),
         NbtTag::List(list) => {
+            let mut replaced = false;
             for item in list {
-                walk_tag(item, names);
+                replaced |= walk_tag(item, names);
             }
+            replaced
         }
-        _ => {}
+        _ => false,
     }
 }
 
-fn walk_compound<L: NameLookup>(compound: &mut NbtCompound, names: &L) {
+fn walk_compound<L: NameLookup>(compound: &mut NbtCompound, names: &L) -> bool {
     let item = matches!(compound.get(ID), Some(NbtTag::String(_)));
+    let custom = matches!(compound.get(ACTION), Some(NbtTag::String(action)) if action == CUSTOM);
+    let mut replaced = false;
     for (key, child) in &mut compound.child_tags {
-        match child {
+        replaced |= match child {
+            _ if custom && key.as_str() == PAYLOAD => false,
             NbtTag::Compound(components) if item && key.as_str() == COMPONENTS => {
-                list_components(components, names);
+                list_components(components, names)
             }
             _ => walk_tag(child, names),
-        }
+        };
     }
+    replaced
 }
 
-fn list_components<L: NameLookup>(components: &mut NbtCompound, names: &L) {
+fn list_components<L: NameLookup>(components: &mut NbtCompound, names: &L) -> bool {
+    let mut replaced = false;
     for (name, value) in &mut components.child_tags {
         if holds_tag(value)
             && let Some(listed) = listed_component(name, value, names)
         {
             *value = listed;
+            replaced = true;
         }
     }
+    replaced
 }
 
 fn holds_tag(tag: &NbtTag) -> bool {
@@ -91,11 +121,18 @@ fn listed_component<L: NameLookup>(name: &str, value: &NbtTag, names: &L) -> Opt
     let component = ComponentType(names.id(NameTable::DataComponentType, name)?);
     let root = SHAPES.component_root(component)?;
     let mut listed = value.clone();
-    walk_saved(SHAPES, root, &mut listed, names, &mut Listing(names)).ok()?;
-    Some(listed)
+    let mut listing = Listing {
+        names,
+        replaced: false,
+    };
+    walk_saved(SHAPES, root, &mut listed, names, &mut listing).ok()?;
+    listing.replaced.then_some(listed)
 }
 
-struct Listing<'a, L>(&'a L);
+struct Listing<'a, L> {
+    names: &'a L,
+    replaced: bool,
+}
 
 impl<L: NameLookup> SavedSink for Listing<'_, L> {
     fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError> {
@@ -103,26 +140,27 @@ impl<L: NameLookup> SavedSink for Listing<'_, L> {
             NbtTag::String(text) => text
                 .strip_prefix(TAG_MARKER)
                 .and_then(ResourceLocation::parse)
-                .and_then(|name| self.0.tag_id(table, name))
-                .and_then(|id| self.0.tag_members(table, id)),
+                .and_then(|name| self.names.tag_id(table, name))
+                .and_then(|id| self.names.tag_members(table, id)),
             _ => None,
         };
         let Some(members) = members else {
             return Ok(());
         };
         let entry = |id: &u16| {
-            let name = self.0.name(table, *id).ok_or(ShapeError::Malformed)?;
+            let name = self.names.name(table, *id).ok_or(ShapeError::Malformed)?;
             Ok(NbtTag::String(name.to_string()))
         };
         *set = match members {
             [only] => entry(only)?,
             members => NbtTag::List(members.iter().map(entry).collect::<Result<_, _>>()?),
         };
+        self.replaced = true;
         Ok(())
     }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
-        walk_tag(text, self.0);
+        self.replaced |= walk_tag(text, self.names);
         Ok(())
     }
 }

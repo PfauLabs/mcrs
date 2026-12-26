@@ -14,12 +14,23 @@ fn stick(component: &str) -> String {
 
 fn named(component: &str) -> String {
     stick(&format!(
-        r#""minecraft:custom_name":{{text:"x",hover_event:{{action:"show_item",id:"minecraft:stick",components:{{{component}}}}}}}"#
+        r#""minecraft:custom_name":{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{{component}}}}}}}"#
     ))
 }
 
 fn can_break(blocks: &str) -> String {
     format!(r#""minecraft:can_break":{{blocks:{blocks}}}"#)
+}
+
+fn colored(_: &str) -> String {
+    r##""minecraft:custom_name":{text:"x",color:"#FF0000",italic:false}"##.to_owned()
+}
+
+fn custom_click(blocks: &str) -> String {
+    format!(
+        r#""minecraft:custom_name":{{text:"x",italic:false,click_event:{{action:"custom",id:"plugin:x",payload:{{id:"plugin:y",components:{{{}}}}}}}}}"#,
+        can_break(blocks)
+    )
 }
 
 fn damage_resistant(types: &str) -> String {
@@ -55,13 +66,19 @@ fn a_client_without_the_tag_gets_the_members() {
         .expect("the vanilla pack has a block tag with one member");
 
     type Component = fn(&str) -> String;
-    let rows: [(Component, String, String); 3] = [
+    let rows: [(Component, String, String); 5] = [
         (
             can_break,
             "\"#minecraft:sand\"".to_owned(),
             listed("minecraft:sand"),
         ),
         (can_break, format!("\"#{one_member}\""), listed(&one_member)),
+        (colored, String::new(), String::new()),
+        (
+            custom_click,
+            "\"#minecraft:sand\"".to_owned(),
+            "\"#minecraft:sand\"".to_owned(),
+        ),
         (
             damage_resistant,
             "\"#minecraft:is_fire\"".to_owned(),

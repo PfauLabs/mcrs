@@ -1,6 +1,6 @@
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape_codec::{list_tag_members, listed_nbt};
+use mcrs_minecraft_item_shape_codec::{list_tag_members, listed_nbt, listed_value};
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_text::RawText;
 use tracing::warn;
@@ -24,6 +24,11 @@ pub(crate) fn list_payload(
             chat.target_name.iter_mut().for_each(&mut list);
         }
         PacketPayload::PlayerCombatKill(packet) => list(&mut packet.message),
+        PacketPayload::Disconnect { reason, .. } => {
+            if let Some(listed) = listed_value(reason, names) {
+                *reason = listed;
+            }
+        }
         PacketPayload::OpenScreen(packet) => list(&mut packet.title),
         PacketPayload::TabList(packet) => {
             list(&mut packet.header);
