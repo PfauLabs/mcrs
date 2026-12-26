@@ -63,7 +63,7 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: BodyView>(
     body: &mut BodyState,
 ) {
     body.fluid = FluidContact::default();
-    let bounds = Aabb::of_body(body.position, dimensions.width, dimensions.height).deflate(INSET);
+    let bounds = fluid_box(body.position, dimensions);
     let (low, high) = cells(&bounds);
     if !any_section(view.world, low, high, |masks| masks.fluid) {
         return;
@@ -107,6 +107,10 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: BodyView>(
     body.fluid.lava_height = lava.height;
     let push = water.push(WATER_CURRENT) + lava.push(lava_current);
     body.velocity += least_push(push, body.velocity);
+}
+
+pub(crate) fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {
+    Aabb::of_body(position, dimensions.width, dimensions.height).deflate(INSET)
 }
 
 pub(crate) fn overlaps_fluid<W: CollisionWorld, B: BodyView>(
@@ -199,7 +203,7 @@ fn least_push(push: DVec3, velocity: DVec3) -> DVec3 {
     }
 }
 
-fn surroundings_loaded<W: CollisionWorld>(world: &W, bounds: &Aabb) -> bool {
+pub(crate) fn surroundings_loaded<W: CollisionWorld>(world: &W, bounds: &Aabb) -> bool {
     let margin = DVec3::new(LOADED_MARGIN, 0.0, LOADED_MARGIN);
     let (low, high) = cells(&Aabb::new(bounds.min - margin, bounds.max + margin));
     let y = low[1] >> 4;

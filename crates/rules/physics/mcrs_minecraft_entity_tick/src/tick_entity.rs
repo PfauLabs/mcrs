@@ -18,6 +18,8 @@ use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
 use crate::fluid::enter_fluids;
+use crate::fluid::fluid_box;
+use crate::fluid::surroundings_loaded;
 use crate::move_body::body_offset_block;
 use crate::move_body::friction_below;
 use crate::move_body::move_body;
@@ -99,7 +101,12 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
             (Category::Item, RestState::Awake) => None,
             _ => Some(before),
         };
-        let fixed_point = quiet && reference.is_some_and(|state| same_bits(&state, body));
+        let fixed_point = quiet
+            && reference.is_some_and(|state| same_bits(&state, body))
+            && moving.living.as_ref().is_none_or(|living| {
+                let dimensions = row.dimensions.scaled(living.attributes.scale as f32);
+                surroundings_loaded(view.world, &fluid_box(body.position, dimensions))
+            });
         *moving.rest = if fixed_point {
             RestState::Resting(*body)
         } else if row.category == Category::Item {
