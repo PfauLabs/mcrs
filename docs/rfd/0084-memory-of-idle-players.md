@@ -121,7 +121,25 @@ dimension and does not copy them into a second buffer.
 
 ## Mass leave
 
-TODO
+All players can leave in one tick, for example when a proxy restarts. The peak was then 17 MB above
+the hold. The players did not cause it. The unload of the columns at the edge of the view starts
+light epochs. Each epoch held two fields with one byte for each cell of its box, 27 MB for four
+epochs at the same time.
+
+An epoch now holds cells only for the sections that it writes. A field reads each other section from
+the published light. All cells go when the epoch ends.
+
+| Lobby hub, view distance 3 | 2000 before | 2000 after | 2300 after |
+|---|---|---|---|
+| Resident in the hold | 215 MB | 157 MB | 170 MB |
+| Resident peak, from the kernel | 232 MB | 158 MB | 174 MB |
+| Resident peak, sampled | 237 MB | 163 MB | 179 MB |
+
+Each value is one run. Two runs of 2000 players without the light change gave the same hold within
+1 MB.
+
+A column from a save is still lit again when it loads. Nothing in the save records that a neighbour
+changed after the light was stored. A specification must first say when stored light is valid.
 
 ## Options that were rejected
 
