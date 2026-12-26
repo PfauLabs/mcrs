@@ -31,7 +31,6 @@ use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAttack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
@@ -86,16 +85,10 @@ impl MotionItem<'_, '_> {
                 .is_some_and(|state| state.fall_distance > 0.0)
     }
 
-    fn allows_critical(
-        &self,
-        surroundings: &Surroundings,
-        position: DVec3,
-        dimensions: Dimensions,
-    ) -> bool {
+    fn allows_critical(&self, surroundings: &Surroundings, position: DVec3, bounds: Aabb) -> bool {
         let blinded = self
             .effects
             .is_some_and(|effects| effects.contains(MobEffect::Blindness));
-        let bounds = Aabb::of_body(position, dimensions.width, dimensions.height);
         self.falls() && !blinded && !surroundings.hold(self.dimension.0, position, bounds)
     }
 }
@@ -231,8 +224,8 @@ pub(crate) fn on_attack(
         return;
     }
     let attributes = attributes.instances();
-    let dimensions = body.dimensions();
-    let eye = dimensions.eye(transform.translation);
+    let at = transform.translation;
+    let eye = body.dimensions().eye(at);
     if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
         return;
     }
@@ -265,10 +258,7 @@ pub(crate) fn on_attack(
         sprinting.is_sprinting(),
         &motion,
         attributes,
-        || {
-            target.living
-                && motion.allows_critical(&surroundings, transform.translation, dimensions)
-        },
+        || target.living && motion.allows_critical(&surroundings, at, body.bounds(at)),
         || is_sword(registries, held.kind(stacks.as_ref())),
     );
     let primary = pending.push(
@@ -282,7 +272,7 @@ pub(crate) fn on_attack(
         knockback: Knockback {
             strength: attack_knockback(attributes, kind == AttackKind::Sprint),
             yaw: transform.rotation.yaw(),
-            position: transform.translation,
+            position: at,
         },
         hit: AttackHit::Primary {
             attacker,
@@ -299,7 +289,7 @@ pub(crate) fn on_attack(
         primary,
         hit: Hit::new(sweep_amount(attributes, base_amount, strength), source),
         yaw: transform.rotation.yaw(),
-        from: transform.translation,
+        from: at,
         pvp,
     }
     .queue(&targets, &mut pending, &mut knockbacks);

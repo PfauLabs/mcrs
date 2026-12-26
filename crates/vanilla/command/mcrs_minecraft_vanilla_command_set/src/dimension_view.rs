@@ -50,10 +50,6 @@ pub struct DimensionView<'w, 's> {
 }
 
 impl DimensionView<'_, '_> {
-    pub fn dimension(&self) -> Option<Entity> {
-        self.dimension.single().ok().map(|(entity, ..)| entity)
-    }
-
     fn column_entity(&self, x: i32, z: i32) -> Option<Entity> {
         let (_, column_index, ..) = self.dimension.single().ok()?;
         let slot = column_index.get(&ColumnPos::new(

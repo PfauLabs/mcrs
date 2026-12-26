@@ -55,19 +55,31 @@ at its own turn, in `TickSet::ClientInput`. `/fill` uses `Write` with its list o
 these steps:
 
 1. For a break, it reads the block, finds the other half of a door, a bed or a plant, and sends the
-   effects. It triggers the event `BlockBroken`, and an observer rolls the drops.
+   effects. It rolls the drops of the break, because a loot condition reads both halves. A dig that
+   ends later names the state that it expects, and the turn does nothing when the block is another one.
 2. It applies the writes or the placement with the cascades. This is the phase `Ingress` of the
    kernel.
 3. It removes each replaced block entity.
 4. It sends `BlockPlaced` and the drops of the cascades.
-5. It gives a `TurnReport` to the answer system of the caller, when there is one.
+5. For a break that changed the world, it triggers the event `BlockBroken` with the rolled drops. An
+   observer of the engine sends these drops. A break that changed nothing has no event and no drops.
+6. It gives a `TurnReport` or a `TurnError` to the answer system of the caller, when there is one.
+
+One turn is one registered Bevy system, `take_turn`. The block tick is another system. Both use the
+same functions for a phase of the kernel and for the hand-off of its output.
+
+An observer of `BlockBroken` can queue a turn, for example to break the rest of a tree. That turn runs
+at once, and its caller gets the result at once. Its own `BlockBroken` waits in the queue
+`BrokenBlocks` until the current event ends. So a chain of 1000 breaks does not nest, and it does not
+use the stack. All these events run before the next packet.
 
 The write and its application are one operation. An earlier version of this section had a message for
 the write and a public command `run_block_ingress` that applied it. A caller that did not queue the
 command got no error, and its write moved to the end of the tick.
 
 Two breaks at one position in one tick must not roll the same drops. So the seed of the drops holds the
-number of the turn since the last change of the game time. The block tick has the number 0.
+number of the turn. The dimension counts its turns, and no change of the game time resets the count.
+The block tick has the number 0.
 
 `BlockSetRequest` stays for a writer that wants the end of the tick, such as a falling block that
 lands. Only the block tick reads it.
@@ -76,9 +88,10 @@ The block tick runs once in each server tick, in `TickSet::WorldWrite`: the sche
 the fluid ticks, the random ticks and the block events. It first applies each `BlockSetRequest`. It
 sends one broadcast of the changed blocks for the tick.
 
-A turn runs at the game time of the previous tick while the world runs
-(`block-simulation.md`, SIM-TICK-001). Thus a tick that the action schedules with a delay of 1 runs
-in the same server tick.
+A turn runs at the game time of the last block tick (`block-simulation.md`, SIM-TICK-001).
+`BlockSimulation` stores that time. Thus a tick that the action of a player schedules with a delay of 1
+runs in the same server tick. A turn that runs after the block tick, such as a command, schedules from
+the current tick. A frozen world needs no special case.
 
 The reasons:
 
@@ -93,15 +106,13 @@ earlier batch took 1.8 us and 1.3 us. With 2000 players in the dimension, a plac
 because it tests the position of each player. The measurement used an Apple M4 Max, no sockets and no
 mobs.
 
-### A placement is a kernel message
+### A placement is an input of the kernel
 
 The kernel message `Set` carries one `WriteKind`, defined in `mcrs_minecraft_block_behaviour`. The
-kinds are `Set` and `Adapt`. A placement is the kernel
-message `Place`. It carries the clicked position, the cascade limit and an index into
-`PhaseInput::places`. That slice holds one `PlaceWrite` for each placement of the phase: the
-`PlaceRequest`, the UUID of the placer and the box of the placer at the turn. The large part of the
-request stays out of `Message`, so the size of a message does not grow. The update flags keep only the
-bits of the game.
+kinds are `Set` and `Adapt`. A placement is not a message. It is `PhaseInput::place`, which holds at
+most one `PlaceWrite` and its cascade limit: one turn has one placement. The `PlaceWrite` has the
+`PlaceRequest`, the UUID of the placer and the box of the placer at the turn. The kernel applies it
+after the messages of the phase. The update flags keep only the bits of the game.
 
 `Adapt { listed }` is a set without `strict` (CON-RUN-001). `listed` is a `PropertySet` of
 `mcrs_minecraft_block`: a bitset over the property indices of the block, so it names no wall side.
@@ -193,23 +204,25 @@ from the request (PLC-TCK-004) and then asks for the other blockers. A kernel wi
 boxes of the players that are not spectators and of the other blockers of PLC-ENT-001
 ([RFD 58](0058-entity-physics-pass.md)).
 
-The kernel returns the result of each write and of each placement in the order of its input. A result is
-`Written { state, changed }` or `Refused(reason)`. `state` is the state that the world holds after the
-write, so it differs from the written state when a callback replaced it. The reasons are `Unloaded`,
-`OutsideWorld`, `NotWritable` (the section is readable but this shard does not write it),
-`NotPlaceable`, `Unsupported` and `Obstructed`. The turn reduces these results to a `TurnReport`,
-which holds the number of positions that the action itself changed. The cascade is not in this number.
+The kernel counts the writes of its input that changed a block, and it keeps the first refusal. Both are
+fields of `StepReport`. The reasons of a refusal are `Unloaded`, `OutsideWorld`, `NotWritable` (the
+section is readable but this shard does not write it), `NotPlaceable`, `Unsupported` and `Obstructed`.
+The turn gives one of these results:
+
+- `Ok(TurnReport { changed })`: the number of positions that the action itself changed. The cascade is
+  not in this number. The number is 0 when the world already had the state.
+- `Err(TurnError::Refused(reason))`: the action changed nothing, and the kernel refused a write.
+- `Err(TurnError::NotRun)`: no block simulation ran, for example in a dimension with no block rules.
 
 The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 
 1. The observer checks the request. A request that passes queues the turn, with the answer system.
-2. The answer reads the report. For a changed block, it writes the swing and takes one item from the held
+2. The answer reads the result. For a changed block, it triggers the swing and takes one item from the held
    stack outside creative mode. It also sends the message of PLC-HGT-004 when its conditions are true.
    In each case it then sends the refresh, with the states of the world after the turn and its cascades
    (PLC-TCK-005).
 
-A request that the observer refuses gets the same refresh, with no turn. A dimension with no block rules
-runs no kernel, and the report then has no changed position. The engine sends the acknowledgement of each
+A request that the observer refuses gets the same refresh from the observer, with no turn. The engine sends the acknowledgement of each
 request.
 
 The reasons:
@@ -219,7 +232,7 @@ The reasons:
 - The other steps read the request, the placer and the clicked block. A refusal there sends no
   request.
 - The item changes only with the result, so a refused request keeps its item.
-- A turn returns its own report, so a writer needs no id to find its result among the results of other
+- A turn returns its own result, so a writer needs no id to find its result among the results of other
   writers.
 
 **Superseded** by the section "Each player action runs before the next packet": the earlier text took

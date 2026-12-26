@@ -74,13 +74,13 @@ The event is a request and changes nothing by itself. `VanillaBlockPlacePlugin` 
 
 An observer handles the event when the packet arrives. It runs the checks that need no target: the reach, the click point, the height limits, an open teleport, the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. For a request that passes, it queues the command `apply_blocks_then` with `BlockTurn::Place`, and the block simulation of the dimension takes its turn.
 
-At that turn, the simulation calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. The entity check reads the current box of each nearby body. The simulation then writes the block, runs the neighbour updates, rolls the drops and removes a replaced block entity. It writes `BlockPlaced` for each changed block and gives a `TurnReport` to the answer system of the caller. Its field `changed` counts the blocks that the action itself changed, so it leaves out the neighbour updates: it is 1 for a placed stone, even when the stone changes the fence beside it.
+At that turn, the simulation calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. The entity check reads the current box of each nearby body. The simulation then writes the block, runs the neighbour updates, rolls the drops and removes a replaced block entity. It writes `BlockPlaced` for each changed block and gives a result to the answer system of the caller. The field `changed` of its `TurnReport` counts the blocks that the action itself changed, so it leaves out the neighbour updates: it is 1 for a placed stone, even when the stone changes the fence beside it. A refused placement gives `TurnError::Refused` with the reason, for example `Obstructed` for a body in the way.
 
 The plugin answers right after. For a changed block it takes one item from the held stack, outside creative mode, and emits the swing. A refusal keeps the item. For a request within reach and the height limits, it then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
 
 So the next packet, from the same player or another, sees the new blocks in `WorldView` and the new count of the stack. A system that runs later in the tick reads `BlockPlaced`. Other players get the changed blocks in the one block broadcast of the tick. The block tick of the dimension also runs once per tick, after all player actions. A scheduled tick that a placement asks for with a delay of 1 runs in the same server tick.
 
-An accepted placement also emits `SwingPlayer`, using the held item's `InteractAnimation` or the default animation. Tracking observers receive the swing before the block update of the same tick. A replacement placement system can write the same public swing message.[^pr1064]
+An accepted placement also emits `SwingPlayer`, using the held item's `InteractAnimation` or the default animation. Tracking observers receive the swing before the block update of the same tick. A replacement placement system can trigger the same public event.[^pr1064]
 
 The vanilla plugin only adds the placement plugin to every dimension world:
 
@@ -88,18 +88,18 @@ The vanilla plugin only adds the placement plugin to every dimension world:
 
 To place by your own rules, leave it out of the group with `disable::<VanillaBlockPlacePlugin>()`, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows, and add your own observer with the parameter `On<UseItemOnRequest>`. The engine acknowledges the sequence of every request, placed or not, so your observer does not send the acknowledgement. A request with a negative sequence disconnects the player.
 
-To change blocks from your own observer, use the same commands. `BlockCommandsExt` of `mcrs_minecraft_engine_block` adds `apply_blocks` and `apply_blocks_then` to `Commands`. A `BlockTurn` is a break (`Break`), a placement (`Place`) or a list of writes (`Write`). The turn completes with its drops and neighbour updates before the next packet. `apply_blocks_then` also runs your system with the `TurnReport`. The blocks are already written at that point: if your system cannot run, for example because a resource is missing, the engine logs an error and the blocks stay.
+To change blocks from your own observer, use the same commands. `BlockCommandsExt` of `mcrs_minecraft_engine_block` adds `apply_blocks` and `apply_blocks_then` to `Commands`. A `BlockTurn` is a break (`Break`), a placement (`Place`) or a list of writes (`Write`). The turn completes with its drops and neighbour updates before the next packet. `apply_blocks_then` also runs your system with a `TurnResult`: a `TurnReport` or a `TurnError`. The blocks are already written at that point: if your system cannot run, for example because a resource is missing, the engine logs an error and the blocks stay.
 
 The message `BlockSetRequest` is for a write that can wait. The block tick applies it at the end of the tick.
 
 ### Reach follows the pose of the player
 
-The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerBody` comes from `mcrs_minecraft_engine_player`; the three functions below come from `mcrs_minecraft_engine_block`:
+The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerBody` comes from `mcrs_minecraft_engine_player`; the two functions below come from `mcrs_minecraft_engine_block`:
 
 | Item | What it gives |
 |---|---|
 | `PlayerBody` | A query part with the `Pose` and the attributes of a player. The `dimensions()` of its item give the box and the eye height of the pose, scaled by the attribute `minecraft:scale`. |
-| `eye_position` | The position of the player plus the eye height, so a crouching player has a lower eye. |
+| `Dimensions::eye` | The position of the player plus the eye height, so a crouching player has a lower eye. |
 | `reach` | The attribute `minecraft:block_interaction_range` plus 1. A player without attributes gets the base value of the player type. |
 | `in_reach` | Whether the distance from the eye to the nearest point of the block cube is below the limit. |
 
@@ -111,7 +111,7 @@ The engine handles a break request when its packet arrives, and the break comple
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_block/src/block_break_plugin.rs" from="impl Plugin for BlockBreakPlugin" title="Where the engine handles a break" />
 
-After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a player breaks, the engine triggers the public event `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the old and the new state and the player. Add an observer with the parameter `On<BlockBroken>` to react to it. The event runs just before the write, so `WorldView` still holds the old block. The field `drops` is false in creative mode, and `harvests` is false for a block that needs the correct tool for its drops. The engine does not check the tool in the hand yet, so `harvests` stays false for such a block with any tool. The drops of the server come from an observer of the same event.[^pr770]
+After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a player breaks, the engine triggers the public event `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the state that broke, the player and the drops. Add an observer with the parameter `On<BlockBroken>` to react to it. The event runs just after the write, so `WorldView` already holds the new block, and a break that changed nothing has no event. Your observer can queue its own block commands, for example to break the rest of a tree. The field `drops` lists each item with its position, both halves of a door included. It is empty in creative mode, with the game rule `minecraft:block_drops` off, and for a block that needs the correct tool. The engine does not check the tool in the hand yet, so such a block drops nothing with any tool. The server spawns the items from an observer of the same event.[^pr770]
 
 ## Drops come from the loot tables of the data pack
 

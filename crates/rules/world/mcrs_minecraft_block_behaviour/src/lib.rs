@@ -12,7 +12,7 @@ mod world_kinds;
 
 pub use behaviour::{BlockBehaviour, BlockFacts};
 pub use movement::Movement;
-pub use placement::{PlaceRequest, Placement, WriteKind, WriteRefusal, WriteResult};
+pub use placement::{PlaceRequest, Placement, WriteKind, WriteRefusal};
 pub use step_blocks::StepBlocks;
 pub use step_schedule::StepSchedule;
 pub use step_updates::StepUpdates;

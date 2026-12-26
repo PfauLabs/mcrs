@@ -865,7 +865,7 @@ defect. Each entry has the parts of a deviation entry, with these changes:
 - **Bug reference**: none.
 - **Test**: a differential test sends no placement request whose clicked block acts, unless the placer
   sneaks with an item in a hand.
-- **Removal**: step 7 runs at the turn of the request, as PLC-ORD-002 states.
+- **Removal**: the clicked block handles the request before the placement, as PLC-INT-001 states.
 
 **DEV-11.**
 

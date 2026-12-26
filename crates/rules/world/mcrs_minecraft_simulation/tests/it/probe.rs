@@ -14,7 +14,7 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceWrite,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceInput, PlaceWrite,
     SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState, step,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
@@ -780,7 +780,7 @@ pub struct Runner {
     pub config: KernelConfig,
     pub partition: ShardId,
     pub bodies: ProbeBodies,
-    pub places: Vec<PlaceWrite>,
+    pub place: Option<PlaceWrite>,
 }
 
 impl Runner {
@@ -795,7 +795,7 @@ impl Runner {
             config: KernelConfig::default(),
             partition: ShardId(0),
             bodies: ProbeBodies::default(),
-            places: Vec::new(),
+            place: None,
         }
     }
 
@@ -839,7 +839,10 @@ impl Runner {
             &env,
             PhaseInput {
                 inbound,
-                places: &self.places,
+                place: self
+                    .place
+                    .as_ref()
+                    .map(|write| PlaceInput { write, limit: 512 }),
                 bodies: &self.bodies,
             },
             out,
@@ -1053,17 +1056,6 @@ pub fn place_write(clicked: BlockPos, held: BlockStateId) -> PlaceWrite {
             Vec3::splat(-999.0).as_dvec3(),
         ),
     }
-}
-
-pub fn place_message(counter: u32, clicked: BlockPos, index: u32) -> Message<ProbeKinds> {
-    message(
-        counter,
-        MessageBody::Place {
-            clicked,
-            index,
-            limit: 512,
-        },
-    )
 }
 
 pub fn adapt_message(

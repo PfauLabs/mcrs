@@ -15,9 +15,9 @@ mod tile_task;
 pub use access::{SectionProperties, SimulatedSections, SimulationVolume};
 pub use chain::ChainLimit;
 pub use message::{Message, MessageBody, PlaceWrite, UpdateRequest};
-pub use output::{BlockWrite, Destroyed, StepError, StepOutput, StepReport, WriteOutcome};
+pub use output::{BlockWrite, Destroyed, StepError, StepOutput, StepReport};
 pub use random_step::{TileRun, TileScratch, random_step};
-pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, StepAt, StepState};
+pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, PlaceInput, StepAt, StepState};
 pub use step::step;
 
 #[cfg(test)]

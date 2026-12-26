@@ -103,8 +103,14 @@ pub struct Env<'a, F, B, P> {
     pub config: &'a KernelConfig,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct PlaceInput<'a> {
+    pub write: &'a PlaceWrite,
+    pub limit: u16,
+}
+
 pub struct PhaseInput<'a, K: Kinds, O> {
     pub inbound: &'a [Message<K>],
-    pub places: &'a [PlaceWrite],
+    pub place: Option<PlaceInput<'a>>,
     pub bodies: &'a O,
 }

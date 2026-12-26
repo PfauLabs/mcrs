@@ -37,13 +37,10 @@ pub struct ItemDropped {
     pub stack: ItemStack,
 }
 
-#[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Event, Clone, Debug)]
 pub struct BlockBroken {
     pub at: BlockPos,
     pub state: BlockStateId,
-    pub left: BlockStateId,
-    pub other: Option<(BlockPos, BlockStateId)>,
-    pub drops: bool,
-    pub harvests: bool,
     pub breaker: Entity,
+    pub drops: Vec<ItemDropped>,
 }

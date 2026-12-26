@@ -27,12 +27,6 @@ pub enum WriteKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WriteResult {
-    Written { state: BlockStateId, changed: bool },
-    Refused(WriteRefusal),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteRefusal {
     Unloaded,
     OutsideWorld,

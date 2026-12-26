@@ -9,7 +9,7 @@ use mcrs_minecraft_command_argument_vanilla::{BlockStateArgument, BlockStateInpu
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
-use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, CellWrite, TurnReport};
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, CellWrite, TurnReport, TurnResult};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -223,22 +223,20 @@ fn run(
             })
         })
         .collect();
-    if writes.is_empty() {
-        return Err(CommandFailure::failed());
-    }
     commands.apply_blocks_then(BlockTurn::Write(writes), answer, call.invocation.clone());
     Ok(0)
 }
 
-fn answer(In((report, invocation)): In<(TurnReport, Invocation)>, mut reply: CommandAnswer) {
-    if report.changed == 0 {
+fn answer(In((result, invocation)): In<(TurnResult, Invocation)>, mut reply: CommandAnswer) {
+    let TurnReport { changed } = result.unwrap_or_default();
+    if changed == 0 {
         reply.fail(
             &invocation,
             CommandFailure::translate("commands.fill.failed", vec![]),
         );
         return;
     }
-    let changed = i32::try_from(report.changed).unwrap_or(i32::MAX);
+    let changed = i32::try_from(changed).unwrap_or(i32::MAX);
     reply.success(
         &invocation,
         Text::translate_args("commands.fill.success", vec![changed.into()]),

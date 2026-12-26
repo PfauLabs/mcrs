@@ -515,15 +515,14 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
   placement and an attack thus read `LiveBodies` of `mcrs_minecraft_engine_body_query`. It reads four
   sources, and the box of each body comes from its components:
-  - the grid gives the mobs within 4 blocks of the area, and `MobIndex` gives the entity of a row;
-  - `StrayedBodies` gives the mobs that the grid does not describe: a mob that spawned or teleported
-    after the last rebuild, or that moved more than 4 blocks. The motion crate writes it, and the
-    rebuild clears it;
+  - the grid gives the bodies within 1 block of the area. Each row holds the entity of its body;
+  - `StrayedBodies` gives the living bodies that the grid does not describe: a body that spawned,
+    teleported or got a new scale after the last rebuild, or that moved more than 1 block. The motion
+    crate writes it, and the rebuild clears it;
   - each player of the dimension is tested at its current position, without the grid;
-  - the bodies with the marker `BlocksPlacement` that have no row, such as a falling block. An attack
-    does not need them.
+  - the falling blocks and the primed TNT, which have no row. An attack does not need them.
 - The test of the positions of the players costs about 4 us for 2000 players in one dimension,
-  measured on an M4 Max.
+  measured on an M4 Max. Each placement and each sweep pays it.
 
 ### Blocks of a side
 

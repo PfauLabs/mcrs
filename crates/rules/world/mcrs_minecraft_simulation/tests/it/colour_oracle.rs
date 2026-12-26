@@ -420,7 +420,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         &env,
         PhaseInput {
             inbound: &[],
-            places: &[],
+            place: None,
             bodies: &NoBodies,
         },
         &mut delivered,

@@ -14,7 +14,6 @@ mod pass_queue;
 mod still;
 mod stirred_tiles;
 
-pub use body::BlocksPlacement;
 pub use body::Body;
 pub use body::BodyStart;
 pub use body::Gait;

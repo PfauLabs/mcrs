@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Or;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
@@ -13,16 +14,15 @@ use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::BlocksPlacement;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::body_bounds;
 use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -42,12 +42,14 @@ type LiveBody<'a> = (
     &'a EntityType,
     Option<&'a Attributes>,
 );
-type OffGridBlocker = (With<BlocksPlacement>, Without<Gait>);
+type OffGridBlocker = (
+    Or<(With<kind::FallingBlock>, With<kind::Tnt>)>,
+    Without<Gait>,
+);
 
 #[derive(SystemParam)]
 pub struct LiveBodies<'w, 's> {
     grid: Option<Res<'w, BodyGrid>>,
-    mobs: Option<Res<'w, MobIndex>>,
     strayed: Option<Res<'w, StrayedBodies>>,
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
@@ -83,15 +85,15 @@ impl LiveBodies<'_, '_> {
 
     fn mobs_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
         let strayed = self.strayed.as_deref();
-        if let (Some(grid), Some(mobs)) = (self.grid.as_deref(), self.mobs.as_deref()) {
+        if let Some(grid) = self.grid.as_deref() {
             grid.rows_in(area.inflate(DVec3::splat(StrayedBodies::DRIFT)), |row| {
                 if row.flags.contains(GridFlags::PLAYER) {
                     return;
                 }
-                if let Some(mob) = mobs.get(row.key)
-                    && !strayed.is_some_and(|strayed| strayed.contains(mob))
+                if let Some(body) = Entity::try_from_bits(row.host)
+                    && !strayed.is_some_and(|strayed| strayed.contains(body))
                 {
-                    each(mob);
+                    each(body);
                 }
             });
         }

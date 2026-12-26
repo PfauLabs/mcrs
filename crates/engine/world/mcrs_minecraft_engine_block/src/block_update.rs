@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
 };
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_simulation::BlockWrite;
 use mcrs_minecraft_volume::{BlockVolume, SectionBlocks};
 use mcrs_minecraft_wire::BlockStateNumber;
@@ -33,6 +34,24 @@ impl BroadcastMarks {
                 Vec::new()
             })
             .push(pos);
+    }
+
+    pub(crate) fn mark_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes {
+            self.mark(write.pos);
+        }
+    }
+
+    pub(crate) fn mark_client_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes.iter().filter(|write| reaches_clients(write)) {
+            self.mark(write.pos);
+        }
+    }
+
+    pub(crate) fn mark_silent_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes.iter().filter(|write| !reaches_clients(write)) {
+            self.mark(write.pos);
+        }
     }
 
     pub fn broadcast<V: BlockVolume>(
@@ -73,6 +92,10 @@ impl BroadcastMarks {
             );
         }
     }
+}
+
+fn reaches_clients(write: &BlockWrite) -> bool {
+    write.flags.contains(BlockUpdateFlags::CLIENTS)
 }
 
 pub(crate) struct StepBlockEntities<'a> {

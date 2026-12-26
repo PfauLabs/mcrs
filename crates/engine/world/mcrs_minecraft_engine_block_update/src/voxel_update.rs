@@ -16,11 +16,11 @@ pub struct BlockSetRequest {
     pub pos: BlockPos,
     pub new_state: BlockStateId,
     pub flags: BlockUpdateFlags,
-    pub recursion_left: i16,
+    pub recursion_left: u16,
 }
 
 impl BlockSetRequest {
-    pub const RECURSION_LIMIT: i16 = 512;
+    pub const RECURSION_LIMIT: u16 = 512;
 
     pub fn set(dimension: Entity, pos: impl Into<BlockPos>, new_state: BlockStateId) -> Self {
         Self {

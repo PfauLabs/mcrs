@@ -264,7 +264,7 @@ runs inside the step.
    `Fertilized` after `BlockSimulationSet`.
 4. A system of `vanilla_growth` reads `Fertilized`. For `Used` it removes one item, except for a
    player with infinite materials, sends the level event 1505 with the data 15 to the players
-   within 64 blocks, and writes `SwingPlayer`. For `NotValid` it does nothing, and the item
+   within 64 blocks, and triggers `SwingPlayer`. For `NotValid` it does nothing, and the item
    stays.
 
 The default `fertilize` of the contract returns `NotValid`. `InertBlocks` thus refuses each use.

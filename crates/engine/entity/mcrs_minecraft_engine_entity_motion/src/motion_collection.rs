@@ -5,11 +5,15 @@ use crate::pass_queue::PassQueue;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
+use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 
 #[derive(Resource, Default)]
 pub(crate) struct MoverQueues(pub(crate) PassQueue<Vec<Entity>>);
@@ -35,6 +39,17 @@ pub(crate) fn collect_strays(mut strayed: ResMut<StrayedBodies>, mut queues: Res
 
 pub(crate) fn stray_spawned(spawned: On<Add<Gait>>, mut strayed: ResMut<StrayedBodies>) {
     strayed.insert(spawned.event().entity);
+}
+
+pub(crate) fn stray_rescaled(
+    edited: On<AttributeEdit>,
+    bodies: Query<(), With<Gait>>,
+    mut strayed: ResMut<StrayedBodies>,
+) {
+    let body = edited.target;
+    if edited.reaches(Attribute::Scale) && bodies.contains(body) {
+        strayed.insert(body);
+    }
 }
 
 pub(crate) fn step_effects_pending(crowds: Res<CrowdCandidates>, expired: Res<Expired>) -> bool {

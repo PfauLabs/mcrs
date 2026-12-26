@@ -1,12 +1,11 @@
 use crate::block_break::{DESTRUCTION_NONE, destruction, level_event, observed};
 use crate::block_commands_ext::BlockCommandsExt;
 use crate::block_turn::{BlockBreak, BlockTurn};
-use crate::break_session::{BreakSession, Crack, DelayedBreak};
+use crate::break_session::{BreakSession, Crack};
 use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::system::{Commands, In, Query, Res, ResMut};
+use bevy_ecs::system::{Commands, Query, Res, ResMut};
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::InDimension;
@@ -133,32 +132,15 @@ pub(crate) fn advance_digs(
                 if delayed.crack.dig.progress() < 1.0 {
                     digging.delayed = Some(delayed);
                 } else {
-                    commands.run_system_cached_with(break_dug_block, (player, delayed));
+                    commands.apply_blocks(BlockTurn::Break(BlockBreak {
+                        pos,
+                        player,
+                        drops: true,
+                        expected: Some(delayed.state),
+                    }));
                 }
             }
         }
         !digging.is_idle()
     });
-}
-
-fn break_dug_block(
-    In((player, dug)): In<(Entity, DelayedBreak)>,
-    players: Query<&InDimension>,
-    world: WorldView,
-    mut commands: Commands,
-) {
-    let Ok(dimension) = players.get(player) else {
-        return;
-    };
-    let pos = dug.crack.pos;
-    let stands = world
-        .get(dimension.0)
-        .is_some_and(|view| view.block(pos) == Ok(dug.state));
-    if stands {
-        commands.apply_blocks(BlockTurn::Break(BlockBreak {
-            pos,
-            player,
-            drops: true,
-        }));
-    }
 }

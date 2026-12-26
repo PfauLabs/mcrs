@@ -10,7 +10,8 @@ use mcrs_minecraft_block_behaviour::PlaceRequest;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{
-    BlockCommandsExt, BlockTurn, TurnReport, UseItemOnRequest, block_state, in_reach, reach,
+    BlockCommandsExt, BlockTurn, TurnResult, UseItemOnRequest, block_or_void, block_state,
+    in_reach, reach,
 };
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::InDimension;
@@ -39,7 +40,7 @@ use mcrs_minecraft_simulation::PlaceWrite;
 use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
-use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
+use mcrs_minecraft_volume::{BlockVolume, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::adventure_rules::{AdventureRules, Clicked};
@@ -51,8 +52,7 @@ pub struct BlockPlacePlugin;
 
 impl Plugin for BlockPlacePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<SwingPlayer>()
-            .add_message::<PlayerInventoryAction>()
+        app.add_message::<PlayerInventoryAction>()
             .add_observer(request_placement)
             .add_observer(pick_block);
     }
@@ -87,18 +87,10 @@ type PlacerItem<'a> = (
 
 #[derive(Clone, Copy)]
 struct Requested {
+    dimension: Entity,
     spends: Option<Entity>,
     swing: SwingPlayer,
-}
-
-#[derive(Clone, Copy)]
-struct Answer {
-    session: PlayerSession,
-    dimension: Entity,
-    face: Direction,
-    clicked: BlockPos,
-    limit_message: bool,
-    requested: Option<Requested>,
+    refresh: Refresh,
 }
 
 #[expect(
@@ -152,7 +144,7 @@ fn request_placement(
     let Some(view) = world.get(dimension.0) else {
         return;
     };
-    let heights = build_heights(&view);
+    let heights = view.block_ys();
     if !heights.contains(&clicked.y) {
         let side = if clicked.y > *heights.end() {
             Direction::Up
@@ -199,22 +191,22 @@ fn request_placement(
         can_place_on && placer.allows(block)
     };
     let accepted = held.filter(|&(stack, ref item)| !teleporting && passes(stack, item.block));
-    let mut answer = Answer {
+    let refresh = Refresh {
         session,
-        dimension: dimension.0,
         face: request.face,
         clicked,
         limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, &heights),
-        requested: None,
     };
     let Some((stack, item)) = accepted else {
-        commands.run_system_cached_with(answer_placement, (TurnReport::default(), answer));
+        refresh.send(&view, &definitions, true, &mut packets);
         return;
     };
-    answer.requested = Some(Requested {
+    let requested = Requested {
+        dimension: dimension.0,
         spends: (mode.0 != GameMode::Creative).then_some(stack),
         swing: placement_swing(request.entity, request.hand, item.interact),
-    });
+        refresh,
+    };
     let place = PlaceWrite {
         request: PlaceRequest {
             clicked,
@@ -228,44 +220,53 @@ fn request_placement(
         placer: *uuid,
         bounds: body.bounds(transform.translation),
     };
-    commands.apply_blocks_then(BlockTurn::Place(place), answer_placement, answer);
+    commands.apply_blocks_then(BlockTurn::Place(place), answer_placement, requested);
 }
 
 fn answer_placement(
-    In((report, answer)): In<(TurnReport, Answer)>,
+    In((result, requested)): In<(TurnResult, Requested)>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
-    mut swings: MessageWriter<SwingPlayer>,
     mut commands: Commands,
 ) {
-    let view = world.get(answer.dimension);
-    if let Some(placed) = answer.requested.filter(|_| report.changed > 0) {
-        swings.write(placed.swing);
-        if let Some(stack) = placed.spends {
+    let placed = result.is_ok_and(|report| report.changed > 0);
+    if placed {
+        commands.trigger(requested.swing);
+        if let Some(stack) = requested.spends {
             commands.entity(stack).consume(1);
         }
-    } else if let Some(view) = view.as_ref().filter(|_| answer.limit_message) {
-        let heights = build_heights(view);
-        packets.write_batch(height_message(answer.session, answer.face, &heights));
     }
-    let (Some(view), Some(definitions)) = (view, definitions) else {
-        return;
-    };
-    for pos in [answer.clicked, answer.clicked + answer.face.normal()] {
-        let state = match view.block(pos) {
-            Err(Unavailable::Outside) => Ok(definitions.default_state_of(Block::VoidAir.id())),
-            other => other,
-        };
-        if let Ok(state) = state {
-            packets.write(to(answer.session, block_state(pos, state)));
-        }
+    if let (Some(view), Some(definitions)) = (world.get(requested.dimension), definitions) {
+        (requested.refresh).send(&view, &definitions, !placed, &mut packets);
     }
 }
 
-fn build_heights(view: &impl Volume) -> RangeInclusive<i32> {
-    let bounds = view.bounds();
-    bounds.min.y..=bounds.max.y
+#[derive(Clone, Copy)]
+struct Refresh {
+    session: PlayerSession,
+    face: Direction,
+    clicked: BlockPos,
+    limit_message: bool,
+}
+
+impl Refresh {
+    fn send(
+        self,
+        view: &impl BlockVolume,
+        definitions: &BlockDefinitions,
+        refused: bool,
+        packets: &mut MessageWriter<OutboundPlayerPacket>,
+    ) {
+        if refused && self.limit_message {
+            packets.write_batch(height_message(self.session, self.face, &view.block_ys()));
+        }
+        for pos in [self.clicked, self.clicked + self.face.normal()] {
+            if let Ok(state) = block_or_void(view, definitions, pos) {
+                packets.write(to(self.session, block_state(pos, state)));
+            }
+        }
+    }
 }
 
 struct Placer {

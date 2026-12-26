@@ -1,9 +1,8 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::{With, Without};
-use bevy_ecs::system::{Query, SystemParam};
+use bevy_ecs::system::{Commands, Query, SystemParam};
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
@@ -25,29 +24,27 @@ pub struct SwingPlugin;
 
 impl Plugin for SwingPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<SwingPlayer>()
-            .add_observer(on_punch)
-            .add_observer(on_player_action);
+        app.add_observer(on_punch).add_observer(on_player_action);
     }
 }
 
-fn on_punch(
-    received: On<Received<ServerboundPunch>>,
-    hands: MainHands,
-    mut swings: MessageWriter<SwingPlayer>,
-) {
-    if received.packet().is_some() {
-        swings.write_batch(hands.swing(received.entity, SwingSource::Punch));
+fn on_punch(received: On<Received<ServerboundPunch>>, hands: MainHands, mut commands: Commands) {
+    if received.packet().is_some()
+        && let Some(swing) = hands.swing(received.entity, SwingSource::Punch)
+    {
+        commands.trigger(swing);
     }
 }
 
 fn on_player_action(
     received: On<Received<ServerboundPlayerAction>>,
     hands: MainHands,
-    mut swings: MessageWriter<SwingPlayer>,
+    mut commands: Commands,
 ) {
-    if (received.packet()).is_some_and(|packet| packet.action == PlayerAction::Stab) {
-        swings.write_batch(hands.swing(received.entity, SwingSource::Stab));
+    if (received.packet()).is_some_and(|packet| packet.action == PlayerAction::Stab)
+        && let Some(swing) = hands.swing(received.entity, SwingSource::Stab)
+    {
+        commands.trigger(swing);
     }
 }
 

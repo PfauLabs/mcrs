@@ -19,7 +19,7 @@ use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
 use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceWrite,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceInput, PlaceWrite,
     SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest, step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
@@ -160,10 +160,15 @@ impl World {
     }
 
     fn step(&mut self, phase: Phase, inbound: &[Message<WorldKinds>]) {
-        self.step_with(phase, inbound, &[]);
+        self.step_with(phase, inbound, None);
     }
 
-    fn step_with(&mut self, phase: Phase, inbound: &[Message<WorldKinds>], places: &[PlaceWrite]) {
+    fn step_with(
+        &mut self,
+        phase: Phase,
+        inbound: &[Message<WorldKinds>],
+        place: Option<PlaceInput>,
+    ) {
         let env = Env {
             partition: ShardId(0),
             facts: &self.facts,
@@ -186,7 +191,7 @@ impl World {
             &env,
             PhaseInput {
                 inbound,
-                places,
+                place,
                 bodies: &NoBodies,
             },
             &mut out,
@@ -250,12 +255,11 @@ impl World {
             placer: EntityUuid::default(),
             bounds: Aabb::new(DVec3::splat(-1000.0), DVec3::splat(-999.0)),
         };
-        let place = self.message(MessageBody::Place {
-            clicked: pos,
-            index: 0,
+        let place = PlaceInput {
+            write: &write,
             limit: CASCADE_LIMIT,
-        });
-        self.step_with(Phase::Ingress, &[place], &[write]);
+        };
+        self.step_with(Phase::Ingress, &[], Some(place));
     }
 
     fn wait(&mut self, ticks: u32) {

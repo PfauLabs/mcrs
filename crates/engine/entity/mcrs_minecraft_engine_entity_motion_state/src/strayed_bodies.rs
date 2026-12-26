@@ -6,7 +6,7 @@ use bevy_ecs::resource::Resource;
 pub struct StrayedBodies(EntityIndexSet);
 
 impl StrayedBodies {
-    pub const DRIFT: f64 = 4.0;
+    pub const DRIFT: f64 = 1.0;
 
     #[must_use]
     pub fn is_empty(&self) -> bool {

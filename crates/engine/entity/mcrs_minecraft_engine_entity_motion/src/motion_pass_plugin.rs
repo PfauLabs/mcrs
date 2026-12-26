@@ -43,6 +43,7 @@ use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::collect_strays;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_collection::stray_rescaled;
 use crate::motion_collection::stray_spawned;
 use crate::motion_collection::strays_queued;
 use crate::motion_step::step_server_bodies;
@@ -60,6 +61,7 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<StrayedBodies>();
         app.init_resource::<StrayQueues>();
         app.add_observer(stray_spawned);
+        app.add_observer(stray_rescaled);
         app.init_resource::<BodyGrid>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();

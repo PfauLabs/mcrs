@@ -22,6 +22,7 @@ use glam::DVec2;
 use glam::DVec3;
 use glam::IVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::BodyIds;
 use mcrs_minecraft_body_grid::PushOutcome;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::grid_row;
@@ -467,7 +468,14 @@ fn step<W: CollisionWorld>(
         kind: &row,
         dying,
         liveness,
-        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, flags)),
+        own: id.map(|id| {
+            let ids = BodyIds {
+                key,
+                id: id.0,
+                host: entity.to_bits(),
+            };
+            grid_row(ids, &start, path, &row, attributes.scale, flags)
+        }),
         start,
         looked,
         steering,

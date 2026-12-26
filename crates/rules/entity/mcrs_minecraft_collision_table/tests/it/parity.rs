@@ -144,6 +144,7 @@ fn grid_row(entity: &Simulated<'_>, index: usize) -> Option<GridRow> {
             height: entity.row.dimensions.height,
             key: EntityUuid::from_u128(u128::from(index as u32)),
             id,
+            host: u64::from(id.0),
             root_vehicle: id,
             team: TeamSlot::default(),
             flags: if entity.recorded.kind == "armor_stand" {
