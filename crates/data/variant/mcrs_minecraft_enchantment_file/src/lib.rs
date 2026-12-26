@@ -11,7 +11,7 @@ mod value_effect;
 
 pub use attribute_effect::AttributeEffect;
 pub use effects::{
-    ConditionalEffect, DropSide, EffectSide, EmptyValue, EnchantmentEffects, EquipmentDrop,
+    ConditionalEffect, DropSide, EffectSide, EmptyValue, EnchantmentEffectsFile, EquipmentDrop,
     TargetedEffect,
 };
 pub use entity_effect::{

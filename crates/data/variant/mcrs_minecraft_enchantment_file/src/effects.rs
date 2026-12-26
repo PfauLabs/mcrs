@@ -95,7 +95,7 @@ type EntityEffects<M> = Option<Vec<ConditionalEffect<EntityEffect<M>>>>;
 
 #[registry_value]
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct EnchantmentEffects<M: Refs = Resolved> {
+pub struct EnchantmentEffectsFile<M: Refs = Resolved> {
     #[serde(
         rename = "minecraft:damage_protection",
         skip_serializing_if = "Option::is_none"
@@ -244,7 +244,7 @@ pub struct EnchantmentEffects<M: Refs = Resolved> {
     pub trident_spin_attack_strength: Option<ValueEffect>,
 }
 
-impl<M: Refs> EnchantmentEffects<M> {
+impl<M: Refs> EnchantmentEffectsFile<M> {
     #[must_use]
     pub fn contains(&self, component: EnchantmentEffectComponentType) -> bool {
         use EnchantmentEffectComponentType as Component;
@@ -284,7 +284,7 @@ impl<M: Refs> EnchantmentEffects<M> {
     }
 }
 
-impl<'de> Deserialize<'de> for EnchantmentEffects<Named> {
+impl<'de> Deserialize<'de> for EnchantmentEffectsFile<Named> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_option(EffectsVisitor)
     }
@@ -293,18 +293,18 @@ impl<'de> Deserialize<'de> for EnchantmentEffects<Named> {
 struct EffectsVisitor;
 
 impl<'de> Visitor<'de> for EffectsVisitor {
-    type Value = EnchantmentEffects<Named>;
+    type Value = EnchantmentEffectsFile<Named>;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a map of enchantment effect components")
     }
 
     fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
-        Ok(EnchantmentEffects::default())
+        Ok(EnchantmentEffectsFile::default())
     }
 
     fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
-        Ok(EnchantmentEffects::default())
+        Ok(EnchantmentEffectsFile::default())
     }
 
     fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
@@ -314,7 +314,7 @@ impl<'de> Visitor<'de> for EffectsVisitor {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         use EnchantmentEffectComponentType as Component;
 
-        let mut effects = EnchantmentEffects::<Named>::default();
+        let mut effects = EnchantmentEffectsFile::<Named>::default();
         while let Some(key) = map.next_key::<ResourceLocationBuf>()? {
             let component =
                 EnchantmentEffectComponentType::get(key.as_location()).ok_or_else(|| {

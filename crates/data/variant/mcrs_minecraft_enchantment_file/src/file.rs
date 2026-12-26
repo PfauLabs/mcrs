@@ -8,17 +8,17 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};
 
-use crate::effects::EnchantmentEffects;
+use crate::effects::EnchantmentEffectsFile;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(bound(
     serialize = "Text<M>: Serialize, M::Set<Item>: Serialize, \
                  M::Set<Enchantment>: Serialize + Default + PartialEq, \
-                 EnchantmentEffects<M>: Serialize + Default + PartialEq",
+                 EnchantmentEffectsFile<M>: Serialize + Default + PartialEq",
     deserialize = "Text<M>: Deserialize<'de>, M::Set<Item>: Deserialize<'de>, \
                    M::Set<Enchantment>: Deserialize<'de> + Default, \
-                   EnchantmentEffects<M>: Deserialize<'de>"
+                   EnchantmentEffectsFile<M>: Deserialize<'de>"
 ))]
 pub struct EnchantmentFile<M: Refs = Resolved> {
     pub description: Text<M>,
@@ -34,7 +34,7 @@ pub struct EnchantmentFile<M: Refs = Resolved> {
     #[serde(default, skip_serializing_if = "is_default")]
     pub exclusive_set: M::Set<Enchantment>,
     #[serde(skip_serializing_if = "is_default")]
-    pub effects: EnchantmentEffects<M>,
+    pub effects: EnchantmentEffectsFile<M>,
 }
 
 impl mcrs_minecraft_resource::RegistryValue for EnchantmentFile {
