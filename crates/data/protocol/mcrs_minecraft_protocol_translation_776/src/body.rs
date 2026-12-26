@@ -30,6 +30,12 @@ pub(crate) static HOVERS: Hovers = Hovers {
 };
 
 const AIR: &str = "minecraft:air";
+const CAN_BREAK: &str = "minecraft:can_break";
+const CAN_PLACE_ON: &str = "minecraft:can_place_on";
+const PREDICATES: &str = "predicates";
+const POTION_CONTENTS: &str = "minecraft:potion_contents";
+const POTIONS: &str = "potions";
+const EFFECTS: &str = "effects";
 const SIMPLE_STATE_PROVIDER: &str = "minecraft:simple_state_provider";
 const TINTED_LEAVES: &str = "minecraft:tinted_leaves";
 const TRIM_MATERIAL: &str = "minecraft:trim_material";
@@ -358,11 +364,44 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         |_, _| true,
     );
     for (name, value) in &mut components.child_tags {
+        if same_key(CAN_BREAK, name) || same_key(CAN_PLACE_ON, name) {
+            dropped = dropped.saturating_add(potion_predicates_down(value));
+        }
         if !same_key(CUSTOM_DATA, name) {
             dropped = dropped.saturating_add(keys(value, Preferred::Item));
         }
     }
     dropped
+}
+
+fn potion_predicates_down(value: &mut NbtTag) -> u64 {
+    let block = match value {
+        NbtTag::List(blocks) => {
+            return blocks
+                .iter_mut()
+                .map(potion_predicates_down)
+                .fold(0, u64::saturating_add);
+        }
+        NbtTag::Compound(block) => block,
+        _ => return 0,
+    };
+    let Some(NbtTag::Compound(predicates)) = child_mut(block, PREDICATES) else {
+        return 0;
+    };
+    let mut lost = 0u64;
+    predicates.child_tags.retain_mut(|(name, predicate)| {
+        if !same_key(POTION_CONTENTS, name) {
+            return true;
+        }
+        let NbtTag::Compound(fields) = predicate else {
+            return true;
+        };
+        let effects = fields.get(EFFECTS).is_some();
+        let potions = take_child(fields, POTIONS);
+        lost = lost.saturating_add(u64::from(effects || potions.is_none()));
+        potions.map(|potions| *predicate = potions).is_some()
+    });
+    lost
 }
 
 fn source_only_attribute(name: &str) -> bool {

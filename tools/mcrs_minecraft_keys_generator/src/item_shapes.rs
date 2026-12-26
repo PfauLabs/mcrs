@@ -331,6 +331,8 @@ pub(crate) struct ShapeDelta {
     added: BTreeMap<String, Box<RawValue>>,
     #[serde(default)]
     nodes: BTreeMap<String, Box<RawValue>>,
+    #[serde(default)]
+    predicates: Roots,
 }
 
 #[derive(Default)]
@@ -494,6 +496,22 @@ impl ShapeDelta {
                     protocol,
                     name: name.clone(),
                 })?;
+            if same(held, shape) {
+                return Err(KeysError::DeltaNoOp {
+                    protocol,
+                    name: name.clone(),
+                });
+            }
+            held.clone_from(shape);
+        }
+        for (name, shape) in &self.predicates {
+            let held =
+                file.predicates
+                    .get_mut(name)
+                    .ok_or_else(|| KeysError::DeltaChangesAbsent {
+                        protocol,
+                        name: name.clone(),
+                    })?;
             if same(held, shape) {
                 return Err(KeysError::DeltaNoOp {
                     protocol,

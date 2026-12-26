@@ -1226,17 +1226,17 @@ const KNOWN_GAPS: &[KnownGap] = &[
         Carrier::BlockEntity,
         &[769, 770, 771, 772, 773, 774, 775, 776, 777],
     ),
-    ("item", Carrier::Container, &[769, 771, 775, 776, 777]),
+    ("item", Carrier::Container, &[769, 775, 776, 777]),
     (
         "item",
         Carrier::CustomName,
         &[769, 772, 773, 774, 775, 776, 777],
     ),
     ("item", Carrier::Dialog, &[772, 773, 774, 775, 776, 777]),
-    ("item", Carrier::EntityData, &[769, 771, 775, 776, 777]),
+    ("item", Carrier::EntityData, &[769, 775, 776, 777]),
     ("item", Carrier::Hover, &[769, 772, 773, 774, 775, 776, 777]),
     ("item", Carrier::Lock, &[769, 775, 776, 777]),
-    ("item", Carrier::Wire, &[769, 771, 775, 776, 777]),
+    ("item", Carrier::Wire, &[769, 775, 776, 777]),
     (
         "map_decoration_type",
         Carrier::BlockEntity,
@@ -1263,59 +1263,21 @@ const KNOWN_GAPS: &[KnownGap] = &[
         Carrier::BlockEntity,
         &[770, 771, 772, 773, 774, 775, 776, 777],
     ),
-    (
-        "mob_effect",
-        Carrier::Container,
-        &[769, 770, 771, 772, 773, 774, 775, 776, 777],
-    ),
+    ("mob_effect", Carrier::Container, &[775, 776, 777]),
     (
         "mob_effect",
         Carrier::CustomName,
-        &[769, 770, 771, 772, 773, 774, 775, 776, 777],
+        &[769, 773, 774, 775, 776, 777],
     ),
-    (
-        "mob_effect",
-        Carrier::Dialog,
-        &[771, 772, 773, 774, 775, 776, 777],
-    ),
-    (
-        "mob_effect",
-        Carrier::EntityData,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
-    ),
-    (
-        "mob_effect",
-        Carrier::Hover,
-        &[770, 771, 772, 773, 774, 775, 776, 777],
-    ),
-    ("mob_effect", Carrier::Lock, &[769]),
-    (
-        "mob_effect",
-        Carrier::Wire,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
-    ),
+    ("mob_effect", Carrier::Dialog, &[773, 774, 775, 776, 777]),
+    ("mob_effect", Carrier::Hover, &[773, 774, 775, 776, 777]),
     (
         "potion",
         Carrier::BlockEntity,
         &[769, 770, 771, 772, 773, 774, 775, 776, 777],
     ),
-    (
-        "potion",
-        Carrier::Container,
-        &[769, 770, 771, 772, 773, 774, 775, 776, 777],
-    ),
+    ("potion", Carrier::Container, &[777]),
     ("potion", Carrier::CustomName, &[769]),
-    (
-        "potion",
-        Carrier::EntityData,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
-    ),
-    ("potion", Carrier::Lock, &[769]),
-    (
-        "potion",
-        Carrier::Wire,
-        &[769, 770, 771, 772, 773, 774, 775, 776],
-    ),
     ("sound_event", Carrier::BlockEntity, &[769, 771, 777]),
     (
         "sound_event",
@@ -1491,4 +1453,27 @@ fn custom_data_and_a_custom_click_payload_leave_byte_equal() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn a_block_predicate_of_a_potion_reaches_each_older_client() {
+    let potion = "minecraft:swiftness";
+    let predicate = compound(vec![("potions", string(potion))]);
+    let predicates = compound(vec![("minecraft:potion_contents", predicate)]);
+    let stack = Stack::of(
+        "minecraft:can_break",
+        compound(vec![("predicates", predicates)]),
+    );
+    let mut packet = Vec::new();
+    VarInt(play_clientbound::SET_CURSOR_ITEM)
+        .encode(&mut packet)
+        .unwrap();
+    packet.extend(stack.wire().unwrap());
+    for protocol in 769..NATIVE {
+        let records = Client::new(protocol).translate(&packet).unwrap();
+        let kept = records
+            .iter()
+            .any(|record| holds(record, potion.as_bytes()));
+        assert_eq!(kept, protocol > 769, "client {protocol}");
+    }
 }
