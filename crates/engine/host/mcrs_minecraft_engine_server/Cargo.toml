@@ -40,7 +40,7 @@ mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_translation.workspace = true
+mcrs_minecraft_protocol_translation = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_world_preset.workspace = true

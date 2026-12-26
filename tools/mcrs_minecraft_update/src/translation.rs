@@ -1,10 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
 use mcrs_minecraft_client_jar::Directory;
-use mcrs_minecraft_reports::Datapack;
+use mcrs_minecraft_protocol::configuration::tag_reference;
+use mcrs_minecraft_reports::{Datapack, Names};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,6 +21,10 @@ const ITEMS_REPORT: &str = "items.json";
 const ITEM_COMPONENTS: &str = "minecraft/components/item";
 const NAMESPACE: &str = "minecraft:";
 const BUNDLED_JARS: &str = "META-INF/versions/";
+const DATA_PREFIX: &str = "data/minecraft/";
+const RECIPES: &str = "recipe/";
+const SPAWN_CONDITIONS: &str = "spawn_conditions";
+const WHOLE_REGISTRIES: [&str; 2] = ["minecraft:banner_pattern", "minecraft:damage_type"];
 const NETWORK_REGISTRIES: [&str; 34] = [
     "minecraft:banner_pattern",
     "minecraft:block_sound_set",
@@ -147,6 +152,9 @@ pub fn tables(
         .ok_or_else(|| invalid(release, format!("no {ITEM_REGISTRY} registry")))?;
     let items = ordered(release, ITEM_REGISTRY, &items.entries)?;
     let (source, defaults) = item_defaults(release, reports, &items)?;
+    let server = bundled_server(jar)?;
+    let names = names::from_jar(&server, &Datapack::read(reports)?)?;
+    let tags = core_tags(release, &server, &names, &defaults)?;
     let schema = Schema {
         protocol: jar.version.protocol_version,
         release,
@@ -178,7 +186,11 @@ pub fn tables(
         },
         Table {
             file: "core_entries.json",
-            text: core_entries(jar, reports)?,
+            text: core_entries(&names)?,
+        },
+        Table {
+            file: "core_tags.json",
+            text: tags,
         },
         Table {
             file: "blocks.json",
@@ -294,7 +306,7 @@ fn data_registries(reports: &Path) -> Result<String, UpdateError> {
     Ok(format!("{}\n", compact(&names)?))
 }
 
-fn core_entries(jar: &ServerJar, reports: &Path) -> Result<String, UpdateError> {
+fn bundled_server(jar: &ServerJar) -> Result<Vec<u8>, UpdateError> {
     let bundle = fs::read(&jar.path).map_err(|error| UpdateError::io(&jar.path, error))?;
     let (_, server) = Directory::of(&bundle)?
         .read(&bundle, |name| {
@@ -302,12 +314,127 @@ fn core_entries(jar: &ServerJar, reports: &Path) -> Result<String, UpdateError> 
         })?
         .pop()
         .ok_or_else(|| invalid(&jar.version.id, format!("no jar under {BUNDLED_JARS}")))?;
-    let names = names::from_jar(&server, &Datapack::read(reports)?)?;
+    Ok(server)
+}
+
+fn core_entries(names: &Names) -> Result<String, UpdateError> {
     let rows = names
         .entries
         .iter()
         .filter(|(registry, _)| NETWORK_REGISTRIES.contains(&registry.as_str()))
         .map(|(registry, entries)| Ok((registry.clone(), compact(entries)?)))
+        .collect::<Result<Vec<_>, UpdateError>>()?;
+    object(&rows)
+}
+
+struct CoreTags<'a> {
+    release: &'a str,
+    names: &'a Names,
+    tags: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl CoreTags<'_> {
+    fn has(&self, registry: &str, tag: &str) -> bool {
+        (self.names.tags.get(registry)).is_some_and(|tags| tags.contains(tag))
+    }
+
+    fn walk(
+        &mut self,
+        file: &str,
+        field: &str,
+        value: &Value,
+        kind: Option<&str>,
+    ) -> Result<(), UpdateError> {
+        match value {
+            Value::Object(object) => {
+                let kind = object.get("type").and_then(Value::as_str);
+                for (field, value) in object {
+                    if field != SPAWN_CONDITIONS {
+                        self.walk(file, field, value, kind)?;
+                    }
+                }
+            }
+            Value::Array(values) => {
+                for value in values {
+                    self.walk(file, field, value, kind)?;
+                }
+            }
+            Value::String(text) => self.read(file, field, text, kind)?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn read(
+        &mut self,
+        file: &str,
+        field: &str,
+        text: &str,
+        kind: Option<&str>,
+    ) -> Result<(), UpdateError> {
+        let Some(reference) = tag_reference(field, text, kind) else {
+            return Ok(());
+        };
+        let tag = reference.tag.as_str();
+        let recipe = file.starts_with(RECIPES);
+        let registry = if recipe {
+            Some(ITEM_REGISTRY)
+        } else {
+            reference.registry
+        };
+        if let Some(registry) = registry.filter(|registry| self.has(registry, tag)) {
+            let tags = self.tags.entry(registry.to_owned()).or_default();
+            tags.insert(tag.to_owned());
+            return Ok(());
+        }
+        let unread = self.names.tags.iter().any(|(registry, tags)| {
+            !WHOLE_REGISTRIES.contains(&registry.as_str()) && tags.contains(tag)
+        });
+        if unread && !WHOLE_REGISTRIES.iter().any(|whole| self.has(whole, tag)) {
+            return Err(invalid(
+                self.release,
+                format!("{file}: the field {field} names the tag {tag} of an unknown registry"),
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn core_tags(
+    release: &str,
+    server: &[u8],
+    names: &Names,
+    item_defaults: &str,
+) -> Result<String, UpdateError> {
+    let mut directories: Vec<String> = NETWORK_REGISTRIES
+        .iter()
+        .filter_map(|registry| registry.strip_prefix(NAMESPACE))
+        .map(|path| format!("{path}/"))
+        .collect();
+    directories.push(RECIPES.to_owned());
+    let files = Directory::of(server)?.read(server, |name| {
+        name.strip_prefix(DATA_PREFIX).is_some_and(|path| {
+            path.ends_with(".json") && directories.iter().any(|below| path.starts_with(below))
+        })
+    })?;
+    let mut core = CoreTags {
+        release,
+        names,
+        tags: BTreeMap::new(),
+    };
+    for (name, bytes) in files {
+        let file = name.strip_prefix(DATA_PREFIX).unwrap_or(&name);
+        let value: Value =
+            serde_json::from_slice(&bytes).map_err(|error| UpdateError::json(&name, error))?;
+        core.walk(file, "", &value, None)?;
+    }
+    let defaults: Value = serde_json::from_str(item_defaults)
+        .map_err(|error| UpdateError::json("item_defaults.json", error))?;
+    core.walk("item_defaults.json", "", &defaults, None)?;
+    let rows = core
+        .tags
+        .iter()
+        .map(|(registry, tags)| Ok((registry.clone(), compact(tags)?)))
         .collect::<Result<Vec<_>, UpdateError>>()?;
     object(&rows)
 }

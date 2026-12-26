@@ -11097,6 +11097,7 @@ name = "mcrs_minecraft_protocol_translation"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "bevy_ecs",
  "criterion",
  "glam",
  "mcrs_minecraft_boss_bar",
@@ -12219,6 +12220,7 @@ version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_resource",
 ]
 
 [[package]]
@@ -12486,6 +12488,7 @@ dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_pack_file",
+ "mcrs_minecraft_protocol",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
  "serde",

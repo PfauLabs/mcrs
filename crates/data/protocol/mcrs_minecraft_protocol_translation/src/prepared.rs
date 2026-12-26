@@ -4,22 +4,59 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
-use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::{FaultKind, FrameError, PreparedPart, TransformFault};
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Encode, Packet, PacketEncoder, PacketError, RECORD_LENGTH_BYTES,
     record_packets, translate_records, write_record,
 };
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Frame, Phase, RegistryFacts, TranslateError, decode_registry_data, put_raw, split_id,
+    Counters, Frame, Phase, RegistryFacts, Schema, TranslateError, decode_registry_data, put_raw,
+    split_id,
 };
 
 use crate::hop::Hop;
-use crate::known_packs::put_packet;
+use crate::known_packs::{PacketIds, put_packet};
 use crate::route::RouteTable;
 use crate::session::{Session, TranslationBuffers};
+use crate::short_tags::{ShortTags, UpdateTags};
 use crate::states::HopStates;
 use crate::transform::{Role, Transform, fault_of, queued};
+
+#[derive(Debug)]
+pub enum PushError {
+    Encode(PacketError),
+    Shorten(TransformFault),
+}
+
+impl From<PacketError> for PushError {
+    fn from(error: PacketError) -> Self {
+        Self::Encode(error)
+    }
+}
+
+impl From<FrameError> for PushError {
+    fn from(error: FrameError) -> Self {
+        Self::Encode(error.into())
+    }
+}
+
+impl From<TransformFault> for PushError {
+    fn from(fault: TransformFault) -> Self {
+        Self::Shorten(fault)
+    }
+}
+
+impl core::fmt::Display for PushError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Encode(error) => error.fmt(f),
+            Self::Shorten(fault) => write!(f, "the tags are not shortened: {fault:?}"),
+        }
+    }
+}
+
+impl core::error::Error for PushError {}
 
 #[derive(Debug)]
 pub struct PreparedVersion {
@@ -37,14 +74,16 @@ enum Entry {
 }
 
 #[derive(Clone, Debug)]
-struct Source {
-    full: Bytes,
-    by_reference: Option<Bytes>,
+enum Source {
+    Whole(Bytes),
+    ByReference { full: Bytes, by_reference: Bytes },
+    Shortened { full: Bytes, short: Bytes },
 }
 
 #[derive(Debug)]
 pub struct PreparedConfiguration {
     threshold: CompressionThreshold,
+    update_tags: UpdateTags,
     records: Vec<Source>,
     frames: Vec<PreparedPart>,
     translated: HashMap<Hop, Entry>,
@@ -52,6 +91,7 @@ pub struct PreparedConfiguration {
 
 pub struct PreparedConfigurationBuilder {
     threshold: CompressionThreshold,
+    update_tags: UpdateTags,
     encoder: PacketEncoder,
     records: Vec<Source>,
     frames: Vec<PreparedPart>,
@@ -70,6 +110,7 @@ pub struct PrepareJob {
     session: Session,
     records: Vec<Source>,
     threshold: CompressionThreshold,
+    update_tags: UpdateTags,
 }
 
 impl PreparedConfigurationBuilder {
@@ -77,18 +118,25 @@ impl PreparedConfigurationBuilder {
     pub fn new(threshold: CompressionThreshold) -> Self {
         Self {
             threshold,
+            update_tags: UpdateTags::Full,
             encoder: PacketEncoder::new(),
             records: Vec::new(),
             frames: Vec::new(),
         }
     }
 
+    #[must_use]
+    pub fn with_update_tags(self, update_tags: UpdateTags) -> Self {
+        Self {
+            update_tags,
+            ..self
+        }
+    }
+
     pub fn push<P: Packet + Encode>(&mut self, packet: &P) -> Result<(), PacketError> {
-        let full = self.push_frame(packet)?;
-        self.records.push(Source {
-            full,
-            by_reference: None,
-        });
+        let record = record_of(packet)?;
+        self.push_frame(&record, P::ID)?;
+        self.records.push(Source::Whole(record));
         Ok(())
     }
 
@@ -97,26 +145,48 @@ impl PreparedConfigurationBuilder {
         by_reference: &P,
         full: &P,
     ) -> Result<(), PacketError> {
-        let by_reference = Some(self.push_frame(by_reference)?);
-        self.records.push(Source {
+        let by_reference = record_of(by_reference)?;
+        self.push_frame(&by_reference, P::ID)?;
+        self.records.push(Source::ByReference {
             full: record_of(full)?,
             by_reference,
         });
         Ok(())
     }
 
-    fn push_frame<P: Packet + Encode>(&mut self, packet: &P) -> Result<Bytes, PacketError> {
-        let record = record_of(packet)?;
+    pub fn push_update_tags<P: Packet + Encode>(&mut self, packet: &P) -> Result<(), PushError> {
+        let full = record_of(packet)?;
+        let native = PacketIds {
+            registry_data: ClientboundRegistryData::ID,
+            update_tags: ClientboundUpdateTags::ID,
+        };
+        let protocol = Schema::native().protocol();
+        let Some(mut short_tags) = ShortTags::new(&self.update_tags, protocol, native) else {
+            self.push_frame(&full, P::ID)?;
+            self.records.push(Source::Whole(full));
+            return Ok(());
+        };
+        for source in &self.records {
+            short_tags.read(source.sent())?;
+        }
+        let short = short_tags.shorten(full.clone())?;
+        self.push_frame(&short, P::ID)?;
+        self.records.push(Source::Shortened { full, short });
+        Ok(())
+    }
+
+    fn push_frame(&mut self, record: &[u8], id: i32) -> Result<(), PacketError> {
         let encoded = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
         let frame = frame(&mut self.encoder, encoded, self.threshold)?;
-        self.frames.push(PreparedPart::Frame { frame, id: P::ID });
-        Ok(record)
+        self.frames.push(PreparedPart::Frame { frame, id });
+        Ok(())
     }
 
     #[must_use]
     pub fn build(self) -> PreparedConfiguration {
         PreparedConfiguration {
             threshold: self.threshold,
+            update_tags: self.update_tags,
             records: self.records,
             frames: self.frames,
             translated: HashMap::new(),
@@ -145,9 +215,16 @@ impl PreparedConfiguration {
         if !framed || !session.is_unconfigured() {
             let mut buffers = TranslationBuffers::default();
             let referenced = Referenced::new(&self.records)?;
+            let mut short_tags = short_tags_of(&self.update_tags, session);
             let mut parts = Vec::new();
             for source in &self.records {
-                let translated = translate(session, source, &referenced, &mut buffers)?;
+                let translated = translate(
+                    session,
+                    source,
+                    &referenced,
+                    short_tags.as_mut(),
+                    &mut buffers,
+                )?;
                 if !translated.is_empty() {
                     parts.push(PreparedPart::Records(translated));
                 }
@@ -171,6 +248,7 @@ impl PreparedConfiguration {
                     session: Session::clone(session),
                     records: self.records.clone(),
                     threshold,
+                    update_tags: self.update_tags.clone(),
                 })))
             }
         }
@@ -195,9 +273,10 @@ impl PrepareJob {
             mut session,
             records,
             threshold,
+            update_tags,
         } = self;
         session.shared.counters = Counters::default();
-        let parts = translate_framed(&mut session, &records, threshold);
+        let parts = translate_framed(&mut session, &records, &update_tags, threshold);
         PreparedVersion {
             hop,
             counters: session.shared.counters,
@@ -247,7 +326,18 @@ fn record_of(packet: &(impl Packet + Encode)) -> Result<Bytes, PacketError> {
 
 impl Source {
     fn sent(&self) -> &Bytes {
-        self.by_reference.as_ref().unwrap_or(&self.full)
+        match self {
+            Self::Whole(record) => record,
+            Self::ByReference { by_reference, .. } => by_reference,
+            Self::Shortened { short, .. } => short,
+        }
+    }
+
+    fn full(&self) -> &Bytes {
+        match self {
+            Self::Whole(record) => record,
+            Self::ByReference { full, .. } | Self::Shortened { full, .. } => full,
+        }
     }
 }
 
@@ -257,10 +347,10 @@ struct Referenced(HashMap<String, HashSet<String>>);
 impl Referenced {
     fn new(records: &[Source]) -> Result<Self, TransformFault> {
         let mut referenced = Self::default();
-        for record in records
-            .iter()
-            .filter_map(|source| source.by_reference.as_ref())
-        {
+        for record in records.iter().filter_map(|source| match source {
+            Source::ByReference { by_reference, .. } => Some(by_reference),
+            Source::Whole(_) | Source::Shortened { .. } => None,
+        }) {
             for packet in record_packets(record) {
                 let packet = packet?;
                 referenced
@@ -322,28 +412,53 @@ fn translate(
     session: &mut Session,
     source: &Source,
     referenced: &Referenced,
+    short_tags: Option<&mut ShortTags<'_>>,
     buffers: &mut TranslationBuffers,
 ) -> Result<Bytes, TransformFault> {
-    let records = translate_records(source.full.clone(), &mut BytesMut::new(), |packet, out| {
-        queued(session, packet, out, buffers)
-    })?;
-    if referenced.0.is_empty() {
-        return Ok(Bytes::copy_from_slice(&records));
+    let records = translate_records(
+        source.full().clone(),
+        &mut BytesMut::new(),
+        |packet, out| queued(session, packet, out, buffers),
+    )?;
+    let records = if referenced.0.is_empty() {
+        Bytes::copy_from_slice(&records)
+    } else {
+        referenced.shorten(&session.table, &records)?.into()
+    };
+    match short_tags {
+        Some(short_tags) => short_tags.shorten(records),
+        None => Ok(records),
     }
-    Ok(referenced.shorten(&session.table, &records)?.into())
+}
+
+fn short_tags_of<'a>(update_tags: &'a UpdateTags, session: &Session) -> Option<ShortTags<'a>> {
+    let known_packs = &session.table.known_packs;
+    ShortTags::new(
+        update_tags,
+        known_packs.client_protocol(),
+        known_packs.packet_ids(),
+    )
 }
 
 fn translate_framed(
     session: &mut Session,
     records: &[Source],
+    update_tags: &UpdateTags,
     threshold: CompressionThreshold,
 ) -> Result<Vec<PreparedPart>, TransformFault> {
     let mut buffers = TranslationBuffers::default();
     let mut encoder = PacketEncoder::new();
     let referenced = Referenced::new(records)?;
+    let mut short_tags = short_tags_of(update_tags, session);
     let mut parts = Vec::new();
     for source in records {
-        let translated = translate(session, source, &referenced, &mut buffers)?;
+        let translated = translate(
+            session,
+            source,
+            &referenced,
+            short_tags.as_mut(),
+            &mut buffers,
+        )?;
         for packet in record_packets(&translated) {
             let packet = packet?;
             let id = split_id(packet)

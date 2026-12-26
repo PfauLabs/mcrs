@@ -93,6 +93,22 @@ plugin `ServerNetworkPlugin` sets it on for each selector that it gets, because 
 A server that sets the rule on must send its registries through `PreparedConfiguration`. Only that
 path removes the data.
 
+## The short update tags packet
+
+Each join sends the update tags packet, and the client reads only a part of its tags. A server can
+send a short packet (`docs/spec/registry.md`, REG-NET-013 and REG-NET-014). The setting is off by
+default, because a player can see some differences (REG-DEV-005).
+
+- A generated table holds the tags that each release reads. The generator makes it from the core
+  data of the release and from the client list. No code holds a list of tags.
+- The server filters the packet after the translation, in the form of the release of the client.
+  The source packet stays full, because the hops derive tags from it.
+- The server writes each set of items in an item component as a member list. One encoded stack goes
+  to clients with different protocols, so it cannot depend on the tags of one client.
+- One value in the network plugin controls the filter and the member lists. Thus the two cannot
+  disagree.
+- A client of a release outside the client list receives the full packet.
+
 ## What is known
 
 The old and the new code translated the same packets: 1 324 962 results over nine versions and both

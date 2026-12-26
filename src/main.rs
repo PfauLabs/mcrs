@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_server::{
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
-use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::{
@@ -324,8 +324,16 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         login: login_settings(settings),
         upstreams: upstreams(settings),
         selector: selector(settings, world),
+        update_tags: update_tags(settings),
         ..defaults
     })
+}
+
+fn update_tags(settings: &ServerSettings) -> UpdateTags {
+    settings
+        .short_update_tags
+        .clone()
+        .map_or(UpdateTags::Full, |keep| UpdateTags::Short { keep })
 }
 
 fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {

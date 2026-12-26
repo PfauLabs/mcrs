@@ -1,7 +1,8 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundRegistryData, ClientboundSelectKnownPacks, KnownPack, ServerboundSelectKnownPacks,
+    ClientboundRegistryData, ClientboundSelectKnownPacks, ClientboundUpdateTags, KnownPack,
+    ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide};
@@ -12,11 +13,18 @@ use mcrs_minecraft_protocol_translation_core::{
 const MAX_ANSWERED: usize = 64;
 
 #[derive(Clone, Copy, Debug)]
+pub(crate) struct PacketIds {
+    pub(crate) registry_data: i32,
+    pub(crate) update_tags: i32,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct KnownPacks {
     client: Schema,
     offer: i32,
     answer: i32,
     pub(crate) registry_data: i32,
+    update_tags: i32,
 }
 
 impl KnownPacks {
@@ -37,7 +45,19 @@ impl KnownPacks {
             offer: id(PacketSide::Clientbound, ClientboundSelectKnownPacks::ID)?,
             answer: id(PacketSide::Serverbound, ServerboundSelectKnownPacks::ID)?,
             registry_data: id(PacketSide::Clientbound, ClientboundRegistryData::ID)?,
+            update_tags: id(PacketSide::Clientbound, ClientboundUpdateTags::ID)?,
         })
+    }
+
+    pub(crate) fn client_protocol(&self) -> i32 {
+        self.client.protocol()
+    }
+
+    pub(crate) fn packet_ids(&self) -> PacketIds {
+        PacketIds {
+            registry_data: self.registry_data,
+            update_tags: self.update_tags,
+        }
     }
 
     pub(crate) fn takes(&self, direction: Direction, phase: Phase, id: i32) -> bool {

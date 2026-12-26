@@ -38,8 +38,8 @@ struct Configured {
 }
 
 #[derive(Default)]
-struct Sent {
-    records: BytesMut,
+pub(crate) struct Sent {
+    pub(crate) records: BytesMut,
     facts: Vec<Bytes>,
 }
 
@@ -134,7 +134,7 @@ fn native() -> (Bytes, PreparedConfiguration) {
     (records.freeze(), prepared.build())
 }
 
-fn install(
+pub(crate) fn install(
     prepared: &mut PreparedConfiguration,
     transform: &mut Transform,
     threshold: CompressionThreshold,
@@ -154,7 +154,7 @@ fn install(
     }
 }
 
-fn sent_in(parts: &[PreparedPart]) -> Sent {
+pub(crate) fn sent_in(parts: &[PreparedPart]) -> Sent {
     let mut sent = Sent::default();
     for part in parts {
         match part {
@@ -188,7 +188,7 @@ pub(crate) fn older_profiles() -> impl Iterator<Item = &'static EndpointProfile>
         .filter(|profile| profile.protocol() != EndpointProfile::NATIVE.protocol())
 }
 
-fn joining(profile: &'static EndpointProfile) -> Transform {
+pub(crate) fn joining(profile: &'static EndpointProfile) -> Transform {
     joining_with(&Selector::default(), profile)
 }
 

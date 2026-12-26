@@ -43,6 +43,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
+use mcrs_minecraft_protocol_translation::UpdateTags;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
 use tracing::{debug, error};
@@ -81,10 +82,14 @@ impl Plugin for ConfigurationStatePlugin {
             .resource::<NetworkCompressionThreshold>()
             .announced()
             .unwrap_or_default();
+        let update_tags = world
+            .get_resource::<UpdateTags>()
+            .cloned()
+            .unwrap_or_default();
         let records = world
             .get_resource::<CurrentRegistries>()
             .ok_or_else(|| "no plugin that finished before this one loaded them".to_owned())
-            .and_then(|registries| RegistryRecords::new(registries, threshold));
+            .and_then(|registries| RegistryRecords::new(registries, threshold, &update_tags));
         match records {
             Ok(records) => {
                 world.insert_resource(records);

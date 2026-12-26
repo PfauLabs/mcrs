@@ -7,6 +7,10 @@ schemas of `assets/mcrs/protocol_translation`.
 cargo run -p mcrs_minecraft_translation_generator
 ```
 
+The generated tables of the core crate hold the tags that the short update tags packet keeps.
+The generator joins `core_tags.json` of each protocol in `manifest/client_tags.json` with that
+file.
+
 The generator reads `assets/mcrs/protocol_translation` and `assets/minecraft/version.json`,
 and needs no network. It writes `assets/mcrs/protocol_translation/remap.bin`, the file
 `generated/tables.rs` of the crate `mcrs_minecraft_protocol_translation_core`, the file

@@ -12,6 +12,7 @@ workspace = true
 
 [features]
 default = []
+bevy = ["dep:bevy_ecs"]
 oldest-777 = [
     "dep:mcrs_minecraft_protocol_translation_777",
     "dep:mcrs_minecraft_protocol_translation_rules",
@@ -27,6 +28,7 @@ oldest-770 = ["oldest-771", "dep:mcrs_minecraft_protocol_translation_770"]
 oldest-769 = ["oldest-770", "dep:mcrs_minecraft_protocol_translation_769"]
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -43,6 +45,7 @@ mcrs_minecraft_protocol_translation_776 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_777 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_core.workspace = true
 mcrs_minecraft_protocol_translation_rules = { workspace = true, optional = true }
+mcrs_minecraft_resource.workspace = true
 mcrs_voxel = { workspace = true, optional = true }
 tracing.workspace = true
 
@@ -53,7 +56,6 @@ mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_protocol_layout.workspace = true
 mcrs_minecraft_boss_bar.workspace = true
 mcrs_minecraft_map_decoration.workspace = true
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_team = { workspace = true, features = ["wire"] }
 mcrs_minecraft_text.workspace = true
