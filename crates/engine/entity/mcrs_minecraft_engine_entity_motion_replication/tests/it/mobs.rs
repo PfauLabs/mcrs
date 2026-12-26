@@ -470,6 +470,7 @@ fn a_mob_that_an_observer_despawns_reaches_no_viewer_and_takes_no_id() {
     ];
     for (name, refuse) in refusals {
         let mut scene = scene();
+        scene.add_still_ai();
         refuse(&mut scene);
         let start = BodyStart::at(DVec3::new(4.5, f64::from(FLOOR), 4.5));
         let world = scene.app.world_mut();

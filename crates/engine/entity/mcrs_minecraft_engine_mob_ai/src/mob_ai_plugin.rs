@@ -184,7 +184,7 @@ fn admit_ai<A>(
     let slot = slot.slot;
     commands
         .entity(entity)
-        .queue(move |mut mob: EntityWorldMut| {
+        .queue_silenced(move |mut mob: EntityWorldMut| {
             let held = mob.get::<MindSlot>().map(|held| (held.slot, held.release));
             match held {
                 Some((held, _)) if held <= slot => return,
