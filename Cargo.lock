@@ -7120,6 +7120,7 @@ dependencies = [
  "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_text",
+ "smallvec",
 ]
 
 [[package]]
