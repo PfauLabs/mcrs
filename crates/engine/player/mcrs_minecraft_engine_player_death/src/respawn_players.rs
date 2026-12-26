@@ -131,7 +131,6 @@ fn reset_file_state(state: &mut PlayerFileState) {
     state.food_level = fresh.food_level;
     state.food_saturation_level = fresh.food_saturation_level;
     state.food_exhaustion_level = fresh.food_exhaustion_level;
-    state.fire = fresh.fire;
     state.ticks_frozen = fresh.ticks_frozen;
     state.fall_distance = fresh.fall_distance;
     state.portal_cooldown = fresh.portal_cooldown;

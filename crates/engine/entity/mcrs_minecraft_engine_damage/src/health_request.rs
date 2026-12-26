@@ -5,7 +5,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{
-    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
+    Air, FireTicks, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
 };
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
@@ -85,7 +85,15 @@ pub enum HealthWrite {
     SetAir { ticks: i16 },
 }
 
-type Targets<'w, 's> = Query<'w, 's, (HealthParts, Option<&'static mut Air>)>;
+type Targets<'w, 's> = Query<
+    'w,
+    's,
+    (
+        HealthParts,
+        Option<&'static mut Air>,
+        Option<&'static mut FireTicks>,
+    ),
+>;
 
 pub(crate) fn apply_health_requests(
     mut messages: ResMut<Messages<HealthRequest>>,
@@ -95,7 +103,7 @@ pub(crate) fn apply_health_requests(
     mut commands: Commands,
 ) {
     for (target, group) in run.groups(messages.drain(), |request| request.target) {
-        let Ok((mut parts, mut air)) = targets.get_mut(target) else {
+        let Ok((mut parts, mut air, mut fire)) = targets.get_mut(target) else {
             continue;
         };
         let mut next = parts.load();
@@ -106,6 +114,9 @@ pub(crate) fn apply_health_requests(
                     reset = true;
                     if let Some(air) = &mut air {
                         air.set_if_neq(Air::default());
+                    }
+                    if let Some(fire) = &mut fire {
+                        fire.set_if_neq(FireTicks::default());
                     }
                     next = HealthSnapshot {
                         health: HealthState::new(max_health),

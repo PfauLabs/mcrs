@@ -56,7 +56,9 @@ impl Plugin for EntityPhysicsPlugin {
                     .run_if(has_expired)
                     .in_set(MotionPass)
                     .after(MotionEffects),
-                hit_crowds.run_if(has_crowds).in_set(DamageSet::Collect),
+                hit_crowds
+                    .run_if(has_crowds)
+                    .in_set(DamageSet::CollectCrowds),
             ),
         );
     }

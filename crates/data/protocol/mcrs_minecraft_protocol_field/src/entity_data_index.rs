@@ -64,6 +64,7 @@ pub const ARMOR_STAND_FLAG_ARMS: u8 = 1 << 2;
 pub const ARMOR_STAND_FLAG_NO_BASE_PLATE: u8 = 1 << 3;
 pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
 
+pub const SHARED_FLAG_ON_FIRE: u8 = 1 << 0;
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;

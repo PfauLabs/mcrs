@@ -30,7 +30,7 @@ pub use entry_value::EntryValue;
 pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 pub use item_frame_values::{Front, ItemRotation};
-pub use shared_values::{CustomName, Glowing, Invisible, NameVisible};
+pub use shared_values::{CustomName, Glowing, Invisible, NameVisible, OnFire};
 pub use text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
     TextOpacity, TextShadow,
