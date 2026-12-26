@@ -503,6 +503,7 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - The rebuild gathers one part of rows for each thread in parallel. It sorts the rows by tile and
   fills the index of each occupied tile.
 - Nothing about the rows carries over to the next tick.
+- (Superseded in part by RFD 84, see "Notes".)
 - A tile of 32 by 32 blocks with no body for 600 ticks leaves the grid. So a steady tick
   allocates nothing, and memory has a bound.
 - The reach is the largest half width of this tick.
@@ -744,3 +745,11 @@ The design needs these edits:
 - `docs/damage.md`.
 - `docs/spec/entity-physics.md`, `docs/spec/entity-damage.md`, `docs/spec/entity-ai-timing.md`,
   `docs/spec/player-attack.md`.
+
+## Notes
+
+2026-12-26: RFD 84 supersedes a part of this RFD. The body grid no longer exists in each tick.
+A tick builds it only for a reader: a body that moves, a request to place a block, or an attack
+between players. A tick without a reader releases the grid and its buffers. Thus a packet handler
+can find no rows of the previous tick. The bound on allocations in section "The body grid" holds
+only while readers exist.

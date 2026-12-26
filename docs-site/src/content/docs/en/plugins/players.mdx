@@ -106,6 +106,8 @@ In a plugin you write the query as a system parameter, for example `Query<(&Game
 
 <Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component)]\npub struct GameProfile"} title="GameProfile" />
 
+`properties` holds the skin and the other profile properties as one immutable buffer. Its `iter()` method gives each property without a copy. To build the value, call `ProfileProperties::encode`.
+
 The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a client use the same component. Its `bevy` feature adds the `Component` derive:
 
 <Example file="crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="impl Default" title="PlayerGameMode" />

@@ -1,0 +1,156 @@
+# RFD 84: The memory of an idle player and of an unused part
+
+- Authors: andreypfau
+- State: discussion
+- Labels: engine, network, server, performance
+
+This RFD states what an idle player and an unused part of the server can hold in memory. Read it
+before you add a component to a player, a buffer to a connection or a part to the server.
+
+## Terms
+
+- **Idle player**: a player that stands still and sends only what the client sends by itself.
+- **Idle connection**: a connection that has no packet to read and no packet to write.
+- **Scratch**: a buffer that holds no data after its work ends.
+- **Part**: a set of server code that one Cargo feature of `mcrs_minecraft_server` controls.
+- **Table**: the Bevy storage for all entities that have the same set of table components.
+- **Sparse storage**: the Bevy storage that holds a component outside the tables.
+
+## Problem
+
+A lobby holds thousands of players that stand still. Most of its memory is state of these players.
+It also held code and data of parts that it never uses, such as world generation.
+
+## Result
+
+The measurement used a lobby hub with 2000 standing players and view distance 3. Both runs used
+the same `release` build. This RFD does not record the command that produced these values.
+
+| Value | Before | After |
+|---|---|---|
+| Resident memory | 215 MB | 157 MB |
+| Live heap of the players | 107 MB | 64 MB |
+| Time to the first 25 columns, p50 | 184 ms | 188 ms |
+| Processor time | 27.5 s | 26.2 s |
+
+The time to the first columns did not change. RFD 83 gives the meaning of the 25 columns.
+
+## Decision
+
+These are the choices of the branch that carries this RFD.
+
+### 1. The skin of a player exists once
+
+`ProfileProperties` of `mcrs_minecraft_profile` holds the properties of a profile. The bytes have
+the wire form and the exact size, and they do not change. The server makes and checks them once,
+at the login.
+
+The connection, the session, the dimension and the tab list share these bytes. This is shared
+ownership of one named type. The release rule is: each holder has one handle, and the last handle
+that drops frees the bytes. Each holder belongs to one player and drops its handle when the player
+goes. Determination 2 of RFD 71 gives this form for immutable values. This RFD applies it to a
+value that connections and dimension worlds hold, not only `'static` pool tasks.
+
+A profile enters a dimension, and moves between dimensions, as a value. It does not go through NBT.
+The sender of the entity packets encodes the profile entry of an unlisted player only for a viewer.
+
+### 2. An idle connection holds no scratch
+
+- A record buffer lives as long as its batch.
+- The reader and the writer have scratch only while they have work.
+- The tasks of a connection share the traffic counters and the keep-alive state in one channel.
+- A queue of an idle player keeps room for four packets.
+- All connections share one encoded copy of the disconnect bodies.
+
+The column queues of a view also go when they are empty.
+
+### 3. Late and early state uses sparse storage
+
+A component that a player gets after its spawn, or loses before its end, moves the player to
+another table. A table does not give its capacity back. A full population can thus stay allocated
+in two wide tables.
+
+Such a component uses sparse storage. Examples are `PreGame`, `Latency`, `Replicated`, `Slots`,
+`InSlot` and `MenuDrag`. Use this rule when you add a component that not every player has from
+its spawn to its end.
+
+### 4. The body grid exists only for a reader
+
+A tick builds the body grid only when the tick has a reader. These are the readers:
+
+- a body that moves;
+- a request to place a block;
+- an attack between players, when the attack plugin is present, PvP is on and two players exist.
+
+A tick without a reader releases the grid and its buffers.
+
+### 5. An inventory stores only differences
+
+- A client view has a common state, unknown or empty. It stores only the slots that differ.
+- A slot policy has a common access. It stores only the slots that differ.
+- A holder allocates its slots at its first stack.
+- A holder with one menu holds it without a separate list.
+
+### 6. A part that is off costs nothing
+
+`mcrs_minecraft_server` has three default features for its parts.
+
+| Feature | Part |
+|---|---|
+| `commands` | the command engine and the commands |
+| `gameplay` | block support and drops, block placement, falling blocks, mob brains, player attacks, deaths and drowning |
+| `worldgen` | the generators, the structures and the flat worlds; it includes `commands` |
+
+`worldgen` includes `commands`, because the locate command reads the placement of structures.
+
+- A server does not link, load or start a part that is off.
+- A plugin that a server disables stays linked, because the plugin group names its type.
+- Without `gameplay`, the engine uses inert block tables, and the server loads no loot tables.
+- The registries that a client needs do not depend on the features.
+- The command features of the chat crate and of the server state crate are off by default.
+  Otherwise a dependency on one of these crates links the commands again.
+
+CI checks the server library with all three features off.
+
+### Smaller changes
+
+The same branch removes second copies and spare capacity. Examples are the player name in the tab
+list, the names of a registry index and the block state tables. The host moves the inputs of a
+dimension and does not copy them into a second buffer.
+
+## Mass leave
+
+TODO
+
+## Options that were rejected
+
+- **Encode the strings of a profile again for each packet.** The server keeps the strings and pays
+  the encoding for each packet.
+- **Keep only the encoded tab row.** A plugin then cannot read the skin.
+- **Send the profile into a dimension through NBT.** A later step must then join equal copies.
+- **Keep a slice of the login frame.** The slice holds the full frame in memory.
+- **A periodic pass that shrinks all buffers.** The work is in proportion to the population, not to
+  the change. A buffer also stays large until the next pass.
+- **One feature for each plugin.** It gives many combinations that nothing checks.
+- **New crates for the command halves of the chat and server state crates.** A feature gives the
+  same result without a new crate.
+- **A separate plugin group for a lobby.** It is a second list of the same plugins.
+
+## What reopens this decision
+
+- A measurement shows that the allocations of an idle connection, when work starts again, cost
+  processor time that matters.
+- A server needs one plugin of a part without the other plugins of that part.
+- A plugin changes a sparse component of most players in each tick, and the access cost shows in
+  the tick time.
+
+## Objections
+
+No second agent read this text.
+
+1. **The body grid is released and built again when its readers come and go.** This stands. Such
+   ticks allocate.
+2. **A lobby with `gameplay` and PvP on builds the grid in each tick.** This stands. The attack is a
+   reader also when no player attacks.
+3. **CI checks only the server with all three features off.** This stands. It does not check one
+   feature alone.
