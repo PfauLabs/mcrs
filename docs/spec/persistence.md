@@ -2376,6 +2376,10 @@ This applies when the dimension of `Dimension` is in one of these states:
 - A user of the library evicted it. An evicted dimension is open, but no player can enter it until
   it closes and opens again.
 
+At the start of the server, a join waits in the configuration phase. It goes on when each dimension
+of the start list is open or cannot open (`dimension-generator.md`, DIM-GEN-006). Thus a player who
+joins early enters the saved dimension.
+
 Each other key of the player file keeps its value, for example the inventory and the game mode. The
 server logs the player and the dimension key. The next save of the player writes the new
 dimension and position. A later open of the closed dimension does not move the player back.
