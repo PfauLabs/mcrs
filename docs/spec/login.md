@@ -808,6 +808,9 @@ Provenance: `source_suggested`. Confidence: high.
   - the steps 1 to 4 of LOGIN-JOIN-001;
   - the start of the spawn preparation and the read of the player file (LOGIN-JOIN-002, step 1);
   - the steps 1 to 3 of LOGIN-JOIN-004, and the read of the player file for step 4.
+- **Behavior:** at the start of the server, the steps of LOGIN-JOIN-001 also wait for the start list.
+  They are ready when each dimension of that list is open or cannot open (`persistence.md`,
+  SAVE-PLAYER-001). The wait has no time limit, and the keep-alive of the connection continues.
 - **Behavior:** the permission also covers the answers of the STATUS state. `status.md` states no
   tick for them.
 - **Behavior:** these actions must occur in a tick:
