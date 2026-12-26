@@ -1,18 +1,18 @@
 use glam::DVec3;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct DistancePredicate {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     x: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     y: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     z: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     horizontal: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     absolute: MinMaxBounds<f64>,
 }
 

@@ -140,7 +140,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             Shape::Unit => compound(tag).map(drop),
             Shape::Bool
             | Shape::Byte(_)
-            | Shape::FixedInt(IntForm::Plain)
+            | Shape::FixedInt(IntForm::Plain | IntForm::IntColour)
             | Shape::Long
             | Shape::Double => number(tag).map(drop),
             Shape::Int { min, max, .. } => {

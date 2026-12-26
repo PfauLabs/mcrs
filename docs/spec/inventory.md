@@ -137,23 +137,10 @@ these two conditions are true:
 
 In each other case the take filter permits.
 
-The stack has an enchantment with the effect when each of these conditions is true:
-
-1. The effective `minecraft:enchantments` component of the stack (`item-stack.md`, STK-PAT-002 and
-   STK-SHP-015) has an entry for an enchantment.
-2. The `effects` map of that enchantment has the key `minecraft:prevent_armor_change`. The
-   enchantment is the entry of the registry `minecraft:enchantment` that the server loaded
-   (`registry-fields.md`, REG-FLD-122 and REG-FLD-351).
-
-These statements also apply:
-
-- The level of the entry has no effect.
-- The value of the effect is `{}`, and it has no condition. The field `slots` of the enchantment
-  has no effect.
-- The component `minecraft:stored_enchantments` has no effect. Thus an enchanted book in an armour
-  slot does not lock the slot.
-- In the vanilla data pack, only `minecraft:binding_curse` has this effect. A data pack can add the
-  effect to another enchantment, or remove it.
+ENCH-MRK-001 of `enchantment-effects.md` states when a stack has an enchantment with the effect. The
+component `minecraft:stored_enchantments` does not count. Thus an enchanted book in an armour slot
+does not lock the slot. In the vanilla data pack, only `minecraft:binding_curse` has this effect. A
+data pack can add the effect to another enchantment, or remove it.
 
 **INV-SLT-005** (`design`, semantic). The off-hand slot has no take filter and no place filter.
 It accepts each stack in each edition, and no configuration changes this. Reason: decision of the

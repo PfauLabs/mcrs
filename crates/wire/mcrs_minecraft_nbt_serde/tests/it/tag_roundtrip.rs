@@ -358,27 +358,32 @@ fn a_struct_reads_five_field_types_from_other_numeric_tags() {
         double: f64,
     }
 
-    let mut root = NbtCompound::new();
-    root.put_short("byte", 128);
-    root.put_int("short", 32768);
-    root.put_int("long", -9);
-    root.put_double("float", 0.5);
-    root.put_float("double", 0.25);
-    let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
+    for (byte, expected) in [
+        (
+            127,
+            Some(Fields {
+                byte: 127,
+                short: -32768,
+                long: -9,
+                float: 0.5,
+                double: 0.25,
+            }),
+        ),
+        (128, None),
+    ] {
+        let mut root = NbtCompound::new();
+        root.put_short("byte", byte);
+        root.put_int("short", -32768);
+        root.put_int("long", -9);
+        root.put_double("float", 0.5);
+        root.put_float("double", 0.25);
+        let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
 
-    let streamed: Fields = from_bytes(Cursor::new(bytes)).unwrap();
-    let in_memory: Fields = mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(root)).unwrap();
-    assert_eq!(
-        streamed,
-        Fields {
-            byte: -128,
-            short: -32768,
-            long: -9,
-            float: 0.5,
-            double: 0.25
-        }
-    );
-    assert_eq!(streamed, in_memory);
+        let streamed = from_bytes::<Fields>(Cursor::new(bytes)).ok();
+        let in_memory = mcrs_minecraft_nbt_serde::from_tag::<Fields>(NbtTag::Compound(root)).ok();
+        assert_eq!(streamed, expected, "{byte}");
+        assert_eq!(in_memory, expected, "{byte}");
+    }
 }
 
 #[test]

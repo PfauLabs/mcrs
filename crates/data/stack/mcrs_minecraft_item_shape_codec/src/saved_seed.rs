@@ -3,6 +3,9 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::ops::Range;
 
+use mcrs_minecraft_data_value::DataKind;
+use mcrs_minecraft_data_value::DataValue;
+use mcrs_minecraft_data_value::ReadError;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -45,7 +48,6 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 
-use crate::lenient_value::LenientValue;
 use crate::number_seed::NumberSeed;
 use crate::page_bound;
 use crate::page_bound::count_fits;
@@ -397,7 +399,13 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 }
                 self.var_int(int, out)?;
             }
-            Shape::FixedInt(_) => out.extend(scalar.int().ok_or_else(|| self.bad())?.to_be_bytes()),
+            Shape::FixedInt(form) => {
+                let int = match form {
+                    IntForm::Plain => scalar.int(),
+                    IntForm::Colour | IntForm::IntColour => scalar.colour(),
+                };
+                out.extend(int.ok_or_else(|| self.bad())?.to_be_bytes());
+            }
             Shape::Long => out.extend(scalar.long().ok_or_else(|| self.bad())?.to_be_bytes()),
             Shape::Float(range) => {
                 let float = scalar.float().ok_or_else(|| self.bad())?;
@@ -1105,18 +1113,14 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                                 out.truncate(before);
                             }
                         }
-                        Read::Lenient => match map.next_value::<LenientValue>()? {
-                            LenientValue::Tag(value)
-                                if self
-                                    .seed(node, out)
-                                    .deserialize(TagDeserializer(&value))
-                                    .is_ok() =>
+                        Read::Lenient => match map.next_value::<Option<DataValue>>()? {
+                            Some(value)
+                                if value.as_ref().kind() != DataKind::Bool
+                                    && self.held(node, &value, out).is_ok() =>
                             {
                                 self.seal(header, out).map_err(fail)?;
                             }
-                            LenientValue::Absent
-                            | LenientValue::NotANumber
-                            | LenientValue::Tag(_) => out.truncate(before),
+                            _ => out.truncate(before),
                         },
                     }
                 }
@@ -1129,9 +1133,14 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                     map.next_value::<IgnoredAny>()?;
                 }
                 Key::Buffer(name) => {
-                    let mut rest = Vec::from([(name, map.next_value::<NbtTag>()?)]);
-                    while let Some(name) = map.next_key::<String>()? {
-                        rest.push((name, map.next_value::<NbtTag>()?));
+                    let mut rest = Vec::new();
+                    let mut next = Some(name);
+                    while let Some(name) = next {
+                        rest.extend(
+                            map.next_value::<Option<DataValue>>()?
+                                .map(|value| (name, value)),
+                        );
+                        next = map.next_key()?;
                     }
                     self.buffered(cases, tag, rest, &mut read, out)?;
                     break;
@@ -1145,17 +1154,15 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self,
         cases: Cases<'t>,
         tag: Option<Tag>,
-        rest: Vec<(String, NbtTag)>,
+        rest: Vec<(String, DataValue)>,
         read: &mut Fields,
         out: &mut Vec<u8>,
     ) -> Result<(), E> {
         let tag_key = Choosing { tag, chosen: None }.key();
         let name = rest
             .iter()
-            .find_map(|(name, value)| match value {
-                NbtTag::String(text) if tag_key == Some(name.as_str()) => Some(text.as_str()),
-                _ => None,
-            })
+            .find(|(name, _)| tag_key == Some(name.as_str()))
+            .and_then(|(_, value)| value.as_ref().as_str())
             .ok_or(fail(self.bad()))?;
         read.tag = Some(self.tag_index(tag, name).map_err(fail)?);
         let choice = Choosing {
@@ -1177,7 +1184,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                     out.push(field);
                     let header = out.len();
                     out.extend_from_slice(&[0; ENTRY_LENGTH]);
-                    let result = self.seed(node, out).deserialize(TagDeserializer(value));
+                    let result = self.held(node, &value, out);
                     match (result, read) {
                         (Ok(()), _) => self.seal(header, out).map_err(fail)?,
                         (Err(_), Read::Lenient) => out.truncate(before),
@@ -1188,6 +1195,13 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             }
         }
         Ok(())
+    }
+
+    fn held(self, node: NodeId, value: &DataValue, out: &mut Vec<u8>) -> Result<(), ReadError> {
+        SavedSeed {
+            seed: self.seed(node, out),
+        }
+        .deserialize(value.as_ref().into_deserializer())
     }
 
     fn seal(self, header: usize, out: &mut [u8]) -> Result<(), ShapeError> {
@@ -1872,11 +1886,13 @@ impl<'de, L: NameLookup> Visitor<'de> for NodeVisitor<'_, '_, L> {
     }
 
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<(), E> {
-        self.scalar(Scalar::Int(value))
+        let scalar = self.numbers.signed(value);
+        self.scalar(scalar)
     }
 
     fn visit_u64<E: de::Error>(self, value: u64) -> Result<(), E> {
-        self.scalar(Scalar::Int(value.cast_signed()))
+        let scalar = self.numbers.unsigned(value);
+        self.scalar(scalar)
     }
 
     fn visit_f64<E: de::Error>(self, value: f64) -> Result<(), E> {

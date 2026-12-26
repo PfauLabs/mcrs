@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_tag_keys::{CURSE, TOOLTIP_ORDER};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::ItemHoverMap;
@@ -54,7 +54,7 @@ impl EnchantmentTooltips {
                     } else {
                         Color::GRAY
                     }),
-                    max_level: u8::try_from(file.max_level).unwrap_or(u8::MAX),
+                    max_level: u8::try_from(file.max_level.0).unwrap_or(u8::MAX),
                 }
             })
             .collect();

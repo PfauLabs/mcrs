@@ -1,7 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
-use serde::Serialize;
+use serde::{Deserializer, Serialize};
 
 pub trait TextTypes: Value {
     type EntityKey: Value;
@@ -16,7 +16,11 @@ pub trait Serde: Serialize + serde::de::DeserializeOwned {}
 
 impl<T> Serde for T where T: Serialize + serde::de::DeserializeOwned {}
 
-pub trait TextSerde: TextTypes<EntityKey: Serde, Dialog: Serde> + Serde {}
+pub trait TextSerde: TextTypes<EntityKey: Serde, Dialog: Serde> + Serde {
+    fn hover_item<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Self::deserialize(d)
+    }
+}
 
 pub trait TextMap<A: TextTypes, B: TextTypes> {
     fn item(&self, item: &A) -> Result<B, ResolveError>;

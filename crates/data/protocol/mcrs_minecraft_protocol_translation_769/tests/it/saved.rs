@@ -1,8 +1,9 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound::SET_CURSOR_ITEM;
+use mcrs_minecraft_registry_fixtures::sorted;
 
-use crate::run::{NEWER, OLDER, Run, chat, creative_value, encoded, sorted, stack, tag};
+use crate::run::{NEWER, OLDER, Run, chat, creative_value, encoded, stack, tag};
 
 struct Case {
     item: &'static str,

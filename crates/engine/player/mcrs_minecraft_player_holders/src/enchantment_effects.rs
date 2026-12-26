@@ -9,13 +9,11 @@ use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
 pub struct EnchantmentEffects {
@@ -51,17 +49,10 @@ impl EnchantmentEffects {
 }
 
 fn effects_of(file: &EnchantmentFile) -> Vec<EnchantmentEffectComponentType> {
-    let Some(effects) = file.effects.as_ref().and_then(NbtTag::extract_compound) else {
-        return Vec::new();
-    };
-    effects
-        .child_tags
+    EnchantmentEffectComponentType::ALL
         .iter()
-        .filter_map(|(key, _)| {
-            ResourceLocation::read(key)
-                .ok()
-                .and_then(EnchantmentEffectComponentType::get)
-        })
+        .copied()
+        .filter(|&component| file.effects.contains(component))
         .collect()
 }
 

@@ -82,6 +82,7 @@ public final class CodecGoldens {
         GOLDENS.put("frames", FrameGoldens::frames);
         GOLDENS.put("vanilla_player", PlayerGoldens::vanillaPlayer);
         GOLDENS.put("registry_values", RegistryGoldens::registryValues);
+        GOLDENS.put("enchantment_effect_forms", EnchantmentGoldens::effectForms);
     }
 
     private CodecGoldens() {}

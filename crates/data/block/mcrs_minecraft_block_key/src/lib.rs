@@ -14,4 +14,6 @@ pub mod fluid_keys;
 #[rustfmt::skip]
 pub mod fluid_tag_keys;
 #[rustfmt::skip]
+pub mod game_event_keys;
+#[rustfmt::skip]
 pub mod registry_keys;

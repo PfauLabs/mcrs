@@ -20,4 +20,4 @@ pub use item_hover_map::{ItemHoverMap, server_text};
 pub use item_value::{ItemValue, Text};
 pub use painting_variant_value::PaintingVariantValue;
 pub use resolved_item::ResolvedItem;
-pub use saved_item::{SavedItem, SavedItemError, ScratchNames};
+pub use saved_item::{SavedItem, SavedItemError};

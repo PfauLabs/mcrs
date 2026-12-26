@@ -253,28 +253,35 @@ fn write_entry<L: NameLookup>(
     names: &L,
     patch: &mut NbtCompound,
 ) -> Result<(), SavedError> {
-    match entry {
-        PatchEntry::Unknown(value) => patch.put(value.name.as_str(), decode(&value.bytes)?),
-        PatchEntry::Removal(component) => {
-            let kind = DataComponentType::ALL
-                .get(usize::from(component.0))
-                .ok_or(SavedError::UnknownComponentType)?;
+    let (component, value) = match entry {
+        PatchEntry::Unknown(value) => {
+            patch.put(value.name.as_str(), decode(&value.bytes)?);
+            return Ok(());
+        }
+        PatchEntry::Removal(component) => (*component, None),
+        PatchEntry::Value(value) => (value.component(), Some(value)),
+    };
+    let refused = match value {
+        Some(_) => SavedError::WireValueOnly(component),
+        None => SavedError::UnknownComponentType,
+    };
+    let kind = DataComponentType::ALL
+        .get(usize::from(component.0))
+        .ok_or(refused)?;
+    if !kind.is_persistent() {
+        return Ok(());
+    }
+    match value {
+        None => {
             let key = format!("{REMOVAL_MARKER}{}", kind.location());
             patch.put(&key, NbtTag::Compound(NbtCompound::new()));
         }
-        PatchEntry::Value(value) => {
-            let component = value.component();
-            let refused = SavedError::WireValueOnly(component);
-            let kind = DataComponentType::ALL
-                .get(usize::from(component.0))
-                .ok_or(refused)?;
-            if kind.is_persistent() {
-                let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
-                patch.put(
-                    kind.as_static_str(),
-                    to_nbt_tag(&saved).map_err(|_| refused)?,
-                );
-            }
+        Some(value) => {
+            let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
+            patch.put(
+                kind.as_static_str(),
+                to_nbt_tag(&saved).map_err(|_| refused)?,
+            );
         }
     }
     Ok(())

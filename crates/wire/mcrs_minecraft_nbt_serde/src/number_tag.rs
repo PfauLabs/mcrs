@@ -1,5 +1,3 @@
-use std::convert::identity;
-
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::de::Visitor;
@@ -28,18 +26,46 @@ impl NumberTag {
             _ => return None,
         })
     }
+
+    fn integer(self) -> Option<i64> {
+        match self {
+            Self::Byte(v) => Some(v.into()),
+            Self::Short(v) => Some(v.into()),
+            Self::Int(v) => Some(v.into()),
+            Self::Long(v) => Some(v),
+            Self::Float(v) => whole(f64::from(v).trunc()),
+            Self::Double(v) => whole(v.trunc()),
+        }
+    }
+}
+
+#[must_use]
+pub fn whole(value: f64) -> Option<i64> {
+    const BOUND: f64 = 9_223_372_036_854_775_808.0;
+    (value.fract() == 0.0 && value.abs() < BOUND).then_some(value as i64)
 }
 
 macro_rules! numeric_read {
-    ($name:ident, $visit:ident, $target:ty, $float:path, $double:path) => {
+    ($name:ident, $visit:ident, $target:ty) => {
         fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
             match self {
                 Self::Byte(v) => visitor.$visit(v as $target),
                 Self::Short(v) => visitor.$visit(v as $target),
                 Self::Int(v) => visitor.$visit(v as $target),
                 Self::Long(v) => visitor.$visit(v as $target),
-                Self::Float(v) => visitor.$visit($float(v) as $target),
-                Self::Double(v) => visitor.$visit($double(v) as $target),
+                Self::Float(v) => visitor.$visit(v as $target),
+                Self::Double(v) => visitor.$visit(v as $target),
+            }
+        }
+    };
+}
+
+macro_rules! signed_read {
+    ($name:ident) => {
+        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
+            match self.integer() {
+                Some(value) => visitor.visit_i64(value),
+                None => self.deserialize_any(visitor),
             }
         }
     };
@@ -50,7 +76,7 @@ macro_rules! unsigned_read {
         fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
             match self {
                 Self::$tag(v) => visitor.$visit(v as $target),
-                other => other.deserialize_any(visitor),
+                other => other.deserialize_i64(visitor),
             }
         }
     };
@@ -81,12 +107,12 @@ impl<'de> Deserializer<'de> for NumberTag {
         })
     }
 
-    numeric_read!(deserialize_i8, visit_i8, i8, f32::floor, f64::floor);
-    numeric_read!(deserialize_i16, visit_i16, i16, f32::floor, f64::floor);
-    numeric_read!(deserialize_i32, visit_i32, i32, f32::floor, f64::floor);
-    numeric_read!(deserialize_i64, visit_i64, i64, f32::floor, f64::floor);
-    numeric_read!(deserialize_f32, visit_f32, f32, identity, identity);
-    numeric_read!(deserialize_f64, visit_f64, f64, identity, identity);
+    signed_read!(deserialize_i8);
+    signed_read!(deserialize_i16);
+    signed_read!(deserialize_i32);
+    signed_read!(deserialize_i64);
+    numeric_read!(deserialize_f32, visit_f32, f32);
+    numeric_read!(deserialize_f64, visit_f64, f64);
     unsigned_read!(deserialize_u8, Byte, visit_u8, u8);
     unsigned_read!(deserialize_u16, Short, visit_u16, u16);
     unsigned_read!(deserialize_u32, Int, visit_u32, u32);

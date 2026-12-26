@@ -1,12 +1,11 @@
 use mcrs_minecraft_data_value::DataValue;
-use mcrs_minecraft_item::ScratchNames;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape_codec::{InternedNames, SavedSeed};
 use mcrs_minecraft_item_stack::SavedError;
 use serde::de::{DeserializeSeed, value};
 use serde::{Serialize, Serializer};
@@ -47,11 +46,11 @@ impl ComponentCase {
     }
 
     fn load(component: DataComponentType, saved: DataValue) -> Result<Self, SavedError> {
-        match Self::read(component, saved.clone(), &ScratchNames::default()) {
+        match Self::read(component, saved.clone(), &InternedNames::default()) {
             Err(
                 SavedError::UnnamedId(_) | SavedError::UnknownItem | SavedError::BadShapedValue(_),
             ) => {
-                let names = ScratchNames::of([saved.as_ref()]);
+                let names = InternedNames::of([], [saved.as_ref()]);
                 Self::read(component, saved, &names).map(|case| Self {
                     link: Link::Pending,
                     ..case
@@ -83,7 +82,7 @@ impl ComponentCase {
         component: DataComponentType,
     ) -> Result<(), SavedError> {
         let mut pending: Vec<&mut Self> = cases.filter(|case| case.link == Link::Pending).collect();
-        let names = ScratchNames::of(pending.iter().map(|case| case.saved.as_ref()));
+        let names = InternedNames::of([], pending.iter().map(|case| case.saved.as_ref()));
         for case in &mut pending {
             **case = Self {
                 link: Link::Pending,

@@ -1,26 +1,26 @@
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::distance_predicate::matches_squared;
 use crate::entity_view::EntityView;
 
 const TICKS_PER_SECOND: f64 = 20.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub(crate) struct MovementPredicate {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     x: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     y: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     z: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     speed: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     horizontal_speed: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     vertical_speed: MinMaxBounds<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     fall_distance: MinMaxBounds<f64>,
 }
 

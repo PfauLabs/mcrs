@@ -1,7 +1,9 @@
+use std::cmp::Ordering;
+
 use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
 
-use serde::de::SeqAccess;
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,7 +88,13 @@ impl<'de> Deserialize<'de> for LevelBasedValue {
 impl<'de> ReadHeld<'de> for LevelBasedValue {
     fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
         if held.kind() == DataKind::Map {
-            held.read().map(LevelBasedValue::Dispatched)
+            let value = held.read()?;
+            if let DispatchedLevelBasedValue::Clamped { min, max, .. } = &value
+                && max.partial_cmp(min) != Some(Ordering::Greater)
+            {
+                return Err(A::Error::custom("a clamped value with max <= min"));
+            }
+            Ok(LevelBasedValue::Dispatched(value))
         } else {
             held.read().map(LevelBasedValue::Constant)
         }

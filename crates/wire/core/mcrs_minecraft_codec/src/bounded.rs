@@ -3,7 +3,7 @@ use core::fmt;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::java_integer::int_value;
+use crate::int_value::int_value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Bounded<const MIN: i32, const MAX: i32, const DEFAULT: i32 = 0>(pub i32);
@@ -126,17 +126,47 @@ mod tests {
     use super::*;
 
     #[test]
-    fn int_value_reads_any_number_as_java_does() {
-        let read = |json: &str| serde_json::from_str::<NonNegativeInt>(json);
-        assert_eq!(read("1.5").unwrap().0, 1);
-        assert_eq!(read("2.9").unwrap().0, 2);
-        assert_eq!(read("1e10").unwrap().0, 1410065408);
-        assert_eq!(read("4294967297").unwrap().0, 1);
-        assert_eq!(
-            read("3000000000.0").unwrap_err().to_string(),
-            "Value must be non-negative: -1294967296"
-        );
-        assert_eq!(read("1e300").unwrap().0, 0);
+    fn an_int_place_refuses_a_fraction_and_an_overflow() {
+        let cases = [
+            ("1", Some(1)),
+            ("1.0", Some(1)),
+            ("1e0", Some(1)),
+            ("1.00000000000000001", Some(1)),
+            ("-0", Some(0)),
+            ("-0.0", Some(0)),
+            ("3e2", Some(300)),
+            ("1.5", None),
+            ("-1.5", None),
+            ("2147483648", None),
+            ("4294967297", None),
+            ("9007199254740993", None),
+            ("1e30", None),
+            ("1e400", None),
+        ];
+        for (json, expected) in cases {
+            let read = serde_json::from_str::<Int>(json).ok();
+            assert_eq!(read, expected.map(Bounded), "{json}");
+        }
+        assert!(serde_json::from_str::<Bounded<0, 3>>("3.9").is_err());
+        let tags = [
+            (NbtTag::Byte(1), Some(1)),
+            (NbtTag::Short(1), Some(1)),
+            (NbtTag::Long(1), Some(1)),
+            (NbtTag::Float(1.0), Some(1)),
+            (NbtTag::Double(5.7), Some(5)),
+            (NbtTag::Double(-5.7), Some(-5)),
+            (NbtTag::Double(-0.5), Some(0)),
+            (NbtTag::Long(4_294_967_301), None),
+            (NbtTag::Float(3.0e9), None),
+            (NbtTag::Double(1.0e30), None),
+            (NbtTag::String("1".into()), None),
+        ];
+        for (tag, expected) in tags {
+            let read = mcrs_minecraft_nbt_serde::from_tag::<Int>(tag.clone()).ok();
+            assert_eq!(read, expected.map(Bounded), "{tag:?}");
+        }
+        let ranged = mcrs_minecraft_nbt_serde::from_tag::<Bounded<0, 3>>(NbtTag::Double(3.9));
+        assert_eq!(ranged.ok(), Some(Bounded(3)));
     }
 
     #[test]

@@ -1,0 +1,120 @@
+use alloc::string::ToString;
+use alloc::vec::Vec;
+
+use mcrs_minecraft_data_value::{DataValue, DataValueRef, ReadError};
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::shapes::{
+    BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
+    MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
+};
+use mcrs_minecraft_item_shape::{NameLookup, RootId, TextTape};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use serde::de::{self, DeserializeSeed};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::interned_names::InternedNames;
+use crate::saved::Saved;
+use crate::saved_seed::SavedSeed;
+
+pub fn read_shaped<'de, D: Deserializer<'de>>(
+    root: RootId,
+    names: &impl NameLookup,
+    deserializer: D,
+) -> Result<Vec<u8>, D::Error> {
+    let mut bytes = Vec::new();
+    SavedSeed::at_root(SHAPES, root, names, &mut bytes)
+        .ok_or_else(|| de::Error::custom("the shape file has no such root"))?
+        .deserialize(deserializer)?;
+    Ok(bytes)
+}
+
+macro_rules! shaped_files {
+    ($($file:ident = $root:ident;)*) => {$(
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct $file(Vec<u8>);
+
+        impl $file {
+            pub fn bytes(&self, names: &impl NameLookup) -> Result<Vec<u8>, de::value::Error> {
+                read_shaped($root, names, TextTape::binary(&self.0))
+            }
+        }
+
+        impl Serialize for $file {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                TextTape::binary(&self.0).serialize(serializer)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $file {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let file = DataValue::deserialize(deserializer)?;
+                canonical($root, file.as_ref())
+                    .map(Self)
+                    .map_err(de::Error::custom)
+            }
+        }
+    )*};
+}
+
+shaped_files! {
+    BlockPredicateFile = BLOCK_PREDICATE_ROOT;
+    ItemPredicateFile = ITEM_PREDICATE_ROOT;
+    EntityComponentsFile = ENTITY_COMPONENTS_ROOT;
+    EntityPredicatesFile = ENTITY_PREDICATES_ROOT;
+    MobEffectsFile = MOB_EFFECTS_PREDICATE_ROOT;
+}
+
+fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value::Error> {
+    let names = InternedNames::of([], [file]);
+    let bytes = read_shaped(root, &names, file.into_deserializer())
+        .map_err(<de::value::Error as de::Error>::custom)?;
+    let saved = Saved::at_root(SHAPES, root, &bytes, &names)
+        .ok_or_else(|| <de::value::Error as de::Error>::custom("the value has no saved form"))?;
+    let mut tape = Vec::new();
+    TextTape::record(&saved, &mut tape)
+        .map_err(|error| <de::value::Error as de::Error>::custom(error.to_string()))?;
+    Ok(tape)
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct ComponentPatchFile(NbtCompound);
+
+impl ComponentPatchFile {
+    #[must_use]
+    pub fn compound(&self) -> &NbtCompound {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn into_compound(self) -> NbtCompound {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for ComponentPatchFile {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let json = deserializer.is_human_readable();
+        let file = DataValue::deserialize(deserializer)?;
+        if json {
+            check_values(file.as_ref()).map_err(de::Error::custom)?;
+        }
+        file.read().map(Self)
+    }
+}
+
+fn check_values(patch: DataValueRef<'_>) -> Result<(), ReadError> {
+    let names = InternedNames::of([], [patch]);
+    let mut bytes = Vec::new();
+    for (name, value) in patch.entries().into_iter().flatten() {
+        let Some(kind) = DataComponentType::read(name) else {
+            continue;
+        };
+        let component = ComponentType(kind.id().number());
+        bytes.clear();
+        if let Some(seed) = SavedSeed::new(SHAPES, component, &names, &mut bytes) {
+            seed.deserialize(value.into_deserializer())?;
+        }
+    }
+    Ok(())
+}

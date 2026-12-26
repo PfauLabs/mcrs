@@ -8,7 +8,7 @@ use serde::de::Error as _;
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use mcrs_minecraft_codec::IntArray;
+use mcrs_minecraft_codec::CutIntArray;
 
 use crate::player_name::{ProfileNameError, check_player_name, owned_player_name, player_name};
 use crate::property::{check_properties, grouped_by_name, is_grouped_by_name, properties};
@@ -108,7 +108,7 @@ impl Serialize for Profile {
 #[derive(Deserialize)]
 struct ProfileRepr {
     #[serde(default)]
-    id: Option<IntArray<4>>,
+    id: Option<CutIntArray<4>>,
     #[serde(default)]
     name: Option<String>,
     #[serde(default, deserialize_with = "properties")]

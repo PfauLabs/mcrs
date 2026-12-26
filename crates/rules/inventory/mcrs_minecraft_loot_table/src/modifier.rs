@@ -311,7 +311,7 @@ pub(crate) fn enchant_randomly<R: Random>(
     };
     let max_level = rules
         .enchantment(enchantment)
-        .map_or(1, |rule| i32::try_from(rule.max_level).unwrap_or(i32::MAX));
+        .map_or(1, |rule| rule.max_level);
     let level = between(random, 1, max_level).unwrap_or(1);
     if is_book && let Some(enchanted_book) = rules.enchanted_book {
         stack.replace(enchanted_book, 1);

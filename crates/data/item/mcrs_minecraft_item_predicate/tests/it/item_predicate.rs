@@ -1,12 +1,12 @@
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -52,9 +52,9 @@ fn stack(name: &str, count: u8) -> ItemStack {
 }
 
 pub(crate) fn bake(json: &str) -> BakedItemPredicate {
-    let saved: DataValue =
+    let file: ItemPredicateFile =
         serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    BakedItemPredicate::read(saved.as_ref(), &RegistryLookup, registries())
+    BakedItemPredicate::read(&file, &RegistryLookup, registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
 }
 

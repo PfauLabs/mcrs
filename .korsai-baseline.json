@@ -1078,11 +1078,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_codec::bounded::OutOfRange",
-      "fingerprint": "1d5c4118df849aae"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_collision_shape::aabb::Aabb::max_of",
       "fingerprint": "0aa1df7f99eb23f1"
     },
@@ -2250,16 +2245,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_location_predicate::light_predicate::LightPredicate",
       "fingerprint": "98829b0f501ff305"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::matches",
-      "fingerprint": "a16e12261d4eaa2f"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::positional",
-      "fingerprint": "d77d7f8caa3df51c"
     },
     {
       "rule": "pub-without-workspace-user",
@@ -4958,11 +4943,6 @@
     },
     {
       "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_value_provider::weighted_distribution::WeightedDistribution<T>",
-      "fingerprint": "e80c7dae36a6c419"
-    },
-    {
-      "rule": "single-instantiation-generic",
       "key": "mcrs_minecraft_worldgen_feature::placement::PlacementModifier::try_map<E>",
       "fingerprint": "35f203c8fff2f786"
     },
@@ -5380,11 +5360,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_client_widget::widgets::Widgets::insert_row",
       "fingerprint": "ce5370cbf2d35bd7"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_codec::bounded::Bounded::new",
-      "fingerprint": "ebe2ecbf719943ff"
     },
     {
       "rule": "unwired-code",

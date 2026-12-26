@@ -5,7 +5,7 @@ use std::io::Write;
 use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
-use mcrs_minecraft_codec::{ArgbInt, IntArray};
+use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -396,7 +396,11 @@ impl<I: TextSerde> Style<I> {
     fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
         Ok(Style {
             color: read(fields, "color")?,
-            shadow_color: read(fields, "shadow_color")?,
+            shadow_color: fields
+                .get("shadow_color")
+                .map(|color| ArgbInt::deserialize_cut(color.into_deserializer()))
+                .transpose()
+                .map_err(E::custom)?,
             bold: read(fields, "bold")?,
             italic: read(fields, "italic")?,
             underlined: read(fields, "underlined")?,
@@ -805,7 +809,9 @@ impl<I: TextSerde> HoverEvent<I> {
                 value: read_text(fields, field_name::VALUE)?
                     .ok_or_else(|| E::missing_field(field_name::VALUE))?,
             },
-            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(fields.read()?)),
+            field_name::SHOW_ITEM => HoverEvent::ShowItem(Box::new(
+                I::hover_item(fields.into_deserializer()).map_err(E::custom)?,
+            )),
             field_name::SHOW_ENTITY => HoverEvent::ShowEntity {
                 id: required(fields, field_name::ID)?,
                 uuid: read_uuid(fields)?,
@@ -874,7 +880,7 @@ fn read_uuid<E: de::Error>(fields: DataValueRef<'_>) -> Result<Uuid, E> {
     match fields.get(field_name::UUID).and_then(DataValueRef::as_str) {
         Some(v) => parse_hyphenated_uuid(v)
             .ok_or_else(|| E::custom(format_args!("Invalid UUID {v}: Invalid UUID string: {v}"))),
-        None => required::<IntArray<4>, E>(fields, field_name::UUID)
+        None => required::<CutIntArray<4>, E>(fields, field_name::UUID)
             .map(mcrs_minecraft_profile::ints_uuid),
     }
 }
