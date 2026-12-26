@@ -36,24 +36,25 @@ pub(crate) fn on_player_info_update(
         return;
     };
     for entry in packet.entries.iter() {
+        let game_mode = packet.actions.update_game_mode().then_some(entry.game_mode);
+        let adds = packet.actions.add_player();
         let known = players
             .0
-            .iter()
-            .position(|player| player.uuid == entry.player_uuid);
-        let game_mode = packet.actions.update_game_mode().then_some(entry.game_mode);
-        if packet.actions.add_player() {
-            let previous = known.map(|at| players.0.remove(at));
-            players.0.push(OnlinePlayer {
+            .iter_mut()
+            .find(|player| player.uuid == entry.player_uuid);
+        match known {
+            Some(player) => {
+                if adds {
+                    player.name = entry.username.to_string();
+                }
+                player.game_mode = game_mode.unwrap_or(player.game_mode);
+            }
+            None if adds => players.0.push(OnlinePlayer {
                 uuid: entry.player_uuid,
                 name: entry.username.to_string(),
-                game_mode: game_mode
-                    .or(previous.map(|player| player.game_mode))
-                    .unwrap_or_default(),
-            });
-        } else if let Some(game_mode) = game_mode
-            && let Some(player) = known.and_then(|at| players.0.get_mut(at))
-        {
-            player.game_mode = game_mode;
+                game_mode: game_mode.unwrap_or_default(),
+            }),
+            None => {}
         }
     }
 }
