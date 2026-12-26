@@ -65,7 +65,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 11_539_788_055_081_149_602;
+const SHORT_GOLDEN: u64 = 10_341_629_623_543_979_271;
 
 fn pig_goals(entity_type: EntityType) -> Option<FarmAnimalGoals<Pig>> {
     (entity_type == EntityType::Pig).then(FarmAnimalGoals::default)
@@ -255,13 +255,18 @@ impl Run {
             .hash(&mut hasher);
         }
         let world = self.scene.app.world_mut();
-        let mut query =
-            world.query::<(&EntityUuid, &MotionId, &MobAiState<FarmAnimalGoals<Pig>>)>();
+        let mut query = world.query::<(
+            &EntityUuid,
+            &MotionId,
+            &MobAiState<FarmAnimalGoals<Pig>>,
+            &MobGoals,
+        )>();
         let mut entries: Vec<_> = query.iter(world).collect();
         entries.sort_unstable_by_key(|(key, ..)| **key);
-        for (_, id, ai) in entries {
+        for (_, id, ai, goals) in entries {
             id.0.hash(&mut hasher);
             ai.0.hash(&mut hasher);
+            goals.hash(&mut hasher);
         }
         hasher.finish()
     }

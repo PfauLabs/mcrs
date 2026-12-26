@@ -13,7 +13,7 @@ use crate::KeyedGoal;
 use crate::Selector;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Hash)]
 pub struct MobGoals {
     entries: Vec<GoalEntry>,
     removed: Vec<GoalKey>,
@@ -21,13 +21,13 @@ pub struct MobGoals {
     selection: Selection,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Hash)]
 struct GoalEntry {
     goal: KeyedGoal,
     body: GoalBody,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Hash)]
 enum GoalBody {
     Mind(usize),
     System {
@@ -37,7 +37,7 @@ enum GoalBody {
     },
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 enum Selection {
     #[default]
     Due,
