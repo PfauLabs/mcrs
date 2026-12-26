@@ -4,7 +4,6 @@ use crate::{
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
@@ -47,7 +46,6 @@ impl Default for MinecraftServerPlugins {
         Self {
             core: ServerCorePlugin {
                 builtin_assets: mcrs_minecraft_worldgen_builtin::asset,
-                local_packs: REPOSITORY_PACKS.map(str::to_owned).to_vec(),
                 ..Default::default()
             },
             worlds: DimensionWorldsPlugin::default(),

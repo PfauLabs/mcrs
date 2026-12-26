@@ -24,8 +24,8 @@ pub use pack::{
 pub use pack_conflict::PackConflict;
 pub use pattern_error::PatternError;
 pub use root::{
-    DirectoryEntry, DirectoryPacks, PACKS_ROOT, PackSource, REPOSITORY_PACKS, ReadError, RootPacks,
-    VANILLA_ROOT, below_vanilla_root, read_vanilla,
+    DirectoryEntry, DirectoryPacks, PACKS_ROOT, PackSource, ReadError, RootPacks, VANILLA_ROOT,
+    below_vanilla_root, read_vanilla,
 };
 pub use stack::{SelectedStack, StackMode, pack_stack};
 pub use typed::Typed;

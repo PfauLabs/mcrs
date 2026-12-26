@@ -53,7 +53,7 @@ This page is for an admin who wants to add a local data pack to the server. It c
 
 ## Add a local pack
 
-The bundled server selects the repository's `mcrs` and `beta` packs alongside the vanilla pack from the game jar. To add another local pack:
+The bundled server selects the repository's `mcrs` pack alongside the vanilla pack from the game jar. The repository also has the pack `beta`, which is off by default: `MCRS_LOCAL_PACKS=beta` adds it, and `MCRS_WORLD_PRESET=beta` then makes a Beta world. To add another local pack:
 
 1. Put its folder under `mcrs/datapacks/` in the assets root of the build. Keep `pack.mcmeta` in the pack root and namespace folders directly beneath it, with no `data/` wrapper.
 2. Add its folder name to `MCRS_LOCAL_PACKS`. Separate multiple names with commas; they are added to the built-in selection. The client's integrated server also applies this variable.
