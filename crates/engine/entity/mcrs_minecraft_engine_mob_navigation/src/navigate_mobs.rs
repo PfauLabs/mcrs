@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_control::Navigation;
@@ -29,7 +30,6 @@ use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
-use crate::entity_index::EntityIndex;
 use crate::path_targets::PathTargets;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;

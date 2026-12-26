@@ -10,7 +10,8 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::CustomName;
-use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_engine_mob::EntityIndex;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_death::DeathMessage;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_entity::damage_type::DamageType;
@@ -28,8 +29,8 @@ pub(crate) fn describe_player_deaths(
     rules: Option<Res<GameRules>>,
     registries: Option<Res<CurrentRegistries>>,
     players: Query<(&EntityUuid, &GameProfile), With<Player>>,
-    mob_index: Option<Res<MobIndex>>,
-    mobs: Query<(Option<&CustomName>, &EntityType)>,
+    index: Option<Res<EntityIndex>>,
+    mobs: Query<(Option<&CustomName>, &EntityType), With<Mob>>,
     mut messages: MessageWriter<DeathMessage>,
 ) {
     if !rules.is_some_and(|rules| rules.is_on(GameRule::ShowDeathMessages)) {
@@ -52,7 +53,7 @@ pub(crate) fn describe_player_deaths(
         let cause = death.source.cause;
         let name = |uuid: EntityUuid| {
             player_name(&players, uuid).or_else(|| {
-                let mob = mob_index.as_deref()?.get(uuid)?;
+                let mob = index.as_deref()?.get(uuid)?;
                 mobs.get(mob)
                     .ok()
                     .map(|(name, &entity_type)| mob_name(name, entity_type))

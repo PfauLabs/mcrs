@@ -9,34 +9,35 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use rustc_hash::FxHashMap;
 
 #[derive(Resource, Debug, Default)]
-pub(crate) struct EntityIndex(FxHashMap<EntityUuid, Entity>);
+pub struct EntityIndex(FxHashMap<EntityUuid, Entity>);
 
 impl EntityIndex {
-    pub(crate) fn get(&self, key: EntityUuid) -> Option<Entity> {
-        self.0.get(&key).copied()
+    #[must_use]
+    pub fn get(&self, uuid: EntityUuid) -> Option<Entity> {
+        self.0.get(&uuid).copied()
     }
 }
 
 pub(crate) fn index_entity(
     add: On<Add<EntityUuid>>,
-    keys: Query<&EntityUuid>,
-    mut index: ResMut<EntityIndex>,
+    uuids: Query<&EntityUuid>,
+    index: Option<ResMut<EntityIndex>>,
 ) {
     let entity = add.event().entity;
-    if let Ok(&key) = keys.get(entity) {
-        index.0.insert(key, entity);
+    if let (Some(mut index), Ok(&uuid)) = (index, uuids.get(entity)) {
+        index.0.insert(uuid, entity);
     }
 }
 
 pub(crate) fn forget_entity(
     remove: On<Remove<EntityUuid>>,
-    keys: Query<&EntityUuid>,
-    mut index: ResMut<EntityIndex>,
+    uuids: Query<&EntityUuid>,
+    index: Option<ResMut<EntityIndex>>,
 ) {
     let entity = remove.event().entity;
-    if let Ok(&key) = keys.get(entity)
-        && index.get(key) == Some(entity)
+    if let (Some(mut index), Ok(&uuid)) = (index, uuids.get(entity))
+        && index.get(uuid) == Some(entity)
     {
-        index.0.remove(&key);
+        index.0.remove(&uuid);
     }
 }

@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
@@ -32,9 +33,6 @@ use mcrs_minecraft_pathfind::PathTypeTable;
 
 use crate::MobSet;
 use crate::PathBudget;
-use crate::entity_index::EntityIndex;
-use crate::entity_index::forget_entity;
-use crate::entity_index::index_entity;
 use crate::navigate_mobs::decay_steering;
 use crate::navigate_mobs::navigate_mobs;
 use crate::path_types::build_path_types;
@@ -54,13 +52,13 @@ struct MobTick;
 
 impl Plugin for MobNavigationPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MobPlugin>() {
+            app.add_plugins(MobPlugin);
+        }
         app.init_resource::<PathBudget>();
         app.init_resource::<SearchQueue>();
         app.init_resource::<ShapeChanges>();
         app.add_message::<BlockPlaced>();
-        app.init_resource::<EntityIndex>();
-        app.add_observer(index_entity);
-        app.add_observer(forget_entity);
         app.add_observer(steer_navigated_mob);
         app.add_observer(release_mob);
         app.configure_sets(

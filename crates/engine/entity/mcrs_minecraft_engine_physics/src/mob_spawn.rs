@@ -1,8 +1,10 @@
 use crate::first_looks::first_looks;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
+use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
+use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
@@ -12,8 +14,8 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::SpawnSetup;
@@ -37,7 +39,8 @@ pub(crate) fn spawn_mob_entities(
     registries: Option<Res<CurrentRegistries>>,
     mut ids: ResMut<EntityIdCounter>,
     network_ids: Option<Res<NetworkIds>>,
-    index: Res<MobIndex>,
+    index: Res<EntityIndex>,
+    mobs: Query<(), With<Mob>>,
     mut spawned_mobs: MessageWriter<MobSpawned>,
     mut batch: Local<Vec<MobSpawnRequest>>,
 ) {
@@ -57,7 +60,7 @@ pub(crate) fn spawn_mob_entities(
     let registries = registries.as_deref().map(|registries| &**registries);
     for request in batch.drain(..) {
         let key = EntityUuid::from_u128(request.uuid);
-        if index.get(key).is_some() {
+        if index.get(key).is_some_and(|holder| mobs.contains(holder)) {
             tracing::warn!(
                 uuid = request.uuid,
                 "a mob with this UUID exists; the spawn is refused"

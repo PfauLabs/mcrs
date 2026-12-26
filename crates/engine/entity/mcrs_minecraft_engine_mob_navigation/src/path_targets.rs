@@ -3,6 +3,7 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;
@@ -11,7 +12,6 @@ use mcrs_minecraft_pathfind::ground_target;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
-use crate::entity_index::EntityIndex;
 
 pub(crate) struct PathTargets<'a> {
     pub(crate) players: &'a Query<'a, 'a, &'static Transform, With<Player>>,

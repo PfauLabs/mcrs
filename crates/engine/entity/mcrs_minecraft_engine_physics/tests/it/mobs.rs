@@ -16,9 +16,9 @@ use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSpawned;
@@ -254,7 +254,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     }
     scene.step();
 
-    let index = scene.app.world().resource::<MobIndex>();
+    let index = scene.app.world().resource::<EntityIndex>();
     let [first, second] = [3, 9].map(|uuid| {
         index
             .get(EntityUuid::from_u128(uuid))
@@ -298,7 +298,9 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         "the dead mob is despawned"
     );
     assert_eq!(
-        world.resource::<MobIndex>().get(EntityUuid::from_u128(3)),
+        world
+            .resource::<EntityIndex>()
+            .get(EntityUuid::from_u128(3)),
         None,
         "its UUID is free"
     );
@@ -308,7 +310,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         scene
             .app
             .world()
-            .resource::<MobIndex>()
+            .resource::<EntityIndex>()
             .get(EntityUuid::from_u128(9)),
         None,
         "a mob despawned from outside the pass frees its UUID too"
@@ -411,7 +413,7 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
     for _ in 0..21 {
         scene.step();
     }
-    let index = scene.app.world().resource::<MobIndex>();
+    let index = scene.app.world().resource::<EntityIndex>();
     let entities: Vec<Entity> = (1..=rows.len() as u128)
         .map(|uuid| {
             index

@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob::{Mob, MobIndex};
+use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
@@ -86,7 +86,7 @@ pub struct VanillaWorld<'w, 's> {
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     bodies: Query<'w, 's, BodyItem>,
-    index: Option<Res<'w, MobIndex>>,
+    index: Option<Res<'w, EntityIndex>>,
     grounded: Query<'w, 's, &'static ClientOnGround>,
     weather: Option<Res<'w, Weather>>,
     weather_dimensions: Query<'w, 's, (), (With<Dimension>, With<HasWeather>)>,
@@ -180,8 +180,9 @@ impl VanillaWorld<'_, '_> {
 
     pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
         let key = EntityUuid::from_u128(uuid);
-        if let Some(entity) = self.index.as_deref().and_then(|index| index.get(key)) {
-            return self.body_of(entity);
+        let indexed = self.index.as_deref().and_then(|index| index.get(key));
+        if let Some(body) = indexed.and_then(|entity| self.body_of(entity)) {
+            return Some(body);
         }
         self.bodies
             .iter()

@@ -325,7 +325,7 @@ has a report set after it.
 
 **The outbox.** The pass appends to one `Parallel<Vec<PassEntry>>`. An entry is a crowd hit, an own
 hit of DMG-ORD-002, a removal, or a `StepFact` with its feature. The drain moves the entries in key
-order. A row of the grid names its entity through `MobIndex`, so `BodyGrid` has no type
+order. A row of the grid names its entity through `EntityIndex`, so `BodyGrid` has no type
 parameter.
 
 ### The effects of a command

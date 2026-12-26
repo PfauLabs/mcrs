@@ -1,4 +1,3 @@
-mod entity_index;
 mod mob_blocks;
 mod mob_navigation_plugin;
 mod mob_set;
