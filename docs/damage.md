@@ -264,6 +264,10 @@ Rules:
   `touch_players` runs after it (ENV-ORD-001).
 - The component `FireTicks` holds the fire ticks. Each player has it, and a mob has it only while it
   burns. `OnFire` is derived from it after the burning hit.
+- Rain clears the fire ticks after the block effects of the tick (ENV-FIR-007). Only a burning body
+  asks for it. `Rain` reads the weather, the sea level, the biome of the section and the blocks above
+  the body. `is_under_open_sky` walks up the column and reads at most two blocks of a section with one
+  block state. No heightmap and no stored sky light is necessary.
 - A hit builds its `Defence` from the attributes at the time of the hit. The hit comes before
   the effect tick of its step (ENV-ORD-001, EFX-TCK-001), so no later change of the same tick
   reaches it in the reference either.

@@ -29,9 +29,11 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
-    EntityIndex, HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+    DimSpawnRequest, DimensionList, DimensionPlugins, DimensionTypeConfig, DimensionTypeId,
+    EntityIdCounter, EntityIndex, HasSkyLight, HasWeather, LevelEntropy, SeaLevel, WorldSave,
+    WorldSource,
 };
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
 use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
@@ -49,6 +51,8 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 
 #[derive(Clone)]
 pub(crate) struct DimensionFacts {
@@ -59,6 +63,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
     pub(crate) has_fast_lava: bool,
+    pub(crate) sea_level: SeaLevel,
 }
 
 impl DimensionFacts {
@@ -83,6 +88,7 @@ impl DimensionFacts {
             has_sky: dimension_type.has_skylight,
             has_weather: environment.can_have_weather,
             has_fast_lava: environment.has_fast_lava(),
+            sea_level: noise_sea_level(host, &request.dimension).unwrap_or_default(),
         })
     }
 
@@ -94,6 +100,20 @@ impl DimensionFacts {
             has_fast_lava: self.has_fast_lava,
         }
     }
+}
+
+fn noise_sea_level(host: &World, dimension: &ResourceKeyBuf<Dimension>) -> Option<SeaLevel> {
+    let entry = host
+        .get_resource::<DimensionGenerators>()?
+        .get(host.get_resource::<DimensionList>()?, dimension)?;
+    let ChunkGenerator::Noise(generator) = &entry.generator else {
+        return None;
+    };
+    let settings = host
+        .get_resource::<CurrentRegistries>()?
+        .registry::<NoiseGeneratorSettings>()?
+        .get(generator.settings)?;
+    Some(SeaLevel(settings.sea_level))
 }
 
 pub(crate) struct CollectedDimension {
@@ -236,6 +256,7 @@ fn spawn_dimension_entity(sub_app: &mut SubApp, facts: &DimensionFacts) {
     let mut dimension = sub_app.world_mut().spawn((
         DimensionBundle::new(facts.dimension.clone(), facts.type_config),
         DimensionTypeId(facts.dimension_type),
+        facts.sea_level,
     ));
     if facts.has_sky {
         dimension.insert(HasSkyLight);

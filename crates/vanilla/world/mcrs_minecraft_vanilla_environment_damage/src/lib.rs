@@ -6,6 +6,7 @@ mod drowning_types;
 mod hurt_mobs;
 mod hurt_players;
 mod hurt_step;
+mod rain;
 
 pub use block_damage_plugin::BlockDamagePlugin;
 pub use drowning_plugin::DrowningPlugin;

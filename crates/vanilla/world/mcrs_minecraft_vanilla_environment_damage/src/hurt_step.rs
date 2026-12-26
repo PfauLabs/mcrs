@@ -19,6 +19,7 @@ use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_voxel::BlockStateId;
 
 use crate::block_hurts::{BlockHurt, BlockHurts};
+use crate::rain::Rain;
 
 const BURN_DAMAGE: f32 = 1.0;
 const FIRE_DAMAGE: f32 = 1.0;
@@ -36,6 +37,7 @@ pub(crate) struct Victim {
     pub(crate) flammability: Flammability,
     pub(crate) spared_by_bush: bool,
     pub(crate) shift: bool,
+    pub(crate) height: f32,
 }
 
 #[derive(SystemParam)]
@@ -46,6 +48,7 @@ pub(crate) struct HurtStep<'w, 's> {
     rules: Option<Res<'w, GameRules>>,
     dimension: Single<'w, 's, Entity, With<Dimension>>,
     pending: ResMut<'w, PendingHits>,
+    rain: Rain<'w, 's>,
     writes: MessageWriter<'w, BlockSetRequest>,
 }
 
@@ -114,7 +117,9 @@ impl HurtStep<'_, '_> {
             push(&mut self.pending, victim, damage_type, amount);
         }
         let key = &victim.target.key;
-        let extinguish = fire.touch(touched, victim.flammability, key, self.clock.0);
+        let extinguish = fire.touch(touched, victim.flammability, key, self.clock.0, || {
+            self.rain.wets(victim.target.position, victim.height)
+        });
         if let Some(amount) = fire_damage {
             push(&mut self.pending, victim, types.in_fire, amount);
         }

@@ -7,7 +7,17 @@ use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::SectionPos;
 
 #[derive(Component, Default)]
+#[require(SeaLevel)]
 pub struct Dimension;
+
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeaLevel(pub i32);
+
+impl Default for SeaLevel {
+    fn default() -> Self {
+        Self(63)
+    }
+}
 
 #[derive(Component)]
 #[component(storage = "SparseSet")]

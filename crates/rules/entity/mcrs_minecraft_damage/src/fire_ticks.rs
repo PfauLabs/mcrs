@@ -76,6 +76,7 @@ impl FireTicks {
         flammability: Flammability,
         key: &EntityUuid,
         tick: u64,
+        in_rain: impl FnOnce() -> bool,
     ) -> Extinguish {
         let before = self.0;
         if !flammability.fire_immune {
@@ -93,6 +94,9 @@ impl FireTicks {
         } else {
             Extinguish::Nothing
         };
+        if self.is_burning() && in_rain() {
+            self.0 = 0;
+        }
         if !self.is_burning() && !raised {
             self.0 = if flammability.is_player {
                 -PLAYER_GRACE
@@ -195,8 +199,35 @@ mod tests {
             ("a burning player", PLAYER, 5, NOTHING, nothing, 5..=5),
         ] {
             let mut ticks = FireTicks::new(before);
-            assert_eq!(ticks.touch(contact, body, &key, 7), extinguish, "{name}");
+            let dry = || false;
+            assert_eq!(
+                ticks.touch(contact, body, &key, 7, dry),
+                extinguish,
+                "{name}"
+            );
             assert!(after.contains(&ticks.ticks()), "{name}: {ticks:?}");
+        }
+    }
+
+    #[test]
+    fn env_fir_007_rain_clears_a_burning_body_after_its_blocks_and_only_that() {
+        let key = EntityUuid::from_u128(1);
+        for (name, body, before, contact, asks, after) in [
+            ("a burning mob", MOB, 100, NOTHING, true, 0),
+            ("a burning player", PLAYER, 100, NOTHING, true, -20),
+            ("a mob in fire", MOB, 0, FIRE, true, 0),
+            ("a player ignites", PLAYER, -1, FIRE, true, 0),
+            ("a player warms up", PLAYER, -20, FIRE, false, -19),
+            ("a mob at rest", MOB, 0, NOTHING, false, 0),
+            ("water comes first", MOB, 100, WATER, false, 0),
+        ] {
+            let mut ticks = FireTicks::new(before);
+            let mut asked = false;
+            let _ = ticks.touch(contact, body, &key, 7, || {
+                asked = true;
+                true
+            });
+            assert_eq!((ticks.ticks(), asked), (after, asks), "{name}");
         }
     }
 

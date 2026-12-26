@@ -11,19 +11,20 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::block_hurts::{BlockHurts, BlockHurtsError};
+use crate::block_hurts::{BakeError, BlockHurts};
 use crate::drowning::tick_player_air;
 use crate::hurt_mobs::{BurningMobs, contacts_collected, hurt_mobs};
 use crate::hurt_players::{burn_players, touch_players};
+use crate::rain::RainTables;
 
 #[derive(Debug, Default)]
 pub struct BlockDamagePlugin;
 
 impl Plugin for BlockDamagePlugin {
     fn build(&self, app: &mut App) {
-        app.world_mut()
-            .get_resource_or_init::<DimensionBuilders>()
-            .share::<Baked<BlockHurts>>();
+        let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.share::<Baked<BlockHurts>>();
+        builders.share::<Baked<RainTables>>();
         app.add_dimension_plugin(BlockDamageDimensionPlugin);
     }
 
@@ -35,15 +36,17 @@ impl Plugin for BlockDamagePlugin {
     }
 }
 
-fn bake_tables(world: &mut World) -> Result<(), BlockHurtsError> {
+fn bake_tables(world: &mut World) -> Result<(), BakeError> {
     let blocks = world
         .get_resource::<Blocks>()
-        .ok_or(BlockHurtsError::Missing("Blocks"))?;
+        .ok_or(BakeError::Missing("Blocks"))?;
     let registries = world
         .get_resource::<CurrentRegistries>()
-        .ok_or(BlockHurtsError::Missing("CurrentRegistries"))?;
+        .ok_or(BakeError::Missing("CurrentRegistries"))?;
     let hurts = BlockHurts::bake(blocks, registries)?;
+    let rain = RainTables::bake(blocks, registries)?;
     world.insert_resource(Baked::new(hurts));
+    world.insert_resource(Baked::new(rain));
     Ok(())
 }
 
@@ -72,7 +75,10 @@ impl Plugin for BlockDamageDimensionPlugin {
                         .after(burn_players)
                         .after(tick_player_air),
                 )
-                    .run_if(resource_exists::<Baked<BlockHurts>>),
+                    .run_if(
+                        resource_exists::<Baked<BlockHurts>>
+                            .and_then(resource_exists::<Baked<RainTables>>),
+                    ),
             );
     }
 }

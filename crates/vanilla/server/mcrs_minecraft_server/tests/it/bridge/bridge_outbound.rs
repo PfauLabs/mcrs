@@ -188,6 +188,7 @@ fn a_joining_session_takes_broadcasts_from_its_login_on() {
             Id::checked(0, 1).unwrap(),
             OVERWORLD.into(),
             GameMode::Survival,
+            63,
         ),
         online_mode: false,
         enforces_secure_chat: false,

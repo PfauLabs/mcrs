@@ -7,8 +7,9 @@ use mcrs_minecraft_damage::{FireTicks, Flammability};
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::OnFire;
-use mcrs_minecraft_engine_entity_motion::{BlockContacts, Body};
+use mcrs_minecraft_engine_entity_motion::{BlockContacts, Body, body_dimensions};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -22,6 +23,7 @@ pub(crate) struct MobVictim {
     key: &'static EntityUuid,
     kind: &'static EntityType,
     body: &'static Body,
+    attributes: Option<&'static Attributes>,
     fire_immune: Option<&'static FireImmune>,
 }
 
@@ -40,6 +42,7 @@ impl MobVictimItem<'_, '_> {
             spared_by_bush: motion_row(*self.kind)
                 .is_some_and(|row| row.stuck_ignore.ignores(InsideEffect::SweetBerryBush)),
             shift: false,
+            height: body_dimensions(*self.kind, self.attributes).map_or(0.0, |body| body.height),
         }
     }
 }

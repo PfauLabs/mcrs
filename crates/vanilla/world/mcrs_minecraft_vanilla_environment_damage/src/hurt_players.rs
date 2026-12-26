@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_data::OnFire;
 use mcrs_minecraft_engine_entity_motion::BlockContacts;
-use mcrs_minecraft_engine_player_state::ShiftKey;
+use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::FluidContact;
@@ -20,6 +20,7 @@ pub(crate) struct PlayerVictim {
     entity: Entity,
     key: &'static EntityUuid,
     transform: &'static Transform,
+    body: PlayerBody,
     mode: &'static PlayerGameMode,
     shift: &'static ShiftKey,
     shown: Option<&'static OnFire>,
@@ -40,6 +41,7 @@ impl PlayerVictimItem<'_, '_> {
             },
             spared_by_bush: false,
             shift: self.shift.0,
+            height: self.body.dimensions().height,
         }
     }
 }

@@ -82,7 +82,12 @@ fn dimension_type(app: &App, name: &str) -> Id<DimensionType> {
 }
 
 fn current(name: &str, dimension_type: Id<DimensionType>) -> CurrentDimension {
-    let sent = PlayerSpawnInfo::new(dimension_type, name.parse().unwrap(), GameMode::Survival);
+    let sent = PlayerSpawnInfo::new(
+        dimension_type,
+        name.parse().unwrap(),
+        GameMode::Survival,
+        63,
+    );
     CurrentDimension {
         key: sent.dimension,
         dimension_type,
@@ -129,6 +134,7 @@ fn receive_respawn(
             dimension_type,
             dimension.parse().unwrap(),
             GameMode::Survival,
+            63,
         ),
         data_to_keep: KeptPlayerData::new(),
     };
@@ -371,6 +377,7 @@ fn the_new_level_enters_before_a_packet_that_follows_the_respawn_in_the_same_fra
             nether,
             "minecraft:the_nether".parse().unwrap(),
             GameMode::Survival,
+            63,
         ),
         data_to_keep: KeptPlayerData::new(),
     };
@@ -406,6 +413,7 @@ fn a_dimension_type_outside_the_session_registries_drops_the_connection() {
             Id::checked(u16::try_from(count).unwrap(), count + 1).unwrap(),
             "minecraft:overworld".parse().unwrap(),
             GameMode::Survival,
+            63,
         )
     };
 
@@ -584,6 +592,7 @@ fn a_respawn_starts_a_level_only_for_another_dimension_key() {
         overworld,
         "minecraft:overworld".parse().unwrap(),
         GameMode::Survival,
+        63,
     );
     receive(&mut app, connection, &login).unwrap();
     game_event(&mut app, GameEventKind::RainLevelChange(0.7));

@@ -37,18 +37,15 @@ pub(crate) struct BlockHurts {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub(crate) enum BlockHurtsError {
-    #[error("the resource {0} is not installed")]
+pub(crate) enum BakeError {
+    #[error("{0} is not installed")]
     Missing(&'static str),
     #[error("the block states do not fit one table")]
     TooManyRows,
 }
 
 impl BlockHurts {
-    pub(crate) fn bake(
-        blocks: &Blocks,
-        registries: &CurrentRegistries,
-    ) -> Result<Self, BlockHurtsError> {
+    pub(crate) fn bake(blocks: &Blocks, registries: &CurrentRegistries) -> Result<Self, BakeError> {
         let id = |key| damage_type_id(registries, key);
         let rows = blocks.states().map(|state| block_hurt(blocks, state));
         Ok(Self {
@@ -61,7 +58,7 @@ impl BlockHurts {
                 sweet_berry_bush: id(damage_type_keys::SWEET_BERRY_BUSH),
                 hot_floor: id(damage_type_keys::HOT_FLOOR),
             },
-            states: StateTable::from_rows(rows, |row| *row).ok_or(BlockHurtsError::TooManyRows)?,
+            states: StateTable::from_rows(rows, |row| *row).ok_or(BakeError::TooManyRows)?,
         })
     }
 
