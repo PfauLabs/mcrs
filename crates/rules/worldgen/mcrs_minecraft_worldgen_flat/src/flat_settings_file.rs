@@ -19,7 +19,7 @@ pub struct FlatSettingsFile {
     pub lakes: bool,
     #[serde(
         default,
-        deserialize_with = "if_it_decodes",
+        deserialize_with = "structure_overrides",
         skip_serializing_if = "Option::is_none"
     )]
     pub structure_overrides: Option<KeySet<StructureSet>>,
@@ -36,14 +36,17 @@ fn fallback_biome() -> ResourceLocationBuf {
 }
 
 fn biome<'de, D: Deserializer<'de>>(deserializer: D) -> Result<ResourceLocationBuf, D::Error> {
-    if_it_decodes(deserializer).map(|biome| biome.unwrap_or_else(fallback_biome))
+    Ok(match Either::<_, IgnoredAny>::deserialize(deserializer)? {
+        Either::Left(biome) => biome,
+        Either::Right(_) => fallback_biome(),
+    })
 }
 
-fn if_it_decodes<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+fn structure_overrides<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    Ok(match Either::<T, IgnoredAny>::deserialize(deserializer)? {
-        Either::Left(value) => Some(value),
+) -> Result<Option<KeySet<StructureSet>>, D::Error> {
+    Ok(match Either::<_, IgnoredAny>::deserialize(deserializer)? {
+        Either::Left(sets) => Some(sets),
         Either::Right(_) => None,
     })
 }
