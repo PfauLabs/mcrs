@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod interned_names;
+mod listed_tags;
 mod number_seed;
 mod page_bound;
 mod saved;
@@ -17,6 +18,8 @@ mod wire_writer;
 mod written;
 
 pub use interned_names::InternedNames;
+pub use listed_tags::list_tag_members;
+pub use listed_tags::listed_text;
 pub use saved::Saved;
 pub use saved_place::SavedPlace;
 pub use saved_seed::SavedSeed;

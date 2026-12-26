@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_region_file.workspace = true
 mcrs_minecraft_nbt.workspace = true

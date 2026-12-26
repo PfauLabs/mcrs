@@ -6,6 +6,7 @@ use bevy_ecs::resource::Resource;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
@@ -80,6 +81,7 @@ pub(crate) struct StepBlockEntities<'a> {
     pub(crate) block_entities: &'a BlockEntities<'a, 'a>,
     pub(crate) blocks: &'a Blocks,
     pub(crate) writes: &'a [BlockWrite],
+    pub(crate) names: Option<RegistryNames<'a>>,
 }
 
 impl StepBlockEntities<'_> {
@@ -93,7 +95,7 @@ impl StepBlockEntities<'_> {
         if replaced {
             return None;
         }
-        match block_entity_update(block_entity, state, self.blocks) {
+        match block_entity_update(block_entity, state, self.blocks, self.names.as_ref()) {
             Ok(update) => update.map(PacketPayload::BlockEntityData),
             Err(error) => {
                 tracing::warn!(%error, %pos, "encoding a block entity update");

@@ -26,6 +26,7 @@ use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
+use mcrs_minecraft_item_registries::registry_names::{ListedNames, RegistryNames};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::chunk::{LightData, SectionDirectBits};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
@@ -371,6 +372,7 @@ pub(crate) fn land_viewed_columns(
     mut versions: MessageWriter<ColumnVersion>,
     mut changes: MessageWriter<ColumnChange>,
     mut taken: Local<Vec<ReadyColumn>>,
+    listed: ListedNames,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
@@ -411,6 +413,7 @@ pub(crate) fn land_viewed_columns(
         direct_bits,
         &blocks,
         light,
+        listed.get().as_ref(),
         &mut streams,
         &mut versions,
     );
@@ -623,13 +626,20 @@ fn encode_ready(
     direct_bits: SectionDirectBits,
     blocks: &Blocks,
     light: StoredLight,
+    names: Option<&RegistryNames<'_>>,
     streams: &mut ColumnStreams,
     versions: &mut MessageWriter<ColumnVersion>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
         for column in ready {
-            column.packet =
-                encode_stored_column(column.column, &column.stored, direct_bits, blocks, light);
+            column.packet = encode_stored_column(
+                column.column,
+                &column.stored,
+                direct_bits,
+                blocks,
+                light,
+                names,
+            );
         }
     };
     let pool = ComputeTaskPool::try_get();
@@ -686,6 +696,7 @@ fn publish_ready_columns(
     traces: Option<Res<ColumnTraceLog>>,
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
+    listed: ListedNames,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
@@ -713,6 +724,7 @@ fn publish_ready_columns(
             direct_bits,
             &blocks,
             light,
+            listed.get().as_ref(),
             &mut streams,
             &mut versions,
         );

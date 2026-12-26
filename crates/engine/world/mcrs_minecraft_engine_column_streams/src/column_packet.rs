@@ -18,6 +18,7 @@ use tracing::warn;
 use crate::block_entity_packet::packet_entry;
 use crate::light_codec::{build_fullbright_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 
 pub(crate) fn section_direct_bits(
     blocks: &Blocks,
@@ -58,6 +59,7 @@ pub(crate) fn encode_stored_column(
     direct_bits: SectionDirectBits,
     blocks: &Blocks,
     light: StoredLight,
+    names: Option<&RegistryNames<'_>>,
 ) -> Option<Bytes> {
     let mut data = Vec::with_capacity(16 * 1024);
     for section in &stored.sections {
@@ -84,7 +86,7 @@ pub(crate) fn encode_stored_column(
             let state = stored
                 .block_state(column, entry.position())
                 .unwrap_or(BlockStateId::AIR);
-            match packet_entry(entry, state, blocks) {
+            match packet_entry(entry, state, blocks, names) {
                 Ok(entry) => Some(entry),
                 Err(err) => {
                     warn!(%err, "encoding a block entity for the wire");
@@ -255,6 +257,7 @@ mod tests {
             direct_bits,
             blocks,
             StoredLight::Fullbright,
+            None,
         )
         .expect("the column encodes");
 

@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_engine_world::DimensionBuilders;
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_numeric::Divisor;
@@ -274,6 +275,7 @@ struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> {
     definitions: Res<'w, Blocks>,
     time: Res<'w, GameTime>,
     config: Res<'w, BlockSimulationConfig>,
+    names: ListedNames<'w>,
 }
 
 #[derive(SystemParam)]
@@ -555,6 +557,7 @@ fn run_block_simulation<B, D>(
                     block_entities: &block_entities,
                     blocks: definitions,
                     writes: &out.writes,
+                    names: kernel.names.get(),
                 };
                 outlets.marks.broadcast(
                     &volume.view,
@@ -612,6 +615,7 @@ fn run_block_simulation<B, D>(
         block_entities: &block_entities,
         blocks: definitions,
         writes: &out.writes,
+        names: kernel.names.get(),
     };
     scratch.unheard.broadcast(
         &volume.view,
