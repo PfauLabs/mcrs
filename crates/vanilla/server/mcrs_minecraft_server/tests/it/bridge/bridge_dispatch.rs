@@ -4,6 +4,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockEvent, ClientboundBlockUpdate,
 };
 
+use crate::support::sand_as_tag_and_as_members;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
@@ -30,6 +31,9 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::AttributeSet;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
     FrameBuffers, FrameJobs, FrameLane, Inbound, Peer, RawConnection, Recipients, SharedAppend,
@@ -52,6 +56,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithL
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_replication::{
     AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
 };
@@ -831,6 +837,40 @@ fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
     assert!(!on_the_tick.contains(SESSION_ENDED), "{on_the_tick}");
     assert!(on_the_writer.contains(SESSION_ENDED), "{on_the_writer}");
     assert!(holds(&last_body(&wire), b"Goodbye."));
+}
+
+#[test]
+fn a_kick_reaches_a_client_without_the_tag_as_the_members() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    world.insert_resource(SetForm::Members);
+    world.insert_resource(CurrentRegistries::new(test_registries().clone()));
+    world.insert_resource(test_item_table());
+    let (tagged, members) = sand_as_tag_and_as_members();
+    let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, PROTOCOL_26_3);
+    world.entity_mut(connection).insert(ConnectionState::Game);
+    let dim = Entity::from_raw_u32(700).unwrap();
+    let (_, session) = mock_connection::register_player(&mut world, connection, dim);
+    world.write_message(OutboundPlayerPacket {
+        target: PacketTarget::SinglePlayer(session),
+        data: PacketPayload::Disconnect {
+            cause: DisconnectCause::Kicked,
+            reason: tagged,
+        },
+    });
+
+    mock_connection::run_system(&mut world, bridge_outbound);
+    run_dispatch(&mut world);
+    world.flush();
+    let mut wire = Vec::new();
+    runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+
+    let mut scratch = Vec::new();
+    let expected = write_text(&members, &NoNames, &mut scratch).expect("the text encodes");
+    assert!(holds(&last_body(&wire), expected.as_bytes()));
 }
 
 #[test]

@@ -338,7 +338,7 @@ mod tests {
         let mut scratch = Vec::new();
         let text = mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text(value);
         write_text(&text, &NoNames, &mut scratch)
-            .expect("the text encodes")
+            .unwrap()
             .into_owned()
     }
 }

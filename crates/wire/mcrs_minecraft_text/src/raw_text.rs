@@ -23,12 +23,6 @@ impl RawText<'_> {
         &self.0
     }
 
-    pub fn copy_from(&mut self, other: &RawText<'_>) {
-        let bytes = self.0.to_mut();
-        bytes.clear();
-        bytes.extend_from_slice(other.as_bytes());
-    }
-
     #[must_use]
     pub fn reborrow(&self) -> RawText<'_> {
         RawText(Cow::Borrowed(&self.0))

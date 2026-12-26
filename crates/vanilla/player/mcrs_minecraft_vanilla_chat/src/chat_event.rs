@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{
-    DisguisedLine, PacketPayload, PacketTarget, UnsignedPlayerChat, to_target,
+    DisguisedLine, OutboundPlayerPacket, PacketPayload, PacketTarget, UnsignedPlayerChat, to_target,
 };
 use mcrs_minecraft_engine_shared::HiddenBy;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -36,6 +36,55 @@ pub struct ChatEvent {
     pub cancelled: bool,
 }
 
+#[derive(Clone)]
+enum Said {
+    Signed {
+        sender: Uuid,
+        body: PlayerBody,
+        unsigned_content: Option<Text>,
+    },
+    Disguised(Text),
+}
+
+#[derive(Clone)]
+struct Line {
+    said: Said,
+    sender_name: Text,
+}
+
+impl Line {
+    fn delivered(self, delivery: Delivery) -> OutboundPlayerPacket {
+        let Delivery {
+            recipient,
+            chat_type,
+            target_name,
+        } = delivery;
+        let sender_name = self.sender_name;
+        let payload = match self.said {
+            Said::Signed {
+                sender,
+                body,
+                unsigned_content,
+            } => PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
+                sender,
+                content: body.text,
+                timestamp: body.timestamp,
+                unsigned_content,
+                chat_type,
+                sender_name,
+                target_name,
+            })),
+            Said::Disguised(message) => PacketPayload::DisguisedChat(Box::new(DisguisedLine {
+                message,
+                chat_type,
+                sender_name,
+                target_name,
+            })),
+        };
+        to_target(recipient, payload)
+    }
+}
+
 pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
     world.trigger_ref(&mut message);
     if message.cancelled {
@@ -45,36 +94,33 @@ pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
         .player
         .and_then(|player| world.get::<HiddenBy>(player))
         .is_some_and(HiddenBy::hides_row);
-    let player_body = message
-        .body
-        .as_ref()
-        .filter(|_| !unlisted)
-        .zip(message.sender.uuid)
-        .map(|(body, uuid)| {
-            let plain = message.content.collapse_to_string() == Some(body.text.as_str());
-            (body, uuid, (!plain).then(|| message.content.clone()))
-        });
-    for delivery in &message.deliveries {
-        let target_name = delivery.target_name.clone();
-        let payload = match &player_body {
-            Some((body, uuid, unsigned_content)) => {
-                PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
-                    sender: *uuid,
-                    content: body.text.clone(),
-                    timestamp: body.timestamp,
-                    unsigned_content: unsigned_content.clone(),
-                    chat_type: delivery.chat_type,
-                    sender_name: message.sender.name.clone(),
-                    target_name,
-                }))
+    let ChatEvent {
+        sender,
+        content,
+        body,
+        mut deliveries,
+        ..
+    } = message;
+    let Some(last) = deliveries.pop() else {
+        return;
+    };
+    let said = match body.filter(|_| !unlisted).zip(sender.uuid) {
+        Some((body, uuid)) => {
+            let plain = content.collapse_to_string() == Some(body.text.as_str());
+            Said::Signed {
+                sender: uuid,
+                body,
+                unsigned_content: (!plain).then_some(content),
             }
-            None => PacketPayload::DisguisedChat(Box::new(DisguisedLine {
-                message: message.content.clone(),
-                chat_type: delivery.chat_type,
-                sender_name: message.sender.name.clone(),
-                target_name,
-            })),
-        };
-        world.write_message(to_target(delivery.recipient.clone(), payload));
+        }
+        None => Said::Disguised(content),
+    };
+    let line = Line {
+        said,
+        sender_name: sender.name,
+    };
+    for delivery in deliveries {
+        world.write_message(line.clone().delivered(delivery));
     }
+    world.write_message(line.delivered(last));
 }

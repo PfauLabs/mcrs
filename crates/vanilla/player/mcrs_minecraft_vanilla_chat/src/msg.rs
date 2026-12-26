@@ -58,8 +58,10 @@ fn run(
             targets,
         )?;
         let count = i32::try_from(targets.len()).map_err(|_| CommandFailure::failed())?;
-        let mut deliveries = Vec::with_capacity(targets.len().saturating_mul(2));
+        let mut deliveries = Vec::with_capacity(targets.len().saturating_add(1));
+        let mut listeners = Vec::new();
         for target in targets.players() {
+            let own = PacketTarget::SinglePlayer(target.session);
             if let Some(recipient) = &source.recipient {
                 deliveries.push(Delivery {
                     recipient: recipient.clone(),
@@ -67,8 +69,19 @@ fn run(
                     target_name: Some(target.display_name()),
                 });
             }
+            if source.recipient.as_ref() == Some(&own) {
+                deliveries.push(Delivery {
+                    recipient: own,
+                    chat_type: incoming,
+                    target_name: None,
+                });
+            } else {
+                listeners.push(target.session);
+            }
+        }
+        if !listeners.is_empty() {
             deliveries.push(Delivery {
-                recipient: PacketTarget::SinglePlayer(target.session),
+                recipient: PacketTarget::PlayerSet(listeners.into()),
                 chat_type: incoming,
                 target_name: None,
             });

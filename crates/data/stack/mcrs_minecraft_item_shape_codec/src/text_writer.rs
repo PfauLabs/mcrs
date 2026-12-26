@@ -9,8 +9,6 @@ use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
 use mcrs_minecraft_wire::{Decode, Encode, Result};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use crate::saved_walk::{SavedSink, walk_saved};
 use crate::stack_key::TAG_MARKER;
@@ -55,19 +53,15 @@ pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text
     if !may_list(bytes, names) {
         return None;
     }
-    relisted(&TextTape::binary(bytes), names)
-}
-
-fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
-    names.lists_tags() && bytes.contains(&TAG)
-}
-
-fn relisted<T: DeserializeOwned, L: NameLookup>(value: &impl Serialize, names: &L) -> Option<T> {
-    let mut tag = to_nbt_tag(value).ok()?;
+    let mut tag = to_nbt_tag(&TextTape::binary(bytes)).ok()?;
     if !walk_tag(&mut tag, names) {
         return None;
     }
     from_tag(tag).ok()
+}
+
+fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
+    names.lists_tags() && bytes.contains(&TAG)
 }
 
 fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) -> bool {

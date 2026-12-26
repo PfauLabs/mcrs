@@ -18,16 +18,20 @@ use mcrs_minecraft_engine_tab_list::{
     TabName, TabOrder, TabPlayer, TabPlayers, TabPrefix, TabSkin, TabText, ViewsList,
 };
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{IntoText, RawText, Text};
 
 use super::player_list::{FAR, JOINER, Lobby, NEAR};
 use crate::host_app::{self, sent_to};
+use crate::support::sand_as_tag_and_as_members;
 
 const PROFILE: u8 = 0x01;
 const GAME_MODE: u8 = 0x04;
@@ -900,4 +904,44 @@ fn the_latencies_of_a_crowd_go_out_over_the_period_and_a_late_client_gets_what_t
         let live = late.entries.values().filter(|entry| entry.ping == 900);
         assert!(live.count() < 20, "the joiner gets the shown latencies");
     }
+}
+
+#[test]
+fn a_tab_name_and_a_header_reach_a_client_without_the_tag_as_the_members() {
+    let mut watched = Watched::start();
+    let world = watched.lobby.server.app.world_mut();
+    world.insert_resource(SetForm::Members);
+    let (tagged, members) = sand_as_tag_and_as_members();
+    let offline = TabPlayer(Uuid::from_u128(8));
+    world.spawn((
+        TabList,
+        DefaultTabList,
+        TabHeader(tagged.clone()),
+        children![(offline, TabName(tagged))],
+    ));
+    let packets = watched.lobby.server.ticks_all(3);
+
+    let mut sent = Vec::new();
+    for packet in sent_to(watched.near.session, packets) {
+        if let PacketPayload::TabList(list) = &packet {
+            sent.push(list.header.clone().into_owned());
+        }
+        for (id, body) in host_app::player_info(&[packet]) {
+            if id != ClientboundPlayerInfoUpdate::ID {
+                continue;
+            }
+            let update = ClientboundPlayerInfoUpdate::decode(&mut &body[..]).unwrap();
+            sent.extend(
+                update
+                    .entries
+                    .iter()
+                    .filter_map(|entry| entry.display_name.clone())
+                    .map(RawText::into_owned),
+            );
+        }
+    }
+
+    let mut scratch = Vec::new();
+    let expected = write_text(&members, &NoNames, &mut scratch).expect("the text encodes");
+    assert_eq!(sent, [expected.clone(), expected]);
 }

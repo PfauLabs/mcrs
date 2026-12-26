@@ -105,7 +105,7 @@ mod tests {
             connection,
             &ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: raw_text("fell"),
+                message: raw_text("fell").unwrap(),
             },
         )
         .unwrap();
@@ -133,7 +133,7 @@ mod tests {
         session
             .receive(ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: raw_text("fell"),
+                message: raw_text("fell").unwrap(),
             })
             .unwrap();
         session.app.update();
@@ -144,11 +144,9 @@ mod tests {
         );
     }
 
-    fn raw_text(value: &'static str) -> RawText<'static> {
+    fn raw_text(value: &'static str) -> mcrs_minecraft_protocol::Result<RawText<'static>> {
         let mut scratch = Vec::new();
         let text = mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text(value);
-        write_text(&text, &NoNames, &mut scratch)
-            .expect("the text encodes")
-            .into_owned()
+        Ok(write_text(&text, &NoNames, &mut scratch)?.into_owned())
     }
 }
