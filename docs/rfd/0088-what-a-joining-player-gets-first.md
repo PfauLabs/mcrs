@@ -169,6 +169,26 @@ plugin does not write them.
 
 ## Result
 
+The next table compares the two orders of the map data. Each value is the mean of the medians of two
+runs, in seconds. "Late maps" is the first version, with all map data in the last step. "Near maps" is
+the order of section 1.
+
+| Case | Order | 25 columns | 44 maps | Full view |
+|---|---|---|---|---|
+| 200 players evenly, 900 Mbit/s | late maps | 0.20 | 0.35 | 0.35 |
+| | near maps | 0.20 | 0.25 | 0.35 |
+| 2300 players, 900 Mbit/s | late maps | 0.86 | 5.38 | 2.69 |
+| | near maps | 0.80 | 1.40 | 5.19 |
+| 800 players, 300 Mbit/s | late maps | 1.27 | 5.87 | 3.53 |
+| | near maps | 1.51 | 2.42 | 5.34 |
+
+The maps of this lobby need about as many bytes as the far columns. In a wave on a full link, the maps
+thus come 3.5 to 4 seconds earlier, and the full view comes about 2 seconds later. With 2300 players, the
+full view is then later than before this RFD, 5.19 seconds instead of 4.28. When the link is not full,
+only the maps change.
+
+All other values of this section are from the first version, with late maps.
+
 The runs used a real lobby map, view distance 3 and a `release` build. A join needs about 385 KB. The
 players joined in groups of 150 in 5 seconds, unless a row says otherwise. The clients were test clients,
 and the link was a limited loopback link.
@@ -215,9 +235,7 @@ with one value gives only the median.
 
 ### What gets worse
 
-- **The map pictures come later.** In the large waves, all 44 maps of the wall arrive after 5.3 to 5.8
-  seconds instead of 3 to 4. With 200 players they arrive after 0.34 seconds instead of 0.24. The frames
-  show empty maps until then.
+- **A large wall of maps delays the far columns of a wave.** The first table of this section shows it.
 - **The last players of a wave wait longest for the far columns.** They get their near columns early, but
   the far columns wait for room in the window.
 
@@ -255,7 +273,7 @@ with one value gives only the median.
 
 - A lobby behind a proxy shows late near columns, because the narrow link is behind the proxy.
 - A lobby shows that the replicated entities delay the near columns. They then need a place in the order.
-- A real server shows that the late map pictures disturb its players more than late columns.
+- A real server shows that the late far columns disturb its players more than late map pictures.
 - A link of a real server is idle, and players still wait for the window. The floor is then too small.
 - A link of a real server is much slower than 300 Mbit/s. The floor is then possibly too large.
 
