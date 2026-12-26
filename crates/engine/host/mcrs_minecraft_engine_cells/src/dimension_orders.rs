@@ -8,7 +8,8 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageReader};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
+use bevy_ecs::schedule::SystemCondition;
+use bevy_ecs::system::{Commands, IntoSystem, Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{IoTaskPool, Task};
@@ -603,19 +604,50 @@ pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
 }
 
 fn start_list_is_resolved(host: &World) -> bool {
+    start_orders_left_behind(
+        host.get_resource::<DeletedFolder>(),
+        host.get_resource::<CalledOrders>(),
+        host.get_resource::<RunningOrders>(),
+        |step| !matches!(step, OrderStep::Opening(_)),
+    )
+}
+
+fn start_orders_left_behind(
+    deleted: Option<&DeletedFolder>,
+    called: Option<&CalledOrders>,
+    running: Option<&RunningOrders>,
+    waits_for: fn(&OrderStep) -> bool,
+) -> bool {
     let is_start = |called: &CalledOrder| matches!(called.caller, Caller::Start(_));
-    let asked = host
-        .get_resource::<DeletedFolder>()
-        .is_some_and(|deleted| !matches!(deleted, DeletedFolder::BeforeStart));
-    let called = host
-        .get_resource::<CalledOrders>()
-        .is_some_and(|called| called.arrived.iter().chain(&called.held).any(is_start));
-    let resolving = host.get_resource::<RunningOrders>().is_some_and(|running| {
-        running.orders.iter().any(|running| {
-            is_start(&running.called) && !matches!(running.step, OrderStep::Opening(_))
-        })
+    let asked = deleted.is_some_and(|deleted| !matches!(deleted, DeletedFolder::BeforeStart));
+    let queued =
+        called.is_some_and(|called| called.arrived.iter().chain(&called.held).any(is_start));
+    let waiting = running.is_some_and(|running| {
+        running
+            .orders
+            .iter()
+            .any(|running| is_start(&running.called) && waits_for(&running.step))
     });
-    asked && !called && !resolving
+    asked && !queued && !waiting
+}
+
+pub fn start_dimensions_ended() -> impl SystemCondition<()> {
+    IntoSystem::into_system(no_start_order_is_left)
+}
+
+fn no_start_order_is_left(
+    start_list: Option<Res<StartList>>,
+    deleted: Option<Res<DeletedFolder>>,
+    called: Option<Res<CalledOrders>>,
+    running: Option<Res<RunningOrders>>,
+) -> bool {
+    start_list.is_none()
+        || start_orders_left_behind(
+            deleted.as_deref(),
+            called.as_deref(),
+            running.as_deref(),
+            |_| true,
+        )
 }
 
 pub(crate) fn answer_ended_openings(
