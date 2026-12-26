@@ -1,11 +1,9 @@
 use crate::ControlFlags;
 use glam::DVec3;
-use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MobView {
-    pub mob: EntityId,
     pub key: EntityUuid,
     pub position: DVec3,
     pub eye_height: f32,

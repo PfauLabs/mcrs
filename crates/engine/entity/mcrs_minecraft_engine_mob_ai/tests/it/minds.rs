@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
@@ -254,6 +255,18 @@ fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() 
         errands.steps(5);
         assert_eq!(errands.progress(pig), Some(progress), "{travel:?}");
     }
+}
+
+#[test]
+fn ord_010_a_mob_without_attributes_evaluates_its_mind() {
+    let mut errands = errands_with(|app| {
+        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
+    });
+    let pig = errands.pig(1, [0, 0, 0]);
+    let world = errands.scene.app.world_mut();
+    world.entity_mut(pig).remove::<Attributes>();
+    errands.steps(10);
+    assert_eq!(side(&errands, pig), -1.0);
 }
 
 #[test]

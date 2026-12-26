@@ -93,7 +93,7 @@ fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     );
     let mut best: Option<(f64, PlayerRow)> = None;
     for row in turn.players.players() {
-        if !row.is_qualified() || row.vehicle == Some(view.mob) {
+        if !row.is_qualified() || row.vehicle == Some(view.key) {
             continue;
         }
         let reach = (range * f64::from(row.visibility)).max(2.0);

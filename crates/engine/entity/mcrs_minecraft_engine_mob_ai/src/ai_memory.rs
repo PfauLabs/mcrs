@@ -70,7 +70,6 @@ impl AiMemory {
             .filter(|(set, _)| *set)
             .fold(MobFlags::NONE, |flags, (_, flag)| flags.union(flag));
         MobView {
-            mob: sensed.id,
             key: sensed.key,
             position,
             eye_height: sensed.eye_height,

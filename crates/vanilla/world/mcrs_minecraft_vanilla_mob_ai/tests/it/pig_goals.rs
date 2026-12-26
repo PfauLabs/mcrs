@@ -32,7 +32,6 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         .is_some_and(|pond| pond.holds(BlockPos::from(position)));
     let flags = MobFlags::ALIVE.union(MobFlags::ON_GROUND);
     MobView {
-        mob: EntityId(0),
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.0,

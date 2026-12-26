@@ -10,7 +10,7 @@ pub struct PlayerRow {
     pub eye_height: f32,
     pub flags: PlayerFlags,
     pub visibility: f32,
-    pub vehicle: Option<EntityId>,
+    pub vehicle: Option<EntityUuid>,
 }
 
 impl PlayerRow {
