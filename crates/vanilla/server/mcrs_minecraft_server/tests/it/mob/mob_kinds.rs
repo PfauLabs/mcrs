@@ -56,6 +56,7 @@ impl MobAi for Walker {
     fn rules(&self) -> &'static AiRules {
         &AiRules {
             idle_reset_range: 0.0,
+            floats: false,
         }
     }
 

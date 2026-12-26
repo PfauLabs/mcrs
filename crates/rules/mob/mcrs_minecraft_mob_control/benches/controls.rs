@@ -65,7 +65,7 @@ fn mobs() -> Vec<Mob> {
                     ..Intents::default()
                 },
             };
-            control.apply(&intents, position);
+            control.apply(&intents);
             let input = ControlInput {
                 tick: 0,
                 position,
@@ -96,7 +96,7 @@ fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3
     outputs.clear();
     outputs.extend(
         mobs.iter_mut()
-            .map(|mob| mob.control.before_travel(&mob.input, &PIG_LOOK)),
+            .map(|mob| mob.control.before_travel(&mob.input, &PIG_LOOK, |_| false)),
     );
     let mut timed = start.elapsed();
     ends.clear();

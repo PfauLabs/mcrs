@@ -1,6 +1,6 @@
-use glam::DVec3;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_voxel::BlockPos;
 
 use crate::ControlInput;
 use crate::ControlOutput;
@@ -34,9 +34,9 @@ impl MobControl {
         self.follower.end_reason()
     }
 
-    pub fn apply(&mut self, intents: &Intents, position: DVec3) {
+    pub fn apply(&mut self, intents: &Intents) {
         if let Some(path) = &intents.path {
-            self.follower.apply(path, position);
+            self.follower.apply(path);
         }
         if let Some(look) = &intents.look {
             self.look.apply(look);
@@ -47,8 +47,9 @@ impl MobControl {
         &mut self,
         input: &ControlInput,
         defaults: &LookDefaults,
+        has_floatable_fluid: impl Fn(BlockPos) -> bool,
     ) -> ControlOutput {
-        let followed = self.follower.step(input);
+        let followed = self.follower.step(input, has_floatable_fluid);
         if let Some(wanted) = followed.wanted {
             self.movement.set_wanted(wanted);
         }

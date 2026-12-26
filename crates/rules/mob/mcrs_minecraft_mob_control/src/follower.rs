@@ -12,12 +12,12 @@ pub struct Follower {
     speed_modifier: f32,
     floor: Option<f64>,
     ticks: u64,
-    stuck: StuckCheck,
+    stuck: Option<StuckCheck>,
     timeout: Timeout,
     end_reason: Option<PathEnd>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct StuckCheck {
     tick: u64,
     position: DVec3,
@@ -99,13 +99,14 @@ impl Follower {
             }
         }
         if outcome == PathAcceptance::Changed {
-            self.start_path(temporary_position(input, has_floatable_fluid));
+            self.start_path();
+            self.reset_stuck(temporary_position(input, has_floatable_fluid));
         }
         self.speed_modifier = speed_modifier;
         outcome
     }
 
-    pub fn apply(&mut self, intent: &PathIntent, position: DVec3) {
+    pub fn apply(&mut self, intent: &PathIntent) {
         match *intent {
             PathIntent::Walk {
                 target,
@@ -118,8 +119,7 @@ impl Follower {
                     self.path.clear();
                     self.path.target = node.position;
                     self.path.nodes.push(node);
-                    let temporary = DVec3::new(position.x, (position.y + 0.5).floor(), position.z);
-                    self.start_path(temporary);
+                    self.start_path();
                 }
                 self.floor = Some(target.y);
                 self.speed_modifier = speed_modifier;
@@ -128,9 +128,13 @@ impl Follower {
         }
     }
 
-    pub fn step(&mut self, input: &ControlInput) -> FollowerStep {
+    pub fn step(
+        &mut self,
+        input: &ControlInput,
+        has_floatable_fluid: impl Fn(BlockPos) -> bool,
+    ) -> FollowerStep {
         let floor = self.floor;
-        self.step_with(input, |_| false, |_| floor)
+        self.step_with(input, has_floatable_fluid, |_| floor)
     }
 
     pub fn step_with(
@@ -139,11 +143,16 @@ impl Follower {
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
         floor_level: impl Fn(BlockPos) -> Option<f64>,
     ) -> FollowerStep {
+        let started = self.ticks;
         self.ticks = self.ticks.saturating_add(1);
         let Some(node) = self.path.nodes.get(self.path.next) else {
             return FollowerStep::default();
         };
         let temporary = temporary_position(input, has_floatable_fluid);
+        let stuck = *self.stuck.get_or_insert(StuckCheck {
+            tick: started,
+            position: temporary,
+        });
         let can_update = input.flags.contains(BodyFlags::ON_GROUND)
             || input.flags.contains(BodyFlags::IN_LIQUID)
             || input.flags.contains(BodyFlags::PASSENGER);
@@ -162,11 +171,11 @@ impl Follower {
             }
         }
         if can_update {
-            if self.ticks.saturating_sub(self.stuck.tick) > STUCK_TICKS {
+            if self.ticks.saturating_sub(stuck.tick) > STUCK_TICKS {
                 let speed = input.speed;
                 let scale = if speed >= 1.0 { speed } else { speed * speed };
                 let reach = f64::from(scale * STUCK_TICKS as f32 * 0.25);
-                let moved = temporary.distance_squared(self.stuck.position);
+                let moved = temporary.distance_squared(stuck.position);
                 self.reset_stuck(temporary);
                 if moved < reach * reach {
                     return self.end(PathEnd::Stuck);
@@ -243,14 +252,14 @@ impl Follower {
     }
 
     fn reset_stuck(&mut self, position: DVec3) {
-        self.stuck = StuckCheck {
+        self.stuck = Some(StuckCheck {
             tick: self.ticks,
             position,
-        };
+        });
     }
 
-    fn start_path(&mut self, position: DVec3) {
-        self.reset_stuck(position);
+    fn start_path(&mut self) {
+        self.stuck = None;
         self.timeout = Timeout::default();
         self.end_reason = None;
     }

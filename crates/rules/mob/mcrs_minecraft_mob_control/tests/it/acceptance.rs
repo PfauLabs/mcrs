@@ -21,11 +21,11 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
         BlockPos::new(11, 0, 0),
     ]);
     let mut follower = fixture::following(route.clone(), &input);
-    assert_eq!(follower.step(&input).ended, None);
+    assert_eq!(follower.step(&input, |_| false).ended, None);
     assert_eq!(follower.path().unwrap().next, 1);
     for tick in 1..=100 {
         input.tick = tick;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(follower.step(&input, |_| false).ended, None);
     }
     let mut result = route;
     result.target = BlockPos::new(12, 0, 0);
@@ -48,7 +48,7 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     assert_eq!(kept.nodes[1].malus, 0.0);
     assert_eq!(kept.target, BlockPos::new(12, 0, 0));
     assert_eq!(kept.reach, 2);
-    assert_eq!(follower.step(&input).ended, Some(PathEnd::Stuck));
+    assert_eq!(follower.step(&input, |_| false).ended, Some(PathEnd::Stuck));
     assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
     assert_eq!(
         follower.accept(
@@ -61,15 +61,12 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
         PathAcceptance::Same
     );
     assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
-    follower.apply(&PathIntent::Clear, input.position);
+    follower.apply(&PathIntent::Clear);
     assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
-    follower.apply(
-        &PathIntent::Walk {
-            target: DVec3::new(20.5, 0.0, 0.5),
-            speed_modifier: 1.0,
-        },
-        input.position,
-    );
+    follower.apply(&PathIntent::Walk {
+        target: DVec3::new(20.5, 0.0, 0.5),
+        speed_modifier: 1.0,
+    });
     assert_eq!(follower.end_reason(), None);
 }
 
@@ -87,7 +84,7 @@ fn req_004_missing_entity_results_preserve_everything_and_other_missing_or_done_
         PathResult::Search(done),
     ] {
         let mut follower = fixture::following(route.clone(), &input);
-        follower.step(&input);
+        follower.step(&input, |_| false);
         let before = follower.clone();
         let keeps = matches!(result, PathResult::NoPathToEntity);
         let outcome = follower.accept(result, 2.0, &input, |_| false, |_| false);
@@ -163,7 +160,14 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
         follower.accept(PathResult::Search(route), 3.0, &input, cauldron, |_| false),
         PathAcceptance::Same
     );
-    assert_eq!(follower.step(&input).wanted.unwrap().speed_modifier, 3.0);
+    assert_eq!(
+        follower
+            .step(&input, |_| false)
+            .wanted
+            .unwrap()
+            .speed_modifier,
+        3.0
+    );
 }
 
 #[test]
@@ -217,7 +221,7 @@ fn req_004_a_cauldron_copies_the_path_type_that_disables_cutting_the_next_corner
         |at| at.x == 0,
         |_| false,
     );
-    follower.step(&input);
+    follower.step(&input, |_| false);
     assert_eq!(follower.path().unwrap().next, 1);
     assert_eq!(
         follower.path().unwrap().nodes[1].kind,
@@ -245,9 +249,9 @@ fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_i
             path([BlockPos::new(1, 0, 0), BlockPos::new(2, 0, 0)]),
             &input,
         );
-        follower.step(&input);
+        follower.step(&input, |_| false);
         input.tick = 59;
-        assert_eq!(follower.step(&input).ended, None);
+        assert_eq!(follower.step(&input, |_| false).ended, None);
         assert_eq!(
             follower.accept(
                 PathResult::Search(path(second)),
@@ -259,6 +263,6 @@ fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_i
             acceptance
         );
         input.tick = 61;
-        assert_eq!(follower.step(&input).ended, ended);
+        assert_eq!(follower.step(&input, |_| false).ended, ended);
     }
 }

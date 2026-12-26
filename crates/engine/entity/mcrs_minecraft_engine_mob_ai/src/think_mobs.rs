@@ -189,14 +189,15 @@ where
             players: &self.players,
             world: &self.world,
         };
+        let rules = mob_ai.0.rules();
         let holds_jump = mob_ai.0.holds_jump(&turn);
         if is_full_evaluation(tick_count, key.phase_offset()) {
             let mut intents = Intents::default();
             mob_ai.into_inner().0.evaluate(&turn, &mut intents);
-            memory.apply(&intents, sensed.body);
+            memory.apply(&intents);
         }
         let mut next = *steering;
-        memory.steer(&self.world, self.tick, sensed, holds_jump, &mut next);
+        memory.steer(&self.world, rules, self.tick, sensed, holds_jump, &mut next);
         steering.set_if_neq(next);
     }
 }

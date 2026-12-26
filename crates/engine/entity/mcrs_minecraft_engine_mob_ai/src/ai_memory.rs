@@ -15,7 +15,6 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
-use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
@@ -103,8 +102,8 @@ impl AiMemory {
         }
     }
 
-    pub(crate) fn apply(&mut self, intents: &Intents, body: &BodyState) {
-        self.control.apply(intents, body.position);
+    pub(crate) fn apply(&mut self, intents: &Intents) {
+        self.control.apply(intents);
         if let Some(panic) = intents.panic {
             self.panic = panic;
         }
@@ -113,6 +112,7 @@ impl AiMemory {
     pub(crate) fn steer(
         &mut self,
         world: &BlockGoalWorld<'_>,
+        rules: &AiRules,
         tick: u64,
         sensed: Sensed<'_>,
         holds_jump: bool,
@@ -127,6 +127,7 @@ impl AiMemory {
         let marks = [
             (sensed.body.flags.on_ground, BodyFlags::ON_GROUND),
             (fluid.in_water() || fluid.in_lava(), BodyFlags::IN_LIQUID),
+            (rules.floats, BodyFlags::CAN_FLOAT),
         ];
         let flags = marks
             .into_iter()
@@ -152,7 +153,9 @@ impl AiMemory {
             turn_speed: limits.turn_speed,
             pitch_limit: limits.pitch_limit,
         };
-        let out = self.control.before_travel(&input, &defaults);
+        let out = self
+            .control
+            .before_travel(&input, &defaults, |at| world.has_floatable_fluid(at));
         if let Some(set) = out.steering {
             *steering = Steering {
                 input: MoveInput {

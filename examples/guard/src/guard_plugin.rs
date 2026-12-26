@@ -30,6 +30,7 @@ const LOOK_RANGE: f64 = 8.0;
 
 static RULES: AiRules = AiRules {
     idle_reset_range: IDLE_RESET_RANGE,
+    floats: false,
 };
 
 const GOALS: [GoalSpec; 1] = [GoalSpec::new(1, ControlFlags::LOOK)];

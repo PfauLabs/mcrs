@@ -70,6 +70,10 @@ impl<'a> BlockGoalWorld<'a> {
         Some(f64::from(at.y) + shape.top())
     }
 
+    pub(crate) fn has_floatable_fluid(&self, at: BlockPos) -> bool {
+        self.state(at).flags.contains(BlockFlags::WATER)
+    }
+
     fn block_path_type(
         &self,
         at: BlockPos,

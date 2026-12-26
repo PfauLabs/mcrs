@@ -9,6 +9,7 @@ use mcrs_minecraft_mob_view::Intents;
 
 static STILL_RULES: AiRules = AiRules {
     idle_reset_range: 0.0,
+    floats: false,
 };
 
 pub struct StillAi;

@@ -32,4 +32,5 @@ pub struct Turn<'a, W: ?Sized, P: ?Sized> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AiRules {
     pub idle_reset_range: f64,
+    pub floats: bool,
 }

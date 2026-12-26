@@ -78,6 +78,7 @@ const LOOK_RANGE: f64 = 6.0;
 
 static PIG_RULES: AiRules = AiRules {
     idle_reset_range: IDLE_RESET_RANGE,
+    floats: true,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -131,7 +132,7 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        float_jumps(turn)
+        self.rules().floats && float_jumps(turn)
     }
 }
 

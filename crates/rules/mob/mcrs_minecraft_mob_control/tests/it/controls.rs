@@ -32,11 +32,13 @@ impl Walker {
     }
 
     fn apply(&mut self, intents: Intents) {
-        self.control.apply(&intents, self.input.position);
+        self.control.apply(&intents);
     }
 
     fn tick(&mut self) -> ControlOutput {
-        let output = self.control.before_travel(&self.input, &PIG_LOOK);
+        let output = self
+            .control
+            .before_travel(&self.input, &PIG_LOOK, |_| false);
         let input = &mut self.input;
         let mut rotations = input.rotations;
         rotations.yaw = output.yaw.unwrap_or(rotations.yaw);
