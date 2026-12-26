@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_cells as cells;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{TickWake, Woken, run_pre_game_pass};
 use mcrs_minecraft_engine_edge::{self as edge, Answers, deliver_answers};
+use mcrs_minecraft_engine_host::fail_start;
 use mcrs_minecraft_engine_tick::LoopStats;
 use std::num::NonZeroU32;
 use std::time::Instant;
@@ -49,7 +50,10 @@ pub fn take_dim_outputs(world: &mut World) {
 }
 
 pub fn drain_dim_spawn_queue(app: &mut App) {
-    cells::drain_dim_spawn_queue(app);
+    if let Err(error) = cells::drain_dim_spawn_queue(app) {
+        fail_start(app.world_mut().commands(), error.into());
+        app.world_mut().flush();
+    }
     edge::receive_dim_lifecycle(app.world_mut());
 }
 

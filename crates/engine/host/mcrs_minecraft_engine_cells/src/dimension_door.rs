@@ -5,7 +5,7 @@ use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_channel::RoutedDeparture;
-use mcrs_minecraft_engine_dimension::{DimensionList, RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::{DimensionList, RunningDimensions};
 use mcrs_minecraft_engine_dimensions::DimensionError;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::Departure;
@@ -38,26 +38,19 @@ pub struct WorldSpawnDimension<'w> {
 impl WorldSpawnDimension<'_> {
     #[must_use]
     pub fn label(&self) -> Option<Entity> {
-        spawn_dimension(&self.running, self.saved.as_deref(), self.listed.as_deref())
+        self.running
+            .world_spawn(
+                self.saved.as_deref().map(|saved| &saved.0.dimension),
+                self.listed.as_deref(),
+            )
             .map(|dimension| dimension.label)
     }
 }
 
-fn spawn_dimension<'r>(
-    running: &'r RunningDimensions,
-    saved: Option<&SavedSpawn>,
-    listed: Option<&DimensionList>,
-) -> Option<&'r RunningDimension> {
-    running
-        .world_spawn(saved.map(|saved| &saved.0.dimension))
-        .or_else(|| running.find(listed?.keys().first()?))
-}
-
 pub(crate) fn world_spawn(host: &World) -> Option<WorldSpawn> {
     let saved = host.get_resource::<SavedSpawn>();
-    let dimension = spawn_dimension(
-        host.get_resource::<RunningDimensions>()?,
-        saved,
+    let dimension = host.get_resource::<RunningDimensions>()?.world_spawn(
+        saved.map(|saved| &saved.0.dimension),
         host.get_resource::<DimensionList>(),
     )?;
     let transform = saved.map_or_else(Transform::default, |SavedSpawn(spawn)| {

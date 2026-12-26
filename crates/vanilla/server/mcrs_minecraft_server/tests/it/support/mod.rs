@@ -14,8 +14,10 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::{DimensionList, InDimension};
 use mcrs_minecraft_engine_dimensions::{DimSpawnMode, DimSpawnRequest, DimensionStorage};
 use mcrs_minecraft_engine_item::Dropped;
@@ -24,9 +26,10 @@ use mcrs_minecraft_engine_player_state::{
 };
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_engine_section::{
-    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, air_section,
+    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking,
 };
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -39,7 +42,7 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_save::Autosave;
 use mcrs_minecraft_world_preset::DimensionRecipe;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
 use mcrs_minecraft_world_preset::dimension::{
     DimensionEntries, DimensionEntry, StructureGeneration, bake,
 };
@@ -54,6 +57,7 @@ use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
+use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
@@ -89,6 +93,13 @@ pub fn standalone_corpus() -> &'static (Blocks, Items) {
 
 static LOADED: LazyLock<TestLoaded> = LazyLock::new(|| TestLoaded::with(add_loot_tables));
 
+static HEIGHTMAP_PREDICATES: LazyLock<HeightmapPredicates> = LazyLock::new(|| {
+    let tags = test_registries()
+        .tags::<Block>()
+        .expect("the block tags are loaded");
+    heightmap_predicates(&standalone_corpus().0, &tags)
+});
+
 static CORPUS: LazyLock<TestCorpus> = LazyLock::new(|| TestCorpus::over(&LOADED.registries));
 
 pub fn test_registries() -> &'static Registries {
@@ -116,6 +127,7 @@ pub fn insert_registries(app: &mut App) {
     )
     .unwrap();
     app.insert_resource(test_item_table());
+    app.insert_resource(BlockHeightmapPredicates(HEIGHTMAP_PREDICATES.clone()));
 }
 
 pub fn spawn_request(
@@ -127,7 +139,7 @@ pub fn spawn_request(
         dimension,
         recipe: DimensionRecipe {
             dimension_type: self::dimension_type(dimension_type),
-            generator: ChunkGenerator::Debug,
+            generator: flat_without_layers(),
             seed: 0,
             structures: StructureGeneration::On,
         },
@@ -135,6 +147,19 @@ pub fn spawn_request(
         autosave: Autosave::On,
         mode,
     }
+}
+
+pub fn air_section() -> ChunkBlocks {
+    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR))
+}
+
+pub fn flat_without_layers() -> ChunkGenerator {
+    let settings: NbtCompound = [("layers".to_owned(), NbtTag::List(Vec::new()))]
+        .into_iter()
+        .collect();
+    ChunkGenerator::Flat(FlatChunkGenerator {
+        settings: NbtTag::Compound(settings),
+    })
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
@@ -162,8 +187,6 @@ pub fn baked(
 }
 
 pub fn dimension_list_with_extra() -> DimensionList {
-    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-
     let mut dimensions = preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
     dimensions.insert(
         "test:extra".parse().unwrap(),
@@ -171,7 +194,7 @@ pub fn dimension_list_with_extra() -> DimensionList {
             dimension_type: dimension_type(
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
             ),
-            generator: ChunkGenerator::Debug,
+            generator: flat_without_layers(),
             structures: StructureGeneration::On,
         },
     );

@@ -1,7 +1,6 @@
 use bevy_app::App;
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{
     DimensionEntries, DimensionEntry, StructureGeneration,
 };
@@ -23,7 +22,7 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
         "mcrs:ambiguity".parse().expect("a valid identifier"),
         DimensionEntry {
             dimension_type: crate::support::dimension_type("minecraft:overworld"),
-            generator: ChunkGenerator::Debug,
+            generator: crate::support::flat_without_layers(),
             structures: StructureGeneration::On,
         },
     )]));

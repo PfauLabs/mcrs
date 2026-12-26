@@ -1,9 +1,12 @@
 use bevy_app::{App, AppExit};
+use bevy_state::state::State;
+use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
 use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
 use mcrs_minecraft_engine_server::{
-    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder,
+    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
 };
 use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
@@ -17,6 +20,8 @@ use mcrs_minecraft_save::{
 use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use std::path::Path;
+use std::time::{Duration, Instant};
+
 fn started(worlds: DimensionWorldsPlugin) -> App {
     started_in(App::new(), worlds)
 }
@@ -43,8 +48,16 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
     ));
     app.finish();
     app.cleanup();
-    app.update();
-    app
+    let deadline = Instant::now() + Duration::from_secs(45);
+    loop {
+        app.update();
+        runner::between_ticks(&mut app);
+        let plays = *app.world().resource::<State<AppState>>().get() == AppState::Playing;
+        if app.should_exit().is_some() || plays && !app.world().contains_resource::<FirstStart>() {
+            return app;
+        }
+        assert!(Instant::now() < deadline, "the start did not end");
+    }
 }
 
 fn dimension_keys(app: &App) -> Vec<String> {

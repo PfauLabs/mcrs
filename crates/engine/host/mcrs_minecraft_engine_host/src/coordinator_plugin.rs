@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_dimension::{
 };
 use mcrs_minecraft_engine_dimensions::{
     DimSpawnEnqueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, DimensionGenerators,
-    DimensionStorage,
+    DimensionStorage, SavedStartList,
 };
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_save::Autosave;
@@ -55,7 +55,7 @@ pub fn enqueue_dim_spawns(
     generators: Res<DimensionGenerators>,
     seed: Option<Res<WorldSeed>>,
     mut spawn_queue: ResMut<DimSpawnQueue>,
-    plugins: Option<Res<DimensionPlugins>>,
+    (plugins, saved): (Option<Res<DimensionPlugins>>, Option<Res<SavedStartList>>),
     mut listed: MessageWriter<OpenListedDimensions>,
     mut already_enqueued: Local<bool>,
 ) {
@@ -93,7 +93,10 @@ pub fn enqueue_dim_spawns(
             dimension: dimension_key.clone(),
             recipe: entry.recipe(seed),
             storage: DimensionStorage::World,
-            autosave: Autosave::On,
+            autosave: saved
+                .as_ref()
+                .and_then(|saved| saved.0.get(dimension_key))
+                .map_or(Autosave::On, |saved| saved.autosave),
             mode: DimSpawnMode::BeforeNextTick,
         });
     }
