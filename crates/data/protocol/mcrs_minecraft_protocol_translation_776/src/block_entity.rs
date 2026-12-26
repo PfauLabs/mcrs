@@ -4,7 +4,9 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::never_changes;
 
-use crate::body::{Preferred, block_state, keys};
+use crate::body::{
+    Preferred, block_state, keys, potion_predicates_down, potion_predicates_up,
+};
 
 pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
 
@@ -28,7 +30,8 @@ enum Way {
 pub(crate) fn down(root: &mut NbtCompound) -> u64 {
     walk_compound(root, Way::Down);
     let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
-    let dropped = keys(&mut tag, Preferred::Item);
+    let predicates = potion_predicates_down(&mut tag).dropped;
+    let dropped = keys(&mut tag, Preferred::Item).saturating_add(predicates);
     if let NbtTag::Compound(compound) = tag {
         *root = compound;
     }
@@ -37,6 +40,11 @@ pub(crate) fn down(root: &mut NbtCompound) -> u64 {
 
 pub(crate) fn up(root: &mut NbtCompound) {
     walk_compound(root, Way::Up);
+    let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
+    potion_predicates_up(&mut tag);
+    if let NbtTag::Compound(compound) = tag {
+        *root = compound;
+    }
 }
 
 fn walk(tag: &mut NbtTag, way: Way) {

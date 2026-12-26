@@ -7,8 +7,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    CUSTOM_DATA, Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent,
-    SoundIdKey, SoundRule, apply_block_rules, child_mut, components_down, retain_counted, same_key,
+    Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, Mapped, ObjectContent,
+    SoundIdKey, SoundRule, apply_block_rules, child_mut, components_down, never_changes,
+    retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -26,12 +27,11 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    predicates: Some(potion_predicates_down),
     events: None,
 };
 
 const AIR: &str = "minecraft:air";
-const CAN_BREAK: &str = "minecraft:can_break";
-const CAN_PLACE_ON: &str = "minecraft:can_place_on";
 const PREDICATES: &str = "predicates";
 const POTION_CONTENTS: &str = "minecraft:potion_contents";
 const POTIONS: &str = "potions";
@@ -364,44 +364,73 @@ fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
         |_, _| true,
     );
     for (name, value) in &mut components.child_tags {
-        if same_key(CAN_BREAK, name) || same_key(CAN_PLACE_ON, name) {
-            dropped = dropped.saturating_add(potion_predicates_down(value));
-        }
-        if !same_key(CUSTOM_DATA, name) {
+        if !never_changes(name) {
+            dropped = dropped.saturating_add(potion_predicates_down(value).dropped);
             dropped = dropped.saturating_add(keys(value, Preferred::Item));
         }
     }
     dropped
 }
 
-fn potion_predicates_down(value: &mut NbtTag) -> u64 {
-    let block = match value {
-        NbtTag::List(blocks) => {
-            return blocks
-                .iter_mut()
-                .map(potion_predicates_down)
-                .fold(0, u64::saturating_add);
-        }
-        NbtTag::Compound(block) => block,
-        _ => return 0,
-    };
-    let Some(NbtTag::Compound(predicates)) = child_mut(block, PREDICATES) else {
-        return 0;
-    };
-    let mut lost = 0u64;
-    predicates.child_tags.retain_mut(|(name, predicate)| {
-        if !same_key(POTION_CONTENTS, name) {
-            return true;
-        }
-        let NbtTag::Compound(fields) = predicate else {
-            return true;
-        };
-        let effects = fields.get(EFFECTS).is_some();
-        let potions = take_child(fields, POTIONS);
-        lost = lost.saturating_add(u64::from(effects || potions.is_none()));
-        potions.map(|potions| *predicate = potions).is_some()
+pub(crate) fn potion_predicates_down(tag: &mut NbtTag) -> Mapped {
+    let mut mapped = Mapped::default();
+    each_predicates(tag, &mut |predicates| {
+        predicates.child_tags.retain_mut(|(name, predicate)| {
+            if !same_key(POTION_CONTENTS, name) {
+                return true;
+            }
+            let NbtTag::Compound(fields) = predicate else {
+                return true;
+            };
+            let effects = fields.get(EFFECTS).is_some();
+            let potions = take_child(fields, POTIONS);
+            mapped.changed = true;
+            mapped.dropped = mapped
+                .dropped
+                .saturating_add(u64::from(effects || potions.is_none()));
+            potions.map(|potions| *predicate = potions).is_some()
+        });
     });
-    lost
+    mapped
+}
+
+pub(crate) fn potion_predicates_up(tag: &mut NbtTag) -> Mapped {
+    let mut mapped = Mapped::default();
+    each_predicates(tag, &mut |predicates| {
+        for (name, predicate) in &mut predicates.child_tags {
+            if same_key(POTION_CONTENTS, name)
+                && matches!(predicate, NbtTag::String(_) | NbtTag::List(_))
+            {
+                let mut fields = NbtCompound::new();
+                fields.put(POTIONS, core::mem::replace(predicate, NbtTag::End));
+                *predicate = NbtTag::Compound(fields);
+                mapped.changed = true;
+            }
+        }
+    });
+    mapped
+}
+
+fn each_predicates(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
+    match tag {
+        NbtTag::List(list) => list
+            .iter_mut()
+            .for_each(|child| each_predicates(child, visit)),
+        NbtTag::Compound(compound) => {
+            for (name, child) in &mut compound.child_tags {
+                if never_changes(name) {
+                    continue;
+                }
+                if name == PREDICATES
+                    && let NbtTag::Compound(predicates) = child
+                {
+                    visit(predicates);
+                }
+                each_predicates(child, visit);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn source_only_attribute(name: &str) -> bool {

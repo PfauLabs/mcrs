@@ -105,6 +105,7 @@ pub struct Hovers {
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
     pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
+    pub predicates: Option<fn(&mut NbtTag) -> Mapped>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

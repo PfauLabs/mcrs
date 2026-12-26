@@ -52,7 +52,7 @@ use crate::chunk::child_mut;
 use crate::chunk::retain_counted;
 use crate::source_only::keeps_member;
 use crate::source_only::source_only_component;
-use crate::text::{EntryChange, Hovers, substitute_entry};
+use crate::text::{EntryChange, Hovers, Mapped, substitute_entry};
 
 use crate::text::same_key;
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
@@ -1231,13 +1231,18 @@ pub fn nbt_sets_down<'a>(
         sets.lost = source_only_predicates(hovers.layouts, &mut tag);
         sets.changed = sets.lost > 0;
     }
+    let predicates = hovers
+        .predicates
+        .map_or_else(Mapped::default, |map| map(&mut tag));
+    sets.changed |= predicates.changed;
     if walk_saved(to.stacks, root, &mut tag, to, &mut sets).is_err() {
-        return match place {
-            SavedPlace::Lock => core.remove_later(nbt.at),
-            SavedPlace::Predicate => Ok(()),
-        };
+        match place {
+            SavedPlace::Lock => return core.remove_later(nbt.at),
+            SavedPlace::Predicate if !predicates.changed => return Ok(()),
+            SavedPlace::Predicate => {}
+        }
     }
-    core.count(sets.lost);
+    core.count(sets.lost.saturating_add(predicates.dropped));
     if sets.changed {
         core.replace(nbt.at, nbt.rest, &tag)?;
     }

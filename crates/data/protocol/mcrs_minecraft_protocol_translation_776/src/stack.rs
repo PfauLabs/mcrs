@@ -52,6 +52,7 @@ use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
 pub(crate) const POTIONS: &[u8] = b"potions";
+const POTION_KEY: &[u8] = b"potion_contents";
 const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 
@@ -595,6 +596,18 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         Ok(Patch::Keep(id))
     }
 
+    fn predicates_up(&mut self, nbt: Token<'a>) -> Result<(), ShapeError> {
+        let span = &nbt.at[..nbt.at.len().saturating_sub(nbt.rest.len())];
+        if !span.windows(POTION_KEY.len()).any(|key| key == POTION_KEY) {
+            return Ok(());
+        }
+        let mut tag = self.core.saved_tag(nbt)?;
+        if body::potion_predicates_up(&mut tag).changed {
+            self.core.replace(nbt.at, nbt.rest, &tag)?;
+        }
+        Ok(())
+    }
+
     fn floor_use_duration(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let at = *input;
         let (bytes, rest) = input
@@ -684,7 +697,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        nbt_sets_down(self.core, &body::HOVERS, node, nbt)
+        match self.hop {
+            Direction::Up => self.predicates_up(nbt),
+            Direction::Down => nbt_sets_down(self.core, &body::HOVERS, node, nbt),
+        }
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -700,6 +716,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+        match self.hop {
+            Direction::Up => self.predicates_up(token),
+            Direction::Down => self.core.text(token),
+        }
     }
 }

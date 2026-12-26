@@ -29,6 +29,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Literal,
     removed_clicks: &[],
+    predicates: None,
     events: None,
 };
 
