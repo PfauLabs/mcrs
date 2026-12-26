@@ -87,7 +87,7 @@ fn sent_lock(client: i32, lock: &NbtTag) -> NbtTag {
 
 #[test]
 fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
-    let rows: [(i32, &str, &str, &[&str], &[&str]); 3] = [
+    let rows: [(i32, &str, &str, &[&str], &[&str]); 4] = [
         (
             777,
             "minecraft:ice_ball",
@@ -108,6 +108,13 @@ fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
             "minecraft:tadpole_bucket",
             &["minecraft:air_drag_modifier"],
             &[],
+        ),
+        (
+            774,
+            "minecraft:golden_dandelion",
+            "minecraft:dandelion",
+            &["minecraft:armor"],
+            &["minecraft:armor"],
         ),
     ];
     for (client, new, substitute, attributes, kept) in rows {
