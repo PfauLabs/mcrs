@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 #[derive(Resource, Default)]
 struct Buffers {
     delivered: Vec<DimDelivered>,
-    lists: ListBuffers,
     left: Vec<PlayerSession>,
     saved: FxHashSet<PlayerSession>,
     waiting: FxHashMap<PlayerSession, Entity>,
@@ -39,7 +38,6 @@ pub fn receive_dim_outputs(world: &mut World) {
     let mut buffers = mem::take(&mut *world.get_resource_or_init::<Buffers>());
     let Buffers {
         delivered,
-        lists,
         left,
         saved,
         waiting,
@@ -52,6 +50,7 @@ pub fn receive_dim_outputs(world: &mut World) {
     let departs = delivered
         .iter()
         .any(|delivered| !delivered.departures.is_empty());
+    let mut lists = ListBuffers::default();
     muxer_link::deliver_answers(
         world,
         if departs {
@@ -94,7 +93,7 @@ pub fn receive_dim_outputs(world: &mut World) {
         orders.extend(ordered);
         handoffs.extend(handed_off);
         tab_list_plugin::change_nodes(world, dim, tab.nodes);
-        deliver_client_packets(world, dim, packets, &tab.players, lists);
+        deliver_client_packets(world, dim, packets, &tab.players, &mut lists);
         left.extend(departed);
         saved.extend(released);
         muxer_link::publish(world, dim, tiles);
