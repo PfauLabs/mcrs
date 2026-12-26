@@ -17,7 +17,7 @@ The maintainer decided these points:
   state at the turn of the request, and it reports the result.
 - Each placement and each break of a player completes with its cascade before the server handles the
   next packet of the dimension.
-- The kernel has one ingress for each player action and one block tick for each server tick.
+- The kernel has one turn for each player action and one block tick for each server tick.
 - The kernel completes the cascade of each write before the next write.
 - The overlay of pending writes serves the break systems only (superseded, see below).
 - The engine block simulation plugin owns the bake of the block rules (superseded, see below).
@@ -48,45 +48,53 @@ applies them later in the tick. These defects followed:
 
 ### Each player action runs before the next packet
 
-The turn of a placement or a break request is the handling of its packet. The packet observer queues
-`run_block_ingress` of `mcrs_minecraft_engine_block`. A dig that finishes in a tick queues the same
-ingress at its own turn, in `TickSet::ClientInput`. One ingress does these steps:
+The turn of a placement or a break request is the handling of its packet. `apply_blocks` of
+`BlockCommandsExt` in `mcrs_minecraft_engine_block` queues one command, and that command is the turn. It
+takes one `BlockTurn`: `Break`, `Place` or `Write`. A dig that finishes in a tick uses the same command
+at its own turn, in `TickSet::ClientInput`. `/fill` uses `Write` with its list of positions. One turn does
+these steps:
 
-1. It rolls the drops of the broken blocks.
-2. It applies the pending writes and placements with their cascades. This is the phase `Ingress` of
-   the kernel.
+1. For a break, it reads the block, finds the other half of a door, a bed or a plant, and sends the
+   effects. It triggers the event `BlockBroken`, and an observer rolls the drops.
+2. It applies the writes or the placement with the cascades. This is the phase `Ingress` of the
+   kernel.
 3. It removes each replaced block entity.
-4. It sends `BlockPlaced`, `BlockWriteOutcome` and the drops of the cascades.
+4. It sends `BlockPlaced` and the drops of the cascades.
+5. It gives a `TurnReport` to the answer system of the caller, when there is one.
+
+The write and its application are one operation. An earlier version of this section had a message for
+the write and a public command `run_block_ingress` that applied it. A caller that did not queue the
+command got no error, and its write moved to the end of the tick.
+
+`BlockSetRequest` stays for a writer that wants the end of the tick, such as a falling block that
+lands. Only the block tick reads it.
 
 The block tick runs once in each server tick, in `TickSet::WorldWrite`: the scheduled block ticks,
-the fluid ticks, the random ticks and the block events. It also applies each write that no player
-action applied. It sends one broadcast of the changed blocks for the tick. A pending write of another
-sender also applies at the next ingress.
+the fluid ticks, the random ticks and the block events. It first applies each `BlockSetRequest`. It
+sends one broadcast of the changed blocks for the tick.
 
-An ingress runs at the game time of the previous tick while the world runs
+A turn runs at the game time of the previous tick while the world runs
 (`block-simulation.md`, SIM-TICK-001). Thus a tick that the action schedules with a delay of 1 runs
 in the same server tick.
 
 The reasons:
 
 - The game completes each request with its cascades before the next request (PLC-TCK-001,
-  BRK-TCK-001). One ingress for each action gives this order with no second model of the world.
+  BRK-TCK-001). One turn for each action gives this order with no second model of the world.
 - The order is the order of the packets. Breaks and placements need no shared sequence number.
 - Each later read, such as the next packet or a dig, reads the world. No reader needs an overlay.
 - The item of a placement changes with the result of its turn (PLC-TCK-007), so no item returns.
 
-The cost of one ingress is about 1.5 us for a placement and 1 us for a break. The measurement used
+The cost of one turn is about 1.5 us for a placement and 1 us for a break. The measurement used
 an Apple M4 Max and 2000 players without sockets.
 
 ### A placement is a kernel message
 
 The kernel message `Set` carries one `WriteKind`, defined in `mcrs_minecraft_block_behaviour`. The
-kinds are `Set` and `Adapt`. The kernel message `FollowUp` writes no block, so it is no `WriteKind`.
-`BlockSetRequest` carries a `RequestKind`: a `WriteKind` or a `FollowUp`. The two share one Bevy
-message, because their order in a tick decides the order of the updates. A placement is the kernel
-message `Place`. It carries the clicked position, a `WriteId`, the cascade limit and an index into
+kinds are `Set` and `Adapt`. A placement is the kernel
+message `Place`. It carries the clicked position, the cascade limit and an index into
 `PhaseInput::places`. That slice holds one `PlaceWrite` for each placement of the phase: the
-`PlaceRequest`, the UUID of the placer and the box of the placer at the handling. The large part of the
+`PlaceRequest`, the UUID of the placer and the box of the placer at the turn. The large part of the
 request stays out of `Message`, so the size of a message does not grow. The update flags keep only the
 bits of the game.
 
@@ -104,22 +112,17 @@ the same connections. A block rule of another type must keep the two hooks consi
 
 The command `/fill` without `strict` produces `Adapt`. It builds `listed` from the properties that
 the command text names, through `BlockProperties::index_of`. A position that the mode `hollow`
-empties is an `Adapt` with an empty set. The command then sends one `FollowUp`. The kernel
-keeps the id and the position of each `Adapt` that changed a state. A `FollowUp` names a `WriteIdRange`,
-the ids of the `Adapt` writes of the command, and an anchor position that routes the message. At the
-`FollowUp`, the kernel makes the neighbour updates and the comparator updates of the positions with an
-id in the range, in the order of the writes, and it removes them. The `FollowUp` has no id and no
-outcome. An `Adapt` that no `FollowUp` names runs its neighbour updates and its
-comparator updates at the end of the ingress of the step, so no `Adapt` loses them. A command with
-`strict` sends `Set` with the flags of CMD-FILL-007 and no `FollowUp`.
+empties is an `Adapt` with an empty set. The kernel keeps the position of each `Adapt` that changed a
+state. At the end of the ingress of the step, it makes the neighbour updates and the comparator updates of
+these positions, in the order of the writes. One command is one turn, so these updates run after all
+writes of the command. A command with `strict` sends `Set` with the flags of CMD-FILL-007.
 
 An `Adapt` reads a neighbour in an unloaded section as air. The game loads the column first and reads
 its blocks (CMD-FILL-008). The kernel cannot load a column, so a neighbour that the game would read as
 a block can differ from air.
 
-The command answers in a second system of the same tick, after the block simulation. It gives each
-write an id of `WriteIds`, counts the outcomes `Written { changed: true }`, and sends the reply
-(CMD-FILL-005, CMD-FILL-006). The result of the handler is 0, because the count is not known when the
+The command answers in the answer system of its turn. It reads the number of changed positions from the
+`TurnReport` and sends the reply (CMD-FILL-005, CMD-FILL-006). The result of the handler is 0, because the count is not known when the
 handler returns.
 
 After the write, the normal shape updates run. A neighbour that changes sends a shape update back,
@@ -162,10 +165,8 @@ The reasons:
   earlier writes itself. That is a second kernel.
 - A bit for a concept of mcrs in a value that mirrors the game makes each reader mask it.
 
-Sets and placements share one queue and one stamp order. The engine stamps the sets first, then the
-placements, each kind in the order of arrival. The ingress of a player action holds the writes of that
-action only, with the writes of other senders that wait. Thus this stamp order does not change the
-order of the player requests.
+The turn of a player action holds the writes of that action only. The block tick holds the deferred
+writes in the order of arrival.
 
 The earlier text ordered the breaks of a tick before the placements of the tick. **Superseded** by the
 section "Each player action runs before the next packet".
@@ -180,38 +181,31 @@ The steps of PLC-ORD-001 have two places. Both run at the turn of the request (P
   against the clicked block.
 - The kernel runs steps 10 and 12 to 15 through `BlockBehaviour::place`.
 
-The method `BodyView::occupants` returns the boxes of the blockers that overlap a box, except the
-body with the UUID that the caller names. The kernel adds the box of the placer from the request
-(PLC-TCK-004) and asks the view for the other blockers. A kernel without entities takes `NoBodies`.
-The engine gives `LiveBodies`, a view of the players that are not spectators and of the other bodies
-of `BodyGrid`, with their current boxes. It tests each player at its current position. A body that
-is not a player can be missed when it moves more than 4 blocks after the last rebuild of the grid
+The trait `Occupants` of `mcrs_minecraft_collision_query` returns the boxes of the blockers that overlap a
+box, except the body with the UUID that the caller names. The kernel first tests the box of the placer
+from the request (PLC-TCK-004) and then asks for the other blockers. A kernel without entities takes
+`NoBodies`. The engine gives `LiveBodies` of `mcrs_minecraft_engine_body_query`, which reads the current
+boxes of the players that are not spectators and of the other blockers of PLC-ENT-001
 ([RFD 58](0058-entity-physics-pass.md)).
 
-A writer that needs the result of a write puts a `WriteId` in its request. The kernel then adds
-one `WriteOutcome { id, pos, result }` to `StepOutput::outcomes`, with the target position. The result
-is `Written { state, changed }` or `Refused(reason)`.
-`state` is the state that the world holds after the write, so it differs from the written state when a
-callback replaced it. The reasons are `Unloaded`, `OutsideWorld`, `NotWritable` (the section is
-readable but this shard does not write it), `NotPlaceable`, `Unsupported` and `Obstructed`. The engine sends each outcome as the message
-`BlockWriteOutcome` of `mcrs_minecraft_engine_block_update`. Each sender takes its ids from the
-resource `WriteIds` of that crate, so an id is unique across the senders of a tick.
+The kernel returns the result of each write and of each placement in the order of its input. A result is
+`Written { state, changed }` or `Refused(reason)`. `state` is the state that the world holds after the
+write, so it differs from the written state when a callback replaced it. The reasons are `Unloaded`,
+`OutsideWorld`, `NotWritable` (the section is readable but this shard does not write it),
+`NotPlaceable`, `Unsupported` and `Obstructed`. The turn reduces these results to a `TurnReport`: the
+number of changed positions and the first refusal.
 
 The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 
-1. The observer checks the request. A request that passes sends a `BlockPlaceRequest` with an id of
-   `WriteIds`.
-2. A queued command runs the ingress.
-3. The command then runs the answer. For `Written { changed: true }`, it writes the swing and takes
-   one item from the held stack outside creative mode. It also sends the message of PLC-HGT-004 when
-   its conditions are true. In each case it then sends the refresh, with the states of the world after
-   the turn and its cascades (PLC-TCK-005).
+1. The observer checks the request. A request that passes queues the turn, with the answer system.
+2. The answer reads the report. For a changed block, it writes the swing and takes one item from the held
+   stack outside creative mode. It also sends the message of PLC-HGT-004 when its conditions are true.
+   In each case it then sends the refresh, with the states of the world after the turn and its cascades
+   (PLC-TCK-005).
 
-The fill command queues the block ingress after its requests. So the fill is complete at the turn
-of the command, and a later action of the same tick reads its result. The answer of the fill command
-runs in `TickSet::WorldWrite`, after `BlockSimulationSet`. A request
-with no outcome is answered as a refusal. This is true when a dimension has no block rules, so the
-kernel does not run. The engine sends the acknowledgement of each request.
+A request that the observer refuses gets the same refresh, with no turn. A dimension with no block rules
+runs no kernel, and the report then has no changed position. The engine sends the acknowledgement of each
+request.
 
 The reasons:
 
@@ -220,8 +214,8 @@ The reasons:
 - The other steps read the request, the placer and the clicked block. A refusal there sends no
   request.
 - The item changes only with the result, so a refused request keeps its item.
-- An outcome keyed by an id of `WriteIds` lets another writer, such as a command, read its results
-  with no new message.
+- A turn returns its own report, so a writer needs no id to find its result among the results of other
+  writers.
 
 **Superseded** by the section "Each player action runs before the next packet": the earlier text took
 the item when the packet arrived and returned it after a refusal. It gave the answer in
@@ -310,7 +304,7 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
   of the earlier writes (PLC-TCK-002).
 - The overlay holds the cascades too. The overlay then runs the kernel a second time, outside the
   kernel.
-- One ingress for all player actions of a tick. A later packet then reads the world before the earlier
+- One turn for all player actions of a tick. A later packet then reads the world before the earlier
   requests, and it needs an overlay again.
 - The plugin selects the target and the kernel compares it with the target at the write. A request
   after an earlier request of the tick then refuses where the game places the block at the next
@@ -329,7 +323,7 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
   its command and its numbers. RFD 6, section "Baked tables", supersedes
   this condition.
 - A decision on U15 that gives a command a turn in the request order.
-- A measurement of a large server in which the cost of one ingress for each player action makes the
+- A measurement of a large server in which the cost of one turn for each player action makes the
   tick too long.
 - A behaviour that needs the placed state before the kernel applies the write.
 

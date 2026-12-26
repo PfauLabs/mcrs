@@ -39,8 +39,6 @@ not a block item.
 - **Placement**: the server changes the block at the target position.
 - **Turn**: the place of a request in the request order. At its turn, the server runs each step of the
   request, and the request completes with its cascades (PLC-TCK-001).
-- **Handling**: the point where the server reads a request. Only the known defects of section 10.2 use
-  this term.
 - **Request order**: the order in which the server receives the break requests and the placement
   requests of all players (PLC-TCK-001).
 - **Refusal**: the server does not change a block.
@@ -410,7 +408,7 @@ use of a held item with the `minecraft:consumable` component, and a refusal of s
 it (PLC-INV-009).
 
 Section 10.2 states the known defects of mcrs against these rules: the use of the clicked block at step 7
-(DEV-9) and the order of the steps (DEV-10).
+(DEV-9), the order of the steps (DEV-10) and the cooldown of the held item (DEV-11).
 
 ### 4.7 Positions that are not loaded
 
@@ -524,7 +522,8 @@ the request, with the result of the turn:
 
 A later request and each later packet of the tick read the held stack after this turn. Thus a refused
 request keeps its item for a later request, and two requests never use one item. When a placement starts
-a cooldown, a later request of the tick with the item gets the cooldown refusal of step 8. Experiment E62.
+a cooldown, a later request of the tick with the item gets the cooldown refusal of step 8. Section 10.2
+(DEV-11) states the known defect of mcrs against this rule. Experiment E62.
 
 ## 5. The use of the clicked block
 
@@ -880,6 +879,22 @@ defect. Each entry has the parts of a deviation entry, with these changes:
 - **Bug reference**: none.
 - **Test**: a differential test compares the packets, which are the same.
 - **Removal**: each step runs in the order of PLC-ORD-001.
+
+**DEV-11.**
+
+- **Rule**: PLC-TCK-007.
+- **Reference**: a placement starts the cooldown of the `minecraft:use_cooldown` component of the held
+  item. A later request with the item gets the cooldown refusal of step 8.
+- **Defect**: mcrs does not read the `minecraft:use_cooldown` component. A placement starts no cooldown,
+  and step 8 refuses no request for a cooldown.
+- **Cases**: the held block item has the `minecraft:use_cooldown` component, and the placer sends a
+  second request before the cooldown ends. The reference refuses the second request, and mcrs can
+  place a block.
+- **Visible to the client**: yes. No block item of the vanilla data pack has the component by default, so
+  the case needs a stack with that component.
+- **Bug reference**: none.
+- **Test**: a differential test gives no `minecraft:use_cooldown` component to a block item.
+- **Removal**: a placement starts the cooldown at its turn, and step 8 reads it.
 
 ## 11. Unresolved
 

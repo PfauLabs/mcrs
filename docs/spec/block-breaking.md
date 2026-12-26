@@ -44,8 +44,7 @@ reactions of blocks.
   drops, or when the main-hand item is a correct tool for the block (BRK-PRG-003).
 - **Survival break**: a break that a dig, or a start action with a rate of 1 or more, causes.
 - **Main-hand item**: the item stack in the selected hotbar slot.
-- **Turn**, **request order**, **handling**: as `block-placing.md`, section 0.1, defines them. Only the
-  known defect of section 8.2 uses the term handling.
+- **Turn**, **request order**: as `block-placing.md`, section 0.1, defines them.
 
 ### 0.2 Provenance
 

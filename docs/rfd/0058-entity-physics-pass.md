@@ -52,7 +52,7 @@ The design before this RFD had these faults.
 Each statement is a read of the code unless it says otherwise.
 
 - The kernel reads the block storage in place, through `BlockWorld` over `WorldView`.
-- A block write is a `BlockSetRequest` or a `BlockPlaceRequest`. A placement or a break of a player
+- A block write is a turn of `apply_blocks` or a `BlockSetRequest`. A placement or a break of a player
   is in the world before the next packet of the dimension ([RFD 65](0065-block-rules-and-placement-writes.md)).
   `run_block_simulation` applies the other writes in `TickSet::WorldWrite`. So the pass and the AI
   read the blocks of the end of the previous tick with the writes of the players of this tick.
@@ -344,7 +344,7 @@ parameter.
 - State of an apply system that lives longer than one run is in a resource, not in a `Local`.
 
 Some effects still apply in a later phase (open question 5). They are the spawn of `summon` and a
-change across worlds. The block write of `fill` does not wait: the command runs the block ingress
+change across worlds. The block write of `fill` does not wait: the command runs one block turn
 ([RFD 65](0065-block-rules-and-placement-writes.md)).
 
 ### The health and the timers
@@ -513,17 +513,17 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
   no body. A mob that touches a player gets the push and counts the player in its crowd.
 - A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
-  placement and an attack thus read `LiveBodies` of
-  `mcrs_minecraft_engine_entity_motion_replication`. The grid gives the candidates within 4 blocks of
-  the area, and the box of each candidate comes from its components. `NetworkIds` of the same crate
-  gives the entity of a row. Without `NetworkIds`, a placement reads the box of the row for each body
-  that is not a player.
-- A placement tests each player of the dimension at its current position, without the grid. So it
-  cannot miss a player. It can miss another body that spawns in the tick, or that moves more than
-  4 blocks after the last rebuild. The test of the positions costs about 3.6 us for 2000 players in
-  one dimension, measured on an M4 Max.
-- An attack takes each candidate from the grid, also a player. So it can miss each body that spawns
-  in the tick, or that moves more than 4 blocks after the last rebuild.
+  placement and an attack thus read `LiveBodies` of `mcrs_minecraft_engine_body_query`. It reads four
+  sources, and the box of each body comes from its components:
+  - the grid gives the mobs within 4 blocks of the area, and `MobIndex` gives the entity of a row;
+  - `StrayedBodies` gives the mobs that the grid does not describe: a mob that spawned or teleported
+    after the last rebuild, or that moved more than 4 blocks. The motion crate writes it, and the
+    rebuild clears it;
+  - each player of the dimension is tested at its current position, without the grid;
+  - the bodies with the marker `BlocksPlacement` that have no row, such as a falling block. An attack
+    does not need them.
+- The test of the positions of the players costs about 3.6 us for 2000 players in one dimension,
+  measured on an M4 Max.
 
 ### Blocks of a side
 
