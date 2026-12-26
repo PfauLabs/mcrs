@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity::is_ageable;
-use mcrs_minecraft_entity_kind::{Tame, is_living, is_mob};
+use mcrs_minecraft_entity_kind::{is_living, is_mob, is_tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
@@ -42,7 +42,7 @@ fn mark_interaction_size(synced: &mut SyncedData, kind: EntityType, index: u8) {
 fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) {
     let living = is_living(kind);
     let ageable = is_ageable(kind);
-    let tame = Tame::of(kind).is_some();
+    let tame = is_tame(kind);
     let mob = is_mob(kind);
     match (entry.index, &entry.value) {
         (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,

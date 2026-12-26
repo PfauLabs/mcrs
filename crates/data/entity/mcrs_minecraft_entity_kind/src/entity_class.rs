@@ -15,3 +15,8 @@ pub const fn is_living(entity_type: EntityType) -> bool {
 pub const fn is_mob(entity_type: EntityType) -> bool {
     matches!(by_type(&CLASSES, entity_type), Some(EntityClass::Mob))
 }
+
+#[must_use]
+pub const fn is_tame(entity_type: EntityType) -> bool {
+    matches!(entity_type, EntityType::Cat | EntityType::Wolf)
+}

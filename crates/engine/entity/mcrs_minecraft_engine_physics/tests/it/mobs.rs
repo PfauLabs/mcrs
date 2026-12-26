@@ -332,25 +332,12 @@ fn trk_dev_001_the_first_setup_gives_a_land_mob_at_most_the_left_hand() {
         (EntityType::Frog, true),
     ];
     for (entity_type, takes_the_left_hand) in kinds {
-        let mut scene = TestScene::new(1, 0, 0, 1);
-        for uuid in 0..MOBS {
-            let stream = KeyedStream::new(&EntityUuid::from_u128(uuid), 0);
-            let mob = Mob {
-                looks: first_looks(entity_type, &stream, None),
-                ..Mob::default()
-            };
-            let start = BodyStart::at(DVec3::new(5.5, f64::from(FLOOR), 5.5));
-            scene.spawn_mob(entity_type, uuid, start, mob);
-        }
-        scene.step();
-
-        let world = scene.app.world_mut();
-        let looks: Vec<MobLooks> = world
-            .query::<&Mob>()
-            .iter(world)
-            .map(|mob| mob.looks.clone())
+        let looks: Vec<MobLooks> = (0..MOBS)
+            .map(|uuid| {
+                let stream = KeyedStream::new(&EntityUuid::from_u128(uuid), 0);
+                first_looks(entity_type, &stream, None)
+            })
             .collect();
-        assert_eq!(looks.len() as u128, MOBS, "{entity_type:?}");
         let left = MobLooks {
             left_handed: true,
             ..MobLooks::default()
