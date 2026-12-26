@@ -333,7 +333,7 @@ rotations: the yaw, the pitch, the head yaw and the body yaw. Each is an f32 val
 head yaw and the body yaw are not wrapped; a turn adds to them. When a mob enters the world, the
 head yaw and the body yaw are equal to the yaw. A mob of natural spawning gets a random yaw from 0
 to 360. A mob of `summon` gets the yaw 0, with or without the first spawn setup (TRK-LIFE-003,
-TRK-SUM-006). ANIM-SPAWN-001 states the spawn of each animal type.
+TRK-SUM-006). TRK-SUM-008 states the first spawn setup of each mob.
 
 The row of each mob holds the four rotations. The body yaw also needs two values of the body
 rotation: the stable head yaw and the stable count (GOAL-CTL-006). Both start at 0.

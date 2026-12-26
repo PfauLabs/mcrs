@@ -109,7 +109,9 @@ attributes of the wolf are those of a living entity (TRK-TYPE-003), with these v
 | `follow_range` | 16 |
 | `tempt_range` | 10 |
 
-`entity-damage.md`, Appendix A, gives the health, the armor and the hit kind. The step height is the
+The fixture `attributes.json` of ATR-BASE-003 (`attributes.md`) gives each base, also `max_health` and the
+attributes that the table does not list. The armor and the armor toughness are 0. The hit kind of the
+wolf is `normal` (TRK-TYPE-001 of `entity-tracking.md`). The step height is the
 default 0.6. On grass, a wolf with the speed modifier 1 walks about `0.3² × 2.2026 = 0.198` blocks in
 each tick (GOAL-CTL-002).
 
@@ -203,7 +205,8 @@ The server selects a variant from the selectors as ANIM-VAR-003 states for the f
 growl, hurt, pant, whine and step sounds. The default is `classic`.
 
 **WOLF-VAR-003** (`source_suggested`, semantic, confidence: high, fidelity: distribution). The
-first spawn setup of a wolf does these steps:
+first spawn setup of a wolf gives the values of each mob (`entity-tracking.md`, TRK-SUM-008). It then
+does these steps:
 
 1. When the setup has the pack data of a wolf, take the variant of the pack. Else select a variant
    for the biome at the block position (WOLF-VAR-001), and start the pack data with it.

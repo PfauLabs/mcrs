@@ -319,8 +319,8 @@ is not sheared.
 ## 4. The first spawn setup and the spawn rules
 
 **ANIM-SPAWN-001** (`source_suggested_black_box_confirmed`, semantic, fidelity: distribution,
-confidence: high). The first spawn setup of an animal sets these values. Each value is independent
-of the others.
+confidence: high). The first spawn setup of an animal sets these values, and the follow range bonus and
+the left hand of each mob (`entity-tracking.md`, TRK-SUM-008). Each value is independent of the others.
 
 | Value | Rule | Types |
 |-------|------|-------|
@@ -328,19 +328,9 @@ of the others.
 | sound variant | ANIM-VAR-004 | `pig`, `cow`, `chicken` |
 | wool colour | ANIM-VAR-005 | `sheep` |
 | baby | ANIM-SPAWN-002 | each |
-| follow range bonus | a permanent modifier `minecraft:random_spawn_bonus` on `follow_range`, operation `add_multiplied_base`. The amount is `0.11485 × (u1 − u2)`, with two independent uniform values in `[0, 1)`. | each |
-| left handed | true with the probability 0.05 | each |
 
-These ways of birth apply the setup:
-
-- `summon` without the `nbt` argument;
-- natural spawning, and the spawn of a chunk at its generation;
-- a spawner, and a spawn egg that a player uses on a block.
-
-A
-breed, a spawn egg that a player uses on an animal of its type, a load and `summon` with `nbt` do
-not apply it. Without the setup, each value keeps its default: the default variant and sound variant,
-`white` wool, adult, no modifier, right handed.
+TRK-SUM-008 gives the ways of birth that apply the setup. Without the setup, each value keeps its
+default: the default variant and sound variant, `white` wool and adult.
 
 The chicken also takes its first egg timer when the server creates it (ANIM-TICK-001). This occurs
 for each way of birth, with or without the setup. A load then replaces the timer with the saved
@@ -361,6 +351,10 @@ rules of the type. `natural-spawning.md` applies them.
   only `grass_block`.
 - The larger of the sky light and the block light at the position must be more than 8. A spawn
   with the reason "trial spawner" does not check the light.
+- Hook for each type of mob. A natural spawn needs a position where the block and the block above it are
+  not dangerous for the type of the mob. PLD-RSP-009 of `player-death.md` states this test. It reads the
+  block tag of the type, for example `polar_bear_immune_to`. The other conditions of the position are in
+  the specification of natural spawning.
 
 **ANIM-SPAWN-004** (`documentation`, semantic, fidelity: exact, confidence: medium). The biome
 data gives the spawn weight and the group size. The vanilla biomes give this entry to most

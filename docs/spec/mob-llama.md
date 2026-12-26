@@ -234,8 +234,8 @@ strength clamps the value to the range 1 to 5. A load with no strength key thus 
 ## 4. The first spawn setup and the spawn rules
 
 **LLAMA-SPAWN-001** (`source_suggested`, semantic, fidelity: distribution, confidence: medium). The
-first spawn setup of a llama sets these values. ANIM-SPAWN-001 states the ways of birth that apply
-it.
+first spawn setup of a llama sets these values. TRK-SUM-008 of `entity-tracking.md` states the ways of
+birth that apply it.
 
 | Value | Rule |
 |-------|------|
@@ -243,7 +243,7 @@ it.
 | variant | LLAMA-SPAWN-002 |
 | baby | LLAMA-SPAWN-002 |
 | `max_health` base | `15 + a + b`, with `a` uniform from 0 to 7 and `b` uniform from 0 to 8 |
-| follow range bonus, left handed | as ANIM-SPAWN-001 |
+| follow range bonus, left handed | as TRK-SUM-008 |
 
 Thus the strength is 1, 2 or 3 each with the probability 0.328, and 4 or 5 each with the probability
 0.008. The maximal health is from 15 to 30. A llama without the setup keeps the maximal health 53.
@@ -612,7 +612,7 @@ gate, confidence: medium). The wolf goal of a llama is CGOAL-NEAR with these val
 - Random interval 16 ticks: the gate passes with the chance 1/8 in each full evaluation in which the
   goal is examined (AIT-VAN-011).
 - The follow distance `F` is the follow range times 0.25. With the base follow range, `F = 4`. The
-  spawn bonus of ANIM-SPAWN-001 changes it by up to about 11 %.
+  spawn bonus of TRK-SUM-008 changes it by up to about 11 %.
 - The start query does not need a reach test. A reach flag of the goal has no effect on the start.
 - The keep check does not need a line of sight.
 

@@ -101,7 +101,7 @@ WARDEN-E1 confirms the state after `summon`.
 
 **WARDEN-SUM-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). `summon`
 without the `<nbt>` argument applies the first spawn setup. For a warden, the setup sets the follow
-range bonus and the left hand of ANIM-SPAWN-001 (`mob-animals.md`). It gives no equipment and no
+range bonus and the left hand of TRK-SUM-008 (`entity-tracking.md`). It gives no equipment and no
 baby. The setup also delays the first dig of the AI. The compound `{}` skips the setup
 (TRK-SUM-003). WARDEN-E1 confirms the follow range bonus.
 

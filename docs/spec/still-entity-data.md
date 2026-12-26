@@ -303,7 +303,7 @@ applies the transformation. A position packet or a rotation packet moves a displ
 A yaw and a pitch have a step of 1/256 turn on the wire (TRK-WIRE-004). A display that needs an exact
 rotation must use the left rotation instead.
 
-Item 3 replaces CENTS-INTERP-001, item 6, for a display: no segment of the old path remains. This
+This is the linear form of CENTS-INTERP-006, with `T` as its length. This
 movement and a transition do not depend on each other. Fixtures: `teleport.json`,
 `teleport_duration.json`, `spawned.json`.
 
@@ -486,6 +486,28 @@ entry and no attribute packet at the spawn (SED-SPN-004). A change of its yaw se
 and `rotate_head` (TRK-UPD-008). The equipment of an armor stand goes in `set_equipment`
 (TRK-SPN-001, item 4), not in the entity data. Fixtures: `add_and_data.json`, `spawn_packets.json`.
 
+**SED-ARM-004** (`source_suggested`, client agreement, confidence medium). The small flag changes the
+model of an armor stand. The head of a small armor stand is larger, relative to the body, than the head
+of an adult one. The table gives the factors. A factor applies about the origin of the entity, at the
+feet, except where the table gives another point. One pixel is 1/16 block.
+
+| Part of a small armor stand | Factor |
+|-----------------------------|--------|
+| the body, the arms, the legs, the two body sticks, the shoulder stick and the base plate | 0.5 on each axis |
+| the armor on the body, the legs and the feet, and the items in the two hands | 0.5 on each axis |
+| the head stick | 0.5 on x and z, and 0.75 on y, about the pivot of the head |
+| a helmet, and each other item in the head slot | 0.75 on each axis, about the pivot of the head |
+| the pivot of the head | 11.25 pixels above the feet |
+
+- The pivot of the head is the point about which the entry 16 turns the head. For an adult armor stand,
+  it is 23 pixels above the feet. Half of that value is 11.5 pixels, which is not the value of this rule.
+- The head stick is `2 × 7 × 2` pixels for an adult, and `1 × 5.25 × 1` pixels for a small armor stand.
+- The texture coordinates do not change.
+- The attribute `minecraft:scale` multiplies all lengths of this rule.
+
+The box and the eye height are those of CENTS-DATA-005. The factor 0.5 is the base scale of
+CENT-SCR-004. The head does not get this base scale. Experiment: SED-E10.
+
 ## 9. Intentional deviations and experiments
 
 ### 9.1 Intentional deviations
@@ -599,6 +621,10 @@ Result: `use.json` and `frame_map.png`.
 **SED-E9** (scene `still_text_option`). Set the client options so that all texts have a background with the
 opacity 100 %. Show a text with the bit `0x04` and a red background, and one without the bit. Result:
 `default_background_option.png`. The first background is opaque black, and the second one is red.
+
+**SED-E10.** Put an adult armor stand and a small one side by side, with arms. Take a frame from the front
+with no equipment, and a frame with a helmet, a chestplate and a sword. Measure the head stick, the
+pivot of the head and the helmet in the two frames. Expected result: the lengths of SED-ARM-004.
 
 ## 10. Unresolved
 

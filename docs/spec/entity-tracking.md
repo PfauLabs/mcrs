@@ -100,7 +100,7 @@ These subjects are out of scope:
 
 | Subject | Reason |
 |---------|--------|
-| The first spawn setup of a type (equipment, baby, left hand, random attribute bonuses) | No document states it for each type. TRK-DEV-001 lists what a mob of `summon` does not get. `mob-animals.md`, ANIM-SPAWN-001, states it for the four farm animals, and `mob-wolf.md`, WOLF-VAR-003, for the wolf. |
+| The first spawn setup of a type (equipment, baby, variant, own bonuses) | TRK-SUM-008 states the values of each mob, and it names the document of each type that has more. TRK-DEV-001 lists what a mob of `summon` does not get. |
 | Keys of the `nbt` argument of `summon` | Out of scope. TRK-DEV-002 records the rejection. |
 | Health changes, damage, death and the death animation | `entity-damage.md`. TRK-LIFE-004 states only the removal. |
 | AI, goals, look control and head turns of a mob | `mob-goals.md`. This document sends the rotations that the row holds. |
@@ -312,13 +312,11 @@ from the defaults. The result does not depend on who adds the mob. These are the
 - natural spawning, with the birth source of the kind `spawn`;
 - any later system that adds a mob, with the birth source that PHY-CMP-013 gives it.
 
-An entity with the UUID of an entity of the dimension does not appear (PHY-CMP-013). When two new mobs
-with the same UUID come in one tick, exactly one of them appears. The entity that exists does not
-change, and no client sees the second mob.
-
-mcrs compares the UUID of a mob that a library user adds only with the UUIDs of the mobs of the
-dimension. A library user that gives a UUID makes sure that no other entity has it. `summon` compares
-the UUID with each entity (TRK-SUM-002).
+A new mob with the UUID of an entity of the dimension does not appear (PHY-CMP-013). The entity that
+exists can be of each kind, for example a mob, an item, a projectile, a display or a player. This holds
+for each source of a mob: `summon`, a library user, a natural spawn and a load. When two new mobs with
+the same UUID come in one tick, exactly one of them appears. The entity that exists does not change, and
+no client sees the second mob.
 
 A mob that a command adds does its first tick in the tick of the command.
 
@@ -557,16 +555,40 @@ Experiment: on a superflat world, run `summon pig 10 -60 10` from the console. R
 
 ### 3.1 First spawn setup
 
-The first spawn setup of a farm animal is `mob-animals.md`, ANIM-SPAWN-001. `summon` without
-`<nbt>` applies it, so TRK-DEV-001 does not apply to these four types.
+**TRK-SUM-008** (`source_suggested_black_box_confirmed`, semantic, fidelity: distribution,
+confidence: high). The first spawn setup of a mob sets these values. Each value is independent of the
+others.
 
-The first spawn setup of a wolf is `mob-wolf.md`, WOLF-VAR-003. TRK-DEV-001 lists the setup of the
-zombified piglin, the cat, the frog and the types of TRK-TYPE-006, and what mcrs does not apply. The
-mooshroom, the polar bear, the villager, the cat, the wolf and the frog take only the row "left handed"
-of ANIM-SPAWN-001. The other types take nothing.
+| Value | Rule | Types |
+|-------|------|-------|
+| follow range bonus | a permanent modifier `minecraft:random_spawn_bonus` on `follow_range`, with the operation `add_multiplied_base`. The amount is `0.11485 × (u1 − u2)`, with two independent uniform values in `[0, 1)`. A mob that already has a modifier with this identifier does not get a second one. | each mob, except `cave_spider` |
+| left handed | the bit 1 of the mob flags (TRK-DATA-002), true with the probability 0.05 | each mob, except `cave_spider` |
+| the values of the type | the rule below | the types with such a rule |
 
-A cave spider has no first spawn setup. `summon` with the compound `{}` and `summon` without `<nbt>`
-give the same cave spider.
+A `cave_spider` has no first spawn setup. Thus `summon` with the compound `{}` and `summon` without
+`<nbt>` give the same cave spider. A type that this document does not name is not an exception.
+
+These rules state the other values of a type:
+
+- the four farm animals: `mob-animals.md`, ANIM-SPAWN-001;
+- the wolf: `mob-wolf.md`, WOLF-VAR-003;
+- the llama and the trader llama: `mob-llama.md`, LLAMA-SPAWN-001;
+- the warden: `mob-warden.md`, WARDEN-SUM-002;
+- the zombified piglin, the cat, the frog and the types of TRK-TYPE-006: the table of TRK-DEV-001.
+
+These ways of birth apply the setup:
+
+- `summon` without the `nbt` argument;
+- natural spawning, and the spawn of a chunk at its generation;
+- a spawner, and a spawn egg that a player uses on a block.
+
+A breed, a spawn egg that a player uses on an animal of its type, a load and `summon` with `nbt` do not
+apply it. An `axolotl` that comes out of a bucket does not take it either. Without the setup, a mob has
+no follow range bonus and is right handed.
+
+CENTS-E15 of `client-entities.md` summons 200 mobs of each of 22 types. The record is
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`.
+It confirms the two values for `summon`. The other ways of birth have the label `source_suggested`.
 
 ## 4. The viewers of a subject
 
@@ -1156,13 +1178,13 @@ an entity that its own player controls.
 
 ### TRK-DEV-001: No first spawn setup
 
-- **Rule:** TRK-SUM-002, step 6, for the types of the table below.
+- **Rule:** TRK-SUM-002, step 6, and TRK-SUM-008, for the types of the table below.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type. The table
   lists the setup. Let `D` be the local difficulty factor of the position. It is 0 for a regional
   difficulty below 2 and 1 above 4. It is linear between them.
 - **Visible to the client:** yes. A summoned mob of the table gets no row of its setup, except "left
   handed". Only the mooshroom, the polar bear, the villager, the cat, the wolf and the frog get that
-  row (ANIM-SPAWN-001). Thus a mob holds nothing, wears nothing, rides nothing and has no effect. It is
+  row (TRK-SUM-008). Thus a mob holds nothing, wears nothing, rides nothing and has no effect. It is
   an adult of the default form of its type. For example, a wolf has the variant `pale` and the sound
   variant `classic` in each biome. `/attribute` and the save show no random bonus.
 - **No difference:** the cave spider. It has no setup in the reference: no bonus, no left hand, no
@@ -1170,8 +1192,8 @@ an entity that its own player controls.
 
 | Types | Setup of the reference that `summon` does not apply |
 |-------|------------------------------------------------------|
-| each type of this table | the follow range bonus of ANIM-SPAWN-001 |
-| `zombified_piglin`, `zombie`, `husk`, `drowned`, `skeleton`, `stray`, `spider`, `creeper`, `iron_golem` | left handed with the probability 0.05 |
+| each type of this table | the follow range bonus of TRK-SUM-008 |
+| `zombified_piglin`, `zombie`, `husk`, `drowned`, `skeleton`, `stray`, `spider`, `creeper`, `iron_golem` | left handed, as TRK-SUM-008 states |
 | `zombie`, `husk`, `drowned`, `zombified_piglin` | a baby with the probability 0.05; the chicken of a baby; the zombie bonuses |
 | `zombie`, `husk` | armor with the probability `0.15 · D`; an item in the main hand with the probability 0.01, or 0.05 on the difficulty `hard`: 1/6 `iron_sword`, 1/6 `iron_spear`, 4/6 `iron_shovel` |
 | `drowned` | an item in the main hand with the probability 0.1: 10/16 `trident`, 6/16 `fishing_rod`; a `nautilus_shell` in the off hand with the probability 0.03, which always drops |

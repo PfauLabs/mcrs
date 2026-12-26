@@ -354,8 +354,8 @@ movement between the two places.
      pitch with steps 1 to 5 of `entity-physics.md`, PHY-SRV-010. The relative flags have the
      bits of `player_position` (`movement-checks.md`, MVC-PKT-020). The current velocity is the
      velocity of the entity. When the entity has an active interpolation, the current position,
-     yaw and pitch are those of its target point `Z` (CENTS-INTERP-001, item 1; CENTS-SIM-004,
-     item 2). Otherwise, they are the values of the entity. Thus:
+     yaw and pitch are those of its target point `Z` (CENTS-INTERP-001, item 1; CENTS-INTERP-006,
+     item 1; CENTS-SIM-004, item 2). Otherwise, they are the values of the entity. Thus:
      1. When the flag "rotate the velocity" is set, the client first rotates the current
         velocity. It rotates about the `x` axis by `f32(rad(Pi − Pi'))`, then about the `y` axis
         by `f32(rad(Ya − Ya'))`. `Ya` and `Pi` are the current yaw and pitch. `Ya'` is the
@@ -388,9 +388,14 @@ The client does not move a non-local living entity with its velocity. It moves t
 along the interpolation of this section. CENTS-VEL-002 states how its velocity changes. A
 simulated entity does not use this section: section 16 states its movement.
 
+An interpolation has one of two forms. The path form, CENTS-INTERP-001 and CENTS-INTERP-002, is the
+form of a living entity. The linear form, CENTS-INTERP-006, is the form of each other type.
+CENTS-INTERP-005 gives the form and the length of each type. A new start adds to the path in the path
+form, and it replaces the target in the linear form.
+
 ### CENTS-INTERP-001: The path after a start
 
-- **Inputs:** a start of an interpolation (CENTS-MOVE-002 to CENTS-MOVE-004): an optional path
+- **Inputs:** a start of an interpolation in the path form (CENTS-MOVE-002 to CENTS-MOVE-004): an optional path
   of the packet with its Boolean `start immediately`, an optional target yaw `y` and target
   pitch `p`; the interpolation length `N` of the entity type; the path of the entity, which can
   be empty; the end point `Z` of the last start. Before the first start, `Z` is the position
@@ -499,25 +504,100 @@ interpolation 1 block higher than the target of the earlier packet.
 ### CENTS-INTERP-005: The interpolation length of each type
 
 - **Inputs:** the type of a client entity; for a display, its entity data.
-- **Behavior:** the interpolation length `N` of CENTS-INTERP-001 is:
+- **Behavior:** the table gives the form of the interpolation and its length `N`:
 
-  | Types | `N` |
-  |-------|-----|
-  | each living entity type except `player` and `shulker`, for example a mob and `armor_stand` | the update interval of the type |
-  | `player` | 3 |
-  | `shulker` | 0 |
-  | each boat type and each raft type | 3 |
-  | each minecart type, while the experimental movement of minecarts is off | 3 |
-  | `fishing_bobber` | 3 |
-  | `block_display`, `item_display` and `text_display` | the value of the entity data entry of the teleport duration; 0 until the client receives a value |
+  | Types | Form | `N` |
+  |-------|------|-----|
+  | each living entity type except `player` and `shulker`, for example a mob and `armor_stand` | path (CENTS-INTERP-001) | the update interval of the type |
+  | `player` | path (CENTS-INTERP-001) | 3 |
+  | each boat type and each raft type | linear (CENTS-INTERP-006) | 3 |
+  | each minecart type, while the experimental movement of minecarts is off | linear (CENTS-INTERP-006) | 3 |
+  | `fishing_bobber` | linear (CENTS-INTERP-006), and its own step | 3 |
+  | `experience_orb` | linear (CENTS-SIM-004), and its own step | 3 |
+  | `block_display`, `item_display` and `text_display` | linear (CENTS-INTERP-006) | the value of the entity data entry of the teleport duration; 0 until the client receives a value |
+  | each minecart type, while the experimental movement of minecarts is on | none; the minecart plays the steps of CENTS-INTERP-007 | — |
+  | each other type, and `shulker` | none | — |
 
-  A type that the table does not give has no interpolation, except a minecart while the
-  experimental movement of minecarts is on and `experience_orb`. A position packet of a type with
-  no interpolation moves the entity at once, as a snap (CENTS-INTERP-003). This document does not
-  state `N` for the two excepted types (CENTS-SIM-004).
-- **Postconditions:** for a player, `N` is 3, although its update interval is 2.
+  1. For a type with the form "none", a position packet that does not snap sets the current values at
+     once. The position becomes the end position of the path. The yaw and the pitch become those of the
+     packet, when the packet has a rotation. The previous values do not change. Thus the next frame
+     shows the entity between its previous and its new position. This is not a snap
+     (CENTS-INTERP-003).
+  2. For a display with `N` = 0, a position packet is a snap (CENTS-INTERP-003).
+  3. The client uses the value of `N` at the start of the interpolation. A later change of the teleport
+     duration does not change an active interpolation.
+- **Postconditions:** for a player, `N` is 3, although its update interval is 2. A shulker moves to
+  its new position in one tick.
+
+Provenance: `source_suggested`; the row of the orb as CENTS-SIM-004 states. Kind: semantic.
+Confidence: medium. Experiment: CENTS-E8.
+
+### CENTS-INTERP-006: The linear form
+
+- **Inputs:** an entity of a type with the linear form, except an orb; its target point `Z` (a
+  position, a yaw and a pitch); its count `r` of steps, an integer that is 0 after the add; the
+  length `N` of CENTS-INTERP-005.
+- **Behavior:**
+  1. A start obeys items 1 to 4 of CENTS-SIM-004, with `N` in place of 3. Thus a start during an
+     active interpolation replaces `Z` and sets `r` to `N`. The entity leaves its old target.
+  2. A stepped path gives only its end position. The tick counts and `start immediately` have no
+     effect.
+  3. In each tick of the entity while `r` > 0, the client does item 5 of CENTS-SIM-004.
+  4. A snap obeys item 6 of CENTS-SIM-004.
+  5. A boat, a raft, a minecart and a display have no other movement on the client, unless the local
+     player controls the entity. Their velocity does not move them. The own step of a
+     `fishing_bobber` moves the bobber in the same tick, after the step of the interpolation. This
+     document does not state that step.
+  6. The tick speed `s` of CENTS-TIME-003 has no effect on the count `r`.
+- **Postconditions:** with one start, the entity moves by `1/N` of the distance in each of `N` ticks.
+  With a second start after `k` ticks, the entity moves on a straight line from its position at that
+  time to the new target, in `N` ticks.
+- **Example:** a boat at `x` = 0 gets the target `x` = 3. After one tick it is at 1. Then it gets the
+  target `x` = 7. The next three ticks end at 3, 5 and 7.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E8.
+
+### CENTS-INTERP-007: A minecart with the experimental movement
+
+The experimental movement of minecarts is on when the feature `minecraft:minecart_improvements` is in
+the last `minecraft:update_enabled_features`.
+
+- **Inputs:** `minecraft:move_minecart_along_track` for a minecart, while the experimental movement
+  is on; the position, the velocity, the yaw and the pitch of the minecart.
+- **Behavior:**
+  1. The packet has the network id of the minecart as a VarInt, and a list of steps. The count of the
+     list is a VarInt. The fields of a step are, in this order:
+
+     | Field | Type |
+     |-------|------|
+     | position `x`, `y`, `z` | three `f64` |
+     | velocity `x`, `y`, `z` | three `f64` |
+     | yaw, pitch | two byte angles |
+     | weight | `f32` |
+
+  2. The client adds the steps to the end of the queue of the minecart. It ignores the packet when the
+     experimental movement is off, and for an entity that is not a minecart.
+  3. The minecart has a delay `D` in ticks, which is 0 after the add, and a played list. In each tick,
+     `D` decreases by 1. When `D` is then 0 or less:
+     1. The start state becomes the current position, velocity, yaw and pitch.
+     2. The played list becomes the queue, and the queue becomes empty.
+     3. `W` becomes the sum of the weights of the played list. `D` becomes 3. When the list is empty or
+        `W` is 0, `D` becomes 0.
+  4. While the played list is not empty, a time in the tick has the progress `a = (3 − D + pt) / 3`. At
+     the end of the tick, the minecart takes the values for `pt` = 1. A frame shows the values for the
+     `pt` of the frame.
+  5. To get the values at the progress `a`, the client selects one step. It is the first step with a
+     weight above 0 for which the sum of the weights up to that step is `W · a` or more. Let `w` be the weight of that
+     step, and `S` the sum of the weights before it. The fraction is `f = (W · a − S) / w`. When no such
+     step exists, the client takes the last step with `f = 1`.
+  6. The position and the velocity are `lerp(f, …)`, and the yaw and the pitch are `alerp(f, …)`. They go
+     from the step before that step to that step. For the first step, they go from the start state.
+- **Postconditions:** the minecart passes each point of the list in 3 ticks. A step with a larger
+  weight takes more of that time. The vanilla server sends one step with the weight 1.0 when the
+  minecart did not move on a rail.
+
+Provenance: `source_suggested`. Kind: wire for item 1; semantic for the others. Confidence: medium.
+Experiment: CENTS-E16.
 
 ---
 
@@ -839,12 +919,15 @@ baby of each listed type except the ageable mobs, and CENTS-E13 shows the seat o
      has the box of the marker flag (CENTS-RIDE-009, "Special boxes").
   4. The other bits do not change the box.
   5. An armor stand is not a mob. Its entry 15 is not the mob flags of CENTS-DATA-002.
-- **Postconditions:** a small armor stand has the box `0.25f × 0.9875f` and the passenger point
-  `(0, 0.9875f, 0)`. Its vehicle point is `(0, 0, 0)`.
+- **Postconditions:** a small armor stand has the box `0.25f × 0.9875f`, the eye height `0.9875f` and
+  the passenger point `(0, 0.9875f, 0)`. Its vehicle point is `(0, 0, 0)`. The eye height is not the
+  product of the adult eye height and 0.5. SED-ARM-004 of `still-entity-data.md` states the scale of
+  the model.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire for items 1 and 5; semantic for
 items 2 to 4. Confidence: high. CENTS-E14 shows the value 1 for `Small:1b` and the value 16 for
 `Marker:1b`. CENTS-E13 shows the seats of a small, a marker, and a small marker armor stand.
+CENTS-E15 shows the box and the eye height of a small armor stand.
 
 ### CENTS-DATA-006: Size of an interaction
 
@@ -1616,8 +1699,9 @@ Factors of the state (item 5, step 2). The entity data indices are those of
 Special boxes of a living entity:
 
 - `sniffer` in the digging state (index 18 has the value 5): the box has the type width and the
-  height `f32(1.75f − 0.4f)`, with the default points. A baby then scales it by its age scale.
-  The factor `s` applies after that.
+  height `f32(1.75f − 0.4f)`, with the default points. Its eye height is `0.81f`. A baby multiplies
+  the width, the height and the eye height by its age scale, 0.5f. Thus the eye height of a baby that
+  digs is `0.405f`. The factor `s` applies after that. A vanilla server does not let a baby dig.
 - `warden` in the pose `digging` or `emerging`: a fixed box with the type width and the height 1.
   The passenger point is `(0, 1, 0)`. The factor `s` does not apply.
 - `armor_stand` with the marker flag (index 15, bit `0x10`): a fixed box with the width 0 and the
@@ -1663,7 +1747,7 @@ Provenance: `source_suggested_black_box_confirmed` for the adult points of `pig`
 armor stand, and for the factors of `phantom`, `pufferfish` and `shulker` at their values in
 CENTS-E13. It is `source_suggested` for the other rows, and for the initial values and the order
 of `q` and `t`. Kind: semantic. Confidence: high for the tables; medium
-for the factors of the state.
+for the factors of the state and for the sniffer that digs. Experiment for that sniffer: CENTS-E17.
 
 ### CENTS-RIDE-010: Points of a baby
 
@@ -1745,12 +1829,12 @@ the width `f32(0.55f · 0.5f)`. The eye height of a baby sheep is more than the 
 - **Postconditions:** a baby with the scale `s` has the points of this rule, multiplied by `s`
   (CENTS-RIDE-009, item 5).
 
-Experiment for the eye heights: set `Age:-24000` or `IsBaby:1b` on a mob with `NoAI:1b`. Run
-`execute as <mob> at @s anchored eyes run summon marker ^ ^ ^`, and read `Pos` of the marker.
-
-Provenance: `source_suggested_black_box_confirmed` for the points of the babies of `pig`, `horse`,
-`donkey`, `zombie` and `camel` (CENTS-E12); `source_suggested` for the other rows, for each box,
-for each eye height and for items 5 to 8. Kind: semantic. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` for the box and the eye height of each row of the
+two tables, and for items 3 and 6 with `bee` and `sniffer` (CENTS-E15;
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`). It is also
+`source_suggested_black_box_confirmed` for the points of the babies of `pig`, `horse`, `donkey`,
+`zombie` and `camel` (CENTS-E12). It is `source_suggested` for the points of the other rows and for
+items 7 and 8. Kind: semantic. Confidence: high.
 
 ### CENTS-RIDE-011: Vehicles with their own seat rule
 
@@ -2005,6 +2089,11 @@ type has it. Move each one by 2 blocks on X with `/tp`, and the second player wi
 the rows. Expected result: each entity reaches the new position after the `N` ticks of
 CENTS-INTERP-005. The `shulker` reaches it in the first update.
 
+Then let a test server send two relative moves of the `oak_boat`, the `minecart`, a `block_display`
+with `teleport_duration:3` and an `experience_orb` with no gravity: 3 blocks on X, and 4 blocks more
+on X after 1 client tick. Expected result: each one obeys the example of CENTS-INTERP-006. The
+`zombie` with the same two moves has a path with two segments (CENTS-INTERP-001).
+
 ### CENTS-E9: Passenger lists
 
 Steps:
@@ -2145,3 +2234,38 @@ Result:
 - The phantom of the size 3 has `(16, 3)`. The slime of the size 3 has `(18, 3)`. The `small`
   salmon has `(17, 0)`.
 - No other entity has an entry of the table of CENTS-DATA-007.
+
+### CENTS-E15: Sizes, first spawn setup, climb and water drag of mobs, on a server
+
+This experiment uses the vanilla server and a bot, not the vanilla client. Its input is
+`tools/vanilla-server/experiments/mob-sizes-and-moves/`. The README of that directory gives the
+commands. The record is `record/mob_sizes_and_moves.json` of that directory.
+
+Steps:
+
+1. Summon each baby of CENTS-RIDE-010, a baby `bee`, a baby `sniffer` and a small armor stand at
+   `(0, 0, 0)`, with no AI and no gravity.
+2. Put a marker at the eyes of the entity, and read the position of the marker.
+3. Test with a box selector that the entity is 1E-6 inside its box edge and not 1E-6 outside, on `y`
+   and on `x`.
+4. Do the parts "First spawn setup", "Climb" and "Water" of the README.
+
+Result of steps 1 to 3: each box and each eye height is the value of CENTS-RIDE-010. Step 4 confirms
+rules of other documents, and each of those rules names this experiment.
+
+### CENTS-E16: A minecart with the experimental movement
+
+Steps:
+
+1. Start a server with the pack `minecart_improvements`. Put a minecart on a curve of powered rails.
+   Record each `minecraft:move_minecart_along_track` with its bytes.
+2. Record the position and the yaw of the client entity after each tick.
+
+Expected result: the positions are those of CENTS-INTERP-007, and the minecart follows the curve.
+
+### CENTS-E17: Size of a sniffer that digs
+
+Steps: put a `sniffer` on a field of grass with the tick rate 100. In each tick, a repeating command
+block puts a marker at the eyes of each sniffer with a box of the height of the digging box. Read the
+positions of the markers. Expected result: the eye height is `0.81f` while the entry 18 has the value
+5.
