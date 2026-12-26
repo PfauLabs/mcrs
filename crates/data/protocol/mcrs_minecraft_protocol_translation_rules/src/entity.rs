@@ -93,15 +93,22 @@ pub fn entity_type(
     session: &SessionState,
     entity: i32,
 ) -> Result<Option<EntityType>, TranslateError> {
-    let kind = match session.subjects {
-        Subjects::Players => return Ok(Some(EntityType::Player)),
-        Subjects::Any if session.player == Some(entity) => return Ok(Some(EntityType::Player)),
-        Subjects::Any => session.entities.get(&entity).copied(),
+    let kind = native_type(session, entity);
+    kind.map(|kind| hop_type(hop, kind)).transpose()
+}
+
+#[must_use]
+pub fn native_type(session: &SessionState, entity: i32) -> Option<u32> {
+    let player = Some(EntityType::Player as u32);
+    match session.subjects {
+        Subjects::Players => player,
+        Subjects::Any if session.player == Some(entity) => player,
+        Subjects::Any => session.entities.get(entity),
         Subjects::Introduced => session.recent.entity_type(entity),
-    };
-    let Some(kind) = kind else {
-        return Ok(None);
-    };
+    }
+}
+
+pub fn hop_type(hop: &HopContext, kind: u32) -> Result<EntityType, TranslateError> {
     let source = hop.spawned_type.map(kind)?;
     let key = match hop.down.from.entity_types {
         Some(order) => order.key(source),
@@ -109,7 +116,19 @@ pub fn entity_type(
             .ok()
             .and_then(EntityType::from_protocol_id),
     };
-    key.map(Some).ok_or(TranslateError::Internal)
+    key.ok_or(TranslateError::Internal)
+}
+
+pub struct EntityDataRules<S: 'static> {
+    pub index: fn(EntityType, u8) -> Option<u8>,
+    pub holds: fn(&S) -> bool,
+}
+
+impl<S> EntityDataRules<S> {
+    pub const KEPT: Self = Self {
+        index: |_, index| Some(index),
+        holds: |_| false,
+    };
 }
 
 pub struct EntityRef {

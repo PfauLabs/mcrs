@@ -9,7 +9,8 @@ use mcrs_minecraft_protocol::{
 use mcrs_minecraft_protocol_translation_core::{Counters, Phase, RegistryFacts, put_raw, split_id};
 
 use crate::hop::Hop;
-use crate::session::{HopStates, Session, TranslationBuffers};
+use crate::session::{Session, TranslationBuffers};
+use crate::states::HopStates;
 use crate::transform::{Role, Transform, fault_of, queued};
 
 #[derive(Debug)]
@@ -112,7 +113,7 @@ impl PreparedConfiguration {
             let mut buffers = TranslationBuffers::default();
             let mut parts = Vec::new();
             for record in &self.records {
-                let translated = translate(*hop, session, record, &mut buffers)?;
+                let translated = translate(session, record, &mut buffers)?;
                 if !translated.is_empty() {
                     parts.push(PreparedPart::Records(translated));
                 }
@@ -161,7 +162,7 @@ impl PrepareJob {
             threshold,
         } = self;
         session.shared.counters = Counters::default();
-        let parts = translate_framed(hop, &mut session, &records, threshold);
+        let parts = translate_framed(&mut session, &records, threshold);
         PreparedVersion {
             hop,
             counters: session.shared.counters,
@@ -199,19 +200,17 @@ fn frame(
 }
 
 fn translate(
-    hop: Hop,
     session: &mut Session,
     record: &Bytes,
     buffers: &mut TranslationBuffers,
 ) -> Result<Bytes, TransformFault> {
     let records = translate_records(record.clone(), &mut BytesMut::new(), |packet, out| {
-        queued(hop, session, packet, out, buffers)
+        queued(session, packet, out, buffers)
     })?;
     Ok(Bytes::copy_from_slice(&records))
 }
 
 fn translate_framed(
-    hop: Hop,
     session: &mut Session,
     records: &[Bytes],
     threshold: CompressionThreshold,
@@ -220,7 +219,7 @@ fn translate_framed(
     let mut encoder = PacketEncoder::new();
     let mut parts = Vec::new();
     for record in records {
-        let translated = translate(hop, session, record, &mut buffers)?;
+        let translated = translate(session, record, &mut buffers)?;
         for packet in record_packets(&translated) {
             let packet = packet?;
             let id = split_id(packet)

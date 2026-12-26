@@ -91,7 +91,7 @@ pub fn translate_registry<S>(
         return Ok(Outcome::SourceOnly);
     }
     c.session.note_synced_registry(c.hop.older, &registry);
-    record_holders(c.session, c.hop, &registry, &packet.entries);
+    record_holders(c.session, c.hop, &registry, &packet.entries)?;
     for (index, item) in packet.entries.iter_mut().enumerate() {
         let data = item.data.as_mut().ok_or(TranslateError::Unsupported)?;
         let current = RegistryEntry {

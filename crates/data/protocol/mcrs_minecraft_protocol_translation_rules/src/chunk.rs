@@ -2,17 +2,23 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{
-    BLOCK_ENTITY_HEADER_BYTES, DirectWidth, MapError, POSITION_BYTES, WireContainer,
+    BIT_SET_WORD_BYTES, BLOCK_ENTITY_HEADER_BYTES, DirectWidth, LIGHT_BIT_SETS, MapError,
+    NON_AIR_COUNT_BYTES, POSITION_BYTES, SectionKind, WireContainer, WireLayout, WordCount,
+    direct_bits,
 };
+use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LONG_ARRAY_ID};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{split_wire, without_nbt_budget};
-use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol::{RawBytes, VarLong};
+use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol::{
+    ConnectionState, Decode, Encode, PacketSide, RawBytes, VarInt, VarLong,
+};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, HopContext, MALFORMED, Part, Remap, TranslateError,
+    Domain, Editor, HopContext, MALFORMED, Records, Remap, Schema, SessionState, TranslateError,
 };
 use mcrs_minecraft_text::field_name::COMPONENTS;
-use mcrs_voxel::SectionUpdate;
+use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
+use smallvec::SmallVec;
 
 const PROPERTIES: &str = "Properties";
 const NAME: &str = "Name";
@@ -123,70 +129,418 @@ pub struct SectionCounts {
     pub kept: usize,
 }
 
-pub fn chunk_sections<'a>(e: &mut Editor<'a, '_>) -> Result<Part<'a, &'a [u8]>, TranslateError> {
-    e.bytes(2 * size_of::<i32>())?;
-    for _ in 0..*e.length()?.value() {
-        e.read::<VarInt>()?;
-        let longs = *e.length()?.value();
-        e.bytes(longs.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChunkLight {
+    Kept,
+    Words,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DirectStates {
+    KeptWidth,
+    RegistryWidth,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockEntityTypes {
+    Kept,
+    Mapped,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct AddedBlockEntity {
+    pub key: &'static str,
+    pub block: fn(u32) -> bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ChunkRules {
+    pub counts: SectionCounts,
+    pub light: ChunkLight,
+    pub direct_states: DirectStates,
+    pub types: BlockEntityTypes,
+    pub added: Option<AddedBlockEntity>,
+    pub saved: Option<fn(&mut NbtTag) -> u64>,
+    pub heightmaps: Option<&'static [(i32, &'static str)]>,
+}
+
+pub type QuartWalk<S> =
+    fn(&SessionState, &mut S, SectionPos, &mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>;
+
+impl ChunkRules {
+    pub const KEPT: Self = Self {
+        counts: SectionCounts {
+            read: NON_AIR_COUNT_BYTES,
+            kept: NON_AIR_COUNT_BYTES,
+        },
+        light: ChunkLight::Kept,
+        direct_states: DirectStates::KeptWidth,
+        types: BlockEntityTypes::Kept,
+        added: None,
+        saved: None,
+        heightmaps: None,
+    };
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SavedStep {
+    types: Option<Remap>,
+    saved: Option<fn(&mut NbtTag) -> u64>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Addition {
+    states: Remap,
+    block: fn(u32) -> bool,
+    kind: Option<u32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ChunkPlan {
+    target: i32,
+    counts: SectionCounts,
+    states: Remap,
+    blocks: WireLayout,
+    light: ChunkLight,
+    heightmaps: Option<&'static [(i32, &'static str)]>,
+    addition: Option<Addition>,
+    steps: SmallVec<[SavedStep; 1]>,
+}
+
+impl ChunkPlan {
+    #[must_use]
+    pub fn new<'r>(
+        route: impl Iterator<Item = (ChunkRules, &'r HopContext)> + Clone,
+    ) -> Option<Self> {
+        let (first, source) = route.clone().next()?;
+        let (last, target) = route.clone().last()?;
+        let (from, to) = (source.newer, target.older);
+        let packet = Domain::Packets(ConnectionState::Game, PacketSide::Clientbound);
+        let id = u32::try_from(play_clientbound::LEVEL_CHUNK_WITH_LIGHT).ok()?;
+        let id = Remap::new(Schema::native(), to, packet).ok()?.get(id)?;
+        let mut plan = Self {
+            target: i32::try_from(id).ok()?,
+            counts: SectionCounts {
+                read: first.counts.read,
+                kept: last.counts.kept,
+            },
+            states: Remap::new(from, to, Domain::BlockState).ok()?,
+            blocks: WireLayout::default(),
+            light: ChunkLight::Kept,
+            heightmaps: None,
+            addition: None,
+            steps: SmallVec::new(),
+        };
+        for (rules, hop) in route {
+            if rules.direct_states == DirectStates::RegistryWidth {
+                let states = hop.older.domain_len(Domain::BlockState)?;
+                plan.blocks.direct_bits = Some(direct_bits(usize::try_from(states).ok()?));
+            }
+            if rules.light == ChunkLight::Words {
+                plan.light = ChunkLight::Words;
+            }
+            if rules.heightmaps.is_some() {
+                plan.heightmaps = rules.heightmaps;
+                plan.blocks.words = WordCount::Written;
+            }
+            let types = match rules.types {
+                BlockEntityTypes::Kept => None,
+                BlockEntityTypes::Mapped => Some(hop.down.block_entity_type?),
+            };
+            if let Some(Addition { kind, .. }) = &mut plan.addition {
+                *kind = kind.and_then(|kind| types.map_or(Some(kind), |types| types.get(kind)));
+            }
+            if let Some(added) = rules.added {
+                let names = hop.down.to.block_entity_types?.names();
+                let kind = names.iter().position(|name| *name == added.key)?;
+                plan.addition = Some(Addition {
+                    states: Remap::new(from, hop.newer, Domain::BlockState).ok()?,
+                    block: added.block,
+                    kind: Some(u32::try_from(kind).ok()?),
+                });
+            }
+            if types.is_some() || rules.saved.is_some() {
+                plan.steps.push(SavedStep {
+                    types,
+                    saved: rules.saved,
+                });
+            }
+        }
+        Some(plan)
     }
-    e.span(|e| {
-        let len = *e.length()?.value();
-        e.bytes(len).map(|data| *data.value())
+
+    fn keeps_block_entities(&self) -> bool {
+        self.steps.is_empty() && self.addition.is_none() && self.light == ChunkLight::Kept
+    }
+}
+
+pub struct ChunkScratch<'s> {
+    pub sections: &'s mut Vec<u8>,
+    pub entries: &'s mut Vec<u8>,
+    pub biomes: &'s mut Vec<u8>,
+}
+
+pub fn level_chunk(
+    plan: &ChunkPlan,
+    session: &SessionState,
+    body: &[u8],
+    scratch: ChunkScratch<'_>,
+    out: &mut Records<'_>,
+    quarts: Option<impl FnMut(SectionPos, &mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>>,
+) -> Result<u64, TranslateError> {
+    out.write(plan.target, |out| {
+        write_chunk(plan, session, body, scratch, out, quarts)
     })
 }
 
-pub(crate) fn map_sections(
-    data: &[u8],
+fn write_chunk(
+    plan: &ChunkPlan,
+    session: &SessionState,
+    body: &[u8],
+    ChunkScratch {
+        sections,
+        entries,
+        biomes,
+    }: ChunkScratch<'_>,
     out: &mut Vec<u8>,
-    states: &Remap,
-    counts: SectionCounts,
-) -> Result<(), TranslateError> {
-    map_sections_with(data, out, states, counts, copy_biomes)
+    mut quarts: Option<
+        impl FnMut(SectionPos, &mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
+    >,
+) -> Result<u64, TranslateError> {
+    let mut input = body;
+    let position = split(&mut input, 2 * size_of::<i32>())?;
+    out.extend_from_slice(position);
+    let (x, z) = <(i32, i32)>::decode(&mut &*position).map_err(|_| MALFORMED)?;
+    heightmaps(plan, &mut input, out)?;
+    let base = if quarts.is_some() || plan.addition.is_some() {
+        session.level_min_y.ok_or(TranslateError::Internal)? >> 4
+    } else {
+        0
+    };
+    let mut data = <&[u8]>::decode(&mut input).map_err(|_| MALFORMED)?;
+    sections.clear();
+    entries.clear();
+    let mut additions = 0usize;
+    let mut at = SectionPos::new(x, base, z);
+    let mut count = 0usize;
+    while !data.is_empty() {
+        let counts = split(&mut data, plan.counts.read)?;
+        sections.extend_from_slice(counts.get(..plan.counts.kept).ok_or(MALFORMED)?);
+        let blocks = WireContainer::read::<Blocks>(&mut data, DirectWidth::Declared)
+            .map_err(|_| MALFORMED)?;
+        if let Some(addition) = &plan.addition {
+            let found = add_block_entities(addition, &blocks, at, entries)?;
+            additions = additions.checked_add(found).ok_or(MALFORMED)?;
+        }
+        blocks
+            .write_mapped(&mut *sections, plan.blocks, |id| plan.states.map_cell(id))
+            .map_err(container_error)?;
+        match &mut quarts {
+            Some(quarts) if plan.blocks.words == WordCount::Implied => {
+                quarts(at, &mut data, sections)?;
+            }
+            Some(quarts) => {
+                biomes.clear();
+                quarts(at, &mut data, biomes)?;
+                section_biomes(&mut biomes.as_slice(), plan.blocks.words, sections)?;
+            }
+            None => section_biomes(&mut data, plan.blocks.words, sections)?,
+        }
+        at.y = at.y.checked_add(1).ok_or(MALFORMED)?;
+        count = count.checked_add(1).ok_or(MALFORMED)?;
+    }
+    if plan.heightmaps.is_some() {
+        let height = session.level_height.ok_or(TranslateError::Internal)?;
+        if usize::try_from(height >> 4) != Ok(count) {
+            return Err(MALFORMED);
+        }
+    }
+    put(out, &sections.as_slice())?;
+    if plan.keeps_block_entities() {
+        out.extend_from_slice(input);
+        return Ok(0);
+    }
+    let lost = block_entities(plan, &mut input, entries, additions, out)?;
+    if plan.light == ChunkLight::Words {
+        for _ in 0..LIGHT_BIT_SETS {
+            bit_set(&mut input, out)?;
+        }
+    }
+    out.extend_from_slice(input);
+    Ok(lost)
 }
 
-pub fn map_sections_with(
-    data: &[u8],
+fn heightmaps(
+    plan: &ChunkPlan,
+    input: &mut &[u8],
     out: &mut Vec<u8>,
-    states: &Remap,
-    counts: SectionCounts,
-    mut biomes: impl FnMut(&mut &[u8], &mut Vec<u8>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
-    let mut input = data;
-    while !input.is_empty() {
-        let (read, rest) = input.split_at_checked(counts.read).ok_or(MALFORMED)?;
-        input = rest;
-        out.extend_from_slice(read.get(..counts.kept).ok_or(MALFORMED)?);
-        map_block_states(&mut input, out, states)?;
-        biomes(&mut input, out)?;
+    let start = *input;
+    if plan.heightmaps.is_some() {
+        out.push(COMPOUND_ID);
+    }
+    for _ in 0..length(input)? {
+        let kind = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
+        let count = length(input)?;
+        let longs = split(input, count.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
+        let named = plan.heightmaps.unwrap_or_default().iter();
+        let Some((_, name)) = named.copied().find(|(id, _)| *id == kind) else {
+            continue;
+        };
+        let name_len = u16::try_from(name.len()).map_err(|_| TranslateError::Internal)?;
+        let count = i32::try_from(count).map_err(|_| MALFORMED)?;
+        let name = (LONG_ARRAY_ID, name_len, RawBytes(name.as_bytes()));
+        put(out, &(name, count, RawBytes(longs)))?;
+    }
+    if plan.heightmaps.is_some() {
+        out.push(END_ID);
+    } else {
+        let read = start.len().saturating_sub(input.len());
+        out.extend_from_slice(start.get(..read).ok_or(TranslateError::Internal)?);
     }
     Ok(())
 }
 
-pub fn copy_biomes(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), TranslateError> {
-    let start = *input;
-    WireContainer::read::<NoiseBiomes>(input, DirectWidth::Declared).map_err(|_| MALFORMED)?;
-    out.extend_from_slice(
-        start
-            .get(..start.len().saturating_sub(input.len()))
-            .ok_or(TranslateError::Internal)?,
-    );
+fn add_block_entities(
+    Addition {
+        states,
+        block,
+        kind,
+    }: &Addition,
+    blocks: &WireContainer<'_>,
+    at: SectionPos,
+    added: &mut Vec<u8>,
+) -> Result<usize, TranslateError> {
+    let Some(kind) = *kind else {
+        return Ok(0);
+    };
+    let wanted = |id: u16| states.get(u32::from(id)).is_some_and(block);
+    if !blocks.holds(wanted) {
+        return Ok(0);
+    }
+    let kind = i32::try_from(kind).map_err(|_| TranslateError::Internal)?;
+    let mut cells = [0u16; Blocks::ENTRY_COUNT];
+    blocks.unpack(&mut cells).map_err(|_| MALFORMED)?;
+    let mut found = 0usize;
+    for (index, _) in cells.iter().enumerate().filter(|(_, id)| wanted(**id)) {
+        let local = LocalPos::from_index(index);
+        let y = i16::try_from(at.block_at(local).y).map_err(|_| TranslateError::Internal)?;
+        put(added, &(local.packed_xz(), y, VarInt(kind), END_ID))?;
+        found = found.saturating_add(1);
+    }
+    Ok(found)
+}
+
+fn block_entities(
+    plan: &ChunkPlan,
+    input: &mut &[u8],
+    entries: &mut Vec<u8>,
+    additions: usize,
+    out: &mut Vec<u8>,
+) -> Result<u64, TranslateError> {
+    let mut lost = 0u64;
+    let listed = length(input)?;
+    let mut kept = additions;
+    for _ in 0..listed {
+        let header = split(input, BLOCK_ENTITY_HEADER_BYTES)?;
+        let kind = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
+        let mut kind = Some(u32::try_from(kind).map_err(|_| MALFORMED)?);
+        let mut tag = saved_tag(input)?;
+        for SavedStep { types, saved } in &plan.steps {
+            if let (Some(types), Some(source)) = (types, kind) {
+                kind = types.get(source);
+            }
+            if kind.is_none() {
+                lost = lost.saturating_add(1);
+                break;
+            }
+            if let (Some(saved), Some(tag)) = (saved, &mut tag) {
+                lost = lost.saturating_add(saved(tag));
+            }
+        }
+        let Some(kind) = kind else { continue };
+        let kind = i32::try_from(kind).map_err(|_| TranslateError::Internal)?;
+        put(entries, &(RawBytes(header), VarInt(kind)))?;
+        match tag {
+            Some(NbtTag::Compound(compound)) => put(entries, &compound)?,
+            Some(_) => return Err(TranslateError::Internal),
+            None => entries.push(END_ID),
+        }
+        kept = kept.checked_add(1).ok_or(MALFORMED)?;
+    }
+    put(out, &VarInt(i32::try_from(kept).map_err(|_| MALFORMED)?))?;
+    out.extend_from_slice(entries);
+    Ok(lost)
+}
+
+fn saved_tag(input: &mut &[u8]) -> Result<Option<NbtTag>, TranslateError> {
+    if input.first() == Some(&END_ID) {
+        split(input, 1)?;
+        return Ok(None);
+    }
+    without_nbt_budget(|| NbtCompound::decode(input))
+        .map(|compound| Some(NbtTag::Compound(compound)))
+        .map_err(|_| MALFORMED)
+}
+
+fn bit_set(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), TranslateError> {
+    let bytes = split_length(input)?;
+    let words = bytes.chunks(BIT_SET_WORD_BYTES).len();
+    put(out, &VarInt(i32::try_from(words).map_err(|_| MALFORMED)?))?;
+    for word in bytes.chunks(BIT_SET_WORD_BYTES) {
+        let mut little = [0u8; BIT_SET_WORD_BYTES];
+        for (slot, byte) in little.iter_mut().zip(word) {
+            *slot = *byte;
+        }
+        out.extend_from_slice(&u64::from_le_bytes(little).to_be_bytes());
+    }
     Ok(())
 }
 
-pub fn map_block_states(
+fn split<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], TranslateError> {
+    let (head, rest) = input.split_at_checked(len).ok_or(MALFORMED)?;
+    *input = rest;
+    Ok(head)
+}
+
+fn length(input: &mut &[u8]) -> Result<usize, TranslateError> {
+    let raw = VarInt::decode(input).map_err(|_| MALFORMED)?.0;
+    usize::try_from(raw).map_err(|_| MALFORMED)
+}
+
+fn split_length<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
+    let len = length(input)?;
+    split(input, len)
+}
+
+fn put(out: &mut Vec<u8>, value: &impl Encode) -> Result<(), TranslateError> {
+    value.encode(out).map_err(|_| TranslateError::Internal)
+}
+
+pub fn section_biomes(
     input: &mut &[u8],
+    words: WordCount,
     out: &mut Vec<u8>,
-    states: &Remap,
 ) -> Result<(), TranslateError> {
-    WireContainer::read::<Blocks>(input, DirectWidth::Declared)
-        .map_err(|_| MALFORMED)?
-        .write_mapped(out, |id| states.map_cell(id))
+    let start = *input;
+    let container =
+        WireContainer::read::<NoiseBiomes>(input, DirectWidth::Declared).map_err(|_| MALFORMED)?;
+    if words == WordCount::Implied {
+        let read = start.len().saturating_sub(input.len());
+        out.extend_from_slice(start.get(..read).ok_or(TranslateError::Internal)?);
+        return Ok(());
+    }
+    let layout = WireLayout {
+        direct_bits: None,
+        words,
+    };
+    container
+        .write_mapped(out, layout, Ok)
         .map_err(container_error)
 }
 
 #[must_use]
-pub fn container_error(error: MapError<TranslateError>) -> TranslateError {
+fn container_error(error: MapError<TranslateError>) -> TranslateError {
     match error {
         MapError::Map(error) => error,
         MapError::Container(_) => TranslateError::Internal,
@@ -211,60 +565,10 @@ pub(crate) fn map_section_updates(
     Ok(())
 }
 
-const END_TAG: u8 = 0;
 const ITEM_ID: &str = "id";
 
-pub fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
+pub(crate) fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
     hop.down.block_entity_type.ok_or(TranslateError::Internal)
-}
-
-pub fn block_entities<'a>(
-    e: &mut Editor<'a, '_>,
-    types: &Remap,
-    keys: fn(&mut NbtTag) -> u64,
-    inserted: impl FnOnce(&mut Editor<'a, '_>, &Part<'a, usize>) -> Result<usize, TranslateError>,
-    degraded: &mut u64,
-) -> Result<(), TranslateError> {
-    let count = e.length()?;
-    let mut kept = inserted(e, &count)?;
-    for _ in 0..*count.value() {
-        let entry = e.span(|e| {
-            e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
-            let kind = e.read::<VarInt>()?;
-            let source = u32::try_from(kind.value().0).map_err(|_| MALFORMED)?;
-            let Some(target) = types.get(source) else {
-                skip_nbt(e)?;
-                return Ok(false);
-            };
-            if target != source {
-                e.replace(
-                    &kind,
-                    &VarInt(i32::try_from(target).map_err(|_| TranslateError::Internal)?),
-                )?;
-            }
-            *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
-            Ok(true)
-        })?;
-        if *entry.value() {
-            kept = kept.checked_add(1).ok_or(TranslateError::Internal)?;
-        } else {
-            e.remove(&entry)?;
-            *degraded = degraded.saturating_add(1);
-        }
-    }
-    e.recount(
-        &count,
-        u32::try_from(kept).map_err(|_| TranslateError::Internal)?,
-    )
-}
-
-fn skip_nbt(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let mut rest = e.rest();
-    if rest.first() == Some(&END_TAG) {
-        return e.bytes(1).map(drop);
-    }
-    split_wire(&mut rest).map_err(|_| MALFORMED)?;
-    e.read_to(rest).map(drop)
 }
 
 pub(crate) fn block_entity_counted(
@@ -276,39 +580,12 @@ pub(crate) fn block_entity_counted(
     Ok(())
 }
 
-pub fn block_entities_counted(
-    e: &mut Editor<'_, '_>,
-    degraded: &mut u64,
-    keys: fn(&mut NbtTag) -> u64,
-) -> Result<(), TranslateError> {
-    for _ in 0..*e.length()?.value() {
-        e.bytes(BLOCK_ENTITY_HEADER_BYTES)?;
-        e.read::<VarInt>()?;
-        block_entity_counted(e, degraded, keys)?;
-    }
-    Ok(())
-}
-
-pub fn map_chunk_sections<'a>(
-    e: &mut Editor<'a, '_>,
-    rebuilt: &mut Vec<u8>,
-    states: &Remap,
-    counts: SectionCounts,
-) -> Result<&'a [u8], TranslateError> {
-    let data = chunk_sections(e)?;
-    rebuilt.clear();
-    map_sections(data.value(), rebuilt, states, counts)?;
-    let len = i32::try_from(rebuilt.len()).map_err(|_| MALFORMED)?;
-    e.replace_changed(&data, &(VarInt(len), RawBytes(rebuilt)))?;
-    Ok(*data.value())
-}
-
 pub(crate) fn block_entity_nbt(
     e: &mut Editor<'_, '_>,
     keys: fn(&mut NbtTag) -> u64,
 ) -> Result<u64, TranslateError> {
     let mut rest = e.rest();
-    if rest.first() == Some(&END_TAG) {
+    if rest.first() == Some(&END_ID) {
         return e.bytes(1).map(|_| 0);
     }
     let mut compound =

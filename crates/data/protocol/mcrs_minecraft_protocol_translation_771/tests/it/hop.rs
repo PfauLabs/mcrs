@@ -55,7 +55,7 @@ impl Run {
     fn new() -> Self {
         Self {
             hop: HopContext::new(schema(772), schema(771)).unwrap(),
-            session: SessionState::new(Settings::default(), schema(772), schema(771)).unwrap(),
+            session: SessionState::new(Settings::default()),
             edits: Edits::default(),
             rebuilt: Vec::new(),
         }

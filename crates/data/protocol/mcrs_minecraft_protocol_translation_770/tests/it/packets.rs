@@ -34,7 +34,7 @@ impl Link {
         let (newer, older) = (Schema::of(NEWER).unwrap(), Schema::of(OLDER).unwrap());
         Self {
             hop: HopContext::new(newer, older).unwrap(),
-            session: SessionState::new(Settings::default(), newer, older).unwrap(),
+            session: SessionState::new(Settings::default()),
             state: State::default(),
         }
     }

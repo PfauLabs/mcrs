@@ -106,7 +106,7 @@ fn lost(dropped: u64, degraded: u64) -> Counters {
 fn session() -> (HopContext, SessionState) {
     let schema = |protocol| Schema::of(protocol).unwrap();
     let hop = HopContext::new(schema(776), schema(775)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(776), schema(775)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     state.player = Some(PLAYER);
     (hop, state)
 }

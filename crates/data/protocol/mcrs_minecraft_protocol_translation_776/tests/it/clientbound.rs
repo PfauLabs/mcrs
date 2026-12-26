@@ -22,7 +22,7 @@ pub(crate) fn run(hop_id: i32, body: &[u8]) -> (Vec<Record>, Counters) {
 
 pub(crate) fn run_in(phase: Phase, hop_id: i32, body: &[u8]) -> (Vec<Record>, Counters) {
     let hop = HopContext::new(schema(777), schema(776)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let records = run_on(&hop, &mut state, phase, hop_id, body);
     (records, state.counters)
 }
@@ -1091,7 +1091,7 @@ fn argument_node(protocol: i32, parser: &str, registry: Option<&str>) -> Vec<u8>
 
 fn commands_after_sync(synced: Option<&'static str>, input: &[u8]) -> Vec<Record> {
     let hop = HopContext::new(schema(777), schema(776)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     if let Some(synced) = synced {
         let mut body = Vec::new();
         ClientboundRegistryData {

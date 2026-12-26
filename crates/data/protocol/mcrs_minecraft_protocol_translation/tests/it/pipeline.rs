@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{HopRules, Session, down, session_down};
+use mcrs_minecraft_protocol_translation::{Session, down, session_down};
 use mcrs_minecraft_protocol_translation_core::put_raw;
 
 use crate::capture::{records_of, split};
@@ -71,8 +71,7 @@ pub fn spawn(entity: i32, kind: EntityType) -> Vec<u8> {
     .concat()
 }
 
-pub struct Pipeline<'a> {
-    route: &'a [HopRules],
+pub struct Pipeline {
     queue: Session,
     writer: Session,
     pub buffers: TranslationBuffers,
@@ -80,14 +79,13 @@ pub struct Pipeline<'a> {
     sent: BytesMut,
 }
 
-impl<'a> Pipeline<'a> {
-    pub fn play(route: &'a [HopRules], state: Session) -> Self {
-        Self::configured(route, state, &[])
+impl Pipeline {
+    pub fn play(state: Session) -> Self {
+        Self::configured(state, &[])
     }
 
-    pub fn configured(route: &'a [HopRules], state: Session, configuration: &[Vec<u8>]) -> Self {
+    pub fn configured(state: Session, configuration: &[Vec<u8>]) -> Self {
         let mut pipeline = Self {
-            route,
             queue: state.clone(),
             writer: state,
             buffers: TranslationBuffers::default(),
@@ -119,7 +117,6 @@ impl<'a> Pipeline<'a> {
 
     pub fn pump(&mut self, packet: &[u8]) {
         let Self {
-            route,
             queue,
             writer,
             buffers,
@@ -128,11 +125,11 @@ impl<'a> Pipeline<'a> {
         } = self;
         queued.clear();
         sent.clear();
-        match down(route, queue, packet, queued, buffers).unwrap() {
-            Translated::Unchanged => stage_two(route, writer, packet, sent, buffers),
+        match down(queue, packet, queued, buffers).unwrap() {
+            Translated::Unchanged => stage_two(writer, packet, sent, buffers),
             Translated::Written => {
                 for packet in record_packets(queued) {
-                    stage_two(route, writer, packet.unwrap(), sent, buffers);
+                    stage_two(writer, packet.unwrap(), sent, buffers);
                 }
             }
         }
@@ -152,13 +149,12 @@ impl<'a> Pipeline<'a> {
 }
 
 fn stage_two(
-    route: &[HopRules],
     writer: &mut Session,
     packet: &[u8],
     sent: &mut BytesMut,
     buffers: &mut TranslationBuffers,
 ) {
-    if session_down(route, writer, packet, sent, buffers).unwrap() == Translated::Unchanged {
+    if session_down(writer, packet, sent, buffers).unwrap() == Translated::Unchanged {
         put_raw(sent, packet).unwrap();
     }
 }

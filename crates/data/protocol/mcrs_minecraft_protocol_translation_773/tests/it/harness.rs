@@ -31,7 +31,7 @@ impl Session {
     pub fn new() -> Self {
         Self {
             hop: HopContext::new(schema(774), schema(773)).unwrap(),
-            state: SessionState::new(Settings::default(), schema(774), schema(773)).unwrap(),
+            state: SessionState::new(Settings::default()),
             hop_state: State::default(),
             edits: Edits::default(),
             rebuilt: Vec::new(),

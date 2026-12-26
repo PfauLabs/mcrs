@@ -118,7 +118,7 @@ fn each_removed_value_of_a_component_in_a_body_is_counted_and_a_removed_type_is_
 fn registry_down(registry: &'static str, source: &str) -> (NbtTag, u64) {
     let schema = |protocol| Schema::of(protocol).unwrap();
     let hop = HopContext::new(schema(776), schema(775)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(776), schema(775)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let packet = ClientboundRegistryData {
         registry: ResourceLocation::new_static(registry).unwrap(),
         entries: vec![Entry {

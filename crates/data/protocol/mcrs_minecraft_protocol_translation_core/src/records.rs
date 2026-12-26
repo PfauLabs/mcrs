@@ -77,6 +77,24 @@ impl Records<'_> {
         self.seal(start)
     }
 
+    pub fn write<R>(
+        &mut self,
+        id: i32,
+        rule: impl FnOnce(&mut Vec<u8>) -> Result<R, TranslateError>,
+    ) -> Result<R, TranslateError> {
+        let start = self.buf.len();
+        self.buf.extend_from_slice(&[0; RECORD_LENGTH_BYTES]);
+        let written = VarInt(id)
+            .encode(&mut *self.buf)
+            .map_err(|_| TranslateError::Internal)
+            .and_then(|()| rule(self.buf))
+            .and_then(|value| self.seal(start).map(|()| value));
+        if written.is_err() {
+            self.buf.truncate(start);
+        }
+        written
+    }
+
     pub fn copy(&mut self, id: i32, body: &[u8]) -> Result<(), TranslateError> {
         put_record(&mut *self.buf, id, body)
     }

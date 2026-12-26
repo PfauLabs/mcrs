@@ -39,7 +39,7 @@ impl Inbound {
         let schema = |protocol| Schema::of(protocol).unwrap();
         Self {
             hop: HopContext::new(schema(776), schema(775)).unwrap(),
-            state: SessionState::new(Settings::default(), schema(776), schema(775)).unwrap(),
+            state: SessionState::new(Settings::default()),
         }
     }
 

@@ -3,19 +3,16 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{
-    DirectWidth, SECTION_COUNTS_BYTES, SectionKind, WireContainer, direct_bits, encode_cells,
-};
+use mcrs_minecraft_chunk::{DirectWidth, SectionKind, WireContainer, direct_bits, encode_cells};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::zoom::{FiddleCache, cell_corners};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, SectionPos};
 
-use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, RegistryFacts, SessionState};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, SectionCounts, map_sections_with};
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 
 use crate::state::State;
 
@@ -35,19 +32,16 @@ pub(crate) fn configure(registries: &mut RegistryFacts, body: &[u8]) -> Result<(
     Ok(())
 }
 
-pub(crate) fn level_chunk_packet(
-    c: &mut Ctx<'_, State>,
-    frame: Frame<'_>,
-) -> Result<Handled, TranslateError> {
-    let states = c.hop.down.block_state;
-    let biomes = BiomeContext::of(c.session)?;
-    let (sections, cache) = (&mut *c.rebuilt, &mut c.state.fiddles);
-    c.out.edit(
-        clientbound_v777::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
-        frame.body,
-        |e| level_chunk(e, &states, biomes, sections, cache),
-    )?;
-    Ok(Handled::Done)
+pub(crate) fn section_quarts(
+    session: &SessionState,
+    state: &mut State,
+    at: SectionPos,
+    input: &mut &[u8],
+    out: &mut Vec<u8>,
+) -> Result<(), TranslateError> {
+    let biomes = BiomeContext::of(session)?;
+    let witness = biomes.witness(at.x, at.y, at.z, &mut state.fiddles);
+    section_biomes(input, out, witness, &mut state.fiddles, biomes.biome_count)
 }
 
 pub(crate) fn chunks_biomes_packet(
@@ -107,35 +101,6 @@ impl BiomeContext {
 struct Witness {
     seed: i64,
     corner: QuartPos,
-}
-
-fn level_chunk(
-    e: &mut Editor<'_, '_>,
-    states: &Remap,
-    biomes: BiomeContext,
-    sections: &mut Vec<u8>,
-    cache: &mut FiddleCache,
-) -> Result<(), TranslateError> {
-    let x = *e.read::<i32>()?.value();
-    let z = *e.read::<i32>()?.value();
-    for _ in 0..*e.length()?.value() {
-        e.read::<VarInt>()?;
-        let longs = *e.length()?.value();
-        e.bytes(longs.checked_mul(8).ok_or(MALFORMED)?)?;
-    }
-    let data = e.read::<&[u8]>()?;
-    sections.clear();
-    let mut section_y = biomes.min_y >> 4;
-    let counts = SectionCounts {
-        read: SECTION_COUNTS_BYTES,
-        kept: SECTION_COUNTS_BYTES,
-    };
-    map_sections_with(data.value(), sections, states, counts, |input, out| {
-        let witness = biomes.witness(x, section_y, z, cache);
-        section_y = section_y.wrapping_add(1);
-        section_biomes(input, out, witness, cache, biomes.biome_count)
-    })?;
-    e.replace(&data, &sections.as_slice())
 }
 
 fn chunks_biomes(

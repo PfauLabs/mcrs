@@ -130,6 +130,11 @@ fn anger_index(kind: Option<EntityType>, index: u8) -> bool {
     })
 }
 
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    let kind = Some(kind);
+    (kept_index(kind, index) && !anger_index(kind, index)).then_some(index)
+}
+
 fn written_serializer(down: &Remaps, serializer: i32) -> Option<i32> {
     match down.from.entity_data.kind(serializer)? {
         EntityDataKind::HumanoidArm => down.to.entity_data.id(EntityDataKind::Byte),

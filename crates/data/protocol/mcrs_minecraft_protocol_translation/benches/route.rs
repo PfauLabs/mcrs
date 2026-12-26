@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::{
-    Hop, HopRules, Selector, Session, TranslationBuffers, down, session_down,
+    Hop, Selector, Session, TranslationBuffers, down, session_down,
 };
 
 #[path = "../tests/it/capture_file.rs"]
@@ -61,7 +61,6 @@ fn system_chat() -> anyhow::Result<Vec<u8>> {
 }
 
 struct Pipeline {
-    route: &'static [HopRules],
     queue: Session,
     writer: Session,
     buffers: TranslationBuffers,
@@ -72,7 +71,6 @@ struct Pipeline {
 impl Pipeline {
     fn pump(&mut self, packet: &[u8]) -> anyhow::Result<usize> {
         let Self {
-            route,
             queue,
             writer,
             buffers,
@@ -83,9 +81,9 @@ impl Pipeline {
         sent.clear();
         let failed = |error| anyhow!("{error:?}");
         let mut passed = 0;
-        match down(route, queue, packet, queued, buffers).map_err(failed)? {
+        match down(queue, packet, queued, buffers).map_err(failed)? {
             Translated::Unchanged => {
-                if session_down(route, writer, packet, sent, buffers).map_err(failed)?
+                if session_down(writer, packet, sent, buffers).map_err(failed)?
                     == Translated::Unchanged
                 {
                     passed += packet.len();
@@ -94,7 +92,7 @@ impl Pipeline {
             Translated::Written => {
                 for packet in record_packets(queued) {
                     let packet = packet.context("a cut queued packet")?;
-                    if session_down(route, writer, packet, sent, buffers).map_err(failed)?
+                    if session_down(writer, packet, sent, buffers).map_err(failed)?
                         == Translated::Unchanged
                     {
                         passed += packet.len();
@@ -111,7 +109,6 @@ fn pipeline(hop: Hop, records: &[Record]) -> anyhow::Result<Pipeline> {
         .session(hop)
         .context("the hop is not compiled")?;
     let mut pipeline = Pipeline {
-        route: hop.route(),
         queue: session.clone(),
         writer: session,
         buffers: TranslationBuffers::default(),

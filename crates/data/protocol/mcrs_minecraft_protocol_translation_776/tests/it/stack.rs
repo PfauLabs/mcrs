@@ -80,8 +80,8 @@ struct Carrier<'a> {
     counter: fn(&Counters) -> u64,
 }
 
-fn session(hop: &HopContext) -> SessionState {
-    SessionState::new(Settings::default(), hop.newer, hop.older).unwrap()
+fn session() -> SessionState {
+    SessionState::new(Settings::default())
 }
 
 fn walked(
@@ -89,7 +89,7 @@ fn walked(
     carrier: &Carrier<'_>,
     input: &[u8],
 ) -> Result<(Vec<u8>, u64), TranslateError> {
-    walked_in(&mut session(hop), hop, carrier, input)
+    walked_in(&mut session(), hop, carrier, input)
 }
 
 fn walked_in(
@@ -1334,7 +1334,7 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
     assert!(older_session.stacks.len() > 500);
     assert!(newer_session.stacks.len() > 500);
 
-    let mut session = session(&hop);
+    let mut session = session();
     let mut rewritten = Vec::new();
     for source in &older_session.stacks {
         let walked = walked_in(&mut session, &hop, &CREATIVE_SLOT, source);

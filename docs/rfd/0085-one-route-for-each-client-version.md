@@ -1,0 +1,136 @@
+# RFD 85: One route for each client version
+
+- Authors: andreypfau
+- State: published
+- Labels: protocol, translation, performance, memory
+- Amends: RFD 59, sections "The path of a frame", "What the copies share" and "State of a hop".
+  RFD 65: the engine gets a plan for a whole route beside the rules of one hop.
+
+This RFD says how the translator joins the rules of the hops before the first packet arrives, and
+what each connection keeps in memory. Read it before you change `RouteTable`, `Stops`, `ChunkPlan`,
+`EntityDataPlan`, `HopStates` or the session facts.
+
+## Terms
+
+- **Route**: the hops from the native protocol to the protocol of one client, in order.
+- **Stop**: a hop that has a rule for a packet. Each other hop changes only the packet id.
+- **Plan**: a table that holds the result of all hops of a route for one kind of packet.
+- **Plain value**: a value of entity data that no hop rewrites, for example a number or a flag.
+
+## Problem
+
+A client of protocol 769 has nine hops. Before this RFD, each packet went through each hop. Most
+hops only gave the packet a new id. A chunk was rebuilt by each hop that changes blocks, so the
+translator unpacked and packed the same sections many times.
+
+Each connection also held data that is the same for each connection, or that no hop needed yet. A
+profile of a server with 2000 players showed about 6.6 KB for each player.
+
+## Determination
+
+### The route table
+
+`RouteTable` belongs to one client version. `Selector` bakes it once, and each session of the
+version holds the same `Baked` value.
+
+1. **Stops.** For each position in the route and each packet id, a table gives the next stop and
+   the packet id at that stop. The chain goes from stop to stop. A packet without a stop gets its
+   final id from one table read.
+2. **Chunks.** Each hop states its chunk differences as data, in `ChunkRules`. `ChunkPlan` joins
+   them into one block state table, one direct width and one form of the section. The translator
+   writes the chunk once.
+3. **Entity data.** Each hop states how it moves an index of an entity type, in `EntityDataRules`.
+   `EntityDataPlan` joins the indices and the serializer ids of the route. The translator writes a
+   packet of plain values once. A packet with another value goes through the hops, as before.
+   A hop whose state must see entity data says so with `holds`, and the packet then goes through
+   the hops.
+
+The rules of a hop stay the only description of that hop. A plan is derived from them. No person
+writes a table for a pair of versions.
+
+### The memory of a connection
+
+1. **Route data is not session data.** The packet ids that change the phase or the level are in
+   `RouteTable`, not in each of the three copies of the session.
+2. **The state of a hop exists on demand.** `HopStates` keeps a box for a hop only after a rule
+   changes the default state. A clone does not copy a default state.
+3. **A repeated value is compared by its fingerprint.** Hop 772 must know if the skin of an NPC
+   changed. It keeps the length and a 64-bit hash of the last skin that it sent, not the skin. A
+   skin that waits for its packet is kept in full.
+4. **Lists of small values are one buffer.** The registry names of the writer copy and the entity
+   data of an NPC are each one buffer of encoded entries, not one allocation for each entry.
+5. **The entity types are a sorted list.** A lookup is a binary search.
+
+The scratch buffers stay as they are. They belong to a worker, not to a player, and each tick uses
+them. To release them after a tick means to allocate them in the next tick.
+
+## What is known
+
+The old and the new code translated the same packets: 1 324 962 results over nine versions and both
+directions, with random and damaged bodies. They were equal, with this exception:
+
+- **A damaged chunk.** From protocol 775 to 769, a chunk with a cell outside its palette is no longer
+  refused by hop 775. The cell goes to the client unchanged, as on the routes to 777 and 776. Some
+  damaged chunks also give the error `Malformed` where they gave `Internal`. The server does not write
+  such a chunk.
+
+Instructions for one packet, before and after:
+
+| Packet | 777 | 773 | 769 |
+|---|---|---|---|
+| `set_health` | 1942 → 719 | 6356 → 719 | 10662 → 719 |
+| `level_chunk_with_light` | 41739 → 19219 | 250244 → 22065 | 357428 → 28059 |
+| `container_set_content` | 22547 → 4502 | 112218 → 17628 | 197364 → 31106 |
+| `set_entity_data` | 2595 → 1244 | 8701 → 1288 | 15348 → 1344 |
+| `add_entity` | 2929 → 2619 | 8665 → 7616 | 16323 → 13441 |
+| `sound` | 2934 → 2876 | 11963 → 10825 | 19732 → 17863 |
+
+Live bytes for one connection with 40 entities and 4 NPCs, rounded to the size classes of the
+allocator:
+
+| Part | 777 | 773 | 772 | 769 |
+|---|---|---|---|---|
+| sessions | 3840 → 1344 | 3840 → 1344 | 3840 → 1344 | 3840 → 1344 |
+| registry facts | 64 → 0 | 376 → 440 | 376 → 440 | 3192 → 1032 |
+| world facts and hop states | 64 → 64 | 64 → 256 | 64 → 336 | 64 → 336 |
+| entity types | 640 → 512 | 640 → 512 | 640 → 512 | 640 → 512 |
+| NPCs | 0 | 0 | 6976 → 832 | 6976 → 832 |
+| total | 4608 → 1920 | 4920 → 2552 | 11896 → 3464 | 14712 → 4056 |
+
+## What is not done
+
+- Item stacks, texts, recipes and commands still go from stop to stop. Packets such as `add_entity`,
+  `sound`, `recipe_book_add` and `player_info_update` gain at most 20 %.
+- The writer copy still decodes its own registry names. The path from the queue to the writer carries
+  only bytes. To share the names, `FrameTransform` must carry a value beside the bytes.
+
+## Options not chosen
+
+- **Machine code made at run time.** The cost was repeated work, not slow code. Tables remove the
+  repeated work. Generated machine code needs memory that is writable and executable, and a second
+  test path.
+- **Code generated for each version.** Nine versions give nine copies of each packet rule in the
+  binary. The tables give the same single pass from the rules that exist.
+- **An encoder of the typed packet for each version.** RFD 59 refuses it: a game system would know
+  versions, and a proxy has no typed packet.
+- **The full skin in memory.** It is about 1.2 KB for each NPC and each player. Two different skins
+  with the same length and hash would leave an old skin on the screen of the client. The chance is
+  about 1 in 2^64 for each change.
+
+## What would reopen this
+
+- A profile where item stacks or texts take most of the time of the translator.
+- A second path from the queue to the writer that can carry a value.
+- A hop whose chunk or entity data difference does not fit `ChunkRules` or `EntityDataRules`.
+
+## Objections
+
+- **Two paths for entity data.** The plan and the hops both translate plain values. The rule of each
+  hop is one function that both paths call, so an index has one source. It stands until all values
+  fit the plan.
+
+## References
+
+- RFD 59: Versions and protocol compatibility.
+- RFD 60: Network seams for protocol translation.
+- RFD 65: Hops as rules over a shared engine.

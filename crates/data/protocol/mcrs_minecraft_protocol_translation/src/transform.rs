@@ -89,14 +89,12 @@ impl Drop for Transform {
 }
 
 pub(crate) fn queued(
-    hop: Hop,
     session: &mut Session,
     packet: &[u8],
     records: &mut BytesMut,
     buffers: &mut TranslationBuffers,
 ) -> Result<Translated, TransformFault> {
-    chain::down(hop.route(), session, packet, records, buffers)
-        .map_err(|error| fault_of(packet, error))
+    chain::down(session, packet, records, buffers).map_err(|error| fault_of(packet, error))
 }
 
 pub(crate) fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
@@ -130,13 +128,11 @@ impl FrameTransform for Transform {
     ) -> Result<Translated, TransformFault> {
         match self {
             Self::Native => Ok(Translated::Unchanged),
-            Self::Translated(hop, session, role) => {
+            Self::Translated(_, session, role) => {
                 *role = Some(Role::Reader);
-                chain::up(hop.route(), session, frame, out, buffers).map_err(|error| {
-                    TransformFault {
-                        id: frame.id,
-                        kind: error.into(),
-                    }
+                chain::up(session, frame, out, buffers).map_err(|error| TransformFault {
+                    id: frame.id,
+                    kind: error.into(),
                 })
             }
         }
@@ -152,10 +148,10 @@ impl FrameTransform for Transform {
     ) -> Result<Translated, TransformFault> {
         match self {
             Self::Native => Ok(Translated::Unchanged),
-            Self::Translated(hop, session, role) => {
+            Self::Translated(_, session, role) => {
                 *role = Some(Role::Queue);
                 session.shared.subjects = session.known_subjects(subjects);
-                let written = queued(*hop, session, packet, records, buffers);
+                let written = queued(session, packet, records, buffers);
                 session.shared.subjects = Subjects::Any;
                 written
             }
@@ -171,9 +167,9 @@ impl FrameTransform for Transform {
     ) -> Result<Translated, TransformFault> {
         match self {
             Self::Native => Ok(Translated::Unchanged),
-            Self::Translated(hop, session, role) => {
+            Self::Translated(_, session, role) => {
                 *role = Some(Role::Writer);
-                chain::session_down(hop.route(), session, packet, records, buffers)
+                chain::session_down(session, packet, records, buffers)
                     .map_err(|error| fault_of(packet, error))
             }
         }
@@ -321,7 +317,7 @@ impl FrameTransform for Transform {
         match self {
             Self::Native => native,
             Self::Translated(_, session, _) => {
-                chain::connection_packet(&mut buffers.rebuilt, &session.table.hops, state, native)
+                chain::connection_packet(&mut buffers.rebuilt, session.table.steps(), state, native)
             }
         }
     }

@@ -6,6 +6,7 @@
 - Superseded in part by: RFD 65 (determination "One crate for each hop": the engine is the core and one
   engine crate, and no hop depends on another hop; Amendments 5 to 8 of RFD 65 replace the hop
   rules of this RFD)
+- Amended by: RFD 85 (one route table for each client version, and the memory of a connection)
 
 This RFD says how mcrs relates to versions of the game. It says which version the core follows,
 which clients can join, how the network edge translates a frame of an older client, and how
@@ -369,7 +370,8 @@ connection does. They show each result of the table.
 ### What the copies share
 
 The tables of a route depend only on the version of the client. `Selector` bakes one `RouteTable`
-for each compiled hop: the remaps, the packet plans and the scopes of the play packets. Each session
+for each compiled hop: the remaps, the packet plans, the scopes of the play packets, the packet ids
+that change the phase or the level, and the plans of RFD 85. Each session
 of that version holds the same `Baked<RouteTable>`. A copy of the table for each session costs 55 KB
 for each player of 1.21.4.
 
@@ -517,6 +519,7 @@ calls `pass` with the result, so the state of the three copies ends at the same 
 - **State of a hop.** At the end of the game, `Session::pass` calls `leave_game` of the state of each
   hop. Each field of such a state ends there or in `level_end`. The next configuration can send
   other registries and other world clocks.
+  A hop whose state is the default holds no memory (RFD 85).
 
 ### Rank
 

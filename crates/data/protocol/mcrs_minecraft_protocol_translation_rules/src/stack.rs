@@ -32,7 +32,6 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::Editor;
-use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::HopContext;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
@@ -42,6 +41,7 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::SessionState;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
+use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::text::same_key;
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
@@ -142,7 +142,7 @@ impl<'a> Defaults<'a> {
 
     fn rows<'h>(
         &self,
-        holders: &'h [HolderId],
+        holders: &'h HolderIds,
     ) -> impl Iterator<Item = (u16, Option<RowValue>)> + use<'h> {
         let (rows, mentioned, patches) = (self.rows, self.mentioned, self.patches);
         rows.iter().filter_map(move |row| {
@@ -170,7 +170,7 @@ impl<'a> Defaults<'a> {
     pub(crate) fn close(
         &mut self,
         editor: &mut Editor<'a, '_>,
-        holders: &[HolderId],
+        holders: &HolderIds,
         end: &Part<'a, ()>,
     ) -> Result<(), TranslateError> {
         let Header::Held(counts) = self.header else {
@@ -212,12 +212,13 @@ enum RowValue {
     Wire(&'static [u8]),
 }
 
+const EMPTY_STACK: u8 = 0;
 const NBT_COMPOUND: u8 = 10;
 
 pub struct Stacks<'s> {
     remaps: &'s Remaps,
     defaults: Option<&'static DefaultPatches>,
-    holders: &'s [HolderId],
+    holders: &'s HolderIds,
     keys: &'s [RegistryKeys],
     counter: &'s mut u64,
 }
@@ -232,7 +233,7 @@ fn default_patches(remaps: &Remaps) -> Option<&'static DefaultPatches> {
 
 impl<'s> Stacks<'s> {
     #[must_use]
-    pub fn new(remaps: &'s Remaps, holders: &'s [HolderId], counter: &'s mut u64) -> Self {
+    pub fn new(remaps: &'s Remaps, holders: &'s HolderIds, counter: &'s mut u64) -> Self {
         Self {
             remaps,
             defaults: default_patches(remaps),
@@ -258,7 +259,7 @@ impl<'s> Stacks<'s> {
         self.holders
             .iter()
             .find(|holder| holder.registry == registry && holder.id == id)
-            .map(|holder| holder.key.as_str())
+            .map(|holder| holder.key)
     }
 
     pub fn count(&mut self, count: u64) {
@@ -290,9 +291,9 @@ pub(crate) fn record_holders(
     hop: &HopContext,
     registry: &str,
     entries: &[Entry<'_>],
-) {
+) -> Result<(), TranslateError> {
     let Some(defaults) = default_patches(&hop.down) else {
-        return;
+        return Ok(());
     };
     for row in defaults.rows {
         let DefaultValue::Holder {
@@ -306,19 +307,18 @@ pub(crate) fn record_holders(
             continue;
         }
         let holder_ids = &mut session.registries.writer.edit().own().holder_ids;
-        holder_ids.retain(|holder| holder.registry != name || holder.key != key);
+        holder_ids.retain(|holder| holder.registry != name || holder.key != key)?;
         let id = entries
             .iter()
             .position(|entry| entry.id == key)
             .and_then(|at| u32::try_from(at).ok());
-        if let Some(id) = id {
-            holder_ids.push(HolderId {
-                registry: name.into(),
-                key: key.into(),
-                id,
-            });
-        }
+        holder_ids.extend(id.map(|id| HolderId {
+            registry: name,
+            key,
+            id,
+        }))?;
     }
+    Ok(())
 }
 
 pub(crate) fn check_source(
@@ -463,7 +463,7 @@ pub struct StackSplice<'c, 'a, 'e> {
     editor: &'c mut Editor<'a, 'e>,
     rules: &'c StackRules,
     remaps: &'c Remaps,
-    holders: &'c [HolderId],
+    holders: &'c HolderIds,
     keys: &'c [RegistryKeys],
     counter: &'c mut u64,
     defaults_source: Option<&'static DefaultPatches>,
@@ -534,7 +534,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     pub fn holder_id(&self, registry: &str, key: &str) -> Option<u32> {
         self.holders
             .iter()
-            .find(|holder| holder.registry == registry && same_key(&holder.key, key))
+            .find(|holder| holder.registry == registry && same_key(holder.key, key))
             .map(|holder| holder.id)
     }
 
@@ -1070,6 +1070,9 @@ impl StackRules {
         stacks: &mut Stacks<'_>,
         editor: &mut Editor<'_, '_>,
     ) -> Result<(), TranslateError> {
+        if editor.rest().first() == Some(&EMPTY_STACK) {
+            return editor.bytes(1).map(drop);
+        }
         check_source(stacks, editor)?;
         (self.prelude)(Direction::Down, StackForm::Stack, editor)?;
         self.walk(StackForm::Stack, stacks, editor)
