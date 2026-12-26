@@ -17,9 +17,10 @@ use crate::write_slot_changed;
 
 const WORD: NonZeroUsize = NonZeroUsize::new(u64::BITS as usize).unwrap();
 
-#[derive(Component, Clone, Debug, PartialEq, Eq)]
-#[component(on_discard = despawn_stacks)]
+#[derive(Component, Clone, Debug)]
+#[component(storage = "SparseSet", on_discard = despawn_stacks)]
 pub struct Slots {
+    len: usize,
     stacks: Box<[Option<Entity>]>,
     occupied: Box<[u64]>,
 }
@@ -27,21 +28,21 @@ pub struct Slots {
 impl Slots {
     #[must_use]
     pub fn new(size: usize) -> Self {
-        let size = size.min(usize::from(u16::MAX) + 1);
         Self {
-            stacks: vec![None; size].into_boxed_slice(),
-            occupied: vec![0; Divisor::<NonZeroUsize>::new(WORD).div_ceil(size)].into_boxed_slice(),
+            len: size.min(usize::from(u16::MAX) + 1),
+            stacks: Box::default(),
+            occupied: Box::default(),
         }
     }
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.stacks.len()
+        self.len
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.stacks.is_empty()
+        self.len == 0
     }
 
     #[must_use]
@@ -50,7 +51,7 @@ impl Slots {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Option<Entity>> + '_ {
-        self.stacks.iter().copied()
+        (0..self.len).map(|index| self.get(index))
     }
 
     pub fn occupied(&self) -> impl Iterator<Item = Entity> + '_ {
@@ -59,8 +60,13 @@ impl Slots {
 
     #[must_use]
     pub fn first_free(&self) -> Option<u16> {
-        let index = (self.occupied.iter().enumerate())
-            .find_map(|(word, &bits)| set_bits(!bits).next().map(|bit| word * WORD.get() + bit))?;
+        let index = if self.stacks.is_empty() {
+            0
+        } else {
+            (self.occupied.iter().enumerate()).find_map(|(word, &bits)| {
+                set_bits(!bits).next().map(|bit| word * WORD.get() + bit)
+            })?
+        };
         if index >= self.len() {
             return None;
         }
@@ -69,6 +75,15 @@ impl Slots {
 
     pub(crate) fn replace(&mut self, index: u16, stack: Option<Entity>) -> Option<Option<Entity>> {
         let index = usize::from(index);
+        if index >= self.len {
+            return None;
+        }
+        if self.stacks.is_empty() {
+            if stack.is_none() {
+                return Some(None);
+            }
+            self.allocate();
+        }
         let slot = self.stacks.get_mut(index)?;
         let previous = mem::replace(slot, stack);
         if let Some(bits) = self.occupied.get_mut(index / WORD) {
@@ -81,6 +96,12 @@ impl Slots {
         Some(previous)
     }
 
+    fn allocate(&mut self) {
+        let words = Divisor::<NonZeroUsize>::new(WORD).div_ceil(self.len);
+        self.stacks = vec![None; self.len].into_boxed_slice();
+        self.occupied = vec![0; words].into_boxed_slice();
+    }
+
     fn first_occupied(&self, from: usize) -> Option<(usize, Entity)> {
         let index = self.occupied_indices().find(|&index| index >= from)?;
         Some((index, self.get(index)?))
@@ -91,6 +112,14 @@ impl Slots {
             .flat_map(|(word, &bits)| set_bits(bits).map(move |bit| word * WORD.get() + bit))
     }
 }
+
+impl PartialEq for Slots {
+    fn eq(&self, other: &Self) -> bool {
+        self.len == other.len && self.iter().eq(other.iter())
+    }
+}
+
+impl Eq for Slots {}
 
 fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
     iter::from_fn(move || {
