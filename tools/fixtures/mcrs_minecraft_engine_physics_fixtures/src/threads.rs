@@ -9,12 +9,3 @@ pub fn use_threads(threads: usize) {
         "each test runs in its own process, so it sets the size of the pool"
     );
 }
-
-pub fn use_bench_threads(default: usize) -> usize {
-    let threads = std::env::var("MCRS_BENCH_THREADS")
-        .ok()
-        .and_then(|threads| threads.parse().ok())
-        .unwrap_or(default);
-    use_threads(threads);
-    threads
-}

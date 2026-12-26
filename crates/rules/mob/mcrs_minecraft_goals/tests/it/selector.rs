@@ -191,7 +191,7 @@ fn plg_001_the_goal_that_takes_a_name_second_gets_no_place() {
             goals.insert_system_goal(taken, 0).unwrap();
         }
         goals.set_mind_goals(&[first, taken, last], None, |refusal| {
-            refusals.push(refusal)
+            refusals.push(refusal);
         });
         if !plugin_first {
             refusals.extend(goals.insert_system_goal(taken, 0).err());

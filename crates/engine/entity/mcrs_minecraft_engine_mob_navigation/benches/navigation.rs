@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::still_ai;
-use mcrs_minecraft_engine_physics_fixtures::use_bench_threads;
+use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_mob_view::PathOrder;
 
@@ -78,8 +78,8 @@ fn tick(iterations: u64, searches: usize, target: Target) -> Duration {
 }
 
 fn navigation(criterion: &mut Criterion) {
-    let threads = use_bench_threads(1);
-    let mut group = criterion.benchmark_group(format!("tick of 2000 pigs, {threads} threads"));
+    use_threads(1);
+    let mut group = criterion.benchmark_group("tick of 2000 pigs, 1 thread");
     group.sample_size(20);
     for (name, searches, target) in [
         ("no order", 64, Target::None),
