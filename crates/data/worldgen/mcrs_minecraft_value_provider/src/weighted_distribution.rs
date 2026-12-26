@@ -34,7 +34,7 @@ impl<T> WeightedDistribution<T> {
     }
 
     pub fn pick<R: Random>(&self, rng: &mut R) -> &T {
-        &pick_weighted_by(self.entries(), |entry| entry.weight.0, rng)
+        &pick_within(self.entries(), self.total, |entry| entry.weight.0, rng)
             .unwrap_or(&self.first)
             .data
     }
@@ -59,8 +59,17 @@ pub fn pick_weighted_by<'a, T: 'a, R: Random>(
     weight: impl Fn(&T) -> i32,
     rng: &mut R,
 ) -> Option<&'a T> {
-    let mut items = items.into_iter();
-    let total: i32 = items.clone().map(&weight).sum();
+    let items = items.into_iter();
+    let total = total_weight(items.clone().map(&weight))?;
+    pick_within(items, total, weight, rng)
+}
+
+fn pick_within<'a, T: 'a, R: Random>(
+    mut items: impl Iterator<Item = &'a T>,
+    total: i32,
+    weight: impl Fn(&T) -> i32,
+    rng: &mut R,
+) -> Option<&'a T> {
     if total <= 0 {
         return None;
     }
