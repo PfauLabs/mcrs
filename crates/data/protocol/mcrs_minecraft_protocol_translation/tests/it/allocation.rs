@@ -312,7 +312,7 @@ fn int_tag(name: &str, value: i32) -> Vec<u8> {
     .concat()
 }
 
-fn level_configuration() -> Vec<Vec<u8>> {
+pub(crate) fn level_configuration() -> Vec<Vec<u8>> {
     let dimension = [
         vec![10],
         int_tag("min_y", 0),
@@ -362,6 +362,10 @@ fn mixed_biomes() -> Vec<u8> {
 }
 
 fn mixed_biome_chunk() -> Vec<u8> {
+    mixed_biome_chunk_with(&var_int(0))
+}
+
+pub(crate) fn mixed_biome_chunk_with(block_entities: &[u8]) -> Vec<u8> {
     let indices: Vec<u16> = (0..4096u16).map(|cell| cell % 16).collect();
     let palette: Vec<u8> = (1..=16).flat_map(var_int).collect();
     let states: Vec<u16> = (0..4096u16).map(|cell| cell % 300 + 1).collect();
@@ -388,7 +392,7 @@ fn mixed_biome_chunk() -> Vec<u8> {
             heightmaps,
             var_int(i32::try_from(section.len()).unwrap()),
             section,
-            var_int(0),
+            block_entities.to_vec(),
             vec![0; 4],
         ]
         .concat(),

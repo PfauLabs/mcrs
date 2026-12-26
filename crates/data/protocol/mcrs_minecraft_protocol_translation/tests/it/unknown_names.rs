@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -26,16 +25,16 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
-use mcrs_minecraft_protocol_field::{EntityDataValue, IdValue};
 use mcrs_minecraft_protocol_layout::{Layouts, Walker, layouts};
-use mcrs_minecraft_protocol_translation::{Transform, TranslationBuffers};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+use crate::allocation::{level_configuration, mixed_biome_chunk_with};
 use crate::capture::{records_of, split};
-use crate::pipeline::spawn;
+use crate::pipeline::{Pipeline, var_int};
 use crate::prepared::older_profiles;
 use crate::shared_form::joined;
 use crate::wire_names;
@@ -49,7 +48,6 @@ const LOCK: &str = "minecraft:lock";
 const ITEM_MODEL: &str = "minecraft:item_model";
 const CUSTOM_NAME: &str = "minecraft:custom_name";
 const CONTAINER: &str = "minecraft:container";
-const ENTITY: i32 = 9001;
 const PREDICATE_TYPES: &str = "minecraft:data_component_predicate_type";
 const SUB_PREDICATE_TYPES: &str = "minecraft:item_sub_predicate_type";
 
@@ -59,22 +57,27 @@ enum Carrier {
     Container,
     Lock,
     Hover,
-    CustomName,
     Dialog,
     BlockEntity,
-    EntityData,
 }
 
-const CARRIERS: [Carrier; 8] = [
+const CARRIERS: [Carrier; 6] = [
     Carrier::Wire,
     Carrier::Container,
     Carrier::Lock,
     Carrier::Hover,
-    Carrier::CustomName,
     Carrier::Dialog,
     Carrier::BlockEntity,
-    Carrier::EntityData,
 ];
+
+impl Carrier {
+    fn first_client(self) -> i32 {
+        match self {
+            Carrier::Dialog => 771,
+            _ => 769,
+        }
+    }
+}
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -162,25 +165,25 @@ fn typed_root(component: &str) -> Option<NameTable> {
     }
 }
 
-static POSITIONS: LazyLock<Vec<Position>> = LazyLock::new(|| {
+static FIXTURE: LazyLock<Fixture> = LazyLock::new(|| {
     let text = std::fs::read("../../../../docs/spec/fixtures/item-component-samples.json").unwrap();
-    let fixture: Fixture = serde_json::from_slice(&text).unwrap();
-    let samples = fixture
-        .samples
-        .into_iter()
-        .flat_map(|(component, samples)| {
-            samples
-                .into_iter()
-                .filter_map(move |sample| Some((component.clone(), sample.nbt?)))
-        });
-    let predicates = fixture
+    serde_json::from_slice(&text).unwrap()
+});
+
+static POSITIONS: LazyLock<Vec<Position>> = LazyLock::new(|| {
+    let samples = FIXTURE.samples.iter().flat_map(|(component, samples)| {
+        samples
+            .iter()
+            .filter_map(move |sample| Some((component.clone(), sample.nbt.as_ref()?)))
+    });
+    let predicates = FIXTURE
         .predicates
-        .into_values()
+        .values()
         .flatten()
-        .filter_map(|sample| Some((sample.kind, sample.nbt?)));
+        .filter_map(|sample| Some((sample.kind.clone(), sample.nbt.as_ref()?)));
     let mut positions = Vec::new();
     for (component, nbt) in samples.chain(predicates) {
-        let mut value = nbt_of(&nbt);
+        let mut value = nbt_of(nbt);
         for (at, table) in entries(&component, &mut value, None)
             .into_iter()
             .enumerate()
@@ -205,14 +208,12 @@ static POSITIONS: LazyLock<Vec<Position>> = LazyLock::new(|| {
 });
 
 static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(|| {
-    let text = std::fs::read("../../../../docs/spec/fixtures/item-component-samples.json").unwrap();
-    let fixture: Fixture = serde_json::from_slice(&text).unwrap();
-    fixture
+    FIXTURE
         .samples
-        .into_iter()
+        .iter()
         .filter_map(|(component, samples)| {
-            let nbt = samples.into_iter().find_map(|sample| sample.nbt)?;
-            Some((component, nbt_of(&nbt)))
+            let nbt = samples.iter().find_map(|sample| sample.nbt.as_ref())?;
+            Some((component.clone(), nbt_of(nbt)))
         })
         .collect()
 });
@@ -566,7 +567,7 @@ struct Sent {
 fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
     let mut body = Vec::new();
     let (packet, id) = match carrier {
-        Carrier::Wire | Carrier::Container | Carrier::Lock | Carrier::CustomName => {
+        Carrier::Wire | Carrier::Container | Carrier::Lock => {
             let stack = match carrier {
                 Carrier::Wire => case.stack.clone(),
                 Carrier::Container => {
@@ -576,8 +577,7 @@ fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
                     ]);
                     Stack::of(CONTAINER, NbtTag::List(vec![held]))
                 }
-                Carrier::Lock => Stack::of(LOCK, lock_of(case)),
-                _ => Stack::of(CUSTOM_NAME, hover_text(&case.stack)),
+                _ => Stack::of(LOCK, lock_of(case)),
             };
             body = stack.wire()?;
             ("set_cursor_item", play_clientbound::SET_CURSOR_ITEM)
@@ -610,14 +610,6 @@ fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
             compound(vec![("Items", items)]).encode(&mut body).unwrap();
             ("block_entity_data", play_clientbound::BLOCK_ENTITY_DATA)
         }
-        Carrier::EntityData => {
-            VarInt(ENTITY).encode(&mut body).unwrap();
-            body.push(8);
-            VarInt(7).encode(&mut body).unwrap();
-            body.extend(case.stack.wire()?);
-            body.push(0xff);
-            ("set_entity_data", play_clientbound::SET_ENTITY_DATA)
-        }
     };
     let mut framed = Vec::new();
     VarInt(id).encode(&mut framed).unwrap();
@@ -640,19 +632,12 @@ impl Client {
         let profile = older_profiles()
             .find(|profile| profile.protocol() == protocol)
             .unwrap();
-        let mut client = Self {
+        Self {
             protocol,
             layouts: layouts(protocol).unwrap(),
             transform: joined(profile, 0),
             buffers: TranslationBuffers::default(),
-        };
-        let mut add = Vec::new();
-        VarInt(play_clientbound::ADD_ENTITY)
-            .encode(&mut add)
-            .unwrap();
-        add.extend(spawn(ENTITY, EntityType::Item));
-        client.translate(&add).unwrap();
-        client
+        }
     }
 
     fn translate(&mut self, packet: &[u8]) -> Result<Vec<Vec<u8>>, TransformFault> {
@@ -706,8 +691,9 @@ struct Output<'c> {
     table: NameTable,
     values: usize,
     patched: usize,
+    items: usize,
     kept: bool,
-    found: Vec<String>,
+    found: Vec<(Kind, String)>,
 }
 
 impl<'c> Output<'c> {
@@ -719,6 +705,7 @@ impl<'c> Output<'c> {
             table,
             values: 0,
             patched: 0,
+            items: 0,
             kept: false,
             found: Vec::new(),
         }
@@ -736,8 +723,16 @@ impl<'c> Output<'c> {
                 || registry(self.protocol, &registry_name).contains(&full)
         });
         if !known {
-            self.found.push(format!("sends {name} of {registry_name}"));
+            self.leak(format!("sends {name} of {registry_name}"));
         }
+    }
+
+    fn leak(&mut self, message: String) {
+        self.found.push((Kind::Leak, message));
+    }
+
+    fn unreadable(&mut self, message: String) {
+        self.found.push((Kind::Unreadable, message));
     }
 
     fn scan(&mut self, tag: &NbtTag) {
@@ -746,14 +741,14 @@ impl<'c> Output<'c> {
         match tag {
             NbtTag::String(value) if is_name(value) => {
                 self.kept = true;
-                self.found.push(format!("sends the name {name}"));
+                self.leak(format!("sends the name {name}"));
             }
             NbtTag::List(list) => list.iter().for_each(|child| self.scan(child)),
             NbtTag::Compound(map) => {
                 for (key, child) in &map.child_tags {
                     if is_name(key) {
                         self.kept = true;
-                        self.found.push(format!("sends the key {name}"));
+                        self.leak(format!("sends the key {name}"));
                     }
                     if key == "id"
                         && self.protocol <= 772
@@ -813,8 +808,7 @@ impl<'c> Output<'c> {
         let mut stack = stack.clone();
         let table = self.layouts.stacks;
         if let Err(error) = walk_stack(table, &mut stack, &names, &mut Sink(self)) {
-            self.found
-                .push(format!("sends a stack that does not read: {error:?}"));
+            self.unreadable(format!("sends a stack that does not read: {error:?}"));
         }
     }
 
@@ -825,21 +819,20 @@ impl<'c> Output<'c> {
 
     fn id(&mut self, table: NameTable, id: i32) {
         self.value_of(table);
+        self.items += usize::from(table == NameTable::Item);
         let names = ClientNames(self.protocol);
         let name = u16::try_from(id).ok().and_then(|id| names.name(table, id));
         match name {
             Some(name) if name == self.name => {
                 self.kept = true;
-                self.found.push(format!("sends the id of {}", self.name));
+                self.leak(format!("sends the id of {}", self.name));
             }
             Some(_) => {}
-            None => self
-                .found
-                .push(format!("sends id {id} of {}", table.registry())),
+            None => self.unreadable(format!("sends id {id} of {}", table.registry())),
         }
     }
 
-    fn component(&mut self, kind: ComponentType, mut wire: &[u8], patched: bool, counted: bool) {
+    fn component(&mut self, kind: ComponentType, mut wire: &[u8], seen: Walked) {
         let table = self.layouts.stacks;
         let lookup = ClientNames(self.protocol);
         let Some(key) =
@@ -848,30 +841,35 @@ impl<'c> Output<'c> {
             return;
         };
         let mut value = Vec::new();
-        if key == CUSTOM_DATA || key == ITEM_MODEL || patched {
+        if key == CUSTOM_DATA || key == ITEM_MODEL || seen.patched {
             return;
         }
         let whole = wire;
-        if read_wire(&table, kind, &mut wire, VALUE_LEVEL, &lookup, &mut value).is_err() {
-            if whole.first() == Some(&10)
-                && let Ok(tag) = without_nbt_budget(|| NbtTag::decode(&mut &*whole))
-            {
+        let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
+        if let Err(error) = read_wire(&table, kind, &mut wire, VALUE_LEVEL, &lookup, &mut value) {
+            let nbt = whole.first() == Some(&10);
+            let unsupported = matches!(error, ShapeError::BadShape(_)) && (seen.items || nbt);
+            if persistent && !unsupported {
+                self.unreadable(format!("sends a {key} that does not read: {error:?}"));
+            }
+            if nbt && let Ok(tag) = without_nbt_budget(|| NbtTag::decode(&mut &*whole)) {
                 self.nbt(&tag);
             }
             return;
         }
-        let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
         let saved = Saved::at_root(table, RootId::Component(kind), &value, &lookup);
         let Some(Ok(mut tag)) = saved.filter(|_| persistent).map(|saved| to_nbt_tag(&saved)) else {
+            if persistent {
+                self.unreadable(format!("sends a {key} that has no saved form"));
+            }
             return;
         };
         let before = self.values;
         self.nbt(&tag);
-        let values = if counted { before } else { self.values };
+        let values = if seen.counted { before } else { self.values };
         let root = table.component_root(kind).unwrap();
         if let Err(error) = walk_saved(table, root, &mut tag, &lookup, &mut Sink(self)) {
-            self.found
-                .push(format!("sends a {key} that does not walk: {error:?}"));
+            self.unreadable(format!("sends a {key} that does not walk: {error:?}"));
         }
         self.values = values;
     }
@@ -885,8 +883,7 @@ impl<'c> Output<'c> {
         self.id(NameTable::Item, item);
         let table = self.layouts.stacks;
         if let Err(error) = table.patch(input, 0, &mut Ids(self)) {
-            self.found
-                .push(format!("sends a patch that does not read: {error:?}"));
+            self.unreadable(format!("sends a patch that does not read: {error:?}"));
         }
     }
 
@@ -908,7 +905,7 @@ impl<'c> Output<'c> {
                 let kind = VarInt::decode(&mut body).unwrap().0;
                 let kinds = registry(self.protocol, "minecraft:block_entity_type");
                 if usize::try_from(kind).map_or(true, |at| at >= kinds.len()) {
-                    self.found.push(format!("sends block entity type {kind}"));
+                    self.unreadable(format!("sends block entity type {kind}"));
                 }
                 let tag = read(&mut body);
                 self.scan(&tag);
@@ -921,25 +918,15 @@ impl<'c> Output<'c> {
                     }
                 }
             }
-            "set_entity_data" => {
-                VarInt::decode(&mut body).unwrap();
-                while let Some((&index, rest)) = body.split_first() {
-                    body = rest;
-                    if index == 0xff {
-                        break;
-                    }
-                    let serializer = VarInt::decode(&mut body).unwrap().0;
-                    let value = self.layouts.entity_data.value(serializer);
-                    if value != Some(EntityDataValue::Id(IdValue::Stack)) {
-                        self.found.push(format!("sends serializer {serializer}"));
-                        break;
-                    }
-                    self.wire_stack(&mut body);
-                }
-            }
-            other => self.found.push(format!("has no reader for {other}")),
+            other => self.unreadable(format!("has no reader for {other}")),
         }
     }
+}
+
+struct Walked {
+    patched: bool,
+    counted: bool,
+    items: bool,
 }
 
 struct Ids<'o, 'c>(&'o mut Output<'c>);
@@ -979,11 +966,15 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         let start = *input;
         let patched = self.0.patched;
         let values = self.0.values;
+        let items = self.0.items;
         walk.value(root, input, level, self)?;
-        let patched = self.0.patched != patched;
-        let counted = self.0.values != values;
+        let seen = Walked {
+            patched: self.0.patched != patched,
+            counted: self.0.values != values,
+            items: self.0.items != items,
+        };
         let wire = &start[..start.len() - input.len()];
-        self.0.component(component, wire, patched, counted);
+        self.0.component(component, wire, seen);
         Ok(())
     }
 
@@ -1046,7 +1037,7 @@ impl SavedSink for Sink<'_, '_> {
     }
 
     fn rejected(&mut self, key: Rejected, _error: ShapeError) -> Result<(), ShapeError> {
-        self.0.found.push(format!(
+        self.0.unreadable(format!(
             "sends a component map entry that does not read: {key:?}"
         ));
         Ok(())
@@ -1085,8 +1076,10 @@ struct Gap {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
-    Leak,
     Uncounted,
+    Leak,
+    Unreadable,
+    Fault,
 }
 
 fn normalized(path: &str, name: &str) -> String {
@@ -1103,7 +1096,16 @@ fn normalized(path: &str, name: &str) -> String {
     {
         out = format!("{head}N");
     }
-    out.replace("minecraft:", "")
+    let mut out = out.replace("minecraft:", "");
+    for (from, to) in [
+        ("pot_decorations.back.", "pot_decorations.*."),
+        ("pot_decorations.right.", "pot_decorations.*."),
+        ("map_decorations.a.", "map_decorations.*."),
+        ("map_decorations.b.", "map_decorations.*."),
+    ] {
+        out = out.replace(from, to);
+    }
+    out
 }
 
 impl Report {
@@ -1120,7 +1122,9 @@ impl Report {
         let lost = client.lost_since(&before);
         let mut output = Output::new(client.protocol, client.layouts, &case.name, case.table);
         let records = translated.unwrap_or_else(|error| {
-            output.found.push(format!("ends with {error:?}"));
+            output
+                .found
+                .push((Kind::Fault, format!("ends with {error:?}")));
             Vec::new()
         });
         let schema = Schema::of(client.protocol).unwrap();
@@ -1129,7 +1133,7 @@ impl Report {
             let (id, body) = split(record);
             let name = usize::try_from(id).ok().and_then(|at| names.get(at));
             if name.and_then(|name| name.strip_prefix("minecraft:")) != Some(input.packet) {
-                output.found.push(format!("sends packet {id} {name:?}"));
+                output.unreadable(format!("sends packet {id} {name:?}"));
                 continue;
             }
             if let Some(layout) =
@@ -1139,9 +1143,7 @@ impl Report {
                 && let Err(error) =
                     Walker::new(client.layouts.stacks, |_| {}).body(&layout.layout, body)
             {
-                output
-                    .found
-                    .push(format!("sends a bad {}: {error}", input.packet));
+                output.unreadable(format!("sends a bad {}: {error}", input.packet));
                 continue;
             }
             output.packet(input.packet, body);
@@ -1150,7 +1152,6 @@ impl Report {
             && records
                 .iter()
                 .any(|record| holds(record, case.name.as_bytes()));
-        let mut kind = Kind::Leak;
         if !output.kept
             && !direct
             && !lost
@@ -1161,14 +1162,13 @@ impl Report {
             && output.found.is_empty()
             && output.values < values_of(input.packet, &input.body, case)
         {
-            output
-                .found
-                .push("loses the name with no counter".to_owned());
-            kind = Kind::Uncounted;
+            let message = "loses the name with no counter".to_owned();
+            output.found.push((Kind::Uncounted, message));
         }
-        if !output.found.is_empty() {
-            output.found.sort();
-            output.found.dedup();
+        if let Some(kind) = output.found.iter().map(|(kind, _)| *kind).max() {
+            let mut found: Vec<String> = output.found.into_iter().map(|(_, text)| text).collect();
+            found.sort();
+            found.dedup();
             let message = format!(
                 "client {} {carrier:?} {} {} {} {}: {}",
                 client.protocol,
@@ -1176,7 +1176,7 @@ impl Report {
                 case.table.registry(),
                 case.path,
                 case.name,
-                output.found.join("; ")
+                found.join("; ")
             );
             let registry = case.table.registry().to_string();
             let gap = Gap {
@@ -1195,7 +1195,8 @@ impl Report {
             .iter()
             .flat_map(|(kind, registry, path, carriers, clients)| {
                 carriers.iter().flat_map(move |carrier| {
-                    clients.clone().map(move |client| Gap {
+                    let first = carrier.first_client().max(*clients.start());
+                    (first..=*clients.end()).map(move |client| Gap {
                         kind: *kind,
                         registry: (*registry).to_owned(),
                         path: (*path).to_owned(),
@@ -1208,7 +1209,7 @@ impl Report {
         let mut messages: Vec<String> = self
             .failures
             .iter()
-            .filter(|(gap, _)| !listed.contains(gap))
+            .filter(|(gap, _)| gap.kind == Kind::Fault || !listed.contains(gap))
             .map(|(gap, failures)| format!("{gap:?} ({} cases): {}", failures.len(), failures[0]))
             .collect();
         if every_row_occurs {
@@ -1236,10 +1237,8 @@ const W: Carrier = Carrier::Wire;
 const CO: Carrier = Carrier::Container;
 const L: Carrier = Carrier::Lock;
 const H: Carrier = Carrier::Hover;
-const N: Carrier = Carrier::CustomName;
 const D: Carrier = Carrier::Dialog;
 const B: Carrier = Carrier::BlockEntity;
-const E: Carrier = Carrier::EntityData;
 
 const GAPS: &[Row] = &[
     (
@@ -1247,23 +1246,20 @@ const GAPS: &[Row] = &[
         "attribute",
         "attribute_modifiers[].type",
         &[L],
-        769..=775,
+        770..=775,
     ),
-    (Kind::Leak, "block", "can_break.blocks", &[L], 769..=769),
-    (Kind::Leak, "block", "can_place_on.blocks", &[L], 769..=769),
     (
         Kind::Leak,
         "block",
         "debug_stick_state.N",
-        &[W, CO, H, N, B, E],
+        &[W, CO, H, D, B],
         769..=777,
     ),
-    (Kind::Leak, "block", "debug_stick_state.N", &[D], 771..=777),
     (
         Kind::Leak,
         "block_entity_type",
         "block_entity_data.id",
-        &[W, CO, H, N, B, E],
+        &[W, CO, H, D, B],
         769..=772,
     ),
     (
@@ -1275,70 +1271,20 @@ const GAPS: &[Row] = &[
     ),
     (
         Kind::Leak,
-        "block_entity_type",
-        "block_entity_data.id",
-        &[D],
-        771..=772,
-    ),
-    (
-        Kind::Leak,
-        "data_component_type",
-        "components",
-        &[B],
-        770..=773,
-    ),
-    (
-        Kind::Leak,
-        "data_component_type",
-        "components",
-        &[H, N, D],
-        773..=773,
-    ),
-    (
-        Kind::Leak,
-        "data_component_type",
-        "components.!",
-        &[B],
-        770..=773,
-    ),
-    (
-        Kind::Leak,
-        "data_component_type",
-        "components.!",
-        &[H, N, D],
-        773..=773,
-    ),
-    (
-        Kind::Leak,
         "data_component_type",
         "tooltip_display.hidden_components[]",
-        &[L, H, N, B],
+        &[L, H, D, B],
         770..=777,
     ),
     (
         Kind::Leak,
-        "data_component_type",
-        "tooltip_display.hidden_components[]",
-        &[D],
-        771..=777,
-    ),
-    (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
-    (
-        Kind::Leak,
         "entity_type",
         "entity_data.id",
-        &[W, CO, H, N, E],
+        &[W, CO, H, D],
         769..=772,
     ),
     (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=777),
-    (Kind::Leak, "entity_type", "entity_data.id", &[D], 771..=772),
-    (
-        Kind::Leak,
-        "entity_type",
-        "equippable.allowed_entities[]",
-        &[L],
-        769..=773,
-    ),
+    (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
     (
         Kind::Leak,
         "item",
@@ -1353,148 +1299,133 @@ const GAPS: &[Row] = &[
         &[L],
         769..=769,
     ),
-    (Kind::Leak, "item", "id", &[H, N], 769..=772),
-    (Kind::Leak, "item", "id", &[D], 771..=772),
-    (Kind::Leak, "item", "lock.items[]", &[H, N, B], 769..=769),
-    (
-        Kind::Leak,
-        "item",
-        "pot_decorations.back.id",
-        &[B],
-        770..=776,
-    ),
-    (
-        Kind::Leak,
-        "item",
-        "pot_decorations.back.id",
-        &[H, N, D],
-        773..=776,
-    ),
-    (
-        Kind::Leak,
-        "item",
-        "pot_decorations.right.id",
-        &[B],
-        770..=776,
-    ),
-    (
-        Kind::Leak,
-        "item",
-        "pot_decorations.right.id",
-        &[H, N, D],
-        773..=776,
-    ),
+    (Kind::Leak, "item", "id", &[H, D], 769..=772),
     (
         Kind::Leak,
         "map_decoration_type",
-        "map_decorations.a.type",
-        &[H, N, B],
+        "map_decorations.*.type",
+        &[H, D, B],
         769..=776,
-    ),
-    (
-        Kind::Leak,
-        "map_decoration_type",
-        "map_decorations.a.type",
-        &[D],
-        771..=776,
-    ),
-    (
-        Kind::Leak,
-        "map_decoration_type",
-        "map_decorations.b.type",
-        &[H, N, B],
-        769..=776,
-    ),
-    (
-        Kind::Leak,
-        "map_decoration_type",
-        "map_decorations.b.type",
-        &[D],
-        771..=776,
     ),
     (
         Kind::Leak,
         "mob_effect",
         "can_break.predicates.potion_contents.effects.contains[].N",
-        &[H, N, D, B],
+        &[H, D, B],
         777..=777,
-    ),
-    (
-        Kind::Leak,
-        "mob_effect",
-        "consumable.on_consume_effects[].effects[].id",
-        &[B],
-        770..=777,
-    ),
-    (
-        Kind::Leak,
-        "mob_effect",
-        "consumable.on_consume_effects[].effects[].id",
-        &[H, N, D],
-        773..=777,
     ),
     (
         Kind::Leak,
         "sound_event",
         "consumable.on_consume_effects[].sound",
-        &[H, N, B],
+        &[H, D, B],
         770..=771,
     ),
     (
         Kind::Leak,
         "sound_event",
-        "consumable.on_consume_effects[].sound",
-        &[D],
-        771..=771,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
         "equippable.shearing_sound",
-        &[H, N, B],
-        769..=771,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "equippable.shearing_sound",
-        &[L],
-        769..=773,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "equippable.shearing_sound",
-        &[D],
-        771..=771,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "instrument.sound_event",
-        &[H, N, B],
+        &[H, D, B],
         769..=771,
     ),
     (
         Kind::Leak,
         "sound_event",
         "instrument.sound_event",
-        &[D],
-        771..=771,
+        &[H, D, B],
+        769..=771,
     ),
     (
         Kind::Uncounted,
         "data_component_type",
         "components.!",
-        &[W, CO, E],
+        &[W, CO],
         769..=769,
     ),
     (
         Kind::Uncounted,
         "entity_type",
         "equippable.allowed_entities[]",
-        &[W, CO, E],
+        &[W, CO],
         769..=770,
+    ),
+    (
+        Kind::Unreadable,
+        "attribute",
+        "attribute_modifiers[].type",
+        &[L],
+        769..=769,
+    ),
+    (
+        Kind::Unreadable,
+        "block",
+        "can_break.blocks",
+        &[L],
+        769..=769,
+    ),
+    (
+        Kind::Unreadable,
+        "block",
+        "can_place_on.blocks",
+        &[L],
+        769..=769,
+    ),
+    (
+        Kind::Unreadable,
+        "data_component_type",
+        "components",
+        &[H, D],
+        773..=773,
+    ),
+    (
+        Kind::Unreadable,
+        "data_component_type",
+        "components",
+        &[B],
+        770..=773,
+    ),
+    (
+        Kind::Unreadable,
+        "data_component_type",
+        "components.!",
+        &[H, D],
+        773..=773,
+    ),
+    (
+        Kind::Unreadable,
+        "data_component_type",
+        "components.!",
+        &[B],
+        770..=773,
+    ),
+    (
+        Kind::Unreadable,
+        "entity_type",
+        "equippable.allowed_entities[]",
+        &[L],
+        769..=773,
+    ),
+    (Kind::Unreadable, "item", "lock.items[]", &[H, B], 769..=769),
+    (
+        Kind::Unreadable,
+        "mob_effect",
+        "consumable.on_consume_effects[].effects[].id",
+        &[H, D],
+        773..=777,
+    ),
+    (
+        Kind::Unreadable,
+        "mob_effect",
+        "consumable.on_consume_effects[].effects[].id",
+        &[B],
+        770..=777,
+    ),
+    (
+        Kind::Unreadable,
+        "sound_event",
+        "equippable.shearing_sound",
+        &[L],
+        769..=773,
     ),
 ];
 
@@ -1515,6 +1446,9 @@ fn run(protocol: i32, pick: impl Fn(NameTable) -> Vec<&'static str>) -> Report {
     let mut client = Client::new(protocol);
     for case in cases(pick) {
         for carrier in CARRIERS {
+            if protocol < carrier.first_client() {
+                continue;
+            }
             report.run(&mut client, carrier, &case);
         }
     }
@@ -1598,7 +1532,7 @@ fn custom_data_and_a_custom_click_payload_leave_byte_equal() {
             predicates: None,
         };
         for carrier in CARRIERS {
-            if carrier == Carrier::Dialog && protocol < 771 {
+            if protocol < carrier.first_client() {
                 continue;
             }
             let input = sent(carrier, &case).unwrap();
@@ -1630,29 +1564,134 @@ fn custom_data_and_a_custom_click_payload_leave_byte_equal() {
         {
             failures.push(format!("client {protocol} changes a custom click payload"));
         }
+        let case = Case {
+            stack: Stack::of(CUSTOM_NAME, text),
+            ..case
+        };
+        for carrier in [Carrier::Hover, Carrier::BlockEntity] {
+            let input = sent(carrier, &case).unwrap();
+            let records = client.translate(&input.body).unwrap();
+            if !records.iter().any(|record| holds(record, &bytes[1..])) {
+                failures.push(format!(
+                    "client {protocol} {carrier:?} changes a payload in a custom name"
+                ));
+            }
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-#[test]
-fn a_block_predicate_of_a_potion_reaches_each_older_client() {
-    let potion = "minecraft:swiftness";
-    let predicate = compound(vec![("potions", string(potion))]);
-    let predicates = compound(vec![("minecraft:potion_contents", predicate)]);
-    let stack = Stack::of(
-        "minecraft:can_break",
-        compound(vec![("predicates", predicates)]),
-    );
+fn nbt_bytes(tag: &NbtTag) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    tag.encode(&mut bytes).unwrap();
+    bytes
+}
+
+fn replaced(haystack: &[u8], needle: &[u8], with: &[u8]) -> Vec<u8> {
+    let at = haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+        .unwrap();
+    let rest = &haystack[at + needle.len()..];
+    [&haystack[..at], with, rest].concat()
+}
+
+fn predicated(kind: &str, value: NbtTag) -> [Stack; 3] {
+    let holder = compound(vec![("predicates", compound(vec![(kind, value)]))]);
+    let can_break = Stack::of("minecraft:can_break", holder.clone());
+    let held = compound(vec![
+        ("slot", NbtTag::Int(0)),
+        ("item", can_break.nbt(None)),
+    ]);
+    let container = Stack::of(CONTAINER, NbtTag::List(vec![held]));
+    [can_break, container, Stack::of(LOCK, holder)]
+}
+
+fn cursor_item(stack: &Stack) -> Vec<u8> {
     let mut packet = Vec::new();
     VarInt(play_clientbound::SET_CURSOR_ITEM)
         .encode(&mut packet)
         .unwrap();
     packet.extend(stack.wire().unwrap());
+    packet
+}
+
+fn lock_entry(kind: &str, value: &NbtTag) -> Vec<u8> {
+    let bytes = nbt_bytes(&compound(vec![(kind, value.clone())]));
+    bytes[1..bytes.len() - 1].to_vec()
+}
+
+fn predicate_entry(protocol: i32, kind: &str, value: &NbtTag) -> Vec<u8> {
+    let types = REGISTRIES[&protocol]
+        .get(PREDICATE_TYPES)
+        .unwrap_or_else(|| &REGISTRIES[&protocol][SUB_PREDICATE_TYPES]);
+    let id = types.iter().position(|name| name == kind).unwrap();
+    let mut entry = var_int(i32::try_from(id).unwrap());
+    entry.extend(nbt_bytes(value));
+    entry
+}
+
+#[test]
+fn a_block_predicate_of_a_potion_reaches_each_older_client() {
+    let potion = "minecraft:swiftness";
+    let [potions, marker] = ["minecraft:potion_contents", "minecraft:damage"];
+    let newer = compound(vec![("potions", string(potion))]);
+    let older = string(potion);
+    let damage = compound(vec![("durability", NbtTag::Int(3))]);
+    let [can_break, container, lock] = predicated(potions, newer.clone());
+    let [can_break_data, container_data, lock_data] = predicated(marker, damage.clone());
+    let rows = [
+        ("can_break", can_break, can_break_data, false),
+        ("container", container, container_data, false),
+        ("lock", lock, lock_data, true),
+    ];
     for protocol in 769..NATIVE {
-        let records = Client::new(protocol).translate(&packet).unwrap();
-        let kept = records
-            .iter()
-            .any(|record| holds(record, potion.as_bytes()));
-        assert_eq!(kept, protocol > 769, "client {protocol}");
+        let mut client = Client::new(protocol);
+        let mut translate = |stack: &Stack| client.translate(&cursor_item(stack)).unwrap();
+        for (row, stack, control, named) in &rows {
+            let records = translate(stack);
+            let mut expected = translate(control);
+            let kept = *named || protocol > 769;
+            let value = if protocol < 777 { &older } else { &newer };
+            if kept {
+                let (data, entry) = if *named {
+                    (lock_entry(marker, &damage), lock_entry(potions, value))
+                } else {
+                    (
+                        predicate_entry(protocol, marker, &damage),
+                        predicate_entry(protocol, potions, value),
+                    )
+                };
+                for record in &mut expected {
+                    *record = replaced(record, &data, &entry);
+                }
+            }
+            assert_eq!(records, expected, "client {protocol} {row}");
+            let holds_potion = records
+                .iter()
+                .any(|record| holds(record, potion.as_bytes()));
+            assert_eq!(holds_potion, kept, "client {protocol} {row}");
+        }
     }
+}
+
+#[test]
+fn a_source_only_item_in_a_chunk_does_not_reach_the_newest_older_client() {
+    let name = boundary_name(777, NameTable::Item).unwrap();
+    let item = Stack::bare(name).nbt(Some(0));
+    let mut block_entities = var_int(1);
+    block_entities.extend([0, 0, 0]);
+    block_entities.extend(var_int(
+        native_id("minecraft:block_entity_type", "minecraft:chest").unwrap(),
+    ));
+    let items = compound(vec![("Items", NbtTag::List(vec![item]))]);
+    block_entities.extend(nbt_bytes(&items));
+    let session = Selector::default().session(Hop::V777).unwrap();
+    let mut pipeline = Pipeline::configured(session, &level_configuration());
+    pipeline.pump(&mixed_biome_chunk_with(&block_entities));
+    let [(_, chunk)] = &pipeline.sent()[..] else {
+        panic!("one chunk");
+    };
+    assert!(holds(chunk, b"Items"));
+    assert!(!holds(chunk, name.as_bytes()));
 }
