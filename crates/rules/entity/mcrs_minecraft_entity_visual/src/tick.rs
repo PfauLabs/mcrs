@@ -27,8 +27,7 @@ pub fn tick_entity(
         age.advance();
         return;
     }
-    let along_path = motion.interpolation.step(motion.current, tick_speed);
-    motion.current = motion.linear.step(along_path);
+    motion.current = motion.interpolation.step(motion.current, tick_speed);
     age.advance();
     if let Some(living) = living {
         tick_living(entity, motion, living, data);

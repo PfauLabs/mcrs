@@ -33,7 +33,7 @@ pub struct Interpolation {
 
 impl Interpolation {
     #[must_use]
-    pub fn is_active(&self) -> bool {
+    pub(crate) fn is_active(&self) -> bool {
         self.remaining_time > 0.0
     }
 
@@ -192,7 +192,7 @@ pub struct LinearInterpolation {
 
 impl LinearInterpolation {
     #[must_use]
-    pub fn is_active(&self) -> bool {
+    pub(crate) fn is_active(&self) -> bool {
         self.remaining_steps > 0
     }
 

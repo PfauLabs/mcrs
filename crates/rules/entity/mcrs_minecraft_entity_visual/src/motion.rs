@@ -11,6 +11,43 @@ pub enum InterpolationForm {
     None,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum MotionInterpolation {
+    Path(Interpolation),
+    Linear(LinearInterpolation),
+}
+
+impl Default for MotionInterpolation {
+    fn default() -> Self {
+        Self::Path(Interpolation::default())
+    }
+}
+
+impl MotionInterpolation {
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        match self {
+            Self::Path(path) => path.is_active(),
+            Self::Linear(linear) => linear.is_active(),
+        }
+    }
+
+    fn reference(&self, current: Placement) -> Placement {
+        match self {
+            Self::Path(path) => path.reference(current),
+            Self::Linear(linear) => linear.reference(current),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn step(&mut self, current: Placement, tick_speed: f32) -> Placement {
+        match self {
+            Self::Path(path) => path.step(current, tick_speed),
+            Self::Linear(linear) => linear.step(current),
+        }
+    }
+}
+
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Motion {
@@ -19,8 +56,7 @@ pub struct Motion {
     pub delta_base: DVec3,
     pub on_ground: bool,
     pub in_water: bool,
-    pub interpolation: Interpolation,
-    pub linear: LinearInterpolation,
+    pub interpolation: MotionInterpolation,
 }
 
 impl Motion {
@@ -32,8 +68,7 @@ impl Motion {
             delta_base,
             on_ground: false,
             in_water: false,
-            interpolation: Interpolation::default(),
-            linear: LinearInterpolation::default(),
+            interpolation: MotionInterpolation::default(),
         }
     }
 
@@ -44,7 +79,7 @@ impl Motion {
 
     #[must_use]
     pub fn reference(&self, current: Placement) -> Placement {
-        self.linear.reference(self.interpolation.reference(current))
+        self.interpolation.reference(current)
     }
 
     pub fn start(
@@ -58,14 +93,25 @@ impl Motion {
         let end = self.reference(current).moved_to(position, rotation);
         match form {
             InterpolationForm::Path(length) => {
-                if let Start::Snap(placement) =
-                    self.interpolation.start(current, path, rotation, length)
-                {
+                let mut along = match std::mem::take(&mut self.interpolation) {
+                    MotionInterpolation::Path(along) => along,
+                    MotionInterpolation::Linear(_) => Interpolation::default(),
+                };
+                let outcome = along.start(current, path, rotation, length);
+                self.interpolation = MotionInterpolation::Path(along);
+                if let Start::Snap(placement) = outcome {
                     self.snap(placement);
                 }
             }
             InterpolationForm::Linear(0) => self.snap(end),
-            InterpolationForm::Linear(length) => self.linear.start(current, end, length),
+            InterpolationForm::Linear(length) => {
+                let mut linear = match std::mem::take(&mut self.interpolation) {
+                    MotionInterpolation::Linear(linear) => linear,
+                    MotionInterpolation::Path(_) => LinearInterpolation::default(),
+                };
+                linear.start(current, end, length);
+                self.interpolation = MotionInterpolation::Linear(linear);
+            }
             InterpolationForm::None => self.current = end,
         }
     }
