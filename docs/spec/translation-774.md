@@ -687,21 +687,22 @@ tests a villager variant. Kind: wire. Confidence: medium.
      `minecraft:dandelion`.
   2. `components` of `show_item` is a patch in the persistent form. It changes by TR774-SUB-006,
      rules 1, 3 and 5, as the patch of an item stack. Each key of a static registry in it maps by
-     section 3, at each depth. An example is the item of a stack in `minecraft:container`.
+     section 3, at each depth. An example is the item of a stack in `minecraft:container`
+     (`translation-nbt.md`, TRN-NBT-001).
   3. Rules 2 and 4 of TR774-SUB-006 change only the network form. The persistent forms are equal
      (TR774-SB-004, item "Equal hashes"), so these rules do not apply in a hover.
   4. `id` of `show_entity` does not change. `minecraft:entity_type` has the same keys in both
      versions (TR774-GEN-002).
-- **No removal:** each source-only key of `minecraft:item` has a substitute, so the down hop never
-  removes a hover.
+- **No removal for a key:** each source-only key of `minecraft:item` has a substitute, so a
+  source-only key never removes a hover. A component or a hover with no valid value goes away by
+  `translation-nbt.md`, TRN-NBT-004.
 - **Count:** the substitute of `id` adds to no counter (TR777-GEN-004, step 5). A change of
   `components` adds to the same counter as the same change of a patch by TR774-SUB-006. An example
   is the count of rule 1 of TR774-SUB-006.
 - **Where:** the rule applies to each text and each style of the places of `translation-775.md`,
   TR775-SUB-016. The items "Depth", "Dialog in a click event", "Style", "Chat", "Chat type" and
   "Signed parts" of TR775-SUB-015 apply also. In a body, the rule applies to each text, for
-  example in a body of a dialog. A text in the NBT of a block entity maps by TR774-CHK-001, item
-  "References by key".
+  example in a body of a dialog. It applies also to each text in the NBT of a block entity.
 - **Text in a stack:** the rule applies also to each text in a component of an item stack in the
   network form, at each depth.
 - **Result for a player:** the tooltip of the hover shows the substitute. The 1.21.11 client has no
@@ -743,7 +744,7 @@ Kind: wire. Confidence: medium.
   keys in both versions.
 - **References by key:** the NBT of a block entity names an entry by a String key, not by a numeric
   id. The down hop finds such a reference by its value, as `translation-775.md`, TR775-CFG-007,
-  states for its hop.
+  states for its hop. TR777-CFG-006, item "Shapes first", applies.
   1. **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
      `minecraft:sound_event` and `minecraft:particle_type`. No key of the mapped set is a key of
      1.21.11 in another registry.
@@ -758,7 +759,7 @@ Kind: wire. Confidence: medium.
   5. **Key of a compound:** in a compound `components` of an item stack, the down hop removes each
      key of TR774-SUB-006, rule 1, also with the prefix `!`, with its value. The rules 3 and 5 of
      TR774-SUB-006 apply to such a compound as to a patch.
-  6. **Text:** a text in the NBT, with its hover, maps by this item, not by TR774-SUB-010.
+  6. **Text:** a text in the NBT, with its hover, maps by TR774-SUB-010, not by this item.
   7. **Not mapped:** the down hop never maps by value a key of a registry out of the mapped set.
 - **Count:** a substitute adds to no counter (TR777-GEN-004, step 5). A removal of item 5 adds to
   the same counter as the same removal of a patch by TR774-SUB-006.

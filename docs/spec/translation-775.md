@@ -542,6 +542,7 @@ Kind: wire. Confidence: high.
 - **Scope:** each body of TR775-CFG-004, each NBT value of TR775-CHK-002 and each NBT compound of
   TR775-SUB-014. These values name an entry by a String key, not by a numeric id. The down hop
   finds a reference by its value, as TR777-CFG-006 states.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first".
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event` and `minecraft:particle_type`.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute (section 3).
@@ -1075,10 +1076,12 @@ wire. Confidence: high.
   value.
   1. `id` of `show_item` maps by TR775-SUB-003.
   2. `components` of `show_item` maps as the compound `components` of an item stack in NBT
-     (TR775-CFG-007). Thus the key `minecraft:sulfur_cube_content` is removed with its value.
+     (TR775-CFG-007 and `translation-nbt.md`, TRN-NBT-001). Thus the key
+     `minecraft:sulfur_cube_content` is removed with its value.
   3. `id` of `show_entity` maps by TR775-SUB-004.
 - **No substitute:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
-  substitute (TR775-GEN-003, complete tables). Thus the down hop never removes a hover.
+  substitute (TR775-GEN-003, complete tables). Thus a source-only key never removes a hover. A
+  component or a hover with no valid value goes away by `translation-nbt.md`, TRN-NBT-004.
 - **Count:** each key that the down hop removes from `components` of `show_item` adds 1 to
   `degraded`, with the condition of `translation-777.md`, TR777-GEN-004, item "Same meaning":
   - A key with no prefix `!` always adds 1. The tooltip of the hover does not show its value.
@@ -1107,11 +1110,11 @@ wire. Confidence: high.
      decoration.
 - **Chat type:** a decoration has a translation key, a list of parameters and a style. It has no
   text. The key and the parameters keep their value. A chat type by registry id holds no style in
-  the packet. Its body is in the registry data, and it maps by TR775-CFG-007.
+  the packet. Its body is in the registry data, and each style in it maps by this rule.
 - **Signed parts:** the message of `player_chat` in the signed body is a String, not a text, and it
   keeps its bytes. Each part that this rule changes is outside the signature (TR775-GEN-005).
 - **Where:** the rule applies to each text and each style of TR775-SUB-016. A text in an NBT value
-  of TR775-CFG-007 maps by that rule.
+  of TR775-CFG-007 maps by this rule also.
 - **Result for a player:** the tooltip of the hover shows the substitute. The name of a new item or
   entity in the text is a translation that the 26.1 client does not have. Thus the client shows
   the key of the translation, for example `item.minecraft.sulfur_cube_bucket`.
@@ -1161,7 +1164,7 @@ closes the session as a text does. Kind: wire. Confidence: high.
 | CONFIGURATION, PLAY | `resource_pack_push` | prompt, optional (TR775-PLAY-011) | text |
 | CONFIGURATION, PLAY | `server_links` | label of each link, when the label is not a known link type | text |
 | CONFIGURATION, PLAY | `show_dialog` | the dialog: inline in CONFIGURATION, a holder in PLAY | item "Dialog" |
-| CONFIGURATION | `registry_data` | each body | NBT, by TR775-CFG-007 |
+| CONFIGURATION | `registry_data` | each text and each dialog of a body | text, item "Dialog" |
 | PLAY | `system_chat` | content | text |
 | PLAY | `set_action_bar_text`, `set_title_text`, `set_subtitle_text` | the text | text |
 | PLAY | `tab_list` | header, footer | text |
@@ -1184,7 +1187,7 @@ closes the session as a text does. Kind: wire. Confidence: high.
 | PLAY | `update_advancements` | title and description of the display of each added advancement | text |
 | PLAY | `set_entity_data` | each value of the serializers text and optional text | text |
 | PLAY | `set_entity_data` | an inline painting variant: title and author, each optional | text |
-| PLAY | `block_entity_data`, `level_chunk_with_light` | NBT of a block entity | NBT, by TR775-CFG-007 |
+| PLAY | `block_entity_data`, `level_chunk_with_light` | the texts of a block entity (`translation-nbt.md`, TRN-NBT-001) | text |
 | PLAY | each packet with an item stack in the network form | the components of the stack | table "Components" |
 
 - **Chat:** in a bound chat type, the sender name and the target name are texts. An inline chat
@@ -1200,7 +1203,7 @@ closes the session as a text does. Kind: wire. Confidence: high.
   - each inline dialog of `dialogs` of a `dialog_list`, with the same parts.
 
   The `item` of an `item` element is an item stack in NBT. It maps as the item of `show_item`
-  (TR775-SUB-015).
+  (`translation-nbt.md`, TRN-NBT-001). TRN-NBT-004 gives the result of an item with no valid value.
 - **Stacks:** TR775-SUB-013 lists the item stacks in the network form, also the nested stacks. A
   `set_entity_data` value of the serializer item stack and the stack of an `item` particle are
   such stacks. Each value of an exact component list, for example the cost of a merchant offer,
@@ -1222,8 +1225,8 @@ closes the session as a text does. Kind: wire. Confidence: high.
 | `minecraft:sign_text_front`, `minecraft:sign_text_back` | each of the four lines, and each filtered line when present |
 
 - **NBT components:** `minecraft:block_entity_data`, `minecraft:entity_data` and
-  `minecraft:bucket_entity_data` hold NBT. A text in them maps by TR775-CFG-007 when that rule
-  names the value.
+  `minecraft:bucket_entity_data` hold NBT. In a hop that maps this NBT, a text in it maps by its
+  shape. `translation-nbt.md`, TRN-HOP-001, gives these hops.
 - **Not a text:** these values are Strings, and they keep their value:
   - the pages of `minecraft:writable_book_content`;
   - the title and the author of `minecraft:written_book_content`;
@@ -1242,7 +1245,9 @@ closes the session as a text does. Kind: wire. Confidence: high.
     pattern, `minecraft:instrument` with an inline instrument, and a bundle with a named stack.
   - `set_entity_data` holds it in the text of a text display and in the custom name of a pig.
 - **Close:** a hover with a key that the client does not have closes the session in each place of
-  this rule. The client closes it when it decodes the packet. The packet does not reach the game.
+  this rule, except a block entity. The client closes it when it decodes the packet. The packet does
+  not reach the game. `translation-nbt.md`, TRN-CLS-001, gives the result in a block entity and in
+  the registry data.
 - **Reason of a disconnect:** `login_disconnect` and `disconnect` end the session in any case. With
   such a hover in the reason, the client does not show the reason. It shows a decode error that
   names the packet. Thus the hop maps the hover of a reason as each other hover.
@@ -1273,9 +1278,10 @@ closes the session as a text does. Kind: wire. Confidence: high.
 Provenance: `black_box_confirmed` (text carriers, carrier injection, login reason) for each
 packet row and each component type, `source_suggested` for the other texts of a row with more than
 one text, `design` for the scope. The bound chat type of `player_chat`
-has the form of the bound chat type of `disguised_chat`, which the text carriers confirm. A row
-with NBT has the provenance of TR775-CFG-007. Reason: the client decodes each text and each style
-of this rule, so each can close the session. Kind: wire. Confidence: high.
+has the form of the bound chat type of `disguised_chat`, which the text carriers confirm. The rows
+of `registry_data` and of a block entity have the provenance of TRN-CLS-001. Reason: the client
+decodes each text and each style of a packet, so each can close the session. Kind: wire.
+Confidence: high.
 
 ---
 

@@ -231,7 +231,7 @@ counts and the order, `design` for the map. Kind: wire. Confidence: high.
 | TR770-ENT-003 | `set_entity_data` of a happy ghast with no index that stays, when the hop sends no packet for it | `dropped` | each packet |
 | TR770-ENT-005 | `add_entity` over the limit of kept ids | `dropped` and `entity_cap_reached` | each packet |
 | TR770-TXT-001 | a click event `show_dialog` or `custom` | `degraded` | each click event |
-| TR770-TXT-002 | a value or a hover with no 770 form | `degraded` | each removed key, or each removed hover |
+| TR770-TXT-002; `translation-nbt.md`, TRN-NBT-004 | a component in NBT, or a hover, with no 770 form | `degraded` | each removed key, or each removed hover |
 | TR770-ITEM-002 | the display `hidden` or `override` of a modifier that stays | `degraded` | each modifier |
 | TR770-ITEM-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
 | TR770-SB-005 | a known pack in the answer of the client | `pruned` | each pack |
@@ -413,9 +413,8 @@ Confidence: high.
   `minecraft:dried_ghast` is a block and an item, and both map to `minecraft:sniffer_egg`.
 - **Sound with no substitute:** the String becomes the compound of the direct form. An example is
   the field `sound_event` of a song (TR770-CFG-003).
-- **Texts and components:** a text maps by section 7, and a compound `components` maps by
-  TR770-ITEM-006. The two rules find a value by its field. The map by value does not apply inside
-  a text.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". A text maps by section 7, and a compound
+  `components` maps by TR770-ITEM-006.
 - **Not mapped:** the down hop never maps by value a key of a registry out of the mapped set.
 - **Entity data in an item:** the String `id` in `minecraft:entity_data` and
   `minecraft:block_entity_data` of an item stack stays (TR770-ITEM-004).
@@ -1120,9 +1119,8 @@ writes no error to the log. Kind: wire. Confidence: high for a packet, medium fo
   3. `id` of `show_entity` maps by TR770-SUB-003.
   4. The text of `show_text` and the `name` of `show_entity` map by this rule and by
      TR770-TXT-001.
-- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away. The
-  item "Removal" of TR772-TXT-002 applies, with 770 in place of 772. Each removed key and each
-  removed hover adds 1 to `degraded`.
+- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away by
+  `translation-nbt.md`, TRN-NBT-004.
 - **Where:** as TR770-TXT-001.
 - **Other fields:** each other value of a text stays. Thus the name of a new item in a text shows
   as a key, for example `item.minecraft.red_harness`.
@@ -1281,7 +1279,8 @@ the dried ghast. Kind: wire. Confidence: medium.
 - **Observer:** the 1.21.5 client.
 - **Scope:** each compound `components` of an item stack in NBT, for example in a hover, in a block
   entity and in an NBT predicate.
-- **Behavior:** the down hop changes these values, by their field:
+- **Behavior:** the down hop changes these values by `translation-nbt.md`, TRN-NBT-001 and
+  TRN-NBT-003:
   1. In `minecraft:attribute_modifiers`, it removes each modifier whose `type` is a source-only
      attribute.
   2. In each component, a key of an item, a block, an entity type or a sound maps by section 4.

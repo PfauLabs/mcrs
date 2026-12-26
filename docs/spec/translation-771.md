@@ -365,7 +365,7 @@ contents. Kind: wire. Confidence: high.
 - **Scope:** each body of TR771-CFG-003, each NBT value of TR771-CHK-001 and each NBT compound of
   TR771-SUB-008. These values name an entry by a String key, not by a numeric id. The down hop
   finds a reference by its value, as TR777-CFG-006 states.
-- **Item predicate:** an item predicate in NBT maps by its field, by TR771-SUB-011.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". An item predicate maps by TR771-SUB-011.
 - **Mapped set:** the source-only keys of `minecraft:item` and `minecraft:sound_event`.
 - **Behavior:** a String value that is the key of the new disc maps to `minecraft:music_disc_13`
   (TR771-SUB-001). This applies to a String in a compound and to a String element of a list.
@@ -611,8 +611,9 @@ map. Kind: wire. Confidence: high.
   value. The `id` of `show_item` maps by TR771-SUB-001. The compound `components` of `show_item`
   maps as the compound `components` of an item stack in NBT (TR771-CFG-005, TR771-SUB-011).
 - **No substitute:** the one source-only key of `minecraft:item` has a substitute (TR771-GEN-003,
-  complete tables). Thus the down hop never removes a hover.
-- **Count:** the changes of this rule add to no counter of loss.
+  complete tables). Thus a source-only key never removes a hover. A component or a hover with no
+  valid value goes away by `translation-nbt.md`, TRN-NBT-004.
+- **Count:** a substitute and a direct form add to no counter of loss.
 - **Text in a stack:** the rule applies also to each text in a component of an item stack. This
   holds at each depth (TR771-SUB-010).
 - **No default values:** a hover item is an item stack in NBT, so TR771-SUB-004 does not apply. The
@@ -682,11 +683,11 @@ for the rest. Kind: wire. Confidence: medium. The carriers that no run makes are
   each element, so the list then holds the same key two times. The 1.21.6 client accepts it.
 - **Client agreement:** the client of 1.21.6 decodes these values when it decodes the packet. An item
   key or a sound key that it does not have closes the session.
-- **No removal:** each valid value of 1.21.8 has a 1.21.6 form after these steps. A value of
-  `minecraft:lock` that is not an item predicate of 1.21.8 follows TR772-ITEM-005, items "No 772
-  form" and "Lock in other places".
-- **Count:** a substitute and a direct form add to no counter (TR777-GEN-004, step 5). A removed
-  lock adds 1 to `degraded`.
+- **No removal for a key:** each valid value of 1.21.8 has a 1.21.6 form after these steps. A value
+  that is not valid, for example a lock that is not an item predicate, goes away by
+  `translation-nbt.md`, TRN-NBT-004.
+- **Count:** a substitute and a direct form add to no counter (TR777-GEN-004, step 5). A removal
+  counts by TRN-NBT-004.
 - **Up hop:** the hop keeps each key, because each key of 1.21.6 is also a key of 1.21.8. A
   substitute stays the disc 13.
 - **Hash:** a value with a substitute or with a direct form has another persistent form in the

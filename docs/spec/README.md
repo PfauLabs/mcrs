@@ -118,6 +118,19 @@ for its run. `docs/clean-room.md` states when the label changes.
 One document owns each test, for example the test that an entity is in water. Other documents
 refer to its rule id and do not repeat the test.
 
+## One home for each shared translation rule
+
+A hop document `translation-<protocol>.md` states the differences between two adjacent versions. A
+rule that is equal for more than one hop has one home:
+
+- `translation-777.md` states the counters and the terms of a translated session;
+- `translation-claims.md` states the claims of a container click;
+- `translation-nbt.md` states the item components in NBT: a hover, a dialog, a lock and a block
+  entity.
+
+A hop document cites the shared rule and states only its own differences. A new shared subject gets a
+file `translation-<subject>.md`.
+
 ## Unresolved
 
 A point that is not decided goes into the section "Unresolved" of the document. The label

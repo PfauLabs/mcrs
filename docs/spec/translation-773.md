@@ -1303,13 +1303,15 @@ only on the screen. Kind: wire. Confidence: medium.
      `minecraft:trident`.
   2. `components` of `show_item` is a patch in the persistent form. It changes by section 8, as the
      patch of an item stack. Each key of a static registry in it maps by section 3, at each depth.
-     An example is the item of a stack in `minecraft:container`.
+     An example is the item of a stack in `minecraft:container` (`translation-nbt.md`,
+     TRN-NBT-001).
   3. The persistent form of the animation of `minecraft:consumable` maps by TR773-ITEM-002, item
      "Persistent form".
   4. `id` of `show_entity` maps by TR773-SUB-002. Thus `minecraft:nautilus` becomes
      `minecraft:squid`. The UUID and the name of the entity do not change.
-- **No removal:** each source-only key of `minecraft:item` and of `minecraft:entity_type` has a
-  substitute, so the down hop never removes a hover.
+- **No removal for a key:** each source-only key of `minecraft:item` and of
+  `minecraft:entity_type` has a substitute, so a source-only key never removes a hover. A component
+  or a hover with no valid value goes away by `translation-nbt.md`, TRN-NBT-004.
 - **Error:** the client of 773 does not decode a hover with a source-only key or a source-only
   component type. Then the text of the packet does not decode.
 - **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A change of
@@ -1488,13 +1490,9 @@ result that an observer sees. Kind: wire. Confidence: high.
   The down hop keeps each entry of the list, so the list then holds the same key two times. The
   client of 773 accepts such a list.
 - **No 773 form:** a Compound that is not an item predicate of 774 has no 773 form. The down hop
-  then removes the component `minecraft:lock`. This item is an exception to item "Untranslatable
-  value" of TR773-GEN-004: the hop does not close the session, and it delivers the packet.
+  removes it by `translation-nbt.md`, TRN-NBT-004.
 - **Other places:** the steps apply to each lock in a stack and in a test. The places are those of
-  `translation-772.md`, TR772-ITEM-005, item "Lock in other places". The down hop removes a lock
-  with no 773 form from the list or the compound that holds it directly. The holder stays with its
-  other entries.
-  The down hop removes an inner lock before it checks the lock that holds it.
+  `translation-772.md`, TR772-ITEM-005, item "Lock in other places".
 - **Holder of a removed entry:** steps 2 and 3 remove an entry, not the lock. The lock stays with
   its other keys. Unlike the hop of `translation-772.md`, a valid lock of this hop can lose an
   entry.
