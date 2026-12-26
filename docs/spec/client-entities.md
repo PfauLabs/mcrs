@@ -476,6 +476,8 @@ for CENTS-INTERP-001.
      ticks with an active path, CENTS-INTERP-004 moves the rest of the path by the change.
      Only the snap of CENTS-INTERP-001, item 2, and a start with `start immediately` (item 4)
      empty the path.
+  4. A snap of CENTS-MOVE-003 or CENTS-MOVE-004 does not end the linear form (CENTS-SIM-004,
+     item 6). The snap of a display with the length 0 ends it (CENTS-INTERP-005, item 2).
 - **Postconditions:** the next frame shows the entity at the new position with no
   interpolation between frames.
 
@@ -523,7 +525,11 @@ interpolation 1 block higher than the target of the earlier packet.
      packet, when the packet has a rotation. The previous values do not change. Thus the next frame
      shows the entity between its previous and its new position. This is not a snap
      (CENTS-INTERP-003).
-  2. For a display with `N` = 0, a position packet is a snap (CENTS-INTERP-003).
+  2. For a display with `N` = 0, a start is a snap (CENTS-INTERP-003) to the new position, yaw and
+     pitch. A start with no rotation takes the yaw and the pitch of the reference point of
+     CENTS-SIM-004, item 2. The snap also ends an active interpolation: the count `r` of
+     CENTS-INTERP-006 becomes 0. This also applies when the new position, yaw and pitch are equal to
+     `Z`. Thus the display stays at the new position in the ticks that follow.
   3. The client uses the value of `N` at the start of the interpolation. A later change of the teleport
      duration does not change an active interpolation.
 - **Postconditions:** for a player, `N` is 3, although its update interval is 2. A shulker moves to
@@ -538,12 +544,15 @@ Confidence: medium. Experiment: CENTS-E8.
   position, a yaw and a pitch); its count `r` of steps, an integer that is 0 after the add; the
   length `N` of CENTS-INTERP-005.
 - **Behavior:**
-  1. A start obeys items 1 to 4 of CENTS-SIM-004, with `N` in place of 3. Thus a start during an
-     active interpolation replaces `Z` and sets `r` to `N`. The entity leaves its old target.
+  1. A start with `N` > 0 obeys items 1 to 4 of CENTS-SIM-004, with `N` in place of 3. Thus a start
+     during an active interpolation replaces `Z` and sets `r` to `N`. The entity leaves its old
+     target. A start with `N` = 0 obeys CENTS-INTERP-005, item 2, and items 3 and 4 of CENTS-SIM-004
+     do not apply.
   2. A stepped path gives only its end position. The tick counts and `start immediately` have no
      effect.
   3. In each tick of the entity while `r` > 0, the client does item 5 of CENTS-SIM-004.
-  4. A snap obeys item 6 of CENTS-SIM-004.
+  4. A snap of CENTS-MOVE-003 or CENTS-MOVE-004 obeys item 6 of CENTS-SIM-004, for each `N`. It does
+     not end an active interpolation.
   5. A boat, a raft, a minecart and a display have no other movement on the client, unless the local
      player controls the entity. Their velocity does not move them. The own step of a
      `fishing_bobber` moves the bobber in the same tick, after the step of the interpolation. This
@@ -554,6 +563,13 @@ Confidence: medium. Experiment: CENTS-E8.
   time to the new target, in `N` ticks.
 - **Example:** a boat at `x` = 0 gets the target `x` = 3. After one tick it is at 1. Then it gets the
   target `x` = 7. The next three ticks end at 3, 5 and 7.
+- **Example, length 0:** a `block_display` at `x` = 0 with the teleport duration 10 gets the target
+  `x` = 10. After 4 ticks it is at 4, and `r` is 6. Then the teleport duration becomes 0, and a
+  position packet gives `x` = 20. The display is at 20 at once, and it stays at 20.
+- **Example, long distance:** the same display is at 4, with `r` = 6 and `Z` at 10. A position packet
+  gives `x` = 104, which is 100 blocks away, so CENTS-MOVE-003 or CENTS-MOVE-004 snaps. The display is
+  at 104 at once. In the next tick, `Z` moves by 100 to 110, when CENTS-INTERP-004 finds no collision
+  there. The next six ticks end at 105, 106, 107, 108, 109 and 110.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E8.
 
@@ -639,6 +655,7 @@ that looks at you. Walk around the pig. Record the head yaw. Each change takes 3
   7. The head yaw does one step (CENTS-HEAD-001).
   8. The walk accumulator updates (CENTS-WALK-001).
   9. The body yaw updates (CENTS-BODY-001 for a mob, CENTS-BODY-002 for another living entity).
+     An armadillo that is rolled up obeys CENTS-BODY-003 instead.
   10. Each previous angle changes by a multiple of 360 so that the current value minus the
       previous value is in `[−180, 180)`.
 - **Postconditions:** the movement of step 2 is the input of steps 8 and 9.
@@ -659,7 +676,8 @@ the leg phase by one tick.
 - **Behavior:** "`a` stays within `m` of `t`" means: when `wrap(t − a)` is in `[−m, m]`, `a`
   does not change; otherwise `a` becomes the angle at the distance `m` from `t`, on the side of
   `a`. A turn tick is a tick in which item 1 or item 2 applies. The turn head yaw is the head
-  yaw after the last turn tick. It is 0 when the client adds the mob.
+  yaw after the last turn tick. It is 0 when the client adds the mob. An armadillo that is rolled up
+  obeys CENTS-BODY-003 instead of items 1 to 4.
   1. In a tick with `dx² + dz²` > `2.5e-7`, the body yaw becomes the yaw. Then the head yaw stays
      within `L` of the body yaw.
   2. In a tick with no such movement, when `|head yaw − turn head yaw|` > 15, with no wrap, the
@@ -695,6 +713,25 @@ can add the case to the artefacts of section 0.2.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: watch another
 player that walks backward. The body faces the yaw, not the direction of movement.
+
+### CENTS-BODY-003: Body yaw of an armadillo that is rolled up
+
+- **Inputs:** an armadillo that is rolled up (CENTS-DATA-008); its head yaw and its body yaw.
+- **Behavior:**
+  1. In step 9 of CENTS-TICK-001, the client does not do CENTS-BODY-001. The body yaw does not change,
+     also when the armadillo moves. The turn head yaw and the count `n` of CENTS-BODY-001 keep their
+     values.
+  2. After step 10 of CENTS-TICK-001, the head yaw becomes the body yaw. The two can differ
+     by a multiple of 360: the head yaw changes by `wrap(body yaw − head yaw)`. This is the head yaw
+     limit 0 of GOAL-CTL-011.
+  3. In the first tick with the state `idle`, CENTS-BODY-001 applies again, with the values that item 1
+     kept.
+- **Postconditions:** at the end of each tick, the head of a rolled-up armadillo has no turn relative
+  to the body. A head yaw packet and a yaw packet do not turn the body.
+- **Example:** a rolled-up armadillo has the body yaw 30. A head yaw packet gives 120. The head yaw
+  and the body yaw are 30 at the end of each tick.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E18.
 
 ---
 
@@ -1022,6 +1059,33 @@ postconditions. Confidence: high. CENTS-E14 shows that a vanilla server does not
 for an entity with the default values. It shows the entry of a phantom, a slime and a salmon with
 another value. CENTS-E13 shows
 the seat on a pufferfish with the puff state 0 and on a shulker with the default entries.
+
+### CENTS-DATA-008: State of an armadillo
+
+- **Inputs:** the entity data of an `armadillo`.
+- **Behavior:**
+  1. The entry 18 is the state. Its serializer is 36, and its value is a VarInt. The default is
+     0. A value that the table does not list reads as 0.
+
+     | Value | State | Rolled up |
+     |-------|-------|-----------|
+     | 0 | `idle` | no |
+     | 1 | `rolling` | yes |
+     | 2 | `scared` | yes |
+     | 3 | `unrolling` | yes |
+
+  2. An armadillo is rolled up in each state except `idle`. The time in the state has no effect on
+     this result.
+  3. While the armadillo is rolled up, its head yaw limit is 0 (`mob-goals.md`, GOAL-CTL-011) and
+     CENTS-BODY-003 applies.
+  4. The state changes neither the entity box nor the eye height. For a baby, CENTS-RIDE-010 gives
+     them.
+- **Postconditions:** an armadillo with no entry 18 is not rolled up.
+
+Provenance: `source_suggested_black_box_confirmed` for the index and the serializer
+(`entity_types.json`); `source_suggested` for the values and items 2 to 4. Kind: wire for item 1;
+semantic for the others. Confidence: high for the index and the serializer, medium for the others.
+Experiment: CENTS-E18.
 
 ---
 
@@ -2094,6 +2158,15 @@ with `teleport_duration:3` and an `experience_orb` with no gravity: 3 blocks on 
 on X after 1 client tick. Expected result: each one obeys the example of CENTS-INTERP-006. The
 `zombie` with the same two moves has a path with two segments (CENTS-INTERP-001).
 
+Then let a test server move a `block_display` with the teleport duration 10 from `x` = 0 to `x` = 10, in
+free air. After 4 client ticks, do one of these actions, each with a new display:
+
+- set the teleport duration to 0, then move the display to `x` = 20;
+- move the display to `x` = 104.
+
+Record the rows for 10 more ticks. Expected result: the first display and the second display obey the
+examples "length 0" and "long distance" of CENTS-INTERP-006.
+
 ### CENTS-E9: Passenger lists
 
 Steps:
@@ -2269,3 +2342,16 @@ Steps: put a `sniffer` on a field of grass with the tick rate 100. In each tick,
 block puts a marker at the eyes of each sniffer with a box of the height of the digging box. Read the
 positions of the markers. Expected result: the eye height is `0.81f` while the entry 18 has the value
 5.
+
+### CENTS-E18: An armadillo that is rolled up
+
+Steps:
+
+1. Summon an `armadillo` with `NoAI:1b`. Let a test server send the entry 18 with the value 1.
+2. Send a head yaw packet with 90 degrees more than the body yaw. Record the head yaw, the body yaw and
+   the box for 30 ticks.
+3. Move the armadillo by 2 blocks with a yaw 90 degrees from the body yaw. Record the same values.
+4. Repeat steps 2 and 3 with the values 2, 3, 4 and 0.
+
+Expected result: with the values 1, 2 and 3, the body yaw does not change, and the head yaw is equal
+to it. With the values 4 and 0, CENTS-BODY-001 gives the body yaw. The box is the same for each value.

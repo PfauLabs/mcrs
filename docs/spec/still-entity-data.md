@@ -3,8 +3,8 @@
 Version: see `assets/minecraft/version.json`.
 
 This document states the entity data and the spawn data of the entity kinds that do not move on
-their own. These are the three displays, the interaction, the two item frames and the armor stand. It states
-each entry, the values that the client shows, the packets of the spawn and of a change, and the
+their own. These are the three displays, the interaction, the two item frames, the painting and the armor
+stand. It states each entry, the values that the client shows, the packets of the spawn and of a change, and the
 tracking data. A server can place such an entity with no vanilla behaviour.
 
 `entity-tracking.md` states the spawn bundle, the updates and the serializer ids.
@@ -21,6 +21,8 @@ block support, a command and a save is out of scope.
 - **Display**: an entity of the type `minecraft:block_display`, `minecraft:item_display` or
   `minecraft:text_display`.
 - **Item frame**: an entity of the type `minecraft:item_frame` or `minecraft:glow_item_frame`.
+- **Painting**: an entity of the type `minecraft:painting`. Section 7.2 states its rules. The rules for
+  a still kind do not apply to it.
 - **Still kind**: a display, the interaction (`minecraft:interaction`), an item frame, or the
   armor stand (`minecraft:armor_stand`).
 - **Entry**: one value of the entity data, with its index (TRK-DATA-001).
@@ -81,6 +83,7 @@ In `spawn_packets.json`, a value with the kind `other` is a value that the file 
 | `SED-DSP` | the displays |
 | `SED-INT` | the interaction |
 | `SED-FRM` | the item frames |
+| `SED-PNT` | the painting |
 | `SED-ARM` | the armor stand |
 
 ## 1. Tracking data and size
@@ -298,7 +301,13 @@ applies the transformation. A position packet or a rotation packet moves a displ
    client ticks. The change in each client tick is equal. The yaw takes the shorter arc.
 3. A new target during this time replaces the old target. The display goes from its current position
    to the new target in `T` client ticks.
-4. A packet with a target equal to the current target changes nothing.
+4. With `T` more than 0, a packet with a target equal to the current target changes nothing.
+5. A packet that arrives while the entry 10 is 0 also ends an active movement. The display stays at the
+   new position. A packet beyond the snap distance does not end the movement. CENTS-INTERP-006 gives an
+   example of each case.
+
+No fixture shows item 5. Its label is `source_suggested`, with the confidence medium, and its experiment
+is CENTS-E8.
 
 A yaw and a pitch have a step of 1/256 turn on the wire (TRK-WIRE-004). A display that needs an exact
 rotation must use the left rotation instead.
@@ -397,7 +406,9 @@ the arm of the player swings for a use of the interaction. When it is false, the
 a use. The arm swings for an attack with each value of the entry. The client sends the packet of the use
 and of the attack for each value of the entry. Fixture: `use.json`.
 
-## 7. The item frames
+## 7. The item frames and the painting
+
+### 7.1 The item frames
 
 **SED-FRM-001** (`source_suggested_black_box_confirmed`, wire, confidence high). An item frame has the
 entries 0 to 7 (TRK-DATA-002) and these entries. The two item frame types have the same entries.
@@ -433,8 +444,8 @@ that disagrees with the field "data" wins. Fixtures: `add_and_data.json`, `spawn
 centre of the frame cell, and `d` the unit vector of the front. On the client, the position of an item
 frame is `c − 0.46875 · d`. The entity box has that position as its centre. Its size is 0.0625 along
 the front and 0.75 on the two other axes. When the item stack has the component `minecraft:map_id`, the
-size on the two other axes is 1. The box is thus against the support block. Fixtures: `spawned.json`,
-`add_and_data.json`.
+size on the two other axes is 1. The box is thus against the support block. At each time, the current
+frame cell, front and item stack give the box. Fixtures: `spawned.json`, `add_and_data.json`.
 
 **SED-FRM-004** (`black_box_confirmed`, wire, confidence high). A change of the front sends the entry 8. A
 change of the frame cell sends a position packet with the frame cell as the position. The client shows
@@ -451,6 +462,62 @@ frame:
   item frame.
 
 Fixtures: `frame_map.png`, `frames_night.png`, `crosshair_name.png`.
+
+### 7.2 The painting
+
+**SED-PNT-001** (`source_suggested_black_box_confirmed` for the type data, the indices and the serializers;
+`source_suggested` for the defaults and the value forms; wire, confidence medium). The type `minecraft:painting` has the
+range of 10 chunks, no periodic update and no velocity packet. The size of the type is `0.5 × 0.5`,
+and it is not the entity box (SED-PNT-003). A painting has the entries 0 to 7 (TRK-DATA-002) and these
+entries. The type artefact of `entity-tracking.md` confirms the indices and the serializers.
+
+| Index | Meaning | Serializer | Default |
+|-------|---------|------------|---------|
+| 8 | the front: the direction in which the picture points | 12, direction | south (3) |
+| 9 | the painting variant | 34, painting variant | the entry with the id 0 of the registry `minecraft:painting_variant` |
+
+The value of the entry 9 has one of two forms:
+
+- A VarInt that is more than 0: the id of an entry of the registry `minecraft:painting_variant`, plus 1.
+  The id is the position in the registry data that the server sent, from 0.
+- The VarInt 0, then the variant itself. Its fields are, in this order: the width as a VarInt, the height
+  as a VarInt, the texture as an identifier, the optional title and the optional author. Each optional
+  field is a Boolean, and a text component when the Boolean is true.
+
+**SED-PNT-002** (`source_suggested`, client agreement, confidence medium). The position of `add_entity`
+and of each position packet gives the cell of the painting: each coordinate of the cell is the floor of
+the coordinate. The server must send the cell in these packets, not the centre of the box of SED-PNT-003.
+That centre can be in another cell.
+
+The client takes the front from the field "data" of `add_entity`, then from each entry 8
+that arrives. The ids of the directions are those of SED-FRM-001. The front is north, south, west or
+east. The server must not send another front. The yaw is that of SED-FRM-002, and the pitch is 0.
+When the front is not south, the spawn bundle must have the entry 8. The client shows a change of the
+cell, of the front or of the variant at once (CENTS-INTERP-005).
+
+**SED-PNT-003** (`source_suggested`, client agreement, confidence medium). The current cell, front and
+variant give the entity box of a painting. The width `w` and the height `h` are the fields `width` and
+`height` of the variant (REG-FLD-117), in blocks. Let `c` be the centre of the cell and `d` the unit
+vector of the front. Let `l` be the unit vector of this table:
+
+| Front | `d` | `l` |
+|-------|-----|-----|
+| north | `(0, 0, −1)` | `(−1, 0, 0)`, west |
+| south | `(0, 0, 1)` | `(1, 0, 0)`, east |
+| west | `(−1, 0, 0)` | `(0, 0, 1)`, south |
+| east | `(1, 0, 0)` | `(0, 0, −1)`, north |
+
+1. Let `o(n)` be 0.5 when `n` is even, and 0 when `n` is odd.
+2. The centre of the box is `c − 0.46875 · d + o(w) · l + o(h) · (0, 1, 0)`.
+3. The size of the box is 0.0625 along the front, `w` along `l` and `h` on y.
+4. The position of the painting on the client is the centre of the box.
+
+- **Example:** the cell is `(0, 64, 0)`, the front is south, and the variant is 4 blocks wide and 2 blocks
+  high. The centre is `(1, 65, 0.03125)`. The box goes from `(−1, 64, 0)` to `(3, 66, 0.0625)`.
+- **Example:** the cell is `(0, 64, 0)`, the front is west, and the variant is 1 block wide and 1 block
+  high. The centre is `(0.96875, 64.5, 0.5)`. The box goes from `(0.9375, 64, 0)` to `(1, 65, 1)`.
+
+Experiment for SED-PNT-001 to SED-PNT-003: SED-E11.
 
 ## 8. The armor stand
 
@@ -625,6 +692,12 @@ opacity 100 %. Show a text with the bit `0x04` and a red background, and one wit
 **SED-E10.** Put an adult armor stand and a small one side by side, with arms. Take a frame from the front
 with no equipment, and a frame with a helmet, a chestplate and a sword. Measure the head stick, the
 pivot of the head and the helmet in the two frames. Expected result: the lengths of SED-ARM-004.
+
+**SED-E11.** Summon a painting for each of the four fronts and each of these variants: `minecraft:kebab`
+(`1 × 1`), `minecraft:pool` (`2 × 1`), `minecraft:wanderer` (`1 × 2`), `minecraft:fighters` (`4 × 2`),
+`minecraft:skeleton` (`4 × 3`). Record the packets of the server, and the position and the box of each
+painting on the client. Then change the variant and the front of one painting, and record them again.
+Expected result: the values of SED-PNT-001 to SED-PNT-003.
 
 ## 10. Unresolved
 

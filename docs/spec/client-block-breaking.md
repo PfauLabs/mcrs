@@ -158,12 +158,15 @@ before the outline shape, the face comes from the second shape. The block positi
 point do not change.
 
 **CBK-TGT-009** (`source_suggested`, semantic, confidence: medium). The client also tests the entities
-along the ray. A candidate is an aimable entity (CBK-TGT-011) that is not the camera entity. When the
-camera entity is an ender dragon, its parts are not candidates.
+along the ray. A candidate is an aimable entity (CBK-TGT-011) that is not the camera entity. An ender
+dragon is one candidate with its whole body, and its parts are not candidates (CBK-DEV-003).
 
 1. The test uses the entity box of the candidate at its position of the current tick (`client-entities.md`,
    section 0.1). It does not use the position between two ticks that a frame shows, also for the target
-   of a frame. The box of an `interaction` is that of CENTS-DATA-006.
+   of a frame. These types have a box of their own:
+   - `interaction`: CENTS-DATA-006;
+   - `item_frame` and `glow_item_frame`: SED-FRM-003 of `still-entity-data.md`;
+   - `painting`: SED-PNT-003 of `still-entity-data.md`.
 2. The client grows the box by the pick radius on each side. The pick radius is 1.0 for a shulker
    bullet and for a projectile of the tag `#minecraft:redirectable_projectile`. It is 0 for each other
    type. RCH-TGT-002 of `reach.md` gives the same value to a check of the server.
@@ -190,13 +193,13 @@ value of its category.
 | living entity | each type | yes, with the exceptions below |
 | living entity | `player` in the game mode `spectator` | no |
 | living entity | `armor_stand` with the marker flag (CENTS-DATA-005) | no |
-| living entity | `ender_dragon`, the whole body | no |
-| part of a multipart entity | each of the parts of an `ender_dragon` | yes |
+| living entity | `ender_dragon`, the whole body | yes (CBK-DEV-003) |
+| part of a multipart entity | each of the parts of an `ender_dragon` | no (CBK-DEV-003) |
 | vehicle | each boat and each raft, with or without a chest; each minecart type | yes |
 | entity on a block | `item_frame`, `glow_item_frame`, `painting`, `leash_knot`, `cushion` | yes |
 | projectile | each type | no, with the exceptions below |
 | projectile | `shulker_bullet` | yes |
-| projectile | a type of the tag `#minecraft:redirectable_projectile`. The vanilla data pack has `fireball`, `wind_charge` and `breeze_wind_charge` there. | yes. An arrow or a trident of the tag is not aimable while it is in the ground |
+| projectile | a type of the tag `#minecraft:redirectable_projectile`. The vanilla data pack has `fireball`, `wind_charge` and `breeze_wind_charge` there. | yes. An `arrow`, a `spectral_arrow` or a `trident` of the tag is not aimable while its entry 10 is true (PRJ-NET-002 and PRJ-NET-010 of `projectiles.md`) |
 | other | `end_crystal`, `interaction`, `falling_block`, `tnt` | yes |
 | other | each other type, for example `item`, `experience_orb`, `area_effect_cloud`, `lightning_bolt`, `marker`, `evoker_fangs`, `eye_of_ender` and the three displays | no |
 
@@ -205,8 +208,9 @@ value of its category.
 - The content of the tag is in `data/minecraft/tags/entity_type/redirectable_projectile.json` of the client
   jar. The client uses the tag that the server sends.
 
-`spectator-camera.md`, SPC-ACT-005, uses the same set for the server. Its experiment S1 confirms the
-value of some types.
+`spectator-camera.md`, SPC-ACT-005, uses the same set for the server, without CBK-DEV-003: the parts of
+an ender dragon are aimable there, and its whole body is not. The experiment S1 of that document
+confirms the value of some types.
 
 **CBK-TGT-010** (`source_suggested`, semantic). The target is a miss in each of these cases:
 
@@ -889,6 +893,27 @@ client changes no light, and the meshes of the world become complete.
 - **Bug reference:** none.
 - **Test:** a differential test does not put the eye position in the box of an entity.
 
+### CBK-DEV-003: The crosshair selects the whole body of an ender dragon
+
+- **Rule:** CBK-TGT-009 and CBK-TGT-011.
+- **Reference:** the whole body of an ender dragon is not aimable. Each of its eight parts is aimable,
+  with its own box and its own network id. An attack names the id of the part.
+- **Reason:** the client has no parts of an ender dragon. Without the body, the crosshair can never
+  select a dragon.
+- **Visible to the client:** yes.
+  - The target box is the entity box of the type, `16 × 8` blocks. It is larger than the shape of the
+    dragon, so the crosshair also selects the dragon through the air beside its body.
+  - The dragon hides the blocks and the entities behind its box. While the eye position is in the box,
+    the dragon is the target at the distance 0, in each view direction.
+  - The attack and the use name the network id of the dragon.
+- **Result on a vanilla server** (`source_suggested`, confidence: medium): the server accepts an attack
+  on the id of the dragon. It measures the reach to the `16 × 8` box. The attack is a hit on the part
+  "body". Let `d` be the damage of the attack. The dragon gets `d / 4 + min(d, 1)`. Only a
+  hit on the head or on the neck gives the full `d`, so an attack on the id of the dragon never does. The
+  server ignores a `spectator_action` with the id of the dragon.
+- **Bug reference:** none.
+- **Test:** a differential test does not aim at an ender dragon.
+
 ## 13. Experiments
 
 Use a vanilla client and a vanilla server of the game version in the table at the top of this
@@ -917,4 +942,4 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X18 | Let the proxy send 50 `light_update` packets in one burst. Count the frames until the last one shows. | CBK-LGT-007 |
 | X19 | Record the screen at a high frame rate while you break a block next to a torch, with each value of `options.prioritizeChunkUpdates`. Compare the frame of the block with the frame of the light. | CBK-LGT-011, CBK-LGT-012 |
 | X20 | In spectator mode, press the attack input on stone, on the sky and on a pig with the entity id 1. Hold each press for 3 ticks. The input is `tools/vanilla-server/experiments/client-block-breaking/spectator-input.txt`. Each press sends one `spectator_action`. Its value is 0 on stone, 0 on the sky and 2 on the pig. The client sends no `player_action` and no `punch`. | CBK-INP-008 |
-| X21 | Aim at each entity type of CBK-TGT-011 from 2 blocks, with a wall behind it. Press the use input. Record the packets. An aimable entity gives a packet with its network id, and each other entity gives a use of the wall. Repeat 0.9 blocks beside a `fireball` that does not move, and in a boat with a second passenger. | CBK-TGT-009, CBK-TGT-011 |
+| X21 | Aim at each entity type of CBK-TGT-011 from 2 blocks, with a wall behind it. Press the use input. Record the packets. An aimable entity gives a packet with its network id, and each other entity gives a use of the wall. Repeat 0.9 blocks beside a `fireball` that does not move, and in a boat with a second passenger. For an item frame, a glow item frame and a painting, also aim 0.05 blocks inside and outside each edge of the box. | CBK-TGT-009, CBK-TGT-011 |

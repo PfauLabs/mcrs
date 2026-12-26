@@ -413,6 +413,7 @@ that the table does not list has the defaults. The experiment is TRK-E8 of `enti
 | `shulker` | 10 | 180 | 180 |
 
 A goal can give another head turn speed and another pitch limit for its look target (GOAL-CTL-003).
+CENTS-DATA-008 of `client-entities.md` states when an armadillo is rolled up.
 The client uses only the head yaw limit (`client-entities.md`, CENTS-BODY-001). Some types also have a
 look control or a body rotation of their own, for example the dolphin and the shulker. The document
 of such a type states it.
@@ -439,6 +440,10 @@ Thus a mob that walks keeps its body on its yaw. A mob that stands turns its bod
 goes past the head yaw limit. After the head stays still for 10 ticks, the body follows the head in
 the next 10 ticks, and then faces the same way as the head. GOAL-DEV-003 states the comparison of
 step 3.
+
+An armadillo that is rolled up does not do these steps. Its body yaw, its stable head yaw and its
+stable count do not change. At the end of its tick, its head yaw becomes its body yaw. The client does
+the same (CENTS-BODY-003 of `client-entities.md`).
 
 **GOAL-CTL-007** (`design`, semantic, confidence: medium, fidelity: exact). The look control and the
 body rotation are a part of the guidance, so they are reflexes (AIT-RFX-001). They read only the
