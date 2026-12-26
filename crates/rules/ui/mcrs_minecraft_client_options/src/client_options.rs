@@ -1,11 +1,13 @@
 use core::ops::RangeInclusive;
 
+use mcrs_minecraft_core::MaxViewDistance;
 use serde::{Deserialize, Serialize};
 
-use crate::OptionsError;
+use crate::{BlendRadius, OptionsError};
 
 pub const FOV_RANGE: RangeInclusive<u8> = 30..=110;
-pub const VIEW_DISTANCE_RANGE: RangeInclusive<u8> = 2..=96;
+pub const VIEW_DISTANCE_RANGE: RangeInclusive<u8> =
+    MaxViewDistance::MIN.columns()..=MaxViewDistance::MAX.columns();
 pub const VIEW_DISTANCE_DEFAULT: u8 = 32;
 pub const MAX_FRAMERATE_RANGE: RangeInclusive<u16> = 10..=260;
 pub const MAX_FRAMERATE_STEP: u16 = 10;
@@ -40,6 +42,7 @@ pub struct ClientOptions {
     pub max_framerate: u16,
     pub improved_transparency: bool,
     pub improved_fog: bool,
+    pub biome_blend_radius: BlendRadius,
     pub simulation_distance: u8,
     pub menu_background_blur: u8,
     pub operator_items_tab: bool,
@@ -67,6 +70,7 @@ impl Default for ClientOptions {
             max_framerate: 120,
             improved_transparency: false,
             improved_fog: true,
+            biome_blend_radius: BlendRadius::default(),
             simulation_distance: SIMULATION_DISTANCE_DEFAULT,
             menu_background_blur: MENU_BACKGROUND_BLUR_DEFAULT,
             operator_items_tab: false,
@@ -133,6 +137,7 @@ impl ClientOptions {
             max_framerate,
             improved_transparency,
             improved_fog,
+            biome_blend_radius,
             simulation_distance,
             menu_background_blur,
             operator_items_tab,
@@ -165,6 +170,11 @@ impl ClientOptions {
             improved_transparency,
         );
         take_change(&mut self.improved_fog, before.improved_fog, improved_fog);
+        take_change(
+            &mut self.biome_blend_radius,
+            before.biome_blend_radius,
+            biome_blend_radius,
+        );
         take_change(
             &mut self.simulation_distance,
             before.simulation_distance,

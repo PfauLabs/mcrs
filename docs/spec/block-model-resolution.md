@@ -114,6 +114,8 @@ Provenance: `documentation` (the resource pack format). Kind: semantic. Confiden
      the field `apply` and the optional field `when`. `apply` is a part. `when` is a condition
      (BMR-BS-004).
   5. A blockstate file for an identifier that is not a block is ignored.
+  6. RPL-DEF-003 of `resource-pack-layers.md` states how the client reads `null`, a number, a
+     repeated key and an unknown field.
 - **Postconditions:** a file with a content error of this rule, of BMR-BS-004 or of BMR-BS-005
   gives no part to any state of its block. Each state of the block then draws the missing model
   (BMR-BS-006).
@@ -170,8 +172,9 @@ for item 2 (BMR-DEV-001). Kind: semantic. Confidence: high.
   3. Another object is a set of property tests, with at least one member. It is true when each
      test is true.
   4. In a property test, the key is the name of a property of the block. The value is a JSON
-     string, a JSON integer or a JSON boolean. An integer or a boolean is the same as the string
-     of its JSON text, for example `true` is `"true"`.
+     string, a JSON integer or a JSON boolean. A boolean is the same as the string of its JSON
+     text, for example `true` is `"true"`. An integer is the same as the string of its decimal
+     value, for example `7` and `7.0` are `"7"`.
   5. The string is a list of alternatives. A `|` separates two alternatives. An alternative is a
      value text, or `!` and a value text. The value texts are those of BMR-BS-002, item 3.
   6. An alternative without `!` accepts its value. An alternative with `!` accepts each value of
@@ -363,6 +366,8 @@ and its entries of `picks` confirm item 3. Experiment: BMR-TEST-004.
      - another JSON string: a texture identifier, with `force_translucent` false;
      - a JSON object with the field `sprite`, a texture identifier, and the optional boolean
        field `force_translucent`, with the default `false`.
+  4. RPL-DEF-003 of `resource-pack-layers.md` states how the client reads `null`, a number and a
+     repeated key. Its item 9 is for a model file.
 - **Postconditions:** a file with a content error has no model. The client treats the model as
   absent (BMR-MODEL-002).
 
@@ -584,8 +589,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 1. BMR-BS-001: the reference can log a parse error of a blockstate file and still use a lower
    pack. The order of log lines is not specified.
-2. BMR-MODEL-001: the effect of a duplicate key in a JSON object is not specified.
-3. BMR-PICK-005: the client resource pack has no multipart block with a weighted part. Item 3
+2. BMR-PICK-005: the client resource pack has no multipart block with a weighted part. Item 3
    depends on experiment 8 of BMR-TEST-004.
-4. BMR-MODEL-008: the choice of the pixels that get a side quad, and the texture
+3. BMR-MODEL-008: the choice of the pixels that get a side quad, and the texture
    coordinates of a side quad, are not stated.

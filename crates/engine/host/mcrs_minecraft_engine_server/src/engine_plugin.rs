@@ -2,6 +2,7 @@ use bevy_app::{App, Plugin};
 use mcrs_minecraft_engine_edge::MuxerPlugin;
 use mcrs_minecraft_engine_host::CoordinatorPlugin;
 
+#[derive(Clone, Copy, Debug, Default)]
 pub struct EnginePlugin;
 
 impl Plugin for EnginePlugin {

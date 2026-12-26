@@ -3,14 +3,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_math::DVec3;
 use bevy_state::app::{AppExtStates, StatesPlugin};
-use bevy_state::prelude::NextState;
 use bevy_time::{Fixed, Time, TimePlugin};
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::SessionBundle;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRequest};
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_engine_dimension::{
+    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest,
+};
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
@@ -33,6 +33,7 @@ fn build_host_app() -> App {
     support::insert_registries(&mut app);
 
     app.init_resource::<PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_plugins(mcrs_minecraft_engine_cells::DimCellsPlugin);
     app.add_plugins(mcrs_minecraft_engine_bridge::DimInputsPlugin);
     app.add_message::<OutboundPlayerPacket>();
@@ -43,20 +44,18 @@ fn build_host_app() -> App {
 }
 
 fn spawn_subapp(app: &mut App) -> Entity {
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Playing);
-    app.update();
+    crate::host_app::drive_to_playing(app);
     app.world_mut()
         .resource_mut::<DimSpawnQueue>()
         .0
         .push(DimSpawnRequest {
+            mode: DimSpawnMode::BeforeNextTick,
             dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             dimension_type: crate::support::dimension_type(
                 mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
             ),
         });
-    drain_dim_spawn_queue(app);
+    crate::host_app::spawn_enqueued(app);
     let mut q = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
     let handles: Vec<Entity> = q.iter(app.world()).map(|(e, _)| e).collect();
     assert_eq!(handles.len(), 1, "expected exactly one DimSubAppHandle");
@@ -72,7 +71,7 @@ fn play_login_targets_host_anchor() {
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     app.world_mut()
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(

@@ -1,6 +1,8 @@
+use mcrs_minecraft_data_value::data_value;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub(crate) enum Lenient<T> {

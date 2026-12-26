@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -7,7 +8,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, block_mask, reorient, state};

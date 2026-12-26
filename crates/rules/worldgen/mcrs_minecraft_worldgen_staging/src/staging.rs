@@ -1,4 +1,5 @@
 use crate::ColumnBlocks;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{
     ColumnHeights, PalettedContainer, VoxelId,
@@ -9,7 +10,7 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_scheduled_tick::PendingTick;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, StateMask};
+use mcrs_minecraft_worldgen_feature::placer::GenerationKinds;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::{ColumnPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;

@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
 };
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
@@ -117,7 +116,7 @@ fn spawn_dimension(id: &str, dimension_type: &str) -> (App, Entity) {
     let mut app = host_app::make_host_app();
     host_app::enable_lighting(&mut app);
     host_app::enqueue_spawn(&mut app, id, dimension_type);
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     let mut handles = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
     let handle = handles
@@ -268,10 +267,10 @@ fn a_torch_sends_one_delta_carrying_only_the_rows_it_changed() {
     assert_eq!(captured.len(), 1, "one change for one column");
     let packet = &captured[0];
     assert_eq!(packet.column, ColumnPos::new(0, 0));
-    let PacketPayload::LightUpdate(ClientboundLightUpdate { x, z, light_data }) = &packet.payload
-    else {
+    let PacketPayload::LightUpdate(update) = &packet.payload else {
         unreachable!("filtered above");
     };
+    let ClientboundLightUpdate { x, z, light_data } = &**update;
     assert_eq!((x.0, z.0), (0, 0));
 
     let rows = unpack_light_data(light_data.clone(), WIRE_ROWS).expect("the delta decodes");

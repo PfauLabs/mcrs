@@ -39,7 +39,7 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
-use mcrs_minecraft_engine_session::PlayerSessionCounter;
+use mcrs_minecraft_engine_session::{PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, WorldHost};
 
 #[derive(Default)]
@@ -361,6 +361,7 @@ pub(crate) fn on_login_accepted(
     trigger: On<Insert<LoginState>>,
     login_state: Query<(&LoginState, &GameProfile)>,
     mut session_counter: ResMut<PlayerSessionCounter>,
+    anchors: Res<SessionAnchors>,
     mut commands: Commands,
 ) {
     let connection_entity = trigger.event().entity;
@@ -371,7 +372,8 @@ pub(crate) fn on_login_accepted(
         return;
     }
 
-    let session = (profile.clone(), SessionBundle::new(session_counter.next()));
+    let session = session_counter.next(|session| anchors.get(session).is_some());
+    let session = (profile.clone(), SessionBundle::new(session));
     commands
         .entity(connection_entity)
         .queue_silenced(move |mut connection: EntityWorldMut| {

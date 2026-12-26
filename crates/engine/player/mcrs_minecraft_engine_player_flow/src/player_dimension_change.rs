@@ -1,4 +1,3 @@
-use crate::MinecraftEntity;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -10,6 +9,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
+use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::DimensionChangeError;
 use crate::enter_level_packets::EnterLevel;
@@ -17,7 +17,7 @@ use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
 use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::Arrival;
+use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
@@ -161,6 +161,9 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         ..
     } = departure;
     let arrived = place(world, session, arrival.transform, carried)?;
+    if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
+        teleport.arrived();
+    }
     take_over_write(world, write);
     world.write_message(EnterLevel {
         player: arrived,
@@ -189,7 +192,6 @@ pub(crate) fn place(
     let player = world
         .spawn(PlayerBundle::new(
             EntityBundle {
-                minecraft_entity: MinecraftEntity,
                 dimension: InDimension(dimension),
                 transform,
                 uuid,
@@ -200,6 +202,8 @@ pub(crate) fn place(
         ))
         .id();
     carried.insert_into(world, player);
+    let view_distance = view_distance(world.get(player), world.get(player), world.get(dimension));
+    world.entity_mut(player).insert(view_distance);
     Ok(player)
 }
 

@@ -1,6 +1,5 @@
 pub mod block_catalog;
 pub mod cave;
-mod column_tints;
 pub mod loader;
 mod mesh_queue;
 pub mod section_drawn;

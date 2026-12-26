@@ -4,6 +4,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, IntoSystem, Query, ResMut, System};
 use bevy_ecs::world::World;
 use bytes::Bytes;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
@@ -17,9 +18,7 @@ use mcrs_minecraft_network::{Instant, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{
-    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
-};
+use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::{KeepAlive, ServerboundPayload};
 use mcrs_minecraft_protocol::configuration::KnownPack;

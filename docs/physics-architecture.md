@@ -537,10 +537,9 @@ A plugin adds a kind in these steps:
    `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
    `moves_as_living` gets `Orientation` and `Gait`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
-2. Add an `Appearance` when viewers see the kind. The replication plugin holds each new
-   body without a `MotionId` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity
-   with an `Appearance`, and releases it. Thus, with the replication plugin, an entity without an
-   `Appearance` does not move.
+2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the
+   replication plugin gives a `MotionId` to each entity with an `Appearance`. An entity without an
+   `Appearance` moves, and no viewer sees it.
 3. To see an entity before it moves, insert a `MotionHold` and remove it in `MotionRelease`.
 4. Read the result after `MotionPass`. `StepOutcome` holds the start position, the collision flags
    and the outcome of the kernel, for example a landing. `Movers` lists the entities whose motion

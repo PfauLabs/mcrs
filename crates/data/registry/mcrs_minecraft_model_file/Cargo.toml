@@ -12,6 +12,8 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_data_value.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_core.workspace = true

@@ -1,17 +1,16 @@
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::mem;
 use std::num::NonZeroU32;
 
-use crate::planner::{BUDGET, SubscriptionChange, TileHeader};
-use crate::subscription::{LAYERS, layer_ranks};
+use crate::crowd_grid::CrowdGrid;
+use crate::crowd_view::Crowd;
 use crate::tile_reach::{MAX_RANGE, Place, TileReach};
 use crate::tile_stream::TileStream;
 use crate::view::View;
-use crate::viewer::{Gain, HoldChange, Viewer};
+use crate::viewer::{HoldChange, Viewer};
 use mcrs_engine_tile_delta::{
-    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileBlob, TileDelta,
-    TileDeltas, ViewerBytes, ViewerId,
+    Body, CrowdTable, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
+    ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
@@ -23,17 +22,22 @@ pub struct Muxer<C> {
     tiles: BTreeMap<TileKey, TileStream>,
     homes: BTreeMap<EntityId, Home>,
     viewers: BTreeMap<ViewerId, Viewer>,
-    loose: Vec<ViewerBytes>,
+    loose: Vec<ViewerOutput>,
     owed: Vec<ViewerBytes>,
-    unsent: BTreeSet<TileKey>,
-    keyframes: BTreeMap<TileTier, TileBlob>,
-    headers: Vec<TileHeader>,
-    candidates: Vec<EntityId>,
+    grid: CrowdGrid,
+    revision: u64,
+    table: CrowdTable,
+    started: Vec<EntityId>,
+    picks: Vec<u32>,
+    outputs: usize,
     scratch_viewers: Vec<ViewerId>,
     scratch_tiles: Vec<TileKey>,
     tick: u64,
     ranges: BTreeMap<EntityId, u32>,
     range_bounds: Option<RangeBounds>,
+    tracked_bounds: Option<RangeBounds>,
+    is_unwritten: bool,
+    merged_ticks: u64,
     touches: Vec<TileTouch>,
     spare_touches: Vec<TileTouch>,
     departed: Vec<EntityId>,
@@ -65,12 +69,6 @@ enum Retrack {
     Moved,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct TileTier {
-    tile: TileKey,
-    tier: Tier,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Passage {
     Appears,
@@ -80,35 +78,30 @@ enum Passage {
     Unseen,
 }
 
-struct Membership {
-    tile: TileKey,
-    before: Vec<EntityId>,
-    crossed: Vec<EntityId>,
-    renewed: Vec<EntityId>,
-}
-
 #[derive(Default)]
 struct Settled {
-    gained: BTreeMap<ViewerId, Vec<Gain>>,
+    gained: BTreeMap<ViewerId, Vec<EntityId>>,
     lost: BTreeMap<ViewerId, Vec<EntityId>>,
 }
 
 impl Settled {
     fn record(&mut self, viewer: ViewerId, change: Option<HoldChange>) {
         match change {
-            Some(HoldChange::Gained(gain)) => self.gained.entry(viewer).or_default().push(gain),
+            Some(HoldChange::Gained(subject)) => {
+                self.gained.entry(viewer).or_default().push(subject);
+            }
             Some(HoldChange::Lost(subject)) => self.lost.entry(viewer).or_default().push(subject),
             None => {}
         }
     }
 
-    fn renew(&mut self, viewer: ViewerId, gain: Gain) {
+    fn renew(&mut self, viewer: ViewerId, subject: EntityId) {
         let gained = self.gained.entry(viewer).or_default();
-        if gained.iter().any(|new| new.subject == gain.subject) {
+        if gained.contains(&subject) {
             return;
         }
-        self.lost.entry(viewer).or_default().push(gain.subject);
-        gained.push(gain);
+        self.lost.entry(viewer).or_default().push(subject);
+        gained.push(subject);
     }
 }
 
@@ -123,15 +116,20 @@ impl<C: ReplicationCodec> Muxer<C> {
             viewers: BTreeMap::new(),
             loose: Vec::new(),
             owed: Vec::new(),
-            unsent: BTreeSet::new(),
-            keyframes: BTreeMap::new(),
-            headers: Vec::new(),
-            candidates: Vec::new(),
+            grid: CrowdGrid::default(),
+            revision: 0,
+            table: CrowdTable::default(),
+            started: Vec::new(),
+            picks: Vec::new(),
+            outputs: 0,
             scratch_viewers: Vec::new(),
             scratch_tiles: Vec::new(),
             tick: 0,
             ranges: BTreeMap::new(),
             range_bounds: None,
+            tracked_bounds: None,
+            is_unwritten: false,
+            merged_ticks: 0,
             touches: Vec::new(),
             spare_touches: Vec::new(),
             departed: Vec::new(),
@@ -139,8 +137,8 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     #[cfg(test)]
-    fn codec(&self) -> &C {
-        &self.codec
+    pub(crate) fn shown(&self, viewer: ViewerId) -> &[EntityId] {
+        self.viewers[&viewer].shown()
     }
 
     #[cfg(test)]
@@ -153,119 +151,138 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     pub fn publish(&mut self, deltas: &TileDeltas<C::Data>) {
-        self.tick = deltas.tick;
-        self.keyframes.clear();
-        let bounds = self.range_bounds;
-        let mut memberships = Vec::new();
-        for delta in &deltas.tiles {
-            self.codec.apply(deltas.tick, delta);
-            memberships.extend(self.take_in(delta));
-        }
-        let mut settled = Settled::default();
-        for membership in &memberships {
-            self.settle(membership, &mut settled);
-        }
-        self.send_moves(&settled);
-        self.send_settled(settled);
+        self.absorb(deltas);
+        self.write();
+    }
 
-        for state in self.viewers.values_mut() {
-            state.measure(BUDGET);
+    pub(crate) fn absorb(&mut self, deltas: &TileDeltas<C::Data>) {
+        if self.is_unwritten {
+            self.merged_ticks = self.merged_ticks.wrapping_add(1);
+        } else {
+            self.table.clear();
+            self.is_unwritten = true;
         }
-        let retrack = if self.range_bounds == bounds {
+        self.tick = deltas.tick.wrapping_sub(self.merged_ticks);
+        for delta in &deltas.tiles {
+            self.codec.apply(self.tick, delta);
+            self.take_in(delta);
+        }
+    }
+
+    fn write(&mut self) {
+        self.is_unwritten = false;
+        self.send_crowd();
+        let retrack = if self.range_bounds == self.tracked_bounds {
             Retrack::Moved
         } else {
             Retrack::All
         };
+        self.tracked_bounds = self.range_bounds;
         self.track(retrack);
-        let mut viewers = mem::take(&mut self.scratch_viewers);
-        viewers.clear();
-        viewers.extend(
-            self.viewers
-                .iter()
-                .filter(|(_, state)| !self.is_settled(state, &memberships))
-                .map(|(&viewer, _)| viewer),
-        );
-        for &viewer in &viewers {
-            self.replan(viewer);
-        }
-        self.scratch_viewers = viewers;
-        for membership in &memberships {
-            self.forget_if_empty(membership.tile);
-        }
-
         let mut owed = mem::take(&mut self.owed);
-        self.codec.finish_tick(deltas.tick, &mut owed);
+        self.codec.finish_tick(self.tick, &mut owed);
         for ViewerBytes { viewer, mut chunks } in owed.drain(..) {
             match self.viewers.get_mut(&viewer) {
                 Some(state) => state.receive(&mut chunks),
-                None => self.loose.push(ViewerBytes { viewer, chunks }),
+                None => self.loose.push(ViewerOutput {
+                    viewer,
+                    part: ViewerPart::Chunks(chunks),
+                }),
             }
         }
         self.owed = owed;
     }
 
     pub fn subscribe(&mut self, viewer: ViewerId, view: View) {
-        let mut lost = Vec::new();
-        let dropped = match self.viewers.entry(viewer) {
-            Entry::Occupied(mut entry) => entry.get_mut().retarget(view),
-            Entry::Vacant(entry) => {
-                entry.insert(Viewer::new(view));
-                Vec::new()
-            }
-        };
-        for tile in dropped {
-            let change = SubscriptionChange {
-                tile,
-                subscription: None,
-            };
-            self.resubscribe(viewer, change, &mut lost);
+        self.viewers
+            .entry(viewer)
+            .and_modify(|state| state.retarget(view))
+            .or_insert_with(|| Viewer::new(view));
+        if self.is_unwritten {
+            return;
         }
-        self.send_removal(viewer, &lost);
-        self.replan(viewer);
+        self.send_choice(viewer);
         let mut settled = Settled::default();
         self.retrack(viewer, Retrack::Moved, &mut settled);
         self.send_settled(settled);
     }
 
     pub fn unsubscribe(&mut self, viewer: ViewerId) {
-        let Some(state) = self.viewers.remove(&viewer) else {
+        let Some(mut state) = self.viewers.remove(&viewer) else {
             return;
         };
         self.codec.hold(viewer, Hold::Forget, &mut Vec::new());
-        for tile in state.subscribed_tiles() {
-            if let Some(stream) = self.tiles.get_mut(&tile) {
-                stream.viewers.remove(&viewer);
-            }
-            self.forget_if_empty(tile);
-        }
         for tile in state.watched_tiles() {
             if let Some(stream) = self.tiles.get_mut(&tile) {
                 stream.watchers.remove(&viewer);
             }
             self.forget_if_empty(tile);
         }
-        let chunks = state.into_chunks();
-        if !chunks.is_empty() {
-            self.loose.push(ViewerBytes { viewer, chunks });
+        let parts = state.take_parts();
+        self.loose
+            .extend(parts.map(|part| ViewerOutput { viewer, part }));
+    }
+
+    pub fn take_output(&mut self) -> WorldOutput {
+        if self.is_unwritten {
+            self.write();
+        }
+        let Self { viewers, loose, .. } = self;
+        let mut outputs = mem::take(loose);
+        outputs.reserve(self.outputs);
+        for (&viewer, state) in viewers {
+            let parts = state.take_parts();
+            outputs.extend(parts.map(|part| ViewerOutput { viewer, part }));
+        }
+        self.outputs = outputs.len();
+        WorldOutput {
+            batch: self.table.take_batch(&mut self.picks),
+            viewers: outputs,
         }
     }
 
-    pub fn take_output(&mut self) -> impl Iterator<Item = ViewerBytes> + '_ {
-        let Self { viewers, loose, .. } = self;
-        loose
-            .drain(..)
-            .chain(viewers.iter_mut().filter_map(|(&viewer, state)| {
-                let chunks = state.take_chunks()?;
-                Some(ViewerBytes { viewer, chunks })
-            }))
+    fn send_crowd(&mut self) {
+        for subject in self.started.drain(..) {
+            self.codec.start_body(subject);
+        }
+        self.codec.write_news(self.tick, &mut self.table);
+        let crowd = Crowd {
+            grid: &self.grid,
+            table: &self.table,
+            viewers: self.viewers.len(),
+            revision: self.revision,
+            tick: self.tick,
+        };
+        for (&viewer, state) in &mut self.viewers {
+            state.plan(viewer, &self.codec, self.tile_width, crowd);
+        }
+        for state in self.viewers.values() {
+            state.write_changes(&mut self.codec, &mut self.table);
+        }
+        for state in self.viewers.values_mut() {
+            state.assemble(&self.table, self.tick, &mut self.picks);
+        }
     }
 
-    fn take_in(&mut self, delta: &TileDelta<C::Data>) -> Option<Membership> {
+    fn send_choice(&mut self, viewer: ViewerId) {
+        let viewers = self.viewers.len();
+        let Some(state) = self.viewers.get_mut(&viewer) else {
+            return;
+        };
+        let crowd = Crowd {
+            grid: &self.grid,
+            table: &self.table,
+            viewers,
+            revision: self.revision,
+            tick: self.tick,
+        };
+        state.choose_again(viewer, &self.codec, self.tile_width, crowd);
+        state.write_changes(&mut self.codec, &mut self.table);
+        state.assemble_changes(&self.table, &mut self.picks);
+    }
+
+    fn take_in(&mut self, delta: &TileDelta<C::Data>) {
         let tile = delta.tile;
-        let stream = self.tiles.entry(tile).or_default();
-        let mut before: Option<Vec<EntityId>> = None;
-        let mut crossed = Vec::new();
-        let mut renewed = Vec::new();
         let mut touch = self.spare_touches.pop().unwrap_or_else(|| TileTouch {
             tile,
             crossed: Vec::new(),
@@ -273,10 +290,10 @@ impl<C: ReplicationCodec> Muxer<C> {
             moved: Vec::new(),
         });
         touch.tile = tile;
-        let mut planned_events = false;
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
             let passage = passage(&mut self.homes, tile, subject, event);
+            let stream = self.tiles.entry(tile).or_default();
             let range = match passage {
                 Passage::Unseen => continue,
                 Passage::Appears => self.ranges.get(&subject).copied().or_else(|| {
@@ -293,7 +310,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                 match passage {
                     Passage::Appears => {
                         stream.insert_ranged(subject, range);
-                        self.ranges.insert(subject, range);
+                        let is_known = self.ranges.insert(subject, range).is_some();
+                        if is_known && matches!(event, EntityEvent::Spawn(_)) {
+                            touch.renewed.push(subject);
+                        }
                         self.range_bounds = Some(match self.range_bounds {
                             Some(bounds) => RangeBounds {
                                 min: bounds.min.min(range),
@@ -324,41 +344,51 @@ impl<C: ReplicationCodec> Muxer<C> {
                 }
                 continue;
             }
-            planned_events = true;
-            match passage {
-                Passage::Appears => {
-                    before.get_or_insert_with(|| stream.subjects.to_vec());
-                    stream.insert(subject);
-                }
-                Passage::Vanishes => {
-                    before.get_or_insert_with(|| stream.subjects.to_vec());
-                    stream.remove(subject);
-                }
-                Passage::Renews => {
-                    before.get_or_insert_with(|| stream.subjects.to_vec());
-                    renewed.push(subject);
-                }
-                Passage::Stays | Passage::Unseen => continue,
+            if self.codec.tracking_range(subject).is_none() {
+                self.take_in_player(subject, event, passage);
             }
-            crossed.push(subject);
-        }
-        if planned_events {
-            stream.unsent = [true; Tier::ALL.len()];
-            self.unsent.insert(tile);
         }
         if touch.crossed.is_empty() && touch.moved.is_empty() {
             self.spare_touches.push(touch);
         } else {
             self.touches.push(touch);
         }
-        crossed.sort_unstable();
-        crossed.dedup();
-        Some(Membership {
-            tile,
-            before: before?,
-            crossed,
-            renewed,
-        })
+        self.forget_if_empty(tile);
+    }
+
+    fn take_in_player(
+        &mut self,
+        subject: EntityId,
+        event: &EntityEvent<C::Data>,
+        passage: Passage,
+    ) {
+        match (passage, event) {
+            (Passage::Vanishes, EntityEvent::Hide | EntityEvent::Despawn) => {
+                if !self.homes.get(&subject).is_some_and(|home| !home.hidden)
+                    && self.grid.remove(subject)
+                {
+                    self.table.change_body(subject, Body::Gone);
+                    self.revision = self.revision.wrapping_add(1);
+                }
+                return;
+            }
+            (Passage::Renews, _) => {
+                self.table.change_body(subject, Body::Renewed);
+                self.started.push(subject);
+            }
+            (Passage::Appears, EntityEvent::Spawn(_) | EntityEvent::Show) => {
+                if self.table.body(subject) == Body::Gone {
+                    self.table.change_body(subject, Body::Renewed);
+                }
+                self.started.push(subject);
+            }
+            (Passage::Appears, _) | (Passage::Stays, EntityEvent::Move(_)) => {}
+            _ => return,
+        }
+        if let Some(position) = self.codec.position(subject) {
+            self.grid.place(subject, position);
+            self.revision = self.revision.wrapping_add(1);
+        }
     }
 
     fn track(&mut self, retrack: Retrack) {
@@ -393,8 +423,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                 }
                 for &subject in &touch.renewed {
                     if state.holds(subject) {
-                        let tier = Tier::NEAREST;
-                        settled.renew(viewer, Gain { subject, tier });
+                        settled.renew(viewer, subject);
                     }
                 }
                 let on_edge = bounds.is_some_and(|bounds| {
@@ -404,9 +433,10 @@ impl<C: ReplicationCodec> Muxer<C> {
                     continue;
                 }
                 for &subject in &touch.moved {
-                    let place = stream
-                        .range_of(subject)
-                        .map(|range| Place::new(reach, range));
+                    let Some(range) = stream.range_of(subject) else {
+                        continue;
+                    };
+                    let place = Some(Place::new(reach, range));
                     settled.record(viewer, state.track(&self.codec, subject, place));
                 }
             }
@@ -485,101 +515,6 @@ impl<C: ReplicationCodec> Muxer<C> {
         self.scratch_tiles = judged;
     }
 
-    fn settle(&mut self, membership: &Membership, settled: &mut Settled) {
-        let Some(stream) = self.tiles.get(&membership.tile) else {
-            return;
-        };
-        let after = &stream.subjects;
-        let shifted: [Vec<EntityId>; LAYERS - 1] = [0, 1]
-            .map(|layer| prefix_difference(&membership.before, after, layer_ranks(layer).end));
-        for subject in shifted.iter().flatten() {
-            let stayed = membership.before.binary_search(subject).is_ok()
-                && after.binary_search(subject).is_ok();
-            if stayed {
-                self.codec.refresh(*subject);
-            }
-        }
-        let candidates = &mut self.candidates;
-        for viewer in &stream.viewers {
-            let Some(state) = self.viewers.get_mut(viewer) else {
-                continue;
-            };
-            let visible = state.visible_ranks(membership.tile);
-            let boundary = (0..LAYERS - 1)
-                .zip(&shifted)
-                .find(|(layer, _)| layer_ranks(*layer).end == visible);
-            let candidates: &[EntityId] = match boundary {
-                Some((_, shifted)) => {
-                    candidates.clear();
-                    candidates.extend(&membership.crossed);
-                    candidates.extend(shifted);
-                    candidates.sort_unstable();
-                    candidates.dedup();
-                    candidates
-                }
-                None => &membership.crossed,
-            };
-            for &subject in candidates {
-                let wanted = wanted(&self.tiles, &self.homes, state, subject);
-                settled.record(*viewer, state.settle_hold(subject, wanted));
-            }
-            for &subject in &membership.renewed {
-                if let Some(tier) = wanted(&self.tiles, &self.homes, state, subject) {
-                    settled.renew(*viewer, Gain { subject, tier });
-                }
-            }
-        }
-    }
-
-    fn send_moves(&mut self, settled: &Settled) {
-        let mut tiles = mem::take(&mut self.scratch_tiles);
-        tiles.clear();
-        tiles.extend(self.unsent.iter().copied());
-        let mut receivers = mem::take(&mut self.scratch_viewers);
-        for &tile in &tiles {
-            let Some(stream) = self.tiles.get_mut(&tile) else {
-                self.unsent.remove(&tile);
-                continue;
-            };
-            if stream.subjects.is_empty() {
-                stream.unsent = [false; Tier::ALL.len()];
-            }
-            for tier in Tier::ALL {
-                let unsent = stream.unsent.get(tier.index()).copied().unwrap_or(false);
-                if !unsent || !due(tile, tier, self.tick) {
-                    continue;
-                }
-                receivers.clear();
-                receivers.extend(stream.viewers.iter().filter(|viewer| {
-                    self.viewers
-                        .get(viewer)
-                        .is_some_and(|state| state.receives(tile, tier))
-                }));
-                if receivers.is_empty() {
-                    continue;
-                }
-                let blob = self
-                    .codec
-                    .blob(self.tick, tier, &stream.subjects, BlobKind::Delta);
-                if let Some(unsent) = stream.unsent.get_mut(tier.index()) {
-                    *unsent = false;
-                }
-                for &viewer in &receivers {
-                    let Some(state) = self.viewers.get_mut(&viewer) else {
-                        continue;
-                    };
-                    let gained = settled.gained.get(&viewer).map_or(&[][..], Vec::as_slice);
-                    state.append_tier(tile, stream, tier, &blob, gained);
-                }
-            }
-            if stream.unsent.iter().all(|unsent| !unsent) {
-                self.unsent.remove(&tile);
-            }
-        }
-        self.scratch_tiles = tiles;
-        self.scratch_viewers = receivers;
-    }
-
     fn send_settled(&mut self, settled: Settled) {
         for (viewer, subjects) in settled.lost {
             self.send_removal(viewer, &subjects);
@@ -588,8 +523,8 @@ impl<C: ReplicationCodec> Muxer<C> {
             let Some(state) = self.viewers.get_mut(&viewer) else {
                 continue;
             };
-            for Gain { subject, tier } in gains {
-                state.hold(&mut self.codec, viewer, Hold::Gain { subject, tier });
+            for subject in gains {
+                state.hold(&mut self.codec, viewer, Hold::Gain { subject });
             }
         }
     }
@@ -603,75 +538,6 @@ impl<C: ReplicationCodec> Muxer<C> {
             .hold(viewer, Hold::Lose { subjects }, &mut chunks);
         if let Some(state) = self.viewers.get_mut(&viewer) {
             state.receive(&mut chunks);
-        }
-    }
-
-    fn is_settled(&self, state: &Viewer, memberships: &[Membership]) -> bool {
-        let position = state.position(&self.codec, self.tile_width);
-        state.is_settled(
-            position,
-            memberships.iter().map(|membership| membership.tile),
-        )
-    }
-
-    fn replan(&mut self, viewer: ViewerId) {
-        let Some(state) = self.viewers.get(&viewer) else {
-            return;
-        };
-        let position = state.position(&self.codec, self.tile_width);
-        let Some(state) = self.viewers.get_mut(&viewer) else {
-            return;
-        };
-        let tiles = &self.tiles;
-        let changes = state.plan(self.tile_width, position, &mut self.headers, |tile| {
-            tiles.get(&tile).map_or(0, |stream| stream.subjects.len())
-        });
-        let mut lost = Vec::new();
-        for change in changes {
-            self.resubscribe(viewer, change, &mut lost);
-        }
-        self.send_removal(viewer, &lost);
-    }
-
-    fn resubscribe(
-        &mut self,
-        viewer: ViewerId,
-        change: SubscriptionChange,
-        lost: &mut Vec<EntityId>,
-    ) {
-        let Some(state) = self.viewers.get_mut(&viewer) else {
-            return;
-        };
-        let tile = change.tile;
-        let old = state.replace_subscription(tile, change.subscription);
-        let new = change.subscription.unwrap_or_default();
-        let stream = self.tiles.entry(tile).or_default();
-        for (layer, (was, now)) in old.layers.iter().zip(&new.layers).enumerate() {
-            let members = stream.layer(layer);
-            match (was.tier, now.tier) {
-                (None, Some(tier)) => state.gain(&mut self.codec, viewer, members, tier),
-                (Some(_), None) => state.lose(members, lost),
-                (Some(from), Some(to)) if from != to => {
-                    let Some(window) = stream.window(layer) else {
-                        continue;
-                    };
-                    let blob = self
-                        .keyframes
-                        .entry(TileTier { tile, tier: to })
-                        .or_insert_with(|| {
-                            self.codec
-                                .blob(self.tick, to, &stream.subjects, BlobKind::Keyframe)
-                        });
-                    state.append_keyframe(blob, &window);
-                }
-                _ => {}
-            }
-        }
-        if change.subscription.is_some() {
-            stream.viewers.insert(viewer);
-        } else {
-            stream.viewers.remove(&viewer);
-            self.forget_if_empty(tile);
         }
     }
 
@@ -747,114 +613,72 @@ fn passage<D>(
     }
 }
 
-fn wanted(
-    tiles: &BTreeMap<TileKey, TileStream>,
-    homes: &BTreeMap<EntityId, Home>,
-    state: &Viewer,
-    subject: EntityId,
-) -> Option<Tier> {
-    let tile = homes.get(&subject)?.tile;
-    let rank = tiles.get(&tile)?.rank(subject)?;
-    state.wanted_tier(tile, rank, subject)
-}
-
-fn due(tile: TileKey, tier: Tier, tick: u64) -> bool {
-    let phase = (u64::from(tile.x as u32).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ u64::from(tile.y as u32).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
-        ^ u64::from(tile.z as u32).wrapping_mul(0x1656_67B1_9E37_79F9))
-        >> 32;
-    tick.wrapping_add(phase) % tier.interval() == 0
-}
-
-fn prefix_difference(before: &[EntityId], after: &[EntityId], end: usize) -> Vec<EntityId> {
-    let old = before.get(..end).unwrap_or(before);
-    let new = after.get(..end).unwrap_or(after);
-    let gone = old
-        .iter()
-        .filter(|subject| new.binary_search(subject).is_err());
-    let come = new
-        .iter()
-        .filter(|subject| old.binary_search(subject).is_err());
-    gone.chain(come).copied().collect()
-}
-
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use bytes::Bytes;
-
-    use crate::view::TileRadius;
-    use mcrs_engine_tile_delta::SubjectRange;
+    use mcrs_engine_tile_delta::{Part, is_update_due};
 
     #[derive(Default)]
     struct TextCodec {
-        encodes: usize,
-        moved: [BTreeSet<EntityId>; 4],
+        moved: BTreeSet<EntityId>,
         owed: Vec<ViewerBytes>,
         ranges: BTreeMap<EntityId, u32>,
         positions: BTreeMap<EntityId, [f64; 3]>,
-    }
-
-    impl TextCodec {
-        fn blob(subjects: impl IntoIterator<Item = EntityId>, token: &str) -> TileBlob {
-            let mut text = String::new();
-            let mut ranges = Vec::new();
-            for subject in subjects {
-                let start = text.len();
-                text.push_str(&format!("{token} {};", subject.0));
-                ranges.push(SubjectRange {
-                    subject,
-                    range: start..text.len(),
-                });
-            }
-            TileBlob {
-                bytes: Bytes::from(text),
-                ranges,
-            }
-        }
+        behind: Option<ViewerId>,
     }
 
     impl ReplicationCodec for TextCodec {
         type Data = ();
-        type Input = ();
+        type Input = Option<ViewerId>;
 
         fn apply(&mut self, _tick: u64, delta: &TileDelta<()>) {
             for SubjectEvent { subject, event } in &delta.events {
-                if matches!(event, EntityEvent::Move(())) {
-                    for moved in &mut self.moved {
-                        moved.insert(*subject);
+                match event {
+                    EntityEvent::Move(()) => {
+                        self.moved.insert(*subject);
                     }
+                    EntityEvent::Spawn(()) => {
+                        let center = [delta.tile.x, delta.tile.y, delta.tile.z];
+                        self.positions
+                            .entry(*subject)
+                            .or_insert(center.map(|axis| (f64::from(axis) + 0.5) * 32.0));
+                    }
+                    _ => {}
                 }
             }
         }
 
-        fn blob(
-            &mut self,
-            _tick: u64,
-            tier: Tier,
-            subjects: &[EntityId],
-            kind: BlobKind,
-        ) -> TileBlob {
-            match kind {
-                BlobKind::Keyframe => Self::blob(subjects.iter().copied(), "key"),
-                BlobKind::Delta => {
-                    self.encodes += 1;
-                    let moved = &mut self.moved[tier.index()];
-                    let sent: Vec<EntityId> = subjects
-                        .iter()
-                        .copied()
-                        .filter(|subject| moved.remove(subject))
-                        .collect();
-                    Self::blob(sent, "move")
-                }
+        fn start_body(&mut self, subject: EntityId) {
+            self.moved.remove(&subject);
+        }
+
+        fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
+            for subject in self
+                .moved
+                .extract_if(.., |subject| is_update_due(*subject, tick))
+            {
+                table.write(subject, Part::Update, |bytes| {
+                    bytes.extend_from_slice(format!("move {};", subject.0).as_bytes());
+                });
             }
         }
 
-        fn refresh(&mut self, _subject: EntityId) {}
+        fn write_removal(&mut self, subject: EntityId, table: &mut CrowdTable) {
+            table.write(subject, Part::Removal, |bytes| {
+                bytes.extend_from_slice(format!("remove {};", subject.0).as_bytes());
+            });
+        }
+
+        fn write_spawn(&mut self, subject: EntityId, table: &mut CrowdTable) {
+            table.put_spawn(subject, Bytes::from(format!("bundle {};", subject.0)));
+        }
 
         fn hold(&mut self, viewer: ViewerId, change: Hold<'_>, chunks: &mut Vec<Bytes>) {
             match change {
-                Hold::Gain { subject, .. } => {
+                Hold::Gain { subject } => {
                     chunks.push(Bytes::from(format!("bundle {};", subject.0)));
                 }
                 Hold::Lose { subjects } => {
@@ -869,7 +693,9 @@ mod tests {
             out.append(&mut self.owed);
         }
 
-        fn receive(&mut self, (): ()) {}
+        fn receive(&mut self, behind: Option<ViewerId>) {
+            self.behind = behind;
+        }
 
         fn tracking_range(&self, subject: EntityId) -> Option<u32> {
             self.ranges.get(&subject).copied()
@@ -878,24 +704,29 @@ mod tests {
         fn position(&self, subject: EntityId) -> Option<[f64; 3]> {
             self.positions.get(&subject).copied()
         }
+
+        fn is_behind(&self, viewer: ViewerId) -> bool {
+            self.behind == Some(viewer)
+        }
     }
 
     const ORIGIN: TileKey = TileKey::new(0, 0, 0);
     const FAR: TileKey = TileKey::new(10, 0, 0);
+    const FAR_CENTER: [f64; 3] = [336.0, 16.0, 16.0];
 
     fn muxer() -> Muxer<TextCodec> {
         Muxer::new(TextCodec::default(), NonZeroU32::new(32).unwrap())
     }
 
-    fn view(center: TileKey, subject: Option<u64>) -> View {
+    fn view(center: TileKey, subject: Option<u32>) -> View {
         View {
             center,
-            radius: TileRadius::new(1, 0, 1),
+            radius: 1,
             subject: subject.map(EntityId),
         }
     }
 
-    fn event(subject: u64, event: EntityEvent<()>) -> SubjectEvent<()> {
+    fn event(subject: u32, event: EntityEvent<()>) -> SubjectEvent<()> {
         SubjectEvent {
             subject: EntityId(subject),
             event,
@@ -914,18 +745,27 @@ mod tests {
         vec![TileDelta { tile, events }]
     }
 
-    fn text(muxer: &mut Muxer<TextCodec>) -> BTreeMap<u64, String> {
-        muxer
-            .take_output()
-            .map(|output| {
-                let bytes: Vec<u8> = output.chunks.concat();
-                (output.viewer.0, String::from_utf8(bytes).unwrap())
-            })
-            .collect()
+    fn text(muxer: &mut Muxer<TextCodec>) -> BTreeMap<u32, String> {
+        let WorldOutput { batch, viewers } = muxer.take_output();
+        let mut texts = BTreeMap::new();
+        for output in viewers {
+            let bytes: Vec<u8> = match output.part {
+                ViewerPart::Chunks(chunks) => chunks.concat(),
+                ViewerPart::Picks(picks) => {
+                    let rows = batch.picks(&picks).iter();
+                    rows.flat_map(|&row| batch.table.row(row))
+                        .copied()
+                        .collect()
+                }
+            };
+            let text: &mut String = texts.entry(output.viewer.0).or_default();
+            text.push_str(&String::from_utf8(bytes).unwrap());
+        }
+        texts
     }
 
     #[test]
-    fn new_viewer_gets_tile_spawns_then_moves_never_its_own_subject() {
+    fn new_viewer_gets_spawns_then_moves_never_its_own_subject() {
         let mut muxer = muxer();
         let spawns = vec![
             event(1, EntityEvent::Spawn(())),
@@ -945,7 +785,7 @@ mod tests {
     }
 
     #[test]
-    fn tile_crossing_removes_where_it_leaves_and_spawns_where_it_enters() {
+    fn a_player_that_goes_is_removed_where_it_leaves_and_spawned_where_it_comes() {
         let mut muxer = muxer();
         muxer.subscribe(ViewerId(1), view(ORIGIN, None));
         muxer.subscribe(ViewerId(2), view(FAR, None));
@@ -956,6 +796,7 @@ mod tests {
         );
         text(&mut muxer);
 
+        muxer.codec_mut().positions.insert(EntityId(5), FAR_CENTER);
         let crossing = vec![
             TileDelta {
                 tile: ORIGIN,
@@ -1013,63 +854,128 @@ mod tests {
     }
 
     #[test]
-    fn each_tile_is_encoded_once_for_its_tier_and_its_bytes_are_shared_by_all_viewers() {
+    fn a_spawn_bundle_is_written_once_and_shared_by_all_viewers() {
         let mut muxer = muxer();
+        for viewer in 1..=3 {
+            muxer.subscribe(ViewerId(viewer), view(ORIGIN, None));
+        }
         publish(
             &mut muxer,
             0,
             at(ORIGIN, vec![event(9, EntityEvent::Spawn(()))]),
         );
-        for viewer in 1..=3 {
-            muxer.subscribe(ViewerId(viewer), view(ORIGIN, None));
-        }
-        text(&mut muxer);
-        let before = muxer.codec().encodes;
+        let outputs = muxer.take_output().viewers;
+        let chunks: Vec<*const u8> = outputs
+            .iter()
+            .filter_map(|output| match &output.part {
+                ViewerPart::Chunks(chunks) => Some(chunks),
+                ViewerPart::Picks(_) => None,
+            })
+            .flatten()
+            .map(|chunk| chunk.as_ptr())
+            .collect();
+        assert_eq!(chunks, [chunks[0]; 3]);
+    }
 
-        publish(
-            &mut muxer,
-            2,
-            at(ORIGIN, vec![event(9, EntityEvent::Move(()))]),
-        );
+    fn a_row_of(players: u32, muxer: &mut Muxer<TextCodec>) {
+        let positions =
+            (1..=players).map(|subject| (EntityId(subject), [f64::from(subject), 0.0, 0.0]));
+        muxer.codec_mut().positions.extend(positions);
+        publish(muxer, 0, at(ORIGIN, spawns(players)));
+    }
 
-        assert_eq!(muxer.codec().encodes - before, 1);
-        let outputs: Vec<ViewerBytes> = muxer.take_output().collect();
-        assert_eq!(outputs.len(), 3);
-        let first = outputs[0].chunks[0].as_ptr();
-        assert!(
-            outputs
-                .iter()
-                .all(|output| output.chunks[0].as_ptr() == first),
-            "every viewer holds a view into the one encoded buffer"
-        );
+    fn spawns(players: u32) -> Vec<SubjectEvent<()>> {
+        (1..=players)
+            .map(|subject| event(subject, EntityEvent::Spawn(())))
+            .collect()
     }
 
     #[test]
-    fn a_crowd_past_the_cap_is_cut_by_layer_and_the_viewer_holds_no_more_than_k() {
+    fn a_viewer_with_a_backlog_gains_no_player_until_it_is_clear() {
+        const PLAYERS: u32 = 400;
         let mut muxer = muxer();
-        let spawns: Vec<SubjectEvent<()>> = (1..=300)
-            .map(|subject| event(subject, EntityEvent::Spawn(())))
-            .collect();
-        publish(&mut muxer, 0, at(ORIGIN, spawns));
         muxer.subscribe(ViewerId(1), view(ORIGIN, None));
-        let spawned = text(&mut muxer)[&1].matches("bundle").count();
-        assert_eq!(spawned, 96, "layers 0 and 1 fit in 200, layer 2 does not");
+        muxer.receive(Some(ViewerId(1)));
+        publish(&mut muxer, 0, at(ORIGIN, spawns(PLAYERS)));
+        for tick in 1..6 {
+            publish(&mut muxer, 2 * tick, Vec::new());
+        }
+        assert_eq!(text(&mut muxer), BTreeMap::new());
 
-        let moves: Vec<SubjectEvent<()>> = (1..=300)
-            .map(|subject| event(subject, EntityEvent::Move(())))
-            .collect();
-        publish(&mut muxer, 2, at(ORIGIN, moves));
-        publish(&mut muxer, 4, Vec::new());
-        let moved = text(&mut muxer)[&1].matches("move").count();
-        assert_eq!(
-            moved, 96,
-            "the viewer gets the moves of layers 0 and 1 only"
-        );
+        muxer.receive(None);
+        publish(&mut muxer, 12, Vec::new());
+        publish(&mut muxer, 14, Vec::new());
+        let sent = text(&mut muxer).remove(&1).unwrap();
+        assert_eq!(held_by(&sent, "bundle "), (1..=PLAYERS).collect());
+    }
+
+    #[test]
+    fn many_viewers_of_a_few_players_do_not_all_plan_in_each_tick() {
+        const PLAYERS: u32 = 40;
+        const TURNS: u64 = 10;
+        for (viewers, first_turn) in [(4, 4..=4), (2000, 100..=300)] {
+            let mut muxer = muxer();
+            a_row_of(PLAYERS, &mut muxer);
+            for viewer in 0..viewers {
+                muxer.subscribe(ViewerId(viewer), view(ORIGIN, None));
+            }
+            text(&mut muxer);
+
+            let mut told = Vec::new();
+            for tick in 2..2 + TURNS {
+                let tiles = if tick == 2 {
+                    let joined = EntityId(PLAYERS + 1);
+                    muxer.codec_mut().positions.insert(joined, [0.0; 3]);
+                    at(ORIGIN, vec![event(joined.0, EntityEvent::Spawn(()))])
+                } else {
+                    Vec::new()
+                };
+                muxer.publish(&TileDeltas { tick, tiles });
+                told.push(text(&mut muxer).len() as u32);
+            }
+
+            assert_eq!(told.iter().sum::<u32>(), viewers, "{told:?}");
+            assert!(first_turn.contains(&told[0]), "{told:?}");
+        }
+    }
+
+    #[test]
+    fn a_viewer_sees_each_player_in_reach_at_the_full_rate() {
+        const PLAYERS: u32 = 400;
+        let mut muxer = muxer();
+        publish(&mut muxer, 0, at(ORIGIN, spawns(PLAYERS)));
+        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
+        let everybody: BTreeSet<u32> = (1..=PLAYERS).collect();
+        let first = text(&mut muxer).remove(&1).unwrap();
+        assert_eq!(held_by(&first, "bundle "), everybody);
+
+        let moves = || (1..=PLAYERS).map(|subject| event(subject, EntityEvent::Move(())));
+        for tick in 1..9 {
+            publish(&mut muxer, 2 * tick, at(ORIGIN, moves().collect()));
+            let sent = text(&mut muxer).remove(&1).unwrap();
+            assert_eq!(held_by(&sent, "move "), everybody);
+            assert_eq!(sent.matches(';').count(), everybody.len());
+        }
+
+        let mut walk = |tick, past_the_reach: f64| {
+            let position = [48.0 + past_the_reach, 16.0, 16.0];
+            muxer.codec_mut().positions.insert(EntityId(7), position);
+            let step = vec![event(7, EntityEvent::Move(()))];
+            publish(&mut muxer, tick, at(ORIGIN, step));
+            for later in 1..5 {
+                publish(&mut muxer, tick + 2 * later, Vec::new());
+            }
+            text(&mut muxer).remove(&1).unwrap_or_default()
+        };
+        assert_eq!(walk(18, 7.5), "move 7;", "inside the margin");
+        assert_eq!(held_by(&walk(28, 8.5), "remove "), BTreeSet::from([7]));
+        assert_eq!(walk(38, 7.5), "", "a player in the margin does not enter");
+        assert_eq!(walk(48, -0.5), "bundle 7;move 7;");
     }
 
     #[test]
     fn hidden_subjects_take_no_place_of_the_visible_ones() {
-        const HIDDEN: u64 = 500;
+        const HIDDEN: u32 = 500;
         const NEXT: TileKey = TileKey::new(1, 0, 0);
         let mut muxer = muxer();
         muxer.subscribe(ViewerId(1), view(ORIGIN, None));
@@ -1083,6 +989,7 @@ mod tests {
             .chain((501..=520).map(|subject| event(subject, EntityEvent::Spawn(()))))
             .collect();
         publish(&mut muxer, 0, at(ORIGIN, spawns));
+        publish(&mut muxer, 2, Vec::new());
         assert_eq!(
             held_by(&text(&mut muxer)[&1], "bundle "),
             (501..=520).collect(),
@@ -1102,25 +1009,25 @@ mod tests {
                 ],
             },
         ];
-        publish(&mut muxer, 2, crossing);
+        publish(&mut muxer, 4, crossing);
         assert_eq!(
             text(&mut muxer),
             BTreeMap::new(),
             "a hidden subject stays hidden in the next tile"
         );
 
-        publish(&mut muxer, 4, at(NEXT, vec![event(7, EntityEvent::Show)]));
+        publish(&mut muxer, 6, at(NEXT, vec![event(7, EntityEvent::Show)]));
         assert_eq!(
             held_by(&text(&mut muxer)[&1], "bundle "),
             BTreeSet::from([7]),
             "a shown subject spawns in the tile where it stands"
         );
 
-        publish(&mut muxer, 6, at(NEXT, vec![event(7, EntityEvent::Hide)]));
+        publish(&mut muxer, 8, at(NEXT, vec![event(7, EntityEvent::Hide)]));
         assert_eq!(text(&mut muxer), BTreeMap::from([(1, "remove 7;".into())]));
 
         let unknown = [EntityEvent::Hide, EntityEvent::Show].map(|shown| event(900, shown));
-        publish(&mut muxer, 8, at(NEXT, unknown.into()));
+        publish(&mut muxer, 10, at(NEXT, unknown.into()));
         assert_eq!(
             text(&mut muxer),
             BTreeMap::new(),
@@ -1129,60 +1036,37 @@ mod tests {
     }
 
     #[test]
-    fn a_respawn_past_the_cap_renews_one_subject_and_moves_no_rank() {
+    fn a_respawn_renews_a_shown_player_once_and_shows_no_other() {
         const NEXT: TileKey = TileKey::new(1, 0, 0);
         let mut muxer = muxer();
-        muxer.subscribe(ViewerId(1), view(ORIGIN, None));
-        let spawns = (1..=300)
-            .map(|subject| event(subject, EntityEvent::Spawn(())))
-            .collect();
-        publish(&mut muxer, 0, at(ORIGIN, spawns));
+        a_row_of(60, &mut muxer);
+        muxer.codec_mut().positions.insert(EntityId(100), [0.0; 3]);
+        muxer.subscribe(ViewerId(1), view(ORIGIN, Some(100)));
         text(&mut muxer);
 
-        publish(
-            &mut muxer,
-            2,
-            at(ORIGIN, vec![event(10, EntityEvent::Respawn)]),
-        );
+        let respawn = |subject| at(ORIGIN, vec![event(subject, EntityEvent::Respawn)]);
+        publish(&mut muxer, 2, respawn(10));
         let renewed = BTreeMap::from([(1, "remove 10;bundle 10;".into())]);
         assert_eq!(text(&mut muxer), renewed);
 
-        publish(
-            &mut muxer,
-            4,
-            at(ORIGIN, vec![event(200, EntityEvent::Respawn)]),
-        );
-        assert_eq!(
-            text(&mut muxer),
-            BTreeMap::new(),
-            "a subject past the cap stays past it"
-        );
+        publish(&mut muxer, 4, respawn(50));
+        assert_eq!(text(&mut muxer), BTreeMap::new(), "50 is not shown");
 
-        publish(
-            &mut muxer,
-            6,
-            at(NEXT, vec![event(900, EntityEvent::Spawn(()))]),
-        );
-        text(&mut muxer);
         let crossing = vec![
             TileDelta {
                 tile: ORIGIN,
-                events: vec![
-                    event(900, EntityEvent::Enter { from: NEXT }),
-                    event(900, EntityEvent::Respawn),
-                ],
+                events: vec![event(10, EntityEvent::Leave { to: NEXT })],
             },
             TileDelta {
                 tile: NEXT,
-                events: vec![event(900, EntityEvent::Leave { to: ORIGIN })],
+                events: vec![
+                    event(10, EntityEvent::Enter { from: ORIGIN }),
+                    event(10, EntityEvent::Respawn),
+                ],
             },
         ];
-        publish(&mut muxer, 8, crossing);
-        assert_eq!(
-            text(&mut muxer),
-            BTreeMap::from([(1, "remove 900;".into())]),
-            "a respawn into a full tile leaves the view once"
-        );
+        publish(&mut muxer, 6, crossing);
+        assert_eq!(text(&mut muxer), renewed, "a respawn in the next tile");
     }
 
     #[test]
@@ -1243,7 +1127,7 @@ mod tests {
 
     const RANGE: u32 = 160;
 
-    fn spawn_ranged(muxer: &mut Muxer<TextCodec>, subject: u64, x: f64, z: f64) -> TileDelta<()> {
+    fn spawn_ranged(muxer: &mut Muxer<TextCodec>, subject: u32, x: f64, z: f64) -> TileDelta<()> {
         let codec = muxer.codec_mut();
         codec.ranges.insert(EntityId(subject), RANGE);
         codec.positions.insert(EntityId(subject), [x, 0.0, z]);
@@ -1253,7 +1137,7 @@ mod tests {
         }
     }
 
-    fn held_by(text: &str, token: &str) -> BTreeSet<u64> {
+    fn held_by(text: &str, token: &str) -> BTreeSet<u32> {
         text.split(';')
             .filter_map(|part| part.strip_prefix(token))
             .flat_map(|ids| ids.split(','))
@@ -1262,16 +1146,13 @@ mod tests {
     }
 
     #[test]
-    fn a_viewer_holds_each_ranged_subject_within_its_range_and_still_at_most_k_others() {
+    fn a_viewer_holds_each_ranged_subject_within_its_range_whatever_the_crowd() {
         let mut muxer = muxer();
         muxer
             .codec_mut()
             .positions
             .insert(EntityId(1), [0.5, 0.0, 0.5]);
-        let players: Vec<SubjectEvent<()>> = (1..=300)
-            .map(|subject| event(subject, EntityEvent::Spawn(())))
-            .collect();
-        let mut tiles = at(ORIGIN, players);
+        let mut tiles = at(ORIGIN, spawns(300));
         let mut expected = BTreeSet::new();
         let mut near = BTreeSet::new();
         let mut subject = 1000;
@@ -1294,7 +1175,7 @@ mod tests {
         muxer.subscribe(ViewerId(1), view(ORIGIN, Some(1)));
         let bundles = held_by(&text(&mut muxer)[&1], "bundle ");
 
-        let ranged: BTreeSet<u64> = bundles.iter().copied().filter(|id| *id >= 1000).collect();
+        let ranged: BTreeSet<u32> = bundles.iter().copied().filter(|id| *id >= 1000).collect();
         assert!(
             expected.len() > 1000,
             "the scene puts more than 1,000 subjects in range"
@@ -1309,8 +1190,8 @@ mod tests {
         );
         assert_eq!(
             bundles.len() - ranged.len(),
-            95,
-            "layers 0 and 1 of the players fit in K, without the own player"
+            299,
+            "the players of the first plan"
         );
     }
 

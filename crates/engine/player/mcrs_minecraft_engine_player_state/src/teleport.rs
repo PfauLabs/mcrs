@@ -79,6 +79,14 @@ pub struct TeleportSync {
     pending: Option<PendingTeleport>,
     #[serde(with = "saved_transform")]
     synced_transform: Transform,
+    client_level: ClientLevel,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ClientLevel {
+    #[default]
+    Current,
+    Previous,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -100,6 +108,14 @@ pub enum AcceptOutcome {
 impl TeleportSync {
     pub fn pending(&self) -> Option<&PendingTeleport> {
         self.pending.as_ref()
+    }
+
+    pub fn client_level(&self) -> ClientLevel {
+        self.client_level
+    }
+
+    pub fn arrived(&mut self) {
+        self.client_level = ClientLevel::Previous;
     }
 
     pub fn sent(&mut self, destination: Transform, now: GameTime) -> i32 {
@@ -133,6 +149,7 @@ impl TeleportSync {
         if pending.id != id {
             return AcceptOutcome::Ignored;
         }
+        self.client_level = ClientLevel::Current;
         if position.distance(pending.destination.translation) < OFFSET_THRESHOLD {
             self.pending = None;
             self.synced_transform = pending.destination.with_rotation(look);

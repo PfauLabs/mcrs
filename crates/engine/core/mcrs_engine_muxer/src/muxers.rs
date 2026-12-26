@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 
 use crate::muxer::Muxer;
 use crate::view::View;
-use mcrs_engine_tile_delta::{ReplicationCodec, TileDeltas, ViewerBytes, ViewerId, WorldId};
+use mcrs_engine_tile_delta::{ReplicationCodec, TileDeltas, ViewerId, WorldId, WorldOutput};
 
 #[non_exhaustive]
 pub enum MuxerInput<C: ReplicationCodec> {
@@ -75,7 +75,19 @@ impl<C: ReplicationCodec + Default> Muxers<C> {
         }
     }
 
-    pub fn take_output(&mut self) -> impl Iterator<Item = ViewerBytes> + '_ {
-        self.worlds.values_mut().flat_map(Muxer::take_output)
+    pub fn merge(&mut self, input: MuxerInput<C>) {
+        match input {
+            MuxerInput::Publish { world, deltas } => {
+                if let Some(muxer) = self.worlds.get_mut(&world) {
+                    muxer.absorb(&deltas);
+                }
+            }
+            input => self.apply(input),
+        }
+    }
+
+    pub fn take_output(&mut self) -> impl Iterator<Item = WorldOutput> + '_ {
+        let outputs = self.worlds.values_mut().map(Muxer::take_output);
+        outputs.filter(|output| !output.viewers.is_empty())
     }
 }

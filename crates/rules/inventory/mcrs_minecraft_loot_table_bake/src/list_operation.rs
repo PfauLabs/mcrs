@@ -1,6 +1,8 @@
+use mcrs_minecraft_data_value::data_value;
 use serde::de;
 use serde::{Deserialize, Deserializer};
 
+#[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum ListOperation {
@@ -17,6 +19,7 @@ pub enum ListOperation {
     Append,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct StandaloneList<T, const MAX: usize = { usize::MAX }> {
@@ -34,16 +37,5 @@ pub(crate) fn at_most<'de, D: Deserializer<'de>, T: Deserialize<'de>, const MAX:
         Ok(values)
     } else {
         Err(de::Error::invalid_length(values.len(), &"fewer values"))
-    }
-}
-
-pub(crate) fn not_empty<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    deserializer: D,
-) -> Result<Vec<T>, D::Error> {
-    let values = Vec::deserialize(deserializer)?;
-    if values.is_empty() {
-        Err(de::Error::invalid_length(0, &"at least one value"))
-    } else {
-        Ok(values)
     }
 }

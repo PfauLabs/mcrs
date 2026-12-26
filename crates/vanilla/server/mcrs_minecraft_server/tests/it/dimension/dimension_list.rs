@@ -3,7 +3,7 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::DimSpawnQueue;
-use mcrs_minecraft_engine_server::DimensionWorldsPlugin;
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
@@ -53,7 +53,7 @@ fn save_supplies_dimension_list_and_startup_builds_tables() {
     .unwrap();
 
     let mut app = booted(DimensionWorldsPlugin {
-        world: Some(world.clone()),
+        world: Some(WorldFolder::Save(world.clone())),
         preset: "test:absent".to_owned(),
         ..Default::default()
     });

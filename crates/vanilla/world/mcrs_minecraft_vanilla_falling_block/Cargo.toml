@@ -19,6 +19,7 @@ glam.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_engine_block.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
@@ -39,13 +40,14 @@ mcrs_minecraft_block_support.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_section.workspace = true
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 
 [dev-dependencies]
 mcrs_minecraft_vanilla_item_entity.workspace = true

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use bevy_app::{App, AppExit, Plugin};
+use bevy_app::{App, AppExit, Plugin, Update};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -11,7 +11,6 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_ecs::world::WorldId;
 use bevy_math::DVec3;
-use mcrs_engine_link::Placement;
 use mcrs_engine_store::{BatchRecord, DiskStore};
 use mcrs_minecraft_anvil::StructureStart;
 use mcrs_minecraft_block::definition::Blocks;
@@ -19,20 +18,22 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave};
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, WorldSave, WorldSource};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
-use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{BlockEntity, SectionIndex, SectionStage};
+use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
-    PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
+    CaptureCause, GameProfile, InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased,
+    PersistScope, PersistedAppExt, PersistedError, PersistedRegistrationError, PersistedRegistry,
+    PersistedSnapshot,
 };
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_disk::{RegionDisk, region_dir};
@@ -66,7 +67,7 @@ const MONUMENT: BlockPos = BlockPos::new(24, 64, 8);
 const SEED: i64 = 4;
 const PATIENCE: Duration = Duration::from_secs(120);
 
-fn scratch_world(name: &str) -> PathBuf {
+pub(crate) fn scratch_world(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mcrs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -105,18 +106,17 @@ fn viewed(app: &mut App, label: Entity) {
     spawn_viewer(world, PlayerSession(1), DVec3::new(8.5, 100.0, 8.5), 2);
 }
 
-fn landed(app: &mut App, label: Entity, pos: BlockPos) {
+pub(crate) fn landed(app: &mut App, label: Entity, pos: BlockPos) {
     tick_until(app, label, "the edited column landed", |world| {
         let dimension = dimension_of(world);
         block_at(world, dimension, pos).is_some()
     });
 }
 
-fn started(save_dir: &Path) -> (App, Entity) {
+pub(crate) fn started(folder: WorldFolder) -> (App, Entity) {
     let mut app = WorldServer {
-        worlds: Placement::Thread,
-        save: Some(save_dir.to_path_buf()),
-        ..WorldServer::default()
+        worlds: WorldPlacement::Pool,
+        world: Some(folder),
     }
     .start();
     let label = label_of(&app, OVERWORLD);
@@ -125,7 +125,7 @@ fn started(save_dir: &Path) -> (App, Entity) {
     (app, label)
 }
 
-fn save(app: &mut App, expected: AppExit) {
+pub(crate) fn save(app: &mut App, expected: AppExit) {
     app.world_mut().write_message(ShutdownRequest);
     let deadline = Instant::now() + PATIENCE;
     while app.should_exit().is_none() {
@@ -158,7 +158,7 @@ fn a_restart_brings_the_world_back_and_a_failed_player_write_fails_the_shutdown(
     let column = ColumnPos::new(MONUMENT.x >> 4, MONUMENT.z >> 4);
     let generated = ocean_monument::rebuild(SEED, column).expect("a monument builds at the column");
 
-    let (mut first, label) = started(&save_dir);
+    let (mut first, label) = started(WorldFolder::Save(save_dir.clone()));
     landed(&mut first, label, MONUMENT);
     let glowstone = block_state(&first, "minecraft:glowstone");
     let chest = block_state(&first, "minecraft:chest");
@@ -183,7 +183,7 @@ fn a_restart_brings_the_world_back_and_a_failed_player_write_fails_the_shutdown(
     assert!(region.is_some(), "the overworld holds no region file");
     save_monument_without_rooms(disk, column, &generated);
 
-    let (mut second, label) = started(&save_dir);
+    let (mut second, label) = started(WorldFolder::Save(save_dir.clone()));
     landed(&mut second, label, MONUMENT);
     let world = dimension_world(&mut second, label);
     let dimension = dimension_of(world);
@@ -272,7 +272,7 @@ enum Reopen {
 #[test]
 fn a_dimension_closed_at_run_time_keeps_its_edits_when_it_opens_again() {
     let save_dir = scratch_world("reopen");
-    let (mut app, mut label) = started(&save_dir);
+    let (mut app, mut label) = started(WorldFolder::Save(save_dir.clone()));
     let glowstone = block_state(&app, "minecraft:glowstone");
 
     for (reopen, pos) in [(Reopen::NextFrame, EDITED), (Reopen::SameFrame, CHEST)] {
@@ -315,7 +315,7 @@ fn an_inventory_crosses_a_dimension_change() {
     let mut app = host_app::make_host_app();
     app.add_plugins(InventoryPersistencePlugin)
         .add_plugins(ChatPlugin);
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     let mut server = PlayServer::start_in(
         app,
         &[
@@ -445,7 +445,7 @@ fn a_dimension_change_and_a_leave_capture_the_player_with_their_cause() {
 }
 
 #[test]
-fn a_leave_without_a_world_save_still_captures_the_player() {
+fn a_leave_without_a_world_save_captures_nothing_and_still_ends_the_player() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CauseRecorderPlugin);
     let mut server = PlayServer::start_in(
@@ -464,13 +464,24 @@ fn a_leave_without_a_world_save_still_captures_the_player() {
     );
 
     let session = server.session_of(anchor).unwrap();
-    server.submit_to(overworld, ToDim::Despawn(InboundPlayerDespawn { session }));
-    server.ticks_all(2);
+    let player = server.player(anchor);
+    let world = server.world_in(overworld);
+    world.write_message(InboundPlayerDespawn { session });
+    world.run_schedule(Update);
 
-    assert_eq!(
-        captured_in(server.world_in(overworld)),
-        vec![CaptureCause::Leave]
-    );
+    assert_eq!(captured_in(world), []);
+    assert!(world.get_entity(player).is_err());
+    let left: Vec<PlayerSession> = world
+        .resource_mut::<Messages<OutboundPlayerLeft>>()
+        .drain()
+        .map(|left| left.session)
+        .collect();
+    let released: Vec<PlayerSession> = world
+        .resource_mut::<Messages<OutboundPlayerReleased>>()
+        .drain()
+        .map(|released| released.session)
+        .collect();
+    assert_eq!((left, released), (vec![session], vec![session]));
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -493,7 +504,8 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let mut app = host_app::make_host_app();
     app.register_persisted::<Score>(SCORE_KEYS, PersistScope::Persisted)
         .unwrap();
-    app.insert_resource(WorldSave(save_dir.clone()))
+    app.insert_resource(WorldSource(save_dir.clone()))
+        .insert_resource(WorldSave(save_dir.clone()))
         .insert_resource(dimension_list_with_extra())
         .init_resource::<SessionAnchors>()
         .add_plugins(ConfigurationStatePlugin);
@@ -509,11 +521,11 @@ fn a_component_registered_on_the_host_comes_from_the_player_file_and_crosses_dim
     let overworld = server.dim;
     let end = label_of(&server.app, "minecraft:the_end");
     let host = server.app.world_mut();
-    let session = host.resource_mut::<PlayerSessionCounter>().next();
+    let session = host.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = host
         .spawn((profile.clone(), SessionBundle::new(session)))
         .id();
-    let (raw, _) = mock_connection::make_mock_raw_connection();
+    let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
     let connection = host
         .spawn((
             profile,

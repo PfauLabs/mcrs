@@ -104,7 +104,7 @@ fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> E
         ..BodyState::default()
     };
     scene.spawn_with_health(
-        EntityId(u64::from(index)),
+        EntityId(index),
         EntityUuid::from_u128(u128::from(index)),
         BodyStart::new(body),
         motion,

@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedFirst, Plugin, Startup};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_engine_dimension::{GameRules, WorldSave};
+use mcrs_minecraft_engine_dimension::{GameRules, WorldSave, WorldSource};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -61,7 +61,7 @@ impl Plugin for WorldStatePlugin {
 
 pub(crate) fn load_world_state(
     mut commands: Commands,
-    save: Option<Res<WorldSave>>,
+    (source, save): (Option<Res<WorldSource>>, Option<Res<WorldSave>>),
     mut time: ResMut<GameTime>,
     mut weather: ResMut<Weather>,
     mut difficulty: ResMut<WorldDifficulty>,
@@ -70,28 +70,26 @@ pub(crate) fn load_world_state(
     opened: Option<Res<OpenedLevel>>,
     start: Option<Res<StartDifficulty>>,
 ) {
-    let level = match (save.as_deref(), opened.as_deref()) {
-        (Some(save), None) => {
+    let level = match (source.as_deref(), save.as_deref(), opened.as_deref()) {
+        (Some(_), _, Some(OpenedLevel(level))) => Some(level),
+        (Some(WorldSource(dir)), _, None) | (None, Some(WorldSave(dir)), _) => {
             fail_start(
                 commands.reborrow(),
-                WorldOpenError::LevelNotOpened {
-                    dir: save.0.clone(),
-                },
+                WorldOpenError::LevelNotOpened { dir: dir.clone() },
             );
             return;
         }
-        (Some(_), Some(OpenedLevel(level))) => Some(level),
-        (None, _) => None,
+        (None, None, _) => None,
     };
     let settings = level.map_or(*difficulty, |level| level.difficulty_settings);
     difficulty.set_if_neq(at_start(settings, start.as_deref()));
-    let (Some(save), Some(level)) = (save, level) else {
+    let (Some(source), Some(level)) = (source, level) else {
         return;
     };
     time.set_if_neq(GameTime(level.time));
     commands.insert_resource(SavedSpawn(level.spawn.clone()));
     commands.remove_resource::<OpenedLevel>();
-    if let Some(saved) = Loaded::read(read_weather(&save.0), "weather").present() {
+    if let Some(saved) = Loaded::read(read_weather(&source.0), "weather").present() {
         let loaded = Weather {
             clear_ticks: saved.clear_weather_time.max(0).cast_unsigned(),
             rain_ticks: saved.rain_time.max(0).cast_unsigned(),
@@ -105,14 +103,14 @@ pub(crate) fn load_world_state(
             ..loaded
         });
     }
-    if let Some(saved) = Loaded::read(read_game_rules(&save.0), "game rules").present() {
+    if let Some(saved) = Loaded::read(read_game_rules(&source.0), "game rules").present() {
         for (rule, value) in saved.iter() {
             commands.trigger(ServerEdit::GameRule { rule, value });
         }
     }
     if let Some(registries) = registries
         && let Some(registry) = registries.registry::<WorldClock>()
-        && let Some(saved) = Loaded::read(read_world_clocks(&save.0), "world clocks").present()
+        && let Some(saved) = Loaded::read(read_world_clocks(&source.0), "world clocks").present()
     {
         for (id, name, _) in registry.iter() {
             if let Some(state) = saved.get(name) {
@@ -123,14 +121,14 @@ pub(crate) fn load_world_state(
 }
 
 fn load_birth_clock(
-    save: Option<Res<WorldSave>>,
+    source: Option<Res<WorldSource>>,
     time: Res<GameTime>,
     mut clock: ResMut<BirthClock>,
 ) {
-    let Some(save) = save else {
+    let Some(source) = source else {
         return;
     };
-    let tick = Loaded::read(read_birth_clock(&save.0), "birth clock")
+    let tick = Loaded::read(read_birth_clock(&source.0), "birth clock")
         .present()
         .unwrap_or_else(|| u64::try_from(time.0).unwrap_or_default());
     clock.set_if_neq(BirthClock(tick));
@@ -402,6 +400,7 @@ mod tests {
 
     fn world(dir: &std::path::Path) -> World {
         let mut world = World::new();
+        world.insert_resource(WorldSource(dir.to_path_buf()));
         world.insert_resource(WorldSave(dir.to_path_buf()));
         world.insert_resource(OpenedLevel(LevelDat::default()));
         world.init_resource::<GameTime>();
@@ -499,6 +498,7 @@ mod tests {
 
             let mut app = App::new();
             app.add_message::<OutboundPlayerPacket>();
+            app.insert_resource(WorldSource(dir.clone()));
             app.insert_resource(WorldSave(dir.clone()));
             app.insert_resource(OpenedLevel(level));
             app.init_resource::<GameTime>();
@@ -540,6 +540,7 @@ mod tests {
 
         let mut app = App::new();
         app.add_message::<OutboundPlayerPacket>();
+        app.insert_resource(WorldSource(dir.clone()));
         app.insert_resource(WorldSave(dir.clone()));
         app.insert_resource(WorldLock(SaveLock::take(&dir).unwrap()));
         app.insert_resource(StartDifficulty(Difficulty::Hard));

@@ -9,7 +9,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
-use mcrs_minecraft_engine_player::PoseSystems;
+use mcrs_minecraft_engine_player::PublishPlayerEntries;
 use mcrs_minecraft_engine_player_flow::EnterLevelSet;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -39,7 +39,7 @@ impl Plugin for PlayerDeathPlugin {
                 .run_if(on_message::<Damaged>)
                 .in_set(TickSet::Project)
                 .after(DamageSet::Report)
-                .after(PoseSystems::Publish)
+                .after(PublishPlayerEntries)
                 .after(send_health),
         );
         app.add_message::<DeathMessage>();

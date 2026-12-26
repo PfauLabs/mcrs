@@ -30,6 +30,7 @@ use crate::facts::SystemWrites;
 use crate::lints;
 use crate::path_packages::PathPackages;
 use crate::resolve::resolve;
+use crate::serde_buffer_rule;
 use crate::signature_rules;
 use crate::system_rules;
 
@@ -49,6 +50,9 @@ impl<'tcx> LateLintPass<'tcx> for EcsLint {
     fn check_crate_post(&mut self, cx: &LateContext<'tcx>) {
         let tcx = cx.tcx;
         arguments_rule::check(tcx, system_param_trait(tcx));
+        if !is_test_target() {
+            serde_buffer_rule::check(tcx);
+        }
         let Some(anchors) = Anchors::resolve(tcx) else {
             store_facts(tcx, &Facts::default());
             return;

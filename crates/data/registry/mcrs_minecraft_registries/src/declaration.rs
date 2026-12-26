@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::registries::{Codec, Erased, Kind, Registries, Stage};
-use crate::registry::{DataValue, Names, Registry};
+use crate::registry::{DataRegistryValue, Names, Registry};
 use crate::source::Source;
 
 fn json_error(error: JsonError) -> ResolveError {
@@ -52,13 +52,13 @@ struct Network<V> {
 
 type Validator<V> = Box<dyn Fn(&Registry<V>, &Registries) -> Vec<(usize, String)> + Send + Sync>;
 
-pub struct DataDeclaration<V: DataValue> {
+pub struct DataDeclaration<V: DataRegistryValue> {
     non_empty: bool,
     validator: Option<Validator<V>>,
     network: Option<Network<V>>,
 }
 
-impl<V: DataValue> DataDeclaration<V> {
+impl<V: DataRegistryValue> DataDeclaration<V> {
     pub fn non_empty(mut self) -> Self {
         self.non_empty = true;
         self
@@ -96,7 +96,7 @@ impl<V: DataValue> DataDeclaration<V> {
     }
 }
 
-impl<V: DataValue> Codec for DataDeclaration<V> {
+impl<V: DataRegistryValue> Codec for DataDeclaration<V> {
     fn non_empty(&self) -> bool {
         self.non_empty
     }
@@ -172,7 +172,7 @@ pub struct Declaration {
 }
 
 impl Declaration {
-    pub fn data<V: DataValue>() -> DataDeclaration<V> {
+    pub fn data<V: DataRegistryValue>() -> DataDeclaration<V> {
         DataDeclaration {
             non_empty: false,
             validator: None,
@@ -258,7 +258,7 @@ impl DeclarationSources {
     }
 }
 
-impl<V: DataValue> From<DataDeclaration<V>> for Declaration {
+impl<V: DataRegistryValue> From<DataDeclaration<V>> for Declaration {
     fn from(declaration: DataDeclaration<V>) -> Self {
         Declaration {
             key: <V::Registry as Registered>::REGISTRY.location().into(),

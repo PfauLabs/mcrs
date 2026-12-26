@@ -2,7 +2,7 @@ use bevy_app::{App, AppExit, Plugin};
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_assets::packs::{BuiltinAsset, PackLayering, PackRoots};
 use mcrs_minecraft_engine_edge::MuxerPlacement;
-use mcrs_minecraft_engine_world::VoxelServerPlugin;
+use mcrs_minecraft_engine_world::{VoxelServerPlugin, WorldPlacement};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use std::num::NonZeroUsize;
 
@@ -15,10 +15,12 @@ pub struct ServerCorePlugin {
     pub data_pack: DataPack,
     pub builtin_assets: BuiltinAsset,
     pub local_packs: Vec<String>,
-    pub worlds: Placement,
+    pub worlds: WorldPlacement,
     pub muxer: Placement,
     pub compute_threads: Option<NonZeroUsize>,
     pub background_threads: Option<NonZeroUsize>,
+    pub stage_threads: Option<NonZeroUsize>,
+    pub store_threads: Option<NonZeroUsize>,
 }
 
 impl Default for ServerCorePlugin {
@@ -29,10 +31,12 @@ impl Default for ServerCorePlugin {
             data_pack: DataPack::default(),
             builtin_assets: |_| None,
             local_packs: vec!["mcrs".to_owned()],
-            worlds: Placement::Thread,
+            worlds: WorldPlacement::default(),
             muxer: Placement::Thread,
             compute_threads: None,
             background_threads: None,
+            stage_threads: None,
+            store_threads: None,
         }
     }
 }
@@ -74,6 +78,8 @@ impl Plugin for ServerCorePlugin {
             worlds: self.worlds,
             compute_threads: self.compute_threads,
             background_threads: self.background_threads,
+            stage_threads: self.stage_threads,
+            store_threads: self.store_threads,
         });
         app.add_plugins(mcrs_minecraft_assets::MinecraftCorePlugin);
         app.add_plugins(mcrs_minecraft_engine_registries::RegistryLoadPlugin);

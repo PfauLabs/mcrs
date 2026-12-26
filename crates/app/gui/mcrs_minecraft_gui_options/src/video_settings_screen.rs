@@ -1,8 +1,9 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{
-    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
-    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE,
+    BlendRadius, ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP,
+    MENU_BACKGROUND_BLUR_RANGE, SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT,
+    VIEW_DISTANCE_RANGE,
 };
 use mcrs_minecraft_client_widget::{GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
@@ -39,6 +40,7 @@ pub(crate) const IMPROVED_TRANSPARENCY: WidgetId = WidgetId(13);
 pub(crate) const SIMULATION_DISTANCE: WidgetId = WidgetId(14);
 pub(crate) const MENU_BACKGROUND_BLUR: WidgetId = WidgetId(15);
 pub(crate) const IMPROVED_FOG: WidgetId = WidgetId(16);
+pub(crate) const BIOME_BLEND: WidgetId = WidgetId(17);
 
 const TOGGLES: [OptionToggle; 6] = [
     OptionToggle::new(VSYNC, "options.vsync", |options| &mut options.vsync),
@@ -74,7 +76,7 @@ pub(crate) fn video_settings_screen(
     font: &Font,
     options: &ClientOptions,
     max_gui_scale: u32,
-) -> Option<[Widget; 17]> {
+) -> Option<[Widget; 18]> {
     let [title, done] = option_sub_screen(
         screen,
         language,
@@ -108,6 +110,7 @@ pub(crate) fn video_settings_screen(
     )?;
     let [
         quality,
+        biome_blend,
         render_distance,
         simulation_distance,
         smooth_lighting,
@@ -132,6 +135,7 @@ pub(crate) fn video_settings_screen(
         fullscreen,
         brightness,
         quality,
+        biome_blend,
         render_distance,
         simulation_distance,
         smooth_lighting,
@@ -205,8 +209,13 @@ fn quality_widgets(
         mut improved_fog,
         mut improved_transparency,
     ]: [Widget; 4],
-) -> Option<[Widget; 8]> {
+) -> Option<[Widget; 9]> {
     let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
+    let biome_blend_slider = Slider::range(
+        0,
+        i32::from(BlendRadius::MAX),
+        i32::from(u8::from(options.biome_blend_radius)),
+    )?;
     let render_distance_slider = Slider::range(
         i32::from(*VIEW_DISTANCE_RANGE.start()),
         i32::from(*VIEW_DISTANCE_RANGE.end()),
@@ -224,13 +233,21 @@ fn quality_widgets(
     )?;
     let quality =
         list.section_label(QUALITY, language.get("options.video.quality.header"), font)?;
-    let [render_distance, simulation_distance] = list.option_row([
+    let [biome_blend, render_distance] = list.option_row([
+        Widget::new(
+            BIOME_BLEND,
+            GuiRect::default(),
+            biome_blend_caption(language, options.biome_blend_radius),
+            WidgetKind::Slider(biome_blend_slider),
+        ),
         Widget::new(
             RENDER_DISTANCE,
             GuiRect::default(),
             distance_caption(language, "options.renderDistance", i32::from(view_distance)),
             WidgetKind::Slider(render_distance_slider),
         ),
+    ])?;
+    let [simulation_distance, smooth_lighting] = list.option_row([
         Widget::new(
             SIMULATION_DISTANCE,
             GuiRect::default(),
@@ -241,8 +258,8 @@ fn quality_widgets(
             ),
             WidgetKind::Slider(simulation_slider),
         ),
+        smooth_lighting,
     ])?;
-    let [smooth_lighting, clouds] = list.option_row([smooth_lighting, clouds])?;
     let mut menu_background_blur = Widget::new(
         MENU_BACKGROUND_BLUR,
         GuiRect::default(),
@@ -251,12 +268,13 @@ fn quality_widgets(
     );
     menu_background_blur.tooltip = Some(TooltipDelay::default());
     improved_fog.tooltip = Some(TooltipDelay::default());
-    let [menu_background_blur, improved_fog] =
-        list.option_row([menu_background_blur, improved_fog])?;
+    let [clouds, menu_background_blur] = list.option_row([clouds, menu_background_blur])?;
     improved_transparency.tooltip = Some(TooltipDelay::default());
-    let [improved_transparency] = list.option_row([improved_transparency])?;
+    let [improved_fog, improved_transparency] =
+        list.option_row([improved_fog, improved_transparency])?;
     Some([
         quality,
+        biome_blend,
         render_distance,
         simulation_distance,
         smooth_lighting,
@@ -363,6 +381,18 @@ fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> Strin
     )
 }
 
+fn biome_blend_caption(language: &ClientLanguage, radius: BlendRadius) -> String {
+    let side = u16::from(u8::from(radius)) * 2 + 1;
+    let key = format!("options.biomeBlendRadius.{side}");
+    let value = language.get(&key);
+    option_caption(
+        language,
+        "options.generic_value",
+        "options.biomeBlendRadius",
+        value,
+    )
+}
+
 fn menu_background_blur_caption(language: &ClientLanguage, radius: u8) -> String {
     let value = match radius {
         0 => language.get("options.off").to_owned(),
@@ -426,6 +456,14 @@ impl OptionScreen for VideoSettingsScreen {
             (SIMULATION_DISTANCE, Some(WidgetValue::Int(columns))) => {
                 if let Ok(columns) = u8::try_from(columns) {
                     options.simulation_distance = columns;
+                }
+            }
+            (BIOME_BLEND, Some(WidgetValue::Int(radius))) => {
+                if let Some(radius) = u8::try_from(radius)
+                    .ok()
+                    .and_then(|radius| BlendRadius::try_from(radius).ok())
+                {
+                    options.biome_blend_radius = radius;
                 }
             }
             (MENU_BACKGROUND_BLUR, Some(WidgetValue::Int(radius))) => {

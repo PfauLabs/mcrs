@@ -1,7 +1,7 @@
 use mcrs_minecraft_fixtures::fixture;
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, to_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::{encode_wire, from_bytes_unnamed};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 
 use std::str::FromStr;
@@ -54,7 +54,7 @@ fn every_vanilla_fixture_round_trips_through_json_nbt_and_the_wire() {
 
         let vanilla_nbt = hex(&case.nbt);
         let mut ours = Vec::new();
-        to_bytes_unnamed(&text, &mut ours).unwrap();
+        encode_wire(&text, &mut ours).unwrap();
         assert_eq!(
             nbt_tree(&ours),
             nbt_tree(&vanilla_nbt),
@@ -159,7 +159,7 @@ fn vanilla_probe_cases_read_and_reject_alike() {
                     failures.push(format!("{name}: json {json}"));
                 }
                 let mut ours = Vec::new();
-                to_bytes_unnamed(&text, &mut ours).unwrap();
+                encode_wire(&text, &mut ours).unwrap();
                 let vanilla_nbt = hex(case.nbt.as_ref().unwrap());
                 if nbt_tree(&ours) != nbt_tree(&vanilla_nbt) {
                     failures.push(format!(
@@ -223,7 +223,7 @@ fn an_int_array_below_a_list_stays_an_int_array() {
     });
     let lines = vec![hover.clone()];
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&lines, &mut bytes).unwrap();
+    encode_wire(&lines, &mut bytes).unwrap();
     let int_array_uuid = hex("0b0004757569640000000400000001000000020000000300000004");
     assert!(
         bytes
@@ -233,7 +233,7 @@ fn an_int_array_below_a_list_stays_an_int_array() {
         mcrs_minecraft_snbt::write(&nbt_tree(&bytes))
     );
     let mut alone = Vec::new();
-    to_bytes_unnamed(&hover, &mut alone).unwrap();
+    encode_wire(&hover, &mut alone).unwrap();
     assert!(
         alone
             .windows(int_array_uuid.len())

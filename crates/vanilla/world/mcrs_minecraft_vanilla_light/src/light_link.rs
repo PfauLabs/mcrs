@@ -1,11 +1,11 @@
 use std::collections::vec_deque::Drain;
 
 use bevy_ecs::resource::Resource;
-use mcrs_engine_link::Link;
+use mcrs_engine_link::{Link, StageHost};
 use mcrs_minecraft_engine_column_lifecycle::LoadCentres;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_light_engine::world::Edit;
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 
 use crate::light_stage::LightStage;
 use crate::light_stage_io::{LightInput, LightOutput};
@@ -18,6 +18,10 @@ pub struct LightLink {
 }
 
 impl LightLink {
+    pub fn open<'a>(world: LightWorld, host: impl Into<StageHost<'a>>) -> Self {
+        Self::new(Link::new(LightStage::new(world), host))
+    }
+
     pub(crate) fn new(link: Link<LightStage>) -> Self {
         Self {
             link,

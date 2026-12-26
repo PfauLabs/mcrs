@@ -340,6 +340,14 @@ tasks.register('dumpBlockOcclusionShade', JavaExec) {
 	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/block-light-out".toString(), 'occlusion_shade']
 }
 
+tasks.register('dumpBiomeTint', JavaExec) {
+	group = 'oracle'
+	classpath = sourceSets.data.runtimeClasspath
+	mainClass = 'mcrs.data.BiomeTintOracle'
+	jvmArgs '-Xmx2G'
+	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/biome-tint-out".toString()]
+}
+
 tasks.register('dumpEnvironment', JavaExec) {
 	group = 'oracle'
 	classpath = sourceSets.data.runtimeClasspath

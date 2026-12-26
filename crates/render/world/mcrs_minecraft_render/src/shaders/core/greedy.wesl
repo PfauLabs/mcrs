@@ -1,6 +1,7 @@
 
 import mcrs_minecraft_render_layout::shaders::include::fields::{
     FACE_AO_WORD, FACE_AO_SHIFT, FACE_AO_BITS, FACE_AO_CORNER_BITS,
+    FACE_AO_HIGH_WORD, FACE_AO_HIGH_SHIFT, FACE_AO_HIGH_BITS,
     FACE_BLOCK_LIGHT_WORD, FACE_BLOCK_LIGHT_SHIFT, FACE_BLOCK_LIGHT_BITS,
     FACE_LIGHT_CORNER_BITS,
     FACE_FLUID_WORD, FACE_FLUID_SHIFT, FACE_FLUID_BITS,
@@ -27,9 +28,9 @@ import mcrs_minecraft_render_layout::shaders::include::quad::{
 };
 @if(SOLID) import mcrs_minecraft_render_layout::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
 import mcrs_minecraft_render_layout::shaders::include::section::section_origin;
-import mcrs_minecraft_render_layout::shaders::include::surface::{Surface, shade_surface};
+import mcrs_minecraft_render_layout::shaders::include::surface::{Surface, shade_surface, tint_color};
 import mcrs_minecraft_render_layout::shaders::include::terrain_bindings::{
-    TerrainVertex, face_field, quad_field, quad_ref, quad_words, section_desc,
+    TerrainVertex, face_field, face_word, quad_field, quad_ref, quad_words, section_desc,
 };
 
 struct GreedyOut {
@@ -43,6 +44,7 @@ struct GreedyOut {
     @if(SOLID) @location(6) @interpolate(flat) projection_u: vec3<f32>,
     @if(SOLID) @location(7) @interpolate(flat) projection_v: vec3<f32>,
     @if(SOLID) @location(8) @interpolate(flat) projection_w: vec3<f32>,
+    @location(9) @interpolate(flat) palette_end: u32,
 };
 
 @vertex
@@ -89,6 +91,7 @@ fn vertex_greedy(in: TerrainVertex) -> GreedyOut {
     out.world = world;
     out.face_base = desc.face_base
         + quad_field(quad, QUAD_FACE_BASE_WORD, QUAD_FACE_BASE_SHIFT, QUAD_FACE_BASE_BITS);
+    out.palette_end = desc.face_base * FACE_WORDS;
     out.face_span = span;
     out.directional = face_shade(face, camera.shade_table);
     out.face = face;
@@ -109,7 +112,8 @@ fn greedy_face(in: GreedyOut) -> GreedyFace {
     face.uv = in.quad_uv * vec2<f32>(in.face_span);
     face.cell = min(vec2<u32>(max(face.uv, vec2<f32>(0.0))), in.face_span - vec2<u32>(1u));
     face.attr = (in.face_base + face.cell.y * in.face_span.x + face.cell.x) * FACE_WORDS;
-    face.ao = face_field(face.attr, FACE_AO_WORD, FACE_AO_SHIFT, FACE_AO_BITS);
+    face.ao = face_field(face.attr, FACE_AO_WORD, FACE_AO_SHIFT, FACE_AO_BITS)
+        | (face_field(face.attr, FACE_AO_HIGH_WORD, FACE_AO_HIGH_SHIFT, FACE_AO_HIGH_BITS) << FACE_AO_BITS);
     face.block = face_field(face.attr, FACE_BLOCK_LIGHT_WORD, FACE_BLOCK_LIGHT_SHIFT, FACE_BLOCK_LIGHT_BITS);
     face.sky = face_field(face.attr, FACE_SKY_LIGHT_WORD, FACE_SKY_LIGHT_SHIFT, FACE_SKY_LIGHT_BITS);
     return face;
@@ -126,13 +130,20 @@ fn greedy_surface(in: GreedyOut) -> Surface {
 
     var s: Surface;
     s.sprite = face_field(face.attr, FACE_SPRITE_WORD, FACE_SPRITE_SHIFT, FACE_SPRITE_BITS);
-    s.tint_kind = face_field(face.attr, FACE_TINT_WORD, FACE_TINT_SHIFT, FACE_TINT_BITS);
+    s.tint = face_tint(in.palette_end, face.attr);
     s.shade = vec3<f32>(1.0);
     s.uv = select(uv, fract(face.uv) * 0.5, fluid);
-    s.world_xz = in.world.xz;
     s.ddx = oriented_gradient(dpdx(face.uv), orientation) * scale;
     s.ddy = oriented_gradient(dpdy(face.uv), orientation) * scale;
     return s;
+}
+
+fn face_tint(palette_end: u32, attr: u32) -> vec3<f32> {
+    let index = face_field(attr, FACE_TINT_WORD, FACE_TINT_SHIFT, FACE_TINT_BITS);
+    if (index == 0u) {
+        return vec3<f32>(1.0);
+    }
+    return tint_color(face_word(palette_end - index));
 }
 
 fn oriented_uv(uv: vec2<f32>, cell: vec2<u32>, orientation: u32) -> vec2<f32> {

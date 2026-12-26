@@ -88,8 +88,6 @@ fn draw_bind_group(
         atlas2: &atlas2.view,
         atlas3: &atlas3.view,
         atlas_sampler: &sprites.atlas_sampler,
-        tints: &sprites.tints_view,
-        tint_sampler: &sprites.tint_sampler,
         animations: &sprites.frames,
         sprites: &sprites.table,
         faces: &arenas.faces,

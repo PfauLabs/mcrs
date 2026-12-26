@@ -135,6 +135,22 @@ Pass the entries in `DimensionWorldsPlugin::dimensions`. The value is not writte
 
 The server reads a structure template file only when a dimension can place it.
 
+### A world that the server does not write to
+
+The `world` field of `DimensionWorldsPlugin` is a `WorldFolder`. `WorldFolder::Save` opens a folder that the server writes to. `WorldFolder::ReadOnly` opens a saved world that stays as it is:
+
+```rust
+MinecraftServerPlugins {
+    worlds: DimensionWorldsPlugin {
+        world: Some(WorldFolder::ReadOnly("arena".into())),
+        ..Default::default()
+    },
+    ..Default::default()
+}
+```
+
+The level must exist. Changed and newly generated chunks stay in memory until the dimension closes, with no limit, players join as new, and many servers can share one folder. [Worlds and saves](/docs/en/server/worlds/#open-a-world-read-only) states the rules. The server binary has no setting for this choice.
+
 ## Replace death, respawn or swing rules
 
 The group exposes these members separately:

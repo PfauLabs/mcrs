@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use std::cmp::Ordering;
 
 use glam::IVec3;
@@ -7,9 +8,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{
-    BiomeMask, Site, StateMask, WorldGenVolume, WorldStates,
-};
+use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::MineshaftType;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::Oriented;

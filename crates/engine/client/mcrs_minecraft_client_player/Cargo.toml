@@ -55,6 +55,7 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 [dev-dependencies]
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_minecraft_damage.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_dimension_key.workspace = true

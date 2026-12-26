@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item::ScratchNames;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -5,12 +6,10 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_item_stack_saved::read_saved_bytes;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use serde::de::DeserializeSeed;
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::de::{DeserializeSeed, value};
+use serde::{Serialize, Serializer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
@@ -21,7 +20,7 @@ pub enum Link {
 
 #[derive(Debug, Clone)]
 pub struct ComponentCase {
-    pub saved: NbtTag,
+    pub saved: DataValue,
     pub component: ComponentType,
     pub wire: Option<Vec<u8>>,
     pub link: Link,
@@ -30,14 +29,15 @@ pub struct ComponentCase {
 impl ComponentCase {
     pub(crate) fn read<L: NameLookup>(
         component: DataComponentType,
-        saved: NbtTag,
+        saved: DataValue,
         names: &L,
     ) -> Result<Self, SavedError> {
         let kind = ComponentType(component.id().number());
         let mut bytes = Vec::new();
-        if read_saved_bytes(kind, &saved, names, &mut bytes)?.is_none() {
-            return Err(SavedError::WireValueOnly(kind));
-        }
+        SavedSeed::new(SHAPES, kind, names, &mut bytes)
+            .ok_or(SavedError::WireValueOnly(kind))?
+            .deserialize(saved.as_ref().into_deserializer())
+            .map_err(|_| SavedError::BadShapedValue(kind))?;
         Ok(Self {
             saved,
             component: kind,
@@ -46,12 +46,12 @@ impl ComponentCase {
         })
     }
 
-    fn load(component: DataComponentType, saved: NbtTag) -> Result<Self, SavedError> {
+    fn load(component: DataComponentType, saved: DataValue) -> Result<Self, SavedError> {
         match Self::read(component, saved.clone(), &ScratchNames::default()) {
             Err(
                 SavedError::UnnamedId(_) | SavedError::UnknownItem | SavedError::BadShapedValue(_),
             ) => {
-                let names = ScratchNames::of([&saved]);
+                let names = ScratchNames::of([saved.as_ref()]);
                 Self::read(component, saved, &names).map(|case| Self {
                     link: Link::Pending,
                     ..case
@@ -61,12 +61,29 @@ impl ComponentCase {
         }
     }
 
+    pub(crate) fn load_all(
+        component: DataComponentType,
+        when: &DataValue,
+    ) -> Result<Vec<Self>, SavedError> {
+        let listed = when.as_ref().items().and_then(|mut items| {
+            items.try_fold(Vec::new(), |mut cases, item| {
+                let saved = item.read::<DataValue, value::Error>().ok()?;
+                cases.push(Self::load(component, saved).ok()?);
+                Some(cases)
+            })
+        });
+        match listed {
+            Some(cases) => Ok(cases),
+            None => Self::load(component, when.clone()).map(|case| vec![case]),
+        }
+    }
+
     pub(crate) fn link_all<'a>(
         cases: impl Iterator<Item = &'a mut Self>,
         component: DataComponentType,
     ) -> Result<(), SavedError> {
         let mut pending: Vec<&mut Self> = cases.filter(|case| case.link == Link::Pending).collect();
-        let names = ScratchNames::of(pending.iter().map(|case| &case.saved));
+        let names = ScratchNames::of(pending.iter().map(|case| case.saved.as_ref()));
         for case in &mut pending {
             **case = Self {
                 link: Link::Pending,
@@ -91,28 +108,5 @@ impl PartialEq for ComponentCase {
 impl Serialize for ComponentCase {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         Serialize::serialize(&self.saved, s)
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct ComponentWhenSeed(pub(crate) DataComponentType);
-
-impl<'de> DeserializeSeed<'de> for ComponentWhenSeed {
-    type Value = Vec<ComponentCase>;
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        let saved: NbtTag = Deserialize::deserialize(d)?;
-        if let NbtTag::List(items) = &saved {
-            let listed: Result<Vec<ComponentCase>, SavedError> = items
-                .iter()
-                .map(|item| ComponentCase::load(self.0, item.clone()))
-                .collect();
-            if let Ok(cases) = listed {
-                return Ok(cases);
-            }
-        }
-        ComponentCase::load(self.0, saved)
-            .map(|case| vec![case])
-            .map_err(D::Error::custom)
     }
 }

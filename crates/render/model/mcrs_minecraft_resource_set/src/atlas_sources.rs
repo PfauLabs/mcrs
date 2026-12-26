@@ -1,3 +1,4 @@
+use mcrs_minecraft_data_value::data_value;
 use std::collections::{BTreeMap, HashMap};
 
 use mcrs_minecraft_codec::ObjectOnly;
@@ -428,6 +429,7 @@ struct Definition {
     sources: Vec<ObjectOnly<RawSource>>,
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(tag = "type")]
 enum RawSource {

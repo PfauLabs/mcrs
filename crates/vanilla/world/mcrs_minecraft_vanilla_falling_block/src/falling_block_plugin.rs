@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::AppExit;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -6,14 +7,15 @@ use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
-use bevy_ecs::system::Commands;
-use bevy_ecs::system::Res;
+use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::ColumnChange;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;
 use mcrs_minecraft_item::Items;
@@ -28,14 +30,12 @@ use crate::begin_ticks::begin_ticks;
 use crate::decide_falls::decide_falls;
 use crate::fall_request::FallRequest;
 use crate::fall_request::propose_falls;
+use crate::falling_block_rules::FallingBlockBakeError;
 use crate::falling_block_rules::FallingBlockRules;
-use crate::falling_block_rules::build_rules;
+use crate::falling_block_rules::bake_rules;
 
-#[derive(Clone, Debug, Default)]
-pub struct FallingBlockPlugin {
-    pub settings: Settings,
-    pub concrete_pairs: Vec<PackConcretePairs>,
-}
+#[derive(Clone, Copy)]
+pub(crate) struct FallingBlockDimensionPlugin;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FallingBlockSet {
@@ -43,23 +43,53 @@ pub enum FallingBlockSet {
     LandingReview,
 }
 
+#[derive(Debug, Default)]
+pub struct FallingBlockPlugin {
+    pub settings: Settings,
+    pub concrete_pairs: Vec<PackConcretePairs>,
+}
+
 impl Plugin for FallingBlockPlugin {
     fn build(&self, app: &mut App) {
-        let settings = self.settings;
-        let concrete_pairs = self.concrete_pairs.clone();
-        let rules = move |mut commands: Commands,
-                          blocks: Res<Blocks>,
-                          items: Res<Items>,
-                          registries: Res<CurrentRegistries>| {
-            build_rules(
-                settings,
-                &concrete_pairs,
-                commands.reborrow(),
-                &blocks,
-                &items,
-                &registries,
-            );
-        };
+        app.world_mut()
+            .get_resource_or_init::<DimensionBuilders>()
+            .share::<Baked<FallingBlockRules>>();
+        app.add_dimension_plugin(FallingBlockDimensionPlugin);
+    }
+
+    fn finish(&self, app: &mut App) {
+        if let Err(error) = self.bake_tables(app.world_mut()) {
+            tracing::error!("the falling block rules cannot be baked: {error}");
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
+}
+
+impl FallingBlockPlugin {
+    fn bake_tables(&self, world: &mut World) -> Result<(), FallingBlockBakeError> {
+        let blocks = world
+            .get_resource::<Blocks>()
+            .ok_or(FallingBlockBakeError::Missing("Blocks"))?;
+        let items = world
+            .get_resource::<Items>()
+            .ok_or(FallingBlockBakeError::Missing("Items"))?;
+        let registries = world
+            .get_resource::<CurrentRegistries>()
+            .ok_or(FallingBlockBakeError::Missing("CurrentRegistries"))?;
+        let rules = bake_rules(
+            self.settings,
+            &self.concrete_pairs,
+            blocks,
+            items,
+            registries,
+        )?;
+        world.insert_resource(Baked::new(rules));
+        Ok(())
+    }
+}
+
+impl Plugin for FallingBlockDimensionPlugin {
+    fn build(&self, app: &mut App) {
         app.add_message::<FallRequest>()
             .add_message::<BlockSetRequest>()
             .add_message::<ColumnChange>()
@@ -76,14 +106,6 @@ impl Plugin for FallingBlockPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                rules
-                    .in_set(TickSet::DomainInput)
-                    .run_if(resource_exists::<Blocks>)
-                    .run_if(resource_exists::<Items>)
-                    .run_if(resource_exists_and_changed::<CurrentRegistries>),
-            )
-            .add_systems(
-                FixedUpdate,
                 (
                     propose_falls
                         .before(FallingBlockSet::StartReview)
@@ -96,7 +118,7 @@ impl Plugin for FallingBlockPlugin {
                     .chain()
                     .in_set(TickSet::Simulate)
                     .before(MotionPass)
-                    .run_if(resource_exists::<FallingBlockRules>),
+                    .run_if(resource_exists::<Baked<FallingBlockRules>>),
             )
             .add_systems(
                 FixedUpdate,
@@ -110,7 +132,7 @@ impl Plugin for FallingBlockPlugin {
                 )
                     .in_set(TickSet::Simulate)
                     .after(MotionPass)
-                    .run_if(resource_exists::<FallingBlockRules>),
+                    .run_if(resource_exists::<Baked<FallingBlockRules>>),
             );
     }
 }

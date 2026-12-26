@@ -1,11 +1,11 @@
 //! Loads the embedded server with bots over TCP and reports how long its ticks take.
 //!
 //! ```text
-//! cargo run --release -p mcrs_minecraft_server --example tick_load -- <bots> <inline|thread> [apart|together] [seconds] [dimensions] [thread|inline] [simulation]
+//! cargo run --release -p mcrs_minecraft_server --example tick_load -- <bots> <inline|thread|pool> [apart|together] [seconds] [dimensions] [thread|inline] [simulation]
 //! ```
 //!
-//! `inline` ticks every world on the server thread, `thread` gives each world a thread.
-//! `thread|inline` places the muxer: on a thread of its own, the default, or inline on the server
+//! `inline` ticks every world on the server thread, `thread` gives each world a thread
+//! and `pool`, the default, runs the worlds on the stage pool. `thread|inline` places the muxer: on a thread of its own, the default, or inline on the server
 //! thread. `simulation` is the simulation distance of every dimension, 10 by default. Below the
 //! view distance of the bots, the view reaches past the hot area into cold space.
 //!
@@ -35,6 +35,7 @@ use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 
@@ -70,6 +71,15 @@ impl FromStr for Spread {
     }
 }
 
+fn parse_world_placement(name: &str) -> anyhow::Result<WorldPlacement> {
+    match name {
+        "inline" => Ok(WorldPlacement::Inline),
+        "thread" => Ok(WorldPlacement::Thread),
+        "pool" => Ok(WorldPlacement::Pool),
+        other => anyhow::bail!("unknown placement {other:?}, expected inline, thread or pool"),
+    }
+}
+
 struct TickTimes {
     tick: Duration,
     between_ticks: Duration,
@@ -84,9 +94,9 @@ struct TickTimes {
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let bots: usize = args.get(1).map_or(Ok(30), |count| count.parse())?;
-    let worlds: Placement = args
-        .get(2)
-        .map_or(Ok(Placement::Thread), |name| name.parse())?;
+    let worlds = args.get(2).map_or(Ok(WorldPlacement::default()), |name| {
+        parse_world_placement(name)
+    })?;
     let spread: Spread = args.get(3).map_or(Ok(Spread::Apart), |name| name.parse())?;
     let seconds: u64 = args.get(4).map_or(Ok(40), |count| count.parse())?;
     let dimensions: usize = args.get(5).map_or(Ok(3), |count| count.parse())?;

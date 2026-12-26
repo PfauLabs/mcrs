@@ -20,6 +20,7 @@ fn make_app() -> App {
     app.insert_resource(LoginMode::Offline);
     app.add_plugins(LoginPlugin::default());
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.init_resource::<DimInputs>();
     app.add_plugins(DisconnectProtocolPlugin);
     app.add_message::<InboundPlayerDespawn>();

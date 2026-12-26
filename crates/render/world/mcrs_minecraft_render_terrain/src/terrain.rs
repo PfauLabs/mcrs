@@ -13,7 +13,7 @@ use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery
 use bevy::render::view::{ExtractedView, ViewDepthStencilTexture, ViewTarget, ViewUniformOffset};
 use mcrs_minecraft_fog::FogRamp;
 use mcrs_minecraft_mesh_format::face_shade;
-use mcrs_minecraft_mesh_format::pack::{GROUP_QUADS, SECTION_SIZE};
+use mcrs_minecraft_mesh_format::pack::GROUP_QUADS;
 use mcrs_minecraft_mesh_format::{DrawKind, Group};
 
 use crate::arenas::Arenas;
@@ -29,7 +29,7 @@ use crate::terrain_bindings::{TerrainDrawEntries, TerrainViewEntries};
 use mcrs_minecraft_render_deferred::{Hiz, Lightmap, PyramidLevels};
 use mcrs_minecraft_render_frame::{PassTimestamps, RenderPath, TerrainShade, WorldFrameView};
 use mcrs_minecraft_render_layout::{CameraUniform, DrawArgRow};
-use mcrs_minecraft_render_sprites::{Sprites, tint_texel};
+use mcrs_minecraft_render_sprites::Sprites;
 
 #[derive(Resource, Clone, Copy, ExtractResource)]
 #[extract_app(RenderApp)]
@@ -255,11 +255,6 @@ pub(crate) fn write_camera(
         return;
     };
     let section = frame_view.camera_section;
-    let [tint_x, tint_z] = terrain.budget.sprites.tint_size;
-    let tint_origin = [
-        -(tint_texel(section.x * SECTION_SIZE as i32, tint_x) as f32),
-        -(tint_texel(section.z * SECTION_SIZE as i32, tint_z) as f32),
-    ];
     queue.write_buffer(
         &terrain.frame.camera,
         0,
@@ -268,8 +263,6 @@ pub(crate) fn write_camera(
             frustum: frame_view.frustum.map(|plane| plane.to_array()),
             section: section.to_array(),
             offset: frame_view.camera_offset.to_array(),
-            tint_origin,
-            tint_scale: [1.0 / tint_x.get() as f32, 1.0 / tint_z.get() as f32],
             hiz_levels: hiz.filter(|_| occlusion.0).map_or(0, |hiz| hiz.levels()),
             viewport: frame_view.viewport.to_array(),
             raster_viewport: views

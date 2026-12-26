@@ -16,15 +16,13 @@ pub use app_commands::AppCommandsExt;
 pub use ask::{Ask, Call, Candidate, SourceRequest, Suggested, TextForm};
 pub use command_outbox::{CommandOutbox, deliver_outbox, discard_outbox};
 pub use command_output::{CommandAnswer, CommandOutput, Feedback};
-pub use command_tree_builder::{CommandTreeBuilder, CommandTreeError, TreeFault};
+pub use command_tree_builder::{CommandTreeBuilder, CommandTreeError, FrozenCommands, TreeFault};
 pub use custom_argument::{
     Custom, CustomArgument, CustomKind, IntoArgument, NativeKind, Refusal, SuggestionChoice, Token,
     TypeInstaller, TypeNode,
 };
 pub use effect_queue::{EffectQueue, QueuedEffect};
-pub use handlers::{
-    AskFn, CommandHandlers, Handlers, Installed, ModifierHandlers, RunFn, SourceHandlers,
-};
+pub use handlers::{AskFn, HandlerDefinitions, Handlers, Installed, RunFn};
 pub use input::Input;
 pub use node::{AppNodesExt, AtArgument, Node, Place, Seen, Target};
 pub use operator_broadcast::OperatorBroadcast;

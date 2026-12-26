@@ -1,5 +1,4 @@
 use bevy_ecs::entity::Entity;
-use mcrs_engine_cell::CellId;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_anvil::StoredColumn;
@@ -32,7 +31,6 @@ pub struct ColumnWant {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GenerationAsk {
     pub label: Entity,
-    pub cell: CellId,
     pub column: ColumnPos,
     pub pin: GenerationPin,
     pub kind: WantKind,

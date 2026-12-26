@@ -1,0 +1,292 @@
+{
+ "name": "biome_border",
+ "description": "Grass, leaves, litter and water across a vertical border of plains and cherry_grove, at three radii.",
+ "resolution": [
+  320,
+  180
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "chunkSectionFadeInTime": "0.0"
+ },
+ "script": [
+  {
+   "commands": [
+    "time set 6000",
+    "weather clear",
+    "tick freeze"
+   ]
+  },
+  {
+   "command": "fillbiome 0 -64 0 31 -49 47 minecraft:cherry_grove"
+  },
+  {
+   "commands": [
+    "fill -3 -60 12 2 -60 12 minecraft:grass_block strict",
+    "fill -3 -60 14 2 -60 14 minecraft:oak_leaves[persistent=true] strict",
+    "fill -3 -60 16 2 -60 16 minecraft:short_grass strict",
+    "fill -3 -60 18 2 -60 18 minecraft:leaf_litter strict",
+    "fill -3 -60 20 2 -60 20 minecraft:pink_petals[flower_amount=4] strict",
+    "fill -3 -60 24 2 -60 24 minecraft:glass strict",
+    "fill -3 -59 23 2 -59 23 minecraft:glass strict",
+    "fill -3 -59 24 2 -59 24 minecraft:water strict",
+    "fill -3 -59 25 2 -59 25 minecraft:barrier strict",
+    "fill -1 -60 27 0 -60 27 minecraft:oak_slab[waterlogged=true] strict",
+    "fill -1 -60 29 0 -60 29 minecraft:water[level=2] strict",
+    "fill -1 -60 31 0 -60 31 minecraft:bubble_column strict",
+    "fill -1 -60 33 0 -60 33 minecraft:lava strict",
+    "fill -1 -60 35 0 -60 35 minecraft:cherry_leaves[persistent=true] strict"
+   ]
+  },
+  {
+   "camera": {
+    "position": [
+     0.0,
+     -51.0,
+     0.0
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_tints": "default_radius",
+   "blocks": [
+    [
+     -3,
+     -60,
+     12,
+     2,
+     -60,
+     12
+    ],
+    [
+     -3,
+     -60,
+     14,
+     2,
+     -60,
+     14
+    ],
+    [
+     -1,
+     -60,
+     16,
+     0,
+     -60,
+     16
+    ],
+    [
+     -3,
+     -60,
+     18,
+     2,
+     -60,
+     18
+    ],
+    [
+     -1,
+     -60,
+     20,
+     0,
+     -60,
+     20
+    ],
+    [
+     -3,
+     -59,
+     24,
+     2,
+     -59,
+     24
+    ],
+    [
+     -1,
+     -60,
+     27,
+     0,
+     -60,
+     27
+    ],
+    [
+     -1,
+     -60,
+     29,
+     0,
+     -60,
+     29
+    ],
+    [
+     -1,
+     -60,
+     31,
+     0,
+     -60,
+     31
+    ],
+    [
+     -1,
+     -60,
+     33,
+     0,
+     -60,
+     33
+    ],
+    [
+     -1,
+     -60,
+     35,
+     0,
+     -60,
+     35
+    ]
+   ]
+  },
+  {
+   "options": {
+    "biomeBlendRadius": "0"
+   }
+  },
+  {
+   "observe_tints": "radius_0",
+   "blocks": [
+    [
+     -3,
+     -60,
+     12,
+     2,
+     -60,
+     12
+    ],
+    [
+     -3,
+     -59,
+     24,
+     2,
+     -59,
+     24
+    ]
+   ]
+  },
+  {
+   "options": {
+    "biomeBlendRadius": "7"
+   }
+  },
+  {
+   "observe_tints": "radius_7",
+   "blocks": [
+    [
+     -3,
+     -60,
+     12,
+     2,
+     -60,
+     12
+    ],
+    [
+     -3,
+     -59,
+     24,
+     2,
+     -59,
+     24
+    ]
+   ]
+  },
+  {
+   "options": {
+    "biomeBlendRadius": "2"
+   }
+  },
+  {
+   "observe_tints": "radius_2",
+   "blocks": [
+    [
+     -3,
+     -60,
+     12,
+     2,
+     -60,
+     12
+    ],
+    [
+     -3,
+     -59,
+     24,
+     2,
+     -59,
+     24
+    ]
+   ]
+  },
+  {
+   "commands": [
+    "setblock -2 -60 11 minecraft:stone strict",
+    "setblock 1 -59 12 minecraft:glowstone strict",
+    "setblock -1 -60 13 minecraft:oak_leaves[persistent=true] strict"
+   ]
+  },
+  {
+   "observe_tints": "next_block_changed",
+   "blocks": [
+    [
+     -3,
+     -60,
+     12,
+     2,
+     -60,
+     12
+    ],
+    [
+     -3,
+     -59,
+     24,
+     2,
+     -59,
+     24
+    ]
+   ]
+  },
+  {
+   "camera": {
+    "position": [
+     -2.5,
+     -58.6,
+     24.5
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_tints": "view_in_water_of_plains",
+   "blocks": []
+  },
+  {
+   "camera": {
+    "position": [
+     2.5,
+     -58.6,
+     24.5
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_tints": "view_in_water_of_cherry_grove",
+   "blocks": []
+  }
+ ]
+}

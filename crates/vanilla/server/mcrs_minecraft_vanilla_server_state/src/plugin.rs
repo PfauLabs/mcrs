@@ -4,6 +4,7 @@ use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds};
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
+use mcrs_minecraft_engine_login::login::JoinLimits;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 
@@ -60,6 +61,6 @@ impl Plugin for ServerStateCommandsPlugin {
         stop::add(app);
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
-            .add(list::copy_join_limits);
+            .share::<JoinLimits>();
     }
 }

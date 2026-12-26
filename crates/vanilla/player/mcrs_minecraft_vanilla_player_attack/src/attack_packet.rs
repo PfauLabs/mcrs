@@ -18,7 +18,8 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{
-    ClientOnGround, LastMove, PlayerBody, PlayerFileState, PlayerSprinting, UnloadedClient,
+    ClientLevel, ClientOnGround, LastMove, PlayerBody, PlayerFileState, PlayerSprinting,
+    UnloadedClient,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -206,7 +207,7 @@ pub(crate) fn on_attack(
         return;
     };
     let attacker = received.entity;
-    let Some(target) = targets.with_id(packet.entity_id.0) else {
+    let Some(target) = targets.named_by(attacker, packet.entity_id.0) else {
         return;
     };
     let Ok((
@@ -289,7 +290,7 @@ pub(crate) fn on_attack(
             exhaustion: attack_exhaustion(mode.0),
         },
     });
-    if kind != AttackKind::Sweep {
+    if kind != AttackKind::Sweep || targets.client_level(attacker) == ClientLevel::Previous {
         return;
     }
     Sweep {

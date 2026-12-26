@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use bevy_app::{App, PluginGroup};
@@ -11,7 +10,7 @@ use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_engine_block::DimensionBlockRules;
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
@@ -19,10 +18,11 @@ use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
-use mcrs_minecraft_engine_server::runner;
+use mcrs_minecraft_engine_server::{WorldFolder, runner};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -34,17 +34,15 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 const PATIENCE: Duration = Duration::from_secs(120);
 
 pub struct WorldServer {
-    pub worlds: Placement,
-    pub rules: DimensionBlockRules,
-    pub save: Option<PathBuf>,
+    pub worlds: WorldPlacement,
+    pub world: Option<WorldFolder>,
 }
 
 impl Default for WorldServer {
     fn default() -> Self {
         Self {
-            worlds: Placement::Inline,
-            rules: DimensionBlockRules::default(),
-            save: None,
+            worlds: WorldPlacement::Inline,
+            world: None,
         }
     }
 }
@@ -58,10 +56,9 @@ impl WorldServer {
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
         plugins.worlds.preset = "beta".to_owned();
-        plugins.worlds.world = self.save;
+        plugins.worlds.world = self.world;
         let mut app = App::new();
-        app.add_plugins(plugins.build());
-        app.insert_resource(self.rules);
+        app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);
@@ -76,6 +73,7 @@ pub fn cell_worlds(app: &mut App, label: Entity) -> Vec<&mut World> {
         .into_inner()
         .cell_sub_apps_mut(label)
         .map(bevy_app::SubApp::world_mut)
+        .into_iter()
         .collect()
 }
 
@@ -119,8 +117,12 @@ pub fn lockstep_tick(app: &mut App, label: Entity) -> Vec<OutboundPlayerPacket> 
 }
 
 pub fn tick_until(app: &mut App, label: Entity, what: &str, done: impl Fn(&mut World) -> bool) {
+    tick_host_until(app, what, |app| done(crate::host_app::world(app, label)));
+}
+
+pub fn tick_host_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
     let deadline = Instant::now() + PATIENCE;
-    while !done(crate::host_app::world(app, label)) {
+    while !done(app) {
         assert!(Instant::now() < deadline, "{what} never happened");
         crate::host_app::tick(app);
     }
@@ -163,10 +165,7 @@ pub fn spawn_viewer(
         .spawn((
             Player,
             Transform::from_translation(position),
-            PlayerViewDistance {
-                distance: view_distance,
-                ..PlayerViewDistance::default()
-            },
+            PlayerViewDistance::new(view_distance, MaxViewDistance::default()),
             SentChunkView::default(),
             InDimension(dimension),
             Owner(session),

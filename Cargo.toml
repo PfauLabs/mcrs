@@ -13,7 +13,7 @@ test = false
 workspace = true
 
 [workspace]
-members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/stack/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/storage/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/command/*", "crates/engine/core/*", "crates/engine/host/*", "crates/engine/entity/*", "crates/engine/item/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/mesh/*", "crates/render/model/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/physics/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/core/*", "crates/wire/login/*", "crates/wire/mcrs_*", "examples/hologram", "examples/homes", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/proxy_frames", "examples/status_ping", "examples/tab_menu", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/fixtures/mcrs_minecraft_engine_physics_fixtures", "tools/mcrs_minecraft_mcp", "tools/fixtures/mcrs_minecraft_item_stack_fixtures", "tools/fixtures/mcrs_minecraft_mob_fixtures", "tools/fixtures/mcrs_minecraft_physics_fixtures", "tools/fixtures/mcrs_minecraft_player_file_fixtures", "tools/fixtures/mcrs_minecraft_client_fixtures", "tools/fixtures/mcrs_minecraft_client_session_fixtures", "tools/mcrs_minecraft_probe", "tools/fixtures/mcrs_molang_fixtures", "tools/fixtures/mcrs_schedule_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask", "tools/mcrs_minecraft_probe_trace", "tools/mcrs_minecraft_reports", "tools/mcrs_minecraft_keys_generator", "tools/mcrs_minecraft_translation_generator", "tools/fixtures/mcrs_minecraft_worldgen_generator_fixtures", "tools/fixtures/mcrs_minecraft_worldgen_corpus_fixtures", "tools/fixtures/mcrs_minecraft_render_fixtures", "tools/fixtures/mcrs_minecraft_gui_fixtures", "tools/genbench"]
+members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/stack/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/storage/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/command/*", "crates/engine/core/*", "crates/engine/host/*", "crates/engine/entity/*", "crates/engine/item/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/mesh/*", "crates/render/model/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/physics/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/core/*", "crates/wire/login/*", "crates/wire/mcrs_*", "examples/hologram", "examples/homes", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/proxy_frames", "examples/status_ping", "examples/tab_menu", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/fixtures/mcrs_minecraft_engine_physics_fixtures", "tools/mcrs_minecraft_mcp", "tools/fixtures/mcrs_minecraft_item_stack_fixtures", "tools/fixtures/mcrs_minecraft_mob_fixtures", "tools/fixtures/mcrs_minecraft_physics_fixtures", "tools/fixtures/mcrs_minecraft_player_file_fixtures", "tools/fixtures/mcrs_minecraft_client_fixtures", "tools/fixtures/mcrs_minecraft_client_session_fixtures", "tools/mcrs_minecraft_probe", "tools/fixtures/mcrs_molang_fixtures", "tools/fixtures/mcrs_schedule_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_process_usage", "tools/lobby-bench", "tools/lobby-crowd", "tools/lobby-scenario", "tools/lobby-server", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask", "tools/mcrs_minecraft_probe_trace", "tools/mcrs_minecraft_reports", "tools/mcrs_minecraft_keys_generator", "tools/mcrs_minecraft_translation_generator", "tools/fixtures/mcrs_minecraft_worldgen_generator_fixtures", "tools/fixtures/mcrs_minecraft_worldgen_corpus_fixtures", "tools/fixtures/mcrs_minecraft_render_fixtures", "tools/fixtures/mcrs_minecraft_gui_fixtures", "tools/genbench"]
 
 [workspace.package]
 version = "0.6.0"
@@ -28,7 +28,6 @@ hashbrown = "0.16.1"
 fancy-regex = "0.16"
 regex = "1.12"
 derive-where = "1.6.1"
-serde_path_to_error = "0.1.20"
 bevy_ecs = { version = "0.20.1", features = ["debug"] }
 bevy_app = { version = "0.20.1" }
 bevy_math = "0.20.1"
@@ -52,6 +51,7 @@ quote = "1.0.42"
 bytes = "1"
 anyhow = "1.0.100"
 libc = "0.2"
+windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
 tracing-subscriber = "0.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.145"}
@@ -84,13 +84,14 @@ rsa = { version = "0.10.0", default-features = false }
 sha1 = { version = "0.11.0", default-features = false }
 rand_core = { version = "0.10.0", default-features = false }
 rand_xoshiro = "0.8.0-rc.0"
-flume = { version = "0.12.0", default-features = false }
+flume = { version = "0.12.0", default-features = false, features = ["async"] }
 rayon = "1"
 libm = { version = "0.2.16", default-features = false }
 proptest = "1.11.0"
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 bytemuck = "1"
 async-fs = "2"
+async-task = "4"
 futures-lite = "2"
 naga = "30"
 wgpu = "30"
@@ -120,6 +121,8 @@ mcrs_minecraft_protocol_serverbound = { path = "crates/data/protocol/mcrs_minecr
 mcrs_minecraft_client_column = { path = "crates/data/protocol/mcrs_minecraft_client_column" }
 mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
 mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
+mcrs_minecraft_data_value = { path = "crates/wire/mcrs_minecraft_data_value" }
+mcrs_minecraft_data_value_derive = { path = "crates/wire/mcrs_minecraft_data_value_derive" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_cipher = { path = "crates/wire/login/mcrs_minecraft_cipher" }
 mcrs_minecraft_key_exchange = { path = "crates/wire/login/mcrs_minecraft_key_exchange" }
@@ -230,6 +233,10 @@ mcrs_command_graph = { path = "crates/rules/command/mcrs_command_graph", default
 mcrs_command_reader = { path = "crates/rules/command/mcrs_command_reader", default-features = false }
 mcrs_command_syntax = { path = "crates/rules/command/mcrs_command_syntax", default-features = false }
 mcrs_test_alloc = { path = "tools/mcrs_test_alloc" }
+mcrs_process_usage = { path = "tools/mcrs_process_usage" }
+mcrs_minecraft_lobby_crowd = { path = "tools/lobby-crowd" }
+mcrs_minecraft_lobby_scenario = { path = "tools/lobby-scenario" }
+mcrs_minecraft_lobby_server = { path = "tools/lobby-server" }
 mcrs_minecraft_command = { path = "crates/rules/command/mcrs_minecraft_command" }
 mcrs_minecraft_command_argument = { path = "crates/rules/command/mcrs_minecraft_command_argument" }
 mcrs_minecraft_command_argument_vanilla = { path = "crates/rules/command/mcrs_minecraft_command_argument_vanilla" }
@@ -668,6 +675,13 @@ opt-level = 3
 inherits = "release"
 strip = true
 
+[profile.profiling]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+debug = "line-tables-only"
+split-debuginfo = "packed"
+
 [profile.dev.package."mcrs_minecraft_worldgen"]
 opt-level = 3
 codegen-backend = "llvm"
@@ -681,6 +695,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_nbt_serde"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_data_value"]
 opt-level = 3
 codegen-backend = "llvm"
 

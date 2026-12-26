@@ -7,8 +7,9 @@ use bevy_ecs::hierarchy::Children;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::Commands;
+use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{Hidden, Sees};
@@ -31,6 +32,7 @@ use crate::host_app::{self, sent_to};
 const PROFILE: u8 = 0x01;
 const GAME_MODE: u8 = 0x04;
 const LISTED: u8 = 0x08;
+const PING: u8 = 0x10;
 const NAME: u8 = 0x20;
 const ORDER: u8 = 0x40;
 
@@ -77,6 +79,7 @@ struct Entry {
     username: String,
     listed: bool,
     game_mode: GameMode,
+    ping: i32,
     name: Option<Text>,
     order: i32,
     textures: Option<String>,
@@ -160,6 +163,9 @@ impl Client {
             }
             if has(LISTED) {
                 entry.listed = new.listed;
+            }
+            if has(PING) {
+                entry.ping = new.ping;
             }
             if has(NAME) {
                 let name = new.display_name.as_ref();
@@ -600,6 +606,7 @@ fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_body() {
             username: String::new(),
             listed: true,
             game_mode: GameMode::Spectator,
+            ping: 0,
             name: Some(Text::text("Near")),
             order: 0,
             textures: Some("skin".to_owned()),
@@ -643,6 +650,109 @@ fn a_limit_keeps_the_first_players_that_each_viewer_can_see() {
     let others = Table::of(&["Friend", "Far", "Joiner"]);
     let of_near = Table::of(&["Friend", "Near", "Far", "Joiner"]);
     assert_eq!(watched.tables(), [others.clone(), of_near, others]);
+}
+
+#[test]
+fn the_names_order_the_rows_across_the_joins_and_a_leave() {
+    let mut watched = Watched::start();
+    let world = watched.lobby.server.app.world_mut();
+    let first_names = (TabPlayers::Everyone, TabLimit(2));
+    world.spawn((TabList, DefaultTabList, children![first_names]));
+    watched.tables();
+    let dim = watched.lobby.server.dim;
+    let admit = |watched: &mut Watched, batch: [(u128, &str); 3]| {
+        let anchors = batch.map(|(uuid, name)| {
+            let server = &mut watched.lobby.server;
+            server.admit(dim, Uuid::from_u128(uuid), name)
+        });
+        let [table, ..] = watched.tables();
+        (anchors, table)
+    };
+
+    let (_, first) = admit(&mut watched, [(30, "bob"), (20, "Abe"), (50, "zed")]);
+    assert_eq!(first, Table::of(&["Abe", "bob"]));
+    let (anchors, second) = admit(&mut watched, [(10, "abe"), (40, "ABE"), (60, "Cid")]);
+    assert_eq!(second, Table::of(&["Abe", "abe"]));
+
+    let packets = watched.lobby.disconnect(anchors[0]);
+    for client in [&mut watched.far, &mut watched.near, &mut watched.joined] {
+        assert_eq!(client.read(&packets), Table::of(&["ABE", "Abe"]));
+    }
+}
+
+fn list_packets(client: &Client, packets: &[OutboundPlayerPacket]) -> Vec<Bytes> {
+    sent_to(client.session, packets.to_vec())
+        .into_iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::PlayerInfo(bytes) => Some(bytes),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_crowd_that_joins_in_the_tick_of_a_leave_shares_its_list_packets() {
+    let mut watched = Watched::start();
+    let world = watched.lobby.server.app.world_mut();
+    let first_names = (TabPlayers::Everyone, TabLimit(4));
+    world.spawn((TabList, DefaultTabList, children![first_names]));
+    watched.tables();
+
+    let dim = watched.lobby.server.dim;
+    let names = ["zoe", "Abe", "ivy", "adam", "Bob", "Mia"];
+    let anchors = names.map(|name| {
+        let uuid = Uuid::from_u128(1000 - u128::from(name.as_bytes()[0]));
+        let uuid = Uuid::from_u128(uuid.as_u128() * 1000 + u128::from(name.as_bytes()[1]));
+        watched.lobby.server.admit(dim, uuid, name)
+    });
+    let near = watched.lobby.near;
+    let packets = watched.lobby.disconnect(near);
+
+    let mut crowd = anchors.map(|anchor| Client::new(watched.lobby.session(anchor)));
+    let old = [&mut watched.far, &mut watched.joined];
+    let sent_to_old = old.map(|client| {
+        client.read(&packets);
+        list_packets(client, &packets)
+    });
+    let greetings = crowd.each_mut().map(|client| {
+        client.read(&packets);
+        list_packets(client, &packets)[0].clone()
+    });
+
+    let mut players = vec!["Far", "Joiner"];
+    players.extend(names);
+    players.sort_unstable();
+    let clients = [&watched.far, &watched.joined].into_iter().chain(&crowd);
+    for client in clients {
+        let known = client.known();
+        assert_eq!(known.players, players);
+        assert_eq!(known.table, Table::of(&["Abe", "Bob", "Far", "adam"]));
+    }
+    let buffer = |packet: &Bytes| (packet.as_ptr(), packet.len());
+    let shared = greetings
+        .iter()
+        .all(|greeting| buffer(greeting) == buffer(&greetings[0]));
+    assert!(shared, "each joiner of a tick takes one encoded list");
+    let adds = sent_to_old.map(|packets| {
+        let of_joiners = packets.iter().filter(|packet| {
+            let packets = [PacketPayload::PlayerInfo((*packet).clone())];
+            host_app::player_info(&packets).iter().any(|(id, body)| {
+                *id == ClientboundPlayerInfoUpdate::ID
+                    && ClientboundPlayerInfoUpdate::decode(&mut &body[..])
+                        .unwrap()
+                        .actions
+                        .into_bits()
+                        & PROFILE
+                        != 0
+            })
+        });
+        of_joiners.count()
+    });
+    assert_eq!(
+        adds,
+        [2, 2],
+        "one packet adds the joiners that the list shows and one adds the others"
+    );
 }
 
 #[test]
@@ -695,7 +805,10 @@ fn a_change_of_the_tree_moves_each_viewer_to_its_table() {
                 watched.tables();
                 assert_eq!(watched.far.table, Table::of(&["End"]));
                 let world = watched.lobby.server.app.world_mut();
-                world.resource_mut::<DimDespawnQueue>().0.push(end);
+                world
+                    .resource_mut::<DimDespawnQueue>()
+                    .0
+                    .push(DimDespawnRequest::Label(end));
                 watched.tables();
             },
             expected: [vanilla(), vanilla(), vanilla()],
@@ -710,5 +823,81 @@ fn a_change_of_the_tree_moves_each_viewer_to_its_table() {
         let mut watched = Watched::start();
         change(&mut watched);
         assert_eq!(watched.tables(), expected, "{name}");
+    }
+}
+
+#[test]
+fn the_latencies_of_a_crowd_go_out_over_the_period_and_a_late_client_gets_what_the_others_show() {
+    struct Case {
+        crowd: u128,
+        measured: fn(u128) -> i32,
+        sent: fn(u128) -> bool,
+    }
+
+    let cases = [
+        Case {
+            crowd: 100,
+            measured: |number| if number < 80 { 40 } else { 20 },
+            sent: |number| number < 80,
+        },
+        Case {
+            crowd: 260,
+            measured: |number| if number % 2 == 0 { 150 } else { 149 },
+            sent: |number| number % 2 == 0,
+        },
+    ];
+    for Case {
+        crowd,
+        measured,
+        sent,
+    } in cases
+    {
+        let mut watched = Watched::start();
+        let dim = watched.lobby.server.dim;
+        let uuid = |number| Uuid::from_u128(1000 + number);
+        let anchors: Vec<Entity> = (0..crowd)
+            .map(|number| {
+                let server = &mut watched.lobby.server;
+                let anchor = server.admit(dim, uuid(number), &format!("Player{number}"));
+                if number >= 20 {
+                    server.measure(anchor, 20);
+                }
+                anchor
+            })
+            .collect();
+        watched.tables();
+        for (number, &anchor) in (0..).zip(&anchors) {
+            watched.lobby.server.measure(anchor, measured(number));
+        }
+
+        let mut rows: Vec<(Uuid, i32)> = Vec::new();
+        for tick in 0..600 {
+            let packets = watched.lobby.server.ticks_all(1);
+            let client = &mut watched.joined;
+            client.read(&packets);
+            let touched = client.touched.len();
+            assert!(touched <= 20, "{touched} rows in the tick {tick}");
+            let sent = client.touched.iter();
+            rows.extend(sent.map(|uuid| (*uuid, client.entries[uuid].ping)));
+        }
+        rows.sort_unstable();
+        let changed = (0..crowd).filter(|&number| sent(number));
+        let changed: Vec<(Uuid, i32)> = changed
+            .map(|number| (uuid(number), measured(number)))
+            .collect();
+        assert_eq!(rows, changed, "{crowd} players");
+
+        for &anchor in &anchors {
+            watched.lobby.server.measure(anchor, 900);
+        }
+        let late = Uuid::from_u128(5000);
+        let late = watched.lobby.server.admit(dim, late, "Late");
+        let mut late = Client::new(watched.lobby.session(late));
+        let packets = watched.lobby.server.ticks_all(3);
+        late.read(&packets);
+        watched.joined.read(&packets);
+        assert_eq!(late.entries, watched.joined.entries, "{crowd} players");
+        let live = late.entries.values().filter(|entry| entry.ping == 900);
+        assert!(live.count() < 20, "the joiner gets the shown latencies");
     }
 }

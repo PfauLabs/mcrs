@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Baked;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -16,16 +17,13 @@ use glam::DVec3;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
-};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_slots::Selected;
@@ -79,8 +77,6 @@ pub fn app() -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let blocks = TestBlocks::new();
     let stone = blocks.stone;
-    let mut ids = CellEntityIds::default();
-    ids.add(EntityIdRange::starting_at(2).expect("a small range"));
     let mut app = App::new();
     app.configure_sets(
         FixedUpdate,
@@ -95,8 +91,8 @@ pub fn app() -> App {
             .chain(),
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
-    .insert_resource(ids)
-    .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
+    .init_resource::<EntityIdCounter>()
+    .insert_resource(Baked::new(Tables::new(blocks.table)))
     .init_resource::<BirthClock>()
     .insert_resource(*TABLE)
     .insert_resource(CurrentRegistries::new(test_registries().clone()))

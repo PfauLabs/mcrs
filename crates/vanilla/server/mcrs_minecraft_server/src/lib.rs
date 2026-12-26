@@ -18,4 +18,4 @@ pub use minecraft_server_plugins::{
     VanillaPlayerAttackPlugin, VanillaPlayerPosePlugin, VanillaSprintAttributePlugin,
     VanillaSwingPlugin,
 };
-pub use vanilla_blocks::{VANILLA_BAKE, VanillaBlocksPlugin};
+pub use vanilla_blocks::VanillaBlocksPlugin;

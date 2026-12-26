@@ -2,14 +2,15 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Query, Res, SystemParam};
 use glam::DVec3;
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
 use mcrs_minecraft_game_mode::GameMode;
@@ -61,7 +62,7 @@ pub(crate) struct SpawnSite<'w, 's> {
     own: Option<Res<'w, DimensionLabel>>,
     default_mode: Option<Res<'w, DefaultGameMode>>,
     rules: Option<Res<'w, GameRules>>,
-    tables: Option<Res<'w, PhysicsTables>>,
+    tables: Option<Res<'w, Baked<Tables>>>,
     dimension: Query<
         'w,
         's,
@@ -209,9 +210,9 @@ impl SpawnSite<'_, '_> {
         let blocks = SpawnBlocks {
             world: BlockWorld {
                 blocks: &view,
-                table: tables.collision(),
+                table: &tables.collision,
             },
-            tables: tables.tables(),
+            tables,
             min_y: config.min_y,
             max_y: config.max_y(),
         };

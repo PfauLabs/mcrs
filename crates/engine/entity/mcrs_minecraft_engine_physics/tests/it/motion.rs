@@ -13,6 +13,7 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -20,7 +21,6 @@ use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
@@ -49,7 +49,7 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         )
             .chain(),
     )
-    .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
+    .insert_resource(Baked::new(Tables::new(blocks.table)))
     .add_plugins(EntityMotionPlugin);
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {

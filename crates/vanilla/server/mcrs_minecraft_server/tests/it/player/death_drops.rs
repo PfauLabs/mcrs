@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -295,7 +294,7 @@ fn leave_death(server: &mut PlayServer, anchor: Entity, exit: Exit) {
 
 fn start(case: &Case) -> (PlayServer, Entity, Entity) {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,

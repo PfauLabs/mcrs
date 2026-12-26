@@ -12,7 +12,6 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::type_max_health;
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -38,7 +37,7 @@ use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 
-fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
+fn pig(scene: &mut TestScene, id: u32, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
     let health = type_max_health(EntityType::Pig);
     scene.spawn_with_health(
@@ -243,12 +242,6 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     scene
         .app
         .add_systems(FixedUpdate, publish.in_set(MobPublish));
-    let ids = EntityIdRange::starting_at(100).expect("the range fits");
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(ids);
     let request = |uuid: u128, x: f64| MobSpawnRequest {
         entity_type: EntityType::Pig,
         position: DVec3::new(x, f64::from(FLOOR), 5.5),
@@ -271,7 +264,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     let ids = [first, second].map(|entity| world.get::<MotionId>(entity).map(|id| id.0));
     assert_eq!(
         ids,
-        [Some(EntityId(100)), Some(EntityId(102))],
+        [Some(EntityId(2)), Some(EntityId(4))],
         "ids in UUID order"
     );
     let uuids =
@@ -323,7 +316,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
 }
 
 #[test]
-fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
+fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     let request = |uuid: u128, x: f64| MobSpawnRequest {
         entity_type: EntityType::Pig,
@@ -340,13 +333,6 @@ fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
         scene.app.world_mut().write_message(request(uuid, x));
     }
     scene.step();
-    let ids = EntityIdRange::starting_at(100).expect("the range fits");
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(ids);
-    scene.step();
 
     let world = scene.app.world_mut();
     let mut mobs = world.query_filtered::<(&EntityUuid, &Body), With<Mob>>();
@@ -361,12 +347,6 @@ fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
 #[test]
 fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
     let mut scene = TestScene::new(1, 0, 0, 1);
-    let ids = EntityIdRange::starting_at(100).expect("the range fits");
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(ids);
     for (entity_type, uuid) in [(EntityType::Ghast, 4), (EntityType::Pig, 5)] {
         scene.app.world_mut().write_message(MobSpawnRequest {
             entity_type,
@@ -384,7 +364,7 @@ fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
         .iter(world)
         .map(|(key, &entity_type, id)| (key.as_u128(), entity_type, id.0))
         .collect();
-    assert_eq!(spawned, [(5, EntityType::Pig, EntityId(100))]);
+    assert_eq!(spawned, [(5, EntityType::Pig, EntityId(2))]);
 }
 
 #[test]
@@ -409,12 +389,6 @@ fn trk_dev_001_the_first_setup_gives_a_land_mob_at_most_the_left_hand() {
     ];
     for (entity_type, takes_the_left_hand) in kinds {
         let mut scene = TestScene::new(1, 0, 0, 1);
-        let ids = EntityIdRange::starting_at(100).expect("the range fits");
-        scene
-            .app
-            .world_mut()
-            .resource_mut::<CellEntityIds>()
-            .add(ids);
         for uuid in 0..MOBS {
             scene.app.world_mut().write_message(MobSpawnRequest {
                 entity_type,
@@ -476,12 +450,6 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
         },
     ];
     let mut scene = TestScene::new(1, 0, 0, 1);
-    let ids = EntityIdRange::starting_at(100).expect("the range fits");
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(ids);
     let starts: Vec<DVec3> = (0..rows.len())
         .map(|index| DVec3::new(4.5 + 3.0 * index as f64, f64::from(FLOOR), 5.5))
         .collect();

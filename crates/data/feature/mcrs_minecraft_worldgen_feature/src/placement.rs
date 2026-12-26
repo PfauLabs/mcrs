@@ -1,5 +1,6 @@
 use mcrs_minecraft_core::HeightmapName;
-use mcrs_minecraft_registries::{Named, dispatch};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_registries::Named;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
@@ -26,7 +27,7 @@ impl From<VerticalDirection> for mcrs_minecraft_core::Direction {
     }
 }
 
-#[dispatch(registry = crate::placement_modifier_type_keys::PlacementModifierType)]
+#[data_value(registry = crate::placement_modifier_type_keys::PlacementModifierType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(bound(deserialize = "P: Deserialize<'de>", serialize = "P: Serialize"))]
 pub enum PlacementModifier<P = BlockPredicate<Named>> {

@@ -1,6 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_codec::{Bounded, is_default};
+use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::is_air;
@@ -14,7 +15,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_registry_catalog::{Names, STATIC_REGISTRIES};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use serde::de::{Error as _, MapAccess, Visitor, value};
+use serde::de::Error as _;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -203,10 +204,10 @@ pub struct ScratchNames {
 
 impl ScratchNames {
     #[must_use]
-    pub fn of<'a>(saved: impl IntoIterator<Item = &'a NbtTag>) -> Self {
+    pub fn of<'a>(saved: impl IntoIterator<Item = DataValueRef<'a>>) -> Self {
         let mut interned = Vec::new();
-        for tag in saved {
-            collect_tag(tag, &mut interned);
+        for value in saved {
+            collect(value, &mut interned);
         }
         interned.sort();
         interned.dedup();
@@ -215,7 +216,10 @@ impl ScratchNames {
 
     fn of_components(components: &NbtCompound) -> Self {
         let mut interned = Vec::new();
-        collect(&components.child_tags, &mut interned);
+        for (key, value) in &components.child_tags {
+            interned.extend(ResourceLocationBuf::read(key));
+            collect(value.into(), &mut interned);
+        }
         interned.sort();
         interned.dedup();
         Self { interned }
@@ -236,26 +240,17 @@ impl ScratchNames {
     }
 }
 
-fn collect(entries: &[(String, NbtTag)], names: &mut Vec<ResourceLocationBuf>) {
-    for (key, value) in entries {
-        names.extend(ResourceLocationBuf::read(key));
-        collect_tag(value, names);
+fn collect(value: DataValueRef<'_>, names: &mut Vec<ResourceLocationBuf>) {
+    if let Some(text) = value.as_str() {
+        let text = text.strip_prefix('#').unwrap_or(text);
+        names.extend(ResourceLocationBuf::read(text));
     }
-}
-
-fn collect_tag(tag: &NbtTag, names: &mut Vec<ResourceLocationBuf>) {
-    match tag {
-        NbtTag::String(text) => {
-            let text = text.strip_prefix('#').unwrap_or(text);
-            names.extend(ResourceLocationBuf::read(text));
-        }
-        NbtTag::List(items) => {
-            for item in items {
-                collect_tag(item, names);
-            }
-        }
-        NbtTag::Compound(compound) => collect(&compound.child_tags, names),
-        _ => {}
+    for item in value.items().into_iter().flatten() {
+        collect(item, names);
+    }
+    for (key, value) in value.entries().into_iter().flatten() {
+        names.extend(ResourceLocationBuf::read(key));
+        collect(value, names);
     }
 }
 
@@ -294,27 +289,17 @@ impl NameLookup for ScratchNames {
 
 impl<'de> Deserialize<'de> for SavedItem {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SavedItemVisitor;
-
-        impl<'de> Visitor<'de> for SavedItemVisitor {
-            type Value = SavedItem;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("an item id or an item stack")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, id: &str) -> Result<SavedItem, E> {
-                let id = ResourceLocationBuf::deserialize(value::StrDeserializer::<E>::new(id))?;
-                SavedItem::new(id, Count::ONE, NbtCompound::new()).map_err(E::custom)
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<SavedItem, A::Error> {
-                SavedItemRepr::deserialize(value::MapAccessDeserializer::new(map))?
-                    .item()
-                    .map_err(A::Error::custom)
-            }
+        let value = DataValue::deserialize(deserializer)?;
+        if value.as_ref().as_str().is_some() {
+            let id = value.read::<ResourceLocationBuf, D::Error>()?;
+            return SavedItem::new(id, Count::ONE, NbtCompound::new()).map_err(D::Error::custom);
         }
-
-        deserializer.deserialize_any(SavedItemVisitor)
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected an item id or an item stack"));
+        }
+        value
+            .read::<SavedItemRepr, D::Error>()?
+            .item()
+            .map_err(D::Error::custom)
     }
 }

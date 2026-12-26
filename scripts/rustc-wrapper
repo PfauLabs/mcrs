@@ -6,5 +6,5 @@ if [ -x "$driver" ]; then
 fi
 echo "error: the ECS lint driver is not built at $driver" >&2
 echo "build it with: $root/scripts/hooks/run-checks lint-driver" >&2
-echo "or compile without the lints: cargo ... without kiln as RUSTC_WRAPPER" >&2
+echo "or compile without the lints: cargo ... without chugun as RUSTC_WRAPPER" >&2
 exit 1

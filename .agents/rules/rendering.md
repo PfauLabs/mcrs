@@ -60,8 +60,6 @@ paths:
   texture incomplete unless its filters are nearest, and a load from it reads zero.
 - **Never evaluate a derivative such as `fwidth` behind a short-circuit.** WebGPU uniformity
   analysis rejects it and the whole module fails to validate.
-- **The tint window wraps around the world.** A column lands at its position modulo the window
-  and the sampler repeats. The window must exceed the view width.
 - **One GPU record has one budget.** Do not split it by the kind of value.
 - **A rule about a value of a record applies to every kind of value in that record.** A guard for
   one kind only, such as the script variables, leaves the same defect in the other kinds.

@@ -8,7 +8,7 @@ use mcrs_minecraft_snbt::*;
 
 fn hex(tag: &NbtTag) -> String {
     let mut bytes = Vec::new();
-    mcrs_minecraft_nbt_serde::to_bytes_unnamed(tag, &mut bytes).unwrap();
+    mcrs_minecraft_nbt_serde::encode_wire(tag, &mut bytes).unwrap();
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 

@@ -7,7 +7,7 @@ use mcrs_minecraft_block_key::{
 };
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::{TagKey, rl};
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, StateTable};
 
 const WATERLOGGED: &str = "waterlogged";
 
@@ -39,14 +39,14 @@ const TAG_FLAGS: [TagFlag<TagKey<'static, Block>>; 4] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct StateRow {
     flags: StateFlags,
-    dry: BlockStateId,
-    wet: BlockStateId,
+    dry: i16,
+    wet: i16,
     concrete: Option<BlockStateId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FallingBlockTable {
-    rows: Box<[StateRow]>,
+    rows: StateTable<StateRow>,
     air: BlockStateId,
     water: BlockStateId,
 }
@@ -69,50 +69,56 @@ impl FallingBlockTable {
             })
             .collect();
         let water_tag = fluid_tags.id(fluid_tag_keys::WATER);
-        let rows = definitions
-            .states()
-            .map(|id| {
-                let data = definitions.state(id);
-                let block = definitions.block_index(id);
-                let holds_water = data.fluid.is_some_and(|fluid| {
-                    water_tag.is_some_and(|tag| fluid_tags.contains(tag, fluid.fluid))
-                });
-                let mut flags = StateFlags::default();
-                for tag_flag in &tag_flags {
-                    flags.insert_if(
-                        tag_flag.flag,
-                        block.is_some_and(|block| block_tags.contains(tag_flag.tag, block)),
-                    );
-                }
-                let is = |key: Block| block == Some(key.id());
+        let rows = definitions.states().map(|id| {
+            let data = definitions.state(id);
+            let block = definitions.block_index(id);
+            let holds_water = data.fluid.is_some_and(|fluid| {
+                water_tag.is_some_and(|tag| fluid_tags.contains(tag, fluid.fluid))
+            });
+            let mut flags = StateFlags::default();
+            for tag_flag in &tag_flags {
                 flags.insert_if(
-                    StateFlags::FREE,
-                    data.flags.contains(BlockStateFlags::REPLACEABLE)
-                        || is(Block::Water)
-                        || is(Block::Lava),
+                    tag_flag.flag,
+                    block.is_some_and(|block| block_tags.contains(tag_flag.tag, block)),
                 );
-                flags.insert_if(StateFlags::HOLDS_WATER, holds_water);
-                flags.insert_if(
-                    StateFlags::WATER_SOURCE,
-                    holds_water && data.fluid.is_some_and(|fluid| fluid.source),
-                );
-                flags.insert_if(StateFlags::MOVING_PISTON, is(Block::MovingPiston));
-                let owner = definitions.owner(id);
-                let waterlogged = |value| {
-                    owner
-                        .and_then(|entry| entry.with(id, WATERLOGGED, &PropertyValue::Bool(value)))
-                        .unwrap_or(id)
-                };
-                StateRow {
-                    flags,
-                    dry: waterlogged(false),
-                    wet: waterlogged(true),
-                    concrete: block
-                        .and_then(|block| concrete.concrete(block))
-                        .map(|block| definitions.default_state_of(block)),
-                }
-            })
-            .collect();
+            }
+            let is = |key: Block| block == Some(key.id());
+            flags.insert_if(
+                StateFlags::FREE,
+                data.flags.contains(BlockStateFlags::REPLACEABLE)
+                    || is(Block::Water)
+                    || is(Block::Lava),
+            );
+            flags.insert_if(StateFlags::HOLDS_WATER, holds_water);
+            flags.insert_if(
+                StateFlags::WATER_SOURCE,
+                holds_water && data.fluid.is_some_and(|fluid| fluid.source),
+            );
+            flags.insert_if(StateFlags::MOVING_PISTON, is(Block::MovingPiston));
+            let owner = definitions.owner(id);
+            let waterlogged = |value| {
+                owner
+                    .and_then(|entry| entry.with(id, WATERLOGGED, &PropertyValue::Bool(value)))
+                    .unwrap_or(id)
+            };
+            StateRow {
+                flags,
+                dry: delta(id, waterlogged(false)),
+                wet: delta(id, waterlogged(true)),
+                concrete: block
+                    .and_then(|block| concrete.concrete(block))
+                    .map(|block| definitions.default_state_of(block)),
+            }
+        });
+        let rows = StateTable::from_rows(rows, |row| {
+            (
+                row.flags.bits(),
+                row.dry,
+                row.wet,
+                row.concrete.map(BlockStateId::number),
+            )
+        })
+        .unwrap_or_default();
         Self {
             rows,
             air: definitions.default_state_of(Block::Air.id()),
@@ -145,11 +151,15 @@ impl FallingBlockTable {
     }
 
     pub(crate) fn dry(&self, state: BlockStateId) -> BlockStateId {
-        self.row(state).map_or(state, |row| row.dry)
+        self.row(state)
+            .and_then(|row| self.shifted(state, row.dry))
+            .unwrap_or(state)
     }
 
     pub(crate) fn wet(&self, state: BlockStateId) -> BlockStateId {
-        self.row(state).map_or(state, |row| row.wet)
+        self.row(state)
+            .and_then(|row| self.shifted(state, row.wet))
+            .unwrap_or(state)
     }
 
     pub(crate) fn concrete(&self, state: BlockStateId) -> Option<BlockStateId> {
@@ -165,7 +175,12 @@ impl FallingBlockTable {
     }
 
     fn row(&self, state: BlockStateId) -> Option<&StateRow> {
-        self.rows.get(state.index())
+        self.rows.get(state)
+    }
+
+    fn shifted(&self, state: BlockStateId, delta: i16) -> Option<BlockStateId> {
+        let number = state.number().checked_add_signed(delta)?;
+        BlockStateId::checked(number, self.rows.len())
     }
 }
 
@@ -191,4 +206,8 @@ impl StateFlags {
             self.insert(flag);
         }
     }
+}
+
+fn delta(from: BlockStateId, to: BlockStateId) -> i16 {
+    i16::try_from(i32::from(to.number()) - i32::from(from.number())).unwrap_or(0)
 }

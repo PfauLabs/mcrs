@@ -68,6 +68,8 @@ Fixtures and developer tools live in `tools/`, outside the layers.
   Configuration comes through the plugin.
 - Library code never panics (clippy denies the panicking calls); input a caller
   can get wrong returns `Option` or `Result`.
+- A function that encodes a value derives each count and length from that value. It does not take
+  them as parameters. A literal in place of a value that the specification defines is a defect.
 - Validate external input once, at the point where it enters: a packet field, a
   file or a command argument. Code after that point trusts the value and does
   not check it again.
@@ -172,6 +174,12 @@ materialization one owner. See the skill `bevy-ecs`.
   lower crate lacks its `bevy` feature. Add the derive behind that feature instead.
 - A check that can refuse the start of the server runs in `Plugin::finish`. A system of
   `PreStartup` already opens the world.
+- The server installs its registries once. Bake a table that all dimensions share in
+  `Plugin::finish`, never in a system. A selection and a finished bake are two facts: record
+  the selection in `build`, and test the baked table for the result. A table that depends only on
+  the registries is baked where they are installed. The client bakes in a system, because the registries of a server arrive later.
+- Do not chain `.run_if` with `resource_exists_and_changed`: each condition runs, so the change is
+  lost while another condition is false. Join the conditions with `.and_then`, the changed one last.
 - A plugin registers only the messages that it reads. A writer does not register
   the message of another plugin: a missing consumer must be an error.
 - A message or a field that production code writes has a reader in production.
@@ -313,7 +321,8 @@ Do not write tests by default.
 
 The skill `orchestrate` lists the agent roles, their models, the shape of the work, when
 to stop, the check budget and the brief. A design decision and its reason go into an
-RFD under `docs/rfd/`.
+RFD under `docs/rfd/`. An RFD that reverses a decision marks the old text as superseded in the
+same pull request.
 
 ## Shipping
 

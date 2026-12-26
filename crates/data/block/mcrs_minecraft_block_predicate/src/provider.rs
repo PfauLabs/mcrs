@@ -1,16 +1,13 @@
 use mcrs_minecraft_codec::{NonEmpty, PositiveFloat};
-use std::fmt;
-use std::marker::PhantomData;
 use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::dispatch::{Buffered, BufferedDeserializer};
-use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
-use serde::de::Error as _;
-use serde::de::{MapAccess, Visitor, value};
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::block_state::{BlockState, StatedBlockState, of_a_known_block, serialize_stated};
@@ -22,6 +19,7 @@ mcrs_minecraft_noise::bounded_float! {
     SignedUnitFloat as f32 in [-1.0, 1.0];
 }
 
+#[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum IntRange {
@@ -84,26 +82,19 @@ impl<V: RegistryValue> From<ResourceKey<'static, V::Registry>> for Holder<V> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Holder<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct HolderVisitor<T>(PhantomData<T>);
+        read_held(deserializer)
+    }
+}
 
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for HolderVisitor<T> {
-            type Value = Holder<T>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a registry id or an inline entry")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, id: &str) -> Result<Self::Value, E> {
-                Ok(Holder::Reference(resource_location(id)?))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(value::MapAccessDeserializer::new(map))
-                    .map(|entry| Holder::Inline(Box::new(entry)))
-            }
+impl<'de, T: Deserialize<'de>> ReadHeld<'de> for Holder<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        match held.kind() {
+            DataKind::String => resource_location(&held.read::<String>()?).map(Holder::Reference),
+            DataKind::Map => held.read().map(Holder::Inline),
+            _ => Err(A::Error::custom(
+                "expected a registry id or an inline entry",
+            )),
         }
-
-        deserializer.deserialize_any(HolderVisitor(PhantomData))
     }
 }
 
@@ -132,20 +123,24 @@ pub enum DirectBlockStateProvider<M: Refs = Resolved> {
 
 impl<'de> Deserialize<'de> for DirectBlockStateProvider<Named> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let human_readable = deserializer.is_human_readable();
-        let value = Buffered::deserialize(deserializer)?;
-        let read = |value| BufferedDeserializer::<D::Error>::new(value, human_readable);
-        let state = StatedBlockState::deserialize(read(value.clone()))
+        read_held(deserializer)
+    }
+}
+
+impl<'de> ReadHeld<'de> for DirectBlockStateProvider<Named> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        let state = held
+            .read::<StatedBlockState>()
             .map(BlockState::from)
             .and_then(of_a_known_block);
-        let typed = <TypedBlockStateProvider<Named> as Deserialize>::deserialize(read(value));
+        let typed = held.read::<TypedBlockStateProvider<Named>>();
         match (state, typed) {
-            (Ok(_), Ok(_)) => Err(D::Error::custom(
+            (Ok(_), Ok(_)) => Err(A::Error::custom(
                 "the value is both a block state and a block state provider",
             )),
             (Ok(state), Err(_)) => Ok(Self::State(state)),
             (Err(_), Ok(provider)) => Ok(Self::Typed(provider)),
-            (Err(state), Err(typed)) => Err(D::Error::custom(format_args!(
+            (Err(state), Err(typed)) => Err(A::Error::custom(format_args!(
                 "not a block state: {state}; not a block state provider: {typed}"
             ))),
         }
@@ -157,7 +152,7 @@ impl RegistryValue for DirectBlockStateProvider {
 }
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType)]
+#[data_value(registry = mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypedBlockStateProvider<M: Refs = Resolved> {
     Simple {

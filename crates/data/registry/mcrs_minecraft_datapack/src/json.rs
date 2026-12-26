@@ -1,5 +1,7 @@
 use std::borrow::Cow;
 
+use mcrs_minecraft_data_value::DataValue;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::error::Category;
 
@@ -8,16 +10,6 @@ pub struct JsonError {
     pub malformed: bool,
     pub field: Option<String>,
     pub message: String,
-}
-
-impl JsonError {
-    fn new(error: &serde_json::Error, field: Option<String>) -> Self {
-        Self {
-            malformed: !matches!(error.classify(), Category::Data),
-            field,
-            message: error.to_string(),
-        }
-    }
 }
 
 const MAX_DEPTH: usize = 128;
@@ -57,6 +49,15 @@ fn text(bytes: &[u8]) -> Cow<'_, str> {
 }
 
 pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
+    let value = hold_json(bytes)?;
+    T::deserialize(value.as_ref().into_deserializer()).map_err(|error| JsonError {
+        malformed: false,
+        field: error.path(),
+        message: error.message().to_owned(),
+    })
+}
+
+pub(crate) fn hold_json(bytes: &[u8]) -> Result<DataValue, JsonError> {
     let text = text(bytes);
     if text.trim_matches([' ', '\t', '\n', '\r']).is_empty() {
         return Err(JsonError {
@@ -74,17 +75,13 @@ pub fn read_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, JsonError> {
     }
     let mut json = serde_json::Deserializer::from_str(&text);
     json.disable_recursion_limit();
-    let mut track = serde_path_to_error::Track::new();
-    let value = T::deserialize(serde_path_to_error::Deserializer::new(
-        &mut json, &mut track,
-    ));
-    let value = value.map_err(|error| {
-        let path = track.path();
-        let field = path.iter().next().is_some().then(|| path.to_string());
-        JsonError::new(&error, field)
-    })?;
-    json.end().map_err(|error| JsonError::new(&error, None))?;
-    Ok(value)
+    DataValue::deserialize(&mut json)
+        .and_then(|value| json.end().map(|()| value))
+        .map_err(|error| JsonError {
+            malformed: !matches!(error.classify(), Category::Data),
+            field: None,
+            message: error.to_string(),
+        })
 }
 
 #[cfg(test)]

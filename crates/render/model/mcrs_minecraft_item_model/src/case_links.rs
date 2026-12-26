@@ -1,10 +1,10 @@
 use bevy::prelude::Resource;
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_predicate::BakedComponentPredicate;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -13,13 +13,13 @@ use crate::component_case::ComponentCase;
 #[derive(Debug, Clone)]
 pub(crate) struct PendingCase {
     pub(crate) component: DataComponentType,
-    pub(crate) saved: NbtTag,
+    pub(crate) saved: DataValue,
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct PendingCondition {
     pub(crate) kind: DataComponentPredicateType,
-    pub(crate) saved: NbtTag,
+    pub(crate) saved: DataValue,
 }
 
 #[derive(Resource, Default, Debug, Clone)]
@@ -43,8 +43,13 @@ impl CaseLinks {
         let conditions = conditions
             .iter()
             .map(|condition| {
-                BakedComponentPredicate::bake(condition.kind, &condition.saved, &world, registries)
-                    .ok()
+                BakedComponentPredicate::bake(
+                    condition.kind,
+                    condition.saved.as_ref(),
+                    &world,
+                    registries,
+                )
+                .ok()
             })
             .collect();
         Self { cases, conditions }

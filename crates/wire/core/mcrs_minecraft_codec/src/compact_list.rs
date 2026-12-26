@@ -1,10 +1,10 @@
-use std::fmt;
 use std::io::Write;
 
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, FromWire, Result, WireNames};
-use serde::de::{MapAccess, SeqAccess, Visitor, value};
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use serde::de::SeqAccess;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompactList<T>(pub Vec<T>);
@@ -38,45 +38,17 @@ impl<T: Serialize> Serialize for CompactList<T> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for CompactList<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ListVisitor<T>(std::marker::PhantomData<fn() -> T>);
+        read_held(d)
+    }
+}
 
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for ListVisitor<T> {
-            type Value = CompactList<T>;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a list or a single element")
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Vec::deserialize(value::SeqAccessDeserializer::new(seq)).map(CompactList)
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(value::MapAccessDeserializer::new(map)).map(|v| CompactList(vec![v]))
-            }
-
-            fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                T::deserialize(value::StrDeserializer::new(v)).map(|v| CompactList(vec![v]))
-            }
-
-            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                T::deserialize(value::BoolDeserializer::new(v)).map(|v| CompactList(vec![v]))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                T::deserialize(value::I64Deserializer::new(v)).map(|v| CompactList(vec![v]))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                T::deserialize(value::U64Deserializer::new(v)).map(|v| CompactList(vec![v]))
-            }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                T::deserialize(value::F64Deserializer::new(v)).map(|v| CompactList(vec![v]))
-            }
+impl<'de, T: Deserialize<'de>> ReadHeld<'de> for CompactList<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> std::result::Result<Self, A::Error> {
+        if held.kind() == DataKind::List {
+            held.read().map(CompactList)
+        } else {
+            held.read().map(|only| CompactList(vec![only]))
         }
-
-        d.deserialize_any(ListVisitor(std::marker::PhantomData))
     }
 }
 

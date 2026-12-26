@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::runner;
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightLink;
@@ -99,7 +100,7 @@ fn start(seed: u64) -> App {
     plugins.core.asset_path = std::fs::canonicalize("../../../..")
         .ok()
         .map(|root| root.join("assets").display().to_string());
-    plugins.core.worlds = Placement::Inline;
+    plugins.core.worlds = WorldPlacement::Inline;
     plugins.core.muxer = Placement::Inline;
     plugins.network.announce_on_lan = false;
     plugins.worlds.seed = seed;
@@ -178,7 +179,6 @@ fn cell(app: &mut App, label: Entity) -> &mut World {
         .resource_mut::<DimCells>()
         .into_inner()
         .cell_sub_apps_mut(label)
-        .next()
         .expect("the dimension is running")
         .world_mut()
 }

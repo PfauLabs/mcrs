@@ -19,7 +19,7 @@ mcrs_minecraft_session.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_save.workspace = true
 rand.workspace = true
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_assets.workspace = true
@@ -66,7 +66,6 @@ bevy_state.workspace = true
 mcrs_minecraft_key_exchange.workspace = true
 mcrs_minecraft_login_rsa.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
-mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }

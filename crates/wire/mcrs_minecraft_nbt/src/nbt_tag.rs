@@ -1123,12 +1123,13 @@ impl<'de> Deserialize<'de> for NbtCompound {
                 self,
                 mut map: A,
             ) -> Result<Self::Value, A::Error> {
-                let mut compound = NbtCompound::new();
-                while let Some(key) = map.next_key::<String>()? {
-                    map.next_value::<NbtTag>()
-                        .map(|value| compound.put(&key, value))?;
+                let mut child_tags = Vec::new();
+                while let Some(entry) = map.next_entry()? {
+                    child_tags.push(entry);
                 }
-                Ok(compound)
+                Ok(NbtCompound {
+                    child_tags: fold_duplicate_keys(child_tags),
+                })
             }
         }
 
@@ -1189,23 +1190,24 @@ impl From<NbtCompound> for NbtTag {
 
 const LINEAR_SCAN_MAX: usize = 16;
 
-fn has_duplicate_key(child_tags: &[(String, NbtTag)]) -> bool {
-    child_tags.iter().enumerate().any(|(index, (key, _))| {
-        child_tags
+fn has_duplicate_key<V>(entries: &[(String, V)]) -> bool {
+    entries.iter().enumerate().any(|(index, (key, _))| {
+        entries
             .iter()
             .skip(index + 1)
             .any(|(other, _)| other == key)
     })
 }
 
-fn fold_duplicate_keys(child_tags: Vec<(String, NbtTag)>) -> Vec<(String, NbtTag)> {
-    if child_tags.len() < 2 {
-        return child_tags;
+#[must_use]
+pub fn fold_duplicate_keys<V>(entries: Vec<(String, V)>) -> Vec<(String, V)> {
+    if entries.len() < 2 {
+        return entries;
     }
-    if child_tags.len() <= LINEAR_SCAN_MAX && !has_duplicate_key(&child_tags) {
-        return child_tags;
+    if entries.len() <= LINEAR_SCAN_MAX && !has_duplicate_key(&entries) {
+        return entries;
     }
-    let mut by_key: Vec<(&str, usize)> = child_tags
+    let mut by_key: Vec<(&str, usize)> = entries
         .iter()
         .enumerate()
         .map(|(index, (key, _))| (key.as_str(), index))
@@ -1215,9 +1217,9 @@ fn fold_duplicate_keys(child_tags: Vec<(String, NbtTag)>) -> Vec<(String, NbtTag
         .windows(2)
         .all(|pair| matches!(pair, [first, second] if first.0 != second.0))
     {
-        return child_tags;
+        return entries;
     }
-    let mut value_source: Vec<Option<usize>> = vec![None; child_tags.len()];
+    let mut value_source: Vec<Option<usize>> = vec![None; entries.len()];
     for group in by_key.chunk_by(|first, second| first.0 == second.0) {
         if let (Some(first), Some(last)) = (group.first(), group.last())
             && let Some(source) = value_source.get_mut(first.1)
@@ -1225,7 +1227,7 @@ fn fold_duplicate_keys(child_tags: Vec<(String, NbtTag)>) -> Vec<(String, NbtTag
             *source = Some(last.1);
         }
     }
-    let mut slots: Vec<Option<(String, NbtTag)>> = child_tags.into_iter().map(Some).collect();
+    let mut slots: Vec<Option<(String, V)>> = entries.into_iter().map(Some).collect();
     let mut folded = Vec::with_capacity(slots.len());
     for (position, source) in value_source.into_iter().enumerate() {
         let Some(source) = source else {

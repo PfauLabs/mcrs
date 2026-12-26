@@ -44,7 +44,7 @@ impl PlayerRows for AiPlayers<'_, '_, '_> {
         self.0
             .iter()
             .map(|(owner, uuid, transform, mode, health, body)| PlayerRow {
-                player: EntityId(u64::from(player_network_id(owner.0).cast_unsigned())),
+                player: EntityId(player_network_id(owner.0).cast_unsigned()),
                 key: *uuid,
                 position: transform.translation,
                 eye_height: body.dimensions().eye_height,

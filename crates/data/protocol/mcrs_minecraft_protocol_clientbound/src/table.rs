@@ -12,6 +12,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "change_difficulty" => ClientboundChangeDifficulty,
         "chunk_batch_finished" => ClientboundChunkBatchFinished,
         "chunk_batch_start" => ClientboundChunkBatchStart,
+        "chunks_biomes" => ClientboundChunksBiomes<'a>,
         "clear_titles" => ClientboundClearTitles,
         "command_suggestions" => ClientboundCommandSuggestions<'a>,
         "commands" => ClientboundCommands<'a>,

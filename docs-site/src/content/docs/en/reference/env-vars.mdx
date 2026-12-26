@@ -58,13 +58,14 @@ Public client plugin fields, including `ClientRegistriesPlugin.defer_definitions
 
 ## Server
 
-The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
+The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_BIND_ADDRESS`, `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
 
 A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off`, `0`, `false` or `no` for off, in upper or lower case. Whitespace around a value is removed before it is read.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `MCRS_PORT` | `25565` | Port to listen on. The server listens on all interfaces (`0.0.0.0`). Allowed: 1 to 65535. |
+| `MCRS_BIND_ADDRESS` | `0.0.0.0` | IP address to listen on, without a port. The default is all IPv4 interfaces. `127.0.0.1` accepts only connections from the same machine. |
+| `MCRS_PORT` | `25565` | Port to listen on. Allowed: 1 to 65535. |
 | `MCRS_COMPUTE_THREADS` | plugin default | Size of the compute thread pool. A positive number. |
 | `MCRS_WORLD_SEED` | `0` | World seed, signed or unsigned 64-bit. A negative seed keeps its bits, like a Java long. |
 | `MCRS_WORLD_PRESET` | `normal` | World preset, short (`flat`) or namespaced (`minecraft:flat`), lower-cased. |
@@ -90,6 +91,7 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_LOCAL_PACKS` | none | Comma-separated names of extra local data pack folders; see [Add and check data packs](/docs/en/server/data-packs/) for selection, precedence and validation. |
 | `MCRS_SPAWN` | none | Join position as `x,y,z` in blocks, also read by the integrated server; see [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 | `MCRS_JOIN_DISTANCE` | `3` | How many columns around the player are loaded and lit before the player enters, from 0 to 32. A smaller value lets the player in sooner. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
+| `MCRS_MAX_VIEW_DISTANCE` | `16` | The largest view distance that a player gets in every dimension, in columns, from 2 to 96. The server uses the smaller of this value and the render distance that the client asks for. A plugin can set another limit for a dimension or for a player. |
 | `MCRS_METRICS_ADDRESS` | none | IP address and port of the metrics endpoint for Prometheus, for example `127.0.0.1:9100`. The server answers `GET /metrics` there. Without the variable the server collects no metrics. If the address is in use, the server writes an error to the log and runs without metrics. The endpoint has no password, so do not open the port to the internet. |
 | `MCRS_KEEP_SPAWN_LOADED` | `off` | When `on`, the server keeps the columns that a join needs around the world spawn loaded while no player is online. The dimension that players enter then keeps ticking, and the columns stay in memory. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 

@@ -6,6 +6,7 @@ mod light_gate;
 mod load_centres;
 mod pending_spawn;
 mod simulation;
+mod span_coverage;
 mod ticket;
 mod trace;
 

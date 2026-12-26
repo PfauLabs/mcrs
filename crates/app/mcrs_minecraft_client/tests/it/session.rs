@@ -7,7 +7,7 @@ use mcrs_minecraft_client_column::{Column, Columns, Dimension};
 use mcrs_minecraft_client_column_cache::{Arrivals, ColumnCachePlugin, ColumnStore};
 use mcrs_minecraft_client_player::ClientPlayerPlugin;
 use mcrs_minecraft_client_session::{CurrentDimension, LocalPlayer};
-use mcrs_minecraft_client_session_fixtures::{clock_time, receive, set_time};
+use mcrs_minecraft_client_session_fixtures::{air_section, clock_time, receive, set_time};
 use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -139,7 +139,7 @@ fn receive_respawn(
 fn column(extent: ColumnLayout) -> Column {
     Column::unlit(
         extent.min_section_y(),
-        vec![None; extent.sections().get() as usize],
+        vec![air_section(0); extent.sections().get() as usize],
     )
 }
 
@@ -500,7 +500,7 @@ fn a_respawn_resets_the_underwater_vision_timer() {
     use bevy::math::DVec3;
     use mcrs_minecraft_block::definition::Blocks;
     use mcrs_minecraft_client_camera::{CameraPlugin, UnderwaterVisionTicks};
-    use mcrs_minecraft_client_column::Section;
+    use mcrs_minecraft_client_column::StoredBlocks;
     use mcrs_minecraft_client_player::Sprint;
     use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
@@ -537,11 +537,8 @@ fn a_respawn_resets_the_underwater_vision_timer() {
     let ticks = |app: &App| app.world().get::<UnderwaterVisionTicks>(player).copied();
 
     for dimension in ["minecraft:overworld", "minecraft:the_nether"] {
-        let mut section = Section::air();
-        section.blocks.fill(water);
-        section.states = vec![water];
-        let mut sections = vec![None; OVERWORLD_EXTENT.sections().get() as usize];
-        sections[4] = Some(section);
+        let mut sections = vec![air_section(0); OVERWORLD_EXTENT.sections().get() as usize];
+        sections[4].blocks = Some(StoredBlocks::filled(water));
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(overworld());
         store.insert(

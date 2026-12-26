@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Baked;
 use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;
@@ -28,7 +29,6 @@ use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
@@ -191,7 +191,7 @@ impl ComponentsSide {
             )
                 .chain(),
         )
-        .insert_resource(PhysicsTables::new(scene.tables))
+        .insert_resource(Baked::new(scene.tables))
         .add_plugins(EntityMotionPlugin);
         let world = app.world_mut();
         let mut index = SectionIndex::new();

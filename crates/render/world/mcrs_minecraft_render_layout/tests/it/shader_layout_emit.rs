@@ -917,8 +917,6 @@ fn terrain_frame_structs_match_naga_offsets_and_sizes() {
                 ("frustum", mem::offset_of!(CameraUniform, frustum)),
                 ("section", mem::offset_of!(CameraUniform, section)),
                 ("offset", mem::offset_of!(CameraUniform, offset)),
-                ("tint_origin", mem::offset_of!(CameraUniform, tint_origin)),
-                ("tint_scale", mem::offset_of!(CameraUniform, tint_scale)),
                 ("hiz_levels", mem::offset_of!(CameraUniform, hiz_levels)),
                 ("quad_cull", mem::offset_of!(CameraUniform, quad_cull)),
                 ("viewport", mem::offset_of!(CameraUniform, viewport)),

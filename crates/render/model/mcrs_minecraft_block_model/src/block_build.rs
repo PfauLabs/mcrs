@@ -4,7 +4,9 @@ use bevy::math::Vec3;
 use mcrs_minecraft_block::definition::{BlockStateData, BlockStateFlags};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_mesh_block::block::{BlockInfo, FACE_AXES, FaceShapes, Fluid, SideCells};
+use mcrs_minecraft_mesh_block::block::{
+    BlockInfo, FACE_AXES, FaceShapes, Fluid, SideCells, TintPosition,
+};
 use mcrs_minecraft_mesh_block::cube_face::CubeFace;
 use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
 use mcrs_minecraft_mesh_block::smooth_light::LightState;
@@ -186,6 +188,7 @@ pub(crate) fn build_one(
         fluid,
         light,
         ambient_occlusion: model_ambient_occlusion && emission == 0 && !shapes_only,
+        tint_position: tint_position(state),
         variants,
     })
 }
@@ -519,6 +522,19 @@ fn tint_of(state: &BlockStateKey, layer: Option<u32>) -> Tint {
     layers.get(layer as usize).copied().unwrap_or(Tint::None)
 }
 
+fn tint_position(state: &BlockStateKey) -> TintPosition {
+    let name = state.name.strip_prefix("minecraft:").unwrap_or(&state.name);
+    let upper = state
+        .props
+        .iter()
+        .any(|(key, value)| key == "half" && value == "upper");
+    if upper && matches!(name, "tall_grass" | "large_fern") {
+        TintPosition::Below
+    } else {
+        TintPosition::Own
+    }
+}
+
 fn split_cube(quads: &[BakedFace]) -> (Option<[usize; 6]>, Vec<usize>) {
     let mut faces = [usize::MAX; 6];
     let mut extras = Vec::new();
@@ -586,6 +602,70 @@ fn near_uv([u, v]: [f32; 2], [want_u, want_v]: [f32; 2]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_tints_of_the_recorded_block_states_are_those_of_the_client() {
+        use mcrs_minecraft_mesh_block::block::TintPosition;
+        use mcrs_minecraft_mesh_format::tint::{Tint, WHITE, fixed_color};
+        use mcrs_minecraft_wire::Hex;
+
+        #[derive(serde::Deserialize)]
+        struct Fixture {
+            biomes: Vec<[String; 5]>,
+            blocks: Vec<Row>,
+        }
+
+        #[derive(serde::Deserialize)]
+        struct Row {
+            block: String,
+            tints: Vec<[String; 3]>,
+        }
+
+        let recorded: Fixture =
+            serde_json::from_str(&mcrs_minecraft_fixtures::fixture("biome_tint").text()).unwrap();
+        let hex = |text: &String| Hex::parse_u32(text).unwrap();
+        let biome = |name: &str| recorded.biomes.iter().find(|row| row[0] == name).unwrap();
+        let (plains, cherry) = (biome("minecraft:plains"), biome("minecraft:cherry_grove"));
+        let color = |tint: Tint, biome: &[String; 5]| match tint {
+            Tint::None => WHITE,
+            Tint::Fixed(index) => fixed_color(index),
+            Tint::Grass | Tint::Foliage | Tint::DryFoliage | Tint::Water => {
+                hex(&biome[tint.index() as usize])
+            }
+        };
+
+        for row in &recorded.blocks {
+            let block = row.block.as_str();
+            let (name, props) = block.split_once('[').unwrap_or((block, ""));
+            let state = crate::block_state_key::BlockStateKey {
+                name: name.to_owned(),
+                props: props
+                    .trim_end_matches(']')
+                    .split_terminator(',')
+                    .map(|prop| {
+                        let (key, value) = prop.split_once('=').unwrap();
+                        (key.to_owned(), value.to_owned())
+                    })
+                    .collect(),
+            };
+            let across = match super::tint_position(&state) {
+                TintPosition::Own => cherry,
+                TintPosition::Below => plains,
+            };
+            let expected: Vec<[u32; 3]> = row
+                .tints
+                .iter()
+                .map(|layer| layer.each_ref().map(hex))
+                .collect();
+            let actual: Vec<[u32; 3]> = (0..expected.len() as u32)
+                .map(|layer| {
+                    let tint = super::tint_of(&state, Some(layer));
+                    [plains, cherry, across].map(|biome| color(tint, biome))
+                })
+                .collect();
+            assert_eq!(actual, expected, "{block}");
+        }
+    }
+
     fn every_state_drawn_in_code_bakes_with_its_entity_textures() {
         let corpus = crate::block_catalog::corpus();
         let mut sprites = SpriteRegistry::default();

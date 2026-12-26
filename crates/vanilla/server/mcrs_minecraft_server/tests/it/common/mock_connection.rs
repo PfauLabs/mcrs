@@ -90,7 +90,7 @@ pub fn register_player_at(
     if !world.contains_resource::<PlayerSessionCounter>() {
         world.init_resource::<PlayerSessionCounter>();
     }
-    let session = world.resource_mut::<PlayerSessionCounter>().next();
+    let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = world
         .spawn(SessionBundle::placed(session, SessionPlacement::new(place)))
         .id();

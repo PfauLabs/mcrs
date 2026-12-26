@@ -2,7 +2,9 @@ use bevy_app::{App, AppExit};
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
-use mcrs_minecraft_engine_server::{DataPack, DimensionWorldsPlugin, ServerCorePlugin};
+use mcrs_minecraft_engine_server::{
+    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder,
+};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -158,7 +160,7 @@ fn a_world_opens_again_with_its_seed_and_its_settings() {
         prepare(&dir);
         let host = Uuid::from_u128(7);
         let first = started(DimensionWorldsPlugin {
-            world: Some(dir.clone()),
+            world: Some(WorldFolder::Save(dir.clone())),
             seed: 42,
             default_game_mode,
             host: Some(WorldHost {
@@ -182,7 +184,7 @@ fn a_world_opens_again_with_its_seed_and_its_settings() {
         drop(first);
 
         let second = started(DimensionWorldsPlugin {
-            world: Some(dir.clone()),
+            world: Some(WorldFolder::Save(dir.clone())),
             seed: 9,
             ..Default::default()
         });
@@ -223,7 +225,7 @@ fn a_world_that_does_not_read_does_not_start_and_keeps_its_files() {
     std::fs::write(dir.join("level.dat_old"), b"damaged").unwrap();
 
     let app = started(DimensionWorldsPlugin {
-        world: Some(dir.clone()),
+        world: Some(WorldFolder::Save(dir.clone())),
         ..Default::default()
     });
 
@@ -254,7 +256,7 @@ fn a_held_world_does_not_start_unless_its_lock_is_handed_in() {
     let dir = scratch("held");
     let lock = SaveLock::take(&dir).unwrap();
     let plugin = || DimensionWorldsPlugin {
-        world: Some(dir.clone()),
+        world: Some(WorldFolder::Save(dir.clone())),
         ..Default::default()
     };
 

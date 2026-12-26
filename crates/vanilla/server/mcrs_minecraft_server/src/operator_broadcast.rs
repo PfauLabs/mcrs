@@ -25,7 +25,7 @@ fn broadcast_to_operators(
     let Some(ops) = ops else {
         return;
     };
-    let operators: SmallVec<[PlayerSession; 8]> = targets
+    let operators: SmallVec<[PlayerSession; 2]> = targets
         .players
         .iter()
         .filter(|player| player.session != broadcast.receiver && ops.get(&player.uuid).is_some())

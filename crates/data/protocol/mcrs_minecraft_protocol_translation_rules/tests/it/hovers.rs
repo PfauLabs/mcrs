@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, HoverItem, Hovers, KeySubstitute, ObjectContent, any_uuid,
+    AtlasSubstitute, HoverItem, Hovers, KeySubstitute, ObjectContent,
 };
 
 static KEYS: [KeySubstitute; 2] = [
@@ -32,7 +32,7 @@ fn hovers(item: fn(&Hovers, &mut NbtCompound) -> HoverItem) -> Hovers {
         layouts: None,
         keys: &KEYS,
         item,
-        uuid: any_uuid,
+        uuid: None,
         atlases: &[AtlasSubstitute {
             atlas: "minecraft:new_atlas",
             substitute: "minecraft:old_atlas",

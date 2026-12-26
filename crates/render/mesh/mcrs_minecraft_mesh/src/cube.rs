@@ -1,7 +1,7 @@
 use mcrs_minecraft_mesh_block::smooth_light::VertexLight;
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_AO, FACE_AO_CORNER_BITS, FACE_BLOCK_LIGHT, FACE_LIGHT_CORNER_BITS, FACE_SKY_LIGHT,
-    FACE_WORDS,
+    FACE_AO, FACE_AO_CORNER_BITS, FACE_AO_HIGH, FACE_BLOCK_LIGHT, FACE_LIGHT_CORNER_BITS,
+    FACE_SKY_LIGHT, FACE_WORDS,
 };
 
 pub(super) fn set_corners(words: &mut [u32; FACE_WORDS], ao: [u32; 4], light: [VertexLight; 4]) {
@@ -21,7 +21,8 @@ pub(super) fn set_corners(words: &mut [u32; FACE_WORDS], ao: [u32; 4], light: [V
         block |= quarter(light.block) << (corner as u32 * FACE_LIGHT_CORNER_BITS);
         sky |= quarter(light.sky) << (corner as u32 * FACE_LIGHT_CORNER_BITS);
     }
-    FACE_AO.set(words, codes);
+    FACE_AO.set(words, codes & FACE_AO.max());
+    FACE_AO_HIGH.set(words, codes >> FACE_AO.bits);
     FACE_BLOCK_LIGHT.set(words, block);
     FACE_SKY_LIGHT.set(words, sky);
 }

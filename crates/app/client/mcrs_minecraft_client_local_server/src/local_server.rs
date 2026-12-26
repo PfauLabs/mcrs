@@ -12,6 +12,7 @@ use mcrs_minecraft_client_local_world::{
 use mcrs_minecraft_client_options::VIEW_DISTANCE_DEFAULT;
 use mcrs_minecraft_client_session::{JoinedGame, RequestedViewDistance};
 use mcrs_minecraft_client_world_time::{LocalWorldPause, world_ticks_run};
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnTraceSender, ColumnTracing, column_trace_channel,
@@ -21,7 +22,7 @@ use mcrs_minecraft_engine_host::WorldOpenError;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
-    ServerThreadError,
+    ServerThreadError, WorldFolder,
 };
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel, WorldHost};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
@@ -146,7 +147,7 @@ fn ready_to_open(waiting: Res<WaitingOpen>, running: Option<Res<LocalServerThrea
         reason = "the server build allocates only on the frame that opens a local world"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(43))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(33))]
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -295,7 +296,7 @@ fn build_server(
         let base = server_plugins(&settings);
         let plugins = MinecraftServerPlugins {
             worlds: DimensionWorldsPlugin {
-                world: Some(folder),
+                world: Some(WorldFolder::Save(folder)),
                 column_traces,
                 ops: OpList::new(
                     std::iter::once(OpListEntry {
@@ -313,6 +314,7 @@ fn build_server(
                 host: Some(profile),
                 spawn: settings.world.spawn,
                 synchronous_writes: SynchronousWrites::Off,
+                max_view_distance: MaxViewDistance::MAX,
                 ..Default::default()
             },
             network: ServerNetworkPlugin {

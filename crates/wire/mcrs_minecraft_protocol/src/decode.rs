@@ -49,8 +49,8 @@ impl PacketDecoder {
         self.buf.reserve(additional);
     }
 
-    pub fn release_decompressor(&mut self) {
-        self.inflater = None;
+    pub fn into_unread(self) -> BytesMut {
+        self.buf
     }
 }
 

@@ -1,6 +1,7 @@
 use std::num::NonZeroU8;
 
 use glam::DVec3;
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
@@ -23,6 +24,7 @@ use mcrs_minecraft_loot_condition_bake::{
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -30,6 +32,7 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
+use serde::Deserialize;
 
 use crate::fixture::loot_registries;
 use crate::host::{Mob, Mobs};
@@ -698,8 +701,20 @@ fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
             ("type".to_owned(), kind.into()),
             (field.to_owned(), NbtTag::Byte(value)),
         ]));
-        let decoded: Result<ConditionFile, _> = from_tag(tag);
-        assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
+        let chance = NbtTag::Compound(NbtCompound::from_iter([
+            ("type".to_owned(), "minecraft:conditional".into()),
+            ("condition".to_owned(), tag.clone()),
+            ("on_true".to_owned(), NbtTag::Int(1)),
+            ("on_false".to_owned(), NbtTag::Int(0)),
+        ]));
+        let nested = NbtTag::Compound(NbtCompound::from_iter([
+            ("type".to_owned(), "minecraft:random_chance".into()),
+            ("chance".to_owned(), chance),
+        ]));
+        for tag in [tag, nested] {
+            let decoded: Result<ConditionFile, _> = from_tag(tag);
+            assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
+        }
     }
 }
 
@@ -791,7 +806,8 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
             ("probability".to_owned(), probability.into()),
         ]);
         let list = NbtTag::List(vec![entry.into()]);
-        let mut value = AttributeValue::read(AttributeType::AmbientParticles, &list)
+        let list = DataValue::deserialize(TagDeserializer(&list)).expect("a list");
+        let mut value = AttributeValue::read(AttributeType::AmbientParticles, list.as_ref())
             .expect("an ambient particle");
         if let AttributeValue::AmbientParticles(particles) = &mut value {
             for particle in particles {

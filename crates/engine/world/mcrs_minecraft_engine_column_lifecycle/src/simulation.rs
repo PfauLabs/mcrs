@@ -7,6 +7,7 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::column_loading::ColumnLoading;
 use crate::coverage::Coverage;
+use crate::span_coverage::SpanCoverage;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::RandomTickIndex;
@@ -26,7 +27,7 @@ impl Default for SimulationDistance {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SimulationArea {
     pub center: SectionPos,
     pub horizontal: u8,
@@ -77,34 +78,27 @@ struct SectionBox {
 }
 
 impl SectionBox {
-    fn holds_column(self, column: ColumnPos) -> bool {
-        (self.min.x..=self.max.x).contains(&column.x)
-            && (self.min.z..=self.max.z).contains(&column.z)
+    fn columns(self) -> impl Iterator<Item = ColumnPos> {
+        let SectionBox { min, max } = self;
+        (min.z..=max.z).flat_map(move |z| (min.x..=max.x).map(move |x| ColumnPos::new(x, z)))
     }
 
-    fn outside(self, other: Option<Self>) -> impl Iterator<Item = SectionPos> {
-        let SectionBox { min, max } = self;
-        (min.z..=max.z)
-            .flat_map(move |z| (min.x..=max.x).map(move |x| ColumnPos::new(x, z)))
-            .flat_map(move |column| {
-                let (below, above) = match other.filter(|other| other.holds_column(column)) {
-                    Some(other) => (
-                        min.y..=max.y.min(other.min.y.saturating_sub(1)),
-                        min.y.max(other.max.y.saturating_add(1))..=max.y,
-                    ),
-                    None => (min.y..=max.y, max.y.saturating_add(1)..=max.y),
-                };
-                below
-                    .chain(above)
-                    .map(move |y| SectionPos::new(column.x, y, column.z))
-            })
+    fn sections(self) -> Option<RangeInclusive<i32>> {
+        (self.min.y <= self.max.y).then_some(self.min.y..=self.max.y)
+    }
+
+    fn sections_at(self, column: ColumnPos) -> Option<RangeInclusive<i32>> {
+        let holds = (self.min.x..=self.max.x).contains(&column.x)
+            && (self.min.z..=self.max.z).contains(&column.z);
+        self.sections().filter(|_| holds)
     }
 }
 
 #[derive(Component, Debug, Default)]
 pub struct SectionSimulation {
-    block_ticking: Coverage<SectionPos>,
-    entity_ticking: Coverage<SectionPos>,
+    held: Coverage<SimulationArea>,
+    block_ticking: SpanCoverage,
+    entity_ticking: SpanCoverage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,10 +116,23 @@ enum Change {
 #[cfg(any(test, feature = "test-support"))]
 impl FromIterator<SectionPos> for SectionSimulation {
     fn from_iter<I: IntoIterator<Item = SectionPos>>(sections: I) -> Self {
+        let mut sections: Vec<SectionPos> = sections.into_iter().collect();
+        sections.sort_unstable_by_key(|pos| (pos.x, pos.z, pos.y));
+        sections.dedup();
         let mut simulation = Self::default();
-        for pos in sections {
-            simulation.block_ticking.raise([pos], |_| {});
-            simulation.entity_ticking.raise([pos], |_| {});
+        for run in sections.chunk_by(|below, above| {
+            (below.x, below.z, below.y.saturating_add(1)) == (above.x, above.z, above.y)
+        }) {
+            let (Some(first), Some(last)) = (run.first(), run.last()) else {
+                continue;
+            };
+            let column = ColumnPos::new(first.x, first.z);
+            for coverage in [
+                &mut simulation.block_ticking,
+                &mut simulation.entity_ticking,
+            ] {
+                coverage.raise(column, &(first.y..=last.y), None, |_| {});
+            }
         }
         simulation
     }
@@ -145,46 +152,70 @@ impl SectionSimulation {
         old: Option<SimulationArea>,
         new: Option<SimulationArea>,
         section_y: &RangeInclusive<i32>,
-        mut changed: impl FnMut(SectionPos, Ticking, Change),
+        mut changed: impl FnMut(ColumnPos, RangeInclusive<i32>, Ticking, Change),
     ) {
+        if old == new {
+            return;
+        }
+        let (old, new) = self.held.shift(old, new, |area| {
+            tracing::error!(?area, "lowered a simulated area that was never raised");
+        });
         shift_coverage(
             &mut self.block_ticking,
             old.map(|area| area.widened().within(section_y)),
             new.map(|area| area.widened().within(section_y)),
-            |pos, change| changed(pos, Ticking::Block, change),
+            |column, sections, change| changed(column, sections, Ticking::Block, change),
         );
         shift_coverage(
             &mut self.entity_ticking,
             old.map(|area| area.within(section_y)),
             new.map(|area| area.within(section_y)),
-            |pos, change| changed(pos, Ticking::Entity, change),
+            |column, sections, change| changed(column, sections, Ticking::Entity, change),
         );
     }
 }
 
 fn shift_coverage(
-    coverage: &mut Coverage<SectionPos>,
+    coverage: &mut SpanCoverage,
     old: Option<SectionBox>,
     new: Option<SectionBox>,
-    mut changed: impl FnMut(SectionPos, Change),
+    mut changed: impl FnMut(ColumnPos, RangeInclusive<i32>, Change),
 ) {
     if old == new {
         return;
     }
-    if let Some(old) = old {
-        coverage.lower(
-            old.outside(new),
-            |pos| changed(pos, Change::Stopped),
-            |section| {
+    if let Some(old) = old
+        && let Some(sections) = old.sections()
+    {
+        for column in old.columns() {
+            let kept = new.and_then(|new| new.sections_at(column));
+            if kept.as_ref() == Some(&sections) {
+                continue;
+            }
+            let held = coverage.lower(column, &sections, kept.as_ref(), |left| {
+                changed(column, left, Change::Stopped);
+            });
+            if !held {
                 tracing::error!(
-                    ?section,
-                    "lowered a simulated section that was never raised"
+                    ?column,
+                    ?sections,
+                    "lowered a simulated column that was never raised"
                 );
-            },
-        );
+            }
+        }
     }
-    if let Some(new) = new {
-        coverage.raise(new.outside(old), |pos| changed(pos, Change::Started));
+    if let Some(new) = new
+        && let Some(sections) = new.sections()
+    {
+        for column in new.columns() {
+            let held = old.and_then(|old| old.sections_at(column));
+            if held.as_ref() == Some(&sections) {
+                continue;
+            }
+            coverage.raise(column, &sections, held.as_ref(), |entered| {
+                changed(column, entered, Change::Started);
+            });
+        }
     }
 }
 
@@ -213,11 +244,16 @@ impl Dimensions<'_, '_> {
             return;
         };
         let mut random_ticks = self.random_ticks.as_deref_mut();
-        simulation.shift(old, new, loading.section_y(), |pos, ticking, change| {
-            if let (Ticking::Entity, Some(index)) = (ticking, random_ticks.as_deref_mut()) {
-                index.set_random_ticked(pos, change == Change::Started);
-            }
-        });
+        simulation.shift(
+            old,
+            new,
+            loading.section_y(),
+            |column, sections, ticking, change| {
+                if let (Ticking::Entity, Some(index)) = (ticking, random_ticks.as_deref_mut()) {
+                    index.set_random_ticked(column, sections, change == Change::Started);
+                }
+            },
+        );
     }
 }
 
@@ -337,8 +373,6 @@ mod tests {
     use crate::ticket::TicketPlugin;
     use bevy_app::{App, FixedUpdate};
     use mcrs_minecraft_engine_section::SectionIndex;
-    use mcrs_voxel::ColumnPos;
-    use rustc_hash::FxHashSet;
 
     fn covered(areas: &[Option<SimulationArea>], pos: SectionPos, ring: u32) -> bool {
         (-4..=4).contains(&pos.y)
@@ -363,8 +397,11 @@ mod tests {
         let verticals = [0, 1, 3, u8::MAX];
         let mut simulation = SectionSimulation::default();
         let mut areas: [Option<SimulationArea>; 3] = [None; 3];
-        let mut block_ticking = FxHashSet::default();
-        let mut entity_ticking = FxHashSet::default();
+
+        let positions: Vec<SectionPos> = (-10..=10)
+            .flat_map(|z| (-10..=10).map(move |x| (x, z)))
+            .flat_map(|(x, z)| (-8..=8).map(move |y| SectionPos::new(x, y, z)))
+            .collect();
 
         for step in 0..200 {
             let slot = next(3) as usize;
@@ -373,18 +410,40 @@ mod tests {
                 horizontal: next(3) as u8,
                 vertical: verticals[next(4) as usize],
             });
-            simulation.shift(areas[slot], area, &(-4..=4), |pos, ticking, change| {
-                let set = match ticking {
-                    Ticking::Block => &mut block_ticking,
-                    Ticking::Entity => &mut entity_ticking,
-                };
-                let applied = match change {
-                    Change::Started => set.insert(pos),
-                    Change::Stopped => set.remove(&pos),
-                };
-                assert!(applied, "step {step}: {pos:?} changed to {change:?} twice");
-            });
+            let mut events = Vec::new();
+            simulation.shift(
+                areas[slot],
+                area,
+                &(-4..=4),
+                |column, sections, ticking, change| {
+                    events.extend(sections.map(|y| {
+                        let pos = SectionPos::new(column.x, y, column.z);
+                        (pos, ticking, change)
+                    }));
+                },
+            );
+            let before = areas;
             areas[slot] = area;
+
+            let mut expected = Vec::new();
+            for (ticking, ring) in [(Ticking::Block, 1), (Ticking::Entity, 0)] {
+                for change in [Change::Stopped, Change::Started] {
+                    expected.extend(
+                        positions
+                            .iter()
+                            .filter(|&&pos| {
+                                let was = covered(&before, pos, ring);
+                                let is = covered(&areas, pos, ring);
+                                match change {
+                                    Change::Stopped => was && !is,
+                                    Change::Started => !was && is,
+                                }
+                            })
+                            .map(|&pos| (pos, ticking, change)),
+                    );
+                }
+            }
+            assert_eq!(events, expected, "step {step}");
 
             for x in -10..=10 {
                 for y in -8..=8 {
@@ -402,16 +461,45 @@ mod tests {
                             entity,
                             "step {step}: {pos:?}"
                         );
-                        assert_eq!(block_ticking.contains(&pos), block, "step {step}: {pos:?}");
-                        assert_eq!(
-                            entity_ticking.contains(&pos),
-                            entity,
-                            "step {step}: {pos:?}"
-                        );
                     }
                 }
             }
         }
+    }
+
+    #[test]
+    fn players_of_one_area_change_the_coverage_once() {
+        let area = |x| SimulationArea {
+            center: SectionPos::new(x, 0, 0),
+            horizontal: 2,
+            vertical: 0,
+        };
+        let (crowd, next) = (area(0), area(1));
+        let changed = (7 * 7 + 5 * 5, 7 * 7 * 3 + 5 * 5);
+        let moved = (7 + 5, 7 * 3 + 5);
+        let cases = [
+            (None, Some(crowd), (7 * 7 + 5 * 5, changed.1)),
+            (None, Some(crowd), (0, 0)),
+            (None, Some(crowd), (0, 0)),
+            (Some(crowd), Some(next), moved),
+            (Some(crowd), Some(next), (0, 0)),
+            (Some(crowd), Some(next), moved),
+            (Some(next), None, (0, 0)),
+            (Some(next), None, (0, 0)),
+            (Some(next), None, changed),
+        ];
+        let mut simulation = SectionSimulation::default();
+        for (step, (old, new, expected)) in cases.into_iter().enumerate() {
+            let (mut ranges, mut sections) = (0, 0);
+            simulation.shift(old, new, &(-4..=4), |_, changed, _, _| {
+                ranges += 1;
+                sections += changed.count();
+            });
+            assert_eq!((ranges, sections), expected, "step {step}");
+        }
+        assert!(simulation.held.iter().next().is_none());
+        assert!(simulation.block_ticking.is_empty());
+        assert!(simulation.entity_ticking.is_empty());
     }
 
     fn markers(app: &App, section: SectionPos, dim: Entity) -> (bool, bool) {

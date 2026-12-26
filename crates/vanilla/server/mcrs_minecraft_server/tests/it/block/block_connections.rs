@@ -1,8 +1,9 @@
+use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_registries::replace_registries;
+use mcrs_minecraft_engine_registries::install_registries;
 use mcrs_minecraft_engine_section::SectionIndex;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_item::Text;
@@ -20,12 +21,22 @@ use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 use super::block_place::{Placer, on_the_ground, placer_in, use_on};
 use super::block_support::{KEEP_SHAPE, P, World, block_at};
 use crate::host_app::PlayServer;
-use crate::support::{failed, placing_app_with, rows_hold, run_case, ticks, write_block};
+use crate::support::{
+    failed, loot_registries, placing_app_with, rows_hold, run_case, standalone_corpus, ticks,
+    write_block,
+};
 
 fn fence_placer(
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
 ) -> (PlayServer, Placer, BlockPos, Entity) {
-    let (mut server, placer, ground) = placer_in(placing_app_with(test_item_table()), ground);
+    fence_placer_in(placing_app_with(test_item_table()), ground)
+}
+
+fn fence_placer_in(
+    app: App,
+    ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
+) -> (PlayServer, Placer, BlockPos, Entity) {
+    let (mut server, placer, ground) = placer_in(app, ground);
     let world = server.world();
     let dimension = world.get::<InDimension>(placer.player).unwrap().0;
     let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
@@ -147,36 +158,35 @@ fn nether_fences_are_wooden(additions: &mut RegistryAdditions) {
     additions.embedded_packs.push("nether_fences".to_owned());
 }
 
-fn con_data_002_a_registry_reload_rebuilds_both_connection_tables() {
-    let (mut server, placer, ground, dimension) = fence_placer(on_the_ground);
-    let blocks = server.world().resource::<Blocks>();
-    let nether_fence = blocks
-        .default_state("minecraft:nether_brick_fence")
-        .unwrap();
-    let fence = blocks.default_state("minecraft:oak_fence").unwrap();
-    let entry = blocks.block("minecraft:oak_fence").unwrap();
-    let fence_east = entry
-        .with_text(entry.default_state_id, "east", "true")
-        .unwrap();
-    let target = ground + Direction::Up.normal();
-    let east = target + Direction::East.normal();
-    let rewrite = |server: &mut PlayServer, pos, new_state| {
-        write_block(server, dimension, pos, new_state, KEEP_SHAPE);
-        ticks(server, 2);
-    };
-
-    rewrite(&mut server, east, nether_fence);
-    server.queue(placer.anchor, &use_on(east, Direction::West, 1));
-    ticks(&mut server, 2);
-    assert_eq!(block_at(&mut server, dimension, target), fence);
-
-    rewrite(&mut server, target, BlockStateId::AIR);
-    let reg = test_registries_with(nether_fences_are_wooden);
-    replace_registries(server.world(), reg);
-    ticks(&mut server, 2);
-    server.queue(placer.anchor, &use_on(east, Direction::West, 2));
-    ticks(&mut server, 2);
-    assert_eq!(block_at(&mut server, dimension, target), fence_east);
+fn con_data_002_a_block_tag_of_a_pack_present_at_start_changes_the_fence_connections() {
+    for (registries, connects) in [
+        (test_registries_with(nether_fences_are_wooden), true),
+        (loot_registries().clone(), false),
+    ] {
+        let mut app = placing_app_with(test_item_table());
+        let (blocks, items) = standalone_corpus();
+        install_registries(app.world_mut(), registries, blocks.clone(), items.clone()).unwrap();
+        let (mut server, placer, ground, dimension) = fence_placer_in(app, on_the_ground);
+        let blocks = server.world().resource::<Blocks>();
+        let nether_fence = blocks
+            .default_state("minecraft:nether_brick_fence")
+            .unwrap();
+        let entry = blocks.block("minecraft:oak_fence").unwrap();
+        let fence = entry
+            .with_text(
+                entry.default_state_id,
+                "east",
+                if connects { "true" } else { "false" },
+            )
+            .unwrap();
+        let target = ground + Direction::Up.normal();
+        let east = target + Direction::East.normal();
+        write_block(&mut server, dimension, east, nether_fence, KEEP_SHAPE);
+        ticks(&mut server, 2);
+        server.queue(placer.anchor, &use_on(east, Direction::West, 1));
+        ticks(&mut server, 2);
+        assert_eq!(block_at(&mut server, dimension, target), fence);
+    }
 }
 
 fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_has_no_connection()
@@ -401,7 +411,7 @@ fn connections_on_place_and_change() {
     );
     run_case(
         &mut failed,
-        con_data_002_a_registry_reload_rebuilds_both_connection_tables,
+        con_data_002_a_block_tag_of_a_pack_present_at_start_changes_the_fence_connections,
     );
     run_case(&mut failed, plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_has_no_connection);
     run_case(

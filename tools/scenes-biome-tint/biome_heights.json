@@ -1,0 +1,118 @@
+{
+ "name": "biome_heights",
+ "description": "Plants and water across a horizontal border of plains and dark_forest, then water across a border of plains and cherry_grove.",
+ "resolution": [
+  320,
+  180
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "chunkSectionFadeInTime": "0.0"
+ },
+ "script": [
+  {
+   "commands": [
+    "time set 6000",
+    "weather clear",
+    "tick freeze"
+   ]
+  },
+  {
+   "command": "fillbiome -16 -56 0 31 -49 47 minecraft:dark_forest"
+  },
+  {
+   "commands": [
+    "fill 0 -60 16 12 -58 16 minecraft:grass_block strict",
+    "setblock 0 -57 16 minecraft:tall_grass[half=lower] strict",
+    "setblock 0 -56 16 minecraft:tall_grass[half=upper] strict",
+    "setblock 3 -57 16 minecraft:grass_block strict",
+    "setblock 3 -56 16 minecraft:short_grass strict",
+    "fill 6 -57 16 6 -56 16 minecraft:sugar_cane strict",
+    "fill 9 -57 16 9 -56 16 minecraft:oak_leaves[persistent=true] strict",
+    "fill 12 -57 16 12 -56 16 minecraft:water strict"
+   ]
+  },
+  {
+   "camera": {
+    "position": [
+     6.0,
+     -51.0,
+     4.0
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_tints": "heights",
+   "blocks": [
+    [
+     0,
+     -57,
+     16,
+     0,
+     -56,
+     16
+    ],
+    [
+     3,
+     -57,
+     16,
+     3,
+     -56,
+     16
+    ],
+    [
+     6,
+     -57,
+     16,
+     6,
+     -56,
+     16
+    ],
+    [
+     9,
+     -57,
+     16,
+     9,
+     -56,
+     16
+    ],
+    [
+     12,
+     -57,
+     16,
+     12,
+     -56,
+     16
+    ]
+   ]
+  },
+  {
+   "command": "fillbiome -16 -56 0 31 -49 47 minecraft:cherry_grove"
+  },
+  {
+   "observe_tints": "water_at_two_heights",
+   "blocks": [
+    [
+     12,
+     -57,
+     16,
+     12,
+     -56,
+     16
+    ]
+   ]
+  }
+ ]
+}

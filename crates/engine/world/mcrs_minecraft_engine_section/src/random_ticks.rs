@@ -1,4 +1,7 @@
+use std::ops::RangeInclusive;
+
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_random_tick::{
     RandomTickTable, SectionStreams, Spread, TickingPositions, TickingSectionMut, block_tile,
 };
@@ -13,7 +16,7 @@ use crate::tile_batch::TileBatch;
 
 #[derive(Resource, Debug)]
 pub struct RandomTickIndex {
-    table: RandomTickTable,
+    table: Baked<RandomTickTable>,
     tiles: FxHashMap<ColumnPos, BlockTile>,
     palette: PaletteBuffer,
     order: Vec<ColumnPos>,
@@ -26,7 +29,7 @@ fn tile_of(pos: SectionPos) -> ColumnPos {
 
 impl RandomTickIndex {
     #[must_use]
-    pub fn new(table: RandomTickTable) -> Self {
+    pub fn new(table: Baked<RandomTickTable>) -> Self {
         Self {
             table,
             tiles: FxHashMap::default(),
@@ -62,9 +65,14 @@ impl RandomTickIndex {
         }
     }
 
-    pub fn set_random_ticked(&mut self, pos: SectionPos, random_ticked: bool) {
-        if let Some(tile) = self.tiles.get_mut(&tile_of(pos)) {
-            tile.set_random_ticked(pos, random_ticked);
+    pub fn set_random_ticked(
+        &mut self,
+        column: ColumnPos,
+        sections: RangeInclusive<i32>,
+        random_ticked: bool,
+    ) {
+        if let Some(tile) = self.tiles.get_mut(&block_tile(column)) {
+            tile.set_random_ticked(column, sections, random_ticked);
         }
     }
 
@@ -137,6 +145,10 @@ mod tests {
     use mcrs_minecraft_volume_paletted::PalettedSection;
     use mcrs_voxel::BlockStateId;
 
+    fn table_of(state: BlockStateId) -> Baked<RandomTickTable> {
+        Baked::new(RandomTickTable::new([state], |_| RandomTicks::BLOCK))
+    }
+
     fn draw(index: &mut RandomTickIndex, owns: impl Fn(ColumnPos) -> bool + Sync) -> RandomListing {
         let mut out = RandomListing::default();
         let streams = StreamSeed::new(0, "minecraft:overworld").sections(GameTick(0));
@@ -166,7 +178,7 @@ mod tests {
     #[test]
     fn each_section_of_a_tile_answers_with_its_own_ticking_positions() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
-        let mut index = RandomTickIndex::new(RandomTickTable::new([grass], |_| RandomTicks::BLOCK));
+        let mut index = RandomTickIndex::new(table_of(grass));
         let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
         let air = air_section();
         let sections = [
@@ -214,7 +226,7 @@ mod tests {
     #[test]
     fn a_listing_holds_the_owned_columns_of_random_ticked_sections() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
-        let mut index = RandomTickIndex::new(RandomTickTable::new([grass], |_| RandomTicks::BLOCK));
+        let mut index = RandomTickIndex::new(table_of(grass));
         let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
         let air = air_section();
         let sections = [
@@ -259,7 +271,7 @@ mod tests {
     #[test]
     fn tiles_drawn_on_threads_give_the_listing_of_one_thread() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
-        let mut index = RandomTickIndex::new(RandomTickTable::new([grass], |_| RandomTicks::BLOCK));
+        let mut index = RandomTickIndex::new(table_of(grass));
         let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
         for x in -4..4 {
             for z in -4..4 {
@@ -283,14 +295,14 @@ mod tests {
     #[test]
     fn a_section_is_listed_while_it_is_loaded_random_ticked_and_holds_a_ticking_state() {
         let grass = BlockStateId::checked(1, 2).expect("a state past air");
-        let table = RandomTickTable::new([grass], |_| RandomTicks::BLOCK);
+        let table = table_of(grass);
         let mut app = App::new();
         app.insert_resource(RandomTickIndex::new(table));
         let pos = SectionPos::new(5, 0, -3);
         let set_random_ticked = |app: &mut App, random_ticked: bool| {
             app.world_mut()
                 .resource_mut::<RandomTickIndex>()
-                .set_random_ticked(pos, random_ticked);
+                .set_random_ticked(ColumnPos::from(pos), pos.y..=pos.y, random_ticked);
         };
         let grass_section = ChunkBlocks::new(SectionStates::homogeneous(grass));
         let land = |app: &mut App, blocks: &ChunkBlocks| {

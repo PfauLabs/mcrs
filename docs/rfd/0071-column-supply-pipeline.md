@@ -325,6 +325,16 @@ rate is above the target. The count also bounds the cost of the spawns in one ti
 measure commit measures that cost. Open question 1 asks whether a want must stop depending on
 the spawn of an entity.
 
+### Tickets by area
+
+A hot ticket writes one message for its area: hold, release or move. The dimension counts the
+holders of each area. Only the first holder raises the columns of the area, and only the last
+holder lowers them. A move that empties one area and enters another changes only the columns that
+differ. Two holders share a count only when their areas are equal.
+
+The sections of a simulation area follow the same rule. Without the count, each player that joins,
+moves or leaves repeats the work of the other players at the same place.
+
 ### 2. Store existence
 
 Determination 9 names this step. Its details are proposed unless a determination states them. The
@@ -1009,3 +1019,5 @@ the pull request, and the review pass of RFD 1 has not run.
 2026-12-24: the branch builds the design. The staging release uses pin counts and a bound in
 columns, not the release rule of the first text. The merge by move, the byte budgets of the
 generator and the batched light epochs are not built. Section "Result" gives the measurement.
+
+2026-12-25: adds the section "Tickets by area".

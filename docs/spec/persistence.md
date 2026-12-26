@@ -61,6 +61,8 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
   - the world of the dimension has a section of the column loaded, or a section that waits for its load;
   - the view of a player contains the column or one of the eight columns around it;
   - a read of the column waits for its answer.
+- **Read-only world**: a world that the plugin configuration opens only for reading
+  (SAVE-READONLY-001).
 - **Saved data file**: a gzip NBT file below `data/`, with the layout of SAVE-DATA-001.
 - **Unknown field**: a field in a save file that the field set of this document does not list.
 
@@ -304,12 +306,15 @@ and the kind of lock; semantic for the rest. Confidence: medium.
 ## SAVE-LOCK-002: The lock of a save directory in mcrs
 
 1. The server takes the lock of SAVE-LOCK-001 when it opens a save directory, before it reads or
-   writes another file of it. It writes the content of SAVE-LOCK-001 and tries the lock with no
-   wait. When the host gives the server a lock that the host holds on that save directory, the
-   server keeps that lock and takes no second lock. Steps 4 and 5 then apply to the given lock.
-2. When another process holds the lock, the server does not start. It writes no other file of the
-   save directory. The start returns an error of its own type. A caller can tell this error from
-   another I/O error, and the error names the save directory.
+   writes another file of it. It tries the lock with no wait. When it holds the lock, it writes the
+   content of SAVE-LOCK-001. When the host gives the server a lock that the host holds on that save
+   directory, the server keeps that lock and takes no second lock. Steps 4 and 5 then apply to the
+   given lock. When the given lock is a shared lock, the server does not start. The start returns
+   an error of its own type that names the save directory, and `session.lock` does not change.
+2. When another process holds the lock, the server does not start. It changes no file of the save
+   directory, and `session.lock` keeps its content and its modification time. The start returns an
+   error of its own type. A caller can tell this error from another I/O error, and the error names
+   the save directory.
 3. The lock is an exclusive lock on the whole of `session.lock`, which the game sees as locked,
    and which sees the lock of the game. The kind for each system is:
    - Linux: an open file description lock (`F_OFD_SETLK`). It conflicts with the POSIX record
@@ -325,7 +330,8 @@ and the kind of lock; semantic for the rest. Confidence: medium.
    these properties, so mcrs does not use it for its own lock.
 5. The server holds the lock until the shutdown of SAVE-SHUTDOWN-001 has made its last write. Then
    it releases the lock. It does not remove `session.lock`.
-6. A server with no save directory takes no lock.
+6. A server with no save directory takes no lock. A read-only world takes the lock of SAVE-LOCK-003
+   and not this lock.
 7. The world list of the mcrs client tests the lock as SAVE-LOCK-001 states.
 8. A delete of the mcrs client takes the lock before it removes a file. When another process holds
    the lock, the delete removes no file. The delete removes `session.lock` while it still holds
@@ -346,11 +352,34 @@ hand-over of steps 1 and 10: no other process can take a new world between the c
 start. `source_suggested` for the claim that the vanilla client does the same: it takes the lock
 when it makes the folder and gives the same lock to its local server (SAVE-NEW-001, step 1). No
 tool can drive the create of the vanilla client yet, so no experiment confirms it (issue #973).
+`design` for the order of step 1: the game writes the content before it tries the lock, and a
+refused writer must not change a world that a reader holds.
 `source_suggested` for the content of step 1 and for the lock of the game that step 3 must meet.
 `design` for the kind of lock of mcrs in steps 3 and 4. On macOS, two processes show that a
 `flock` lock and a POSIX record lock conflict in both directions. In one process, a second handle
 sees a `flock` lock as held. Kind: file format for steps 1 and 3; semantic for the rest.
 Confidence: medium.
+
+## SAVE-LOCK-003: The shared lock of a read-only world
+
+1. The server opens `session.lock` for read before it reads another file of the save directory. It
+   does not write to the file.
+2. The server tries a shared lock on the whole file with no wait. The kind for each system is the
+   kind of SAVE-LOCK-002, step 3, in its shared form.
+3. Several servers can hold the shared lock of one save directory at the same time. While one of
+   them holds it, the game and each mcrs server that writes see the save directory as locked.
+4. When another process holds the exclusive lock, the server does not start. The start returns the
+   error of SAVE-LOCK-002, step 2.
+5. When `session.lock` does not exist, the server does not make it. It writes a warning and runs
+   with no lock. Then nothing stops another process that writes to the save directory.
+6. The server releases the lock at the end of its shutdown.
+
+When the host gives the server an exclusive lock that the host holds on the save directory, the
+server keeps that lock.
+
+Provenance: `design`. Reason: a reader must stop a writer, because a writer can replace a record
+while the server reads it. A reader must not stop another reader. Kind: semantic. Confidence:
+medium. On macOS, two processes show steps 3 and 4.
 
 ## SAVE-NEW-001: A new world in the game
 
@@ -494,8 +523,11 @@ server does:
    check of `Data.DataVersion` of SAVE-VERSION-002, step 2, to `level.dat_old`. When the check
    passes, it reads `level.dat_old` as SAVE-LEVEL-001 states. The check and the read occur before
    the server renames a file.
-2. When the check and the read succeed, the server renames `level.dat_old` to `level.dat`. Then
-   it opens the world from that file, as SAVE-NEW-003, rows 1 and 2, state.
+2. When the check and the read succeed, the server opens the world from that level, as
+   SAVE-NEW-003, rows 1 and 2, state. When the world opens, the server renames `level.dat_old` to
+   `level.dat` before it writes another file. The read of the generation settings and the check of
+   the dimension list occur before the rename. When one of them fails, the server changes no file
+   of the save directory. A failure after the rename does not restore the name.
 3. When the read fails, the server does not start. The start returns an error that names
    `level.dat_old`. The server changes no file of the save directory.
 4. When the check fails, the server does not start. The start returns the error of
@@ -1607,6 +1639,9 @@ wait for the disk. Each other request leaves the tick free for the players. Kind
 
 ## SAVE-IO-011: The close of a dimension while the server runs
 
+This rule applies to a world that the server writes. SAVE-READONLY-001 states the close for a
+read-only world.
+
 A user of the library can close a dimension while the server runs. Later, the user can open a
 dimension with the same dimension key again. A close has these steps:
 
@@ -1884,6 +1919,50 @@ loads goes to the client. A restart is not necessary.
 Provenance: `design`. Reason: a generated column in the place of a saved column hides the failure
 from the players, and a later write of it destroys the saved column. Kind: durability. Confidence:
 high.
+
+## SAVE-READONLY-001: A read-only world
+
+A server that opens a read-only world reads the save directory and never changes it. No file and no
+directory below the save directory is made, changed, renamed or removed, from the start to the end
+of the process.
+
+**Open.** The server takes the lock of SAVE-LOCK-003. Then it opens the world with these
+differences from SAVE-NEW-003 and SAVE-LEVEL-002:
+
+1. When `level.dat` and `level.dat_old` are missing, the server does not start. The start returns an
+   error that names `level.dat`. The server makes no new world.
+2. When `world_gen_settings.dat` is missing, the server does not start. The start returns an error
+   that names the file.
+3. When only `level.dat_old` exists, the server reads it and does not rename it.
+4. A game mode or a difficulty of the plugin configuration applies to this run only.
+
+**Columns.** The data layer keeps each column of a write request in memory for as long as its
+dimension is open. A read request gets that column first (SAVE-IO-001), and then the column of the
+region file. A flush request completes with no record write. A generated column and a saved column
+with new light are also kept in memory (SAVE-COLUMN-005). No limit applies to this memory.
+
+**Damage.** The server makes no quarantine copy. A damaged column gets an unreadable answer
+(SAVE-QUARANTINE-002), and the world does not generate a replacement. Each message of the data
+layer about the column holds its damage. The pause of SAVE-QUARANTINE-001 does not apply.
+
+**Close.** When a dimension closes, its changes are lost. A dimension that opens again with the same
+dimension key gets the columns of the region files.
+
+**World state.** The server reads the weather, the game rules, the world clocks and the birth clock
+at the start. It never writes them.
+
+**Players.** The server reads and writes no player file. Each join is the join of a player with no
+player file.
+
+Results:
+
+- A player breaks a block and moves away until the column unloads. The player comes back, and the
+  block is still broken.
+- The server stops and starts again. The block is there.
+- A player changes the inventory, leaves and joins again. The player is at the spawn with the
+  default game mode and an empty inventory.
+
+Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high.
 
 ## SAVE-SHUTDOWN-001: Shutdown
 

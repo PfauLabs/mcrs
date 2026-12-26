@@ -2,6 +2,7 @@ use core::convert::Infallible;
 use core::fmt;
 
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags, FluidState};
 use mcrs_minecraft_block::placement_filter::{
     FaceShape, FaceTest, Offset, PlacementCondition, PlacementRule, StateMatch, SupportPredicate,
@@ -16,15 +17,15 @@ use mcrs_minecraft_registries::{Registries, TagEntry, Tags};
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::Kinds;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
 
 use crate::{code_rules, face_test};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockSupport {
-    subjects: Box<[Option<Subject>]>,
+    subjects: StateTable<Option<Subject>>,
     programs: Vec<Program>,
-    sets: Vec<FixedBitSet>,
+    sets: Box<[StateMask]>,
     air: BlockStateId,
     void_air: BlockStateId,
 }
@@ -115,17 +116,6 @@ impl fmt::Display for SupportIssue {
 }
 
 impl BlockSupport {
-    #[must_use]
-    pub fn inert(definitions: &BlockDefinitions) -> Self {
-        Self {
-            subjects: Box::default(),
-            programs: Vec::new(),
-            sets: Vec::new(),
-            air: definitions.default_state_of(Block::Air.id()),
-            void_air: definitions.default_state_of(Block::VoidAir.id()),
-        }
-    }
-
     pub fn bake(
         definitions: &BlockDefinitions,
         registries: &Registries,
@@ -141,7 +131,7 @@ impl BlockSupport {
         };
         let mut programs: Vec<(Option<&PlacementRule>, Option<DirectionSet>, Program)> = Vec::new();
         let mut code_programs: Vec<(Id<Block>, usize)> = Vec::new();
-        let mut subjects = vec![None; definitions.state_count()].into_boxed_slice();
+        let mut subjects = vec![None; definitions.state_count()];
         for entry in definitions.blocks() {
             baker.block = Some(entry.identifier.clone());
             for offset in 0..entry.state_count {
@@ -167,7 +157,7 @@ impl BlockSupport {
                         *slot = Some(Subject {
                             program,
                             part: part_of(entry, state),
-                            block: definitions.block_index(state),
+                            block: part_block(entry, state, definitions),
                         });
                     }
                     continue;
@@ -195,18 +185,28 @@ impl BlockSupport {
                     *slot = Some(Subject {
                         program,
                         part: part_of(entry, state),
-                        block: definitions.block_index(state),
+                        block: part_block(entry, state, definitions),
                     });
                 }
             }
         }
+        let subjects = StateTable::from_rows(subjects, |subject| {
+            subject.map(|subject| {
+                (
+                    subject.program,
+                    subject.part as u8,
+                    subject.block.map(Id::number),
+                )
+            })
+        })
+        .unwrap_or_default();
         let support = BlockSupport {
             subjects,
             programs: programs
                 .into_iter()
                 .map(|(_, _, program)| program)
                 .collect(),
-            sets: baker.sets,
+            sets: baker.sets.into_iter().map(StateMask::from).collect(),
             air: definitions.default_state_of(Block::Air.id()),
             void_air: definitions.default_state_of(Block::VoidAir.id()),
         };
@@ -266,7 +266,7 @@ impl BlockSupport {
     }
 
     fn subject(&self, state: BlockStateId) -> Option<Subject> {
-        self.subjects.get(state.index()).copied().flatten()
+        self.subjects.get(state).copied().flatten()
     }
 
     fn holds(&self, subject: Subject, other: BlockStateId, part: Part) -> bool {
@@ -393,6 +393,17 @@ fn code_program(
     ));
     code_programs.push((block, programs.len() - 1));
     Some(programs.len() - 1)
+}
+
+fn part_block(
+    entry: &BlockEntry,
+    state: BlockStateId,
+    definitions: &BlockDefinitions,
+) -> Option<Id<Block>> {
+    match part_of(entry, state) {
+        Part::Whole => None,
+        Part::Lower | Part::Upper => definitions.block_index(state),
+    }
 }
 
 fn part_of(entry: &BlockEntry, state: BlockStateId) -> Part {

@@ -5,8 +5,6 @@ use mcrs_minecraft_item_shape::shapes::{
 };
 use mcrs_minecraft_item_shape::{NoNames, RootId};
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::de::{self, DeserializeSeed};
 use serde::{Deserialize, Deserializer};
 
@@ -64,11 +62,9 @@ fn component(component: DataComponentType) -> RootId {
 }
 
 fn shaped<'de, D: Deserializer<'de>>(root: RootId, deserializer: D) -> Result<Vec<u8>, D::Error> {
-    let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
     let mut bytes = Vec::new();
     SavedSeed::at_root(SHAPES, root, &NoNames, &mut bytes)
         .ok_or_else(|| de::Error::custom("the shape file has no such root"))?
-        .deserialize(TagDeserializer(&tag))
-        .map_err(de::Error::custom)?;
+        .deserialize(deserializer)?;
     Ok(bytes)
 }

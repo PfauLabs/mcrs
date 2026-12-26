@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_column::Column;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_session_fixtures::air_section;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{Motion, Placement};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
@@ -32,7 +33,7 @@ fn frame(app: &mut App) {
 
 fn unlit_store_at_origin() -> ColumnStore {
     let mut store = ColumnStore::default();
-    store.insert(ColumnPos::new(0, 0), Column::unlit(0, vec![None]));
+    store.insert(ColumnPos::new(0, 0), Column::unlit(0, vec![air_section(0)]));
     store
 }
 

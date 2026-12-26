@@ -6,7 +6,6 @@ use mcrs_minecraft_protocol_translation_core::Schema;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_rules::any_uuid;
 use mcrs_minecraft_protocol_translation_rules::{
     Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, item_components, retain_counted,
@@ -31,7 +30,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     layouts: LayoutPair::above(PROTOCOL_1_21_11),
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
-    uuid: any_uuid,
+    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],

@@ -55,7 +55,7 @@ Cameras targeting a window draw the GUI. A camera targeting an image also draws 
 
 ## Enable the control socket
 
-On Unix, build the native client with the opt-in `control` feature and pass `--control <socket-path>`. Without that feature, the argument makes the client exit with an error. The socket accepts state queries and look, movement, hotbar slot, chat, command and attack requests in headless and rendered modes.
+Build the native client with the opt-in `control` feature and pass `--control <socket-path>`. Without that feature, the argument makes the client exit with an error. The socket accepts state queries and look, movement, hotbar slot, chat, command and attack requests in headless and rendered modes. The client does not check who connects, so put the socket in a directory that only your user can open. The MCP launcher creates such a directory for each run.
 
 Key chords, pointer movement, clicks, scrolling and typing need the primary `Window` entity, so they work off screen but not headless. Scripted keys count rendered frames; `hold` and `attack` count game ticks. The [launcher README](https://github.com/PfauLabs/mcrs/blob/main/tools/mcrs_minecraft_mcp/README.md#client-control) lists the requests and replies.
 

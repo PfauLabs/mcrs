@@ -1,6 +1,6 @@
 use crate::ask::{Ask, Suggested, TextForm};
 use crate::command_tree_builder::{CommandTreeBuilder, TreeFault, write_suggestions};
-use crate::handlers::{GivenNothing, HandlerKey, NodeSystemPlugin};
+use crate::handlers::{GivenNothing, NewHandler};
 use crate::input::Input;
 use crate::path::{Reading, Reads, Slot};
 use bevy_app::{App, Plugin};
@@ -12,8 +12,8 @@ use mcrs_command_reader::{ArgumentType, Reader};
 use mcrs_command_syntax::{LibraryError, Span, SyntaxError};
 use mcrs_minecraft_command::{ErrorText, WireArgument, error_message};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandSet, Fault, Handler, HandlerWorld, Invocation, Native, NodeArgument,
-    ParseWorld, PluginArgument,
+    CommandFailure, CommandSet, Fault, Handler, Invocation, Native, NodeArgument, ParseWorld,
+    PluginArgument,
 };
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -44,8 +44,7 @@ pub trait CustomArgument: Clone + PartialEq + Send + Sync + 'static {
 }
 
 pub struct TypeNode<'a> {
-    app: &'a mut App,
-    key: HandlerKey,
+    handler: NewHandler<'a>,
     form: TextForm,
     faults: &'a mut Vec<TreeFault>,
 }
@@ -79,15 +78,7 @@ impl TypeNode<'_> {
     ) -> SuggestionChoice {
         let given = GivenNothing(input);
         let call = given.asks::<T, O>();
-        let Self { app, key, .. } = self;
-        app.add_dimension_plugin(NodeSystemPlugin {
-            key,
-            system,
-            given,
-            call,
-            marker: PhantomData,
-        });
-        let handler = Handler::new(key.0, HandlerWorld::SourceDimension);
+        let handler = self.handler.define(system, given, call);
         SuggestionChoice(Suggests::Source(handler))
     }
 }
@@ -268,10 +259,9 @@ impl<S: CommandSet> TypeInstaller<'_, S> {
         value: T,
         form: TextForm,
     ) -> Option<Suggests<Handler>> {
-        let key = self.tree.next_key(self.parent, self.caller)?;
+        let handler = self.tree.new_handler(self.parent, self.caller)?;
         let SuggestionChoice(suggests) = value.suggest(TypeNode {
-            app: self.app,
-            key,
+            handler,
             form,
             faults: &mut self.faults,
         });

@@ -83,6 +83,10 @@ impl PacketEncoder {
         self.compress = None;
     }
 
+    pub fn reserve(&mut self, additional: usize) {
+        self.framed.reserve(additional);
+    }
+
     pub fn capacity(&self) -> usize {
         self.framed.capacity()
     }

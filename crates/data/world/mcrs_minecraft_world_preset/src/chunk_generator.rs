@@ -2,10 +2,11 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_biome::source::BiomeSource;
-use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_dimension_key::chunk_generator_keys::ChunkGeneratorType)]
+#[data_value(registry = mcrs_minecraft_dimension_key::chunk_generator_keys::ChunkGeneratorType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChunkGenerator<M: Refs = Resolved> {
     Noise(NoiseChunkGenerator<M>),

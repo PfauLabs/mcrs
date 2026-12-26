@@ -80,7 +80,7 @@ mod tests {
     use mcrs_minecraft_pose::Dimensions;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
-    fn player(session: u64, dimension: usize, entity: Option<u32>) -> PlayerEntry {
+    fn player(session: u32, dimension: usize, entity: Option<u32>) -> PlayerEntry {
         PlayerEntry {
             session: PlayerSession(session),
             dimension,
@@ -102,7 +102,7 @@ mod tests {
             player(1, 0, None),
             player(2, 1, Some(20)),
         ]);
-        let sessions: Vec<u64> = players.iter().map(|p| p.session.0).collect();
+        let sessions: Vec<u32> = players.iter().map(|p| p.session.0).collect();
         assert_eq!(sessions, [1, 2, 3]);
         let expected = [(1, 0, None), (2, 1, Some(20)), (3, 1, Some(30))];
         for (session, dimension, entity) in expected {

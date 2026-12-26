@@ -64,6 +64,8 @@ Run it on every field, component, resource, cache or event, in order.
   per-recipient work is only what differs.
 - **D6. Extract by re-insert.** Keep a version beside the value and copy on a
   version change. A sub-app never advances its own copy of global state.
+  A table derived from immutable data has one owner world. Other worlds
+  receive it when they are built and never rebuild it.
 - **D7. The time of the last event as the start of a state.** A clock that
   restarts on each change event of a resource moves when an unrelated field
   changes. Store the start of the state as `Option<moment>`: set it when the

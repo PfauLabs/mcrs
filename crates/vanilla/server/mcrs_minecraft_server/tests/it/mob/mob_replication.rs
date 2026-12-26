@@ -39,6 +39,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::position_delta;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
@@ -305,7 +306,7 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
 
     let mobs = mob_entities(&mut server);
     assert_eq!(mobs.len(), 1, "one summon makes one mob");
-    let id = mobs[0].id.0 as i32;
+    let id = wire_id(mobs[0].id).0;
     let uuid = Uuid::from_u128(mobs[0].key.as_u128());
     assert_eq!(
         viewer.seen.get(..4),
@@ -366,7 +367,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     );
     viewer.receive(server.ticks(operator, 5));
     let pig = &mob_entities(&mut server)[0];
-    let (entity, id) = (pig.entity, pig.id.0 as i32);
+    let (entity, id) = (pig.entity, wire_id(pig.id).0);
     let attribute_updates = |viewer: &mut Viewer| -> Vec<Seen> {
         viewer
             .seen
@@ -978,6 +979,10 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     let sessions = [target_session, watcher_session];
     let run = |server: &mut PlayServer, command| run_command(server, target, sessions, command);
     let _ = run(&mut server, "gamemode survival");
+    let health_entry = |health| Seen::Data {
+        id,
+        health: Some(health),
+    };
 
     for (command, hurt_animations, health) in [
         ("damage @s 4 minecraft:mob_attack", vec![id], 16.0),
@@ -985,13 +990,9 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     ] {
         let _ = server.ticks_all(20);
         let round = run(&mut server, command);
-        let health = || Seen::Data {
-            id,
-            health: Some(health),
-        };
         assert_eq!(
             round.data,
-            [vec![health()], vec![health()]],
+            [vec![health_entry(health)], vec![health_entry(health)]],
             "{command}: the hit player and its viewer get the health entry"
         );
         assert_eq!(
@@ -1017,14 +1018,14 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
 
     let _ = server.ticks_all(20);
     let round = run(&mut server, "kill @s");
-    let dying = || Seen::Dying {
+    let dying = Seen::Dying {
         id,
         health: Some(0.0),
     };
     assert_eq!(
         round.data,
-        [vec![dying()], vec![dying()]],
-        "the death sends the dying pose and the health in one entity data packet"
+        [vec![health_entry(0.0)], vec![dying]],
+        "the death sends one entity data packet: the health to the dying player, the pose too to its viewer"
     );
     assert_eq!(
         round.deaths,

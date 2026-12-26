@@ -307,6 +307,29 @@ jobs:
           (while sleep 60; do free -m | awk 'NR > 1'; done) &
           scripts/hooks/run-checks test
 
+  windows-clippy:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: check out the commit under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          filter: blob:none
+
+      - uses: ./.github/actions/rust
+
+      - name: check the launcher, the server and the client for Windows
+        env:
+          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends g++-mingw-w64-x86-64
+          rustup target add x86_64-pc-windows-gnu
+          cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -p mcrs -p mcrs_minecraft_mcp -p mcrs_minecraft_client_control -p mcrs_minecraft_client --features mcrs_minecraft_client/control -- -D warnings
+
   worldgen-full:
     needs: changes
     if: needs.changes.outputs.worldgen != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -450,7 +473,7 @@ jobs:
 
   checks:
     name: checks
-    needs: [changes, fork-lint, static, test, fork-clippy, fork-test, worldgen-full, docs, miri]
+    needs: [changes, fork-lint, static, test, fork-clippy, fork-test, windows-clippy, worldgen-full, docs, miri]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

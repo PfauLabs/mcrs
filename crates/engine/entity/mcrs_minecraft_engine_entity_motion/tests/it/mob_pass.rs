@@ -118,7 +118,7 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
 
 fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
     let key = EntityUuid::from_u128(u128::from(index));
-    let id = MotionId(EntityId(u64::from(index)));
+    let id = MotionId(EntityId(index));
     let world = app.world_mut();
     let entity = world.spawn((id, Age::new(0))).id();
     spawn_server_body(

@@ -3,19 +3,12 @@ use crate::mob_index::forget_mob;
 use crate::mob_index::index_mob;
 use crate::mob_messages::MobSpawned;
 use crate::mob_messages::MobSwung;
-use crate::physics_tables::PhysicsTablesBuild;
-use crate::physics_tables::build_tables;
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
-use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
-use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MobPlugin;
@@ -27,16 +20,6 @@ impl Plugin for MobPlugin {
         app.add_message::<MobSwung>();
         app.add_observer(index_mob);
         app.add_observer(forget_mob);
-        app.add_systems(
-            FixedUpdate,
-            build_tables
-                .run_if(
-                    resource_exists::<Blocks>
-                        .and_then(resource_exists_and_changed::<CurrentRegistries>),
-                )
-                .in_set(PhysicsTablesBuild)
-                .in_set(TickSet::DomainInput),
-        );
         app.configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project));
     }
 }

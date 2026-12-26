@@ -1,0 +1,13 @@
+[[workspace-wrapper]]
+script = "scripts/rustc-wrapper"
+binary = "lints/target/release/mcrs-lint-driver"
+mode = "chugun-runs-driver"
+env = ["MCRS_LINT_TICK_SCHEDULES", "MCRS_LINT_DEBUG"]
+files = ["Cargo.lock"]
+sidecar = "mcrs-lint.json"
+
+[[workspace-wrapper]]
+script = "~/.local/share/korsai/bin/korsai-driver"
+binary = "~/.local/share/korsai/bin/korsai-driver"
+env = ["KORSAI_PLAN_HASH", "KORSAI_MODELS_HASH", "KORSAI_DRIVER_STAMP", "KORSAI_RUNTIME_SYSROOT"]
+sidecar = "korsai.json"

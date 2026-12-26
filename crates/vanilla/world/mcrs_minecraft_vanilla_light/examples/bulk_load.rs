@@ -94,12 +94,12 @@ fn main() {
     if std::env::var("LIGHT_APP").is_ok() {
         let mut app = App::new();
         app.add_plugins(TaskPoolPlugin::default())
+            .insert_resource(LightLink::open(
+                LightWorld::new(registry(), bounds),
+                Placement::Thread,
+            ))
             .add_plugins(LightPlugin {
-                registry: registry(),
-                bounds,
-                sky: true,
                 publish: Last.intern(),
-                placement: Placement::Thread,
             });
         let limit = COLUMNS_PER_ROUND;
         {

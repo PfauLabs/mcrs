@@ -53,7 +53,7 @@ fn broadcasts(
     sent.iter()
         .filter(|packet| matches!(packet.target, PacketTarget::AllPlayers))
         .filter_map(|packet| match &packet.data {
-            PacketPayload::PlayerChat(chat) => Some(chat),
+            PacketPayload::PlayerChat(chat) => Some(&**chat),
             _ => None,
         })
         .collect()

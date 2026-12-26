@@ -21,6 +21,7 @@ use mcrs_minecraft_block_behaviour::{
 };
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
@@ -346,7 +347,7 @@ fn load(
     world: &Path,
     area: &Area,
     definitions: &BlockDefinitions,
-    table: &RandomTickTable,
+    table: &Baked<RandomTickTable>,
 ) -> Loaded {
     let state_count = definitions.state_count();
     let mut ecs = World::new();
@@ -582,10 +583,12 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let definitions = &test_corpus().0.0;
     let rows = rows(definitions);
     let states = || definitions.states();
-    let table = RandomTickTable::new(states(), |state| match rows[state.index()] {
-        Some(_) => RandomTicks::BLOCK,
-        None => RandomTicks::empty(),
-    });
+    let table = Baked::new(RandomTickTable::new(states(), |state| {
+        match rows[state.index()] {
+            Some(_) => RandomTicks::BLOCK,
+            None => RandomTicks::empty(),
+        }
+    }));
     let Loaded {
         world: mut ecs,
         dimension,

@@ -6,7 +6,7 @@ use crate::sign_text_layout::{
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_column::{Columns, SignEntity};
+use mcrs_minecraft_client_column::SignEntity;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore, SignBlock, sign_block};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
@@ -125,8 +125,10 @@ fn build_column(
     column
         .signs()
         .filter_map(|sign| {
-            let section = store.stored_section(SectionPos::from(sign.pos))?;
-            let state = *section.blocks.get(LocalPos::from(sign.pos).index())?;
+            let state = column.block_state(
+                SectionPos::from(sign.pos).y,
+                LocalPos::from(sign.pos).index(),
+            )?;
             let block = sign_block(blocks, state)?;
             let light = store.light(sign.pos).unwrap_or(0);
             Some(build_sign(sign, block, light, camera, text, page))
@@ -176,6 +178,7 @@ fn sync_signs(
             | ColumnChange::Departed(pos, _)
             | ColumnChange::Relit(pos, _) => *pos,
             ColumnChange::Filled(at) => ColumnPos::from(*at),
+            ColumnChange::Rebiomed(_) => continue,
             ColumnChange::Reblocked(at, _) | ColumnChange::Signed(at) => ColumnPos::from(*at),
         };
         if holds_signs(&store, scene, at) {

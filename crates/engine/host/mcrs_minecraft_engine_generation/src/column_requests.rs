@@ -1,10 +1,8 @@
-use std::collections::BTreeMap;
 use std::collections::hash_map::Entry;
 use std::mem;
 use std::vec::Drain;
 
 use bevy_ecs::component::Component;
-use mcrs_engine_cell::CellId;
 use mcrs_minecraft_engine_bus::PlayerView;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_columns::{ForeignViews, GenerationPin, GenerationWant, WantKind};
@@ -14,19 +12,13 @@ use rustc_hash::FxHashMap;
 
 #[derive(Component, Debug, Default)]
 pub struct ColumnRequests {
-    askers: FxHashMap<ColumnPos, Askers>,
+    asked: FxHashMap<ColumnPos, GenerationPin>,
     wanted: Vec<GenerationWant>,
     views: ForeignViews,
     views_changed: bool,
-    centres: BTreeMap<CellId, Vec<ColumnPos>>,
+    centres: Vec<ColumnPos>,
     centres_changed: bool,
     coverage: Vec<ColumnCoverage>,
-}
-
-#[derive(Debug)]
-struct Askers {
-    cells: Vec<CellId>,
-    pin: GenerationPin,
 }
 
 impl ColumnRequests {
@@ -44,43 +36,28 @@ impl ColumnRequests {
     }
 
     pub fn take_changed_centres(&mut self) -> Option<impl Iterator<Item = ColumnPos> + '_> {
-        mem::take(&mut self.centres_changed).then(|| self.centres.values().flatten().copied())
+        mem::take(&mut self.centres_changed).then(|| self.centres.iter().copied())
     }
 
-    pub(crate) fn ask(
-        &mut self,
-        cell: CellId,
-        column: ColumnPos,
-        pin: GenerationPin,
-        kind: WantKind,
-    ) {
-        let askers = match (kind, self.askers.entry(column)) {
-            (WantKind::IfMissing, entry) => entry.or_insert(Askers {
-                cells: Vec::new(),
-                pin,
-            }),
-            (WantKind::PinRaise, Entry::Occupied(occupied))
-                if occupied.get().cells.contains(&cell) =>
-            {
-                occupied.into_mut()
+    pub(crate) fn ask(&mut self, column: ColumnPos, pin: GenerationPin, kind: WantKind) {
+        match self.asked.entry(column) {
+            Entry::Occupied(mut asked) if pin > *asked.get() => {
+                asked.insert(pin);
             }
-            (WantKind::PinRaise, _) => return,
-        };
-        if askers.cells.is_empty() || pin > askers.pin {
-            askers.pin = askers.pin.max(pin);
-            self.wanted.push(GenerationWant { column, pin });
+            Entry::Vacant(vacant) if kind == WantKind::IfMissing => {
+                vacant.insert(pin);
+            }
+            _ => return,
         }
-        if !askers.cells.contains(&cell) {
-            askers.cells.push(cell);
-        }
+        self.wanted.push(GenerationWant { column, pin });
     }
 
     pub(crate) fn apply_view(&mut self, view: PlayerView) {
         self.views_changed |= self.views.apply(view);
     }
 
-    pub(crate) fn set_centres(&mut self, cell: CellId, centres: Vec<ColumnPos>) {
-        self.centres.insert(cell, centres);
+    pub(crate) fn set_centres(&mut self, centres: Vec<ColumnPos>) {
+        self.centres = centres;
         self.centres_changed = true;
     }
 
@@ -89,7 +66,7 @@ impl ColumnRequests {
         self.coverage.extend(coverage);
     }
 
-    pub(crate) fn take_askers(&mut self, column: ColumnPos) -> Option<Vec<CellId>> {
-        self.askers.remove(&column).map(|askers| askers.cells)
+    pub(crate) fn forget_ask(&mut self, column: ColumnPos) -> Option<GenerationPin> {
+        self.asked.remove(&column)
     }
 }

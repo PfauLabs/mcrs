@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_codec"
-description = "Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers, object-only values, values of either of two forms and the default checks"
+description = "Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, object-only values, values of either of two forms and the default checks"
 version.workspace = true
 edition.workspace = true
 
@@ -11,6 +11,7 @@ workspace = true
 doctest = false
 
 [dependencies]
+mcrs_minecraft_data_value.workspace = true
 serde.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true

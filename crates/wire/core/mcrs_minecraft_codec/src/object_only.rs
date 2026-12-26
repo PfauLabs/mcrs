@@ -1,8 +1,5 @@
-use std::fmt;
-use std::marker::PhantomData;
-
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{MapAccess, Visitor};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -10,20 +7,15 @@ pub struct ObjectOnly<T>(pub T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for ObjectOnly<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ObjectVisitor<T>(PhantomData<T>);
+        read_held(d)
+    }
+}
 
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for ObjectVisitor<T> {
-            type Value = ObjectOnly<T>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an object")
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(MapAccessDeserializer::new(map)).map(ObjectOnly)
-            }
+impl<'de, T: Deserialize<'de>> ReadHeld<'de> for ObjectOnly<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() != DataKind::Map {
+            return Err(A::Error::custom("expected an object"));
         }
-
-        d.deserialize_map(ObjectVisitor(PhantomData))
+        held.read().map(ObjectOnly)
     }
 }

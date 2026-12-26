@@ -50,11 +50,6 @@ impl KeySubstitute {
 }
 
 #[must_use]
-pub fn any_uuid(_uuid: Option<&NbtTag>) -> bool {
-    true
-}
-
-#[must_use]
 pub fn direct_sound(key: String) -> NbtTag {
     let mut direct = NbtCompound::new();
     direct.put_string(SOUND_ID, key);
@@ -70,7 +65,7 @@ pub struct Hovers {
     pub layouts: Option<LayoutPair>,
     pub keys: &'static [KeySubstitute],
     pub item: fn(&Hovers, &mut NbtCompound) -> HoverItem,
-    pub uuid: fn(Option<&NbtTag>) -> bool,
+    pub uuid: Option<fn(Option<&NbtTag>) -> bool>,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
@@ -340,8 +335,23 @@ impl Hovers {
             WireString::Key(key) if OBJECT_KEYS.iter().any(|object| key == object.as_bytes()) => {
                 self.objects == ObjectContent::Literal
             }
-            string => marks_rewrite(string),
+            WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
+            WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
+            WireString::Value(value) if value == SHOW_ENTITY.as_bytes() => self.uuid.is_some(),
+            WireString::Value(value) => match value.strip_prefix(NAMESPACE.as_bytes()) {
+                Some(bare) => bare == SHOW_DIALOG.as_bytes() || self.substitutes_entity(value),
+                None => value == SHOW_DIALOG.as_bytes(),
+            },
         }
+    }
+
+    fn substitutes_entity(&self, key: &[u8]) -> bool {
+        !self.keys.is_empty()
+            && core::str::from_utf8(key).is_ok_and(|key| {
+                KeySubstitute::rows(self.keys, key)
+                    .iter()
+                    .any(|row| row.registry == ENTITY_TYPE)
+            })
     }
 
     fn hover(&self, hover: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
@@ -354,7 +364,7 @@ impl Hovers {
         if action == Action::Item {
             return self.item(hover, mapped);
         }
-        if action == Action::Entity && !(self.uuid)(hover.get(UUID)) {
+        if action == Action::Entity && self.uuid.is_some_and(|accepts| !accepts(hover.get(UUID))) {
             return HoverItem::Removed;
         }
         for (name, child) in &mut hover.child_tags {
@@ -482,15 +492,6 @@ fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
 
 fn bare(key: &str) -> &str {
     key.strip_prefix(NAMESPACE).unwrap_or(key)
-}
-
-fn marks_rewrite(string: WireString<'_>) -> bool {
-    match string {
-        WireString::Key(key) => key == HOVER_EVENT.as_bytes(),
-        WireString::Value(value) => {
-            value.strip_prefix(NAMESPACE.as_bytes()).unwrap_or(value) == SHOW_DIALOG.as_bytes()
-        }
-    }
 }
 
 pub(crate) const OBJECT_KEYS: [&str; 3] = [OBJECT, SPRITE, PLAYER];

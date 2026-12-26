@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 
-use bytes::Bytes;
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
-    EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileDelta, ViewerId,
+    CrowdTable, EntityEvent, Part, ReplicationCodec, SubjectEvent, TileDelta, ViewerId,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
@@ -18,7 +17,6 @@ use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_wire::Decode;
 use uuid::Uuid;
 
-const VIEWER: ViewerId = ViewerId(1);
 const SUBJECT: EntityId = EntityId(2);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -35,11 +33,11 @@ fn profile(username: &str) -> PlayerProfile {
     }
 }
 
-fn uuid(raw: u64) -> Uuid {
+fn uuid(raw: u32) -> Uuid {
     Uuid::from_u128(u128::from(raw))
 }
 
-fn spawn(raw: u64, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<ReplicationData> {
+fn spawn(raw: u32, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<ReplicationData> {
     SubjectEvent {
         subject: EntityId(raw),
         event: EntityEvent::Spawn(
@@ -47,7 +45,7 @@ fn spawn(raw: u64, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<Replica
                 viewer: ViewerId(raw),
                 uuid: uuid(raw),
                 pose: Pose {
-                    position: DVec3::new(raw as f64, 64.0, 0.5),
+                    position: DVec3::new(f64::from(raw), 64.0, 0.5),
                     look: Look::default(),
                 },
                 spawn_profile,
@@ -99,37 +97,21 @@ impl Edge {
             .collect()
     }
 
-    fn see_chunks(&mut self) -> Vec<Bytes> {
-        let mut chunks = Vec::new();
-        let gain = Hold::Gain {
-            subject: SUBJECT,
-            tier: Tier::NEAREST,
-        };
-        self.codec.hold(VIEWER, gain, &mut chunks);
-        chunks
-    }
-
     fn see(&mut self) -> Vec<Sent> {
-        sent(&self.see_chunks())
+        let mut table = CrowdTable::default();
+        self.codec.write_spawn(SUBJECT, &mut table);
+        sent(table.spawn(SUBJECT).unwrap())
     }
 
     fn lose(&mut self) -> Vec<Sent> {
-        let mut chunks = Vec::new();
-        self.codec.hold(
-            VIEWER,
-            Hold::Lose {
-                subjects: &[SUBJECT],
-            },
-            &mut chunks,
-        );
-        sent(&chunks)
+        let mut table = CrowdTable::default();
+        self.codec.write_removal(SUBJECT, &mut table);
+        sent(table.part(SUBJECT, Part::Removal))
     }
 }
 
-fn sent(chunks: &[Bytes]) -> Vec<Sent> {
-    chunks
-        .iter()
-        .flat_map(|chunk| record_packets(chunk))
+fn sent(records: &[u8]) -> Vec<Sent> {
+    record_packets(records)
         .map(|packet| {
             let mut packet = packet.unwrap();
             let id = VarInt::decode(&mut packet).unwrap().0;
@@ -191,19 +173,4 @@ fn a_change_of_the_mark_sends_nothing_and_changes_the_next_spawn() {
     assert_eq!(edge.apply(vec![change(None)]), BTreeSet::new());
     edge.lose();
     assert_eq!(edge.see(), without_profile());
-}
-
-#[test]
-fn the_spawn_of_a_player_is_one_chunk_with_its_profile_and_entity() {
-    for profile in [None, Some(profile("Bob"))] {
-        let mut edge = Edge::start(vec![spawn(1, None), spawn(2, profile.clone())]);
-        let chunks = edge.see_chunks();
-        assert_eq!(chunks.len(), 1, "PLIST-UNL-003");
-        let expected = if profile.is_some() {
-            with_profile()
-        } else {
-            without_profile()
-        };
-        assert_eq!(sent(&chunks), expected);
-    }
 }

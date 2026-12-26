@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use glam::DVec3;
 
-use crate::{ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows, unix_now};
+use crate::{ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows};
+use mcrs_process_usage::unix_now;
 
 use crate::bench::adapter::LaunchOptions;
 use crate::bench::args::{Args, Client};
@@ -22,7 +23,6 @@ use crate::bench::scene::{self, Ai, Area, PEN, PEN_WATCH, ROAM};
 use crate::bench::session::{self, CONSOLE_TIMEOUT, JOIN_TIMEOUT};
 use crate::bench::stir::{self, Stir};
 use crate::bench::watcher::{PigSnapshot, Watcher};
-use crate::os;
 
 const POPULATE_TIMEOUT: Duration = Duration::from_secs(900);
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -604,15 +604,16 @@ impl Bench<'_> {
     }
 
     fn measure(&mut self, phase: Phase) -> (PhaseReport, Window) {
-        let load_average_start = os::load_average();
-        let start_os = os::snapshot();
+        let load_average_start = mcrs_process_usage::load_average();
+        let start_os = mcrs_process_usage::snapshot();
         let watcher_start = self.watcher_snapshot();
         let from = Instant::now();
         let until = from + self.args.measure;
         let mut next_probe = from;
         let mut next_sample = from;
         let mut rss = Vec::new();
-        let mut load_max = load_average_start[0];
+        let mut loads: Vec<f64> = Vec::new();
+        loads.extend(load_average_start.map(|[minute, ..]| minute));
         let mut which = Round::First;
         self.probe_sent = None;
         self.probe_rounds_skipped = 0;
@@ -627,10 +628,10 @@ impl Bench<'_> {
             self.stir_when_due();
             self.panic_when_due();
             if now >= next_sample {
-                if let Some(usage) = os::process(self.server_pid()) {
+                if let Some(usage) = mcrs_process_usage::process(self.server_pid()) {
                     rss.push(usage.rss_bytes as f64 / (1024.0 * 1024.0));
                 }
-                load_max = load_max.max(os::load_average()[0]);
+                loads.extend(mcrs_process_usage::load_average().map(|[minute, ..]| minute));
                 next_sample += Duration::from_secs(1);
             }
             self.server.pump();
@@ -639,13 +640,14 @@ impl Bench<'_> {
         self.probe_round(Round::Later);
         self.server.pump();
         let stir_end = self.stir_counts();
-        let end_os = os::snapshot();
+        let end_os = mcrs_process_usage::snapshot();
         let watcher_end = self.watcher_snapshot();
-        let load_average_end = os::load_average();
+        let load_average_end = mcrs_process_usage::load_average();
+        loads.extend(load_average_end.map(|[minute, ..]| minute));
         let until = Instant::now();
         self.idle_for(ANSWER_SLACK);
         let harness: Vec<i32> = self.bot.iter().map(|bot| bot.id() as i32).collect();
-        let cpu = os::cpu_between(&start_os, &end_os, self.server_pid(), &harness);
+        let cpu = mcrs_process_usage::cpu_between(&start_os, &end_os, self.server_pid(), &harness);
         let contended = cpu.other_cores > self.args.contended_cores;
         let seconds = until.duration_since(from).as_secs_f64().max(1e-9);
         let stir = self.stir.stir.map(|stir| {
@@ -694,7 +696,7 @@ impl Bench<'_> {
             server_rss_mib_max: rss.iter().copied().reduce(f64::max).map(round),
             load_average_start,
             load_average_end,
-            load_average_1m_max: round(load_max.max(load_average_end[0])),
+            load_average_1m_max: loads.into_iter().reduce(f64::max).map(round),
             contended,
             probe_rounds_skipped: self.probe_rounds_skipped,
         };

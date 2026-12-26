@@ -1,6 +1,7 @@
 use alloc::boxed::Box;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -12,8 +13,7 @@ use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_minecraft_wire::Decode;
@@ -58,7 +58,7 @@ impl BakedComponentPredicate {
 
     pub fn bake<L: NameLookup>(
         kind: DataComponentPredicateType,
-        saved: &NbtTag,
+        saved: DataValueRef<'_>,
         names: &L,
         registries: &Registries,
     ) -> Result<Self, ItemPredicateIssue> {
@@ -66,7 +66,7 @@ impl BakedComponentPredicate {
         let mut bytes = Vec::new();
         SavedSeed::at_root(SHAPES, root, names, &mut bytes)
             .ok_or(UNREADABLE)?
-            .deserialize(TagDeserializer(saved))
+            .deserialize(saved.into_deserializer())
             .map_err(|error| {
                 ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
             })?;

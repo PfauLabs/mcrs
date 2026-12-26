@@ -1,7 +1,7 @@
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use serde::Deserialize;
 
@@ -11,14 +11,14 @@ use mcrs_minecraft_item_predicate::BakedItemPredicate;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct EquipmentPredicate {
-    head: Option<NbtTag>,
-    chest: Option<NbtTag>,
-    legs: Option<NbtTag>,
-    feet: Option<NbtTag>,
-    body: Option<NbtTag>,
-    saddle: Option<NbtTag>,
-    mainhand: Option<NbtTag>,
-    offhand: Option<NbtTag>,
+    head: Option<DataValue>,
+    chest: Option<DataValue>,
+    legs: Option<DataValue>,
+    feet: Option<DataValue>,
+    body: Option<DataValue>,
+    saddle: Option<DataValue>,
+    mainhand: Option<DataValue>,
+    offhand: Option<DataValue>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +48,7 @@ impl EquipmentPredicate {
         .map(|(slot, item)| {
             Ok(BakedEquipmentTest {
                 slot,
-                item: BakedItemPredicate::read(item, names, registries)?,
+                item: BakedItemPredicate::read(item.as_ref(), names, registries)?,
             })
         })
         .collect()

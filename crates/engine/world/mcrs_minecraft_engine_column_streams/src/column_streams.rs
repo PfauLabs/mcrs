@@ -27,7 +27,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::chunk::LightData;
+use mcrs_minecraft_protocol_clientbound::chunk::{LightData, SectionDirectBits};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
@@ -35,7 +35,7 @@ use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
 use tracing::warn;
 
-use crate::column_packet::{DirectBits, StoredLight, encode_stored_column};
+use crate::column_packet::{StoredLight, encode_stored_column, section_direct_bits};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
@@ -299,13 +299,10 @@ pub(crate) fn report_player_views(
         let Ok(type_config) = dims.get(in_dim.0) else {
             continue;
         };
-        let min_section_y = type_config.min_y >> SectionPos::BITS;
-        let view = ChunkTrackingView::with_y_bounds(
-            SectionPos::from(transform.translation),
-            distance.distance.saturating_add(VIEW_MARGIN),
-            distance.vert_distance + 1,
-            min_section_y,
-            min_section_y + type_config.section_count as i32 - 1,
+        let view = ChunkTrackingView::new(
+            ColumnPos::from(SectionPos::from(transform.translation)),
+            distance.distance().saturating_add(VIEW_MARGIN),
+            type_config.section_count,
         );
         if !sent_view
             .map_unchanged(|sent| &mut sent.0)
@@ -348,11 +345,11 @@ fn light_change(
 ) -> ColumnChange {
     ColumnChange {
         column,
-        payload: PacketPayload::LightUpdate(ClientboundLightUpdate {
+        payload: PacketPayload::LightUpdate(Box::new(ClientboundLightUpdate {
             x: VarInt(column.x),
             z: VarInt(column.z),
             light_data,
-        }),
+        })),
         audience,
     }
 }
@@ -375,7 +372,7 @@ pub(crate) fn land_viewed_columns(
     mut changes: MessageWriter<ColumnChange>,
     mut taken: Local<Vec<ReadyColumn>>,
 ) {
-    let direct_bits = DirectBits::of(&blocks, &registries);
+    let direct_bits = section_direct_bits(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
     let light = stored_light(light_gated.is_some(), has_sky_light);
     for ViewedColumn {
@@ -623,7 +620,7 @@ const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 
 fn encode_ready(
     ready: &mut Vec<ReadyColumn>,
-    direct_bits: DirectBits,
+    direct_bits: SectionDirectBits,
     blocks: &Blocks,
     light: StoredLight,
     streams: &mut ColumnStreams,
@@ -690,7 +687,7 @@ fn publish_ready_columns(
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
 ) {
-    let direct_bits = DirectBits::of(&blocks, &registries);
+    let direct_bits = section_direct_bits(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
         let light = stored_light(light_gated.is_some(), has_sky_light);
         streams.take_ready(&mut ready);
@@ -732,6 +729,7 @@ mod tests {
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_chunk::{ChunkBlocks, LightStorage};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+    use mcrs_minecraft_core::MaxViewDistance;
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_bus::{GameTime, WallClock};
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
@@ -748,6 +746,7 @@ mod tests {
     use super::*;
     use bevy_ecs::message::Messages;
     use mcrs_minecraft_engine_column_lifecycle::TicketPlugin;
+    use mcrs_minecraft_engine_session::PlayerSession;
 
     fn store_app() -> App {
         let mut app = App::new();
@@ -893,9 +892,9 @@ mod tests {
             .id();
         app.world_mut()
             .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                SectionPos::new(LOADING_RINGS, 0, 0),
+                ColumnPos::new(LOADING_RINGS, 0),
                 4,
-                4,
+                16,
             ))));
         dim
     }
@@ -1036,9 +1035,9 @@ mod tests {
         ));
         app.world_mut()
             .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                SectionPos::new(40, 0, 0),
+                ColumnPos::new(40, 0),
                 2,
-                2,
+                16,
             ))));
 
         let mut sent = Vec::new();
@@ -1085,5 +1084,65 @@ mod tests {
             );
         }
         assert_eq!(updates, [0, 1]);
+    }
+
+    #[test]
+    fn a_leave_releases_its_view_in_the_tick_that_reports_the_view_of_a_join() {
+        let mut app = store_app();
+        app.add_plugins((TicketPlugin, ColumnStreamPlugin));
+        app.init_resource::<GameTime>();
+        app.insert_resource(mcrs_minecraft_registry_fixtures::blocks().clone());
+        app.insert_resource(CurrentRegistries::new(
+            mcrs_minecraft_registry_fixtures::test_registries().clone(),
+        ));
+        let dim = app
+            .world_mut()
+            .spawn((
+                Dimension,
+                SectionIndex::new(),
+                ColumnIndex::default(),
+                DimensionTypeConfig::new(0, 16),
+                ColumnLoading::bounded(0..=0),
+            ))
+            .id();
+        let distance = PlayerViewDistance::new(12, MaxViewDistance::default());
+        let join = |app: &mut App, session: u32| {
+            app.world_mut()
+                .spawn((
+                    Owner(PlayerSession(session)),
+                    SentChunkView::default(),
+                    distance,
+                    Transform::default(),
+                    InDimension(dim),
+                ))
+                .id()
+        };
+        let reported = |app: &mut App| -> Vec<PlayerView> {
+            app.world_mut()
+                .resource_mut::<Messages<PlayerView>>()
+                .drain()
+                .collect()
+        };
+        let view = Some(ChunkTrackingView::new(
+            ColumnPos::new(0, 0),
+            distance.distance() + VIEW_MARGIN,
+            1,
+        ));
+        let view_of = |session, view| PlayerView {
+            session: PlayerSession(session),
+            view,
+        };
+        let leaver = join(&mut app, 1);
+        run_tick(&mut app);
+        assert_eq!(reported(&mut app), [view_of(1, view)]);
+
+        let table = app.world().entity(leaver).archetype().table_id();
+        app.world_mut().entity_mut(leaver).remove::<SentChunkView>();
+        assert_eq!(app.world().entity(leaver).archetype().table_id(), table);
+        join(&mut app, 2);
+        run_tick(&mut app);
+        app.world_mut().despawn(leaver);
+
+        assert_eq!(reported(&mut app), [view_of(1, None), view_of(2, view)]);
     }
 }

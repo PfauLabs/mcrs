@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Baked;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -20,9 +21,11 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block::BlockTablesPlugin;
+use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
+    Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -30,7 +33,6 @@ use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
@@ -95,8 +97,6 @@ pub fn item_of(name: &str) -> Kind {
 pub fn app(settings: Settings) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let (blocks, items) = test_corpus();
-    let mut ids = CellEntityIds::default();
-    ids.add(EntityIdRange::starting_at(2).unwrap());
     let mut app = App::new();
     app.configure_sets(
         FixedUpdate,
@@ -112,11 +112,11 @@ pub fn app(settings: Settings) -> App {
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .configure_sets(FixedUpdate, BlockSimulationSet.before(BodySet::Requests))
-    .insert_resource(ids)
+    .init_resource::<EntityIdCounter>()
     .insert_resource(blocks.clone())
     .insert_resource(items.clone())
     .insert_resource(CurrentRegistries::new(test_registries().clone()))
-    .insert_resource(PhysicsTables::new(TABLES.clone()))
+    .insert_resource(Baked::new(TABLES.clone()))
     .init_resource::<GameTime>()
     .init_resource::<BirthClock>()
     .insert_resource(test_item_table())
@@ -125,7 +125,8 @@ pub fn app(settings: Settings) -> App {
         EntityMotionPlugin,
         EntityMotionReplicationPlugin,
         ItemEntityPlugin,
-        BlockSimulationPlugin::INERT,
+        BlockTablesPlugin::INERT,
+        BlockSimulationPlugin::<InertBlocks, InertBlocks>::default(),
         FallingBlockPlugin {
             settings,
             concrete_pairs: vec![PackConcretePairs {
@@ -135,6 +136,12 @@ pub fn app(settings: Settings) -> App {
         },
     ))
     .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
+    app.world_mut()
+        .remove_resource::<DimensionPlugins>()
+        .unwrap()
+        .build(&"minecraft:overworld".parse().unwrap(), app.main_mut());
+    app.finish();
+    app.cleanup();
     let stone = state("stone");
     let world = app.world_mut();
     let mut index = SectionIndex::new();

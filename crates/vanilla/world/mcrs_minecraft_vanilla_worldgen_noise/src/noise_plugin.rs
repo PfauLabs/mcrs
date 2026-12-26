@@ -10,11 +10,12 @@ use mcrs_minecraft_engine_world::DimensionBuilders;
 
 use crate::dimension_world::build_dimension_world;
 use crate::generation_stage::RELEASABLE_COLUMNS;
-use crate::plan_dimensions::{DimensionStructures, build_dimension_plans};
+use crate::plan_dimensions::{DimensionPlans, DimensionStructures, build_dimension_plans};
 use crate::world_generation::{
     ReleasableColumns, WorldGeneration, build_world_generation, collect_world_columns,
     request_world_columns,
 };
+use mcrs_minecraft_core::Baked;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DimensionPlanSet;
@@ -50,6 +51,7 @@ impl Plugin for NoiseWorldgenPlugin {
                 .run_if(resource_exists::<DimensionStructures>),
         );
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.seed::<Baked<DimensionPlans>>();
         builders.add(build_dimension_world);
         builders.add_host(build_world_generation);
         app.add_systems(

@@ -91,6 +91,26 @@ fn award_stats() -> Vec<u8> {
     )
 }
 
+fn string_field(name: &str, value: &str) -> Vec<u8> {
+    let text = |text: &str| [&(text.len() as u16).to_be_bytes(), text.as_bytes()].concat();
+    [vec![8], text(name), text(value)].concat()
+}
+
+fn chat_with_a_player_hover() -> Vec<u8> {
+    let hover = [
+        vec![10, 0, 11],
+        b"hover_event".to_vec(),
+        string_field("action", "show_entity"),
+        string_field("id", "minecraft:player"),
+        string_field("name", "Bob"),
+        string_field("uuid", "00000000-0000-0000-0000-000000000001"),
+        vec![0],
+    ]
+    .concat();
+    let text = [vec![10], string_field("text", "Bob"), hover, vec![0, 0]].concat();
+    packet(clientbound_v778::play_clientbound::SYSTEM_CHAT, &text)
+}
+
 const HOPS: [Hop; 9] = [
     Hop::V777,
     Hop::V776,
@@ -207,7 +227,15 @@ fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
         ],
         _ => Vec::new(),
     };
-    [common, specific].concat()
+    let hovers = match hop {
+        Hop::V777 | Hop::V776 | Hop::V775 | Hop::V774 | Hop::V773 => vec![(
+            "chat with a hover that no hop changes",
+            chat_with_a_player_hover(),
+            "system_chat",
+        )],
+        _ => Vec::new(),
+    };
+    [common, specific, hovers].concat()
 }
 
 #[test]

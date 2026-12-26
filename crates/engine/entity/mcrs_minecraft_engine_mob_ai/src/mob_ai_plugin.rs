@@ -17,12 +17,13 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use core::marker::PhantomData;
+use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
@@ -99,7 +100,7 @@ impl Plugin for MobAiSetPlugin {
                 .after(TickSet::ClientInput)
                 .after(DamageSet::Count)
                 .before(TickSet::Simulate)
-                .run_if(resource_exists::<PhysicsTables>)
+                .run_if(resource_exists::<Baked<Tables>>)
                 .run_if(tick_runs_normally)
                 .in_set(GameTickSystems),
         )

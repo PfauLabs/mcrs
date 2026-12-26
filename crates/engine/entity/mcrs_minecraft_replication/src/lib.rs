@@ -17,7 +17,10 @@ pub use listing::Listing;
 pub use mob_report::{MobReport, MobSpawn, MobState};
 pub use mob_signal::MobSignal;
 pub use player_data::{PlayerData, PlayerProfile, PlayerSpawn, Recipients};
-pub use player_entries::PlayerEntries;
+pub use player_entries::{
+    PlayerEntries, air_entry, health_entry, main_arm_entry, pose_entry, shared_flags_entry,
+    skin_parts_entry,
+};
 pub use pose::Pose;
 pub use replication_data::ReplicationData;
 pub use reported_entry::ReportedEntry;

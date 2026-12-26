@@ -14,6 +14,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
@@ -68,7 +69,6 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use crate::floor::FLOOR;
 use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
@@ -126,7 +126,7 @@ impl TestScene {
                 orientation,
                 ..BodyStart::new(body)
             };
-            let id = EntityId(u64::from(index));
+            let id = EntityId(index);
             spawns.push((id, key, body.position, start, orientation, motion, steering));
         }
         spawns.sort_by_key(|(_, key, position, ..)| (TileKey::at(*position), *key));
@@ -175,7 +175,7 @@ impl TestScene {
             )
                 .chain(),
         )
-        .insert_resource(PhysicsTables::new(tables))
+        .insert_resource(Baked::new(tables))
         .add_plugins(EntityPhysicsPlugin);
         app.edit_schedule(FixedUpdate, |schedule| {
             schedule.set_build_settings(ScheduleBuildSettings {
@@ -501,7 +501,7 @@ impl TestScene {
             .into_iter()
             .map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
-                let id = EntityId(u64::from(index));
+                let id = EntityId(index);
                 let pig = self.spawn_with_health(
                     id,
                     key,

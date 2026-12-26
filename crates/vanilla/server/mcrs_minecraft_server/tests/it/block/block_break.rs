@@ -1,5 +1,4 @@
 use bevy_app::{App, Last};
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -8,7 +7,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_core::{Direction, Versioned};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
@@ -19,7 +18,6 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_registries::{RegistrySnapshot, install_item_table};
 use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
@@ -29,7 +27,6 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
-use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
@@ -1455,7 +1452,7 @@ fn brk_srv_016_an_abort_out_of_reach_ends_the_dig() {
 
 fn looting_server() -> PlayServer {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((
         VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
@@ -1484,22 +1481,6 @@ fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
 
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
-    assert_eq!(item_entities(&mut server), one(Item::Dandelion));
-}
-
-fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops() {
-    let mut server = looting_server();
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
-    server.world().remove_resource::<BakedLoot>();
-    server
-        .world()
-        .resource_mut::<Versioned<RegistrySnapshot>>()
-        .set_changed();
-    ticks(&mut server, 2);
-
-    break_at(&mut server, GameMode::Survival, dandelion, NEAR);
-
-    assert!(server.world().contains_resource::<BakedLoot>());
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 
@@ -1772,10 +1753,6 @@ fn break_drops() {
     run_case(
         &mut failed,
         brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities,
-    );
-    run_case(
-        &mut failed,
-        brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops,
     );
     run_case(
         &mut failed,

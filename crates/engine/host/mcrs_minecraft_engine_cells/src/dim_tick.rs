@@ -9,19 +9,18 @@ use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::{Mut, World};
 use mcrs_engine_cell::{SubAppWorld, Tick};
-use mcrs_minecraft_core::{Versioned, WorldDifficulty};
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
 };
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::dimension_stats::{DimensionSample, Measure, take_sample};
-use crate::own_players::OwnPlayers;
+use crate::own_players::{OwnPlayers, OwnRow};
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
@@ -33,7 +32,7 @@ use mcrs_minecraft_engine_columns::{
     ColumnLanding, ColumnProduction, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput,
     ColumnWant, GenerationAnswer, LandingPace,
 };
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange, GameRules};
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, RunningDimensions};
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
@@ -71,13 +70,11 @@ pub struct DimInput {
     pub(crate) game_rules: Option<GameRules>,
     pub(crate) tick_state: Option<TickState>,
     pub(crate) tick_timing: Option<TickTiming>,
-    pub(crate) registries: Option<Versioned<RegistrySnapshot>>,
     pub(crate) dimensions: Option<RunningDimensions>,
     pub(crate) services_keys: Option<ServicesKeys>,
     pub(crate) players: Option<Vec<RosterRow>>,
     pub(crate) control: Vec<ToDim>,
     pub(crate) serverbound: Vec<InboundPlayerPacket>,
-    pub(crate) entity_id_grant: Option<EntityIdRange>,
     pub(crate) column_requests: Vec<ColumnRequest>,
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
     pub(crate) generated_answers: Vec<GenerationAnswer>,
@@ -86,13 +83,13 @@ pub struct DimInput {
 
 #[derive(Default)]
 pub struct DimOutput {
+    pub(crate) idle: bool,
     pub(crate) client: ClientOutput,
     pub(crate) traces: Vec<TraceEvent>,
     pub(crate) departures: Vec<Departure>,
     pub(crate) prepared: Vec<JoinPrepared>,
-    pub(crate) wants_entity_ids: bool,
     pub(crate) wants_players: bool,
-    pub(crate) roster: Vec<RosterRow>,
+    pub(crate) roster: Vec<OwnRow>,
     pub(crate) clock_edits: Vec<EditClock>,
     pub(crate) whitelist_edits: Vec<EditWhitelist>,
     pub(crate) ban_edits: Vec<EditBans>,
@@ -247,9 +244,6 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(tick_timing) = input.tick_timing {
         world.insert_resource(tick_timing);
     }
-    if let Some(registries) = input.registries {
-        mcrs_minecraft_engine_registries::apply_registries(world, registries);
-    }
     if let Some(dimensions) = input.dimensions {
         world.insert_resource(dimensions);
     }
@@ -260,11 +254,6 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
         foreign
             .map_unchanged(|foreign| &mut foreign.0)
             .set_if_neq(input.players.unwrap_or_default());
-    }
-    if let Some(range) = input.entity_id_grant
-        && let Some(mut ids) = world.get_resource_mut::<CellEntityIds>()
-    {
-        ids.add(range);
     }
     if let Some(mut inbox) = world.get_resource_mut::<DimInbox>() {
         inbox.control.extend(input.control);
@@ -288,7 +277,10 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
 }
 
 fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
-    let mut output = DimOutput::default();
+    let mut output = DimOutput {
+        idle: ran_since.is_none(),
+        ..DimOutput::default()
+    };
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     drain_into(world, &mut output.prepared);
@@ -316,9 +308,6 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     if let Some(mut events) = world.get_resource_mut::<TileEvents>() {
         output.client.tiles = events.take();
     }
-    output.wants_entity_ids = world
-        .get_resource::<CellEntityIds>()
-        .is_some_and(CellEntityIds::wants_range);
     output.wants_players = world
         .get_resource::<CommandWaits>()
         .is_some_and(CommandWaits::is_ready);
@@ -468,13 +457,11 @@ pub(crate) mod tests {
             game_rules: None,
             tick_state: None,
             tick_timing: None,
-            registries: None,
             dimensions: None,
             services_keys: None,
             players: None,
             control: Vec::new(),
             serverbound: Vec::new(),
-            entity_id_grant: None,
             column_requests: Vec::new(),
             store_answers: Vec::new(),
             generated_answers: Vec::new(),

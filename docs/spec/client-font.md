@@ -104,6 +104,7 @@ Out of scope:
        `reference` or `ttf`. The text of `type` is exact and has no namespace. Thus
        `minecraft:space` is an unknown type.
      - One provider in it has a field that is not valid, or has no value for a required field.
+       RPL-DEF-003 of `resource-pack-layers.md` states `null`, numbers and repeated keys.
   5. When a provider is valid but the client cannot read its data (a missing texture, an archive
      that is not readable, a line of Unifont data that is not valid, a font file that is absent),
      the font does not load. The client writes a warning. This applies only when the definition and

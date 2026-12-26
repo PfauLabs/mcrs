@@ -48,15 +48,17 @@ mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_falling_block.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_loot_table.workspace = true
 mcrs_minecraft_loot_table_bake.workspace = true
 mcrs_minecraft_block_support.workspace = true
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
@@ -92,6 +94,7 @@ mcrs_minecraft_vanilla_worldgen_noise.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
+bevy_utils.workspace = true
 serde_json.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
@@ -120,6 +123,7 @@ mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect_key.workspace = true
 mcrs_minecraft_engine_column_lifecycle = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
 mcrs_minecraft_mob_ai.workspace = true
@@ -146,6 +150,7 @@ mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_text_flatten.workspace = true
 mcrs_engine_link.workspace = true
+mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_player_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
@@ -163,7 +168,6 @@ mcrs_minecraft_save.workspace = true
 mcrs_minecraft_region_disk.workspace = true
 mcrs_engine_store.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
-mcrs_minecraft_engine_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_bridge.workspace = true
@@ -183,7 +187,6 @@ mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network_server.workspace = true
-mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 bevy_math.workspace = true
 bevy_state.workspace = true
 bevy_time.workspace = true
@@ -197,7 +200,6 @@ mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_key.workspace = true
-mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }

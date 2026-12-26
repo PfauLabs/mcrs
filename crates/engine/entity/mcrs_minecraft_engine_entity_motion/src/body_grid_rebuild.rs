@@ -116,7 +116,7 @@ pub(crate) fn rebuild_body_grid(
                 Liveness::Alive => PushTargets::Each,
                 Liveness::Dying => PushTargets::None,
             };
-            let id = EntityId(u64::from(player_network_id(session).cast_unsigned()));
+            let id = EntityId(player_network_id(session).cast_unsigned());
             let dimensions = body.dimensions();
             let row = GridRow {
                 position: transform.translation,

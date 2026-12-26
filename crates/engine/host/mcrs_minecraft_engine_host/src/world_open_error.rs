@@ -4,7 +4,7 @@ use bevy_ecs::system::{Commands, Res};
 use std::path::PathBuf;
 use tracing::error;
 
-use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
 use mcrs_minecraft_save::{SaveError, SaveLock};
 
 #[derive(Resource, Debug)]
@@ -19,6 +19,7 @@ pub(crate) fn world_opened(failed: Option<Res<FailedStart>>) -> bool {
 
 pub fn fail_start(mut commands: Commands, error: WorldOpenError) {
     error!("the world does not open:\n{error}");
+    commands.remove_resource::<WorldSource>();
     commands.remove_resource::<WorldSave>();
     commands.remove_resource::<WorldLock>();
     commands.insert_resource(FailedStart(error));
@@ -45,4 +46,12 @@ pub enum WorldOpenError {
     Dimensions(String),
     #[error("{dir}: the host state has a save directory but no level.dat that the world open read")]
     LevelNotOpened { dir: PathBuf },
+    #[error(
+        "the host reads the world from {read} and writes it to {written}, the two must be one folder"
+    )]
+    TwoFolders { read: PathBuf, written: PathBuf },
+    #[error(
+        "{dir}: the host holds a shared lock, a world that the server writes needs an exclusive lock"
+    )]
+    SharedLock { dir: PathBuf },
 }

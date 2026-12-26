@@ -3,6 +3,7 @@ use crate::menu_view::MenuView;
 use crate::pose::Pose;
 use anyhow::Context;
 use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::{Direction, VERSION};
 use mcrs_minecraft_network::PacketIoError;
 use mcrs_minecraft_network::join::{Configuration, VanillaPack};
@@ -12,9 +13,7 @@ use mcrs_minecraft_probe_trace::{
     MenuPacket, Observe, PacketKind, PredictedStack, SoundPlayed, SwingObserved, decode,
 };
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{
-    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
-};
+use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::{KeepAlive, Pong};
 use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
 use mcrs_minecraft_protocol::configuration::{

@@ -42,7 +42,7 @@ mcrs_minecraft_engine_session.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_query.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }

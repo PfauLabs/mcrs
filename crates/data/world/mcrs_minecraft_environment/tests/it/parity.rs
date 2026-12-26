@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -28,6 +29,10 @@ fn entries(value: &Value) -> impl Iterator<Item = (&String, &Value)> {
 
 fn rows(value: &Value) -> &Vec<Value> {
     value.as_array().unwrap()
+}
+
+fn view(tag: &NbtTag) -> DataValue {
+    DataValue::from(tag.clone())
 }
 
 fn tag(value: &Value) -> NbtTag {
@@ -81,7 +86,7 @@ fn value(kind: AttributeType, value: &Value) -> AttributeValue {
         AttributeType::Integer => NbtTag::Int(value.as_i64().unwrap() as i32),
         _ => tag(value),
     };
-    AttributeValue::read(kind, &tag).unwrap()
+    AttributeValue::read(kind, view(&tag).as_ref()).unwrap()
 }
 
 fn floats(value: &AttributeValue) -> Vec<f32> {
@@ -119,8 +124,12 @@ fn the_modifiers_agree_with_the_artefact() {
                     ArgumentKind::Value(AttributeType::Integer) => {
                         Argument::Value(value(AttributeType::Integer, &case["argument"]))
                     }
-                    _ => read_argument(attribute.unwrap(), modifier, &tag(&case["argument"]))
-                        .unwrap(),
+                    _ => read_argument(
+                        attribute.unwrap(),
+                        modifier,
+                        view(&tag(&case["argument"])).as_ref(),
+                    )
+                    .unwrap(),
                 };
                 let expected = value(kind, &case["result"]);
                 let actual = argument.apply(modifier, &subject).unwrap();
@@ -301,7 +310,8 @@ fn the_vanilla_timelines_sample_as_the_artefact() {
                 .fold(0.0f32, |largest, float| largest.max(float.abs()));
             for sample in rows(&track["samples"]) {
                 let ticks = sample[0].as_i64().unwrap();
-                let wanted = read_argument(attribute, modifier, &tag(&sample[1])).unwrap();
+                let wanted =
+                    read_argument(attribute, modifier, view(&tag(&sample[1])).as_ref()).unwrap();
                 let got = actual.sample(ticks).unwrap();
                 let context = format!("{name} {attribute_name} at {ticks}");
                 if eased {

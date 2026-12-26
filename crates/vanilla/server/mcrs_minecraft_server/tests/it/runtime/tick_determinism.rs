@@ -7,7 +7,6 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_engine_link::Placement;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::InDimension;
@@ -15,6 +14,7 @@ use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{BlockEntity, ColumnPosComponent, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SurfaceHeightmap};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -165,7 +165,7 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
     hasher.finish()
 }
 
-fn run(worlds: Placement, ticks: usize) -> Vec<u64> {
+fn run(worlds: WorldPlacement, ticks: usize) -> Vec<u64> {
     let mut app = WorldServer {
         worlds,
         ..WorldServer::default()
@@ -244,13 +244,14 @@ fn first_divergence(left: &[u64], right: &[u64]) -> Option<usize> {
 }
 
 fn assert_threads_do_not_change_the_world(ticks: usize) {
-    let inline = run(Placement::Inline, ticks);
-    let threads = run(Placement::Thread, ticks);
-    assert_eq!(
-        first_divergence(&inline, &threads),
-        None,
-        "the threads diverge from Inline at the tick shown (the last entry holds the blocks)"
-    );
+    let inline = run(WorldPlacement::Inline, ticks);
+    for worlds in [WorldPlacement::Thread, WorldPlacement::Pool] {
+        assert_eq!(
+            first_divergence(&inline, &run(worlds, ticks)),
+            None,
+            "{worlds:?} diverges from Inline at the tick shown (the last entry holds the blocks)"
+        );
+    }
 }
 
 #[test]

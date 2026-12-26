@@ -15,14 +15,14 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_registries::{KnownPacks, install_item_table, install_registries};
+use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{
-    test_corpus, test_known_packs, test_registries, test_registries_with,
+    test_corpus, test_item_table, test_known_packs, test_registries, test_registries_with,
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -36,6 +36,7 @@ use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
@@ -46,7 +47,7 @@ use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
@@ -88,7 +89,9 @@ pub fn insert_registries(app: &mut App) {
         loot_registries().clone(),
         blocks.clone(),
         items.clone(),
-    );
+    )
+    .unwrap();
+    app.insert_resource(test_item_table());
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
@@ -149,6 +152,8 @@ pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
         locale: "en_us".to_owned(),
         view_distance,
         chat_mode: ChatMode::Enabled,
+        displayed_skin_parts: DisplayedSkinParts::new(),
+        main_arm: MainArm::Right,
     }
 }
 
@@ -321,7 +326,7 @@ pub fn add_placing_plugins(app: &mut App) {
 
 pub fn placing_app_with(table: ItemTable) -> App {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), table).unwrap();
+    app.insert_resource(table);
     add_placing_plugins(&mut app);
     app
 }
@@ -479,7 +484,7 @@ pub fn run_case<F: FnOnce()>(failed: &mut Vec<String>, check: F) {
     row(failed, std::any::type_name::<F>(), check);
 }
 
-pub const WATCHER: PlayerSession = PlayerSession(u64::MAX);
+pub const WATCHER: PlayerSession = PlayerSession(u32::MAX);
 
 pub fn hears(holder: PlayerSession, change: &ColumnChange) -> bool {
     let beside_the_event = || match change.audience {

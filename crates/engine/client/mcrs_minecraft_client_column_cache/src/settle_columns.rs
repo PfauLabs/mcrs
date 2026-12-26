@@ -6,12 +6,14 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ClientConnection, ConnectionEnd, close_connection_later};
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_protocol::{Packet, WritePacket};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundChunksBiomes, ClientboundLevelChunkWithLight,
+};
 use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
-use crate::arrivals::{Arrival, Arrivals};
+use crate::arrivals::{Arrival, Arrivals, RefusedChunk};
 use crate::block_prediction::BlockPredictions;
 use crate::client_light;
 use crate::column_change::ColumnChange;
@@ -76,6 +78,24 @@ impl LightStep<'_> {
         for server in self.server.drain(..) {
             store.relight(server.pos, &server.update);
         }
+    }
+}
+
+fn refuse(
+    commands: Commands,
+    connection: Option<Entity>,
+    packet: &'static str,
+    error: &RefusedChunk,
+) {
+    if let Some(entity) = connection {
+        close_connection_later(
+            commands,
+            entity,
+            ConnectionEnd::PacketError {
+                packet,
+                cause: error.to_string(),
+            },
+        );
     }
 }
 
@@ -161,20 +181,31 @@ pub(crate) fn settle_columns(
                 }
                 Some(Ok(None)) => {}
                 Some(Err(error)) => {
-                    if let Some((entity, _)) = &connection {
-                        close_connection_later(
-                            commands.reborrow(),
-                            *entity,
-                            ConnectionEnd::PacketError {
-                                packet: ClientboundLevelChunkWithLight::NAME,
-                                cause: error.to_string(),
-                            },
-                        );
-                    }
+                    refuse(
+                        commands.reborrow(),
+                        connection.as_ref().map(|(entity, _)| *entity),
+                        ClientboundLevelChunkWithLight::NAME,
+                        &error,
+                    );
                     arrivals.drop_pending();
                     break;
                 }
             },
+            Arrival::Biomes(Ok(columns)) => {
+                for column in columns {
+                    store.set_biomes(column.pos, column.sections);
+                }
+            }
+            Arrival::Biomes(Err(error)) => {
+                refuse(
+                    commands.reborrow(),
+                    connection.as_ref().map(|(entity, _)| *entity),
+                    ClientboundChunksBiomes::NAME,
+                    &error,
+                );
+                arrivals.drop_pending();
+                break;
+            }
         }
     }
     light.settle(store.reborrow(), Settling::FrameEnd);
@@ -197,9 +228,12 @@ mod tests {
 
     use super::*;
     use crate::arrivals::BlockChange;
-    use crate::column_fixtures::{EXTENT, block, observed, one_lit_cell, state};
+    use crate::column_fixtures::{
+        EXTENT, air_column_section, block, observed, one_lit_cell, state,
+    };
+    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_client_column::{
-        AIR, Column, Dimension, Section, SectionLightChange, UnlitColumnLight,
+        AIR, Column, Dimension, Section, SectionLightChange, StoredBlocks, UnlitColumnLight,
     };
     use mcrs_minecraft_volume::ColumnLayout;
 
@@ -229,7 +263,7 @@ mod tests {
             ColumnPos::new(0, 0),
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             ),
         );
         store.set_block(broken, stone);
@@ -271,14 +305,15 @@ mod tests {
             .add_message::<ColumnChange>()
             .add_systems(Update, settle_columns);
         let stone = corpus_state("minecraft:stone");
-        let mut ground = Section::air();
-        ground.blocks.fill(stone);
-        ground.states = vec![stone];
+        let ground = Section {
+            biomes: PalettedContainer::Homogeneous(0),
+            blocks: Some(StoredBlocks::filled(stone)),
+        };
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
         store.insert(
             ColumnPos::new(0, 0),
-            Column::unlit(0, vec![Some(ground), None]),
+            Column::unlit(0, vec![ground, air_column_section(0)]),
         );
         store.set_block(BlockPos::new(5, 14, 5), AIR);
         for sy in [1, 2] {
@@ -369,12 +404,16 @@ mod tests {
     fn unlit_column(lamp: Option<BlockPos>) -> Column {
         let upper = lamp.map(|at| {
             let glow = corpus_state("minecraft:glowstone");
-            let mut section = Section::air();
-            section.blocks[LocalPos::from(at).index()] = glow;
-            section.states.push(glow);
-            section
+            let mut blocks = StoredBlocks::filled(AIR);
+            blocks.cells[LocalPos::from(at).index()] = glow;
+            blocks.states.push(glow);
+            blocks
         });
-        Column::unlit(0, vec![None, upper])
+        let sections = [None, upper].map(|blocks| Section {
+            biomes: PalettedContainer::Homogeneous(0),
+            blocks,
+        });
+        Column::unlit(0, sections.into())
     }
 
     fn arrive(app: &mut App, column: ColumnPos, lamp: Option<BlockPos>) {
@@ -684,7 +723,7 @@ mod tests {
         let column = || {
             Column::unlit(
                 EXTENT.min_section_y(),
-                vec![None; EXTENT.sections().get() as usize],
+                vec![air_column_section(0); EXTENT.sections().get() as usize],
             )
         };
 

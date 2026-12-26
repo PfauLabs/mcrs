@@ -63,7 +63,10 @@ impl InboundSender {
             self.queued = self.queued.saturating_sub(credit);
             self.blocked.send_replace(true);
         }
-        self.packets.send(packet).await?;
+        let Ok(permit) = self.packets.reserve().await else {
+            return Err(SendError(packet));
+        };
+        permit.send(packet);
         if waits {
             self.blocked.send_replace(false);
         }
@@ -83,6 +86,10 @@ impl InboundReceiver {
 
     pub(crate) fn is_closed(&self) -> bool {
         self.packets.is_closed()
+    }
+
+    pub(crate) fn has_input(&self) -> bool {
+        !self.packets.is_empty() || self.is_closed()
     }
 
     pub(crate) fn try_recv(&mut self) -> Result<ReceivedPacket, TryRecvError> {

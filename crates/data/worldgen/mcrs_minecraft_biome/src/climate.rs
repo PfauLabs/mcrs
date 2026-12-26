@@ -2,7 +2,9 @@ use std::fmt;
 use std::num::NonZeroUsize;
 use std::ops::Range;
 
-use serde::{Deserialize, Serialize};
+use mcrs_minecraft_data_value::data_value;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClimateParameters {
@@ -12,14 +14,57 @@ pub struct ClimateParameters {
     pub erosion: ParameterRange,
     pub depth: ParameterRange,
     pub weirdness: ParameterRange,
+    #[serde(deserialize_with = "offset")]
     pub offset: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+fn offset<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+    let offset = f64::deserialize(deserializer)?;
+    if (0.0..=1.0).contains(&(offset as f32)) {
+        Ok(offset)
+    } else {
+        Err(D::Error::custom(format_args!(
+            "Value {offset} outside of range [0.0:1.0]"
+        )))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum ParameterRange {
     Point(f64),
     Range([f64; 2]),
+}
+
+#[data_value]
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RangeForm {
+    Point(f64),
+    List([f64; 2]),
+    Bounds { min: f64, max: f64 },
+}
+
+impl<'de> Deserialize<'de> for ParameterRange {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (range, [min, max]) = match RangeForm::deserialize(deserializer)? {
+            RangeForm::Point(value) => (Self::Point(value), [value, value]),
+            RangeForm::List(bounds) => (Self::Range(bounds), bounds),
+            RangeForm::Bounds { min, max } => (Self::Range([min, max]), [min, max]),
+        };
+        let limits = -2.0..=2.0;
+        if !limits.contains(&(min as f32)) || !limits.contains(&(max as f32)) {
+            return Err(D::Error::custom(format_args!(
+                "[{min}, {max}] is outside of range [-2.0:2.0]"
+            )));
+        }
+        if min as f32 > max as f32 {
+            return Err(D::Error::custom(format_args!(
+                "min {min} is more than max {max}"
+            )));
+        }
+        Ok(range)
+    }
 }
 
 pub fn quantize_coord(coord: f32) -> i64 {
@@ -1198,6 +1243,25 @@ mod tests {
         assert_eq!(span.distance(quantize_coord(0.2)), 1);
         assert_eq!(span.distance(quantize_coord(0.3)), 1001);
         assert_eq!(span.distance(quantize_coord(-0.3)), 1000);
+    }
+
+    #[test]
+    fn a_range_has_three_forms_and_refuses_bounds_that_no_climate_has() {
+        let read = |json| serde_json::from_str::<ParameterRange>(json).ok();
+        for (json, range) in [
+            ("0.5", Some(ParameterRange::Point(0.5))),
+            ("[-1, 0.5]", Some(ParameterRange::Range([-1.0, 0.5]))),
+            (
+                r#"{"min": -1.0, "max": 0.5}"#,
+                Some(ParameterRange::Range([-1.0, 0.5])),
+            ),
+            ("[0.5, -1]", None),
+            ("[0.5]", None),
+            ("[0, 0.5, 1]", None),
+            ("2.5", None),
+        ] {
+            assert_eq!(read(json), range, "{json}");
+        }
     }
 
     #[test]

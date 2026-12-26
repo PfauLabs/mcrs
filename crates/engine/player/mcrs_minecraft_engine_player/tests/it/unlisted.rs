@@ -33,7 +33,7 @@ fn test_app() -> (App, Entity) {
     (app, dimension)
 }
 
-fn spawn_player(app: &mut App, dimension: Entity, session: u64) -> Entity {
+fn spawn_player(app: &mut App, dimension: Entity, session: u32) -> Entity {
     app.world_mut()
         .spawn((
             Player,

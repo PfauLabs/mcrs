@@ -21,7 +21,7 @@ const CONNECTIONS_PER_PASS: usize = 16;
         reason = "the sites build the disconnect text of a malformed packet, so a tick allocates only when a peer sends one and then drops its connection"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(19))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
 pub fn run_event_loop(
     mut query: Populated<(
         Entity,

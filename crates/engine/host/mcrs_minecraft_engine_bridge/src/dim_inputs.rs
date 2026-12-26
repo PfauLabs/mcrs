@@ -5,13 +5,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::{Res, ResMut};
+use bevy_ecs::system::{Local, Res, ResMut};
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_engine_bus::ColumnRequest;
 use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened, RoutedInput, ToDim};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
+use mcrs_minecraft_network::Instant;
 
 #[derive(Resource, Default)]
 pub struct DimInputs(FxHashMap<Entity, RoutedInput>);
@@ -67,13 +68,55 @@ pub(crate) fn dim_inputs_pending(inputs: Res<DimInputs>) -> bool {
     inputs.0.values().any(|pending| !pending.is_empty())
 }
 
-pub fn route_dim_inputs(mut inputs: ResMut<DimInputs>, mut routed: MessageWriter<RoutedInput>) {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ArrivalKey {
+    arrival: Instant,
+    session: u32,
+    index: usize,
+}
+
+pub fn route_dim_inputs(
+    mut inputs: ResMut<DimInputs>,
+    mut routed: MessageWriter<RoutedInput>,
+    mut keys: Local<Vec<ArrivalKey>>,
+) {
     for (&dim, pending) in &mut inputs.0 {
         if !pending.is_empty() {
-            pending
-                .serverbound
-                .sort_unstable_by_key(|packet| (packet.arrival, packet.session.0));
+            sort_by_arrival(&mut pending.serverbound, &mut keys);
             routed.write(mem::replace(pending, RoutedInput::new(dim)));
+        }
+    }
+}
+
+fn sort_by_arrival(packets: &mut [InboundPlayerPacket], keys: &mut Vec<ArrivalKey>) {
+    keys.clear();
+    keys.extend(
+        packets
+            .iter()
+            .enumerate()
+            .map(|(index, packet)| ArrivalKey {
+                arrival: packet.arrival,
+                session: packet.session.0,
+                index,
+            }),
+    );
+    if keys.is_sorted() {
+        return;
+    }
+    keys.sort_unstable();
+    for place in 0..packets.len() {
+        let mut from = place;
+        while let Some(key) = keys.get(from) {
+            from = key.index;
+            if from >= place {
+                break;
+            }
+        }
+        if let Some(key) = keys.get_mut(place) {
+            key.index = from;
+        }
+        if let Ok([here, next]) = packets.get_disjoint_mut([place, from]) {
+            mem::swap(here, next);
         }
     }
 }
@@ -92,5 +135,41 @@ impl Plugin for DimInputsPlugin {
                 .run_if(dim_inputs_pending)
                 .in_set(TickDimensionsSet::Route),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bytes::Bytes;
+    use mcrs_minecraft_engine_packet_events::Trigger;
+    use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_protocol::game::ServerboundKeepAlive;
+    use std::time::Duration;
+
+    #[test]
+    fn packets_are_routed_by_arrival_then_session_and_keep_the_order_of_a_session() {
+        let start = Instant::now();
+        let mut packets: Vec<InboundPlayerPacket> = (0..600u16)
+            .map(|seq| InboundPlayerPacket {
+                session: PlayerSession(u32::from(seq % 7)),
+                id: i32::from(seq),
+                data: Bytes::new(),
+                trigger: Trigger::of::<ServerboundKeepAlive>(),
+                arrival: start + Duration::from_millis(u64::from(seq) * 37 % 11),
+            })
+            .collect();
+        let order = |packets: &[InboundPlayerPacket]| -> Vec<(Instant, u32, i32)> {
+            packets
+                .iter()
+                .map(|packet| (packet.arrival, packet.session.0, packet.id))
+                .collect()
+        };
+        let mut expected = order(&packets);
+        expected.sort();
+
+        sort_by_arrival(&mut packets, &mut Vec::new());
+
+        assert_eq!(order(&packets), expected);
     }
 }

@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_codec::Either;
-use mcrs_minecraft_registries::dispatch;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
@@ -26,24 +26,24 @@ pub struct PoolEntry {
     pub weight: Bounded<1, 150>,
 }
 
-#[dispatch(registry = crate::structure_pool_element_keys::StructurePoolElementType, key = "element_type")]
+#[data_value(registry = crate::structure_pool_element_keys::StructurePoolElementType, key = "element_type")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum PoolElement {
-    #[dispatch(SinglePoolElement)]
+    #[data_value(SinglePoolElement)]
     Single(SingleElement),
-    #[dispatch(LegacySinglePoolElement)]
+    #[data_value(LegacySinglePoolElement)]
     LegacySingle(SingleElement),
-    #[dispatch(ListPoolElement)]
+    #[data_value(ListPoolElement)]
     List {
         elements: Vec<PoolElement>,
         projection: Projection,
     },
-    #[dispatch(FeaturePoolElement)]
+    #[data_value(FeaturePoolElement)]
     Feature {
         feature: Holder<PlacedFeature>,
         projection: Projection,
     },
-    #[dispatch(EmptyPoolElement)]
+    #[data_value(EmptyPoolElement)]
     Empty {},
 }
 

@@ -1,36 +1,33 @@
-use std::sync::Arc;
-
 use bevy_app::{App, FixedUpdate, Last, Plugin};
 use bevy_ecs::prelude::{
     IntoScheduleConfigs, Res, ResMut, Resource, resource_changed, resource_exists_and_changed,
 };
-use mcrs_engine_link::{Link, Placement};
+use mcrs_engine_link::{Link, StageHost};
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle::LoadCentres;
 use mcrs_minecraft_engine_columns::{
     ColdLightEdit, ColdStageLandSet, ColumnLight, ColumnProduction, LitSection,
 };
-use mcrs_minecraft_light_engine::{
-    block::LightRegistry,
-    level::LightBounds,
-    world::{Edit, LightWorld},
-};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 
 use crate::light_budget::LightBudget;
 use crate::light_link::LightLink;
 use crate::light_stage::LightStage;
 use crate::light_stage_io::{LightInput, LightOutput};
 
-pub(crate) struct ColdLightPlugin {
-    pub(crate) registry: Arc<LightRegistry>,
-    pub(crate) bounds: LightBounds,
-    pub(crate) sky: bool,
-}
+pub(crate) struct ColdLightPlugin;
 
 #[derive(Resource)]
 pub struct ColdLightLink(LightLink);
 
 impl ColdLightLink {
+    pub(crate) fn open(world: LightWorld, host: StageHost<'_>) -> Self {
+        Self(LightLink::new(Link::new(
+            LightStage::awaited_only(world),
+            host,
+        )))
+    }
+
     pub async fn answered(&mut self) {
         self.0.answered().await;
     }
@@ -38,25 +35,21 @@ impl ColdLightLink {
 
 impl Plugin for ColdLightPlugin {
     fn build(&self, app: &mut App) {
-        let world = LightWorld::new(Arc::clone(&self.registry), self.bounds);
-        let world = if self.sky { world } else { world.without_sky() };
-        let link = Link::new(LightStage::awaited_only(world), Placement::Thread);
-        app.insert_resource(ColdLightLink(LightLink::new(link)))
-            .add_systems(
-                FixedUpdate,
-                land_cold_light
-                    .run_if(cold_light_answered)
-                    .in_set(ColdStageLandSet),
+        app.add_systems(
+            FixedUpdate,
+            land_cold_light
+                .run_if(cold_light_answered)
+                .in_set(ColdStageLandSet),
+        )
+        .add_systems(
+            Last,
+            (
+                send_cold_budget.run_if(resource_changed::<LightBudget>),
+                send_cold_centres.run_if(resource_exists_and_changed::<LoadCentres>),
+                send_cold_light.run_if(cold_light_due),
             )
-            .add_systems(
-                Last,
-                (
-                    send_cold_budget.run_if(resource_changed::<LightBudget>),
-                    send_cold_centres.run_if(resource_exists_and_changed::<LoadCentres>),
-                    send_cold_light.run_if(cold_light_due),
-                )
-                    .chain(),
-            );
+                .chain(),
+        );
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::ColumnEncoder;
 use crate::RegionDiskError;
 use crate::column_damage::{ColumnDamage, DamagedColumn, RegionDamage};
-use crate::column_decoder::{ColumnDecoder, DecodeFailure, DecodedColumn};
+use crate::column_decoder::{ColumnDecoder, decode_error};
 use crate::quarantine::{self, CopyFailure};
 use mcrs_engine_store::{
     BatchRecord, ChunkVersion, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
@@ -12,14 +12,15 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_region_file::{
-    HeldHeader, RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile,
-    RegionRecord, StoredRecord, SynchronousWrites, external_file_name,
+    HeldHeader, RecordCompression, RecordPayload, RecordRead, RegionError, RegionErrorKind,
+    RegionFile, RegionRecord, StoredRecord, SynchronousWrites, external_file_name,
 };
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -53,6 +54,13 @@ fn key_dir(world: &Path, root: &str, dimension: &ResourceKeyBuf<Dimension>) -> O
             .join(dimension.namespace())
             .join(dimension.path()),
     )
+}
+
+fn damage_or_access(RegionError { path, kind }: RegionError) -> RegionDiskError {
+    decode_error(RegionError {
+        path,
+        kind: kind.widen(),
+    })
 }
 
 pub struct RegionDisk {
@@ -140,7 +148,7 @@ impl RegionDisk {
         }
     }
 
-    pub fn decoder(&self) -> ColumnDecoder {
+    fn decoder(&self) -> ColumnDecoder {
         ColumnDecoder {
             layout: self.layout,
             blocks: self.blocks.clone(),
@@ -148,10 +156,7 @@ impl RegionDisk {
         }
     }
 
-    pub fn stored_record(
-        &mut self,
-        key: ColumnPos,
-    ) -> Result<Option<StoredRecord>, RegionDiskError> {
+    fn stored_record(&mut self, key: ColumnPos) -> Result<Option<StoredRecord>, RegionDiskError> {
         let at = RegionPos::from(key);
         if let Some(ColumnFate::Quarantined | ColumnFate::BelowFull) = self.fates.get(&key) {
             return Ok(None);
@@ -159,18 +164,18 @@ impl RegionDisk {
         let Some(region) = self.take_region(at)? else {
             return Ok(None);
         };
-        match region.stored_record(key).map_err(DecodeFailure::from) {
+        match region.stored_record(key).map_err(damage_or_access) {
             Ok(record) => {
                 self.keep_open(at, region);
                 Ok(record)
             }
-            Err(DecodeFailure::Access(error)) => {
-                self.release(at, region);
-                Err(error)
-            }
-            Err(DecodeFailure::Damage(damage)) => {
+            Err(RegionDiskError::Damage(damage)) => {
                 self.quarantine(key, region, damage)?;
                 Ok(None)
+            }
+            Err(error) => {
+                self.release(at, region);
+                Err(error)
             }
         }
     }
@@ -195,7 +200,7 @@ impl DiskStore for RegionDisk {
     type Key = ColumnPos;
     type Chunk = StoredColumn;
     type Encoded = RecordPayload;
-    type Decoded = DecodedColumn;
+    type Decoded = Result<Option<RecordRead<Option<StoredColumn>>>, RegionDiskError>;
     type Error = RegionDiskError;
     type Region = RegionPos;
 
@@ -206,20 +211,31 @@ impl DiskStore for RegionDisk {
     fn read(
         &mut self,
         key: ColumnPos,
-        _: impl FnOnce() -> DecodeEnd<Self>,
+        begin: impl FnOnce() -> DecodeEnd<Self>,
     ) -> Reading<StoredColumn, RegionDiskError> {
-        Reading::Done(self.read_column(key))
+        let Some(pool) = AsyncComputeTaskPool::try_get() else {
+            return Reading::Done(self.read_column(key));
+        };
+        let record = match self.stored_record(key) {
+            Ok(Some(record)) => record,
+            Ok(None) => return Reading::Done(Ok(DiskRead::Missing)),
+            Err(error) => return Reading::Done(Err(error)),
+        };
+        let decoder = self.decoder();
+        let end = begin();
+        pool.spawn(async move { end.finish(decoder.decode(key, &record)) })
+            .detach();
+        Reading::Started
     }
 
     fn finish_read(
         &mut self,
         key: ColumnPos,
-        DecodedColumn(decoded): DecodedColumn,
+        decoded: Self::Decoded,
     ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
         let read = match decoded {
             Ok(read) => read,
-            Err(DecodeFailure::Access(error)) => return Err(error),
-            Err(DecodeFailure::Damage(damage)) => {
+            Err(RegionDiskError::Damage(damage)) => {
                 match self.take_region(RegionPos::from(key)) {
                     Ok(Some(region)) => self.quarantine(key, region, damage)?,
                     Ok(None) => {}
@@ -230,11 +246,12 @@ impl DiskStore for RegionDisk {
                 }
                 return Ok(DiskRead::Missing);
             }
+            Err(error) => return Err(error),
         };
         let Some(read) = read else {
             return Ok(DiskRead::Missing);
         };
-        let Some(chunk) = read.full else {
+        let Some(chunk) = read.value else {
             self.fates.insert(key, ColumnFate::BelowFull);
             return Ok(DiskRead::Missing);
         };
@@ -249,7 +266,7 @@ impl DiskStore for RegionDisk {
             ?key,
             stub = ?recovery.stub,
             selected = ?recovery.selected,
-            "an external column file has another compression than its stub, the column loads with the compression of its bytes and is written again"
+            "an external column file has another compression than its stub, the column loads with the compression of its bytes"
         );
         Ok(DiskRead::Recovered(chunk))
     }
@@ -278,9 +295,17 @@ impl DiskStore for RegionDisk {
         &mut self,
         key: ColumnPos,
         column: &StoredColumn,
-        _: impl FnOnce() -> EncodeEnd<Self>,
+        begin: impl FnOnce() -> EncodeEnd<Self>,
     ) -> Encoding<RecordPayload, RegionDiskError> {
-        Encoding::Done(self.encoder().encode(key, column))
+        let encoder = self.encoder();
+        let Some(pool) = AsyncComputeTaskPool::try_get() else {
+            return Encoding::Done(encoder.encode(key, column));
+        };
+        let column = column.clone();
+        let end = begin();
+        pool.spawn(async move { end.finish(encoder.encode(key, &column)) })
+            .detach();
+        Encoding::Started
     }
 
     fn record_size(&self, payload: &RecordPayload) -> RecordSize {
@@ -388,17 +413,17 @@ impl RegionDisk {
                 continue;
             }
             let decoded = match region.stored_record(column) {
-                Ok(Some(record)) => self.decoder().decode(column, &record).0,
+                Ok(Some(record)) => self.decoder().decode(column, &record),
                 Ok(None) => continue,
-                Err(error) => Err(error.into()),
+                Err(error) => Err(damage_or_access(error)),
             };
             match decoded {
                 Ok(_) => {}
-                Err(DecodeFailure::Damage(found)) => damage.push(DamagedColumn {
+                Err(RegionDiskError::Damage(found)) => damage.push(DamagedColumn {
                     column,
                     damage: found,
                 }),
-                Err(DecodeFailure::Access(error)) => return Err(error),
+                Err(error) => return Err(error),
             }
         }
         Ok(RegionDamage(damage))
@@ -413,23 +438,20 @@ impl RegionDisk {
         if damage.0.is_empty() {
             return Ok(damage);
         }
-        let copied = match (self.copies.get(&at), self.quarantine.as_deref()) {
-            (Some(QuarantineCopy::Made), _) => return Ok(damage),
-            (
-                Some(&QuarantineCopy::Failed {
-                    at: failed_at,
-                    cause,
-                }),
-                _,
-            ) if failed_at.elapsed() < COPY_RETRY => {
+        let Some(root) = self.quarantine.as_deref() else {
+            return Err(RegionDiskError::NoQuarantine { region: at, damage });
+        };
+        match self.copies.get(&at) {
+            Some(QuarantineCopy::Made) => return Ok(damage),
+            Some(&QuarantineCopy::Failed {
+                at: failed_at,
+                cause,
+            }) if failed_at.elapsed() < COPY_RETRY => {
                 return Err(RegionDiskError::CopyPaused { region: at, cause });
             }
-            (_, Some(root)) => {
-                quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from)
-            }
-            (_, None) => Err(CopyFailure::NoDirectory),
-        };
-        match copied {
+            _ => {}
+        }
+        match quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from) {
             Ok(copy) => {
                 tracing::error!(
                     region = ?at,

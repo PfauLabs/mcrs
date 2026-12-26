@@ -1,3 +1,4 @@
+mod air_section;
 mod clock;
 #[cfg(not(target_family = "wasm"))]
 mod joined;
@@ -7,6 +8,7 @@ mod stone_floor;
 mod take_column;
 mod test_session;
 
+pub use air_section::air_section;
 pub use clock::{clock_time, set_time};
 #[cfg(not(target_family = "wasm"))]
 pub use joined::{Joined, joined};

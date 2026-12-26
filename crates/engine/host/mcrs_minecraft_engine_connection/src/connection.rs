@@ -2,6 +2,7 @@ use crate::ended::{Ended, cause_of, count_end};
 use crate::{InboundPacketRate, InboundRateLimit, PreGame};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
@@ -14,6 +15,12 @@ use mcrs_minecraft_text::Text;
 use tracing::warn;
 
 pub type ConnectionBuffers = FrameBuffers<Transform>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadStop {
+    Flood,
+    Ended(EndReason),
+}
 
 #[derive(Component)]
 #[require(InboundPacketRate, PreGame)]
@@ -33,30 +40,47 @@ impl ServerSideConnection {
     }
 
     pub fn end(&self, mut connection: EntityCommands, cause: DisconnectCause) {
-        connection.try_insert_if_new(Ended(cause)).try_despawn();
+        connection
+            .try_insert_if_new(Ended(cause))
+            .queue_silenced(release)
+            .try_despawn();
     }
 
-    pub fn receive(
+    pub(crate) fn receive(
         &mut self,
         connection: EntityCommands,
         rate: &mut InboundPacketRate,
         limit: InboundRateLimit,
     ) -> Option<ReceivedPacket> {
+        match self.read(rate, limit) {
+            Ok(packet) => packet,
+            Err(stop) => {
+                self.stop(connection, stop);
+                None
+            }
+        }
+    }
+
+    pub fn read(
+        &mut self,
+        rate: &mut InboundPacketRate,
+        limit: InboundRateLimit,
+    ) -> Result<Option<ReceivedPacket>, ReadStop> {
         match self.raw.try_recv() {
-            Ok(Some(packet)) if rate.count(packet.timestamp, limit) => Some(packet),
-            Ok(Some(_)) => {
-                self.kick(
-                    connection,
-                    DisconnectCause::Flood,
-                    InboundRateLimit::reason(),
-                );
-                None
-            }
-            Ok(None) => None,
-            Err(end) => {
-                self.close(connection, end);
-                None
-            }
+            Ok(Some(packet)) if !rate.count(packet.timestamp, limit) => Err(ReadStop::Flood),
+            Ok(packet) => Ok(packet),
+            Err(end) => Err(ReadStop::Ended(end)),
+        }
+    }
+
+    pub fn stop(&mut self, connection: EntityCommands, stop: ReadStop) {
+        match stop {
+            ReadStop::Flood => self.kick(
+                connection,
+                DisconnectCause::Flood,
+                InboundRateLimit::reason(),
+            ),
+            ReadStop::Ended(end) => self.close(connection, end),
         }
     }
 
@@ -94,11 +118,8 @@ impl ServerSideConnection {
             }
             ConnectionState::Handshaking | ConnectionState::Status => return,
         };
-        match written {
-            Ok(()) => {
-                self.raw.send_written();
-            }
-            Err(error) => warn!("a disconnect could not be sent: {error}"),
+        if let Err(error) = written {
+            warn!("a disconnect could not be sent: {error}");
         }
     }
 
@@ -111,5 +132,11 @@ impl ServerSideConnection {
             DisconnectCause::MalformedPacket,
             malformed.reason(),
         );
+    }
+}
+
+fn release(mut connection: EntityWorldMut) {
+    if let Some(ServerSideConnection { raw }) = connection.take() {
+        raw.release();
     }
 }

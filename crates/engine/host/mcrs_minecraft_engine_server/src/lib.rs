@@ -9,6 +9,7 @@ mod server_core_plugin;
 mod server_network_plugin;
 mod server_thread;
 mod services_key_fetch;
+mod world_folder;
 pub mod world_options;
 
 pub use data_pack::{DataPack, DataPackError};
@@ -25,3 +26,4 @@ pub use runner::{
 pub use server_core_plugin::ServerCorePlugin;
 pub use server_network_plugin::ServerNetworkPlugin;
 pub use server_thread::{ServerThread, ServerThreadError};
+pub use world_folder::WorldFolder;

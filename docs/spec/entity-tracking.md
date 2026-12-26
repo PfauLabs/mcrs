@@ -20,14 +20,14 @@ architecture can make. It does not prescribe the code.
 - **Tick**, **entity**, **living entity**, **position**, **velocity**, **box**, **dimensions**,
   **on-ground flag**, **server-simulated entity**: as `entity-physics.md`, section 0.1, defines
   them.
-- **Viewer**, **subject**, **tile**, **tier**, **delta base**, **spawn bundle**: as `replication.md`,
+- **Viewer**, **subject**, **tile**, **delta base**, **spawn bundle**: as `replication.md`,
   section 1, defines them.
 - **Mob**: a server-simulated living entity that is not a player and not an armor stand, for
   example a zombified piglin.
 - **Entity type**: an entry of the registry `minecraft:entity_type`.
 - **Type data**: the values that an entity type gives to each entity of the type (section 1).
-- **Network id**: the id of an entity on the wire. A player keeps the id of its session. Another
-  entity gets an even id (`replication.md`, section 7.2).
+- **Network id**: the integer that names an entity on the wire (TRK-ID-001). It names the entity
+  only inside its dimension. A player keeps one network id in all dimensions (TRK-ID-003).
 - **Tracker**: the state that the server keeps for one subject to send it to viewers. A subject
   has one tracker. All viewers of the subject share it.
 - **Tracker tick**: one run of the tracker of a subject. The tracker counts its ticks from 0. The
@@ -68,6 +68,7 @@ states its kind as `docs/spec/README.md` defines the kinds.
 |--------|---------|
 | `TRK-TYPE` | type data |
 | `TRK-LIFE` | the life cycle of a mob |
+| `TRK-ID` | the network ids |
 | `TRK-SUM` | the `summon` command |
 | `TRK-RNG` | the selection of the viewers |
 | `TRK-SPN` | the spawn bundle |
@@ -84,6 +85,7 @@ This document states:
 
 - a mob in the rows of the entity pass, its type data and its attributes;
 - the add of a mob by the `summon` command, and the add and the removal of a mob by another system;
+- the network ids of all entities, players included;
 - the `summon` command with the forms that section 3 lists;
 - the replication of each entity that is not a player: tracking range, spawn bundle, entity data
   of the base entries, of the zombified piglin and of the four farm animals of `mob-animals.md`,
@@ -286,7 +288,7 @@ pass of its dimension world. The row has:
   with the base of the type (PHY-STP-001), not a value of the category;
 - the living state with the default attributes of TRK-TYPE-003;
 - the UUID of PHY-CMP-013, which is also its order key;
-- a network id from the ids of the dimension world;
+- a network id from the ids of the dimension world (TRK-ID-001);
 - the yaw of `Living`, as raw f32 degrees.
 
 The cold state of the mob holds only its entity type. In G1 each entity data value of a mob is a
@@ -330,6 +332,96 @@ sends `remove_entities` in the same tick (DMG-DTH-003). No system of G1 makes a 
 **TRK-LIFE-005** (`source_suggested`, semantic, confidence: high). A mob row in a section that is
 not loaded does not tick, as PHY-ORD-002 and the pass state now. The row stays until a removal
 request names it.
+
+### 2.1 Network ids
+
+**TRK-ID-001** (`design`, semantic, confidence: high). A network id is a positive signed 32-bit
+integer. The value 0 names no entity. These conditions apply at each moment:
+
+- Two entities in one dimension have different network ids.
+- The network id of a player differs from the network id of each other entity in all dimensions.
+  The player takes its network id into each dimension (TRK-ID-003).
+- Two entities that are not players can have the same network id when they are in two dimensions.
+
+The network id of a player is odd. The network id of each other entity is even. The order in which
+a dimension gives its network ids is unspecified. A dimension can give the network id of a removed
+entity to a new entity. A viewer then receives the removal before the spawn bundle.
+
+The reason is that a client has the entities of one dimension at a time. TRK-DEV-008 and
+TRK-DEV-009 record the differences from the reference.
+
+**TRK-ID-002** (`source_suggested_black_box_confirmed` for the command `teleport`,
+`source_suggested` for a portal; semantic, confidence: medium). An entity that is not a player gets a
+new network id when it changes dimension. It keeps its UUID (`dimension-change.md`, DIM-CHG-009).
+A portal and the command `teleport` give the same result. The rule applies to each type, for
+example a mob, an item and a falling block. It also applies to a passenger that is not a player.
+The clients receive these packets:
+
+- Each viewer in the old dimension receives `remove_entities` with the old network id
+  (TRK-REM-001).
+- Each viewer in the new dimension receives the spawn bundle (TRK-SPN-001). Its `add_entity` has the
+  new network id and the same UUID.
+
+No packet connects the old network id with the new one. A player that follows the entity sees a new
+client entity with the same UUID. An entity that comes back to its first dimension does not get its
+first network id back. The new network id can be the same number as the old one only by chance
+(TRK-DEV-008).
+
+Experiment DIM-CHG-E1 of `dimension-change.md`, part 3, shows the new network id and the same UUID
+for a pig that the command moves. Experiment for a portal: put one probe client near an `end_portal`
+block in the Overworld and one in the End. Let a pig, an item and a falling block go into the
+portal. Compare the network id and the UUID of each `add_entity` in the two dimensions.
+
+**TRK-ID-003** (`source_suggested_black_box_confirmed` for a dimension change, `source_suggested`
+for a respawn; client agreement, confidence: medium). A player keeps the network id of its `login`
+packet until it disconnects. The network id stays the same after each of these events:
+
+- a dimension change (`dimension-change.md`, DIM-CHG-001), by a portal or by a command;
+- a respawn after a death, in the same dimension or in another one (`player-death.md`, PLD-RST-001);
+- a respawn after the end credits.
+
+The packet `respawn` has no network id. The client of the player gives the network id of its old
+local player to the new one. Thus a server that changes the network id breaks each later packet
+about that player.
+
+The clients receive these packets:
+
+- The client of the player receives `respawn`. Each later packet about the player has the network
+  id of `login`.
+- Each viewer that saw the player receives `remove_entities` with that network id
+  (DIM-CHG-006, PLD-NET-005).
+- Each viewer in the new dimension receives the spawn bundle with the same network id.
+- A viewer that sees a respawn in its own dimension receives the removal first, then the spawn
+  bundle (PLD-NET-005).
+
+Experiment DIM-CHG-E1, part 1, shows the network id after a dimension change. Experiment for a
+respawn: kill a probe client and let it respawn in the same dimension, then in another one. Compare
+the network id of its `login`, of its `entity_event` after `respawn`, and of the `add_entity` that a
+second client receives.
+
+**TRK-ID-004** (`source_suggested`, semantic, confidence: medium). A network id of an entity that is
+not a player must not act on an entity of another dimension. These rules give this result for a
+player that changes dimension:
+
+- After the first spawn bundle of the new dimension, the server must not send a packet that names an
+  entity of the old dimension. DIM-CHG-007 permits a late `remove_entities` before that bundle.
+- A packet can name a second entity, for example the causing entity of `damage_event` or the owner
+  in `add_entity`. When that entity is not a player and is in another dimension, the field must
+  have its value for "no entity".
+- A serverbound packet can name an entity of the old dimension, for example `attack` or
+  `interact`. The client sent such a packet before it read `respawn`. The packet must have no
+  effect on an entity of the new dimension that is not a player.
+
+The accept of a teleport separates the two dimensions (`teleport-confirmation.md`). The client
+sends the accept of a `player_position` that follows `respawn` only after it read `respawn`. Thus
+each serverbound network id before that accept belongs to the old dimension. The use of the accept is
+`design`. The same rule applies to a respawn in another dimension.
+
+A server that breaks this rule can hit or open the wrong entity. An `attack` on an item then
+disconnects the player (`player-attack.md`, ATK-PKT-004).
+
+Experiment: let a probe client attack a pig in the tick in which a command moves the client to the
+Nether. Send the `attack` before the accept. No entity in the Nether gets a hit.
 
 ## 3. The `summon` command
 
@@ -500,14 +592,14 @@ when a player moves to another section or joins. A server can check the conditio
 time. These are valid choices:
 
 - The server pairs at the granularity of tiles (REPL §7.2). A subject whose tile has a nearest
-  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`,
-  except when the cap or the budget of REPL §7.4 stops it.
-- The server must end a pairing when the nearest point of the tile of the subject is more than
-  `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL §7.4.
+  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`.
+- The server must end a pairing at the granularity of tiles when the nearest point of the tile of
+  the subject is more than `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL
+  §7.4.
 
 Thus a client can see a subject up to one tile diagonal and 8 blocks farther than `R`. A vanilla
 client draws such a subject as any other entity. G1 does not implement this rule; it uses the
-square of TRK-DEV-004.
+ranges of TRK-DEV-004.
 
 **TRK-RNG-004** (`source_suggested_black_box_confirmed`, client agreement, confidence: medium).
 The spawn bundle of a subject goes to a viewer only after the column of the subject reached that
@@ -831,9 +923,9 @@ The packet has the head yaw of the subject at the end of the tick, so the packed
 packet equals the current packed head yaw. A subject that is not living has the head yaw 0.0.
 
 **TRK-UPD-009** (`source_suggested`, semantic, confidence: medium). A living subject that is not a
-player has one tracker, which all viewers share at every tier. The updates of section 7 go to each
-viewer that holds the subject, in the tick of the update. The tiers of `replication.md` §7.4 and
-its keyframes do not apply to such a subject. Section 7.1 states the subjects that the client
+player has one tracker, which all viewers share. The updates of section 7 go to each
+viewer that holds the subject, in the tick of the update. The update interval of a player in
+`replication.md` §7.3 does not apply to such a subject. Section 7.1 states the subjects that the client
 simulates, with the deviation TRK-DEV-006. The reason is TRK-CLI-001: the
 client plays all steps of a path in the update interval, so a slower rate makes the mob move in
 jumps.
@@ -896,7 +988,7 @@ the subject when the tracker starts. A subject that `summon` makes has the flag 
 update on a block is `entity_position_sync`.
 
 **TRK-UPD-016** (`source_suggested_black_box_confirmed`, deviation, confidence: high). A subject
-of TRK-TYPE-005 whose state did not change sends nothing, at each tier (TRK-DEV-006). At an update,
+of TRK-TYPE-005 whose state did not change sends nothing (TRK-DEV-006). At an update,
 the tracker sends no move packet when all these are true:
 
 - `P` equals `B` on each axis in f64;
@@ -1091,19 +1183,22 @@ an entity that its own player controls.
 - **Visible to the client:** yes, only in the difficulty `peaceful`. The server has no difficulty
   state, so `summon` of a zombified piglin always makes it. The step comes back with the difficulty.
 
-### TRK-DEV-004: Pairing by a square of tiles
+### TRK-DEV-004: Pairing by distance
 
 - **Rule:** TRK-RNG-002 to TRK-RNG-004.
+- **Provenance:** `design`, an owner decision of 2026-12-25.
 - **Reference:** a viewer sees a subject at a horizontal distance of `R` or less, with `R` of
   TRK-RNG-001, and only after its client has the column of the subject.
-- **G1:** `VIEW_RADIUS` is 4 tiles on X and Z (`physics-architecture.md` §15, question 57). A viewer
-  holds each subject of each tile at a tile distance of 4 or less from its own tile, subject to the
-  cap and the budget of REPL §7.4. The server does not use the view distance of the viewer, the
-  range of the type or the column of the subject.
-- **Visible to the client:** yes. A tile is 32 blocks, so each subject inside 128 blocks pairs,
-  which is `R` of a zombified piglin at a view distance of 8 or more. A subject up to 160 blocks
-  away on each axis (226 blocks on the diagonal) can also pair. A client with a view distance of
-  less than 8 sees mobs in columns that it does not have (U2).
+- **G1, players:** a viewer sees a player at a horizontal distance of 128 blocks or less, and keeps
+  it up to 136 blocks. Each player has the update interval of 2 ticks. The server has no limit of shown
+  players.
+- **G1, other subjects:** a viewer holds a subject inside the range of its type (REPL §7.4,
+  "Subjects with a tracking range").
+- **G1, all subjects:** the server does not use the view distance of the viewer or the column of the
+  subject.
+- **Visible to the client:** yes. When the product of the viewers and the players that are not hidden
+  is more than 128 × 128, a new player can appear up to 10 ticks late. A client with a view distance
+  of less than 8 sees subjects in columns that it does not have (U2).
 
 ### TRK-DEV-005: Only the types of the type table
 
@@ -1138,12 +1233,48 @@ an entity that its own player controls.
 - **Reference:** each update sends `update_attributes` before `rotate_head`, as TRK-UPD-002 orders.
 - **This server:** for a player subject, `update_attributes` comes after the `rotate_head` of the
   same tick. A mob subject follows TRK-UPD-002 as written.
-- **Reason:** the move and the head turn of a player subject go out together in the update of its
-  distance tier. That update does not occur in each tick. A change of an attribute instance goes
-  to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
-  to the next update of the tier.
+- **Reason:** the move and the head turn of a player subject go out together in its update.
+  That update does not occur in each tick. A change of an attribute instance goes to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
+  to the next update of the player.
 - **Visible to the client:** no. The two packets change independent state of the client, so the
   result on the client is the same.
+
+### TRK-DEV-008: Network ids of one dimension
+
+- **Rule:** TRK-ID-001, TRK-ID-002 and TRK-ID-004.
+- **Reference:** all entities of the server, players included, take the next number of one 32-bit
+  sequence. Thus two entities in two dimensions have different network ids until the sequence starts
+  again. After that, only the entities of one dimension are sure to have different network ids. An
+  entity that changes dimension gets a number that differs from its old one. A packet can name an
+  owner or a causing entity that is in another dimension.
+- **Reason:** a client has the entities of one dimension at a time. A network id that is unique in
+  one dimension is sufficient for it. The network id of a player stays unique in all dimensions, also
+  after the reference would start its sequence again.
+- **Visible to the client:** no, while the server obeys TRK-ID-004. The vanilla client finds
+  no entity for the network id of another dimension, so "no entity" gives the same result. A person who
+  compares the packets of two clients in two dimensions can see one network id for two entities.
+- **Bug reference:** `none`.
+- **Test:** a differential test compares network ids only inside one dimension. It pairs the entities
+  of two dimensions by their UUID.
+
+### TRK-DEV-009: Even network ids
+
+- **Rule:** TRK-ID-001.
+- **Reference:** the network ids of entities that are not players are even or odd, as the sequence
+  gives them.
+- **Reason:** the odd network ids are free for the players, so a player never meets its own network
+  id in another dimension.
+- **Visible to the client:** yes, in two cases:
+  - The passengers fill all seats of a boat, and one of them is an animal. The client turns the
+    animal by 90 degrees from the yaw of the boat for an even network id, and by 270 degrees for an
+    odd one. Thus each animal looks to the right side of the boat. In the reference, some animals look
+    to the left side.
+  - The merge group of an experience orb is its network id modulo 40 (`experience.md`, XP-SPN-002).
+    Only 20 of the 40 groups occur. Thus two orbs of one value have equal groups two times as often
+    (XP-MRG-001). The experience points do not change.
+- **Bug reference:** `none`.
+- **Test:** a differential test ignores the side of an animal in a full boat. XP-MRG-001 already
+  excludes the selection of the orbs that merge.
 
 ### Known vanilla quirks
 
@@ -1164,6 +1295,10 @@ an entity that its own player controls.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
+- **U5**: the client gives the eight parts of an ender dragon the eight network ids after that of the
+  dragon. An `attack` on a part names such an id. No rule states yet how these ids stay different
+  from the odd ids of the players and the even ids of the other entities (TRK-ID-001). The type
+  tables have no ender dragon (TRK-DEV-005).
 
 ## 13. Experiments
 

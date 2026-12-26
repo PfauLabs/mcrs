@@ -23,7 +23,6 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
   - crates/engine/player/mcrs_minecraft_engine_player_state/src/network_id.rs
   - crates/engine/world/mcrs_minecraft_engine_dimension/src/entity_ids.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/entity_ids.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/attribute_instances.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/instance_edit.rs
@@ -126,14 +125,14 @@ You cannot use one of these ids in place of another.
 | Id | Where | What it is |
 |---|---|---|
 | `GameProfile::id` | component of the player | the UUID of the profile, as in Paper |
-| `PlayerSession` | component `Owner` of the player in a dimension world; also on the host | the name of one connection. The host never hands out a value twice, and a change of dimension keeps it |
+| `PlayerSession` | component `Owner` of the player in a dimension world; also on the host | the name of one connection. Two live connections never share a value, and a change of dimension keeps it |
 | `Entity` | the entity of the player inside one dimension world | a Bevy id that exists in one world only. The host also has an anchor entity for the same player, and it is a different entity |
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
 
 Use the session to address a player across worlds and to send packets. Use the UUID for anything that must survive a reconnect.
 
-The client sees one more number, the entity id in packets, and it does not depend on the world. A player gets an odd id made from its `PlayerSession`, so the id stays the same through a change of dimension. Other entities get even ids from ranges that the host hands to each dimension world, and an entity taken into another dimension keeps its id. While the server runs, no two entities share an id.[^158]
+The client sees one more number, the entity id in packets. A player gets an odd id made from its `PlayerSession`, so the id stays the same through a change of dimension. Each dimension world gives its other entities even ids from its own counter, so two entities in two dimensions can have the same id. An id of such an entity names it only inside its world.[^158]
 
 ## Change a player inside its own world
 
@@ -216,7 +215,7 @@ The server saves player data to the player files of the world folder, as [Worlds
 
 Next: [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).
 
-[^158]: <Status issue={158} /> Makes the entity ids on the wire independent of the owning world.
+[^158]: <Status issue={158} /> Separates the entity id on the wire from the `Entity` of the world.
 [^159]: <Status issue={159} /> One registry of persisted components for saving, handover and dimension travel.
 [^pr1064]: <Status pr={1064} state="works" /> Replicates player arm swings through a public request and replaceable input plugin.
 [^pr1079]: <Status pr={1079} state="works" /> Adds self-included swing requests and stationary mob swing replication.

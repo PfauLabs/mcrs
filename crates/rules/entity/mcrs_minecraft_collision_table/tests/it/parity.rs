@@ -135,7 +135,7 @@ fn replay(
 
 fn grid_row(entity: &Simulated<'_>, index: usize) -> Option<GridRow> {
     entity.row.category.is_living().then(|| {
-        let id = EntityId(index as u64 + 1);
+        let id = EntityId(index as u32 + 1);
         let width = entity.row.dimensions.width;
         GridRow {
             position: entity.body.position,

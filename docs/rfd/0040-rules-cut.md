@@ -318,7 +318,8 @@ so this is a reason and not a witness. The count is not the reason: the line of 
 stays with each choice.
 
 The drops are not part of the contract. `BlockSimulationPlugin` takes a behaviour `B` and a drop
-rule `D`.
+rule `D`. Since [RFD 6](0006-host-dimension-boundary.md), section "Baked tables",
+`BlockTablesPlugin` makes the two values, and `BlockSimulationPlugin` has only the two types.
 
 | Item | Before | After |
 |---|---|---|

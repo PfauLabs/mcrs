@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_loot_table.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
@@ -30,7 +31,6 @@ mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_loot_condition.workspace = true
 mcrs_minecraft_loot_condition_bake.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_registry_load.workspace = true
 mcrs_minecraft_resource.workspace = true
@@ -49,6 +49,7 @@ mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_test_alloc.workspace = true
+mcrs_minecraft_datapack.workspace = true
 serde_json.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_item_predicate.workspace = true

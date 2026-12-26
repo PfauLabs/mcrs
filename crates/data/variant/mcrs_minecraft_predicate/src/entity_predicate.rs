@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_data_value::{DataValue, DataValueRef, data_value};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 
@@ -17,8 +18,6 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -56,7 +55,7 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     movement_affected_by: Option<LocationPredicate<M>>,
     distance: Option<DistancePredicate>,
     movement: Option<MovementPredicate>,
-    effects: Option<NbtTag>,
+    effects: Option<DataValue>,
     nbt: Option<NbtPredicate>,
     flags: Option<EntityFlagsPredicate>,
     equipment: Option<EquipmentPredicate>,
@@ -66,8 +65,8 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     targeted_entity: Option<Box<EntityPredicate<M>>>,
     team: Option<String>,
     slots: Option<SlotsPredicate>,
-    components: Option<NbtTag>,
-    predicates: Option<NbtTag>,
+    components: Option<DataValue>,
+    predicates: Option<DataValue>,
     entity_tags: Option<EntityTagsPredicate>,
     type_specific: Vec<TypeSpecificPredicate<M>>,
 }
@@ -240,8 +239,16 @@ impl EntityPredicate {
                     .ok_or(PredicateIssue::UnloadedEntityTypeTags)
             })
             .transpose()?;
-        let components = holds_entries(self.components.as_ref(), ENTITY_COMPONENTS_ROOT, names)?;
-        let predicates = holds_entries(self.predicates.as_ref(), ENTITY_PREDICATES_ROOT, names)?;
+        let components = holds_entries(
+            self.components.as_ref().map(DataValue::as_ref),
+            ENTITY_COMPONENTS_ROOT,
+            names,
+        )?;
+        let predicates = holds_entries(
+            self.predicates.as_ref().map(DataValue::as_ref),
+            ENTITY_PREDICATES_ROOT,
+            names,
+        )?;
         let mut deferred = if components || predicates {
             DeferredTest::Unmatched
         } else {
@@ -285,7 +292,7 @@ impl EntityPredicate {
             effects: self
                 .effects
                 .as_ref()
-                .map(|effects| read_effects(effects, names))
+                .map(|effects| read_effects(effects.as_ref(), names))
                 .transpose()?,
             nbt: self.nbt.as_ref().map(|nbt| nbt.0.clone()),
             flags: self.flags,
@@ -304,14 +311,13 @@ impl EntityPredicate {
 }
 
 fn saved_bytes<L: NameLookup>(
-    saved: &NbtTag,
+    saved: DataValueRef<'_>,
     root: RootId,
     names: &L,
 ) -> Result<Vec<u8>, PredicateIssue> {
     let mut bytes = Vec::new();
-    SavedSeed::at_root(SHAPES, root, names, &mut bytes)
-        .ok_or(UNREADABLE)?
-        .deserialize(TagDeserializer(saved))
+    let seed = SavedSeed::at_root(SHAPES, root, names, &mut bytes).ok_or(UNREADABLE)?;
+    seed.deserialize(saved.into_deserializer())
         .map_err(|error| PredicateIssue::UnreadableEntityPredicate(Some(error.to_string())))?;
     Ok(bytes)
 }
@@ -321,7 +327,7 @@ fn unreadable(error: ShapeError) -> PredicateIssue {
 }
 
 fn holds_entries<L: NameLookup>(
-    saved: Option<&NbtTag>,
+    saved: Option<DataValueRef<'_>>,
     root: RootId,
     names: &L,
 ) -> Result<bool, PredicateIssue> {
@@ -337,7 +343,7 @@ fn holds_entries<L: NameLookup>(
 }
 
 fn read_effects<L: NameLookup>(
-    saved: &NbtTag,
+    saved: DataValueRef<'_>,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {
     let bytes = saved_bytes(saved, MOB_EFFECTS_PREDICATE_ROOT, names)?;
@@ -540,6 +546,7 @@ struct FoodPredicate {
     saturation: MinMaxBounds<f64>,
 }
 
+#[data_value]
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
 enum AdvancementPredicate {

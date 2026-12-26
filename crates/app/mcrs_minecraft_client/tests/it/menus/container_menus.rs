@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
@@ -303,8 +303,13 @@ pub(crate) fn open_chest_on_command(server: &mut App) {
         .add(add_open_chest);
 }
 
-fn add_open_chest(_: &World, _: &DimensionBuild<'_>, dimension: &mut SubApp) {
+fn add_open_chest(
+    _: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    dimension: &mut SubApp,
+) -> Result<(), NotInSeed> {
     dimension.add_observer(open_chest_for_player);
+    Ok(())
 }
 
 fn open_chest_for_player(

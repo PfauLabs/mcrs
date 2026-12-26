@@ -3,6 +3,7 @@ use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
     OpList, OpListEntry, PersistedSnapshot, PlayerOpLevel,
@@ -11,7 +12,7 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
 
-use bevy_app::{App, SubApp, TaskPoolPlugin};
+use bevy_app::{App, PluginsState, SubApp, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -28,15 +29,16 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
-    BridgeFrames, DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, OutboundQueue,
-    PendingConnections, SessionBundle, SessionConnection, run_pending_flush,
+    BridgeFrames, DimInputs, DimInputsPlugin, DisconnectProtocolPlugin, HostAnchorRef, Latency,
+    OutboundFlush, OutboundQueue, PendingConnections, SessionBundle, SessionConnection,
+    run_pending_flush,
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
+    DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
@@ -118,6 +120,7 @@ pub fn make_host_app() -> App {
     app.add_plugins(DimCellsPlugin);
     app.add_plugins(DimInputsPlugin);
     app.add_plugins(TabListPlugin);
+    app.add_plugins(DisconnectProtocolPlugin);
     app.init_resource::<DimSpawnQueue>();
     app.init_resource::<DimDespawnQueue>();
     app.insert_resource(LevelEntropy(0));
@@ -135,7 +138,18 @@ pub fn enable_lighting(app: &mut App) {
     app.insert_resource(BlockLightRegistry(block_light_registry(&blocks)));
 }
 
+pub fn finish(app: &mut App) {
+    if matches!(
+        app.plugins_state(),
+        PluginsState::Adding | PluginsState::Ready
+    ) {
+        app.finish();
+        app.cleanup();
+    }
+}
+
 pub fn drive_to_playing(app: &mut App) {
+    finish(app);
     app.world_mut()
         .resource_mut::<NextState<AppState>>()
         .set(AppState::Playing);
@@ -147,6 +161,7 @@ pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
         .resource_mut::<DimSpawnQueue>()
         .0
         .push(DimSpawnRequest {
+            mode: DimSpawnMode::BeforeNextTick,
             dimension: id
                 .parse()
                 .expect("a test dimension id is a valid identifier"),
@@ -158,6 +173,11 @@ pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {
     for (id, dimension_type) in dimensions {
         enqueue_spawn(app, id, dimension_type);
     }
+    spawn_enqueued(app);
+}
+
+pub fn spawn_enqueued(app: &mut App) {
+    finish(app);
     drain_dim_spawn_queue(app);
 }
 
@@ -166,7 +186,6 @@ pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
         .resource_mut::<DimCells>()
         .into_inner()
         .cell_sub_apps_mut(label)
-        .next()
         .expect("the dimension is running")
 }
 
@@ -219,7 +238,7 @@ pub fn join(
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     app.world_mut()
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
@@ -250,7 +269,7 @@ pub fn join(
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
         .find_map(|packet| match packet.data {
-            PacketPayload::PlayerLogin(login) => Some(login),
+            PacketPayload::PlayerLogin(login) => Some(*login),
             _ => None,
         })
         .expect("a login is sent")
@@ -281,7 +300,6 @@ impl PlayServer {
         ops: &[(Uuid, u8)],
         default_level: u8,
     ) -> Self {
-        app.finish();
         app.init_resource::<PlayerSessionCounter>();
         app.add_message::<InboundPlayerSpawn>();
         app.insert_resource(OpList::new(ops.iter().map(|&(uuid, level)| OpListEntry {
@@ -367,6 +385,12 @@ impl PlayServer {
             view_distance: 2,
         };
         admit(&mut self.app, dim, &arrival)
+    }
+
+    pub fn measure(&mut self, anchor: Entity, latency: i32) {
+        let world = self.app.world_mut();
+        let connection = world.get::<SessionConnection>(anchor).unwrap().entity();
+        world.entity_mut(connection).insert(Latency(latency));
     }
 
     pub fn load(&mut self, anchor: Entity) {
@@ -473,7 +497,27 @@ pub fn tick(app: &mut App) -> Vec<OutboundPlayerPacket> {
     let mut messages = world.resource_mut::<Messages<OutboundPlayerPacket>>();
     let sent: Vec<OutboundPlayerPacket> = messages.drain().collect();
     messages.write_batch(sent.iter().cloned());
+    let read = with_crowd_bytes(world, sent);
     run_pending_flush(world);
+    read
+}
+
+pub fn with_crowd_bytes(
+    world: &World,
+    mut sent: Vec<OutboundPlayerPacket>,
+) -> Vec<OutboundPlayerPacket> {
+    let pending = world.resource::<PendingConnections>();
+    for packet in &mut sent {
+        if let PacketPayload::Crowd(crowd) = &packet.data {
+            let batch = pending.batches.get(crowd.batch).expect("the batch is held");
+            let rows = batch.picks(&crowd.picks).iter();
+            let bytes: Vec<u8> = rows
+                .flat_map(|&row| batch.table.row(row))
+                .copied()
+                .collect();
+            packet.data = PacketPayload::Replication(vec![bytes.into()]);
+        }
+    }
     sent
 }
 
@@ -578,7 +622,7 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     let anchor = app
         .world_mut()
         .spawn((
@@ -595,6 +639,13 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
 }
 
 fn submit_spawn(app: &mut App, dim: Entity, session: PlayerSession, snapshot: PersistedSnapshot) {
+    let world = app.world();
+    let connection = world
+        .resource::<SessionAnchors>()
+        .get(session)
+        .and_then(|anchor| world.get::<SessionConnection>(anchor))
+        .expect("the session has a connection")
+        .entity();
     submit_to(
         app,
         dim,
@@ -604,6 +655,7 @@ fn submit_spawn(app: &mut App, dim: Entity, session: PlayerSession, snapshot: Pe
             dimensions: Vec::new().into(),
         }),
     );
+    app.world_mut().trigger(Join { entity: connection });
 }
 
 pub fn replicated(packets: &[PacketPayload]) -> Vec<(i32, Vec<u8>)> {

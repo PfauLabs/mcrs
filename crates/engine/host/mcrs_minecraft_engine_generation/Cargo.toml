@@ -13,7 +13,6 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-mcrs_engine_cell.workspace = true
 mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_chunk_key.workspace = true

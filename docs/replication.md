@@ -33,24 +33,21 @@ Tile delta
 Tile stream
     The snapshot of a tile and the tile deltas after the snapshot, in tick order.
 
-Tier
-    A rate of updates. A tier sends the move of a subject every n ticks.
+Shown set
+    The players in the visible set of one viewer.
 
-Layer
-    A part of the subjects of a tile. A rank that is the same for all viewers sorts the subjects
-    into layers.
-
-Cap
-    The maximum number of subjects in a visible set. This document calls it K.
-
-Budget
-    The maximum number of bytes per second that the Muxer sends to one viewer for entities.
+Phase
+    The offset of a player in the update interval. A hash of its id gives the phase.
 
 Delta base
-    The last position that a tier sent for a subject. A relative move starts from it.
+    The last position that the codec sent for a player. A relative move starts from it.
 
-Keyframe
-    The absolute positions of the subjects of a tile, for one tier.
+Record table
+    The bytes that the players produced in one tick, as numbered rows, and the row numbers of each
+    player.
+
+Pick
+    The number of a row that one viewer gets. The picks of a viewer are in the order of the wire.
 
 Spawn bundle
     The packets that make a subject appear on a client, in one bundle.
@@ -86,14 +83,14 @@ The Minecraft protocol adds four costs:
 - The client shows a player only after it has the profile entry of that player.
 
 The table gives estimates from a model of packet sizes, not measurements. The model assumes that
-70% of the players move, a view distance of 10, a session of 30 minutes and K = 200.
+70% of the players move, a view distance of 10 and a session of 30 minutes.
 
-| Case | Reference: per viewer / total | This design: per viewer / total |
-|---|---|---|
-| each viewer sees 50 players | 41.5 KB/s / 415 MB/s | 2.4 KB/s / 24 MB/s |
-| each viewer sees 200 players | 71 KB/s / 714 MB/s | 9.5 KB/s / 95 MB/s |
-| each viewer sees 1,000 players | 231 KB/s / 2.3 GB/s | 23 KB/s / 229 MB/s |
-| all 10,000 players in one place | 1.9 MB/s / 19.3 GB/s | 32–51 KB/s / 315–512 MB/s |
+| Case | Reference: per viewer / total |
+|---|---|
+| each viewer sees 50 players | 41.5 KB/s / 415 MB/s |
+| each viewer sees 200 players | 71 KB/s / 714 MB/s |
+| each viewer sees 1,000 players | 231 KB/s / 2.3 GB/s |
+| all 10,000 players in one place | 1.9 MB/s / 19.3 GB/s |
 
 Even with 50 visible players, the player list of the reference server costs about 30 KB/s for
 each viewer. This traffic does not depend on the visible set.
@@ -104,7 +101,8 @@ Two limits do not change with any design:
 - The draw cost on the client. The client draws each player that the server spawns. Near 1,000
   visible players, the frame rate of the client falls before the network fails.
 
-Thus the server must cap the visible set.
+Thus only a smaller visible set bounds these costs. The server shows each player in reach (section 7.4).
+A plugin can hide players.
 
 ---
 
@@ -113,15 +111,15 @@ Thus the server must cap the visible set.
 1. The Muxer decides what each viewer receives. The tick never reads the Muxer.
 2. The work of the Muxer in a tick is proportional to the changes and the subscriptions. It is
    not proportional to subjects × viewers.
-3. The Muxer encodes each tile delta one time for each tier and layer. All viewers of that tier
-   and layer receive the same bytes.
-4. Only the encryption and the socket write occur once for each connection.
-5. A budget limits the bytes for each viewer. A cap limits the visible set.
-6. A subject that does not change costs zero bytes.
-7. Entity replication has the policy `semantic` (sharding document, section 2). Each subject in
-   the track radius reaches the viewer when the cap and the budget allow it. The update rate can
-   differ from the reference. The cap, the impostors and time dilation are
-   `intentional_deviation`.
+3. The Muxer encodes the move of each player one time in each tick in which its update is due. All
+   viewers that show the player receive the same bytes.
+4. Only the choice of the players, the picks, the copy of the picked rows, the encryption and the
+   socket write occur once for each connection. The translation of a row to an older version occurs
+   once for each version.
+5. A subject that does not change costs zero bytes.
+6. Entity replication has the policy `semantic` (sharding document, section 2). Each subject in
+   the track radius reaches the viewer. The update rate can differ from the reference. The
+   impostors and time dilation are `intentional_deviation`.
 
 ---
 
@@ -133,16 +131,16 @@ that has no rule.
 
 | ID | Behaviour | Use in this design |
 |---|---|---|
-| C1 | The client ignores a move, data, motion, sync or remove packet for an entity id that it does not know. | A viewer can receive a tile blob with subjects that it does not have. |
+| C1 | The client ignores a move, data, motion, sync or remove packet for an entity id that it does not know. | None. A viewer receives only the records of its shown set and of the mobs that it holds. |
 | C2 | The client does not create a player entity without the profile entry of that UUID. It logs a warning. | The host sends the profile entry before the spawn (section 7.5). For an unlisted player, the codec sends the profile-only entry in the same bundle, before the spawn. |
 | C3 | The client draws a player whose profile entry is not listed. | An unlisted player has a profile-only entry that the client does not list. The host sends a full entry only for a listed player (section 7.5). |
 | C4 | The player list shows a maximum of 80 entries. | None. The host sends the entry of each listed online player and the own entry of the receiver (section 7.5). |
-| C5 | The client interpolates each move over a fixed number of client ticks. A path of steps with tick offsets keeps the motion continuous. With one step each 4 ticks, the subject does not stop. With one step each 10 ticks, it stops about half of the time. | Tiers 1 to 3 send paths of steps. |
-| C6 | A relative move changes each axis by a maximum of about 8 blocks for each step. A larger change needs an absolute position sync. | The Muxer sends a keyframe when a delta overflows. |
-| C7 | The client draws players up to some hundreds of blocks. Only the server decides which players a client shows. | The cap is the only limit of the draw cost. |
+| C5 | The client interpolates each move over a fixed number of client ticks. A path of steps with tick offsets keeps the motion continuous. With one step each 4 ticks, the subject does not stop. With one step each 10 ticks, it stops about half of the time. | An update of a player occurs each 2 ticks, and each update is one linear move. |
+| C6 | A relative move changes each axis by a maximum of about 8 blocks for each step. A larger change needs an absolute position sync. | The codec sends the absolute position when a delta overflows. |
+| C7 | The client draws players up to some hundreds of blocks. Only the server decides which players a client shows. | No limit of the draw cost exists in the engine. |
 | C8 | The client applies all packets of a bundle in one client tick. A bundle holds a maximum of 4,096 packets. | Spawn bundles are atomic. |
 | C9 | A spawn with an id that the client knows replaces the entity. | A spawn bundle can repeat without a remove. |
-| C10 | The client turns the head of an entity over a short fixed time. At a low rate, the head turns in jumps. | Far tiers send head rotation at a low rate only. |
+| C10 | The client turns the head of an entity over a short fixed time. At a low rate, the head turns in jumps. | A player sends the head rotation only in its updates. |
 | C11 | The ticking state packet changes the tick rate of the client. | Time dilation (section 7.9). This assumption has no confirmation. |
 | C12 | The protocol compresses each packet alone. Packets below the threshold go without compression. | Compression gives nothing for moves. It matters for chunks. |
 
@@ -156,7 +154,7 @@ A cell does not build packets. At the end of a tick, a cell publishes one batch 
 
 ```rust
 pub struct TileDeltas { pub tick: Tick, pub tiles: Vec<TileDelta> }                      // by TileKey
-pub struct TileDelta { pub tile: TileKey, pub count: u32, pub events: Vec<EntityEvent> } // by EntityId
+pub struct TileDelta { pub tile: TileKey, pub events: Vec<EntityEvent> } // by EntityId
 pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, Leave { to: TileKey }, Hide, Show, Respawn, Despawn, Effect(..) }
 ```
 
@@ -166,18 +164,16 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   entity, so it has no row move and no separate mob path. The publisher derives the tile
   crossing of each entity from its position (`Assigned`, `PublishedTile` and `Departures` of
   `mcrs_minecraft_engine_entity_motion_replication`).
-- `Hide` removes a subject from the ranks of its tile, and `Show` puts it back. The cell decides
-  which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
+- `Hide` takes a subject out of the world that the viewers see, and `Show` puts it back. The cell
+  decides which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
   `HiddenBody<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
-  and the codec does not know it. A hidden subject has no rank and does not count for the cap. The Muxer ignores `Hide` and `Show` for a subject that did not spawn.
-  The cell still publishes its moves and its tile crossings, because a hidden player is also a
-  viewer.
-- `Respawn` starts a new body with the same id. The subject keeps its rank. Each holder gets the
+  and the codec writes no record of a player whose body the Muxer marked as gone. A
+  `Show` starts a new body, so its delta base and its sent entries are those of its spawn bundle. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
+  its moves and its tile crossings, because a hidden player is also a viewer.
+- `Respawn` starts a new body with the same id. The subject stays in each shown set. Each holder gets the
   removal and then the spawn bundle in the same tick. A signal or a swing before the
   `Respawn` belongs to the old body, and one after it belongs to the new body. Each goes only to the
   holders of its body. A hidden player has no body.
-- `count` is the number of subjects in the tile that are not hidden. The Muxer uses it for the cap and the track
-  radius, and does not read the events for that.
 - One batch holds a maximum of one life of an id. An id does not despawn and spawn again in the
   same batch.
 - The Muxer decides which viewer holds a subject. A `Despawn` does not change the holders in the
@@ -186,16 +182,13 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
 - All other entity packets become events of the tile: equipment, animation, sound, passengers,
   damage. An entity packet outside the tile delta brings back the encode for each viewer.
 - The tracker leaves the tick. `sync_entities`, `update_tracked_by` and their components go
-  away. Subscriptions in the Muxer replace them.
+  away. The shown sets and the watched tiles of the Muxer replace them.
 
 ## 7.2 Tiles and tile streams
 
-A tile is a square of columns, 2 × 2 by default. The tile size is a parameter. A large tile sends more
-subjects that the viewer does not need. A small tile gives more subscriptions.
-
-A tile stream works as the version stream of a chunk (`mcrs_engine_muxer::ChunkStream`). It is a snapshot
-and the deltas after it, merged by tick. A new subscriber gets the spawn bundles of the tile, then
-its deltas.
+A tile is a square of columns, 2 × 2 by default. The tile size is a parameter. The cell groups its
+events by tile, and a viewer watches the tiles that a mob in range can stand in. The players of a
+world are not kept by tile. One grid of cells of 4 blocks holds each player that is not hidden.
 
 Each entity has one global `EntityId`. The wire
 id of an entity comes from its `EntityId`. A player keeps the wire id of its session.
@@ -206,85 +199,95 @@ The game supplies the codec:
 
 ```rust
 pub trait ReplicationCodec: Send + 'static {
-    type Event;
-    fn encode(&mut self, tile: TileKey, tier: Tier, layer: Layer, events: &[Self::Event]) -> TileBlob;
-    fn spawn_bundle(&mut self, id: EntityId) -> Bytes;
+    fn write_news(&mut self, tick: u64, table: &mut CrowdTable);
+    fn write_removal(&mut self, subject: EntityId, table: &mut CrowdTable);
+    fn write_spawn(&mut self, subject: EntityId, table: &mut CrowdTable);
+    fn hold(&mut self, viewer: ViewerId, change: Hold<'_>, out: &mut Vec<Bytes>); // mobs
+    // ..
 }
-
-pub struct TileBlob { bytes: Bytes, ranges: SmallVec<[(EntityId, Range<u32>); 4]> }
 ```
 
-- The Muxer keeps one delta base for each subject and tier. Thus all viewers of a tier receive
-  the same relative moves.
-- The Muxer sends a keyframe of the tile for a tier in three cases:
-  - a relative move overflows (C6);
-  - a subject enters the tile;
-  - a slow fixed interval ends.
-- `ranges` mark the bytes of each subject. A player receives the blob of its own tile as two
-  slices around its own range. It never receives its own move.
-- `bytes` holds framed packets. The Muxer keeps one buffer for each compression threshold in use.
-  The writer sends the buffer as it is. This needs a new outbound part, `Framed`, next to
-  `Shared` in `outbound.rs`.
-- The Muxer compresses each chunk version one time. All connections send the same compressed
-  frame.
-- The Muxer caches the spawn bundle of a subject by subject and data version.
+The record table lives for one tick. For each player that is not hidden, it holds these records:
 
-## 7.4 Interest: tiers, layers, the cap and the budget
+- the update, when it is due;
+- the signals of the tick: swings, hurt, entity events;
+- the changed entity data entries and attributes;
+- the signals of a body that ended, one removal and one spawn bundle.
 
-For each viewer, the Muxer does these steps in each tick:
+The codec writes each record one time. The Muxer asks for a removal or a spawn bundle only when a
+viewer needs it.
 
-1. Sort the tiles by distance from the viewer.
-2. Give each tile a tier by distance:
+Rules for the delta base of a player:
 
-   | Tier | Distance | One move every | Updates per second |
-   |---|---|---|---|
-   | 0 | 32 blocks or less | 2 ticks | 10 |
-   | 1 | 64 blocks or less | 4 ticks | 5 |
-   | 2 | 128 blocks or less | 10 ticks | 2 |
-   | 3 | track radius or less | 20 ticks | 1 |
+- A player has one delta base.
+- An update of a player is due when `(tick + phase) mod 2 = 0`. The codec and the Muxer use the
+  one rule of `mcrs_engine_tile_delta`.
+- An update is one linear move from the base, or the absolute position when the move overflows
+  (C6).
+- After 100 ticks, the codec sends the absolute position again. It waits for a tick in which the
+  update is due.
+- A player at rest writes nothing when its base holds its last position.
+- The spawn bundle carries the base. That base is at most 1 tick old.
 
-3. Add the `count` of each tile, in order, until the sum reaches K. Give each tile after that
-   point only layer 0, or tier 3.
-4. When the cap binds inside tier 0, give lower tiers to tiles and layers by their order, not by
-   distance. In a dense crowd, all K nearest subjects stand inside 32 blocks.
+The Muxer compresses each chunk version one time. All connections send the same compressed frame.
 
-Rules for tiers and layers:
+## 7.4 Interest: the players in reach
 
-- Tiers 1 to 3 send paths of steps with tick offsets (C5). The tick of a tile for a tier is
-  `hash(tile) mod n`, so the work spreads over the ticks.
-- The rank inside a tile is the same for all viewers: players first, then by `EntityId`. Layer 0
-  holds the first 32 ranks, layer 1 the next 64, layer 2 the rest.
-- A tile enters a tier at the tier distance. It leaves at the tier distance plus 8 blocks.
-- The cap admits a tile while the sum is K or less. It removes a tile when the sum is more than
-  1.25 × K.
-- Each viewer can have a maximum of 16 pinned subjects: its target, its attacker, its party, its
-  vehicle. The Muxer encodes them for that viewer only. The cost is O(16 × N).
-- A subject inside the near zone of a viewer (MVC-MODE-003) is always in tier 0 for that viewer.
-  The cap and the budget never lower its tile below tier 0. The movement checks read the positions
-  that the viewer saw from tier 0 (MVC-UNC-007).
+The Muxer keeps one shown set for each viewer. It is the only record of the players that the client
+of the viewer holds.
 
-Rules for the budget:
+A player is in reach at a horizontal distance of 128 blocks or less. A shown player stays in reach
+for 8 more blocks. A viewer shows each player in reach, at the full rate.
 
-- The Muxer measures the bytes of each viewer as a moving average. It also reads the state of the
-  writer queue.
-- Above 100% of the budget, or when the writer falls behind, the Muxer lowers one tile or layer
-  by one tier.
-- Below 70% of the budget for 2 seconds, the Muxer raises one tile or layer by one tier.
-- The Muxer never drops one delta from a subscription, because a lost delta breaks the delta
-  base. It changes only subscriptions.
-- A change of tier sends the keyframe of the tile for the new tier. The Muxer caches keyframes by
-  tile, tier and tick. All viewers that change in the same tick share one keyframe.
-- A priority accumulator stops starvation. For each pair of viewer and lowered tile,
-  `acc += weight × dt`. Spare budget sends a keyframe of the tile with the largest `acc`, and
-  sets that `acc` to zero.
+Rules for the plans:
+
+- The Muxer plans one tenth of the viewers in each tick. A hash of the viewer gives its turn.
+- The Muxer plans a viewer at once when it is new, when it respawned, or when it moved more than 8
+  blocks since its last plan.
+- When the product of the viewers and the players that are not hidden is at most 128 × 128, the Muxer
+  plans each viewer in each tick with a change. Those plans are cheap, because both counts are small.
+  The count of players alone does not bound the work: 5,000 viewers of 50 players make 5,000 plans.
+- A plan does not run when no player and no viewpoint changed since the last plan.
+- A viewer whose connection is behind gains no player.
+
+Rules for the choice:
+
+- One plan gains each player in reach that the viewer does not show. A viewer whose connection was
+  behind gets such a plan within 2 ticks after the connection is clear.
+- A plan looks up each shown player in the grid. Then it visits the cells in reach. It does not visit
+  more cells than the occupied ones.
+
+The Muxer writes the bytes of one viewer in this order:
+
+1. the last signals of each body that ends;
+2. the removals;
+3. for each shown player that the viewer already held: its update, its signals, its changed entries;
+4. the spawn bundles;
+5. for each new player: its signals of the tick.
+
+Steps 1, 2, 3 and 5 are picks: the Muxer appends row numbers to one list for all viewers, and it
+copies no bytes. The spawn bundles are shared buffers. The output of a world in a tick is one batch,
+the record table with the list of picks, and the ordered parts of each viewer. A part is a range of
+the list or a list of shared buffers. The bridge translates the table and copies the rows (RFD 60,
+"Batches of rows").
+
+A player gets no update in the tick of its spawn. Signals and changed entries reach each viewer that
+shows the player in the tick of the change.
+
+A player that leaves, hides or changes its world goes out of the grid and out of each shown set in
+the same tick. The Muxer has no index from a player to its viewers. When few bodies changed, it
+looks for each of them in each set. When many changed, it walks each set one time.
+
+A traffic of this choice grows with the square of the players in one place. With 192 shown players at
+2,500 players, a crowd lobby sent 382 Mbit/s. At 5,000 players, the Muxer of an older design took
+longer than a tick and fell behind.
 
 ### Subjects with a tracking range
 
-The tiers, the layers, the cap and the budget apply only to players. A mob has the tracking range
+A mob has the tracking range
 of its type (`entity-tracking.md`, TRK-RNG-001). A viewer holds each mob within that range on X
 and Z, and the codec sends each update of the mob to each viewer that holds it (TRK-UPD-009).
-The Muxer keeps the mobs apart from the ranks of a tile, so a mob counts neither for K nor for
-the budget.
+The Muxer keeps the mobs apart from the grid of the players.
 
 The Muxer judges a mob again only in these cases:
 
@@ -298,7 +301,8 @@ despawn in each tick.
 A slow client does not get a queue that grows. The host marks a connection as behind when more
 than 512 KiB wait on its writer, and as clear again below 64 KiB. While a connection is behind,
 the codec sends it no update of a mob and records the mob as missed. Spawn bundles, removals,
-signals and columns still go. When the connection is clear, the codec sends at most 1,024 missed
+signals and columns still go. A viewer that is behind gains no player, but it loses players and
+gets the updates of the players that it shows. When the connection is clear, the codec sends at most 1,024 missed
 mobs in each tick: an absolute position at the base of the tracker, the velocity, the head yaw
 and the entity data. Thus the client holds the state of every other viewer, and the next relative
 move fits its base. A missed mob gets no relative move until its state goes.
@@ -312,9 +316,8 @@ login and a disconnect fence the lanes: the deferred bytes go before them. The w
 task ends a connection when the socket does not take one batch in 30 s. The bridge kicks a
 connection when 256 MiB wait.
 
-This rule replaces the cap of TRK-RNG-003 for mobs. TRK-RNG-003 lets the cap and the budget stop
-a pairing, but then a viewer in a crowd holds the first ranks of each tile, not the nearest mobs.
-In a pen of 50,000 pigs, the vanilla server pairs about 27,000 pigs with a viewer at the fence,
+No limit applies to the shown subjects. In a pen of 50,000 pigs, the vanilla server pairs about
+27,000 pigs with a viewer at the fence,
 and the client must show the same set.
 
 ## 7.5 Profile entries and the player list
@@ -369,13 +372,9 @@ The implementation today has these limits:
   profile entry.
 - A change of dimension sends no join message and no leave message.
 
-## 7.7 Spawn bundles by distance
+## 7.7 Spawn bundles
 
-- Tiers 0 and 1 get the full spawn bundle: spawn, data, attributes, equipment, passengers.
-- Tiers 2 and 3 get the spawn and the minimum data, about 70 bytes instead of about 450 bytes.
-  The equipment follows when the subject enters tier 1.
-- This decreases the cost of subjects that enter and leave at the edge of the cap by about 80%
-  (estimate). The artifact: a far player shows without armour for a short time.
+A player gets the full spawn bundle: spawn, data, attributes, equipment, passengers.
 
 ## 7.8 Edges
 
@@ -384,9 +383,9 @@ The PROXY protocol v2 keeps the address of the client.
 
 - Each edge subscribes to the union of the tiles that its viewers need.
 - A cell sends each tile delta to each edge that subscribes: O(active tiles × M).
-- An edge encodes O(subscribed tiles × tiers × layers) blobs. It copies
-  O(local viewers × subscriptions) references.
-- No term is N². The density hits the cap, not N.
+- An edge encodes O(changed players) records, and translates them one time for each client
+  version in use. It copies O(local viewers × shown players) records.
+- The copy term grows with the square of the players in one place.
 - The Coordinator keeps the map from session to edge to owner cell. The edge sends the input of a
   player to the owner cell. The input applies at the start of the next tick of that cell.
 - Random placement of connections makes each edge subscribe to almost all active tiles. This is
@@ -405,14 +404,10 @@ Encryption runs on the edge, in the writer of each connection:
 
 When 2,000 players or more stand in one place, the Muxer uses these controls in this order:
 
-1. **Track radius from density.** `r = min(view distance, sqrt(K / (π × ρ)))`. The density `ρ`
-   comes from the `count` of the tiles. The function reads only tile headers, so it is
-   deterministic.
-2. **The cap and the pinned subjects only.**
-3. **Impostors.** This control is optional and is `intentional_deviation`. One cheap entity for
+1. **Impostors.** This control is optional and is `intentional_deviation`. One cheap entity for
    each tile shows the number of hidden players, for example a text display "+1,870". Its id comes
    from a reserved range. The Muxer encodes it one time.
-4. **Time dilation.** This is the last guard. A cell ticks slower in wall time, and bytes per
+2. **Time dilation.** This is the last guard. A cell ticks slower in wall time, and bytes per
    second fall with the tick rate. The logical tick does not use wall time, so the world stays
    deterministic.
 
@@ -426,26 +421,26 @@ Limits of time dilation:
 - Tile deltas are a pure output of the tick. The world hash of
   `crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs` includes them.
 - The Muxer gives the tick only player input and tickets. Entity interest is not a ticket.
-- The planner of the Muxer is a pure function:
-  `plan(&ViewerState, &TileHeaders, Measured) -> Vec<SubscriptionChange>`. Tests run it on
-  recorded tile streams with a virtual clock.
+- The choice of a viewer is a pure function of the grid, the viewpoint and the shown set.
+  Its bytes are a pure function of the record table and the shown set. A later step can split the
+  viewers over threads.
 - A client model decodes the bytes of a viewer with `mcrs_minecraft_client_world`. It checks
   these conditions:
   - the viewer never gets a spawn of its own id;
   - the profile entry of a player comes before its spawn;
-  - the visible set is equal to the expected set;
-  - no tile starves for more than a limit.
+  - the players on the client are equal to the shown set;
+  - after a quiet interval, each shown player is at its position on the server.
 
 ## 7.11 Subjects that the client simulates
 
 PHY-CMP-001 states that the client simulates items, falling blocks, primed TNT, arrows, thrown
 items, llama spit, accelerated projectiles and experience orbs from the last state that the server
-sent. It sets their position with no interpolation. A path of steps (tiers 1 to 3, C5) does not fit
+sent. It sets their position with no interpolation. A path of steps (C5) does not fit
 them: between two steps the client runs its own simulation, and each step is a jump.
 
 The rule for these categories follows `entity-tracking.md`, section 7.1:
 
-- They use no path of steps. At each tier, an update sends the linear path: a relative move or
+- They use no path of steps. An update sends the linear path: a relative move or
   `entity_position_sync` (TRK-UPD-003). It sends `set_entity_motion` only by TRK-UPD-007: when the
   type tracks velocity or the subject has the "needs sync" mark, and the velocity changed by a
   squared distance of more than `1.0E-7`.
@@ -458,12 +453,10 @@ The rule for these categories follows `entity-tracking.md`, section 7.1:
   TRK-UPD-013.
 - The spawn bundle is `add_entity` with the velocity, then `set_entity_data` with the entries that
   are not default. It has no `set_entity_motion` (TRK-UPD-015).
-- A subject at rest sends nothing, at each tier (TRK-UPD-016). This is the recorded deviation
+- A subject at rest sends nothing (TRK-UPD-016). This is the recorded deviation
   TRK-DEV-006: the reference sends a zero move at each 60th tracker tick. A field of items at rest
   thus costs zero bytes (principle 6).
-- A tier never sends a position between two updates.
-- When the budget binds, the Muxer removes such a subject from the visible set. It never lowers its
-  rate below the interval of its category.
+- The codec never sends a position between two updates.
 
 The cell decides which subjects changed. The motion pass of `physics-architecture.md` §6.3 lists in
 `Movers` each subject with a new position, new collision flags, a bounce, or a new velocity after a
@@ -476,19 +469,39 @@ for entities that are not players carries the real flag.
 
 ## 7.12 A parallel Muxer
 
-At 1M entities, about 250k subjects move in each tick. One Muxer link costs about 95 ms per tick
-for them: ~45 ms to encode three tiers at ~60 ns per subject, and ~50 ms to assemble the bytes of
-10k viewers at ~5 µs each. One link cannot carry that.
+When the Muxer thread is slower than the tick, the Muxer merges ticks:
 
-The Muxer splits into tile groups (8 × 8 tiles):
+- A step merges when the ends of 2 or more ticks wait in its queue. One waiting tick is the normal
+  delay of the thread. The outputs of two waiting ticks leave the Muxer together, so the client
+  cannot show them apart. When a step already applied a part of the oldest tick, that tick ends
+  with its own output first.
+- A merged step applies all calls up to the end of the newest waiting tick. Then it plans, encodes
+  and sends one time. Thus the queue holds no complete tick from before the step.
+- A viewer that leaves a world in a merged step gets no output of the merged ticks of that world.
+  In a normal tick, it gets the output of its last tick.
+- One merged output holds one update of each player and mob, as in one tick. An update is one move
+  to the newest position, and an entry has its last value. Only signals and block changes add up.
+- Signals stay in order. When a body has 8 signals that wait, a new signal replaces the oldest
+  signal of the same kind. Thus a long merge can lose old swings, but never the last signal of a
+  kind.
+- No spawn, removal, view change or block change is lost. A block change goes only to the viewers
+  that hold the column at the end of the step.
+- The clock of the player updates, the plans and the trackers counts outputs, not ticks. Merged
+  ticks do not advance it. A clock of ticks starves a player when the merge is constant: with 2 ticks in each
+  output, a player with an odd phase is never due.
+- In an overload of N ticks for each output, the client sees each player at 1/N of its rate. The refresh of the absolute position
+  also comes N times later. The chunk rate of a viewer falls in the same way, because its budget grows one time for each output.
 
-- Each tile group encodes the blobs of its tiles. A group owns its delta bases and keyframe caches.
-  Groups share no mutable state and run in parallel.
-- Viewer assembly is split by connection. Each viewer shard takes the immutable blobs of the tile
-  groups that its viewers subscribe to, and copies references, not bytes.
-- The order on the wire of one connection is the order of the tile groups by key, then of the tiles
-  by key, so the bytes do not depend on thread timing.
-- With 16 groups and 16 viewer shards, the 95 ms become ~6 ms of wall time beside the tick.
+The Muxer runs on one thread. Its work in a tick has two parts:
+
+- The codec writes the record table. The cost is proportional to the players that changed.
+- For each viewer, the Muxer plans the shown set, walks it and picks the due rows. The cost is
+  proportional to viewers × shown players.
+
+The second part reads the grid and the table and writes the viewer and the list of picks. With one
+list for each thread, no thread writes the data of another thread. Thus it can run on several
+threads without a lock. The bytes of a viewer do not depend on the thread. No thread is added until
+a measurement asks for it.
 
 Tracker candidates come from a per-column list of the players within view (technique). The full
 removal pass runs only when the change counter of that list moved. Tracking ranges follow the

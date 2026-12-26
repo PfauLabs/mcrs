@@ -1,10 +1,11 @@
 use crate::command::commands::{
     GUEST, OPERATOR, command_host, error_context, red, sent_tree, translated,
 };
-use crate::host_app::{self, PlayServer};
+use crate::host_app::{self, PlayServer, label_of};
 use crate::support::{chats, replies};
 use bevy_app::App;
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::SystemIdMarker;
 use bevy_ecs::system::lifetimeless::SQuery;
 use mcrs_command::Limits;
 use mcrs_command_reader::{IntegerArgument, StringArgument, StringValue};
@@ -309,6 +310,39 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
     for (line, expected) in ran {
         let expected: Vec<Text<Named>> = expected.iter().map(|&text| text.into_text()).collect();
         assert_eq!(replies(&mut server, op, line), expected, "{line}");
+    }
+}
+
+fn command_systems(server: &mut PlayServer) -> [usize; 2] {
+    ["minecraft:overworld", "minecraft:the_nether"].map(|key| {
+        let dim = label_of(&server.app, key);
+        let world = server.world_in(dim);
+        let mut systems = world.query::<&SystemIdMarker>();
+        let systems = systems.iter(world).map(|system| format!("{system:?}"));
+        systems
+            .filter(|system| system.contains("command_effects::ask::"))
+            .count()
+    })
+}
+
+#[test]
+fn a_dimension_makes_the_system_of_a_command_on_its_first_run() {
+    let mut app = command_host(Limits::default());
+    add_commands(&mut app);
+    let dimensions = [
+        ("minecraft:overworld", "minecraft:overworld"),
+        ("minecraft:the_nether", "minecraft:the_nether"),
+    ];
+    let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
+    assert_eq!(command_systems(&mut server), [0, 0]);
+    let (op, _) = server.join(OPERATOR, "Op");
+    for run in ["first", "second"] {
+        assert_eq!(
+            replies(&mut server, op, "shop item bread"),
+            ["bread None None".into_text()],
+            "{run} run"
+        );
+        assert_eq!(command_systems(&mut server), [1, 0], "{run} run");
     }
 }
 

@@ -1,11 +1,12 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_value_provider::VerticalAnchor;
 
-use super::{BiomeMask, Site, StateMask, WorldGenVolume};
+use super::{BiomeMask, Site, WorldGenVolume};
 use mcrs_minecraft_core::HeightmapName;
 
 #[derive(Debug, Clone, PartialEq)]

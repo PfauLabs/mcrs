@@ -3,14 +3,13 @@ use crate::RawConnection;
 use crate::identity;
 use crate::packet_io::{ByteStream, Inbound, PacketIo, Peer, decode_body, decode_named};
 use bytes::Bytes;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, server_hash};
 use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey, X25519KeyPair};
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{
-    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
-};
+use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::{KeepAlive, ModList, PropertyMap, ServerboundPayload};
 use mcrs_minecraft_protocol::configuration::KnownPack;

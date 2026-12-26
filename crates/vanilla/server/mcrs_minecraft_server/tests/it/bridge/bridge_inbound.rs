@@ -2,10 +2,14 @@ use crate::mock_connection;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
+use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
+use bytes::Bytes;
 use mcrs_minecraft_engine_bridge::{DimInputs, OutboundQueue, bridge_inbound};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
@@ -16,6 +20,7 @@ use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
+use mcrs_minecraft_move_validate::{Disconnect, Verdict};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -28,7 +33,7 @@ use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serve
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundEditBook, ServerboundSetCreativeModeSlot,
+    ServerboundEditBook, ServerboundMovePlayerPos, ServerboundSetCreativeModeSlot,
 };
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
@@ -602,4 +607,195 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
             "{name} {budget}"
         );
     }
+}
+
+const CROWD: u32 = 1100;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Input {
+    Movement,
+    Idle,
+    Malformed,
+    IllegalMove,
+    StateEnd,
+    Flood,
+    Joining,
+    LeftWhileJoining,
+    LeftInWorld,
+    NoSession,
+}
+
+const INPUTS: [Input; 10] = [
+    Input::Movement,
+    Input::Idle,
+    Input::Malformed,
+    Input::IllegalMove,
+    Input::StateEnd,
+    Input::Flood,
+    Input::Joining,
+    Input::LeftWhileJoining,
+    Input::LeftInWorld,
+    Input::NoSession,
+];
+
+impl Input {
+    fn place(self, dim: Entity) -> Option<Place> {
+        match self {
+            Self::NoSession => None,
+            Self::Joining | Self::LeftWhileJoining => Some(Place::Joining(dim)),
+            _ => Some(Place::InDim(dim)),
+        }
+    }
+
+    fn leaves(self) -> bool {
+        matches!(self, Self::LeftWhileJoining | Self::LeftInWorld)
+    }
+
+    fn packets(self, seq: u32, start: Instant) -> Vec<ReceivedPacket> {
+        let movement = |part: u32| {
+            let mut body: Vec<u8> = [f64::from(seq), f64::from(part), 0.5]
+                .iter()
+                .flat_map(|axis| axis.to_be_bytes())
+                .collect();
+            body.push(1);
+            frame(ServerboundMovePlayerPos::ID, &body)
+        };
+        let refused = |part, verdict| ReceivedPacket {
+            verdict: Some(verdict),
+            ..movement(part)
+        };
+        let keep_alive = make_received_packet(seq);
+        let ended = frame(game::ServerboundConfigurationAcknowledged::ID, &[]);
+        let mut packets = match self {
+            Self::Idle => Vec::new(),
+            Self::Movement | Self::NoSession | Self::LeftWhileJoining => {
+                vec![movement(0), movement(1)]
+            }
+            Self::Malformed => vec![movement(0), frame(keep_alive_row(), &[0; 9]), movement(1)],
+            Self::IllegalMove => vec![
+                refused(0, Verdict::Forward),
+                refused(1, Verdict::Drop),
+                refused(2, Verdict::Disconnect(Disconnect::InvalidPlayerMovement)),
+            ],
+            Self::StateEnd => vec![movement(0), ended, keep_alive],
+            Self::Flood => (0..16).map(movement).collect(),
+            Self::Joining | Self::LeftInWorld => vec![movement(0), keep_alive],
+        };
+        for packet in &mut packets {
+            packet.timestamp = start;
+        }
+        if let (Self::Flood, Some(last)) = (self, packets.last_mut()) {
+            last.timestamp = start + Duration::from_secs(1);
+        }
+        packets
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Effect {
+    Applied(Entity, &'static str, Bytes),
+    Ended(Entity),
+}
+
+#[derive(Resource, Default)]
+struct Effects(Vec<Effect>);
+
+fn note_applied<R: Row>(event: On<Received<R>>, mut effects: ResMut<Effects>) {
+    let name = R::Packet::NAME;
+    let applied = Effect::Applied(event.entity, name, event.data().clone());
+    effects.0.push(applied);
+}
+
+#[derive(Debug, PartialEq)]
+struct InboundPass {
+    effects: Vec<Effect>,
+    routed: Vec<String>,
+    ends: Vec<(DisconnectCause, u64)>,
+    malformed: u64,
+    unread: Vec<usize>,
+    written: Vec<Vec<Bytes>>,
+}
+
+fn pass_over_the_crowd(start: Instant) -> InboundPass {
+    let mut world = build_inbound_world();
+    world.insert_resource(InboundRateLimit(3));
+    world.init_resource::<Effects>();
+    world.add_observer(note_applied::<ServerboundMovePlayerPos>);
+    world.add_observer(note_applied::<game::ServerboundKeepAlive>);
+    world.add_observer(note_applied::<game::ServerboundConfigurationAcknowledged>);
+    world.add_observer(
+        |event: On<Remove<ServerSideConnection>>, mut effects: ResMut<Effects>| {
+            effects.0.push(Effect::Ended(event.entity));
+        },
+    );
+    let dim = Entity::from_raw_u32(100_000).unwrap();
+    world.resource_mut::<DimInputs>().insert(dim);
+    let (mut peers, mut wires) = (Vec::new(), Vec::new());
+    for (seq, input) in (0..CROWD).zip(INPUTS.into_iter().cycle()) {
+        let (mut raw, mut outgoing, tx) = mock_connection::make_mock_raw_connection_full();
+        mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
+        let connection = ServerSideConnection { raw: Box::new(raw) };
+        let socket = world.spawn((connection, ConnectionState::Game)).id();
+        if let Some(place) = input.place(dim) {
+            mock_connection::register_player_at(&mut world, socket, place);
+        }
+        for packet in input.packets(seq, start) {
+            tx.try_send(packet).unwrap();
+        }
+        peers.extend((!input.leaves()).then_some(tx));
+        wires.push(outgoing);
+    }
+
+    run_inbound(&mut world);
+
+    let ends = world.resource::<BridgeTelemetry>().disconnects.iter();
+    InboundPass {
+        ends: ends.filter(|&(_, count)| count > 0).collect(),
+        malformed: game_counts(&world).failures_total(),
+        routed: world
+            .resource::<DimInputs>()
+            .serverbound(dim)
+            .iter()
+            .map(|packet| format!("{packet:?}"))
+            .collect(),
+        unread: peers
+            .iter()
+            .map(|peer| peer.max_capacity() - peer.capacity())
+            .collect(),
+        written: wires
+            .iter_mut()
+            .map(|wire| {
+                let frames = mock_connection::received_frames(wire).into_iter();
+                frames.map(|frame| frame.body).collect()
+            })
+            .collect(),
+        effects: world.remove_resource::<Effects>().unwrap().0,
+    }
+}
+
+#[test]
+fn packets_read_on_the_pool_have_the_same_effects_in_the_same_order() {
+    let start = Instant::now();
+    let alone = pass_over_the_crowd(start);
+    ComputeTaskPool::get_or_init(|| -> TaskPool { TaskPoolBuilder::new().num_threads(4).build() });
+    let pooled = pass_over_the_crowd(start);
+
+    assert!(pooled == alone, "the pool changed the effects of the input");
+    let each = u64::from(CROWD) / INPUTS.len() as u64;
+    let mut ends = alone.ends.clone();
+    ends.sort_by_key(|&(cause, _)| cause as usize);
+    let mut expected = [
+        (DisconnectCause::MalformedPacket, each),
+        (DisconnectCause::IllegalMove, each),
+        (DisconnectCause::Flood, each),
+        (DisconnectCause::Internal, 2 * each),
+    ];
+    expected.sort_by_key(|&(cause, _)| cause as usize);
+    assert_eq!(ends, expected);
+    let applied = |effect: &&Effect| matches!(effect, Effect::Applied(..));
+    assert_eq!(
+        alone.effects.iter().filter(applied).count() as u64,
+        each * (2 + 1 + 1 + 2 + 15 + 2 + 2)
+    );
+    assert_eq!(alone.routed.len() as u64, each * (2 + 1 + 1 + 2 + 15 + 2));
 }

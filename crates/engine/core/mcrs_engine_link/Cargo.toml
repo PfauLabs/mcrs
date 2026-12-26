@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_engine_link"
-description = "The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline or on a thread of its own"
+description = "The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline, on a thread of its own or on a shared pool"
 version.workspace = true
 edition.workspace = true
 
@@ -11,8 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-flume = { workspace = true, features = ["async", "select"] }
+async-task.workspace = true
+flume.workspace = true
+futures-lite.workspace = true
 tracing.workspace = true
-
-[dev-dependencies]
-bevy_tasks.workspace = true

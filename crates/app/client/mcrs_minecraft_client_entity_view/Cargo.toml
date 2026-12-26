@@ -69,6 +69,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ureq.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_client_session_fixtures.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_gui_fixtures.workspace = true
 mcrs_minecraft_nbt.workspace = true

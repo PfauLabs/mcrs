@@ -30,7 +30,9 @@ use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
 };
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_server::{
+    DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, WorldFolder,
+};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
@@ -130,13 +132,14 @@ fn serve() -> AppExit {
             ..MinecraftServerPlugins::default().core
         },
         worlds: DimensionWorldsPlugin {
-            world,
+            world: world.map(WorldFolder::Save),
             ops,
             seed: settings.world.seed,
             preset: settings.world.preset.clone(),
             default_game_mode: settings.default_game_mode,
             start_difficulty: Some(settings.difficulty),
             spawn: settings.world.spawn,
+            max_view_distance: settings.max_view_distance,
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
@@ -300,6 +303,9 @@ fn upstreams(settings: &ServerSettings) -> Vec<Upstream> {
 fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
+    if let Some(ip) = settings.bind_address {
+        bind_address.set_ip(ip);
+    }
     if let Some(port) = settings.port {
         bind_address.set_port(port);
     }
