@@ -26,13 +26,13 @@ pub struct BroadcastMarks {
 impl BroadcastMarks {
     pub fn mark(&mut self, pos: BlockPos) {
         let section = SectionPos::from(pos);
-        let marks = self.sections.entry(section).or_insert_with(|| {
-            self.order.push(section);
-            Vec::new()
-        });
-        if !marks.contains(&pos) {
-            marks.push(pos);
-        }
+        self.sections
+            .entry(section)
+            .or_insert_with(|| {
+                self.order.push(section);
+                Vec::new()
+            })
+            .push(pos);
     }
 
     pub fn broadcast<V: BlockVolume>(
@@ -44,7 +44,7 @@ impl BroadcastMarks {
         changes: &mut MessageWriter<ColumnChange>,
     ) {
         for section in self.order.drain(..) {
-            let Some(marks) = self.sections.remove(&section) else {
+            let Some(mut marks) = self.sections.remove(&section) else {
                 continue;
             };
             let column = ColumnPos::from(section);
@@ -54,6 +54,8 @@ impl BroadcastMarks {
             let Ok(states) = blocks.section(section) else {
                 continue;
             };
+            marks.sort_unstable_by_key(|&pos| LocalPos::from(pos).index());
+            marks.dedup();
             changes.write(ColumnChange {
                 column,
                 payload: block_payload(section, &states, &marks),
