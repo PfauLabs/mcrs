@@ -29,7 +29,7 @@ each animal type, for example its attributes, its food items, its love state and
   **look control**, **jump control**, **look target**, **line of sight**, **idle time**,
   **follow range**, **reflex**, **decision**, **pair action**, **proposal**, **grant**: as
   `entity-ai-timing.md`, section 0.1, defines them.
-- **Request**, **reach range**, **speed modifier**, **done**, **mob path type**, **malus**:
+- **Request**, **reach range**, **speed modifier**, **done**, **block path type**, **malus**:
   as `pathfinding.md`, section 0.1 and PATH-REQ-001, define them.
 - **Mind**, **order**, **orderer**, **identity**, **take away**, **progress**: as `pathfinding.md`,
   section 0.1, defines them.
@@ -667,7 +667,8 @@ distribution). The default search `D(h, v)` makes 10 tries. Each try does these 
    - its `y` is outside the build height of the dimension;
    - it fails the home test (GOAL-POS-001);
    - it is not a stable floor;
-   - the malus of its mob path type for this mob is not 0 (PATH-TYP-004, PATH-MAL-001).
+   - the malus of this mob for its block path type is not 0 (PATH-TYP-003, PATH-MAL-001). The test
+     reads one block position. It does not use the size of the mob.
 
 The result is the candidate with the largest walk value. Of two candidates with the same walk
 value, the earlier try wins. The search gives the bottom centre of that block position. When each
@@ -684,8 +685,8 @@ search `L(h, v)` makes 10 tries. Each try does steps 1 to 3 of GOAL-POS-002, and
    when it is not a stable floor.
 2. While the block at the candidate is solid, and the `y` is not more than the
    highest `y` of the dimension, move the candidate up by 1.
-3. Reject the candidate when its block has water, or when the malus of its mob path type for this
-   mob is not 0.
+3. Reject the candidate when its block has water, or when the malus of this mob for its block path
+   type is not 0.
 
 The selection of the result is that of GOAL-POS-002.
 

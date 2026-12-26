@@ -1135,7 +1135,8 @@ PATH-RCP-001 and the end of a waiting recompute.
 **PATH-RCP-003** (`design`, semantic, confidence: medium). This server checks the trigger of
 PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The check uses the old and the new
 state of each change of `T`. It reads the guidance state at the start of `T + 1`. It tests each
-navigating mob of the dimension against each change, with no index. While the ticks are frozen, the
+navigating mob of the dimension against the changes. A search structure for the changes is allowed when
+it gives the same result as a test of each change. While the ticks are frozen, the
 changes collect, each position one time. The first tick after the freeze checks them. The recompute is a request in
 the AI step of the mob in tick `T + 1` (PATH-REQ-005). The tick of the last recompute of
 PATH-RCP-002 is `T + 1`. Section 13 records the difference from the reference as PATH-DEV-004.
