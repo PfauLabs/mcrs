@@ -52,6 +52,11 @@ impl PathWalk {
         self.follower.path()
     }
 
+    #[must_use]
+    pub fn stuck_countdown(&self) -> u64 {
+        self.follower.stuck_countdown()
+    }
+
     fn due_request(&self, tick: u64) -> Option<Request> {
         self.request.filter(|request| request.since <= tick)
     }

@@ -252,6 +252,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_datapack`: The stack of data packs or resource packs: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes
+- `mcrs_minecraft_debug_value`: The debug values of an entity: the types of a debug subscription, the path and the goals of a mob, and the change of a value, with their wire codecs
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader
@@ -454,6 +455,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep
 - `mcrs_minecraft_engine_connection`: The Bevy edge of a server connection: the network plugin, the connection component, the pre-game event loop and its pass between ticks, the inbound rate, the status publisher, the bridge telemetry, and the events of a login, a join and a leave
 - `mcrs_minecraft_engine_damage`: The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry
+- `mcrs_minecraft_engine_debug`: The debug views of a server: the debug subscription of each player, the check of the operator and the message with which a plugin sends a debug value of an entity
 - `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app
 - `mcrs_minecraft_engine_dimensions`: The chunk generator of each dimension
 - `mcrs_minecraft_engine_edge`: The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views
@@ -475,6 +477,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the entity index, the mob changes and the spawn request
 - `mcrs_minecraft_engine_mob_ai`: The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the players and the mobs: the component and the apply system of their edits
+- `mcrs_minecraft_engine_mob_debug`: The debug values of the mobs: the plugin that shows the path and the goals of each mob of a dimension world to the players that subscribe to them
 - `mcrs_minecraft_engine_mob_effect`: The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player
 - `mcrs_minecraft_engine_mob_navigation`: The navigation of the mobs of a dimension world: the systems that search and follow the paths of each mob with a Navigation, the node budget of a tick and the phases of the mob tick
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame

@@ -180,6 +180,7 @@ mcrs_minecraft_physics_fixtures = { path = "tools/fixtures/mcrs_minecraft_physic
 mcrs_minecraft_path = { path = "crates/rules/mob/mcrs_minecraft_path" }
 mcrs_minecraft_pathfind = { path = "crates/rules/mob/mcrs_minecraft_pathfind" }
 mcrs_minecraft_team = { path = "crates/data/entity/mcrs_minecraft_team" }
+mcrs_minecraft_debug_value = { path = "crates/data/entity/mcrs_minecraft_debug_value" }
 mcrs_minecraft_boss_bar = { path = "crates/data/entity/mcrs_minecraft_boss_bar" }
 mcrs_minecraft_pose = { path = "crates/data/entity/mcrs_minecraft_pose" }
 mcrs_minecraft_swing = { path = "crates/rules/entity/mcrs_minecraft_swing" }
@@ -202,6 +203,8 @@ mcrs_minecraft_mob_control = { path = "crates/rules/mob/mcrs_minecraft_mob_contr
 mcrs_minecraft_mob_view = { path = "crates/rules/mob/mcrs_minecraft_mob_view" }
 mcrs_minecraft_engine_mob_ai = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_ai" }
 mcrs_minecraft_engine_mob_navigation = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_navigation" }
+mcrs_minecraft_engine_mob_debug = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_debug" }
+mcrs_minecraft_engine_debug = { path = "crates/engine/core/mcrs_minecraft_engine_debug" }
 mcrs_minecraft_move_report = { path = "crates/wire/mcrs_minecraft_move_report" }
 mcrs_minecraft_move_validate = { path = "crates/network/mcrs_minecraft_move_validate" }
 mcrs_minecraft_move_predict = { path = "crates/rules/entity/mcrs_minecraft_move_predict" }
@@ -591,6 +594,7 @@ mcrs_minecraft_random.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_metrics.workspace = true
+mcrs_minecraft_engine_mob_debug.workspace = true
 mcrs_metrics.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_shared.workspace = true

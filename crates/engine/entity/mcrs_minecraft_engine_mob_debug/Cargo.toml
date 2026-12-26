@@ -1,0 +1,27 @@
+[package]
+name = "mcrs_minecraft_engine_mob_debug"
+description = "The debug values of the mobs: the plugin that shows the path and the goals of each mob of a dimension world to the players that subscribe to them"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_debug_value.workspace = true
+mcrs_minecraft_engine_debug.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_mob_navigation.workspace = true
+mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_goals = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_mob_control = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_path.workspace = true
+mcrs_minecraft_wire.workspace = true

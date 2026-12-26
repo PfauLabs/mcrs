@@ -55,6 +55,10 @@ impl Follower {
         self.is_running().then_some(&self.path)
     }
 
+    pub(crate) fn stuck_countdown(&self) -> u64 {
+        STUCK_TICKS.saturating_sub(self.ticks.saturating_sub(self.stuck.tick))
+    }
+
     pub fn accept(
         &mut self,
         mut result: PathResult<'_>,
@@ -298,13 +302,17 @@ fn node_point(node: BlockPos, width: f32) -> DVec3 {
     )
 }
 
-fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
-    let width = input.body.width;
-    let limit = f64::from(if width > 0.75 {
+#[must_use]
+pub fn waypoint_distance(width: f32) -> f32 {
+    if width > 0.75 {
         width / 2.0
     } else {
         0.75 - width / 2.0
-    });
+    }
+}
+
+fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
+    let limit = f64::from(waypoint_distance(input.body.width));
     let position = input.position;
     (position.x - (f64::from(node.x) + 0.5)).abs() < limit
         && (position.z - (f64::from(node.z) + 0.5)).abs() < limit

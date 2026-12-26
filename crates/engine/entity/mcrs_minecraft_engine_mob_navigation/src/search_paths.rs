@@ -31,6 +31,7 @@ use crate::MobBlocks;
 use crate::PathBudget;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
+use crate::search_traces::SearchTraces;
 use crate::steer::control_input;
 use crate::steer::steer;
 use crate::walker::Walker;
@@ -41,6 +42,7 @@ use crate::walker::WalkerItem;
 pub(crate) struct SearchBuffers {
     scratch: SearchScratch,
     path: Path,
+    traces: SearchTraces,
 }
 
 struct SearchPass<'a> {
@@ -49,6 +51,13 @@ struct SearchPass<'a> {
     masked: BlockWorld<'a, DimensionView<'a>>,
     tables: &'a Tables,
     types: &'a PathTypeTable,
+    tracing: Tracing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tracing {
+    On,
+    Off,
 }
 
 pub(crate) fn search_paths(
@@ -61,7 +70,8 @@ pub(crate) fn search_paths(
     mut queue: ResMut<SearchQueue>,
     mut walkers: Query<Walker>,
     mut turns: Local<EntityHashMap<Option<QueuedSearch>>>,
-    buffers: Local<Parallel<SearchBuffers>>,
+    mut buffers: Local<Parallel<SearchBuffers>>,
+    traces: Option<ResMut<SearchTraces>>,
 ) {
     turns.clear();
     let granted = queue.sort_and_count_granted(*budget);
@@ -87,6 +97,11 @@ pub(crate) fn search_paths(
         },
         tables: &tables,
         types: &types,
+        tracing: if traces.is_some() {
+            Tracing::On
+        } else {
+            Tracing::Off
+        },
     };
     let turns = &*turns;
     walkers
@@ -100,6 +115,11 @@ pub(crate) fn search_paths(
                 }
             },
         );
+    if let Some(mut traces) = traces {
+        for buffers in buffers.iter_mut() {
+            traces.append(&mut buffers.traces);
+        }
+    }
 }
 
 impl SearchPass<'_> {
@@ -123,6 +143,11 @@ impl SearchPass<'_> {
                 |at| self.blocks.holds(at, BlockFlags::CAULDRON),
                 |at| self.blocks.holds(at, BlockFlags::WATER),
             );
+            if self.tracing == Tracing::On && found && walk.path().is_some() {
+                buffers
+                    .traces
+                    .record(walker.mob, search.request.target, &buffers.scratch);
+            }
         }
         let control = walker.control.into_inner();
         let steering = walker.steering;

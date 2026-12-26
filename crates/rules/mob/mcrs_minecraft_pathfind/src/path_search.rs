@@ -46,6 +46,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         node.h = heuristic;
         node.f = heuristic;
         scratch.open.insert(&mut scratch.nodes, start);
+        scratch.start = Some(start);
         Some(Self {
             evaluator,
             start: at,
@@ -93,6 +94,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         let walked = node.walked;
         let cost = node.g;
         if scratch.targets.mark_reached(at, self.reach) {
+            scratch.reached = Some(id);
             self.status = SearchStatus::Complete;
             return;
         }

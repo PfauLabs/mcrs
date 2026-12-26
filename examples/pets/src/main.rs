@@ -4,6 +4,7 @@ use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;
 use glam::DVec3;
 use mcrs_minecraft_engine_connection::LoginMode;
+use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
@@ -38,6 +39,12 @@ fn main() -> AppExit {
     server.worlds.default_op_level = 4;
 
     let mut app = App::new();
-    app.add_plugins((LogPlugin::default(), server, PetsPlugin { origin: SPAWN }));
+    app.add_plugins((
+        LogPlugin::default(),
+        server,
+        // An operator sees the path and the goals of each pet in the debug screens of the client.
+        MobDebugPlugin,
+        PetsPlugin { origin: SPAWN },
+    ));
     run_server_loop(app)
 }

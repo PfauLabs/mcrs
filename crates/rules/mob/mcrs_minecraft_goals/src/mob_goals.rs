@@ -53,6 +53,12 @@ struct Rank {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GoalListFull;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ListedGoal {
+    pub goal: KeyedGoal,
+    pub running: bool,
+}
+
 impl GoalEntry {
     fn rank(&self) -> Rank {
         Rank {
@@ -80,6 +86,17 @@ impl AsRef<GoalSpec> for GoalEntry {
 }
 
 impl MobGoals {
+    pub fn listed(&self) -> impl Iterator<Item = ListedGoal> {
+        self.entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| !(entry.is_of_mind() && self.removed.contains(&entry.goal.key)))
+            .map(|(at, entry)| ListedGoal {
+                goal: entry.goal,
+                running: self.selector.is_running(at),
+            })
+    }
+
     pub fn set_mind_goals(&mut self, goals: &[KeyedGoal]) -> Result<(), GoalListFull> {
         self.clear_mind_goals();
         let mut after = 0;
