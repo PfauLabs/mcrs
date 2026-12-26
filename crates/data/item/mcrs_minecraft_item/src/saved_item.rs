@@ -81,16 +81,8 @@ struct SavedItemRepr {
     id: ResourceLocationBuf,
     #[serde(default, deserialize_with = "stack_count")]
     count: Bounded<1, 99, 1>,
-    #[serde(default, deserialize_with = "components")]
-    components: NbtCompound,
-}
-
-fn components<'de, D: Deserializer<'de>>(d: D) -> Result<NbtCompound, D::Error> {
-    if d.is_human_readable() {
-        ComponentPatchFile::deserialize(d).map(ComponentPatchFile::into_compound)
-    } else {
-        NbtCompound::deserialize(d)
-    }
+    #[serde(default)]
+    components: ComponentPatchFile,
 }
 
 fn stack_count<'de, D: Deserializer<'de>>(d: D) -> Result<Bounded<1, 99, 1>, D::Error> {
@@ -108,7 +100,7 @@ impl SavedItemRepr {
             .ok()
             .and_then(Count::new)
             .ok_or(SavedItemError::CountOutOfRange)?;
-        SavedItem::new(self.id, count, self.components)
+        SavedItem::new(self.id, count, self.components.into_compound())
     }
 }
 

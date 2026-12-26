@@ -2,6 +2,7 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_codec::at_most;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::game_event_keys::GameEvent;
@@ -139,7 +140,7 @@ pub struct ApplyExhaustion {
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaySound<M: Refs = Resolved> {
-    #[serde(deserialize_with = "bounded_sounds")]
+    #[serde(deserialize_with = "at_most::<_, _, _, 255>")]
     pub sound: CompactList<Sound<M>>,
     #[serde(deserialize_with = "volume")]
     pub volume: FloatProvider,
@@ -285,18 +286,6 @@ where
         .try_fold(0i32, |sum, entry| sum.checked_add(entry.weight.0))
         .ok_or_else(|| D::Error::custom("the sum of the weights is too large"))?;
     Ok(entries)
-}
-
-fn bounded_sounds<'de, D, T>(deserializer: D) -> Result<CompactList<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    CompactList<T>: Deserialize<'de>,
-{
-    let sounds = CompactList::<T>::deserialize(deserializer)?;
-    if sounds.0.len() > 255 {
-        return Err(D::Error::custom("a sound list has at most 255 items"));
-    }
-    Ok(sounds)
 }
 
 fn volume<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FloatProvider, D::Error> {

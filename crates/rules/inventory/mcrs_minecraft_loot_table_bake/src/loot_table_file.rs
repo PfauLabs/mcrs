@@ -1,3 +1,4 @@
+use mcrs_minecraft_codec::at_most;
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::Text;
@@ -13,7 +14,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 
 use crate::element_file::ElementFile;
-use crate::list_operation::{self, ListOperation, StandaloneList};
+use crate::list_operation::{ListOperation, StandaloneList};
 use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
     CopySource, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget, NbtSourceFile,
@@ -270,7 +271,7 @@ pub enum ModifierKind {
     Discard,
     #[serde(rename = "minecraft:set_lore", alias = "set_lore")]
     SetLore {
-        #[serde(deserialize_with = "list_operation::at_most::<_, _, 256>")]
+        #[serde(deserialize_with = "at_most::<_, _, _, 256>")]
         lore: Vec<Text<Named>>,
         entity: Option<EntityTarget>,
         #[serde(flatten)]
@@ -346,7 +347,7 @@ pub enum ModifierKind {
         alias = "set_writable_book_pages"
     )]
     SetWritableBookPages {
-        #[serde(deserialize_with = "list_operation::at_most::<_, _, 100>")]
+        #[serde(deserialize_with = "at_most::<_, _, _, 100>")]
         pages: Vec<WritablePageFile>,
         #[serde(flatten)]
         operation: ListOperation,

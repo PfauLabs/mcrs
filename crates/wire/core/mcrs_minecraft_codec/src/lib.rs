@@ -1,3 +1,4 @@
+mod at_most;
 mod bounded;
 mod bounded_string;
 mod color;
@@ -12,6 +13,7 @@ mod text_entries;
 mod unique_entries;
 mod validate;
 
+pub use at_most::at_most;
 pub use bounded::{
     Bounded, Int, NonNegativeFloat, NonNegativeInt, OutOfRange, PositiveFloat, PositiveInt,
 };
