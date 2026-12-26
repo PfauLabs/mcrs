@@ -142,15 +142,7 @@ impl Targets<'_, '_> {
     }
 
     pub(crate) fn living_in(&self, area: Aabb, mut each: impl FnMut(Target)) {
-        let Some(grid) = self.grid.as_deref().filter(|grid| !grid.is_empty()) else {
-            self.players
-                .iter()
-                .map(|player| player.target())
-                .filter(|target| target.bounds.intersects(&area))
-                .for_each(each);
-            return;
-        };
-        let Some(ids) = self.ids.as_deref() else {
+        let (Some(ids), Some(grid)) = (self.ids.as_deref(), self.grid.as_deref()) else {
             return;
         };
         grid.rows_in(area.inflate(DVec3::splat(STALE_ROW_MARGIN)), |row| {

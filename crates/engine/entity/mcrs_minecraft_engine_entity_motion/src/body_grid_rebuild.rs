@@ -15,6 +15,7 @@ use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_collision_query::{GridFlags, GridRow, PushTargets, TeamSlot};
 use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -25,6 +26,7 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 use crate::Body;
 use crate::Gait;
@@ -49,6 +51,9 @@ type GridPlayers<'w, 's> = Query<
     With<Player>,
 >;
 
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AttacksReadBodyGrid;
+
 #[derive(Resource, Default)]
 pub(crate) struct RebuildParts {
     gathered: Parallel<TileRows>,
@@ -58,8 +63,16 @@ pub(crate) struct RebuildParts {
 pub(crate) fn grid_read(
     movers: Query<(), Movers>,
     places: MessageReader<BlockPlaceRequest>,
+    attacks: Option<Res<AttacksReadBodyGrid>>,
+    rules: Option<Res<GameRules>>,
+    players: Query<(), (With<Player>, With<Owner>)>,
 ) -> bool {
-    !movers.is_empty() || !places.is_empty()
+    let players_hit = || {
+        attacks.is_some()
+            && rules.is_none_or(|rules| rules.is_on(GameRule::Pvp))
+            && players.iter().nth(1).is_some()
+    };
+    !movers.is_empty() || !places.is_empty() || players_hit()
 }
 
 pub(crate) fn grid_held(grid: Res<BodyGrid>) -> bool {
