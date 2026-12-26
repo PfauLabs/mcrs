@@ -196,6 +196,12 @@ impl<'a, 'e> Editor<'a, 'e> {
         self.part((), start, end)
     }
 
+    pub fn edited<T>(&self, field: &Part<'a, T>) -> Result<bool, TranslateError> {
+        let end = self.owned(field)?;
+        let own = self.edits.list.get(self.base..);
+        Ok(own.is_some_and(|own| own.iter().any(|edit| overlaps(edit, field.start, end))))
+    }
+
     pub fn span<R>(
         &mut self,
         rule: impl FnOnce(&mut Self) -> Result<R, TranslateError>,

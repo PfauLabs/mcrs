@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, ShapeError, Token, WireCheck, WireSink,
 };
@@ -7,7 +8,7 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Editor, TranslateError
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, mapped_component, nbt_sets_down, no_prelude,
+    StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::body;
@@ -110,8 +111,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        nbt_sets_down(self.core, &body::HOVERS, node, nbt)
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+        self.core.saved_nbt(&body::HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {

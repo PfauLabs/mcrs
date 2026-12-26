@@ -15,6 +15,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
 use mcrs_minecraft_item_shape::PatchEntry;
+use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Tag;
@@ -47,7 +48,6 @@ use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
-use mcrs_minecraft_protocol_translation_rules::nbt_sets_down;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
@@ -737,10 +737,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         self.core.walked(entry)
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
         match self.hop {
-            Direction::Up => self.newer_forms_up_at(nbt),
-            Direction::Down => nbt_sets_down(self.core, &body::HOVERS, node, nbt),
+            Direction::Up => self.newer_forms_up_at(nbt).map(|()| SavedNbt::Kept),
+            Direction::Down => self.core.saved_nbt(&body::HOVERS, node, nbt),
         }
     }
 

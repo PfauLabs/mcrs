@@ -27,6 +27,7 @@ use crate::wire_sink::Cut;
 use crate::wire_sink::IdForm;
 use crate::wire_sink::Patch;
 use crate::wire_sink::PatchEntry;
+use crate::wire_sink::SavedNbt;
 use crate::wire_sink::Section;
 use crate::wire_sink::Token;
 
@@ -82,17 +83,13 @@ pub trait WireSink<'a> {
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError>;
 
-    fn text(&mut self, _token: Token<'a>) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError>;
 
     fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
         Ok(Patch::Keep(i32::from(entry.component.0)))
     }
 
-    fn saved(&mut self, _node: NodeId, _nbt: Token<'a>) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError>;
 }
 
 pub struct CheckOnly;
@@ -117,6 +114,14 @@ impl<'a> WireSink<'a> for CheckOnly {
     }
 
     #[inline]
+    fn text(&mut self, _: Token<'a>) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<SavedNbt, ShapeError> {
+        Ok(SavedNbt::Kept)
+    }
+
     fn hold(&mut self, _count: Token<'a>) -> Result<(), ShapeError> {
         Ok(())
     }
@@ -284,7 +289,7 @@ impl<'t> WireCheck<'t> {
             Shape::SavedNbt(inner) => {
                 let at = *input;
                 self.nbt(input, level.saturating_sub(1))?;
-                sink.saved(*inner, token(at, input))
+                sink.saved(*inner, token(at, input)).map(drop)
             }
             Shape::Nbt(NbtForm::Compound) if input.first() != Some(&10) => Err(self.bad()),
             Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1)),
@@ -651,7 +656,10 @@ impl<'t> WireCheck<'t> {
             (Patch::Drop(_), _) => sink.cut(start, input, Cut::Entry)?,
             (Patch::Keep(_), true) => {
                 let root = self.predicates.get(index).ok_or_else(|| self.bad())?;
-                sink.saved(*root, token(nbt, input))?;
+                if sink.saved(*root, token(nbt, input))? == SavedNbt::Removed {
+                    sink.cut(start, input, Cut::Entry)?;
+                    return Ok(Patch::Drop(id));
+                }
             }
             (Patch::Keep(_), false) => {}
         }

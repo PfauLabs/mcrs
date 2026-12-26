@@ -2,6 +2,7 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
 };
@@ -402,8 +403,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         self.core.walked(entry)
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        self.saved_walk(node, nbt)
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+        self.saved_walk(node, nbt).map(|()| SavedNbt::Kept)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {

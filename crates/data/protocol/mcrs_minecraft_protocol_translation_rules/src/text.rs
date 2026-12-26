@@ -1,17 +1,23 @@
 use crate::chunk::{child_mut, retain_counted};
+use crate::item_rules::{Counting, components_down, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
 };
-use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
+use mcrs_minecraft_item_shape_codec::{
+    Rejected, SavedSink, walk_components, walk_saved, walk_stack,
+};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Part, Schema, source_only_sound,
 };
@@ -100,10 +106,28 @@ pub struct AtlasSubstitute {
     pub substitute: &'static str,
 }
 
-pub struct Hovers {
+pub struct NbtConversion {
+    pub component: DataComponentType,
+    pub convert: fn(Direction, &mut NbtTag) -> Step,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Kept,
+    Changed { lost: u64 },
+}
+
+pub enum WalkedNbt {
+    Kept,
+    Changed { tag: NbtTag, lost: u64 },
+    Removed,
+}
+
+pub struct NbtRules {
     pub layouts: Option<LayoutPair>,
     pub keys: &'static [KeySubstitute],
-    pub item: fn(&Hovers, &mut NbtCompound) -> HoverItem,
+    pub item: Option<fn(&NbtRules, &mut NbtCompound) -> HoverItem>,
+    pub conversions: &'static [NbtConversion],
     pub uuid: Option<fn(Option<&NbtTag>) -> bool>,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
@@ -151,7 +175,7 @@ pub struct Mapped {
     pub dropped: u64,
 }
 
-impl Hovers {
+impl NbtRules {
     pub fn text<'a, T>(
         &self,
         e: &mut Editor<'a, '_>,
@@ -420,8 +444,11 @@ impl Hovers {
     }
 
     fn item(&self, item: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
+        let Some(named) = self.item else {
+            return self.shaped_item(item, mapped);
+        };
         let listed = matches!(item.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty());
-        let kept = (self.item)(self, item);
+        let kept = named(self, item);
         let HoverItem::Kept(dropped) = kept else {
             return kept;
         };
@@ -435,6 +462,93 @@ impl Hovers {
             }
         }
         kept
+    }
+
+    fn shaped_item(&self, item: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
+        let Some(pair) = self.layouts else {
+            return HoverItem::Kept(0);
+        };
+        let mut stack = NbtTag::Compound(core::mem::replace(item, NbtCompound::new()));
+        let mut sink = Down::new(self, pair.older);
+        let walked = walk_stack(pair.older.stacks, &mut stack, pair.older, &mut sink);
+        let (Ok(()), NbtTag::Compound(stack)) = (walked, stack) else {
+            return HoverItem::Removed;
+        };
+        *item = stack;
+        mapped.changed |= sink.mapped.changed;
+        mapped.dropped = mapped.dropped.saturating_add(sink.mapped.dropped);
+        HoverItem::Kept(sink.mapped.dropped)
+    }
+
+    #[must_use]
+    pub fn components(&self, item: &str, components: &mut NbtCompound) -> u64 {
+        let Some(pair) = self.layouts else {
+            return 0;
+        };
+        let mut sink = Down::new(self, pair.older);
+        SavedSink::stack(&mut sink, item, components);
+        let walked = walk_components(pair.older.stacks, components, pair.older, &mut sink);
+        if walked.is_err() {
+            let lost = retain_counted(&mut components.child_tags, |_| false);
+            return sink.mapped.dropped.saturating_add(lost);
+        }
+        sink.mapped.dropped
+    }
+
+    pub fn saved_nbt(
+        &self,
+        hop: Direction,
+        root: NodeId,
+        mut tag: NbtTag,
+    ) -> Result<WalkedNbt, ShapeError> {
+        let Some(pair) = self.layouts else {
+            return Ok(WalkedNbt::Kept);
+        };
+        if hop == Direction::Up {
+            let mut sink = Up {
+                rules: self,
+                source: pair.newer,
+                changed: false,
+            };
+            walk_saved(pair.newer.stacks, root, &mut tag, pair.newer, &mut sink)?;
+            return Ok(if sink.changed {
+                WalkedNbt::Changed { tag, lost: 0 }
+            } else {
+                WalkedNbt::Kept
+            });
+        }
+        let forms = self
+            .saved_forms
+            .map_or_else(Mapped::default, |map| map(&mut tag));
+        let mut sink = Down::new(self, pair.older);
+        if walk_saved(pair.older.stacks, root, &mut tag, pair.older, &mut sink).is_err() {
+            return Ok(WalkedNbt::Removed);
+        }
+        Ok(if forms.changed || sink.mapped.changed {
+            WalkedNbt::Changed {
+                tag,
+                lost: sink.mapped.dropped.saturating_add(forms.dropped),
+            }
+        } else {
+            WalkedNbt::Kept
+        })
+    }
+
+    fn convert(
+        &self,
+        hop: Direction,
+        layouts: &Layouts,
+        component: ComponentType,
+        value: &mut NbtTag,
+    ) -> Step {
+        if self.conversions.is_empty() {
+            return Step::Kept;
+        }
+        let component = layouts.component_type(u32::from(component.0));
+        self.conversions
+            .iter()
+            .find(|conversion| Some(conversion.component) == component)
+            .map_or(Step::Kept, |conversion| (conversion.convert)(hop, value))
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, mapped: &mut Mapped) {
@@ -510,6 +624,104 @@ impl Hovers {
             *key = row.substitute.to_string();
             mapped.changed = true;
         }
+    }
+}
+
+struct Down<'h> {
+    rules: &'h NbtRules,
+    older: &'static Layouts,
+    mapped: Mapped,
+}
+
+impl<'h> Down<'h> {
+    fn new(rules: &'h NbtRules, older: &'static Layouts) -> Self {
+        Self {
+            rules,
+            older,
+            mapped: Mapped::default(),
+        }
+    }
+
+    fn lose(&mut self, lost: u64) {
+        self.mapped.changed = true;
+        self.mapped.dropped = self.mapped.dropped.saturating_add(lost);
+    }
+}
+
+impl SavedSink for Down<'_> {
+    fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
+        let older = Schema::of(self.older.protocol);
+        let change = substitute_entry(table, name, self.rules.keys, older);
+        self.mapped.changed |= change != EntryChange::Kept;
+        Ok(())
+    }
+
+    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool {
+        let kept = keeps_member(self.rules.layouts, table, member);
+        if !kept {
+            self.lose(1);
+        }
+        kept
+    }
+
+    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+        self.rules.walk(text, &mut self.mapped);
+        Ok(())
+    }
+
+    fn stack(&mut self, item: &str, components: &mut NbtCompound) {
+        let listed = components.child_tags.len();
+        let lost = components_down(
+            self.rules.layouts,
+            Counting::Defaults(item),
+            components,
+            |_, _| true,
+        );
+        self.mapped.changed |= listed != components.child_tags.len();
+        self.mapped.dropped = self.mapped.dropped.saturating_add(lost);
+    }
+
+    fn component(
+        &mut self,
+        component: ComponentType,
+        value: &mut NbtTag,
+    ) -> Result<(), ShapeError> {
+        let step = self
+            .rules
+            .convert(Direction::Down, self.older, component, value);
+        if let Step::Changed { lost } = step {
+            self.lose(lost);
+        }
+        Ok(())
+    }
+
+    fn rejected(&mut self, key: Rejected, _: ShapeError) -> Result<(), ShapeError> {
+        self.lose(u64::from(key != Rejected::Removal));
+        Ok(())
+    }
+}
+
+struct Up<'h> {
+    rules: &'h NbtRules,
+    source: &'static Layouts,
+    changed: bool,
+}
+
+impl SavedSink for Up<'_> {
+    fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn component(
+        &mut self,
+        component: ComponentType,
+        value: &mut NbtTag,
+    ) -> Result<(), ShapeError> {
+        let step = self
+            .rules
+            .convert(Direction::Up, self.source, component, value);
+        self.changed |= step != Step::Kept;
+        Ok(())
     }
 }
 
@@ -728,11 +940,6 @@ impl<H: Copy> KeyWalk<H> {
         }
         degraded
     }
-}
-
-#[must_use]
-pub fn same_key(known: &str, key: &str) -> bool {
-    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
 }
 
 pub fn filter_debug_stick(

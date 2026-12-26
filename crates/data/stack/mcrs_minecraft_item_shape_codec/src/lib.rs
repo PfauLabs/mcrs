@@ -23,6 +23,7 @@ pub use saved_place::SavedPlace;
 pub use saved_seed::SavedSeed;
 pub use saved_walk::Rejected;
 pub use saved_walk::SavedSink;
+pub use saved_walk::walk_components;
 pub use saved_walk::walk_saved;
 pub use saved_walk::walk_stack;
 pub use shaped_value::BlockPredicateFile;

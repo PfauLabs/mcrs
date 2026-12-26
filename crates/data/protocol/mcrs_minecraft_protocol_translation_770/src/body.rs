@@ -3,7 +3,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    HoverItem, KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects,
     filter_debug_stick, names_source_only_attribute, retain_counted, same_key, substitute_key,
 };
@@ -49,10 +49,11 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
     ),
 );
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_5),
     keys: &KEY_SUBSTITUTES,
-    item: hover_item,
+    item: Some(hover_item),
+    conversions: &[],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -69,7 +70,7 @@ pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
     lost.saturating_add(drop_source_only_effects(HOVERS.layouts, body))
 }
 
-pub(crate) fn components(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
+pub(crate) fn components(hovers: &NbtRules, compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
     let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
@@ -78,7 +79,7 @@ pub(crate) fn components(hovers: &Hovers, compound: &mut NbtCompound) -> u64 {
     lost
 }
 
-fn component(hovers: &Hovers, name: &str, child: &mut NbtTag) -> u64 {
+fn component(hovers: &NbtRules, name: &str, child: &mut NbtTag) -> u64 {
     if KEPT.iter().any(|kept| same_key(kept, name)) || STRINGS_OF_TEXTS.contains(&name) {
         return 0;
     }
@@ -114,7 +115,7 @@ fn component(hovers: &Hovers, name: &str, child: &mut NbtTag) -> u64 {
     removed.saturating_add(WALK.child(name, child, &mut |inner| components(hovers, inner)))
 }
 
-fn texts(hovers: &Hovers, list: &mut NbtTag) -> u64 {
+fn texts(hovers: &NbtRules, list: &mut NbtTag) -> u64 {
     let NbtTag::List(texts) = list else {
         return 0;
     };
@@ -123,7 +124,7 @@ fn texts(hovers: &Hovers, list: &mut NbtTag) -> u64 {
         .fold(0u64, |lost, text| lost.saturating_add(hovers.tree(text)))
 }
 
-fn book_pages(hovers: &Hovers, pages: &mut NbtTag) -> u64 {
+fn book_pages(hovers: &NbtRules, pages: &mut NbtTag) -> u64 {
     let mut lost = texts(hovers, pages);
     let NbtTag::List(pages) = pages else {
         return lost;
@@ -149,6 +150,6 @@ pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     WALK.tag(tag, (), &mut |inner| components(&HOVERS, inner))
 }
 
-fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
+fn hover_item(hovers: &NbtRules, item: &mut NbtCompound) -> HoverItem {
     HoverItem::components(item, |_, inner| components(hovers, inner))
 }

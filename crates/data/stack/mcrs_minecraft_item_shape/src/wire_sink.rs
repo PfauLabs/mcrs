@@ -19,6 +19,12 @@ pub enum Patch {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SavedNbt {
+    Kept,
+    Removed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
     Value,
     Entry,

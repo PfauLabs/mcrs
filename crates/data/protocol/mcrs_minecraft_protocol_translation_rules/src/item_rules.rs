@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
 use crate::chunk::{child_mut, retain_counted};
-use crate::text::same_key;
 
+const NAMESPACE: &str = "minecraft:";
 const REMOVED: char = '!';
 const ATTRIBUTE: &str = "attribute";
 const EFFECTS: &str = "effects";
@@ -179,4 +179,9 @@ pub fn keeps_member(layouts: Option<LayoutPair>, table: NameTable, member: &NbtT
         return true;
     };
     table != NameTable::Attribute || !source_only_in(layouts, KeyTable::Attribute, key)
+}
+
+#[must_use]
+pub fn same_key(known: &str, key: &str) -> bool {
+    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
 }

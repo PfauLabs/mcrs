@@ -6,12 +6,12 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
 use mcrs_minecraft_item_shape::PatchEntry;
+use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
-use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Direction;
@@ -231,35 +231,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         self.core.walked(entry)
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let remaps = self.core.remaps();
-        let Some((place, root)) = SavedPlace::of(remaps.from.stacks, remaps.to.stacks, node) else {
-            return Ok(());
-        };
-        let mut tag = self.core.saved_tag(nbt)?;
-        match (
-            saved::walk(
-                &saved::HOVERS,
-                self.hop(),
-                remaps.from,
-                remaps.to,
-                node,
-                root,
-                &mut tag,
-            ),
-            place,
-            self.hop(),
-        ) {
-            (Ok(walked), ..) => {
-                self.core.count(walked.lost);
-                if walked.changed {
-                    self.core.replace(nbt.at, nbt.rest, &tag)?;
-                }
-                Ok(())
-            }
-            (Err(_), SavedPlace::Lock, Direction::Down) => self.core.remove_later(nbt.at),
-            (Err(error), ..) => Err(self.core.fail(TranslateError::from(error))),
-        }
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+        self.core.saved_nbt(&saved::HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {

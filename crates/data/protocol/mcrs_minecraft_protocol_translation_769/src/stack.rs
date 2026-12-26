@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, PatchEntry, Shape, ShapeError, Token,
     WireCheck, WireSink,
@@ -744,5 +745,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         self.text_token(token)
+    }
+
+    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<SavedNbt, ShapeError> {
+        Ok(SavedNbt::Kept)
     }
 }

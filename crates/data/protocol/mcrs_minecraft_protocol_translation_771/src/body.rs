@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ObjectContent, apply_block_rules, child_mut, direct_sound,
+    HoverItem, KeyWalk, NbtRules, ObjectContent, apply_block_rules, child_mut, direct_sound,
     substitute_key,
 };
 
@@ -17,10 +17,11 @@ const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_6);
 
 static WALK: KeyWalk<()> = KeyWalk::flat(|(), key| substitute_key(&KEY_SUBSTITUTES, key), None);
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_6),
     keys: &KEY_SUBSTITUTES,
-    item: hover_item,
+    item: Some(hover_item),
+    conversions: &[],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -55,6 +56,6 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
     WALK.tag(tag, (), &mut compound_keys)
 }
 
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
+fn hover_item(_: &NbtRules, item: &mut NbtCompound) -> HoverItem {
     HoverItem::components(item, |_, components| compound_keys(components))
 }

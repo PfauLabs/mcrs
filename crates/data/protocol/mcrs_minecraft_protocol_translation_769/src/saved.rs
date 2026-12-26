@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    HoverItem, KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, substitute_entry, substitute_key,
 };
 use mcrs_minecraft_text::field_name::COMPONENTS;
@@ -29,10 +29,11 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
     SoundRule::of(OLDER, 0, ListSounds::PerString, SoundIdKey::Substitute),
 );
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: PAIR,
     keys: &KEY_SUBSTITUTES,
-    item: item_down,
+    item: Some(item_down),
+    conversions: &[],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -49,7 +50,7 @@ pub(crate) fn json(text: &mut NbtTag) -> u64 {
     text::to_json(&HOVERS, text).lost()
 }
 
-fn item_down(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
+fn item_down(hovers: &NbtRules, item: &mut NbtCompound) -> HoverItem {
     hover_item(item, Side::Down(hovers))
 }
 
@@ -57,7 +58,7 @@ fn item_up(item: &mut NbtCompound) -> HoverItem {
     hover_item(item, Side::Up)
 }
 
-pub(crate) fn lock_down(hovers: &Hovers, lock: &mut NbtTag) -> Conversion {
+pub(crate) fn lock_down(hovers: &NbtRules, lock: &mut NbtTag) -> Conversion {
     walked_lock(lock, Side::Down(hovers))
 }
 
@@ -155,7 +156,7 @@ pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {
 
 #[derive(Clone, Copy)]
 enum Side<'h> {
-    Down(&'h Hovers),
+    Down(&'h NbtRules),
     Up,
 }
 

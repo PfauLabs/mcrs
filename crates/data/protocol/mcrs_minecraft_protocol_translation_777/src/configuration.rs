@@ -14,22 +14,26 @@ use mcrs_minecraft_resource::rl;
 
 use crate::state::State;
 
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_protocol_translation_core::Direction;
+
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, ObjectContent, Outcome,
-    RegistryEntry, SoundIdKey, SoundRule, apply_block_rules, child_mut, default_counted,
+    Ctx, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Outcome,
+    RegistryEntry, SoundIdKey, SoundRule, Step, apply_block_rules, child_mut,
     source_only_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_3),
     keys: &crate::data::KEY_SUBSTITUTES,
-    item: hover_item,
+    item: None,
+    conversions: &CONVERSIONS,
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -37,6 +41,38 @@ pub(crate) static HOVERS: Hovers = Hovers {
     saved_forms: None,
     events: None,
 };
+
+static CONVERSIONS: [NbtConversion; 3] = [
+    NbtConversion {
+        component: DataComponentType::EntityData,
+        convert: by_value,
+    },
+    NbtConversion {
+        component: DataComponentType::BlockEntityData,
+        convert: by_value,
+    },
+    NbtConversion {
+        component: DataComponentType::Bees,
+        convert: by_value,
+    },
+];
+
+fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
+    if hop == Direction::Up {
+        return Step::Kept;
+    }
+    let before = value.clone();
+    let lost = saved(value);
+    if *value == before {
+        Step::Kept
+    } else {
+        Step::Changed { lost }
+    }
+}
+
+const COMPONENTS: &str = "components";
+
+const ID: &str = "id";
 
 const TYPE: &str = "type";
 
@@ -288,7 +324,15 @@ fn rewrite_compound(compound: &mut NbtCompound, removed: &mut Removed) {
     });
     fluid_predicate(compound);
     apply_block_rules(compound, &crate::data::BLOCK_RULES);
+    let id = compound.get_string(ID).unwrap_or_default().to_string();
     for (name, child) in &mut compound.child_tags {
+        if let NbtTag::Compound(components) = child
+            && name == COMPONENTS
+        {
+            let lost = HOVERS.components(&id, components);
+            removed.components = removed.components.saturating_add(lost);
+            continue;
+        }
         WALK.child(name, child, &mut |inner| {
             rewrite_compound(inner, removed);
             0
@@ -314,27 +358,6 @@ pub(crate) fn transfer(
         session.count_degraded(1);
     }
     Ok(Handled::Done)
-}
-
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, hover_components)
-}
-
-fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
-    let counted = |components: &NbtCompound| {
-        components
-            .child_tags
-            .iter()
-            .filter(|(key, _)| default_counted(HOVERS.layouts, item, key))
-            .count()
-    };
-    let listed = counted(components);
-    let mut tag = NbtTag::Compound(core::mem::replace(components, NbtCompound::new()));
-    rewrite(&mut tag, &mut Removed::default());
-    if let NbtTag::Compound(mapped) = tag {
-        *components = mapped;
-    }
-    u64::try_from(listed.saturating_sub(counted(components))).unwrap_or(u64::MAX)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

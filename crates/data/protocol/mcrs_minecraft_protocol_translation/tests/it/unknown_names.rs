@@ -8,8 +8,8 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, Shape, ShapeError, Token, WireCheck,
-    WireSink,
+    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, SavedNbt, Shape, ShapeError, Token,
+    WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
     Rejected, Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack,
@@ -121,6 +121,10 @@ struct Entries {
 }
 
 impl SavedSink for Entries {
+    fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         if let Some((at, replacement)) = &self.replace
             && *at == self.seen.len()
@@ -996,7 +1000,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         Ok(())
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
         let mut tag = token_tag(nbt)?;
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
@@ -1011,7 +1015,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }
-        Ok(())
+        Ok(SavedNbt::Kept)
     }
 }
 

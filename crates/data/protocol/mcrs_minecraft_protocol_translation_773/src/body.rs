@@ -5,10 +5,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
-use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, Counting, child_mut, retain_counted,
-};
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut, retain_counted};
 use mcrs_minecraft_protocol_translation_rules::{
     KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, substitute_key,
 };
@@ -30,29 +27,10 @@ pub(crate) static WALK: KeyWalk<()> = KeyWalk::flat(
     ),
 );
 
-const CONSUMABLE: &str = "minecraft:consumable";
 const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
-
-pub(crate) fn components_down(
-    layouts: Option<LayoutPair>,
-    item: &str,
-    components: &mut NbtCompound,
-) -> u64 {
-    rules_components_down(
-        layouts,
-        Counting::Defaults(item),
-        components,
-        |key, value| {
-            if same_key(CONSUMABLE, key) {
-                animation(value);
-            }
-            true
-        },
-    )
-}
 
 pub(crate) fn animation(consumable: &mut NbtTag) -> bool {
     rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR)

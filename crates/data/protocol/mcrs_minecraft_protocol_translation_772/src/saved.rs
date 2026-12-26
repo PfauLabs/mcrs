@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
 use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_saved, walk_stack};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    EntryChange, HoverItem, Hovers, ObjectContent, filter_debug_stick, full_key, keeps_member,
+    EntryChange, HoverItem, NbtRules, ObjectContent, filter_debug_stick, full_key, keeps_member,
     substitute_entry,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
@@ -21,10 +21,11 @@ const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const UUID_INTS: usize = 4;
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_7),
     keys: &KEY_SUBSTITUTES,
-    item: hover_item,
+    item: Some(hover_item),
+    conversions: &[],
     uuid: Some(int_or_hyphenated_uuid),
     atlases: &[],
     objects: ObjectContent::Literal,
@@ -78,7 +79,7 @@ pub(crate) fn debug_stick(hop: Direction, state: &mut NbtTag) -> Walked {
 }
 
 pub(crate) fn walk(
-    hovers: &Hovers,
+    hovers: &NbtRules,
     hop: Direction,
     to: &Layouts,
     node: NodeId,
@@ -92,7 +93,7 @@ pub(crate) fn walk(
     })
 }
 
-fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
+fn hover_item(hovers: &NbtRules, item: &mut NbtCompound) -> HoverItem {
     let Some(older) = hovers.layouts.map(|pair| pair.older) else {
         return HoverItem::Removed;
     };
@@ -109,7 +110,7 @@ fn hover_item(hovers: &Hovers, item: &mut NbtCompound) -> HoverItem {
 }
 
 struct Saved<'h> {
-    hovers: &'h Hovers,
+    hovers: &'h NbtRules,
     hop: Direction,
     recovery: Recovery,
     changed: bool,
@@ -117,7 +118,7 @@ struct Saved<'h> {
 }
 
 impl<'h> Saved<'h> {
-    fn new(hovers: &'h Hovers, hop: Direction, recovery: Recovery) -> Self {
+    fn new(hovers: &'h NbtRules, hop: Direction, recovery: Recovery) -> Self {
         Self {
             hovers,
             hop,
@@ -215,7 +216,9 @@ impl SavedSink for Saved<'_> {
             }
             (Recovery::Hover, Rejected::Value(_) | Rejected::Unknown) => true,
             (Recovery::Hover, Rejected::Removal) => false,
-            (Recovery::Lock, _) | (Recovery::Hover, Rejected::Check(_)) => return Err(error),
+            (Recovery::Lock, _) | (Recovery::Hover, Rejected::Check(_) | Rejected::Predicate) => {
+                return Err(error);
+            }
         };
         self.lose(u64::from(counted));
         self.changed = true;

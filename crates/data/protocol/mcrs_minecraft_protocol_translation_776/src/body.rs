@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    Counting, HoverItem, Hovers, KeySubstitute, KeyWalk, ListSounds, Mapped, ObjectContent,
+    Counting, HoverItem, KeySubstitute, KeyWalk, ListSounds, Mapped, NbtRules, ObjectContent,
     SoundIdKey, SoundRule, apply_block_rules, child_mut, components_down, never_changes,
     retain_counted, same_key,
 };
@@ -20,10 +20,11 @@ use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_2),
     keys: &KEY_SUBSTITUTES,
-    item: hover_item,
+    item: Some(hover_item),
+    conversions: &[],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -348,7 +349,7 @@ fn substitute(preferred: Preferred, key: &mut String) {
     }
 }
 
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
+fn hover_item(_: &NbtRules, item: &mut NbtCompound) -> HoverItem {
     HoverItem::components(item, hover_components)
 }
 

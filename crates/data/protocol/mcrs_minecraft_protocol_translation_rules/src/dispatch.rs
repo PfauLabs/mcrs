@@ -28,7 +28,7 @@ use crate::item_packets::{
 };
 use crate::particles::{map_sound, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
-use crate::text::{Hovers, KeySubstitute};
+use crate::text::{KeySubstitute, NbtRules};
 use crate::walk::walk;
 
 const STOPS_SOURCE: u8 = 1;
@@ -412,7 +412,7 @@ pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
     pub entities: &'static [i32],
-    pub hovers: &'static Hovers,
+    pub hovers: &'static NbtRules,
     pub stacks: &'static StackRules,
     pub chunk: ChunkRules,
     pub quarts: Option<QuartWalk<S>>,
@@ -656,7 +656,7 @@ fn items<S>(
 pub fn walk_after_leading_var_int<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    hovers: &Hovers,
+    hovers: &NbtRules,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
     let layouts = c.hop.down.from;

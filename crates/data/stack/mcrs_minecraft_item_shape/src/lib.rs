@@ -60,5 +60,6 @@ pub use wire_sink::Cut;
 pub use wire_sink::IdForm;
 pub use wire_sink::Patch;
 pub use wire_sink::PatchEntry;
+pub use wire_sink::SavedNbt;
 pub use wire_sink::Section;
 pub use wire_sink::Token;

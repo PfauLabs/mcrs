@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, Mapped, child_mut, substitute_of,
+    HoverItem, Mapped, NbtRules, child_mut, substitute_of,
 };
 use mcrs_minecraft_text::field_name::{
     ACTION, CLICK_EVENT, COMPONENTS, EXTRA, HOVER_EVENT, ID, NAME, SEPARATOR, SHOW_ENTITY,
@@ -242,7 +242,7 @@ fn remove_hovers(text: &mut NbtTag, hover: &str) {
     });
 }
 
-pub(crate) fn to_json(hovers: &Hovers, text: &mut NbtTag) -> Conversion {
+pub(crate) fn to_json(hovers: &NbtRules, text: &mut NbtTag) -> Conversion {
     remove_hovers(text, HOVER_EVENT);
     let degraded = hovers.tree(text);
     let Ok(json) = text_to_json(text) else {

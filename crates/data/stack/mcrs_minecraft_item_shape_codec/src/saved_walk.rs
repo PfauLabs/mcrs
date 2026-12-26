@@ -45,6 +45,7 @@ pub enum Rejected {
     Removal,
     Unknown,
     Check(ComponentType),
+    Predicate,
 }
 
 pub trait SavedSink {
@@ -62,9 +63,9 @@ pub trait SavedSink {
         Ok(())
     }
 
-    fn text(&mut self, _text: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError>;
+
+    fn stack(&mut self, _item: &str, _components: &mut NbtCompound) {}
 
     fn component(
         &mut self,
@@ -83,6 +84,10 @@ struct Probe;
 
 impl SavedSink for Probe {
     const REWRITES: bool = false;
+
+    fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
 }
 
 pub fn walk_saved<L: NameLookup, S: SavedSink>(
@@ -102,6 +107,15 @@ pub fn walk_stack<L: NameLookup, S: SavedSink>(
     sink: &mut S,
 ) -> Result<(), ShapeError> {
     Walk { table, names }.stack(stack, sink)
+}
+
+pub fn walk_components<L: NameLookup, S: SavedSink>(
+    table: ShapeTable<'_>,
+    components: &mut NbtCompound,
+    names: &L,
+    sink: &mut S,
+) -> Result<(), ShapeError> {
+    Walk { table, names }.components(components, Removals::Allowed, sink)
 }
 
 enum Checked {
@@ -359,7 +373,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                 error: ShapeError::Malformed,
             }),
             (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => {
-                Err(ShapeError::Malformed)
+                Ok(Checked::Failed {
+                    key: Rejected::Predicate,
+                    error: ShapeError::Malformed,
+                })
             }
         }
     }
@@ -565,6 +582,15 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             NbtTag::Compound(map) => map,
             _ => return Err(ShapeError::Malformed),
         };
+        if S::REWRITES {
+            let id = match map.get(ID) {
+                Some(NbtTag::String(id)) => Some(id.clone()),
+                _ => None,
+            };
+            if let (Some(id), Some(NbtTag::Compound(components))) = (id, child(map, COMPONENTS)) {
+                sink.stack(&id, components);
+            }
+        }
         let mut named = false;
         for (name, child) in &mut map.child_tags {
             match (name.as_str(), child) {

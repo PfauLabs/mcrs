@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_core::{
 
 use crate::particles::replace_holder;
 use crate::stack::{StackRules, Stacks};
-use crate::text::Hovers;
+use crate::text::NbtRules;
 
 struct Failed(TranslateError);
 
@@ -28,7 +28,7 @@ impl From<TranslateError> for Failed {
 
 struct Leaves<'w, 'a, 'e, 's> {
     editor: &'w mut Editor<'a, 'e>,
-    hovers: &'w Hovers,
+    hovers: &'w NbtRules,
     rules: &'w StackRules,
     stacks: Stacks<'s>,
     degraded: &'w mut u64,
@@ -37,7 +37,7 @@ struct Leaves<'w, 'a, 'e, 's> {
 pub(crate) fn walk(
     layouts: &Layouts,
     layout: &Layout,
-    hovers: &Hovers,
+    hovers: &NbtRules,
     rules: &StackRules,
     stacks: Stacks<'_>,
     editor: &mut Editor<'_, '_>,

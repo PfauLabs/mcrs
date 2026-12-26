@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    Counting, HoverItem, Hovers, KeyWalk, ListSounds, ObjectContent, SoundIdKey, SoundRule,
+    Counting, HoverItem, KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule,
     apply_block_rules, item_components, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{same_key, source_only_in, substitute_key};
@@ -26,10 +26,11 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
     ),
 );
 
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_11),
     keys: &KEY_SUBSTITUTES,
-    item: hover_item,
+    item: Some(hover_item),
+    conversions: &[],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -271,7 +272,7 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
     WALK.tag(tag, (), &mut compound_keys)
 }
 
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
+fn hover_item(_: &NbtRules, item: &mut NbtCompound) -> HoverItem {
     HoverItem::components(item, hover_components)
 }
 

@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::stack::{StackWalk, Stacks};
-use crate::text::Hovers;
+use crate::text::NbtRules;
 use crate::{Ctx, Handled};
 
 pub struct AddedEntity {
@@ -271,7 +271,7 @@ pub fn map_entity_value(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     serializer: i32,
-    hovers: &Hovers,
+    hovers: &NbtRules,
     walks: Walks,
 ) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
@@ -309,7 +309,7 @@ fn entity_value<'a>(
     e: &mut Editor<'a, '_>,
     table: &EntityDataTable,
     serializer: i32,
-    hovers: &Hovers,
+    hovers: &NbtRules,
     mut ids: impl FnMut(&mut Editor<'a, '_>, IdValue) -> Result<(), TranslateError>,
 ) -> Result<u64, TranslateError> {
     match table.value(serializer).ok_or(MALFORMED)? {
