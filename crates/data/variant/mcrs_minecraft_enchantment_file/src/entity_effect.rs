@@ -111,18 +111,12 @@ pub struct Explode<M: Refs = Resolved> {
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExplosionParticleEntry<M: Refs = Resolved> {
-    pub data: ExplosionParticle<M>,
-    pub weight: NonNegativeInt,
-}
-
-#[registry_value]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ExplosionParticle<M: Refs = Resolved> {
     pub particle: ParticleOptions<M>,
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub scaling: f32,
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub speed: f32,
+    pub weight: NonNegativeInt,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
