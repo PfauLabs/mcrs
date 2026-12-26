@@ -14,7 +14,7 @@ const SOUND_EVENT: &str = "sound_event";
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_6);
 
-pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
+static WALK: CompoundWalk<()> = CompoundWalk {
     keys: KeyWalk::flat(|(), key| substitute_key(&KEY_SUBSTITUTES, key), None),
     reshape: |_| {},
     predicates: |_, _| 0,

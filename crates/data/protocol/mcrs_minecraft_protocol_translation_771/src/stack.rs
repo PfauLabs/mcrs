@@ -44,31 +44,22 @@ fn patch<'a>(
     shapes.patch(input, level, &mut Splice { core })
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Special {
-    Nbt,
-    Holder,
-}
-
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
 }
 
 impl Splice<'_, '_, '_, '_> {
-    fn special(&self, component: ComponentType) -> Option<Special> {
-        if self.core.direction() == Direction::Up {
-            return None;
-        }
-        match self.core.component_key(component)? {
-            DataComponentType::BlockEntityData
-            | DataComponentType::EntityData
-            | DataComponentType::BucketEntityData => Some(Special::Nbt),
-            DataComponentType::UseRemainder
-            | DataComponentType::ChargedProjectiles
-            | DataComponentType::BundleContents
-            | DataComponentType::Container => Some(Special::Holder),
-            _ => None,
-        }
+    fn holds_stacks(&self, component: ComponentType) -> bool {
+        self.core.direction() == Direction::Down
+            && matches!(
+                self.core.component_key(component),
+                Some(
+                    DataComponentType::UseRemainder
+                        | DataComponentType::ChargedProjectiles
+                        | DataComponentType::BundleContents
+                        | DataComponentType::Container
+                )
+            )
     }
 }
 
@@ -90,7 +81,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters_debug_stick(component)
+        self.holds_stacks(component) || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -106,13 +97,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 .core
                 .debug_stick(&body::HOVERS, walk, root, input, level);
         }
-        match self.special(component) {
-            Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            Some(Special::Nbt) => self.core.rewrite_nbt(walk, root, input, level, |compound| {
-                body::WALK.compound(&body::HOVERS, compound)
-            }),
-            None => walk.value(root, input, level, self),
+        if self.holds_stacks(component) {
+            return self.core.holder(walk, root, input, level);
         }
+        walk.value(root, input, level, self)
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {

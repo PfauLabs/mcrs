@@ -4,11 +4,14 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    NbtConversion, NbtRules, ObjectContent, Place, Step,
+    NbtConversion, NbtRules, ObjectContent, Place, Step, substitute_key,
 };
 
 use crate::body::{self, ATLASES, WALK};
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
+
+const ID: &str = "id";
+const ENTITY_DATA: &str = "entity_data";
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_9),
@@ -31,7 +34,7 @@ static CONVERSIONS: [NbtConversion; 4] = [
     },
     NbtConversion {
         place: Place::Component(DataComponentType::EntityData),
-        convert: named,
+        convert: entity_id,
     },
     NbtConversion {
         place: Place::Component(DataComponentType::BlockEntityData),
@@ -39,7 +42,7 @@ static CONVERSIONS: [NbtConversion; 4] = [
     },
     NbtConversion {
         place: Place::Component(DataComponentType::Bees),
-        convert: named,
+        convert: entity_id,
     },
 ];
 
@@ -59,6 +62,32 @@ fn named(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
         Direction::Up => Step::Kept,
         Direction::Down => Step::compared(value, |value| keys(&HOVERS, value)),
+    }
+}
+
+fn entity_id(hop: Direction, value: &mut NbtTag) -> Step {
+    match hop {
+        Direction::Up => Step::Kept,
+        Direction::Down => Step::compared(value, |value| {
+            substitute_ids(value);
+            0
+        }),
+    }
+}
+
+fn substitute_ids(tag: &mut NbtTag) {
+    match tag {
+        NbtTag::List(occupants) => occupants.iter_mut().for_each(substitute_ids),
+        NbtTag::Compound(compound) => {
+            for (name, child) in &mut compound.child_tags {
+                match child {
+                    NbtTag::String(id) if name == ID => substitute_key(&KEY_SUBSTITUTES, id),
+                    child if name == ENTITY_DATA => substitute_ids(child),
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
     }
 }
 
