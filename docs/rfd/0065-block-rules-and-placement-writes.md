@@ -184,7 +184,9 @@ The method `BodyView::occupants` returns the boxes of the blockers that overlap 
 body with the UUID that the caller names. The kernel adds the box of the placer from the request
 (PLC-TCK-004) and asks the view for the other blockers. A kernel without entities takes `NoBodies`.
 The engine gives `LiveBodies`, a view of the players that are not spectators and of the other bodies
-of `BodyGrid`, with their current boxes ([RFD 58](0058-entity-physics-pass.md)).
+of `BodyGrid`, with their current boxes. It tests each player at its current position. A body that
+is not a player can be missed when it moves more than 4 blocks after the last rebuild of the grid
+([RFD 58](0058-entity-physics-pass.md)).
 
 A writer that needs the result of a write puts a `WriteId` in its request. The kernel then adds
 one `WriteOutcome { id, pos, result }` to `StepOutput::outcomes`, with the target position. The result
@@ -205,7 +207,9 @@ The plugin has one observer of `UseItemOnRequest`. These steps run for one reque
    its conditions are true. In each case it then sends the refresh, with the states of the world after
    the turn and its cascades (PLC-TCK-005).
 
-The answer of the fill command runs in `TickSet::WorldWrite`, after `BlockSimulationSet`. A request
+The fill command queues the block ingress after its requests. So the fill is complete at the turn
+of the command, and a later action of the same tick reads its result. The answer of the fill command
+runs in `TickSet::WorldWrite`, after `BlockSimulationSet`. A request
 with no outcome is answered as a refusal. This is true when a dimension has no block rules, so the
 kernel does not run. The engine sends the acknowledgement of each request.
 

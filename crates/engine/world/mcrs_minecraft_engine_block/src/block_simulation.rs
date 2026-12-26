@@ -4,7 +4,7 @@ use std::num::NonZeroUsize;
 
 use bevy_app::{App, AppExit, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter, Messages};
+use bevy_ecs::message::{MessageCursor, MessageWriter, Messages};
 use bevy_ecs::prelude::{Query, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::{not, resource_exists, resource_exists_and_changed};
@@ -202,6 +202,7 @@ where
         app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.init_resource::<StepScratch>();
+        app.init_resource::<BrokenBlocksCursor>();
         app.insert_resource(BlockIngress(ingress::<B, D>));
         app.add_message::<ItemDropped>();
         app.add_message::<BlockBroken>();
@@ -219,6 +220,7 @@ where
                             .and_then(resource_exists::<Baked<BlockRules<B>>>)
                             .and_then(resource_exists::<Baked<RandomTickTable>>))),
                 ),
+                drop_broken_blocks::<D>.run_if(broken_blocks_unread),
                 run_block_simulation::<B, D>.run_if(
                     resource_exists::<Blocks>
                         .and_then(resource_exists::<Baked<BlockRules<B>>>)
@@ -769,8 +771,20 @@ fn drop_unrouted_requests(
     }
 }
 
+#[derive(Resource, Default)]
+struct BrokenBlocksCursor(MessageCursor<BlockBroken>);
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn broken_blocks_unread(
+    harvests: Res<Messages<BlockBroken>>,
+    cursor: Res<BrokenBlocksCursor>,
+) -> bool {
+    !cursor.0.is_empty(&harvests)
+}
+
 fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
-    mut harvests: MessageReader<BlockBroken>,
+    harvests: Res<Messages<BlockBroken>>,
+    mut cursor: ResMut<BrokenBlocksCursor>,
     world: WorldView,
     dims: Query<Entity, With<Dimension>>,
     rules: Option<Res<Baked<BlockDropRules<D>>>>,
@@ -780,7 +794,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     mut dropped: DropOutlet,
 ) {
     let (Some(loot), Some(rules)) = (loot.as_deref(), rules.as_deref()) else {
-        harvests.clear();
+        cursor.0.clear(&harvests);
         return;
     };
     let (loot, rules) = (&**loot, &**rules);
@@ -789,12 +803,12 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         .ok()
         .and_then(|dimension| world.get(dimension))
     else {
-        harvests.clear();
+        cursor.0.clear(&harvests);
         return;
     };
     let tick = random.now(StepTurn::Player).0.cast_unsigned();
     let world_seed = random.world_seed();
-    for harvest in harvests.read() {
+    for harvest in cursor.0.read(&harvests) {
         if let Some((at, state)) = harvest.other {
             let removed = DroppingBlock {
                 at,

@@ -3,7 +3,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, In, Query, Res, ResMut};
-use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_behaviour::{PlaceRequest, WriteId, WriteResult};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -248,12 +247,10 @@ fn request_placement(
         limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, heights),
         requested,
     };
-    commands.queue(move |world: &mut World| {
-        if answer.requested.is_some() {
-            run_block_ingress(world);
-        }
-        world.run_system_cached_with(answer_placement, answer)
-    });
+    if answer.requested.is_some() {
+        commands.queue(run_block_ingress);
+    }
+    commands.run_system_cached_with(answer_placement, answer);
 }
 
 fn answer_placement(

@@ -9,7 +9,7 @@ use mcrs_minecraft_command_argument_vanilla::{BlockStateArgument, BlockStateInpu
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
-use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block::{BlockSimulationSet, run_block_ingress};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_block_update::{BlockWriteOutcome, WriteIds};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
@@ -246,6 +246,7 @@ fn run(
         ids: WriteIdRange::new(first, len),
         changed: 0,
     });
+    commands.queue(run_block_ingress);
     Ok(0)
 }
 

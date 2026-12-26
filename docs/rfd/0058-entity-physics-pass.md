@@ -343,8 +343,9 @@ parameter.
   So a selector does not find a player that an earlier command killed.
 - State of an apply system that lives longer than one run is in a resource, not in a `Local`.
 
-Some effects still apply in a later phase (open question 5). They are the spawn of `summon`, the
-block write of `fill`, and a change across worlds.
+Some effects still apply in a later phase (open question 5). They are the spawn of `summon` and a
+change across worlds. The block write of `fill` does not wait: the command runs the block ingress
+([RFD 65](0065-block-rules-and-placement-writes.md)).
 
 ### The health and the timers
 
@@ -514,8 +515,14 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
   placement and an attack thus read `LiveBodies` of
   `mcrs_minecraft_engine_entity_motion_replication`. The grid gives the candidates within 4 blocks of
-  the area, and the box of each candidate comes from its components. A body that spawns in the tick,
-  or that moves more than 4 blocks after the last rebuild, can be missed.
+  the area, and the box of each candidate comes from its components. `NetworkIds` of the same crate
+  gives the entity of a row. Without `NetworkIds`, a placement reads the box of the row for each body
+  that is not a player.
+- A placement tests each player of the dimension at its current position, without the grid. So it
+  cannot miss a player. It can miss another body that spawns in the tick, or that moves more than
+  4 blocks after the last rebuild.
+- An attack takes each candidate from the grid, also a player. So it can miss each body that spawns
+  in the tick, or that moves more than 4 blocks after the last rebuild.
 
 ### Blocks of a side
 
@@ -703,7 +710,7 @@ The design needs these edits:
    armor decides.
 4. **The owner of the arm swing of the client.** One swing component for both views of the client
    has no issue yet.
-5. **The effects of a command that wait.** The spawn of `summon`, the block write of `fill`, a
+5. **The effects of a command that wait.** The spawn of `summon`, a
    change across worlds, and a command from another world. Each needs an issue. The spawn comes
    first.
 6. **The readers of a death by a command.** For the spec author: do the drops of a death exist

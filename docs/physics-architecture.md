@@ -73,7 +73,7 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Server-simulated motion | semantic, 1e-6 per tick | PHY-CMP-006, PHY-DEV-001 | optional f32 batch in air |
 | Discrete results | exact | PHY-CMP-007 | the batch never decides them |
 | Colliders | start of tick; hard colliders after the pre-pass | PHY-CMP-008, PHY-CMP-018, PHY-DEV-002 | planned |
-| Blocks | end of the previous tick | PHY-CMP-009/010/011, PHY-DEV-003 | physics runs before every block write |
+| Blocks | end of the previous tick, and the writes of the player actions and commands before the pass | PHY-CMP-009/010/011, PHY-DEV-003 | those writes come before the physics of the tick; each other block write comes after it |
 | Push | start of tick, sum in key order | PHY-CMP-012, PHY-CMP-013, PHY-CMP-024, PHY-DEV-004 | a gather over the grid |
 | Crowd damage random value | a stream of (key, tick) | PHY-CMP-014, PHY-DEV-006 | no shared random source in the pass |
 | Writes to other entities | apply step after the pass of the same tick; the hits in the full key order, a request that reads and changes only its target in its order of arrival on that target | PHY-CMP-015, PHY-DEV-005 | sorted queue (§3.7) |
@@ -127,7 +127,7 @@ source.
 
 | State | How it stays frozen | Cost per tick |
 |-------|---------------------|---------------|
-| Blocks | by order: no block write between the freeze and `WorldWrite`; explosion groups write only into an overlay until `WorldWrite` | zero; a schedule test holds the order |
+| Blocks | by order: the player actions and commands write before the pass; no other block write occurs before `WorldWrite`; explosion groups write only into an overlay until `WorldWrite` | zero; a schedule test holds the order |
 | Bodies and positions of other entities | `BodyGrid` of the previous tick; its owner system updates it before the pass, and the pass does not write it | one update for each mover, spawn and despawn (§3.4) |
 | Hard colliders | `ColliderEnds`, ready per tile | planned |
 | Own components | read and written in place; no other entity reads them during the pass | zero |
