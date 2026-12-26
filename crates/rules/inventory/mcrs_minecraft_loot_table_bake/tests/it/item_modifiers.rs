@@ -454,7 +454,7 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
                 (
                     "n:block_looting",
                     IssueOwner::Table,
-                    "pools[0].entries[0].modifier"
+                    "pools[0].entries[0].modifier[0]"
                 ),
                 LootProblem::ParamNotAllowed(ParamNotAllowed {
                     param: ContextParam::AttackingEntity,
@@ -462,7 +462,11 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
                 })
             ),
             (
-                ("n:fill", IssueOwner::ItemModifier, ".entries[0].value"),
+                (
+                    "n:fill",
+                    IssueOwner::ItemModifier,
+                    "[0].entries[0].value[0]"
+                ),
                 LootProblem::Cycle(vec![name("n:filled"), name("n:fill")])
             ),
             (
@@ -470,11 +474,11 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
                 LootProblem::Cycle(vec![name("n:loop_a"), name("n:loop_b")])
             ),
             (
-                ("n:over/62", IssueOwner::ItemModifier, ""),
+                ("n:over/62", IssueOwner::ItemModifier, "[0]"),
                 LootProblem::TooDeep
             ),
             (
-                ("n:refill", IssueOwner::ItemModifier, ".modifier"),
+                ("n:refill", IssueOwner::ItemModifier, "[0].modifier[0]"),
                 LootProblem::UnknownModifier("n:nowhere".to_owned())
             ),
         ]
@@ -649,7 +653,7 @@ fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier(
     let enchantments = ComponentType(DataComponentType::Enchantments.id().number());
     let bad = |name, error| {
         (
-            (name, IssueOwner::ItemModifier, ""),
+            (name, IssueOwner::ItemModifier, "[0]"),
             LootProblem::BadComponentValue(error),
         )
     };

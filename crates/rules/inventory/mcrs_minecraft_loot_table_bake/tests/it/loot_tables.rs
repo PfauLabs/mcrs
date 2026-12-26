@@ -694,7 +694,7 @@ fn a_table_is_checked_against_the_key_set_of_the_node() {
             nested,
             ContextKeySet::Empty,
             Err(not_allowed(
-                "pools[0].entries[0].value",
+                "pools[0].entries[0].value[0]",
                 ContextParam::Tool,
                 ContextKeySet::Empty,
             )),
@@ -729,7 +729,7 @@ fn a_modifier_is_checked_against_the_key_set_of_the_node() {
             reads,
             ContextKeySet::Empty,
             Err(not_allowed(
-                ".condition",
+                "[0].condition",
                 ContextParam::Tool,
                 ContextKeySet::Empty,
             )),
@@ -738,7 +738,7 @@ fn a_modifier_is_checked_against_the_key_set_of_the_node() {
             unknown,
             ContextKeySet::Block,
             Err(LootRejection::Unresolved {
-                path: String::new(),
+                path: "[0]".to_owned(),
                 problem: LootProblem::UnknownModifier("t:nope".to_owned()),
             }),
         ),

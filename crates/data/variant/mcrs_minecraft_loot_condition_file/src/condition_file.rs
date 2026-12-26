@@ -7,7 +7,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_codec::NonEmpty;
+use mcrs_minecraft_codec::{CompactList, NonEmpty};
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_environment_attribute::{
@@ -507,45 +507,11 @@ pub enum TypedScoreTarget {
 }
 
 #[data_value]
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(untagged, bound(serialize = "T: Serialize"))]
 pub enum SetFile<T, K: fmt::Display = ResourceLocationBuf> {
     Tag(TagName<K>),
-    Many(Vec<T>),
-    One(T),
-}
-
-impl<T: PartialEq, K: PartialEq + fmt::Display> PartialEq for SetFile<T, K> {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Tag(first), Self::Tag(second)) => first == second,
-            (Self::Tag(_), _) | (_, Self::Tag(_)) => false,
-            (first, second) => first.entries() == second.entries(),
-        }
-    }
-}
-
-impl<T, K: fmt::Display> SetFile<T, K> {
-    fn entries(&self) -> &[T] {
-        match self {
-            Self::Tag(_) => &[],
-            Self::Many(many) => many,
-            Self::One(one) => core::slice::from_ref(one),
-        }
-    }
-}
-
-impl<T: Serialize, K: fmt::Display> Serialize for SetFile<T, K> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Self::Tag(tag) => tag.serialize(serializer),
-            Self::One(one) => one.serialize(serializer),
-            Self::Many(many) => match many.as_slice() {
-                [one] => one.serialize(serializer),
-                many => many.serialize(serializer),
-            },
-        }
-    }
+    List(CompactList<T>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

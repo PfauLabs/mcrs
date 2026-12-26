@@ -599,12 +599,11 @@ impl Baker<'_, '_> {
                         .push((path, LootProblem::UnknownTag(name.to_string()))),
                 }
             }
-            SetFile::Many(names) => {
-                for name in names {
+            SetFile::List(names) => {
+                for name in &names.0 {
                     self.item(name, &path);
                 }
             }
-            SetFile::One(name) => self.item(name, &path),
         }
         Span {
             start,
@@ -642,12 +641,11 @@ impl Baker<'_, '_> {
                         .push((path, LootProblem::UnknownTag(name.to_string()))),
                 }
             }
-            SetFile::Many(elements) => {
-                for (number, element) in elements.iter().enumerate() {
+            SetFile::List(elements) => {
+                for (number, element) in elements.0.iter().enumerate() {
                     self.table_element(element, &format!("{path}[{number}]"));
                 }
             }
-            SetFile::One(element) => self.table_element(element, &path),
         }
         Span {
             start,
@@ -766,8 +764,7 @@ impl Baker<'_, '_> {
     pub(crate) fn modifiers(&mut self, file: Option<&ModifierFile>, path: &str) -> Box<[Modifier]> {
         match file.map(|file| &file.0) {
             None => Box::new([]),
-            Some(SetFile::Many(list)) => self.elements(list, path),
-            Some(SetFile::One(element)) => Box::new([self.element(element, path)]),
+            Some(SetFile::List(list)) => self.elements(&list.0, path),
             Some(SetFile::Tag(name)) => self.tagged(name, path),
         }
     }
@@ -1059,13 +1056,10 @@ impl Baker<'_, '_> {
                     Box::new([])
                 })
             }
-            SetFile::Many(names) => names
+            SetFile::List(names) => names
+                .0
                 .iter()
                 .filter_map(|name| self.enchantment(name.as_location(), &path))
-                .collect(),
-            SetFile::One(name) => self
-                .enchantment(name.as_location(), &path)
-                .into_iter()
                 .collect(),
         }
     }

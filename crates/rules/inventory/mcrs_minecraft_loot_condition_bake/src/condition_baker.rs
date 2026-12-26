@@ -253,8 +253,7 @@ impl<'a> ConditionBaker<'a> {
                     self.tag_members::<LootCondition>(tag, ConditionProblem::UnknownPredicate)?;
                 Some(members.into_iter().map(|key| self.predicate(key)).collect())
             }
-            SetFile::Many(terms) => Some(terms.iter().map(|term| self.test(term)).collect()),
-            SetFile::One(term) => Some(Box::new([self.test(term)])),
+            SetFile::List(terms) => Some(terms.0.iter().map(|term| self.test(term)).collect()),
         }
     }
 
@@ -800,13 +799,13 @@ impl<'a> ConditionBaker<'a> {
             SetFile::Tag(tag) => self
                 .tag_members::<ContextIntProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
-            SetFile::Many(list) => Some(
-                list.iter()
+            SetFile::List(list) => Some(
+                list.0
+                    .iter()
                     .enumerate()
                     .map(|(number, file)| *self.int_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            SetFile::One(file) => Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => IntProvider::Aggregate(op, inputs),
@@ -823,13 +822,13 @@ impl<'a> ConditionBaker<'a> {
             SetFile::Tag(tag) => self
                 .tag_members::<ContextFloatProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
-            SetFile::Many(list) => Some(
-                list.iter()
+            SetFile::List(list) => Some(
+                list.0
+                    .iter()
                     .enumerate()
                     .map(|(number, file)| *self.float_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            SetFile::One(file) => Some(Box::new([*self.float_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => FloatProvider::Aggregate(op, inputs),
