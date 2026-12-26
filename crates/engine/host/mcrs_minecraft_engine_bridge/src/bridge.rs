@@ -28,7 +28,7 @@ pub struct SceneryReport {
     pub bytes: usize,
 }
 
-pub fn report_scenery(world: &mut World, reports: &mut Vec<SceneryReport>) {
+pub fn report_scenery(world: &mut World, send: impl Fn(&mut World, SceneryReport)) {
     let Some(mut pending) = world.get_resource_mut::<PendingConnections>() else {
         return;
     };
@@ -41,11 +41,12 @@ pub fn report_scenery(world: &mut World, reports: &mut Vec<SceneryReport>) {
             .get::<HostAnchorRef>(connection)
             .and_then(|anchor| world.get::<Session>(anchor.0));
         if let (Some(&Session(session)), true) = (session, bytes > 0) {
-            reports.push(SceneryReport {
+            let report = SceneryReport {
                 session,
                 place,
                 bytes,
-            });
+            };
+            send(world, report);
         }
     }
     if let Some(mut pending) = world.get_resource_mut::<PendingConnections>() {

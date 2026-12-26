@@ -130,12 +130,10 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    let mut scenery = Vec::new();
-    report_scenery(world, &mut scenery);
-    if !scenery.is_empty() {
+    report_scenery(world, |world, report| {
         let mut muxer = world.get_resource_or_init::<MuxerLink>();
-        muxer.link.send(MuxerCall::Scenery(scenery));
-    }
+        muxer.link.send(MuxerCall::Scenery(report));
+    });
     let mut blocked = FxHashSet::default();
     if let Some(link) = world.get_resource::<MuxerLink>()
         && let Some(anchors) = world.get_resource::<SessionAnchors>()

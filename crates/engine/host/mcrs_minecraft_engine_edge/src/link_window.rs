@@ -2,7 +2,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 
 const WINDOW_TICKS: usize = 5;
 
-const MIN_WINDOW_BYTES: usize = 16 * 1024 * 1024;
+const MIN_WINDOW_BYTES: usize = 128 * 1024 * 1024;
 
 const GROWTH_DIVISOR: usize = 8;
 

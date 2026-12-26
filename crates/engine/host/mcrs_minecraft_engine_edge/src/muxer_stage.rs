@@ -23,7 +23,7 @@ pub enum MuxerCall {
         session: PlayerSession,
         desired_columns_per_tick: f32,
     },
-    Scenery(Vec<SceneryReport>),
+    Scenery(SceneryReport),
     AcknowledgeScenery {
         session: PlayerSession,
     },
@@ -75,7 +75,7 @@ impl MuxerStage {
             } => self
                 .views
                 .acknowledge_batch(session, desired_columns_per_tick),
-            MuxerCall::Scenery(reports) => self.views.hold_scenery(reports),
+            MuxerCall::Scenery(report) => self.views.hold_scenery(report),
             MuxerCall::AcknowledgeScenery { session } => self.views.acknowledge_scenery(session),
             MuxerCall::CloseDim { dim } => self.views.close_dim(dim),
             MuxerCall::Send { blocked } => {

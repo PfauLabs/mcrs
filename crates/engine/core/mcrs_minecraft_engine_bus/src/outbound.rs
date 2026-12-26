@@ -113,17 +113,6 @@ pub fn send_own_entity_state(
     }
 }
 
-pub fn scenery(
-    target: PacketTarget,
-    column: ColumnPos,
-    packet: &(impl Packet + Encode),
-) -> mcrs_minecraft_protocol::Result<OutboundPlayerPacket> {
-    let mut bytes = BytesMut::new().writer();
-    packet.encode_with_id(&mut bytes)?;
-    let packet = bytes.into_inner().freeze();
-    Ok(to_target(target, PacketPayload::Scenery { column, packet }))
-}
-
 pub fn to_target(target: PacketTarget, data: PacketPayload) -> OutboundPlayerPacket {
     OutboundPlayerPacket { target, data }
 }

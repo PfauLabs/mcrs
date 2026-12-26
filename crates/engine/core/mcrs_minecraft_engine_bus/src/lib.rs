@@ -21,7 +21,7 @@ pub use column_version::ColumnVersion;
 pub use disconnect_cause::DisconnectCause;
 pub use outbound::{
     BatchNumber, CrowdPicks, OutboundPlayerPacket, PacketPayload, PacketTarget, SceneryGrant,
-    SceneryPlace, disconnect, illegal_characters, scenery, send_own_entity_state, to, to_target,
+    SceneryPlace, disconnect, illegal_characters, send_own_entity_state, to, to_target,
     unexpected_last_seen,
 };
 pub use player_chat::UnsignedPlayerChat;
