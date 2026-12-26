@@ -1348,11 +1348,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_entity_motion::orb_target::OrbTarget::step",
-      "fingerprint": "bfc5c502d6da1b97"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_entity_motion::stirred_tiles::StirredTiles::wakes",
       "fingerprint": "4aed96e6e4faa1e2"
     },
@@ -1555,11 +1550,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_entity_visual::body_turn::follow_movement",
       "fingerprint": "c3ee3d2ec616d238"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_entity_visual::equipment::Equipment::get",
-      "fingerprint": "091e36d422f5c7c3"
     },
     {
       "rule": "pub-without-workspace-user",
