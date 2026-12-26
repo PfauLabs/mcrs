@@ -231,9 +231,9 @@ counts and the order, `design` for the map. Kind: wire. Confidence: high.
 | TR770-ENT-003 | `set_entity_data` of a happy ghast with no index that stays, when the hop sends no packet for it | `dropped` | each packet |
 | TR770-ENT-005 | `add_entity` over the limit of kept ids | `dropped` and `entity_cap_reached` | each packet |
 | TR770-TXT-001 | a click event `show_dialog` or `custom` | `degraded` | each click event |
-| TR770-TXT-002 | a value or a hover with no 770 form | `degraded` | each removed key, or each removed hover |
+| TR770-TXT-002; `translation-nbt.md`, TRN-NBT-004 | a component in NBT, or a hover, with no 770 form | `degraded` | each removed key, or each removed hover |
 | TR770-ITEM-002 | the display `hidden` or `override` of a modifier that stays | `degraded` | each modifier |
-| TR770-ITEM-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
+| `translation-nbt.md`, TRN-NBT-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
 | TR770-SB-005 | a known pack in the answer of the client | `pruned` | each pack |
 | `translation-claims.md`, TRC-CLM-004 | a never-matching claim that the up hop makes | `resynced` | each claim |
 
@@ -413,9 +413,9 @@ Confidence: high.
   `minecraft:dried_ghast` is a block and an item, and both map to `minecraft:sniffer_egg`.
 - **Sound with no substitute:** the String becomes the compound of the direct form. An example is
   the field `sound_event` of a song (TR770-CFG-003).
-- **Texts and components:** a text maps by section 7, and a compound `components` maps by
-  TR770-ITEM-006. The two rules find a value by its field. The map by value does not apply inside
-  a text.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change. A text maps by section 7, and a compound
+  `components` maps by TR770-ITEM-006.
 - **Not mapped:** the down hop never maps by value a key of a registry out of the mapped set.
 - **Entity data in an item:** the String `id` in `minecraft:entity_data` and
   `minecraft:block_entity_data` of an item stack stays (TR770-ITEM-004).
@@ -1120,9 +1120,8 @@ writes no error to the log. Kind: wire. Confidence: high for a packet, medium fo
   3. `id` of `show_entity` maps by TR770-SUB-003.
   4. The text of `show_text` and the `name` of `show_entity` map by this rule and by
      TR770-TXT-001.
-- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away. The
-  item "Removal" of TR772-TXT-002 applies, with 770 in place of 772. Each removed key and each
-  removed hover adds 1 to `degraded`.
+- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away by
+  `translation-nbt.md`, TRN-NBT-004.
 - **Where:** as TR770-TXT-001.
 - **Other fields:** each other value of a text stays. Thus the name of a new item in a text shows
   as a key, for example `item.minecraft.red_harness`.
@@ -1213,12 +1212,14 @@ map. Kind: wire. Confidence: high.
 | shearing sound | sound event holder | no | yes |
 
 - **Down hop:** it removes the last two fields. The equip sound maps by TR770-SUB-004. In a direct
-  holder set, each entity type maps by a join by key. The hop removes a source-only type from the
-  set. The set by tag stays.
+  holder set, each entity type maps by a join by key. `minecraft:happy_ghast` maps to its substitute
+  `minecraft:ghast` (TR770-SUB-003), as in the persistent form (TR770-ITEM-006). The set by tag
+  stays.
 - **Up hop:** it adds "can be sheared" with `false`, and the shearing sound
   `minecraft:item.shears.snip` in the registered form.
-- **Count:** the removal adds to no counter. The server alone uses the two fields, and the client
-  of 771 shows them in no tooltip (TR777-GEN-004, step 7).
+- **Count:** the removal of the two fields adds to no counter. The server alone uses them, and the
+  client of 771 shows them in no tooltip (TR777-GEN-004, item "Same meaning", case 3). The substitute
+  of an entity type also adds to no counter (step 5).
 - **Persistent form:** 771 adds the keys `can_be_sheared` and `shearing_sound`. The server omits
   each key that has its default value. The defaults are `false` and `minecraft:item.shears.snip`.
   The defaults of the other fields are `true` for `dispensable`, `swappable` and `damage_on_hurt`,
@@ -1267,27 +1268,26 @@ high.
 ### TR770-ITEM-005: State of a debug stick
 
 - **Observer:** the 1.21.5 client.
-- **Behavior:** as TR772-ITEM-007, with 771 and 770 in place of 773 and 772, and with no rename. The
-  down hop removes the entry with the key `minecraft:dried_ghast` from
-  `minecraft:debug_stick_state`. It does not write the substitute. Each removed entry adds 1 to
-  `degraded`.
-- **Up hop:** the value stays.
+- **Behavior:** `translation-nbt.md`, TRN-NBT-005, applies in both directions. This hop has no rename.
+  The only source-only block is `minecraft:dried_ghast`, so the down hop removes only the entry with
+  this key.
 
-Provenance: `design`. Reason: as TR772-ITEM-007. The sniffer egg does not have the properties of
-the dried ghast. Kind: wire. Confidence: medium.
+Provenance: `black_box_confirmed` (`blocks.json` of both folders) for the blocks. TRN-NBT-005 gives
+the rest. Kind: wire. Confidence: high.
 
 ### TR770-ITEM-006: Components in NBT
 
 - **Observer:** the 1.21.5 client.
 - **Scope:** each compound `components` of an item stack in NBT, for example in a hover, in a block
   entity and in an NBT predicate.
-- **Behavior:** the down hop changes these values, by their field:
+- **Behavior:** the down hop changes these values by `translation-nbt.md`, TRN-NBT-001 and
+  TRN-NBT-003:
   1. In `minecraft:attribute_modifiers`, it removes each modifier whose `type` is a source-only
      attribute.
   2. In each component, a key of an item, a block, an entity type or a sound maps by section 4.
      The key of a sound with no substitute becomes the compound of the direct form.
   3. Each text maps by section 7.
-  4. In `minecraft:debug_stick_state`, it removes the entry of TR770-ITEM-005.
+  4. `minecraft:debug_stick_state` changes by TR770-ITEM-005, not by item 2.
 - **Kept keys:** the keys `display` of a modifier, and `can_be_sheared` and `shearing_sound` of
   `minecraft:equippable` stay. The client of 770 ignores them. They add to no counter.
 - **NBT predicate:** the rule applies also to the exact components and to the partial predicates of

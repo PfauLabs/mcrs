@@ -240,13 +240,30 @@ error, as for a client of 26.4. Kind: semantic. Confidence: high.
      `degraded`.
   7. **Same meaning:** each other change keeps the meaning for the client. It adds to no loss
      counter.
-- **Same meaning:** a removal keeps the meaning in these cases:
-  - The removed value is equal to the value that the target version uses when the field is
-    absent. Examples are a `durability_damage` of 0 and a "directional particles" Boolean `true`
-    (`translation-776.md`, TR776-SUB-009).
-  - The removed entry is a removed type of a patch, a key with the prefix `!`, and the item of the
-    stack has no default of that type in the source version. Then the removed type has no effect in
-    the source version. `item_defaults.json` of the source version gives the defaults.
+- **Same meaning:** a removal is a loss, except in these cases, where it keeps the meaning:
+  1. **Implied value:** the removed value is equal to the value that the target version uses when the
+     field is absent. Examples are a `durability_damage` of 0 and a "directional particles" Boolean
+     `true` (`translation-776.md`, TR776-SUB-009).
+  2. **Removed type with no effect:** the removed entry is a removed type of a patch, a key with the
+     prefix `!`. The item of the stack has no default of that type in the source version, or it has a
+     default that is equal to no value. An example of such a default is an empty
+     `minecraft:tooltip_display`. `item_defaults.json` of the source version gives the defaults.
+  3. **Field of the server:** the removed value is a field of a value that stays. Only the server uses
+     the field. The client of the source version does not show it, and it predicts nothing from it.
+     Examples are `can_be_sheared` and `shearing_sound` (`translation-770.md`, TR770-ITEM-003).
+  4. **Name that never occurs:** the removed entry is only a name in a set. The set answers one
+     question: is this object in the set? The client of the target version never has an object with
+     this name. An example is a source-only type in `hidden_components` of
+     `minecraft:tooltip_display`. The set stays, also when it is then empty.
+- **Removed type with a default:** in each other case, a removed type is a loss. The target version
+  does not know the type, but its client can have the behaviour of the default built in. An example
+  is `!minecraft:break_sound` for protocol 769. The client of 1.21.4 plays the break sound of each
+  item. Thus only the default in the source version decides, and not the types of the target version.
+- **Entry with a value:** the removal of an entry that carries a value is never case 4. Examples are a
+  modifier of `minecraft:attribute_modifiers` and an entry of `minecraft:debug_stick_state`.
+- **Name with a substitute:** a set entry with a substitute maps by step 5, and the hop does not
+  remove it. An example is `minecraft:happy_ghast` in `allowed_entities` (`translation-770.md`,
+  TR770-ITEM-003).
 - **Entries of a test:** the removal of an entry of a test never keeps the meaning, also when the
   entry has no value. The test then is true for more stacks. `translation-775.md`, TR775-SUB-009,
   item "Entries of a test", lists these entries. Thus a removed type keeps the meaning only in a
@@ -257,9 +274,9 @@ error, as for a client of 26.4. Kind: semantic. Confidence: high.
 - **Unit:** each removed value, removed entry and replaced value adds 1, unless TR777-GEN-005
   gives another unit.
 - **NBT form:** a value in NBT gets the class and the condition of the same value in the network
-  form. This applies to a compound `components` of an item stack in NBT, the item of a hover, the
-  NBT of an entity or a block entity, and a body. A key with the prefix `!` in such a compound
-  follows item "Same meaning". The item of the stack gives the defaults.
+  form (`translation-nbt.md`, TRN-NBT-003). A key with the prefix `!` in a compound `components`
+  follows item "Same meaning". The item of the stack gives the defaults. A component with no valid
+  value counts by TRN-NBT-004.
 - **Text in a stack:** a text in a component of an item stack in the network form is a place of a
   text (`translation-775.md`, TR775-SUB-016, table "Components"). A hover component that a hop
   removes from such a text counts by the hover rule of that hop, at each depth.
@@ -269,6 +286,8 @@ error, as for a client of 26.4. Kind: semantic. Confidence: high.
   `translation-776.md` and this document that adds to `dropped`, `degraded` or `pruned`. Step 1
   also applies to a packet with no packet of the same name. Each other change of these hops adds to
   none of the three counters.
+- **Scope of item "Same meaning":** the item applies to each hop, also to those of
+  `translation-769.md`, `translation-770.md` and `translation-771.md`.
 - **Older hops:** in `translation-772.md`, `translation-773.md` and `translation-774.md`, each
   counted degradation adds 1 to `dropped` when the hop does not deliver the packet. In each other
   case, it adds 1 to `degraded`. A registry, the tags of a registry, a tag entry or a known pack
@@ -317,7 +336,7 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-SUB-009 item 3 | a side of `minecraft:pot_decorations` | `degraded` | each side with a count other than 1 or with a patch that is not empty |
 | 776 | TR776-SUB-009 item 5, TR776-CFG-004 item 2 | a direct instrument | `degraded` | each `durability_damage` other than 0 that the hop removes, and each use duration of 0 |
 | 776 | TR776-SUB-009 item 6 | the Boolean "directional particles" of `minecraft:teleport_randomly` | `degraded` | each value `false` |
-| 776 | TR776-SUB-009 item 8 | a `minecraft:potion_contents` predicate of a block predicate | `degraded` | each predicate that loses `effects` or that the hop removes |
+| 776 | TR776-SUB-009 item 8 | a `minecraft:potion_contents` predicate of a block predicate or of an item predicate | `degraded` | each predicate that loses `effects` or that the hop removes, but not in an enchantment body |
 | 776 | TR776-SUB-010 | a display `minecraft:only_with_component` of a type of TR776-SUB-009 item 1 | `degraded` | each display |
 | 776 | TR776-PLAY-006 | the particles over the limit of an emulation | `degraded` | each 26.3 packet with such particles |
 | 776 | TR776-PLAY-003 | `entity_position_sync` with a stepped path and no step | `dropped` | each packet |
@@ -349,6 +368,8 @@ not help the user. Kind: semantic. Confidence: high.
 | 777 | TR777-ENT-002 | index 19 in a `set_entity_data` that the hop sends | `degraded` | each value `true` |
 | 777 | TR777-ENT-003 | `set_entity_data` for an id with no kept type, with an index of 19 or more | `dropped` | each packet |
 | 777 | TR777-CMD-004 | `commands` in CONFIGURATION | `dropped` | each packet |
+| 775 to 777 | `translation-nbt.md`, TRN-NBT-005 | an entry of `minecraft:debug_stick_state` whose block or property the lower version does not have | `degraded` | each entry |
+| 775 to 777 | `translation-nbt.md`, TRN-NBT-004 | a component, a hover, a dialog element or a lock with no valid value in NBT | `degraded` | each removed holder; its values add nothing |
 
 - **No drop:** these packets have a changed body and are never dropped: `add_transient_block`
   (TR777-PLAY-011), `chunks_biomes` (TR777-CHK-002) and `level_particles` of 26.3 for the hop 776
@@ -526,7 +547,9 @@ change them. Kind: wire. Confidence: medium.
 - **Scope:** each body of TR777-CFG-004 and each NBT value of TR777-CHK-003. These values name an
   entry by a String key, not by a numeric id. The down hop does not know the field of each String,
   so it finds a reference by its value.
-- **Values that never change:** the values of `translation-nbt.md`, TRN-NBT-002, never change.
+- **Shapes first:** an item stack, an item predicate, a text and a dialog in such a value map by
+  their shape, by `translation-nbt.md`, TRN-NBT-001. The values of TRN-NBT-002 never change. This rule
+  applies to each other String, and it does not look in these shapes.
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event`, `minecraft:particle_type`,
   `minecraft:mob_effect` and `minecraft:potion`.
@@ -546,7 +569,7 @@ change them. Kind: wire. Confidence: medium.
 - **Sound with no substitute:** TR777-CFG-004, item 2, gives the direct form. In a list, the down
   hop then writes each element of that list in the direct form. The direct form of a 26.3 key plays
   the sound of that key.
-- **Key of a compound:** a compound key `minecraft:dispense_behavior` or
+- **Key of a compound:** in a compound `components`, the key `minecraft:dispense_behavior` or
   `!minecraft:dispense_behavior` is a source-only data component type. The down hop removes it with
   its value. An attribute key follows TR777-CFG-004, item 3.
 - **Count of a compound key:** each removed key adds 1 to `degraded`, with the condition of
@@ -848,7 +871,8 @@ Confidence: medium.
      `minecraft:intentionally_empty`. A present sound maps by TR777-SUB-005.
   5. Each id of a static registry in a component maps by section 3. Examples: the block of a block
      predicate, the entity type of entity data, the potion of potion contents, the status effect of
-     a custom effect.
+     a custom effect. The block keys of `minecraft:debug_stick_state` map by `translation-nbt.md`,
+     TRN-NBT-005.
   6. A sound in a component, also in a list of sounds, maps by TR777-SUB-005. A source-only sound
      with no substitute is sent in the direct form, with its 26.4 key.
   7. The NBT of entity data and of block entity data in a component maps by TR777-CFG-006. The
@@ -933,12 +957,13 @@ display is the nearest display that a 26.3 client can show. Kind: wire. Confiden
 - **Behavior:** the down hop maps each hover by its field. It never maps a String of a text by its
   value.
   1. `id` of `show_item` maps by TR777-SUB-003.
-  2. `components` of `show_item` maps as the compound `components` of an item stack in NBT
-     (TR777-CFG-006). Thus the key `minecraft:dispense_behavior` is removed with its value. This
+  2. `components` of `show_item` maps by `translation-nbt.md`, TRN-NBT-001, with the changes of
+     TR777-SUB-009. Thus the key `minecraft:dispense_behavior` is removed with its value. This
      type has no network form, but a hover item has the NBT form, which can hold it.
   3. `id` of `show_entity` maps by TR777-SUB-004.
 - **No substitute:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
-  substitute (TR777-GEN-003, complete tables). Thus the down hop never removes a hover.
+  substitute (TR777-GEN-003, complete tables). Thus a source-only key never removes a hover. A
+  component or a hover with no valid value goes away by `translation-nbt.md`, TRN-NBT-004.
 - **Count:** each key that the down hop removes from `components` of `show_item` adds 1 to
   `degraded`, with the condition of TR777-GEN-004, item "Same meaning". The defaults are those of
   `assets/mcrs/protocol_translation/778/item_defaults.json`. Each 26.4 item has a default value of
@@ -949,7 +974,7 @@ display is the nearest display that a 26.3 client can show. Kind: wire. Confiden
 - **Other fields, depth, styles, chat and place:** as TR775-SUB-015. The places are those of
   `translation-775.md`, TR775-SUB-016. The texts of `minecraft:sign_text_front` and
   `minecraft:sign_text_back` are such places in this hop. A text in an NBT value of TR777-CFG-006
-  maps by that rule.
+  maps by this rule also.
 - **Result for a player:** the tooltip of the hover shows the substitute. The 26.3 client shows
   the key of the name of a new item or entity, for example `item.minecraft.ice_ball`.
 - **Experiment, hover:** run `run.sh` of `tools/vanilla-server/experiments/translation-776/` for
@@ -1052,8 +1077,8 @@ the quart that generated the block. Kind: semantic. Confidence: medium.
 - **Behavior:** the ids of `minecraft:block_entity_type` are the same in both versions. Thus the
   type of each block entity of a chunk and of `block_entity_data` does not change.
 - **Behavior:** the NBT of each block entity of a chunk and of `block_entity_data` maps by
-  TR777-CFG-006. Examples: an item of a decorated pot, the entity type and the items of the spawn
-  data of a spawner, the block state of a falling block in that spawn data.
+  TR777-CFG-006. Its item stacks and its texts map by `translation-nbt.md`, TRN-NBT-001. Examples
+  are an item of a decorated pot, and the entity type and the items of the spawn data of a spawner.
 - **Client data:** the down hop does not remove a field that is not client data
   (`block-entity-sync.md`, BES-NET-003). The server must send only client data. Example: a 26.3
   client logs an error for each trial spawner whose NBT has a configuration by key, because no

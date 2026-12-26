@@ -778,11 +778,28 @@ high.
   2. The client decodes the dialog with no registries of the data pack.
   3. The decode has no NBT quota.
 - **Postconditions:** the client opens the dialog (DLG-FLOW-002).
-- **Edge cases:** a field that names an entry of a synced registry of the data pack cannot
-  decode. For example, a `show_dialog` click event with a dialog id. Section 17 lists the
-  reaction of the client.
+- **Values that do not decode:** the client closes the connection with a decode error on these values:
+  1. a `show_dialog` action or a `show_dialog` click event with a dialog id;
+  2. a `dialog_list` whose `dialogs` holds a dialog id or a tag;
+  3. a component of `login.md`, LOGIN-OTH-006, table "From", that holds a key or a tag. It can be in
+     the item of an `item` element or in the hover of a text.
+- **Item element:** in 26.1 and later, an `item` element decodes when its item has no such
+  component. The client then fails when it opens the dialog, and it closes the connection. An item
+  has its default components only from the end of the first CONFIGURATION. In 1.21.6 to 1.21.11, the
+  item has its defaults at that time.
+- **Values that decode:** an inline dialog in a `show_dialog` action, an inline list of dialogs and
+  the type `server_links` decode.
+- **Experiment, no registry:** run `tools/vanilla-oracle/no-registry/run.sh` for each release from
+  1.21.6 to 26.4 with `cases.json`. Read the rows of the kind `dialog`. Result: items 1 to 3, and
+  the item "Values that decode".
+- **Experiment, no registry texts:** run
+  `tools/vanilla-server/experiments/no-registry-texts/run.sh` for 26.1.2 and for 26.4 with the cases
+  `dialog-text`, `dialog-item` and `dialog-key`. Result: the client keeps the connection open after
+  `dialog-text`. It closes the connection after the two other cases, and it does not stop.
 
-Provenance: source_suggested. Kind: wire. Confidence: medium.
+Provenance: `black_box_confirmed` (no registry, no registry texts) for the values that do not decode
+and for the item element. `source_suggested` for the quota and for the default components of 1.21.6 to
+1.21.11. Kind: wire. Confidence: high.
 
 ### DLG-WIRE-003: `show_dialog` in the play phase
 
@@ -851,6 +868,8 @@ fixture of that experiment does not show the `L` or the NBT of each case ("Unres
   4. The client keeps the list until the next `server_links` packet of the connection.
   5. The client drops an entry whose URL has no scheme, or a scheme other than `http` or
      `https`. The comparison of the scheme ignores ASCII case.
+  6. The client decodes the text of an entry with no registries. The server changes the text by
+     `login.md`, LOGIN-OTH-006.
 - **Postconditions:** the server links of the dialog `server_links` and of the pause menu
   (DLG-TAG-001) are the kept list.
 
@@ -1473,11 +1492,21 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
      registry id resolves on the server to its value.
   3. In the play phase, the server writes a registry id as its number (DLG-WIRE-003).
   4. A user of the library can send `clear_dialog` to one connection.
-- **Edge cases:** the server resolves the outer id only. A `show_dialog` action inside the
-  resolved value can name a registry entry, and the server does not replace it. Section 17 lists
-  the reaction of the client.
+- **Outer id only:** the server resolves the outer id only. A `show_dialog` action inside the
+  resolved value can name a registry entry, and the server does not replace it.
+- **Refused dialog in the configuration phase:** the server sends no packet for a dialog with
+  one of the values below. The user of the library gets an error that names the value:
+  1. a `show_dialog` action or a `show_dialog` click event with a dialog id;
+  2. a `dialog_list` whose `dialogs` holds a dialog id or a tag;
+  3. an `item` element in `body`;
+  4. a hover `show_item`, in each text of the dialog.
 
-Provenance: `design`. Kind: wire. Confidence: medium.
+  The check applies to the resolved value and to each inline dialog in it.
+- **One check for each version:** the check does not depend on the version of the client.
+
+Provenance: `design`. Reason: each of these values closes the connection of a client of a supported
+version, or breaks its tooltip (DLG-WIRE-002; `login.md`, LOGIN-OTH-006). A dialog is a request of the
+user, so an error is better than a dialog with lost parts. Kind: wire. Confidence: medium.
 
 ---
 
@@ -1650,9 +1679,8 @@ scale 2 (W = 427, H = 240). "Show" means a `show_dialog` from the server.
 
 ## 17. Unresolved
 
-1. **A configuration dialog with a registry reference** (DLG-WIRE-002). What does the client do
-   when the decode fails: disconnect, or ignore the packet? The same question applies to a
-   `show_dialog` action that names a registry entry inside a dialog that DLG-SRV-002 resolves.
+1. **A configuration dialog with a registry reference** (DLG-WIRE-002). Closed: the client closes the
+   connection. DLG-WIRE-002 states the values, and DLG-SRV-002 states the refusal of the server.
 2. **The owner of the multi-line edit box** (DLG-CTL-005 to DLG-CTL-008). Closed:
    `client-widget.md`, section 14, states the box, in WID-MLE-001 to WID-MLE-023.
 3. **The output of the experiments.** The experiments DLG-EXP-002, DLG-EXP-003, DLG-EXP-006,
@@ -1665,9 +1693,9 @@ scale 2 (W = 427, H = 240). "Show" means a `show_dialog` from the server.
    DLG-FLOW-003, DLG-CLK-001 and DLG-WAIT-001 also cite these experiments and keep their labels,
    because the fixtures show no screen. The rule DLG-ACT-004 keeps its label, because the
    fixture of DLG-EXP-005 shows no entry of `additions` with the key of an input.
-4. **The configuration phase** (DLG-WIRE-002, DLG-WIRE-004, DLG-FLOW-005). What does the client do
-   with `show_dialog` and `clear_dialog` in the configuration phase? Do a `run_command` action
-   and a `custom` action behave as DLG-FLOW-005 states?
+4. **The configuration phase** (DLG-WIRE-004, DLG-FLOW-005). What does the client do with
+   `clear_dialog` in the configuration phase? Do a `run_command` action and a `custom` action
+   behave as DLG-FLOW-005 states?
 5. **The captions of a dialog list** (DLG-DATA-004, DLG-DATA-011). Is the caption of the button of
    each dialog its `external_title`, and its `title` when `external_title` is absent?
 6. **The action of a server link button** (DLG-DATA-010). Does an activation of the button open the
@@ -1735,9 +1763,10 @@ scale 2 (W = 427, H = 240). "Show" means a `show_dialog` from the server.
       (DLG-WIRE-003). The packet `clear_dialog` in the configuration phase (DLG-WIRE-004).
 26. **The tooltip of an item with no world** (DLG-BODY-002, DLG-SCR-011, section 18). Which lines
     of the tooltip of a stack does a dialog of the configuration phase not show, because no world
-    and no player exist? Show an `item` body element with a written book, a filled map, a stack
-    with a custom name and a stack with enchantments, in the configuration phase and in the play
-    phase. Compare the tooltip lines.
+    and no player exist? In 26.1 and later, only a client that joined a server before can show an
+    `item` element in this phase (DLG-WIRE-002). Join a server and leave it. Then show
+    `item` body elements with a written book, a filled map and a stack with a custom name. Show them
+    in the configuration phase and in the play phase. Compare the tooltip lines.
 
 ---
 
@@ -1786,10 +1815,10 @@ the current screen, a new dialog replaces the dialog that the warning screen ret
 `clear_dialog` removes that dialog (DLG-FLOW-002, DLG-FLOW-003). The warning screen stays the
 current screen in both cases.
 
-A dialog of the configuration phase has no world and no player. It still shows an item, its
-decorations and its tooltip (DLG-BODY-002, DLG-SCR-011). With no world, the tooltip of a stack
-gets no registries of a world, no tick rate of a world and no player. Item 26 of section 17
-asks which tooltip lines this removes.
+A dialog of the configuration phase has no world and no player. When the items have their default
+components (DLG-WIRE-002), it still shows an item, its decorations and its tooltip (DLG-BODY-002,
+DLG-SCR-011). With no world, the tooltip of a stack gets no registries of a world, no tick rate of a
+world and no player. Item 26 of section 17 asks which tooltip lines this removes.
 
 ---
 

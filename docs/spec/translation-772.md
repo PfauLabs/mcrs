@@ -466,9 +466,9 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 | TR772-ITEM-003 | an occupant of `minecraft:bees` with no 773 form, in a stack from the client | `pruned` | each occupant |
 | TR772-ITEM-005 | a component `minecraft:lock` with no 772 form | `degraded` | each component |
 | TR772-ITEM-005 | a lock with no 772 form in an exact component list, or in a compound `components` of an item predicate or of a stack in NBT | `degraded` | each lock |
-| TR772-TXT-002 | a key of a compound `components` in a hover, with a value that has no 772 form | `degraded` | each key that is not a lock; a key with the prefix `!` adds nothing |
+| TR772-TXT-002; `translation-nbt.md`, TRN-NBT-004 | a key of a compound `components` in NBT, with a value that has no 772 form | `degraded` | each key that is not a lock; a key with the prefix `!` adds nothing |
 | TR772-TXT-002 | a hover whose `id`, `count` or `uuid` has no 772 form | `degraded` | each hover; its values add nothing |
-| TR772-ITEM-007 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
+| `translation-nbt.md`, TRN-NBT-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
 
 - **Other counters:** these cases add to the other counters of TR777-GEN-004.
 
@@ -1440,8 +1440,8 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
 - **Form of `uuid`:** the server of each version writes `uuid` as an Int array of four Ints. The
   loader of each version also reads a String with the UUID in the hyphenated form, and the server
   then writes the Int array. The client of each version reads both forms.
-- **Behavior:** the down hop maps each hover by its field. It never maps a String of a text by its
-  value.
+- **Behavior:** the down hop maps each hover by its field, by `translation-nbt.md`, TRN-NBT-001. It
+  never maps a String of a text by its value.
   1. `id` of `show_item` maps by TR772-SUB-003.
   2. In `components` of `show_item`, each key of a static registry maps by section 3, at each
      depth. An example is an item key in a block predicate of `minecraft:can_break`. Each text
@@ -1475,29 +1475,14 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
 - **Client agreement:** the client of 772 decodes each hover when it decodes the packet. A value
   in `components` of `show_item` with no 772 form stops the decode. The client then closes the
   session with a protocol error.
-- **No 772 form:** a value has no 772 form when it does not have the persistent form of its type
-  in 772. This applies at each depth. Examples are a value with a wrong tag type and a key that is
-  not a component type of 772. A lock of TR772-ITEM-005, item "No 772 form", is also an example.
-- **Removal:** after items 1 to 5, the down hop removes each value with no 772 form, by these
-  steps:
-  1. It finds the nearest key of a compound `components` that holds the value. It removes that key
-     with its value. The hover and the other keys stay.
-  2. For a value in a nested stack, for example a stack of `minecraft:container`, the nearest
-     compound `components` is that of the nested stack.
-  3. It removes a key with the prefix `!` when its type is not a component type of 772.
-  4. No compound `components` holds `id` and `count` of `show_item`, or `id` and `uuid` of
-     `show_entity`. When one of them has no 772 form, the down hop removes `hover_event` from the
-     style. The text and the other fields of the style stay.
-
-  This item is an exception to item "Untranslatable value" of TR772-GEN-004. The hop does not
-  close the session for such a value, and it delivers the packet.
+- **No 772 form:** `translation-nbt.md`, TRN-NBT-004, applies after items 1 to 5. The down hop
+  removes each component and each hover with no valid value in 772. A lock of TR772-ITEM-005, item
+  "No 772 form", is an example.
 - **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A removed skin patch
   adds to `degraded` as in TR772-ITEM-001. An object content adds as in TR772-TXT-001.
-- **Count of a removal:** each key that step 1 removes adds 1 to `degraded` (TR772-GEN-004).
-  A removed lock counts one time, by TR772-ITEM-005. A key with the prefix `!` adds nothing
-  (TR777-GEN-004, item "Same meaning"). No item has a default of a type that 772 and 773 do not
-  have. Each hover that step 4 removes adds 1 to `degraded`, and its values add nothing
-  more. An entry of `minecraft:debug_stick_state` counts by TR772-ITEM-007.
+- **Count of a removal:** as TRN-NBT-004. A key with the prefix `!` adds nothing, because the two
+  versions have the same component types (TR777-GEN-004, item "Same meaning"). An entry of
+  `minecraft:debug_stick_state` counts by TRN-NBT-005.
 - **Where:** the rule applies at each place of TR772-TXT-001, item "Where". The items "Depth",
   "Dialog in a click event", "Style", "Chat", "Chat type" and "Signed parts" of
   `translation-775.md`, TR775-SUB-015, apply also. 772 has dialogs, so a dialog in a click event
@@ -1532,9 +1517,8 @@ Provenance: `black_box_confirmed` (predicate form) for the forms and the keys `t
 `black_box_confirmed` (hover injection, saved components) for the close of the client, `source_suggested`
 for the keys `cape` and `elytra`, `design` for the map, the removal and the narrow String form of
 `uuid`. Reason: the hops 774 to 776 map a hover by its field (`translation-774.md`, TR774-SUB-010). A
-client that decodes a hover needs a key of its own registries. A value with no 772 form closes the session of the client. The
-nearest key of `components` is the smallest part that the client can lose, and a lost tooltip
-value costs less than a closed session. Kind: wire. Confidence: medium.
+client that decodes a hover needs a key of its own registries. TRN-NBT-004 gives the reason of the
+removal. Kind: wire. Confidence: medium.
 
 ---
 
@@ -1735,11 +1719,10 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
   Thus each tag that the server has is known to the client. The hop does not check a tag name in a
   lock against the tags, and it keeps a tag name that the server did not send.
 - **No 772 form:** a Compound that is not an item predicate of 773 has no 772 form. The down hop
-  then removes the component `minecraft:lock` from the patch. Each removed component adds 1 to
-  `degraded` (TR772-GEN-004). This item is an exception to item "Untranslatable value" of
-  TR772-GEN-004: the hop does not close the session for this value.
+  removes it by `translation-nbt.md`, TRN-NBT-004.
 - **Lock in other places:** a lock with no 772 form can also be in a test or in a stack in NBT.
-  The down hop then removes the lock from the list or the compound that holds it directly:
+  The down hop then removes the lock from the list or the compound that holds it directly. These
+  are the places:
   1. an entry `minecraft:lock` of an exact component list of a block predicate (TR772-ITEM-004);
   2. a key `minecraft:lock` of a compound `components` of an item predicate in NBT. Examples are
      the compound `components` of another lock, and of an item predicate in a partial predicate
@@ -1748,12 +1731,6 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
      a hover (TR772-TXT-002);
   4. a component `minecraft:lock` of the patch of a nested stack in the network form. This
      applies also to a stack in the value of an entry of an exact component list.
-- **Holder of a removed lock:** the list or the compound that held the lock stays, with its other
-  entries. The down hop removes an inner lock before it checks the lock that holds it. Thus a lock
-  whose only value with no 772 form is an inner lock stays without that inner lock.
-- **Count in other places:** each removed lock adds 1 to `degraded` (TR772-GEN-004). The removal of
-  an entry of a test makes the test true for more stacks (TR777-GEN-004, item "Entries of a
-  test"). The hop does not close the session, and it delivers the packet.
 - **Result in a block predicate:** a block predicate with a removed lock entry is true for more
   blocks. In adventure mode, the client of 772 can then predict a dig or a place that the server
   refuses. The server checks the block predicate with its own stack and puts the block back.
@@ -1869,31 +1846,12 @@ no persistent form. Kind: wire. Confidence: high.
 ### TR772-ITEM-007: State of a debug stick
 
 - **Observer:** the client of 772, and a player in creative mode.
-- **Form:** the value of `minecraft:debug_stick_state` is one network NBT with a Compound, in both
-  versions. Each key of the Compound is a block key. Its value is a String, the name of a property
-  of that block.
-- **Client agreement:** the client of 772 decodes the Compound against its own blocks. A block key
-  that 772 does not have closes the session at the packet. A property name that the block of 772
-  does not have also closes the session.
+- **Behavior:** `translation-nbt.md`, TRN-NBT-005, applies in both directions.
+- **Rename:** the block `minecraft:iron_chain` of 773 is the block `minecraft:chain` of 772. 773 has
+  no block `minecraft:chain`, so the new key is not a duplicate.
 - **Blocks:** each block key of 773 that is not a source-only key has a block of 772 with the same
-  properties. For `minecraft:iron_chain`, this is the block `minecraft:chain` of 772.
-- **Down hop:**
-  1. It writes `minecraft:chain` for the key `minecraft:iron_chain`, with the same property name.
-     773 has no block `minecraft:chain`, so the new key is not a duplicate.
-  2. It removes each entry whose key is a source-only key of `minecraft:block`. It does not use the
-     substitute of TR772-SUB-001.
-  3. The other entries do not change. A Compound with no entry stays as an empty Compound.
-- **Where:** the rule applies to each value of the type, in the network form and in the persistent
-  form. This includes a nested stack, a stack in entity data, an entry of an exact component list,
-  the compound `components` of a hover and the compound `components` of an item predicate in NBT.
-- **Count:** each removed entry adds 1 to `degraded` (TR772-GEN-004). The rename of step 1 adds to
-  no counter (TR777-GEN-004, step 7).
-- **Result for a player:** the debug stick of the client of 772 has no selected property for a
-  block that only 773 has. The server uses its own stack when the player uses the debug stick. In
-  creative mode, the client can send its stack back to the server. The server stack then loses
-  the entry.
-- **Up hop:** in a stack from the client, the hop writes `minecraft:iron_chain` for the key
-  `minecraft:chain`. Each other block key of 772 is also a block key of 773 (TR772-SB-003).
+  properties. Thus the down hop removes only the entries of the source-only keys of
+  `minecraft:block`.
 - **Experiment, saved components:** the client of 1.21.8 stays in the session after a stone with
   `{"minecraft:oak_log": "axis"}`. It closes the session at a stone with
   `{"minecraft:copper_chest": "facing"}`, and at a stone with `{"minecraft:stone": "axis"}`. Each
@@ -1901,10 +1859,8 @@ no persistent form. Kind: wire. Confidence: high.
   key, and the second names a property that the block does not have.
 
 Provenance: `black_box_confirmed` (`blocks.json` of both versions) for the blocks and their
-properties, `black_box_confirmed` (saved components) for the client agreement, `design` for the
-removal. Reason: a substitute block can lack the property of the source block, and two source keys
-can have one substitute. The same change of each value keeps two equal values equal, for example a
-stack and the exact component list that tests it. Kind: wire. Confidence: high.
+properties, `black_box_confirmed` (saved components) for the client. TRN-NBT-005 gives the rest. Kind:
+wire. Confidence: high.
 
 ---
 
@@ -2013,7 +1969,7 @@ wire. Confidence: medium.
   - each component whose value holds a key with a substitute of section 3. Examples are an item of
     `minecraft:container` and an item key of `minecraft:lock` (TR772-ITEM-005).
   - each component that loses a lock by TR772-ITEM-005, item "Lock in other places".
-  - `minecraft:debug_stick_state` with an entry that TR772-ITEM-007 removes or renames.
+  - `minecraft:debug_stick_state` with an entry that TR772-ITEM-007 changes.
 - **Different defaults of this hop:** TR772-ITEM-002.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003, TRC-CLM-004).

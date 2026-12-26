@@ -198,8 +198,9 @@ map. Kind: wire. Confidence: high.
 | each added value of a source-only component type | `degraded` | TR769-ITEM-005 |
 | each hidden type with no form in 1.21.4 | `degraded` | TR769-ITEM-004 |
 | each component test of a block predicate, and each slot group of a saddle | `degraded` | TR769-ITEM-003 |
-| each entry of a debug stick state for a source-only block | `degraded` | TR769-ITEM-002 |
-| a component that the hop removes because 1.21.4 has no form for its value | `degraded` | TR769-ITEM-003 |
+| each removed type of a source-only component type, when the item has a default of the type in 1.21.5 | `degraded` | TR769-ITEM-001, TR769-ITEM-006 |
+| each entry of a debug stick state for a source-only block | `degraded` | `translation-nbt.md`, TRN-NBT-005 |
+| a component that the hop removes because 1.21.4 has no form for its value, in the network form and in NBT, or a hover with no valid value | `degraded` | TR769-ITEM-003; `translation-nbt.md`, TRN-NBT-004 |
 | each `lock` of a block entity that the hop removes | `degraded` | TR769-NBT-001 |
 | each click event or hover event with an unknown action | `degraded` | TR769-TXT-001 |
 | each removed synchronized registry, and its tags | `pruned` | TR769-CFG-002, TR769-CFG-004 |
@@ -384,7 +385,8 @@ appears late. Kind: wire. Confidence: medium.
   one block state, by TR769-SUB-001.
 - **Up hop:** each String stays as it is, because each such key of 1.21.4 is a key of 1.21.5. The
   exception is the entity type `minecraft:potion`, which becomes `minecraft:splash_potion`.
-- **Never changed:** a value of `minecraft:custom_data`, and a String in a text.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change.
 
 Provenance: `design`. Reason: the 1.21.4 client closes the session on a key that it does not have
 in a body. Kind: wire. Confidence: medium.
@@ -1013,10 +1015,17 @@ hover in a String would need one more form of an item stack. Kind: wire. Confide
 - **Behavior:** the down hop maps the item (TR769-SUB-003), then the tooltip (TR769-ITEM-004), then
   each component (TR769-ITEM-002, TR769-ITEM-003, TR769-ITEM-005). The type ids map by a join by
   key.
-- **Removal entry:** a removal entry of a type that 1.21.4 does not have goes away. It adds to no
-  counter, because the removal has no effect in 1.21.4.
+- **Removal entry:** a removal entry of a type that 1.21.4 does not have goes away. It adds 1 to
+  `degraded` when the item has a default of that type in 1.21.5 (`translation-777.md`, TR777-GEN-004,
+  item "Same meaning"). `item_defaults.json` of 1.21.5 gives the defaults.
+  - A removal entry of `break_sound` always adds 1, because each item of 1.21.5 has this default.
+  - A removal entry of `blocks_attacks` adds 1 on a shield, and nothing on a stone.
+  - A removal entry of `tooltip_display` adds nothing, because the default is empty.
 
-Provenance: `black_box_confirmed` (component sweep). Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (component sweep, `item_defaults.json`) for the form and the
+defaults, `design` for the count. Reason: the client of 1.21.4 has the behaviour of some defaults
+built in. It plays a break sound and blocks with a shield, also when the server removed the type.
+Kind: wire. Confidence: high.
 
 ### TR769-ITEM-002: Components with the same form
 
@@ -1042,9 +1051,9 @@ Provenance: `black_box_confirmed` (component sweep). Kind: wire. Confidence: hig
 | `use_remainder`, `charged_projectiles`, `bundle_contents`, `container` | each stack, by this section |
 | `consumable`, `death_protection` | the holder of each sound, by TR769-SUB-005 |
 | `repairable`, `pot_decorations` | each item id, by TR769-SUB-003 |
-| `debug_stick_state` | as TR772-ITEM-007: the entry of a source-only block goes away, and adds 1 to `degraded`. For `minecraft:creaking_heart`, the property `creaking_heart_state` becomes `active`. |
+| `debug_stick_state` | by `translation-nbt.md`, TRN-NBT-005. The one rename of this hop: for `minecraft:creaking_heart`, the property `creaking_heart_state` becomes `active`. |
 | `block_state` | the entry `creaking_heart_state` becomes `active`: `awake` gives `true`, and each other value gives `false` |
-| `lock` | an item predicate in NBT. Its `items` map by TR769-CFG-005 and its `components` by TR769-ITEM-006. Its `predicates` stay. |
+| `lock` | an item predicate in NBT. Its `items` map by TR769-SUB-003 and its `components` by TR769-ITEM-006. Each name in its `predicates` maps by `translation-nbt.md`, TRN-NBT-003. |
 
 - **NBT of an entity or a block:** the components `entity_data`, `bucket_entity_data`,
   `block_entity_data`, `bees`, `container_loot` and `custom_data` stay as they are, in both
@@ -1156,8 +1165,8 @@ tool, and a player sees at once when the hop loses this. Kind: semantic. Confide
 
 - **Observer:** the 1.21.4 client and a player.
 - **Behavior:** 1.21.4 has no form for these 31 types. The down hop reads the value with the form
-  below and removes the component. An added value adds 1 to `degraded`. `tooltip_display` follows
-  TR769-ITEM-004, and adds nothing here.
+  below and removes the component. An added value adds 1 to `degraded`. A removal entry counts by
+  TR769-ITEM-001. `tooltip_display` follows TR769-ITEM-004, and adds nothing here.
 
 | Type | Network form in 1.21.5 |
 |------|------------------------|
@@ -1183,9 +1192,11 @@ Provenance: `black_box_confirmed` (component sweep, version tables) for the form
 
 - **Observer:** the 1.21.4 client and a player.
 - **Scope:** each compound `components` in NBT. It is in a hover `show_item`, in an item stack of
-  section 9 and in the item predicate `lock`. A stack in such a component also has it.
+  section 9 and in the item predicate `lock`. A stack in such a component also has it. The rules of
+  `translation-nbt.md`, section 1, apply.
 - **Entry:** a key is a component type. A key with the prefix `!` is a removal entry. A type of
-  TR769-ITEM-005 goes away. An added value adds 1 to `degraded`, and a removal entry adds nothing.
+  TR769-ITEM-005 goes away. An added value adds 1 to `degraded`. A removal entry counts by
+  TR769-ITEM-001, item "Removal entry".
 - **Forms:** these types have another saved form. `s` is the Byte field `show_in_tooltip`.
 
 | Type | 1.21.5 | 1.21.4 |
@@ -1217,8 +1228,8 @@ Provenance: `black_box_confirmed` (component sweep, version tables) for the form
 - **Up hop:** the up hop applies the inverse map. Only the compound of `lock` and the hovers of the
   texts of a creative stack need it. An absent `s` is true.
 - **Undecodable component:** the client closes the session on a component that it cannot decode.
-  The hop removes a component whose value has not one of the 1.21.5 forms, and adds 1 to
-  `degraded`.
+  The hop removes a component whose value has not one of the 1.21.5 forms, by `translation-nbt.md`,
+  TRN-NBT-004.
 - **Experiment, value capture:** each server sends the saved forms of the table in a hover.
 
 Provenance: `black_box_confirmed` (value capture, client injection) for the forms and the close,
@@ -1265,7 +1276,7 @@ high.
   `display_item` in `shared_data` of a vault is one more.
 - **Components:** a compound `components` of the block entity maps by TR769-ITEM-006.
 - **Lock:** the compound `lock` maps as the component `lock` of TR769-ITEM-002. The down hop
-  removes a `lock` that has no 1.21.4 form, and adds 1 to `degraded`.
+  removes a `lock` that has no 1.21.4 form (`translation-nbt.md`, TRN-NBT-004).
 - **Entities:** the compound `entity` of `SpawnData` of a spawner, and of `spawn_data` of a trial
   spawner, maps by TR769-NBT-002. The same applies to the `entity` of each `data` of a list of
   potential spawns.
