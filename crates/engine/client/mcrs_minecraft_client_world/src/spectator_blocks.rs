@@ -141,12 +141,12 @@ fn sitting_cat_in_box_above(
 ) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(client, data, motion, ticks)| {
-        let size = client.dimensions(data, *ticks);
-        client.kind == EntityType::Cat
-            && data.is_sitting()
-            && Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
-    })
+    cats.iter()
+        .filter(|(client, data, ..)| client.kind == EntityType::Cat && data.is_sitting())
+        .any(|(client, data, motion, ticks)| {
+            let size = client.dimensions(data, *ticks);
+            Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
+        })
 }
 
 fn lid_blocked(

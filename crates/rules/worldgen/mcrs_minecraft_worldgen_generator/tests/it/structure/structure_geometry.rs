@@ -34,7 +34,7 @@ use super::template_parity::fnv;
 use super::template_parity::program;
 use super::template_parity::state_named;
 use super::template_parity::written;
-use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_biome::biome_climate::{BiomeClimate, is_warm_enough_to_rain};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
@@ -296,7 +296,7 @@ impl SiteWorld for FlatSiteWorld<'_> {
     }
 
     fn cold_enough_to_snow(&mut self, pos: IVec3, sea_level: i32) -> bool {
-        temperature(self.climate, pos.into(), sea_level) < RAIN_TEMPERATURE
+        !is_warm_enough_to_rain(self.climate, pos.into(), sea_level)
     }
 }
 

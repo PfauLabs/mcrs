@@ -81,7 +81,7 @@ pub fn travel<W: CollisionWorld, B: BodyView>(
         input.air_speed
     };
     accelerate(body, input.input, speed, input.yaw);
-    let climb = climb(view, input, body.position);
+    let climb = climb(view, input.climb_rule, input.wall_contact, body.position);
     if let Some(block) = climb {
         let limit = f64::from(CLIMB_SPEED);
         body.velocity.x = body.velocity.x.clamp(-limit, limit);
@@ -155,7 +155,8 @@ fn travel_in_fluid<W: CollisionWorld, B: BodyView>(
         }
     };
     accelerate(body, input.input, acceleration, input.yaw);
-    let climbs = in_water && climb(view, input, body.position).is_some();
+    let climbs =
+        in_water && climb(view, input.climb_rule, input.wall_contact, body.position).is_some();
     let (outcome, gravity) = move_own(view, input, body, scratch);
     if climbs && body.flags.horizontal_collision {
         body.velocity.y = CLIMB_UP;
@@ -281,14 +282,15 @@ pub(crate) fn accelerate(body: &mut BodyState, input: MoveInput, speed: f32, yaw
     );
 }
 
-fn climb<W: CollisionWorld, B: BodyView>(
+pub(crate) fn climb<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
-    input: &TravelInput<'_>,
+    rule: ClimbRule,
+    wall_contact: bool,
     position: DVec3,
 ) -> Option<Climb> {
-    match input.climb_rule {
+    match rule {
         ClimbRule::Block => climbable(view, position),
-        ClimbRule::Wall => input.wall_contact.then_some(Climb::Other),
+        ClimbRule::Wall => wall_contact.then_some(Climb::Other),
         ClimbRule::Never => None,
     }
 }

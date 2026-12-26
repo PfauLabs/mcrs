@@ -41,7 +41,6 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -208,13 +207,16 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         flying: false,
         updates_fall: true,
         weaving: effects.weaving,
+        in_fluids: true,
     };
     block_effects::apply(view, &context, body, Some(gait), actions);
-    gait.climbing = match row.climb {
-        ClimbRule::Block => travel::climbable(view, body.position).is_some(),
-        ClimbRule::Wall => body.flags.horizontal_collision,
-        ClimbRule::Never => false,
-    };
+    gait.climbing = travel::climb(
+        view,
+        row.climb,
+        body.flags.horizontal_collision,
+        body.position,
+    )
+    .is_some();
     TickOutcome::default()
 }
 
@@ -383,6 +385,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
         flying: false,
         updates_fall: true,
         weaving: false,
+        in_fluids: false,
     };
     block_effects::apply(view, &context, body, None, actions);
     if resting_item {

@@ -7,7 +7,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::eyes_in_water;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_damage::{Air, AirStep, Breath, DamageSource, Hit, Lungs};
+use mcrs_minecraft_damage::{Air, AirStep, Breath, Lungs};
 use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_replication::MobSignal;
@@ -24,6 +24,7 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
 use crate::drowning_types::DrowningTypes;
+use crate::hurt_step::push;
 
 const DROWN_DAMAGE: f32 = 2.0;
 
@@ -90,17 +91,11 @@ pub(crate) fn tick_player_air(
             continue;
         }
         signals.write(PlayerSignal::new(player.entity, MobSignal::Drown));
-        if let Some(damage_type) = types.damage_type {
-            pending.push(
-                HitTarget {
-                    entity: player.entity,
-                    key: *player.uuid,
-                    position: player.transform.translation,
-                },
-                WriterKey::Entity { key: *player.uuid },
-                Hit::new(DROWN_DAMAGE, DamageSource::of(damage_type)),
-                None,
-            );
-        }
+        let target = HitTarget {
+            entity: player.entity,
+            key: *player.uuid,
+            position: player.transform.translation,
+        };
+        push(&mut pending, target, types.damage_type, DROWN_DAMAGE);
     }
 }

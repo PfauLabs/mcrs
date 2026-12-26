@@ -56,7 +56,7 @@ impl HurtStep<'_, '_> {
     pub(crate) fn burn(&mut self, victim: &Victim, fire: &mut FireTicks, in_lava: bool) {
         if fire.burn(victim.flammability, in_lava) == BurnStep::Burns {
             let burning = self.hurts.types.on_fire;
-            push(&mut self.pending, victim, burning, BURN_DAMAGE);
+            push(&mut self.pending, victim.target, burning, BURN_DAMAGE);
         }
     }
 
@@ -104,7 +104,7 @@ impl HurtStep<'_, '_> {
                     BlockHurt::SoulCampfire => (types.campfire, SOUL_CAMPFIRE_DAMAGE),
                     BlockHurt::SweetBerryBush
                         if !victim.spared_by_bush
-                            && contact.is_some_and(|contact| moves_in_bush(contact.path)) =>
+                            && contact.is_some_and(|contact| moves_in_bush(contact.body.path)) =>
                     {
                         (types.sweet_berry_bush, BUSH_DAMAGE)
                     }
@@ -114,17 +114,17 @@ impl HurtStep<'_, '_> {
                 },
                 (BlockTouch::Step, _) => continue,
             };
-            push(&mut self.pending, victim, damage_type, amount);
+            push(&mut self.pending, victim.target, damage_type, amount);
         }
         let key = &victim.target.key;
         let extinguish = fire.touch(touched, victim.flammability, key, self.clock.0, || {
             self.rain.wets(victim.target.position, victim.height)
         });
         if let Some(amount) = fire_damage {
-            push(&mut self.pending, victim, types.in_fire, amount);
+            push(&mut self.pending, victim.target, types.in_fire, amount);
         }
         if touched.lava && !victim.flammability.fire_immune {
-            push(&mut self.pending, victim, types.lava, LAVA_DAMAGE);
+            push(&mut self.pending, victim.target, types.lava, LAVA_DAMAGE);
         }
         if extinguish == Extinguish::Flames
             && let Some(contact) = contact
@@ -171,13 +171,16 @@ fn moves_in_bush(MovePath { start, end }: MovePath) -> bool {
     moved.x >= LEAST_BUSH_MOVE || moved.z >= LEAST_BUSH_MOVE
 }
 
-fn push(pending: &mut PendingHits, victim: &Victim, damage_type: Option<u32>, amount: f32) {
+pub(crate) fn push(
+    pending: &mut PendingHits,
+    target: HitTarget,
+    damage_type: Option<u32>,
+    amount: f32,
+) {
     let Some(damage_type) = damage_type else {
         return;
     };
-    let writer = WriterKey::Entity {
-        key: victim.target.key,
-    };
+    let writer = WriterKey::Entity { key: target.key };
     let hit = Hit::new(amount, DamageSource::of(damage_type));
-    pending.push(victim.target, writer, hit, None);
+    pending.push(target, writer, hit, None);
 }

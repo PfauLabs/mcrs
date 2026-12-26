@@ -142,6 +142,7 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
         flying: flight,
         updates_fall: true,
         weaving: out.effects.weaving,
+        in_fluids: false,
     };
     block_effects::apply(view, &context, &mut body, None, actions);
     let flight_end = flight && !(body.flags.on_ground && !facts.spectator);

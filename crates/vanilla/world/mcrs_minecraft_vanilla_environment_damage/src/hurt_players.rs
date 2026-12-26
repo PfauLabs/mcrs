@@ -55,7 +55,7 @@ pub(crate) fn burn_players(
     for mut player in &mut players {
         let in_lava = contacts
             .of(player.key)
-            .is_some_and(|contact| contact.fluid.in_lava());
+            .is_some_and(|contact| contact.body.fluid.in_lava());
         let mut fire = *player.ticks;
         step.burn(&player.victim(), &mut fire, in_lava);
         show_fire(commands.reborrow(), player.entity, player.shown, fire);
@@ -73,7 +73,7 @@ pub(crate) fn touch_players(
             continue;
         }
         let contact = contacts.of(player.key);
-        let fluid = contact.map_or_else(FluidContact::default, |contact| contact.fluid);
+        let fluid = contact.map_or_else(FluidContact::default, |contact| contact.body.fluid);
         let mut fire = *player.ticks;
         step.touch(&player.victim(), &mut fire, contact, fluid);
         player.ticks.set_if_neq(fire);

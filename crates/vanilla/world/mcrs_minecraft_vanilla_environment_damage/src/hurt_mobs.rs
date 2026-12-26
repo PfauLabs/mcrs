@@ -76,11 +76,11 @@ pub(crate) fn hurt_mobs(
         ticks.set_if_neq(fire);
     }
     for contact in contacts.entries() {
-        let Ok(mob) = others.get(contact.entity) else {
+        let Ok(mob) = others.get(contact.body.entity) else {
             continue;
         };
         let mut fire = FireTicks::default();
-        step.touch(&mob.victim(), &mut fire, Some(contact), contact.fluid);
+        step.touch(&mob.victim(), &mut fire, Some(contact), contact.body.fluid);
         if fire.is_burning() {
             commands.entity(mob.entity).try_insert(fire);
         }

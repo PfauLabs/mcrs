@@ -30,12 +30,17 @@ pub struct TouchedBlock {
     pub touch: BlockTouch,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct BlockContact {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ContactBody {
     pub entity: Entity,
     pub key: EntityUuid,
     pub path: MovePath,
     pub fluid: FluidContact,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BlockContact {
+    pub body: ContactBody,
     blocks: Range<usize>,
 }
 
@@ -49,14 +54,6 @@ impl QueueList for ContactList {
     fn len(&self) -> usize {
         self.entries.len()
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ContactBody {
-    pub entity: Entity,
-    pub key: EntityUuid,
-    pub path: MovePath,
-    pub fluid: FluidContact,
 }
 
 impl ContactList {
@@ -78,17 +75,8 @@ impl ContactList {
                 BlockAction::Inside(at) => Some(touched(at, BlockTouch::Inside)),
                 BlockAction::Fall { .. } | BlockAction::Bounce(_) => None,
             }));
-        let ContactBody {
-            entity,
-            key,
-            path,
-            fluid,
-        } = body;
         self.entries.push(BlockContact {
-            entity,
-            key,
-            path,
-            fluid,
+            body,
             blocks: start..self.blocks.len(),
         });
     }
@@ -111,7 +99,7 @@ impl BlockContacts {
     pub fn of(&self, key: &EntityUuid) -> Option<&BlockContact> {
         let index = self
             .sorted
-            .binary_search_by_key(key, |contact| contact.key)
+            .binary_search_by_key(key, |contact| contact.body.key)
             .ok()?;
         self.sorted.get(index)
     }
@@ -155,7 +143,7 @@ impl BlockContacts {
                 ..entry
             }));
         }
-        sorted.sort_unstable_by_key(|contact| contact.key);
+        sorted.sort_unstable_by_key(|contact| contact.body.key);
     }
 }
 

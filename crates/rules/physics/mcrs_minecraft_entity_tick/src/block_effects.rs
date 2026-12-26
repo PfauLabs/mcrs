@@ -9,7 +9,6 @@ use crate::Side;
 use crate::fluid::fluid_contact;
 use crate::fluid::surface_height;
 use crate::move_body::body_offset_block;
-use crate::travel::FluidTravel;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -35,10 +34,8 @@ use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::StuckIgnore;
-use mcrs_minecraft_motion_state::fluid_jump_threshold;
 use mcrs_minecraft_pose::Dimensions;
 
-const WATER_DRAG: f32 = 0.8;
 const WHOLE_PART: f64 = 0.999_990_000_000_252_6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -51,6 +48,7 @@ pub struct EffectContext<'a> {
     pub flying: bool,
     pub updates_fall: bool,
     pub weaving: bool,
+    pub in_fluids: bool,
 }
 
 pub fn apply<W: CollisionWorld, B: BodyView>(
@@ -103,13 +101,7 @@ pub fn touch_blocks<W: CollisionWorld, B: BodyView>(
         path,
         on_ground,
     } = *toucher;
-    let mover = Mover {
-        fluid: Some(FluidTravel {
-            water_drag: WATER_DRAG,
-            jump_threshold: fluid_jump_threshold(dimensions.eye_height),
-        }),
-        ..Mover::new(key, dimensions, Side::Server { authority: true })
-    };
+    let mover = Mover::new(key, dimensions, Side::Server { authority: true });
     let mut body = BodyState {
         position: path.end,
         flags: MoveFlags {
@@ -128,6 +120,7 @@ pub fn touch_blocks<W: CollisionWorld, B: BodyView>(
         flying: false,
         updates_fall: false,
         weaving: false,
+        in_fluids: true,
     };
     apply(view, &context, &mut body, None, actions);
     body.fluid
@@ -150,7 +143,7 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
     let [x0, y0, z0] = low.to_array().map(floor_block);
     let [x1, y1, z1] = high.to_array().map(floor_block);
     if !any_section(view.world, [x0, y0, z0], [x1, y1, z1], |masks| {
-        masks.inside || context.mover.fluid.is_some() && masks.fluid
+        masks.inside || context.in_fluids && masks.fluid
     }) {
         return false;
     }
@@ -159,8 +152,7 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
             for x in x0..=x1 {
                 let at = BlockPos::new(x, y, z);
                 let block = table.state(state_at(view.world, at));
-                let fluid =
-                    context.mover.fluid.is_some() && block.flags.contains(BlockFlags::FLUID);
+                let fluid = context.in_fluids && block.flags.contains(BlockFlags::FLUID);
                 if !fluid && !block.acts_inside() {
                     continue;
                 }
@@ -289,7 +281,7 @@ fn inside_effect<W: CollisionWorld, B: BodyView>(
             return;
         }
         InsideEffect::BubblesUp | InsideEffect::BubblesDown => {
-            if context.mover.fluid.is_some() {
+            if context.in_fluids {
                 bubble_column(view, context, body, effect, at);
             }
             return;
@@ -383,7 +375,7 @@ fn fall_distance<W: CollisionWorld, B: BodyView>(
     if context.dy < 0.0 {
         body.fall_distance -= context.dy;
     }
-    if context.mover.fluid.is_some() {
+    if context.in_fluids {
         body.fall_distance *= fall_multiplier(&body.fluid);
     }
     if body.flags.on_ground {

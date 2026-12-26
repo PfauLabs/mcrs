@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Query, Res, Single, SystemParam};
 use glam::DVec3;
-use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_biome::biome_climate::{BiomeClimate, is_warm_enough_to_rain};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
@@ -78,7 +78,7 @@ impl Rain<'_, '_> {
             return false;
         };
         self.climate(view, at).is_some_and(|climate| {
-            climate.has_precipitation && temperature(climate, at, sea_level) >= RAIN_TEMPERATURE
+            climate.has_precipitation && is_warm_enough_to_rain(climate, at, sea_level)
         }) && is_under_open_sky(view, &self.tables.lights.0, at, |state| {
             motion.0.get(state.into()).contains(HeightmapKinds::MOTION)
         })
