@@ -109,7 +109,7 @@ impl MobTracker {
 
     pub(crate) fn record(&mut self, state: MobState) {
         self.latest = state;
-        if let Entries::Living(living) = &mut self.entries {
+        if let Entries::Living(living, _) = &mut self.entries {
             *living = LivingEntries::of(&state);
         }
     }
@@ -121,7 +121,7 @@ impl MobTracker {
     }
 
     pub(crate) fn record_entries(&mut self, entries: &[ReportedEntry]) {
-        if !matches!(self.entries, Entries::Custom(_)) {
+        if !matches!(self.entries, Entries::Living(..) | Entries::Custom(_)) {
             return;
         }
         self.entries.merge(entries);
@@ -528,7 +528,7 @@ mod tests {
         let states = fall(70);
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::Living(LivingEntries::of(&states[0])),
+            Entries::living(&states[0], &[]),
             0,
         );
         let mut updates: Vec<(u64, Bytes)> = Vec::new();
@@ -613,7 +613,7 @@ mod tests {
         }
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::Living(LivingEntries::of(&states[0])),
+            Entries::living(&states[0], &[]),
             0,
         );
         let mut found = false;

@@ -239,8 +239,11 @@ app.entity_data(&[EntityType::TextDisplay])
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-The system reads only entities with `Still`. A mob, an item and a falling block keep their present
-path, and the table does not change what they send. The custom name moves from `Mob` to the new
+*Superseded: "The system reads only entities with `Still`. A mob keeps its present path."* The
+system now reads each entity with a published tile, because a mob also has values that change, such
+as the burning flag. The health, the pose and the looks of a mob keep their present path. The codec
+sends the entries of the table beside them. An item and a falling block also keep their present
+path, and the codec drops their entries. The custom name moves from `Mob` to the new
 component, so that the selectors of commands find a named entity of each kind. The component holds a
 styled text, and the selectors compare its plain text.
 
