@@ -354,7 +354,7 @@ pub(crate) fn check_source(
 }
 
 #[must_use]
-pub fn debug_stick_node(from: &Layouts, node: NodeId) -> bool {
+pub(crate) fn debug_stick_node(from: &Layouts, node: NodeId) -> bool {
     from.component_id(DataComponentType::DebugStickState)
         .and_then(|component| from.stacks.component_root(ComponentType(component)))
         .and_then(|root| from.stacks.node(root))

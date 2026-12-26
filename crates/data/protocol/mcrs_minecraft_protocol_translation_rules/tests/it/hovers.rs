@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, HoverItem, KeySubstitute, NbtRules, ObjectContent,
+    AtlasSubstitute, HoverItem, KeySubstitute, NbtRules, ObjectContent, child_mut,
 };
 
 static KEYS: [KeySubstitute; 2] = [
@@ -21,10 +21,13 @@ fn keep(_: &NbtRules, _: &mut NbtCompound) -> HoverItem {
 }
 
 fn remove_components(_: &NbtRules, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, |_, components| {
-        components.child_tags.clear();
-        2
-    })
+    match child_mut(item, "components") {
+        Some(NbtTag::Compound(components)) if !components.child_tags.is_empty() => {
+            components.child_tags.clear();
+            HoverItem::Kept(2)
+        }
+        _ => HoverItem::Kept(0),
+    }
 }
 
 fn hovers(item: fn(&NbtRules, &mut NbtCompound) -> HoverItem) -> NbtRules {

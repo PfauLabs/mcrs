@@ -319,7 +319,11 @@ fn a_click_on_a_page_of_a_book_in_a_hover_is_removed() {
     };
     let book = |[bare, raw, filtered]: [NbtTag; 3]| {
         let pages = vec![bare, compound(vec![("raw", raw), ("filtered", filtered)])];
-        let content = compound(vec![("pages", NbtTag::List(pages))]);
+        let content = compound(vec![
+            ("title", NbtTag::String("t".into())),
+            ("author", NbtTag::String("a".into())),
+            ("pages", NbtTag::List(pages)),
+        ]);
         let components = compound(vec![("minecraft:written_book_content", content)]);
         let hover = compound(vec![
             ("action", NbtTag::String("show_item".into())),

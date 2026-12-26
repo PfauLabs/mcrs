@@ -1,5 +1,5 @@
 use crate::chunk::BlockRule;
-use crate::chunk::{apply_block_rules, child_mut, retain_counted};
+use crate::chunk::{apply_block_rules, retain_counted};
 use crate::item_rules::{components_down, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -166,21 +166,6 @@ pub struct NbtRules {
 pub enum HoverItem {
     Kept(u64),
     Removed,
-}
-
-impl HoverItem {
-    pub fn components(
-        item: &mut NbtCompound,
-        map: impl FnOnce(&str, &mut NbtCompound) -> u64,
-    ) -> Self {
-        let source = item.get_string(ID).unwrap_or_default().to_string();
-        match child_mut(item, COMPONENTS) {
-            Some(NbtTag::Compound(components)) if !components.is_empty() => {
-                Self::Kept(map(&source, components))
-            }
-            _ => Self::Kept(0),
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

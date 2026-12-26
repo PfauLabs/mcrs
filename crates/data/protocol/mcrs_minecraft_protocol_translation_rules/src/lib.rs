@@ -137,7 +137,6 @@ pub use stack::StackWalk;
 pub use stack::Stacks;
 pub use stack::TagForm;
 pub use stack::TrimPattern;
-pub use stack::debug_stick_node;
 pub use stack::mapped_component;
 pub use stack::no_prelude;
 pub use text::AtlasSubstitute;

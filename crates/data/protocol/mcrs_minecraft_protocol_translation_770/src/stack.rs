@@ -8,7 +8,6 @@ use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
 };
-use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
@@ -17,11 +16,11 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
-    StackForm, StackRules, StackSplice, Stacks, TagForm, debug_stick_node, mapped_component,
+    StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component,
     names_source_only_attribute, no_prelude, slot_display, substitute_key,
 };
 
-use crate::body::{self, HOVERS};
+use crate::body::HOVERS;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
 
 const ITEM: &str = "minecraft:item";
@@ -292,38 +291,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         })?;
         Ok(names_source_only_attribute(HOVERS.layouts, &tag))
     }
-
-    fn custom_data_predicate(&self, node: NodeId) -> bool {
-        let from = self.core.remaps().from;
-        from.data_component_predicate_types
-            .and_then(|order| order.id_u16(DataComponentPredicateType::CustomData))
-            .is_some_and(|at| from.stacks.predicate_root(at) == Some(node))
-    }
-
-    fn saved_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        if self.core.direction() == Direction::Up {
-            return Ok(());
-        }
-        let remaps = self.core.remaps();
-        let shapes = remaps.from.stacks;
-        let walk: fn(&mut _) -> u64 = if debug_stick_node(remaps.from, node) {
-            body::debug_stick
-        } else if SavedPlace::of(shapes, remaps.to.stacks, node).is_some()
-            && !self.custom_data_predicate(node)
-        {
-            body::saved
-        } else {
-            return Ok(());
-        };
-        let mut tag = self.core.saved_tag(nbt)?;
-        let before = tag.clone();
-        let lost = walk(&mut tag);
-        self.core.count(lost);
-        if tag != before {
-            self.core.replace(nbt.at, nbt.rest, &tag)?;
-        }
-        Ok(())
-    }
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
@@ -359,7 +326,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some()
+        self.special(component).is_some() || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -370,6 +337,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        if self.core.filters_debug_stick(component) {
+            return self.core.debug_stick(&HOVERS, walk, root, input, level);
+        }
         match self.special(component) {
             Some(Special::AttributeModifiers) => self.attribute_modifiers(input, level),
             Some(Special::Equippable) => self.equippable(input),
@@ -384,7 +354,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.saved_down(node, nbt).map(|()| SavedNbt::Kept)
+        if self.core.direction() == Direction::Up {
+            return Ok(SavedNbt::Kept);
+        }
+        self.core.saved_nbt(&HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
