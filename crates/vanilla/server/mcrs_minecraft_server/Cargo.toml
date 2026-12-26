@@ -33,6 +33,7 @@ mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_entity_motion_replication.workspace = true
 mcrs_minecraft_engine_item.workspace = true
@@ -122,7 +123,6 @@ mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect_key.workspace = true
 mcrs_minecraft_engine_column_lifecycle = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true

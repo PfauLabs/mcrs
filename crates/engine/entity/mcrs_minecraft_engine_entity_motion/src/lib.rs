@@ -37,6 +37,7 @@ pub use motion_pass_plugin::ViewerMotionPlugin;
 pub use motion_step::BlockPass;
 pub use motion_step::BlockSource;
 pub use motion_step::Crowding;
+pub use motion_step::LavaCurrent;
 pub use motion_step::takes_step;
 pub use still::Still;
 pub use still::still_body;

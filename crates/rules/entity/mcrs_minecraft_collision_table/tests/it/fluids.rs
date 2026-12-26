@@ -5,6 +5,8 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
+use mcrs_minecraft_entity_tick::FAST_LAVA_CURRENT;
+use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -52,8 +54,18 @@ fn body(position: DVec3, velocity: DVec3) -> BodyState {
 fn tick(
     world: &TestWorld,
     kind: EntityType,
+    body: BodyState,
+    steering: Steering,
+) -> (BodyState, Vec<BlockAction>) {
+    tick_in(world, kind, body, steering, LAVA_CURRENT)
+}
+
+fn tick_in(
+    world: &TestWorld,
+    kind: EntityType,
     mut body: BodyState,
     steering: Steering,
+    lava_current: f64,
 ) -> (BodyState, Vec<BlockAction>) {
     let tables = Tables::new(common::table().clone());
     let mut world = world.clone();
@@ -79,6 +91,7 @@ fn tick(
             travel: TravelState::default(),
             walks_on_powder_snow: false,
             liveness: Liveness::Alive,
+            lava_current,
         }),
     };
     tick_entity(
@@ -167,12 +180,16 @@ fn fld_det_003_and_phy_001_a_path_through_water_removes_the_fall() {
 
 #[test]
 fn fld_cur_002_the_current_pushes_the_types_that_it_can_push() {
-    let slope: [Fill<'_>; 4] = [
-        ([-1, 0, -1], [1, 0, 1], "water[level=1]"),
-        ([-1, 0, 0], [-1, 0, 0], "water"),
-        ([1, 0, 0], [1, 0, 0], "water[level=2]"),
-        ([-1, -1, -1], [1, -1, 1], "stone"),
-    ];
+    let slope = |source, near, far| {
+        [
+            ([-1, 0, -1], [1, 0, 1], near),
+            ([-1, 0, 0], [-1, 0, 0], source),
+            ([1, 0, 0], [1, 0, 0], far),
+            ([-1, -1, -1], [1, -1, 1], "stone"),
+        ]
+    };
+    let water = slope("water", "water[level=1]", "water[level=2]");
+    let lava = slope("lava", "lava[level=1]", "lava[level=2]");
     let shaft = |wall| {
         [
             ([-1, 0, -1], [1, 0, 1], wall),
@@ -183,25 +200,49 @@ fn fld_cur_002_the_current_pushes_the_types_that_it_can_push() {
         (
             "pig on a slope",
             EntityType::Pig,
-            world(&slope),
+            world(&water),
+            LAVA_CURRENT,
             [0.0112, 0.0],
         ),
-        ("cod on a slope", EntityType::Cod, world(&slope), [0.0, 0.0]),
+        (
+            "cod on a slope",
+            EntityType::Cod,
+            world(&water),
+            LAVA_CURRENT,
+            [0.0, 0.0],
+        ),
+        (
+            "pig in slow lava",
+            EntityType::Pig,
+            world(&lava),
+            LAVA_CURRENT,
+            [0.00225, 0.0],
+        ),
+        (
+            "pig in fast lava",
+            EntityType::Pig,
+            world(&lava),
+            FAST_LAVA_CURRENT,
+            [0.0035, 0.0],
+        ),
         (
             "pig beside a wall",
             EntityType::Pig,
             world(&shaft("stone")),
+            LAVA_CURRENT,
             [0.0, -0.0162],
         ),
         (
             "pig beside ice",
             EntityType::Pig,
             world(&shaft("ice")),
+            LAVA_CURRENT,
             [0.0, -0.005],
         ),
     ];
-    for (case, kind, world, [x, y]) in cases {
-        let (end, _) = tick(&world, kind, body(MIDDLE, DVec3::ZERO), Steering::default());
+    for (case, kind, world, lava_current, [x, y]) in cases {
+        let start = body(MIDDLE, DVec3::ZERO);
+        let (end, _) = tick_in(&world, kind, start, Steering::default(), lava_current);
         assert_near(
             end.velocity * DVec3::new(1.0, f64::from(u8::from(y != 0.0)), 1.0),
             DVec3::new(x, y, 0.0),

@@ -15,6 +15,8 @@ mod tick_entity;
 pub mod travel;
 
 pub use block_action::BlockAction;
+pub use fluid::FAST_LAVA_CURRENT;
+pub use fluid::LAVA_CURRENT;
 pub use move_body::body_offset_block;
 pub use move_body::move_body;
 pub use move_body::speed_factor;

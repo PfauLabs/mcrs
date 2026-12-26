@@ -30,6 +30,7 @@ use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
 use crate::Gait;
+use crate::LavaCurrent;
 use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::RebuildParts;
@@ -179,6 +180,7 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
             app.add_plugins(MotionPassPlugin);
         }
         app.init_resource::<Crowding>();
+        app.init_resource::<LavaCurrent>();
         app.add_systems(
             FixedUpdate,
             (

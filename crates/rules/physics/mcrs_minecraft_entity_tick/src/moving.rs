@@ -32,6 +32,7 @@ pub struct LivingMoving<'a> {
     pub travel: TravelState,
     pub walks_on_powder_snow: bool,
     pub liveness: Liveness,
+    pub lava_current: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

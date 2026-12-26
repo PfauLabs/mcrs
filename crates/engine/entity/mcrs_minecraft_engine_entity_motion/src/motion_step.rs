@@ -61,6 +61,8 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
+use mcrs_minecraft_entity_tick::FAST_LAVA_CURRENT;
+use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -111,6 +113,19 @@ use crate::pass_queue::PassQueue;
 pub struct Crowding {
     pub rules: PushRules,
     pub damage_type: Option<u32>,
+}
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct LavaCurrent(pub f64);
+
+impl LavaCurrent {
+    pub const FAST: Self = Self(FAST_LAVA_CURRENT);
+}
+
+impl Default for LavaCurrent {
+    fn default() -> Self {
+        Self(LAVA_CURRENT)
+    }
 }
 
 pub trait BlockSource: ReadOnlySystemParam {
@@ -177,6 +192,7 @@ pub(crate) struct PassParts<'w, 's> {
     drift: DriftParts<'w, 's>,
     grid: Res<'w, BodyGrid>,
     crowding: Res<'w, Crowding>,
+    lava_current: Res<'w, LavaCurrent>,
     crowds: ResMut<'w, CrowdCandidates>,
     commands: ParallelCommands<'w, 's>,
 }
@@ -370,6 +386,7 @@ impl PassParts<'_, '_> {
             drift,
             tick,
             crowding: &self.crowding,
+            lava_current: self.lava_current.0,
             grid: &self.grid,
             crowds: self.crowds.queues(),
             commands: &self.commands,
@@ -396,6 +413,7 @@ struct PassInput<'a, W> {
     drift: DriftInput<'a, W>,
     tick: u64,
     crowding: &'a Crowding,
+    lava_current: f64,
     grid: &'a BodyGrid,
     crowds: &'a PassQueue<CrowdList>,
     commands: &'a ParallelCommands<'a, 'a>,
@@ -747,6 +765,7 @@ fn simulate<W: CollisionWorld>(
             travel: at.travel,
             walks_on_powder_snow: false,
             liveness: at.liveness,
+            lava_current: pass.lava_current,
         }),
     };
     let kernel = tick_entity(view, pass.drift.side, moving, at.wake, actions, scratch);

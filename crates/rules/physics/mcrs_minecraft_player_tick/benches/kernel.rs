@@ -27,6 +27,7 @@ use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -175,17 +176,21 @@ fn bench_resolve(c: &mut Criterion) {
     }
 }
 
-fn bench_entities(c: &mut Criterion) {
-    let blocks = TestBlocks::new();
-    let tables = Tables::new(blocks.table.clone());
-    let floor = 20;
-    let world = DenseWorld::new(&tables.collision, |_, y, _| {
+fn flat_world(blocks: &TestBlocks, tables: &Tables, floor: i32) -> DenseWorld {
+    DenseWorld::new(&tables.collision, |_, y, _| {
         if y == floor {
             blocks.stone
         } else {
             BlockStateId::AIR
         }
-    });
+    })
+}
+
+fn bench_entities(c: &mut Criterion) {
+    let blocks = TestBlocks::new();
+    let tables = Tables::new(blocks.table.clone());
+    let floor = 20;
+    let world = flat_world(&blocks, &tables, floor);
     let view = View::new(&world, &NoBodies, &tables);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
@@ -237,6 +242,7 @@ fn bench_entities(c: &mut Criterion) {
                         travel: TravelState::default(),
                         walks_on_powder_snow: false,
                         liveness: Liveness::Alive,
+                        lava_current: LAVA_CURRENT,
                     }),
                 }),
                 true,
@@ -282,13 +288,7 @@ fn bench_player(c: &mut Criterion) {
     let blocks = TestBlocks::new();
     let tables = Tables::new(blocks.table.clone());
     let floor = 20;
-    let world = DenseWorld::new(&tables.collision, |_, y, _| {
-        if y == floor {
-            blocks.stone
-        } else {
-            BlockStateId::AIR
-        }
-    });
+    let world = flat_world(&blocks, &tables, floor);
     let view = View::new(&world, &NoBodies, &tables);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
