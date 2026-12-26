@@ -35,12 +35,14 @@ use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 
 use crate::sky_island::{SkyIsland, TOP};
+use crate::void_world::VoidWorld;
 
 pub(crate) struct DimensionsPlugin;
 
 impl Plugin for DimensionsPlugin {
     fn build(&self, app: &mut App) {
         app.add_generator::<SkyIsland>();
+        app.add_generator::<VoidWorld>();
         // The dimensions run in worlds of their own, so each of them watches its own players.
         app.add_dimension_plugin(|app: &mut App| {
             app.add_observer(close_empty_island);
@@ -151,6 +153,7 @@ fn log_refusal(answer: On<DimensionAnswer>) {
 enum Action {
     CreateIsland,
     CreateArena,
+    CreateVoid,
     CreateResource,
     CreateSeeded,
     Open,
@@ -162,9 +165,10 @@ enum Action {
     SetOpenAtStart(OpenAtStart),
 }
 
-const ACTIONS: [(&str, Action); 13] = [
+const ACTIONS: [(&str, Action); 14] = [
     ("create_island", Action::CreateIsland),
     ("create_arena", Action::CreateArena),
+    ("create_void", Action::CreateVoid),
     ("create_resource", Action::CreateResource),
     ("create_seeded", Action::CreateSeeded),
     ("open", Action::Open),
@@ -223,6 +227,7 @@ fn order<'a>(
                 ..DimensionTemplate::new(SkyIsland::of_radius(32))
             },
         ),
+        Action::CreateVoid => dimensions.create(key, DimensionTemplate::new(VoidWorld {})),
         // The overworld of the default preset with a seed of its own.
         Action::CreateResource => {
             let template = dimensions
