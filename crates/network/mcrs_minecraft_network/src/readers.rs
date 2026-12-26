@@ -57,16 +57,16 @@ impl<T: FrameTransform + Send> Readers<T> {
         for &backend in backends {
             match Admissions::start(backend) {
                 Ok(admissions) => {
-                    info!("{backend} reads the sockets of the players");
+                    info!("network read mode: {backend}");
                     return Ok(Self(Some(admissions)));
                 }
                 Err(source) if mode == ReadMode::Auto => {
-                    info!("{backend} cannot read the sockets of the players: {source}");
+                    info!("network read mode {backend} is not available: {source}");
                 }
                 Err(source) => return Err(ReaderStartError { backend, source }),
             }
         }
-        info!("tokio reads the sockets of the players");
+        info!("network read mode: tokio");
         Ok(Self(None))
     }
 
