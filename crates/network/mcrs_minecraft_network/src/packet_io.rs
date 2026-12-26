@@ -2517,7 +2517,7 @@ mod tests {
                 let _ = connection.append_records(record_of(1024), &mut FrameBuffers::default());
                 let _ = connection.flush();
             }
-            if case == TestPeer::Left {
+            if case == TestPeer::Left && !connection.writer_end.is_terminated() {
                 let _ = runtime.block_on(&mut connection.writer_end);
             }
 
