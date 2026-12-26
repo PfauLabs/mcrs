@@ -451,7 +451,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 text.serialize(serializer)
             }
             Shape::Text => match listed_tape(bytes, walk.names) {
-                Some(text) => text.serialize(serializer),
+                Some(text) => Serialize::serialize(&text, serializer),
                 None => TextTape::binary(bytes).serialize(serializer),
             },
             Shape::Nbt(NbtForm::Network | NbtForm::Compound) => {

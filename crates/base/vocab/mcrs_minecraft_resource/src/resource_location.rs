@@ -157,6 +157,15 @@ impl<'a> ResourceLocation<'a> {
         Ok(ResourceLocation { namespace, path })
     }
 
+    #[must_use]
+    pub fn parse(text: &'a str) -> Option<Self> {
+        let (namespace, path) = split_namespace(text);
+        let valid = namespace.len() <= u16::MAX as usize
+            && valid_namespace(namespace.as_bytes())
+            && valid(path.as_bytes(), Segment::Path);
+        valid.then_some(ResourceLocation { namespace, path })
+    }
+
     pub fn split_unchecked(text: &'a str) -> Self {
         let (namespace, path) = split_namespace(text);
         ResourceLocation { namespace, path }

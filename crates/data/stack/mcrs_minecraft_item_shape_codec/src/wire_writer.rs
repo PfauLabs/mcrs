@@ -477,10 +477,11 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         let value = TextTape::split(input).ok_or(self.bad())?;
         let used = held.len().saturating_sub(input.len());
         match listed_tape(held.get(..used).ok_or(self.bad())?, self.names) {
-            Some(text) => mcrs_minecraft_nbt_serde::encode_wire_bytes(&text, output),
-            None => mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output),
+            Some(text) => text.encode(output).map_err(|_| self.bad()),
+            None => {
+                mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output).map_err(|_| self.bad())
+            }
         }
-        .map_err(|_| self.bad())
     }
 
     fn saved_nbt(

@@ -1,17 +1,15 @@
-use alloc::vec::Vec;
+use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::{NameLookup, TextTape, shapes::SHAPES};
+use mcrs_minecraft_item_shape::{NameLookup, NameTable, ShapeError, TextTape, shapes::SHAPES};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_resource_id::ResolveError;
-use mcrs_minecraft_text::{DialogRef, ItemHover, Text, TextMap};
-use serde::Deserialize;
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::Decode;
 
-use crate::saved::Saved;
-use crate::saved_seed::SavedSeed;
+use crate::saved_walk::{SavedSink, walk_saved};
+use crate::stack_key::TAG_MARKER;
 
 const TAG: u8 = b'#';
 const ID: &str = "id";
@@ -23,19 +21,26 @@ pub fn list_tag_members<L: NameLookup>(compound: &mut NbtCompound, names: &L) {
     }
 }
 
-pub fn listed_text<L: NameLookup>(text: &Text, names: &L) -> Option<Text> {
-    if !names.lists_tags() {
+pub fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
+    if !may_list(bytes, names) {
         return None;
     }
-    text.map(&ListedHovers(names)).ok()
+    let mut tag = without_nbt_budget(|| NbtTag::decode(&mut bytes)).ok()?;
+    walk_tag(&mut tag, names);
+    Some(tag)
 }
 
-pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text> {
-    if !names.lists_tags() || !bytes.contains(&TAG) {
+pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<NbtTag> {
+    if !may_list(bytes, names) {
         return None;
     }
-    let text = <Text>::deserialize(TextTape::binary(bytes)).ok()?;
-    listed_text(&text, names)
+    let mut tag = to_nbt_tag(&TextTape::binary(bytes)).ok()?;
+    walk_tag(&mut tag, names);
+    Some(tag)
+}
+
+fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
+    names.lists_tags() && bytes.contains(&TAG)
 }
 
 fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) {
@@ -82,33 +87,42 @@ fn holds_tag(tag: &NbtTag) -> bool {
 }
 
 fn listed_component<L: NameLookup>(name: &str, value: &NbtTag, names: &L) -> Option<NbtTag> {
-    let component = ComponentType(DataComponentType::read(name)?.id().number());
-    let mut bytes = Vec::new();
-    SavedSeed::new(SHAPES, component, names, &mut bytes)?
-        .write(value)
-        .ok()?;
-    let saved = Saved::new(SHAPES, component, &bytes, names)?;
-    to_nbt_tag(&saved).ok()
+    let name = ResourceLocation::parse(name)?;
+    let component = ComponentType(names.id(NameTable::DataComponentType, name)?);
+    let root = SHAPES.component_root(component)?;
+    let mut listed = value.clone();
+    walk_saved(SHAPES, root, &mut listed, names, &mut Listing(names)).ok()?;
+    Some(listed)
 }
 
-struct ListedHovers<'a, L>(&'a L);
+struct Listing<'a, L>(&'a L);
 
-impl<L: NameLookup> TextMap<ItemHover, ItemHover> for ListedHovers<'_, L> {
-    fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
-        let mut item = item.clone();
-        list_components(&mut item.components, self.0);
-        Ok(item)
+impl<L: NameLookup> SavedSink for Listing<'_, L> {
+    fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError> {
+        let members = match set {
+            NbtTag::String(text) => text
+                .strip_prefix(TAG_MARKER)
+                .and_then(ResourceLocation::parse)
+                .and_then(|name| self.0.tag_id(table, name))
+                .and_then(|id| self.0.tag_members(table, id)),
+            _ => None,
+        };
+        let Some(members) = members else {
+            return Ok(());
+        };
+        let entry = |id: &u16| {
+            let name = self.0.name(table, *id).ok_or(ShapeError::Malformed)?;
+            Ok(NbtTag::String(name.to_string()))
+        };
+        *set = match members {
+            [only] => entry(only)?,
+            members => NbtTag::List(members.iter().map(entry).collect::<Result<_, _>>()?),
+        };
+        Ok(())
     }
 
-    fn entity(&self, entity: &ResourceLocationBuf) -> Result<ResourceLocationBuf, ResolveError> {
-        Ok(entity.clone())
-    }
-
-    fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
-        let mut dialog = dialog.clone();
-        if let DialogRef::Inline(compound) = &mut dialog {
-            walk_compound(compound, self.0);
-        }
-        Ok(dialog)
+    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+        walk_tag(text, self.0);
+        Ok(())
     }
 }

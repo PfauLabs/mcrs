@@ -58,6 +58,10 @@ pub trait SavedSink {
         true
     }
 
+    fn tag_set(&mut self, _table: NameTable, _set: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn text(&mut self, _text: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }
@@ -688,7 +692,7 @@ fn string(tag: &NbtTag) -> Result<&str, ShapeError> {
 }
 
 fn location(text: &str) -> Result<ResourceLocation<'_>, ShapeError> {
-    ResourceLocation::read(text).map_err(|_| ShapeError::Malformed)
+    ResourceLocation::parse(text).ok_or(ShapeError::Malformed)
 }
 
 fn entry<S: SavedSink>(table: NameTable, tag: &mut NbtTag, sink: &mut S) -> Result<(), ShapeError> {
@@ -706,7 +710,8 @@ fn entry_set<S: SavedSink>(
 ) -> Result<(), ShapeError> {
     match tag {
         NbtTag::String(name) if name.starts_with(TAG_MARKER) => {
-            location(name.strip_prefix(TAG_MARKER).ok_or(ShapeError::Malformed)?).map(drop)
+            location(name.strip_prefix(TAG_MARKER).ok_or(ShapeError::Malformed)?)?;
+            sink.tag_set(table, tag)
         }
         NbtTag::String(_) if sink.keeps(table, tag) => entry(table, tag, sink),
         NbtTag::String(_) => {

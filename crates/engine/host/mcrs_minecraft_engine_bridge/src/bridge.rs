@@ -78,6 +78,7 @@ pub struct OutboundScratch {
     run: RunBuffer,
     equal: EqualPackets,
     kept: KeptRuns,
+    text: Vec<u8>,
 }
 
 type PlacedSessions<'w, 's> = Query<
@@ -107,13 +108,14 @@ pub fn bridge_outbound(
         run,
         equal,
         kept,
+        text,
     } = &mut *scratch;
     let names = listed.get();
     let mut messages = messages
         .drain()
         .map(|mut message| {
             if let Some(names) = &names {
-                list_payload(&mut message.data, names);
+                list_payload(&mut message.data, names, text);
             }
             message
         })

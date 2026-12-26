@@ -5,7 +5,7 @@ use mcrs_minecraft_block_entity::{
     GeneratedBlockEntity, TrialSpawnerPhase, client_data, has_update_packet,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{NameLookup, NoNames};
 use mcrs_minecraft_item_shape_codec::list_tag_members;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
@@ -32,7 +32,6 @@ pub fn block_entity_update(
     entry: &GeneratedBlockEntity,
     state: BlockStateId,
     blocks: &Blocks,
-    names: Option<&impl NameLookup>,
 ) -> Result<Option<ClientboundBlockEntityData>, mcrs_minecraft_nbt::Error> {
     let kind = entry.kind();
     if !has_update_packet(kind) {
@@ -40,7 +39,10 @@ pub fn block_entity_update(
     }
     Ok(Some(ClientboundBlockEntityData {
         pos: entry.position(),
-        data: Some((kind, data_for_client(entry, state, blocks, names)?)),
+        data: Some((
+            kind,
+            data_for_client(entry, state, blocks, None::<&NoNames>)?,
+        )),
     }))
 }
 

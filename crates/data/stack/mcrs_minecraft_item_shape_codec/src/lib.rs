@@ -19,7 +19,7 @@ mod written;
 
 pub use interned_names::InternedNames;
 pub use listed_tags::list_tag_members;
-pub use listed_tags::listed_text;
+pub use listed_tags::listed_nbt;
 pub use saved::Saved;
 pub use saved_place::SavedPlace;
 pub use saved_seed::SavedSeed;
