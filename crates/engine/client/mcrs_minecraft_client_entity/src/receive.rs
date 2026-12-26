@@ -106,9 +106,7 @@ fn on_add_entity(
             body: BodyData::initial(client.kind),
             ..SyncedData::default()
         },
-        InSession(event.entity),
     ));
-    insert_kind(spawned.reborrow(), client.kind);
     let velocity = packet.movement.0;
     if client.is_simulated() {
         let start = BodyStart::new(BodyState {
@@ -153,6 +151,7 @@ fn on_add_entity(
             "the entity type has no kind; the entity gets no kind component"
         );
     }
+    insert_kind(spawned.reborrow(), client.kind, InSession(event.entity));
     let spawned = spawned.id();
     if let Some(replaced) = entities.insert(client.network_id, spawned) {
         commands.entity(replaced).despawn();

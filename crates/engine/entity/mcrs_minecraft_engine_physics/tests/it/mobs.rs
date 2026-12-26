@@ -7,13 +7,14 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::type_max_health;
+use mcrs_minecraft_engine_dimension::EntityIndex;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::{mob_body, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::first_looks;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
@@ -22,6 +23,7 @@ use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, KeyedStream};
+use mcrs_minecraft_entity_kind::kind::Pig;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
@@ -228,7 +230,7 @@ fn a_spawn_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         [(9, 5.5), (3, 9.5), (9, 12.5)].map(|(uuid, x)| spawn_pig(&mut scene, uuid, x));
     scene.step();
 
-    let index = scene.app.world().resource::<MobIndex>();
+    let index = scene.app.world().resource::<EntityIndex>();
     assert_eq!(
         [3, 9].map(|uuid| index.get(EntityUuid::from_u128(uuid))),
         [Some(first), Some(second)],
@@ -272,7 +274,9 @@ fn a_spawn_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         "the dead mob is despawned"
     );
     assert_eq!(
-        world.resource::<MobIndex>().get(EntityUuid::from_u128(3)),
+        world
+            .resource::<EntityIndex>()
+            .get(EntityUuid::from_u128(3)),
         None,
         "its UUID is free"
     );
@@ -282,10 +286,41 @@ fn a_spawn_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         scene
             .app
             .world()
-            .resource::<MobIndex>()
+            .resource::<EntityIndex>()
             .get(EntityUuid::from_u128(9)),
         None,
         "a mob despawned from outside the pass frees its UUID too"
+    );
+}
+
+#[test]
+fn an_entity_with_a_taken_uuid_or_without_a_part_takes_no_id() {
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    let start = BodyStart::at(DVec3::new(5.5, f64::from(FLOOR), 5.5));
+    let world = scene.app.world_mut();
+    let item = world.spawn_empty().id();
+    let key = EntityUuid::from_u128(1);
+    spawn_server_body(world.commands().entity(item), key, EntityType::Item, start);
+    world.flush();
+    let refused = [
+        spawn_pig(&mut scene, 1, 9.5),
+        scene.app.world_mut().spawn((Pig, Mob::default())).id(),
+        (scene.app.world_mut())
+            .spawn((Mob::default(), mob_body(EntityUuid::from_u128(2), start)))
+            .id(),
+    ];
+    let accepted = spawn_pig(&mut scene, 9, 12.5);
+    scene.step();
+
+    let world = scene.app.world();
+    for entity in refused {
+        assert!(world.get_entity(entity).is_err(), "{entity}");
+    }
+    assert_eq!(world.resource::<EntityIndex>().get(key), Some(item));
+    assert_eq!(
+        world.get::<MotionId>(accepted).map(|id| id.0),
+        Some(EntityId(2)),
+        "the refused entities take no id"
     );
 }
 

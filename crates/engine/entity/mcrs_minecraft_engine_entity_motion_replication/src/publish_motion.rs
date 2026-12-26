@@ -215,8 +215,8 @@ fn publish_releases(
     assigned.sort_unstable_by_key(|release| release.subject);
     for release in assigned.drain(..) {
         let subject = release.subject;
-        let Ok(((key, body, orientation), _, appearance, health, dying, mut published)) =
-            entities.get_mut(subject.entity)
+        let (Ok(((key, body, orientation), _, appearance, health, dying, mut published)), Ok(kind)) =
+            (entities.get_mut(subject.entity), kinds.get(subject.entity))
         else {
             continue;
         };
@@ -225,19 +225,12 @@ fn publish_releases(
             (Some(data), ..) => SpawnLook::Custom { data },
             (None, Some(mob), _) => SpawnLook::Mob(mob.looks.clone()),
             (None, None, Some(appearance)) => appearance.look.clone(),
-            (None, None, None) => {
-                tracing::warn!(entity = ?subject.entity, "a moving entity has no appearance; it spawns for no viewer");
-                continue;
-            }
+            (None, None, None) => continue,
         };
         let (body, orientation) = if mob.is_some() {
             (body.state(), orientation.map(Orientation::state))
         } else {
             (&release.body, release.orientation.as_ref())
-        };
-        let Ok(kind) = kinds.get(subject.entity) else {
-            tracing::warn!(entity = ?subject.entity, "a moving entity has no kind; it spawns for no viewer");
-            continue;
         };
         let tile = TileKey::at(body.position);
         published.set_if_neq(PublishedTile(Some(tile)));

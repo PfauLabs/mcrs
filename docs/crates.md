@@ -449,7 +449,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep
 - `mcrs_minecraft_engine_connection`: The Bevy edge of a server connection: the network plugin, the connection component, the pre-game event loop and its pass between ticks, the inbound rate, the status publisher, the bridge telemetry, and the events of a login, a join and a leave
 - `mcrs_minecraft_engine_damage`: The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry
-- `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app
+- `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids, births and UUID index, and the labels and queues of the dimension sub-app
 - `mcrs_minecraft_engine_dimensions`: The chunk generator of each dimension
 - `mcrs_minecraft_engine_edge`: The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation and the dimension change request
@@ -467,7 +467,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_item_request`: The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown
 - `mcrs_minecraft_engine_metrics`: The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions
-- `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the mob index and the mob changes
+- `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components and the mob changes
 - `mcrs_minecraft_engine_mob_ai`: The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, evaluates the goals, applies the intents and steers each mob in the same tick
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the players and the mobs: the component and the apply system of their edits
 - `mcrs_minecraft_engine_mob_effect`: The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player

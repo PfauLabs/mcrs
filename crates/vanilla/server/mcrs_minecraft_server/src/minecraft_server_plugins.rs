@@ -3,6 +3,7 @@ use crate::{
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
+use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -16,7 +17,7 @@ use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_chat::{
     ChatCommandsPlugin, ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin,
 };
-use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, summon_mob};
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
 use mcrs_minecraft_vanilla_environment_damage::DrowningPlugin;
@@ -130,6 +131,7 @@ impl Plugin for VanillaEntityPhysicsPlugin {
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(crate::entity_motion::build_dimension_mobs);
+        app.add_command_effect(summon_mob);
     }
 }
 

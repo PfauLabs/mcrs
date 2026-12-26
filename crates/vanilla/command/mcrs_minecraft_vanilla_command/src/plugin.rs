@@ -14,8 +14,7 @@ impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
-            .add_command_effect(summon::apply)
-            .add_command_effect(summon::apply_item)
+            .add_command_effect(summon::summon_item)
             .add_command_effect(damage::apply)
             .add_command_effect(kill::apply_elsewhere)
             .add_command_effect(kill::apply)

@@ -30,7 +30,7 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_dimension::{
     DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
-    HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+    EntityIndex, HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
@@ -168,6 +168,7 @@ fn start_sub_app(host: &mut World, facts: &DimensionFacts) -> SubApp {
     }
     mcrs_minecraft_engine_registries::copy_registries(host, sub_app.world_mut());
     sub_app.init_resource::<EntityIdCounter>();
+    sub_app.init_resource::<EntityIndex>();
     if host.contains_resource::<ColumnTraceSender>() {
         sub_app.init_resource::<ColumnTraceLog>();
     }

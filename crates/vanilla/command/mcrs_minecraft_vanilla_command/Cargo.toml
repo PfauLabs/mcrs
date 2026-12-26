@@ -50,6 +50,7 @@ mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true

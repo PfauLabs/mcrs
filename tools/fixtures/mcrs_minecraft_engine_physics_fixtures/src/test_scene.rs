@@ -261,8 +261,8 @@ impl TestScene {
         let world = self.app.world_mut();
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
-        insert_kind(spawned.reborrow(), entity_type);
-        spawned.insert((mob, mob_body(EntityUuid::from_u128(uuid), start)));
+        let body = mob_body(EntityUuid::from_u128(uuid), start);
+        insert_kind(spawned.reborrow(), entity_type, (mob, body));
         let entity = spawned.id();
         world.flush();
         entity

@@ -147,14 +147,17 @@ impl BodyStart {
 }
 
 pub fn spawn_server_body(
-    mut entity: EntityCommands,
+    entity: EntityCommands,
     key: EntityUuid,
     entity_type: EntityType,
     start: BodyStart,
 ) {
-    spawn_body(entity.reborrow(), entity_type, start);
-    entity.insert((key, entity_type));
-    insert_kind(entity, entity_type);
+    let body = (key, entity_type, moving_parts(start));
+    if moves_as_living(entity_type) {
+        insert_kind(entity, entity_type, (body, living_parts(start)));
+    } else {
+        insert_kind(entity, entity_type, body);
+    }
 }
 
 pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {

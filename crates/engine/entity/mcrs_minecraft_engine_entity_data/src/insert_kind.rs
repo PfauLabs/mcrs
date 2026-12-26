@@ -1,13 +1,14 @@
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_entity_kind::{for_each_entity_kind, kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
+pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType, bundle: impl Bundle) {
     macro_rules! insert {
         ($($group:ident { $($name:ident)+ })+) => {
             match entity_type {
-                $($(EntityType::$name => entity.insert(kind::$name),)+)+
-                _ => return,
+                $($(EntityType::$name => entity.insert((kind::$name, bundle)),)+)+
+                _ => entity.insert(bundle),
             }
         };
     }
@@ -23,13 +24,18 @@ mod tests {
     };
 
     use super::*;
+    use crate::CustomName;
 
     #[test]
     fn each_type_with_a_kind_gets_the_values_of_its_type() {
         let mut world = World::new();
         for &entity_type in EntityType::ALL {
             let entity = world.spawn_empty().id();
-            insert_kind(world.commands().entity(entity), entity_type);
+            insert_kind(
+                world.commands().entity(entity),
+                entity_type,
+                CustomName(None),
+            );
             world.flush();
             let entity = world.entity(entity);
             assert_eq!(

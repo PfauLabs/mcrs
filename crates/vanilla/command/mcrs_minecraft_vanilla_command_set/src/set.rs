@@ -16,11 +16,11 @@ use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, EntityIndex, HasWeather};
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::{Body, Orientation, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob::{Mob, MobIndex};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
@@ -86,7 +86,7 @@ pub struct VanillaWorld<'w, 's> {
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     bodies: Query<'w, 's, BodyItem>,
-    index: Option<Res<'w, MobIndex>>,
+    index: Res<'w, EntityIndex>,
     grounded: Query<'w, 's, &'static ClientOnGround>,
     weather: Option<Res<'w, Weather>>,
     weather_dimensions: Query<'w, 's, (), (With<Dimension>, With<HasWeather>)>,
@@ -179,14 +179,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
-        let key = EntityUuid::from_u128(uuid);
-        if let Some(entity) = self.index.as_deref().and_then(|index| index.get(key)) {
-            return self.body_of(entity);
-        }
-        self.bodies
-            .iter()
-            .find(|(_, _, (body_key, ..), ..)| **body_key == key)
-            .map(body_view)
+        self.body_of(self.index.get(EntityUuid::from_u128(uuid))?)
     }
 
     pub(crate) fn weather(&self) -> Option<WeatherLevel> {

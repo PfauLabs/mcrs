@@ -7,10 +7,9 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_damage::Died;
-use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_dimension::{EntityIndex, GameRules};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::CustomName;
-use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_player_death::DeathMessage;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_entity::damage_type::DamageType;
@@ -27,8 +26,8 @@ pub(crate) fn describe_player_deaths(
     mut deaths: MessageReader<Died>,
     rules: Option<Res<GameRules>>,
     registries: Option<Res<CurrentRegistries>>,
-    players: Query<(&EntityUuid, &GameProfile), With<Player>>,
-    mob_index: Option<Res<MobIndex>>,
+    players: Query<&GameProfile, With<Player>>,
+    index: Res<EntityIndex>,
     mobs: Query<(Option<&CustomName>, &EntityType)>,
     mut messages: MessageWriter<DeathMessage>,
 ) {
@@ -40,7 +39,7 @@ pub(crate) fn describe_player_deaths(
         .as_deref()
         .and_then(|registries| registries.registry::<DamageType>());
     for death in deaths.read() {
-        let Ok((_, profile)) = players.get(death.target) else {
+        let Ok(profile) = players.get(death.target) else {
             continue;
         };
         let victim = Text::text(profile.username.clone());
@@ -51,12 +50,12 @@ pub(crate) fn describe_player_deaths(
         });
         let cause = death.source.cause;
         let name = |uuid: EntityUuid| {
-            player_name(&players, uuid).or_else(|| {
-                let mob = mob_index.as_deref()?.get(uuid)?;
-                mobs.get(mob)
-                    .ok()
-                    .map(|(name, &entity_type)| mob_name(name, entity_type))
-            })
+            let entity = index.get(uuid)?;
+            if let Ok(profile) = players.get(entity) {
+                return Some(Text::text(profile.username.clone()));
+            }
+            let (name, &entity_type) = mobs.get(entity).ok()?;
+            Some(mob_name(name, entity_type))
         };
         let attacker = cause
             .causing
@@ -67,16 +66,6 @@ pub(crate) fn describe_player_deaths(
             text: death_message_text(victim, damage_type, attacker),
         });
     }
-}
-
-fn player_name(
-    players: &Query<(&EntityUuid, &GameProfile), With<Player>>,
-    uuid: EntityUuid,
-) -> Option<Text> {
-    players
-        .iter()
-        .find(|(id, _)| **id == uuid)
-        .map(|(_, profile)| Text::text(profile.username.clone()))
 }
 
 fn mob_name(name: Option<&CustomName>, entity_type: EntityType) -> Text {

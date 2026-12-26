@@ -2,10 +2,12 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -37,8 +39,11 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
     let reply = chats(&replies)
         .pop()
         .unwrap_or_else(|| panic!("{line} replies"));
-    let TextContent::Translate { translate, .. } = &crate::support::unwrapped(&reply).content
-    else {
+    translated(&reply)
+}
+
+fn translated(reply: &Text<Named>) -> String {
+    let TextContent::Translate { translate, .. } = &crate::support::unwrapped(reply).content else {
         panic!("a translated reply: {reply:?}");
     };
     translate.to_string()
@@ -62,7 +67,36 @@ fn summoned_items_need_a_stack_match_selectors_and_fall() {
 
     a_summoned_item_without_its_stack_or_with_an_unknown_key_fails(&mut server, operator);
     an_entity_selector_finds_a_summoned_item_and_kill_removes_it(&mut server, operator);
+    a_mob_with_the_uuid_of_an_item_of_the_same_tick_fails(&mut server, operator);
     ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(&mut server, operator);
+}
+
+fn a_mob_with_the_uuid_of_an_item_of_the_same_tick_fails(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
+    for line in [
+        r#"summon minecraft:item 4 70 4 {UUID:[I;7,7,7,7],Item:{id:"minecraft:stone",count:1}}"#,
+        "summon minecraft:pig 4 70 4 {UUID:[I;7,7,7,7]}",
+    ] {
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(line),
+            },
+        );
+    }
+    let answers: Vec<String> = chats(&server.ticks(operator, 2))
+        .iter()
+        .map(translated)
+        .collect();
+    assert_eq!(
+        answers,
+        ["commands.summon.success", "commands.summon.failed.uuid"]
+    );
+    assert_eq!(items(server).len(), 1);
+    let kill = "kill 00000007-0000-0007-0000-000700000007";
+    assert_eq!(run(server, operator, kill), "commands.kill.success.single");
 }
 
 fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(

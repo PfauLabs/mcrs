@@ -188,13 +188,17 @@ let guard = commands.spawn((
   mobs and in `MotionRelease` for each visible entity. A mob that a command adds thus thinks and
   moves in the tick of the command (TRK-LIFE-002). The new entities of one run get their ids in the
   order of `SpawnOrder` and then of the UUID.
-- `MobIndex` keeps the first mob of a UUID. The same system despawns a later mob with that UUID,
-  before it has an id, and writes a warning. It runs after the commands that spawned the mob, so
-  an `insert` that follows the spawn still finds the entity.
+- `EntityIndex` finds each entity of a dimension world by its UUID: a player, a mob, an item or a
+  still body. When two entities have one UUID, the first one has the UUID until it goes away.
+- The same system refuses an entity that must not appear. Such an entity has a UUID that another
+  entity has, or it lacks a UUID, a body or a kind. The system despawns it before it has an id, and
+  writes one warning. It runs after the commands that spawned the entity, so an `insert` that
+  follows the spawn still finds the entity.
 - `first_looks` gives the looks of a mob at its first spawn. `summon` without data calls it, and a
   plugin can call it too.
-- `summon` inserts the kind with `insert_kind` and then the same bundle. In a dimension without
-  `MobPlugin`, which `EntityPhysicsPlugin` adds, it fails with `commands.summon.failed`.
+- `summon` gives the same bundle to `insert_kind`, which inserts it together with the kind.
+  `VanillaEntityPhysicsPlugin` registers the effect that adds the mob. Without that plugin,
+  `summon` of a mob fails with `commands.summon.failed`.
 
 **Superseded.** The first version of this RFD said: "`MobSpawnRequest` stays the request for a mob
 that thinks and moves." The message is removed, for these reasons:
@@ -206,9 +210,9 @@ that thinks and moves." The message is removed, for these reasons:
 **The cancel.** The bundle is complete before the first packet. Another plugin can observe `Mob`,
 `Still` or the kind and despawn the entity there. The network id comes later in the tick, so no
 viewer sees the entity, and the entity takes no id. A test runs this for a mob. An observer of
-`Mob` sees the complete bundle on each path. An observer of the kind can run before `summon`
-inserts the body. A caller that inserts more components after the spawn uses `try_insert`, because
-an observer can remove the entity first.
+`Mob` or of the kind sees the complete bundle on each path. A caller that inserts more
+components after the spawn uses `try_insert`, because an observer can remove the entity first. The
+example `guard` cancels each iron golem that is not its own.
 
 A still body of a living kind, such as `Pig`, is a static NPC. Its type is living, but it has no health,
 so a hit does nothing. `kill` changes its test from "has an orientation" to "has health", and
@@ -417,7 +421,7 @@ second and removes the entity after some time.
 
 - *A marker component and the `Entity`.* Proposed.
 - *The UUID.* SpongeAPI and the Paper API need it because their objects go stale. An `Entity` has a
-  generation, so a stale one finds nothing. `MobIndex` also covers only mobs.
+  generation, so a stale one finds nothing.
 
 
 ## What would reopen this
