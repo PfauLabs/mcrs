@@ -1,6 +1,7 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
@@ -13,6 +14,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
+use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
@@ -20,6 +22,8 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
@@ -27,6 +31,7 @@ use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
@@ -294,5 +299,63 @@ fn ord_010_a_change_of_the_mind_takes_away_the_order_of_the_old_mind_and_no_othe
             Some(Progress::Arrived),
             "{case}"
         );
+    }
+}
+
+const ERRAND: GoalKey = GoalKey::new("test:errand");
+
+#[derive(Component)]
+struct Errand;
+
+#[test]
+fn ord_001_an_order_from_before_a_new_navigation_does_not_end_a_later_one() {
+    for (case, drop_the_orderer) in [
+        (
+            "the mind",
+            (|mob| {
+                mob.clear_mind();
+            }) as fn(&mut EntityCommands),
+        ),
+        ("the plugin goal", |mob| {
+            mob.remove::<Errand>();
+        }),
+    ] {
+        let mut errands = errands_with(|app| {
+            app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
+            app.add_mob_goal::<Errand>(ERRAND, GoalSpec::new(3, ControlFlags::MOVE));
+        });
+        let pig = errands.pig(1, [0, 0, 0]);
+        let order = PathOrder::to(Errands::to([9, 0, 0]));
+        let world = errands.scene.app.world_mut();
+        if case == "the mind" {
+            world.commands().entity(pig).set_mind(Walk::<EAST>);
+        } else {
+            world.commands().entity(pig).insert(Errand);
+        }
+        world.flush();
+        if case != "the mind" {
+            let mut goals = errands
+                .scene
+                .app
+                .world_mut()
+                .get_mut::<MobGoals>(pig)
+                .unwrap();
+            goals.want(ERRAND, true);
+        }
+        errands.steps(10);
+        let world = errands.scene.app.world_mut();
+        if case != "the mind" {
+            let mut mobs = world.query::<(&mut MobGoals, &mut Navigation)>();
+            let (mut goals, mut navigation) = mobs.get_mut(world, pig).unwrap();
+            goals.go(ERRAND, &mut navigation, order).unwrap();
+        }
+        let (stale, _) = world.get::<Navigation>(pig).unwrap().order().unwrap();
+        world.entity_mut(pig).insert(Navigation::default());
+        let mut navigation = world.get_mut::<Navigation>(pig).unwrap();
+        while navigation.go(order) != stale {}
+        drop_the_orderer(&mut world.commands().entity(pig));
+        world.flush();
+        let navigation = world.get::<Navigation>(pig).unwrap();
+        assert_eq!(navigation.progress(stale), Progress::Running, "{case}");
     }
 }

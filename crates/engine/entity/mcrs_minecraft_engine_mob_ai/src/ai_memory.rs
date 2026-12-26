@@ -3,7 +3,7 @@ use crate::ai_players::AiPlayers;
 use crate::senses::Sensed;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
-use bevy_ecs::lifecycle::Remove;
+use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_damage::HitRecordState;
@@ -117,10 +117,10 @@ impl AiMemory {
 }
 
 pub(crate) fn forget_orders(
-    remove: On<Remove<Navigation>>,
+    discard: On<Discard<Navigation>>,
     mut mobs: Query<(Option<&mut AiMemory>, Option<&mut MobGoals>)>,
 ) {
-    let Ok((memory, goals)) = mobs.get_mut(remove.event().entity) else {
+    let Ok((memory, goals)) = mobs.get_mut(discard.event().entity) else {
         return;
     };
     if let Some(memory) = memory {
