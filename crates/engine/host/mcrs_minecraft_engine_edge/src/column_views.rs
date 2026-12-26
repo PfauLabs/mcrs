@@ -53,6 +53,7 @@ pub struct ColumnViews {
     sessions: Vec<PlayerSession>,
     nearest: Vec<ColumnPos>,
     near: Vec<Picked>,
+    late: Vec<Picked>,
     far: Vec<Picked>,
     window: LinkWindow,
     scenery: Vec<WaitingScenery>,
@@ -232,6 +233,7 @@ struct PlayerColumns {
     queued: FxHashSet<ColumnPos>,
     wanted: FxHashSet<ColumnPos>,
     pacing: BatchPacing,
+    served: u64,
     sent_scenery: u32,
     answered_scenery: u32,
 }
@@ -244,7 +246,7 @@ enum ColumnState {
 }
 
 impl PlayerColumns {
-    fn new(dim: Entity, view: ChunkTrackingView) -> Self {
+    fn new(dim: Entity, view: ChunkTrackingView, now: u64) -> Self {
         Self {
             dim,
             view,
@@ -252,6 +254,7 @@ impl PlayerColumns {
             queued: FxHashSet::default(),
             wanted: FxHashSet::default(),
             pacing: BatchPacing::default(),
+            served: now,
             sent_scenery: 0,
             answered_scenery: 0,
         }
@@ -541,7 +544,7 @@ impl ColumnViews {
         }
         let Some(player) = self.players.get_mut(&session) else {
             send_cache_view(None, view, session, out);
-            let mut player = PlayerColumns::new(dim, view);
+            let mut player = PlayerColumns::new(dim, view, self.feeds.now);
             view.each_column(|column| {
                 player.queued.insert(column);
             });
@@ -684,6 +687,7 @@ impl ColumnViews {
         let mut sessions = mem::take(&mut self.sessions);
         let mut nearest = mem::take(&mut self.nearest);
         let mut near = mem::take(&mut self.near);
+        let mut late = mem::take(&mut self.late);
         let mut far = mem::take(&mut self.far);
         let players = &self.players;
         self.window.begin_tick(|session, sent| {
@@ -701,19 +705,22 @@ impl ColumnViews {
         self.feeds.sweep();
         for &session in &sessions {
             self.raise_queued(session, &mut nearest);
-            self.pick(session, &mut nearest, &mut near, &mut far);
+            self.pick(session, &mut nearest, &mut near, &mut late, &mut far);
         }
         self.send_batches(&near, Limit::Unlimited, out);
+        self.send_batches(&late, Limit::Window, out);
         self.grant_scenery(Turn::NearScenery, blocked, out);
         self.send_batches(&far, Limit::Window, out);
         self.grant_scenery(Turn::FarScenery, blocked, out);
         self.grant_scenery(Turn::AfterViews, blocked, out);
         sessions.clear();
         near.clear();
+        late.clear();
         far.clear();
         self.sessions = sessions;
         self.nearest = nearest;
         self.near = near;
+        self.late = late;
         self.far = far;
     }
 
@@ -746,6 +753,7 @@ impl ColumnViews {
         session: PlayerSession,
         nearest: &mut Vec<ColumnPos>,
         near: &mut Vec<Picked>,
+        late: &mut Vec<Picked>,
         far: &mut Vec<Picked>,
     ) {
         let Some(player) = self.players.get_mut(&session) else {
@@ -767,9 +775,16 @@ impl ColumnViews {
                 .is_some_and(ChunkStream::is_ready)
         }));
         keep_nearest(nearest, player.center(), allowed);
+        let now = feeds.now;
+        if nearest.is_empty() {
+            player.served = now;
+        }
+        let is_late = now.wrapping_sub(player.served) >= MAX_WAIT_TICKS;
         for column in nearest.drain(..) {
             let picked = if player.is_near(column) {
                 &mut *near
+            } else if is_late {
+                &mut *late
             } else {
                 &mut *far
             };
@@ -825,6 +840,7 @@ impl ColumnViews {
                 }),
             ));
             if let Some(player) = self.players.get_mut(&session) {
+                player.served = self.feeds.now;
                 let batch = player.pacing.sent_batch(sends);
                 self.window.sent(session, Sent::Columns(batch), batch_bytes);
             }
