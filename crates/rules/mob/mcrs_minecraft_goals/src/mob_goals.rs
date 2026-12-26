@@ -217,6 +217,14 @@ impl MobGoals {
         }
     }
 
+    pub fn forget_orders(&mut self) {
+        for entry in &mut self.entries {
+            if let GoalBody::System { order, .. } = &mut entry.body {
+                *order = None;
+            }
+        }
+    }
+
     fn system_goal(&self, key: GoalKey) -> Option<usize> {
         self.entries
             .iter()

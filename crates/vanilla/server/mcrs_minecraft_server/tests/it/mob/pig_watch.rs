@@ -6,7 +6,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{KeyedGoal, MobGoals};
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
 use mcrs_minecraft_mob_view::{DamageRecord, Intents};
-use mcrs_minecraft_vanilla_mob_ai::PigGoals;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
+use mcrs_minecraft_vanilla_mob_ai::Pig;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SeenTurn {
@@ -16,7 +17,7 @@ pub(crate) struct SeenTurn {
 
 #[derive(Clone, Default)]
 pub(crate) struct PigWatch {
-    pub(crate) goals: PigGoals,
+    pub(crate) goals: FarmAnimalGoals<Pig>,
     pub(crate) turns: Vec<SeenTurn>,
 }
 

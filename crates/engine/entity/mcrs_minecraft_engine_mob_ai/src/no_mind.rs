@@ -7,7 +7,7 @@ use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct NoMind;
+pub(crate) struct NoMind;
 
 impl MobAi for NoMind {
     fn rules(&self) -> &'static AiRules {

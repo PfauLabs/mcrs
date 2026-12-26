@@ -1,8 +1,13 @@
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::senses::Sensed;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
+use bevy_ecs::lifecycle::Remove;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Query;
 use mcrs_minecraft_damage::HitRecordState;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -102,7 +107,28 @@ impl AiMemory {
         }
     }
 
+    pub(crate) const fn order(&self) -> Option<OrderId> {
+        self.order
+    }
+
     pub(crate) fn set_panic(&mut self, panic: Panic) {
         self.panic = panic;
+    }
+}
+
+pub(crate) fn forget_orders(
+    remove: On<Remove<Navigation>>,
+    mut mobs: Query<(Option<&mut AiMemory>, Option<&mut MobGoals>)>,
+) {
+    let Ok((memory, goals)) = mobs.get_mut(remove.event().entity) else {
+        return;
+    };
+    if let Some(memory) = memory {
+        memory
+            .map_unchanged(|memory| &mut memory.order)
+            .set_if_neq(None);
+    }
+    if let Some(mut goals) = goals {
+        goals.forget_orders();
     }
 }

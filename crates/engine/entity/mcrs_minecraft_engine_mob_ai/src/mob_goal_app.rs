@@ -8,13 +8,17 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::EntityWorldMut;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
 
+use crate::MobAiPlugin;
 use crate::mind_commands::edit_goals;
+use crate::mind_commands::give_goal_mind;
+use crate::no_mind::NoMind;
 
 pub trait MobGoalAppExt {
     fn add_mob_goal<G: Component>(&mut self, key: GoalKey, spec: GoalSpec) -> &mut Self;
@@ -37,11 +41,18 @@ impl MobGoalAppExt for App {
             return self;
         };
         registered.0.push(key);
+        if !self.is_plugin_added::<MobAiPlugin<NoMind>>() {
+            self.add_plugins(MobAiPlugin::<NoMind>::new(|_| None, PANIC_CAUSES));
+        }
         let goal = KeyedGoal { key, spec };
         self.add_observer(move |insert: On<Insert<G>>, mut commands: Commands| {
             commands
                 .entity(insert.event().entity)
-                .queue(move |mut mob: EntityWorldMut| give_goal(&mut mob, goal, registration));
+                .queue(move |mut mob: EntityWorldMut| {
+                    if mob.contains::<G>() {
+                        give_goal(&mut mob, goal, registration);
+                    }
+                });
         })
         .add_observer(
             move |remove: On<Remove<G>>,
@@ -63,4 +74,5 @@ fn give_goal(mob: &mut EntityWorldMut, goal: KeyedGoal, registration: u32) {
             );
         }
     });
+    give_goal_mind(mob);
 }

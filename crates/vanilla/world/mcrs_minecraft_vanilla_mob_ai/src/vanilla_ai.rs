@@ -7,17 +7,18 @@ use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 
-use crate::ChickenGoals;
-use crate::CowGoals;
-use crate::PigGoals;
-use crate::SheepGoals;
+use crate::Chicken;
+use crate::Cow;
+use crate::FarmAnimalGoals;
+use crate::Pig;
+use crate::Sheep;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VanillaAi {
-    Pig(PigGoals),
-    Cow(CowGoals),
-    Sheep(SheepGoals),
-    Chicken(ChickenGoals),
+    Pig(FarmAnimalGoals<Pig>),
+    Cow(FarmAnimalGoals<Cow>),
+    Sheep(FarmAnimalGoals<Sheep>),
+    Chicken(FarmAnimalGoals<Chicken>),
 }
 
 impl MobAi for VanillaAi {

@@ -6,6 +6,7 @@ use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Commands;
+use bevy_ecs::system::EntityCommands;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_mob::Mob;
@@ -158,21 +159,6 @@ fn ord_010_a_mind_that_no_plugin_runs_leaves_the_mob_as_it_was() {
 }
 
 #[test]
-fn ord_010_the_order_of_a_mob_outlives_its_mind() {
-    let mut errands = errands_with(|app| {
-        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
-    });
-    let pig = errands.pig(1, [0, 0, 0]);
-    errands.steps(10);
-    let world = errands.scene.app.world_mut();
-    world.commands().entity(pig).clear_mind();
-    world.flush();
-    assert_eq!(errands.progress(pig), Some(Progress::Running));
-    errands.run_until_the_order_ends(pig, 400);
-    assert_eq!(errands.progress(pig), Some(Progress::Arrived));
-}
-
-#[test]
 fn ord_009_a_system_stops_the_mobs_of_a_mind_that_orders_in_each_turn() {
     let mut errands = errands_with(|app| {
         app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
@@ -262,5 +248,51 @@ fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() 
         world.flush();
         errands.steps(5);
         assert_eq!(errands.progress(pig), Some(progress), "{travel:?}");
+    }
+}
+
+#[test]
+fn ord_010_a_change_of_the_mind_takes_away_the_order_of_the_old_mind_and_no_other() {
+    for (case, change) in [
+        (
+            "no mind",
+            (|mob| {
+                mob.clear_mind();
+            }) as fn(&mut EntityCommands),
+        ),
+        ("another mind", |mob| {
+            mob.set_mind(Stare);
+        }),
+    ] {
+        let mut errands = errands_with(|app| {
+            app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
+                .add_plugins(MobAiPlugin::new(|_| None::<Stare>, PANIC_CAUSES));
+        });
+        let led_by_mind = errands.pig(1, [0, 0, 0]);
+        let led_by_plugin = errands.pig(2, [0, 0, 6]);
+        errands.steps(10);
+        assert_eq!(errands.progress(led_by_mind), Some(Progress::Running));
+        errands.order(led_by_plugin, Errands::to([4, 0, 6]), 0);
+        let world = errands.scene.app.world_mut();
+        let mut commands = world.commands();
+        change(&mut commands.entity(led_by_mind));
+        change(&mut commands.entity(led_by_plugin));
+        world.flush();
+        assert_eq!(
+            errands.progress(led_by_mind),
+            Some(Progress::Dropped),
+            "{case}"
+        );
+        assert_eq!(
+            errands.progress(led_by_plugin),
+            Some(Progress::Running),
+            "{case}"
+        );
+        errands.run_until_the_order_ends(led_by_plugin, 400);
+        assert_eq!(
+            errands.progress(led_by_plugin),
+            Some(Progress::Arrived),
+            "{case}"
+        );
     }
 }

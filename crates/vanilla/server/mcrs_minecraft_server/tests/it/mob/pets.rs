@@ -5,11 +5,18 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
+use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalSpec;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
+
+const FOLLOW_OWNER: GoalKey = GoalKey::new("test:follow_owner");
 
 #[derive(Component)]
 pub(crate) struct Pet {
@@ -22,7 +29,8 @@ pub(crate) struct PetPlugin;
 
 impl Plugin for PetPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(take_over)
+        app.add_mob_goal::<Pet>(FOLLOW_OWNER, GoalSpec::new(2, ControlFlags::MOVE))
+            .add_observer(take_over)
             .add_systems(FixedUpdate, follow_owner.in_set(MobSet::Order));
     }
 }
@@ -33,9 +41,10 @@ fn take_over(add: On<Add<Pet>>, mut commands: Commands) {
 
 fn follow_owner(
     owners: Query<(&Transform, &EntityUuid)>,
-    mut pets: Query<(&mut Pet, &Body, &mut Navigation)>,
+    mut pets: Query<(&mut Pet, &Body, &mut MobGoals, &mut Navigation)>,
 ) {
-    for (mut pet, body, mut navigation) in &mut pets {
+    for (mut pet, body, mut goals, mut navigation) in &mut pets {
+        goals.want(FOLLOW_OWNER, true);
         if pet.rest > 0 {
             pet.rest -= 1;
             continue;
@@ -47,8 +56,9 @@ fn follow_owner(
         if distance > 4.0 && navigation.order().is_none() {
             let mut order = PathOrder::to(PathTarget::Entity(owner));
             order.reach = 2;
-            navigation.go(order);
-            pet.rest = 20;
+            if goals.go(FOLLOW_OWNER, &mut navigation, order).is_some() {
+                pet.rest = 20;
+            }
         }
     }
 }

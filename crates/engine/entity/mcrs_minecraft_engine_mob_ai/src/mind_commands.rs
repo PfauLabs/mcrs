@@ -9,11 +9,11 @@ use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
 use crate::MobAiState;
 use crate::ai_memory::AiMemory;
+use crate::no_mind::NoMind;
 
 pub trait MindCommandsExt {
     fn set_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self;
@@ -40,14 +40,7 @@ impl MindCommandsExt for EntityCommands<'_> {
     }
 
     fn clear_mind(&mut self) -> &mut Self {
-        self.queue(|mut mob: EntityWorldMut| {
-            release_mind(&mut mob);
-            mob.insert(MindClaim {
-                claim: Claim::Mob,
-                release: |_| {},
-            })
-            .insert_if_new(Navigation::default());
-        })
+        self.queue(|mut mob: EntityWorldMut| give_mind(&mut mob, Claim::Mob, NoMind))
     }
 
     fn remove_goal(&mut self, key: GoalKey) -> &mut Self {
@@ -76,6 +69,7 @@ pub(crate) struct AiSlot<A: 'static> {
 enum Claim {
     Mob,
     Type { slot: u32 },
+    Goal,
 }
 
 #[derive(Component)]
@@ -95,6 +89,12 @@ pub(crate) fn give_type_mind<A: MobAi + Send + Sync + 'static>(
     }
 }
 
+pub(crate) fn give_goal_mind(mob: &mut EntityWorldMut) {
+    if !mob.contains::<MindClaim>() {
+        give_mind(mob, Claim::Goal, NoMind);
+    }
+}
+
 fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, mind: A) {
     release_mind(mob);
     edit_goals(mob, |goals| {
@@ -111,14 +111,10 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
         MindClaim {
             claim,
             release: |mob| {
-                let mut intents = Intents::default();
-                if let Some(mind) = mob.get_mut::<MobAiState<A>>() {
-                    mind.into_inner().0.end_all(&mut intents);
-                }
-                if let Some(look) = &intents.look
-                    && let Some(control) = mob.get_mut::<MobControl>()
+                if let Some(order) = mob.get::<AiMemory>().and_then(AiMemory::order)
+                    && let Some(navigation) = mob.get_mut::<Navigation>()
                 {
-                    control.into_inner().look(look);
+                    navigation.into_inner().end(order);
                 }
                 edit_goals(mob, MobGoals::clear_mind_goals);
                 mob.remove::<(AiMemory, MobAiState<A>)>();

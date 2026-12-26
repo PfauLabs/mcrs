@@ -20,10 +20,11 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::ChickenGoals;
-use mcrs_minecraft_vanilla_mob_ai::CowGoals;
-use mcrs_minecraft_vanilla_mob_ai::PigGoals;
-use mcrs_minecraft_vanilla_mob_ai::SheepGoals;
+use mcrs_minecraft_vanilla_mob_ai::Chicken;
+use mcrs_minecraft_vanilla_mob_ai::Cow;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
+use mcrs_minecraft_vanilla_mob_ai::Pig;
+use mcrs_minecraft_vanilla_mob_ai::Sheep;
 use mcrs_voxel::BlockPos;
 
 const HIT_TICK: u64 = 19;
@@ -108,7 +109,7 @@ fn an_idle_pig_starts_a_stroll_in_one_examination_of_sixty() {
     let turns = 30_000u64;
     let strolls = (0..turns)
         .filter(|&tick| {
-            walk(&decide::<PigGoals>(&view, tick, &[], &ground))
+            walk(&decide::<FarmAnimalGoals<Pig>>(&view, tick, &[], &ground))
                 .is_some_and(|(_, speed)| speed == 1.0)
         })
         .count() as f64;
@@ -134,12 +135,12 @@ fn player(key: u128, position: DVec3) -> PlayerRow {
 }
 
 fn look_point(view: &MobView, players: &[PlayerRow], ground: &FlatGround) -> Option<DVec3> {
-    (0..1_000).find_map(
-        |tick| match decide::<PigGoals>(view, tick, players, ground).look {
+    (0..1_000).find_map(|tick| {
+        match decide::<FarmAnimalGoals<Pig>>(view, tick, players, ground).look {
             Some(LookIntent::At { point, .. }) => Some(point),
             _ => None,
-        },
-    )
+        }
+    })
 }
 
 #[test]
@@ -198,7 +199,7 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
     let start = DVec3::new(32.5, 0.0, 32.5);
     let view = pig(1, start, &ground);
     let target = (0..3_000)
-        .find_map(|tick| walk(&decide::<PigGoals>(&view, tick, &[], &ground)))
+        .find_map(|tick| walk(&decide::<FarmAnimalGoals<Pig>>(&view, tick, &[], &ground)))
         .map(|(target, speed)| {
             assert_eq!(speed, 1.0, "only the stroll walks without a hit");
             target
@@ -230,7 +231,12 @@ fn a_burning_pig_panics_into_the_nearest_water() {
         ..view
     };
     assert_eq!(
-        walk(&decide::<PigGoals>(&view, HIT_TICK + 1, &[], &ground)),
+        walk(&decide::<FarmAnimalGoals<Pig>>(
+            &view,
+            HIT_TICK + 1,
+            &[],
+            &ground
+        )),
         Some((BlockPos::new(13, 0, 32), 1.25)),
         "the panic walks into the water 3 blocks east at once"
     );
@@ -250,10 +256,10 @@ fn panic_modifier<A: MobAi + Default>() -> Option<f32> {
 #[test]
 fn each_farm_animal_panics_at_the_speed_of_its_goal_list() {
     let cases = [
-        ("pig", panic_modifier::<PigGoals>(), 1.25),
-        ("cow", panic_modifier::<CowGoals>(), 2.0),
-        ("sheep", panic_modifier::<SheepGoals>(), 1.25),
-        ("chicken", panic_modifier::<ChickenGoals>(), 1.4),
+        ("pig", panic_modifier::<FarmAnimalGoals<Pig>>(), 1.25),
+        ("cow", panic_modifier::<FarmAnimalGoals<Cow>>(), 2.0),
+        ("sheep", panic_modifier::<FarmAnimalGoals<Sheep>>(), 1.25),
+        ("chicken", panic_modifier::<FarmAnimalGoals<Chicken>>(), 1.4),
     ];
     for (animal, modifier, expected) in cases {
         assert_eq!(modifier, Some(expected), "{animal}");

@@ -71,11 +71,6 @@ impl FarmAnimal for Chicken {
     const PANIC_SPEED: f32 = 1.4;
 }
 
-pub type PigGoals = FarmAnimalGoals<Pig>;
-pub type CowGoals = FarmAnimalGoals<Cow>;
-pub type SheepGoals = FarmAnimalGoals<Sheep>;
-pub type ChickenGoals = FarmAnimalGoals<Chicken>;
-
 const PANIC: usize = 0;
 const STROLL: usize = 1;
 const LOOK_AT_PLAYER: usize = 2;

@@ -15,4 +15,3 @@ pub use mind_commands::MindCommandsExt;
 pub use mob_ai_plugin::MobAiPlugin;
 pub use mob_ai_state::MobAiState;
 pub use mob_goal_app::MobGoalAppExt;
-pub use no_mind::NoMind;

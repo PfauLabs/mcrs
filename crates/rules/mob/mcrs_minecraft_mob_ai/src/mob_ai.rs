@@ -18,8 +18,6 @@ pub trait MobAi {
     ) where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized;
-
-    fn end_all(&mut self, _intents: &mut Intents) {}
 }
 
 #[derive(Debug)]

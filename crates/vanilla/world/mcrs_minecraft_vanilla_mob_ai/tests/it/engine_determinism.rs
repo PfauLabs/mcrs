@@ -56,8 +56,9 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::PANIC;
-use mcrs_minecraft_vanilla_mob_ai::PigGoals;
+use mcrs_minecraft_vanilla_mob_ai::Pig;
 
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
@@ -66,8 +67,8 @@ const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 11_539_788_055_081_149_602;
 
-fn pig_goals(entity_type: EntityType) -> Option<PigGoals> {
-    (entity_type == EntityType::Pig).then(PigGoals::default)
+fn pig_goals(entity_type: EntityType) -> Option<FarmAnimalGoals<Pig>> {
+    (entity_type == EntityType::Pig).then(FarmAnimalGoals::default)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,7 +84,7 @@ struct Seen {
 
 #[derive(Default)]
 struct Watched {
-    goals: PigGoals,
+    goals: FarmAnimalGoals<Pig>,
     seen: Vec<Seen>,
 }
 
@@ -254,7 +255,8 @@ impl Run {
             .hash(&mut hasher);
         }
         let world = self.scene.app.world_mut();
-        let mut query = world.query::<(&EntityUuid, &MotionId, &MobAiState<PigGoals>)>();
+        let mut query =
+            world.query::<(&EntityUuid, &MotionId, &MobAiState<FarmAnimalGoals<Pig>>)>();
         let mut entries: Vec<_> = query.iter(world).collect();
         entries.sort_unstable_by_key(|(key, ..)| **key);
         for (_, id, ai) in entries {
@@ -326,7 +328,7 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
     ));
 }
 
-struct SecondAi(PigGoals);
+struct SecondAi(FarmAnimalGoals<Pig>);
 
 impl MobAi for SecondAi {
     fn rules(&self) -> &'static AiRules {
@@ -347,7 +349,7 @@ impl MobAi for SecondAi {
 }
 
 fn second_ai(entity_type: EntityType) -> Option<SecondAi> {
-    (entity_type == EntityType::Pig).then(|| SecondAi(PigGoals::default()))
+    (entity_type == EntityType::Pig).then(|| SecondAi(FarmAnimalGoals::default()))
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
