@@ -17,6 +17,7 @@ mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_utils.workspace = true
+tracing.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_engine_damage.workspace = true

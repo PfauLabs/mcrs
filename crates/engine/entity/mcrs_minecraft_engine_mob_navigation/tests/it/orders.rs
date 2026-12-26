@@ -549,6 +549,21 @@ fn ord_010_a_mob_without_ai_does_not_follow_an_order() {
 }
 
 #[test]
+fn ord_002_an_entity_with_no_body_keeps_no_order() {
+    let mut errands = Errands::new(1);
+    let bodiless = errands
+        .scene
+        .app
+        .world_mut()
+        .spawn(Navigation::default())
+        .id();
+    errands.order(bodiless, Errands::to([5, 0, 0]), 0);
+    assert_eq!(errands.progress(bodiless), Some(Progress::Running));
+    errands.step();
+    assert_eq!(errands.progress(bodiless), None);
+}
+
+#[test]
 fn ord_009_the_last_word_wins_over_each_order_and_waits_while_the_ticks_are_frozen() {
     let mut errands = Errands::new(1);
     errands.scene.app.add_systems(

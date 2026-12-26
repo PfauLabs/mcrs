@@ -87,7 +87,7 @@ impl Plugin for MobNavigationPlugin {
                         forget_shape_changes.run_if(shapes_changed),
                     ),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(MobSet::Walk),
             ),
         );

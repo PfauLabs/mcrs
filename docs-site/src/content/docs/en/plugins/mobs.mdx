@@ -148,7 +148,7 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 An explicit choice wins over the choice by type, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.
 
-A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
+A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity with the body of a living type can walk, such as one from `spawn_server_body`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
 
 The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
 

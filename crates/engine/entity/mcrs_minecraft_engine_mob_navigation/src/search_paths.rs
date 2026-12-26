@@ -125,7 +125,7 @@ impl SearchPass<'_> {
         turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
-        let Some(body) = walker.senses.body() else {
+        let Ok(body) = walker.senses.body() else {
             return;
         };
         let navigation = walker.navigation.into_inner();

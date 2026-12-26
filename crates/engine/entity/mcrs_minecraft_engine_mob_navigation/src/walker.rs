@@ -1,3 +1,5 @@
+use core::any::type_name;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
@@ -35,16 +37,23 @@ pub(crate) struct Walker {
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
-    kind: &'static EntityType,
-    head_limits: &'static HeadLimits,
-    key: &'static EntityUuid,
-    body: &'static Body,
-    travel: &'static Travel,
-    orientation: &'static Orientation,
-    attributes: &'static Attributes,
+    kind: Option<&'static EntityType>,
+    key: Option<&'static EntityUuid>,
+    body: Option<&'static Body>,
+    orientation: Option<&'static Orientation>,
+    travel: Option<&'static Travel>,
+    head_limits: Option<&'static HeadLimits>,
+    attributes: Option<&'static Attributes>,
     malus: Option<&'static MalusTable>,
     dying: Has<Dying>,
     held: Has<MotionHold>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MissingPart(pub(crate) &'static str);
+
+fn part<T>(held: Option<T>) -> Result<T, MissingPart> {
+    held.ok_or(MissingPart(type_name::<T>()))
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -63,20 +72,28 @@ pub(crate) struct WalkerBody<'a> {
 }
 
 impl SensesItem<'_, '_> {
-    pub(crate) fn body(&self) -> Option<WalkerBody<'_>> {
-        let attributes = self.attributes.instances();
-        Some(WalkerBody {
-            key: *self.key,
-            size: body_dimensions(*self.kind, Some(self.attributes))?,
-            head_limits: *self.head_limits,
-            body: self.body.state(),
-            orientation: *self.orientation.state(),
+    pub(crate) fn body(&self) -> Result<WalkerBody<'_>, MissingPart> {
+        let attribute = |attribute: Attribute| {
+            self.attributes
+                .map_or(attribute.definition().default, |attributes| {
+                    attributes.instances().value_or_default(attribute)
+                })
+        };
+        Ok(WalkerBody {
+            key: *part(self.key)?,
+            size: part(body_dimensions(*part(self.kind)?, self.attributes))?,
+            head_limits: self.head_limits.copied().unwrap_or_default(),
+            body: part(self.body)?.state(),
+            orientation: *part(self.orientation)?.state(),
             malus: self.malus,
-            step_height: attributes.value_or_default(Attribute::StepHeight) as f32,
-            movement_speed: attributes.value_or_default(Attribute::MovementSpeed),
-            follow_range: attributes.value_or_default(Attribute::FollowRange),
+            step_height: attribute(Attribute::StepHeight) as f32,
+            movement_speed: attribute(Attribute::MovementSpeed),
+            follow_range: attribute(Attribute::FollowRange),
             alive: !self.dying,
-            held: self.held || self.travel.state() == TravelState::Closed,
+            held: self.held
+                || self
+                    .travel
+                    .is_some_and(|travel| travel.state() == TravelState::Closed),
         })
     }
 }

@@ -4,6 +4,7 @@ use bevy_ecs::prelude::Has;
 use bevy_ecs::prelude::With;
 use bevy_ecs::prelude::Without;
 use bevy_ecs::system::Local;
+use bevy_ecs::system::ParallelCommands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -34,6 +35,7 @@ use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
 use crate::shape_changes::ShapeChanges;
 use crate::steer::steer;
+use crate::walker::MissingPart;
 use crate::walker::Walker;
 use crate::walker::WalkerBody;
 use crate::walker::WalkerItem;
@@ -85,6 +87,7 @@ pub(crate) fn navigate_mobs(
     mut walkers: Query<Walker>,
     mut requests: Local<Parallel<Vec<QueuedSearch>>>,
     mut queue: ResMut<SearchQueue>,
+    commands: ParallelCommands,
 ) {
     let (Some(blocks), Ok(tick)) = (world.get(*dimension), u64::try_from(time.0)) else {
         return;
@@ -105,16 +108,28 @@ pub(crate) fn navigate_mobs(
         changes: &changes.0,
         requests: &requests,
     };
-    walkers.par_iter_mut().for_each(|walker| pass.walk(walker));
+    walkers
+        .par_iter_mut()
+        .for_each(|walker| pass.walk(walker, &commands));
     for requests in requests.iter_mut().filter(|list| !list.is_empty()) {
         queue.0.append(requests);
     }
 }
 
 impl WalkPass<'_> {
-    fn walk(&self, walker: WalkerItem<'_, '_>) {
-        let Some(body) = walker.senses.body() else {
-            return;
+    fn walk(&self, walker: WalkerItem<'_, '_>, commands: &ParallelCommands) {
+        let body = match walker.senses.body() {
+            Ok(body) => body,
+            Err(MissingPart(part)) => {
+                tracing::error!(
+                    entity = %walker.mob,
+                    part,
+                    "the entity cannot walk and loses its navigation: a part is missing"
+                );
+                return commands.command_scope(|mut commands| {
+                    commands.entity(walker.mob).try_remove::<Navigation>();
+                });
+            }
         };
         let position = body.body.position;
         let navigation = walker.navigation.into_inner();
