@@ -1,7 +1,6 @@
 use core::fmt;
 use core::marker::PhantomData;
 use core::num::NonZeroI64;
-use mcrs_minecraft_value_provider::WeightedDistribution;
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -20,6 +19,7 @@ use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_value_provider::WeightedDistribution;
 use serde::de::value::StrDeserializer;
 use serde::de::{Error, MapAccess, Visitor};
 use serde::ser::SerializeMap;

@@ -1,6 +1,5 @@
 use core::mem;
 use core::num::NonZeroI64;
-use mcrs_minecraft_value_provider::WeightedDistribution;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -36,6 +35,7 @@ use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_value_provider::WeightedDistribution;
 
 use crate::condition_problem::{ConditionProblem, ConditionRejection};
 use crate::dependency::Dependency;

@@ -2,14 +2,13 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use mcrs_minecraft_codec::at_most;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::game_event_keys::GameEvent;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::provider::BlockStateProvider;
 use mcrs_minecraft_codec::{
-    CompactList, IntArray, NonNegativeInt, Validate, is_default, is_one, one, validated,
+    CompactList, IntArray, NonNegativeInt, Validate, at_most, is_default, is_one, one, validated,
 };
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
