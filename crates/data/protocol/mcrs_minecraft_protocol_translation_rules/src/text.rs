@@ -48,6 +48,20 @@ impl KeySubstitute {
         let end = table.partition_point(|row| row.key <= key);
         table.get(start..end).unwrap_or_default()
     }
+
+    #[must_use]
+    pub fn of<'a, R>(table: &'a [Self], key: &str, registry: R) -> Option<&'a Self>
+    where
+        R: PartialEq<&'static str>,
+    {
+        let rows = Self::rows(table, &full_key(key));
+        rows.iter()
+            .find(|row| registry == row.registry)
+            .or_else(|| {
+                rows.iter()
+                    .find(|row| registry == ITEM && row.registry == BLOCK)
+            })
+    }
 }
 
 #[must_use]
@@ -467,10 +481,7 @@ impl Hovers {
     }
 
     fn key(&self, registry: &str, key: &mut String, mapped: &mut Mapped) {
-        if let Some(row) = KeySubstitute::rows(self.keys, key)
-            .iter()
-            .find(|row| row.registry == registry)
-        {
+        if let Some(row) = KeySubstitute::of(self.keys, key, registry) {
             *key = row.substitute.to_string();
             mapped.changed = true;
         }
@@ -738,11 +749,7 @@ pub fn substitute_entry(
         *name = direct_sound(full);
         return EntryChange::Direct;
     }
-    let registry = table.registry();
-    let row = KeySubstitute::rows(keys, &full)
-        .iter()
-        .find(|row| registry == row.registry);
-    let Some(row) = row else {
+    let Some(row) = KeySubstitute::of(keys, &full, table.registry()) else {
         return EntryChange::Kept;
     };
     *key = row.substitute.to_string();

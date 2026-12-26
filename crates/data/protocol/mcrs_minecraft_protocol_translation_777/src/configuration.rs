@@ -213,6 +213,12 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
     Ok(())
 }
 
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    let mut removed = Removed::default();
+    rewrite(tag, &mut removed);
+    removed.attributes.saturating_add(removed.components)
+}
+
 fn release(
     pending: &mut Vec<u8>,
     only: Option<&str>,
