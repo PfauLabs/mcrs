@@ -12,7 +12,8 @@ use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::hud_visibility::{HudVisibility, hud_blocked};
+use crate::hud_visibility::hud_blocked;
+use mcrs_minecraft_client_session::HudVisibility;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;

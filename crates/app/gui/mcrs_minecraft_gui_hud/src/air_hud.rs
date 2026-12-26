@@ -12,7 +12,8 @@ use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
 
 use crate::health_hud::{ICON, food_column, shake};
-use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
+use crate::hud_visibility::{has_survival_hud, hud_blocked};
+use mcrs_minecraft_client_session::HudVisibility;
 
 const ROW_ABOVE_BOTTOM: i32 = 49;
 const BUBBLES: i32 = 10;

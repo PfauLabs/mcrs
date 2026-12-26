@@ -13,6 +13,6 @@ mod sleeping_beds;
 pub use entities::ClientEntityRenderPlugin;
 pub use glyph_page::TextAssetsPlugin;
 pub use local_player_body::LocalPlayerBodyPlugin;
-pub use name_tag::{NameTagPlugin, NameTagVisibility};
+pub use name_tag::NameTagPlugin;
 pub use player_skins::{PlayerSkinsPlugin, ProfileSkins};
 pub use sign_text::SignTextPlugin;

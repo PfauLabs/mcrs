@@ -692,6 +692,14 @@ pub struct TerrainLimits {
     pub sections: usize,
 }
 
+impl TerrainLimits {
+    pub const NATIVE: Self = Self {
+        arena_scale: 4,
+        groups: 1 << 23,
+        sections: 1 << 19,
+    };
+}
+
 #[cfg(test)]
 #[cfg(not(target_family = "wasm"))]
 mod tests {

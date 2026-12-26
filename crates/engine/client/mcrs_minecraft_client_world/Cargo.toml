@@ -32,6 +32,7 @@ mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_input.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
@@ -64,5 +65,6 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_client_fixtures.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
 bytes.workspace = true
 uuid.workspace = true

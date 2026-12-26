@@ -45,6 +45,7 @@ bitflags::bitflags! {
         const STICKY = 1 << 12;
         const LEGACY_SOLID = 1 << 13;
         const SHADES_CORNERS = 1 << 14;
+        const OPENS_MENU = 1 << 15;
     }
 }
 
@@ -861,6 +862,10 @@ impl Builder {
             BlockStateFlags::IS_SIGNAL_SOURCE,
         );
         flag(movable.sticky == Sticky::Same, BlockStateFlags::STICKY);
+        flag(
+            components.opens_menu.unwrap_or(false),
+            BlockStateFlags::OPENS_MENU,
+        );
         flag(
             components
                 .redstone_conductivity

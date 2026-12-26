@@ -379,6 +379,9 @@ public final class BlockDefinitionDumper {
         if (state.hasBlockEntity()) {
             components.put("minecraft:block_entity", blockEntity(state));
         }
+        if (MenuProbe.opensMenu(state, pos)) {
+            components.put("mcrs:opens_menu", new JsonPrimitive(true));
+        }
         if (state.isSignalSource()) {
             components.put("minecraft:redstone_producer", redstoneProducer(state, level, pos));
         }
@@ -808,6 +811,7 @@ public final class BlockDefinitionDumper {
             | `mcrs:use_shape_for_light_occlusion` | whether the occlusion shape blocks light at all | The light engine reads it to decide whether the occlusion shape counts at all, so it is behaviour and not a hint. Bedrock's light model is one integer per block and has no occlusion shape to switch on |
             | `mcrs:emissive_rendering` | the state is drawn at full brightness | The nearest Bedrock field, `material_instances.face_dimming`, turns off directional shading rather than lighting, and lives in a component that must accompany `minecraft:geometry` |
             | `mcrs:occlusion_shade` | the factor by which the state darkens the corners of the faces next to it | Bedrock has no per-state value for the darkening of corners. Written only when the value differs from 0.2 for a full collision box and 1.0 otherwise |
+            | `mcrs:opens_menu` | the block opens a menu for the player | `minecraft:crafting_table` declares only a crafting grid; Bedrock states no menu for any other block. Absent for a state that opens no menu, such as a lectern without a book |
             | `mcrs:fluid_state` | the fluid in the state | `liquid_detection.can_contain_liquid` states that a block *can* be waterlogged. It carries no level, no source flag, and `liquid_type` accepts only water, so lava and flowing water have nowhere to go |
             | `mcrs:experience_drop` | the experience range that breaking the block drops | Bedrock has no experience component at all; its ores drop experience from the loot table's `minecraft:furnace_smelt`-era behaviour rather than a declared range. The value is an int provider, so a constant is a bare integer and anything else is the dispatched object. Absent for a block without a range: the spawner and the creaking heart compute their amount in code |
             | `mcrs:solid` | the solid value, when the collision shape does not give it, see below | Bedrock has no solid flag; the value is the one that the data pack predicate `minecraft:solid` and the placement filters read |

@@ -51,6 +51,7 @@
           "slot_count": 5
         }
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 0.5
       },

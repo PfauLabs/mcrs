@@ -14,7 +14,8 @@ use mcrs_minecraft_gui_scene::{
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
 
-use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
+use crate::hud_visibility::{has_survival_hud, hud_blocked};
+use mcrs_minecraft_client_session::HudVisibility;
 
 const BAR_WIDTH: i32 = 182;
 const BAR_HEIGHT: i32 = 5;

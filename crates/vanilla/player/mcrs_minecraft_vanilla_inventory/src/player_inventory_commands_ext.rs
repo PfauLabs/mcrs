@@ -139,7 +139,8 @@ fn apply_hand_action(
         source: requests.source,
         serial: purpose.serial(),
     };
-    let held_count = (slots.get(usize::from(selected.0)))
+    let held_count = slots
+        .selected(*selected)
         .and_then(|stack| counts.get(stack).ok())
         .map(|count| count.get());
     let Some(request) = action.request(player, slots, *selected, held_count, id) else {

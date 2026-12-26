@@ -11,6 +11,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_numeric::Divisor;
 
+use crate::Selected;
 use crate::SlotChanged;
 use crate::SlotRef;
 use crate::write_slot_changed;
@@ -48,6 +49,11 @@ impl Slots {
     #[must_use]
     pub fn get(&self, index: usize) -> Option<Entity> {
         self.stacks.get(index).copied().flatten()
+    }
+
+    #[must_use]
+    pub fn selected(&self, selected: Selected) -> Option<Entity> {
+        self.get(usize::from(selected.0))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = Option<Entity>> + '_ {

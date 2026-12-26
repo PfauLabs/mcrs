@@ -1,4 +1,5 @@
 pub mod block_catalog;
+pub mod block_outline;
 pub mod cave;
 pub mod loader;
 mod mesh_queue;
