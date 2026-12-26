@@ -18,7 +18,6 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_body_grid::grid_row;
-use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
@@ -57,6 +56,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
@@ -233,10 +233,10 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     ), (With<Gait>, With<EntityType>)>())
     .iter(world)
     .map(|(key, body, outcome, id, attributes, dying)| {
-        let flags = if dying {
-            GridFlags::empty()
+        let liveness = if dying {
+            Liveness::Dying
         } else {
-            GridFlags::PUSHABLE
+            Liveness::Alive
         };
         let scale = attributes.instances().value_or_default(Attribute::Scale);
         grid_row(
@@ -246,7 +246,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
             &motion_row(EntityType::Zombie).expect("a zombie has a motion row"),
             scale,
             id.0,
-            flags,
+            liveness,
         )
     })
     .collect();

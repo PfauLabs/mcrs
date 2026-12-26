@@ -10344,6 +10344,7 @@ dependencies = [
  "bevy_ecs",
  "glam",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_kind",

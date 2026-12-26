@@ -10,7 +10,9 @@ mod living;
 mod motion_attributes;
 mod motion_row;
 mod orientation;
+mod pushable;
 mod stuck_ignore;
+mod travel_gate;
 
 pub use age::Age;
 pub use body::{BodyState, MoveFlags};
@@ -20,4 +22,6 @@ pub use living::{MotionEffects, MoveInput, Steering, TravelState, WantedRotation
 pub use motion_attributes::MotionAttributes;
 pub use motion_row::{MotionRow, motion_row, moves_as_living};
 pub use orientation::OrientationState;
+pub use pushable::Pushable;
 pub use stuck_ignore::StuckIgnore;
+pub use travel_gate::TravelGate;

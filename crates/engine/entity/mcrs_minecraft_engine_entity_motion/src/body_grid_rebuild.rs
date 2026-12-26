@@ -12,6 +12,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::TileRows;
 use mcrs_minecraft_body_grid::grid_row;
+use mcrs_minecraft_body_grid::pushable_flags;
 use mcrs_minecraft_collision_query::{GridFlags, GridRow, PushTargets, TeamSlot};
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -24,11 +25,12 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Pushable;
 use mcrs_minecraft_motion_state::motion_row;
 
 use crate::Body;
 use crate::Gait;
-use crate::living_flags::{liveness, living_flags};
+use crate::liveness::liveness;
 
 const BATCHES_PER_THREAD: usize = 4;
 
@@ -88,7 +90,6 @@ pub(crate) fn rebuild_body_grid(
                 return;
             };
             let scale = attributes.instances().value_or_default(Attribute::Scale);
-            let flags = living_flags(liveness(dying));
             let row = grid_row(
                 *key,
                 body.state(),
@@ -96,7 +97,7 @@ pub(crate) fn rebuild_body_grid(
                 &motion,
                 scale,
                 id.0,
-                flags,
+                liveness(dying),
             );
             located.stage(part, row);
         },
@@ -127,7 +128,7 @@ pub(crate) fn rebuild_body_grid(
                 id,
                 root_vehicle: id,
                 team: TeamSlot::default(),
-                flags: GridFlags::PLAYER | mode | living_flags(liveness(dying)),
+                flags: GridFlags::PLAYER | mode | pushable_flags(Pushable::Living, liveness(dying)),
                 push_targets,
             };
             located.stage(part, row);

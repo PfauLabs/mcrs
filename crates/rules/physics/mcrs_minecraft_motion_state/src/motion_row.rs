@@ -1,11 +1,15 @@
 use crate::Category;
+use crate::Pushable;
 use crate::StuckIgnore;
+use crate::TravelGate;
+use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 
 const LIFETIME: u32 = 6000;
+const WATER_DRAG: f32 = 0.8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionRow {
@@ -16,6 +20,10 @@ pub struct MotionRow {
     pub powder_snow_needs_inside: bool,
     pub powder_snow_solid: bool,
     pub block_bounce_factor: f32,
+    pub travel_gate: TravelGate,
+    pub pushable: Pushable,
+    pub push_targets: PushTargets,
+    pub water_drag: f32,
     pub lifetime: Option<u32>,
     pub head_yaw_limit: Option<f32>,
 }
@@ -30,6 +38,10 @@ impl MotionRow {
             powder_snow_needs_inside: true,
             powder_snow_solid: false,
             block_bounce_factor: 1.0,
+            travel_gate: TravelGate::Saved,
+            pushable: Pushable::Living,
+            push_targets: PushTargets::Each,
+            water_drag: WATER_DRAG,
             lifetime: None,
             head_yaw_limit: None,
         }
@@ -44,6 +56,10 @@ impl MotionRow {
             powder_snow_needs_inside: false,
             powder_snow_solid: false,
             block_bounce_factor: 0.8,
+            travel_gate: TravelGate::Saved,
+            pushable: Pushable::Never,
+            push_targets: PushTargets::None,
+            water_drag: WATER_DRAG,
             lifetime: None,
             head_yaw_limit: None,
         }
@@ -84,6 +100,10 @@ pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
         EntityType::ExperienceOrb => MotionRow::experience_orb(dimensions),
         _ if is_living(entity_type) => MotionRow {
             stuck_ignore: living_stuck_ignore(entity_type),
+            travel_gate: living_travel_gate(entity_type),
+            pushable: living_pushable(entity_type),
+            push_targets: living_push_targets(entity_type),
+            water_drag: living_water_drag(entity_type),
             head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
             ..MotionRow::living(Category::Walker, dimensions)
         },
@@ -99,7 +119,41 @@ pub fn moves_as_living(entity_type: EntityType) -> bool {
 
 fn living_stuck_ignore(entity_type: EntityType) -> StuckIgnore {
     match entity_type {
+        EntityType::Wither => StuckIgnore::Every,
         EntityType::Spider | EntityType::CaveSpider => StuckIgnore::One(InsideEffect::Cobweb),
+        EntityType::Frostbite => StuckIgnore::One(InsideEffect::PowderSnow),
+        EntityType::Fox | EntityType::Bee => StuckIgnore::One(InsideEffect::SweetBerryBush),
         _ => StuckIgnore::None,
+    }
+}
+
+fn living_travel_gate(entity_type: EntityType) -> TravelGate {
+    match entity_type {
+        EntityType::ArmorStand => TravelGate::MarkerOrNoGravity,
+        _ => TravelGate::Saved,
+    }
+}
+
+fn living_pushable(entity_type: EntityType) -> Pushable {
+    match entity_type {
+        EntityType::ArmorStand | EntityType::Bat => Pushable::Never,
+        EntityType::Parrot => Pushable::Always,
+        _ => Pushable::Living,
+    }
+}
+
+fn living_push_targets(entity_type: EntityType) -> PushTargets {
+    match entity_type {
+        EntityType::ArmorStand | EntityType::Bat => PushTargets::None,
+        EntityType::Parrot => PushTargets::NotPlayers,
+        _ => PushTargets::Each,
+    }
+}
+
+fn living_water_drag(entity_type: EntityType) -> f32 {
+    match entity_type {
+        EntityType::PolarBear => 0.98,
+        EntityType::SkeletonHorse => 0.96,
+        _ => WATER_DRAG,
     }
 }

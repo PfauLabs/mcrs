@@ -4,7 +4,7 @@ mod body_grid_rebuild;
 mod body_requests;
 mod crowd_candidates;
 mod expired;
-mod living_flags;
+mod liveness;
 mod motion_collection;
 mod motion_pass_plugin;
 mod motion_step;

@@ -43,6 +43,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_damage::Seat;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
+use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -91,7 +92,7 @@ use crate::Rest;
 use crate::StirredTiles;
 use crate::Travel;
 use crate::crowd_candidates::CrowdList;
-use crate::living_flags::{liveness, living_flags};
+use crate::liveness::liveness;
 use crate::motion_collection::MoverQueues;
 use crate::pass_queue::PassQueue;
 
@@ -143,6 +144,7 @@ pub(crate) struct Stepped {
     id: Option<&'static MotionId>,
     timers: Option<&'static HurtTimers>,
     dying: Option<&'static Dying>,
+    marker: Option<Ref<'static, Marker>>,
 }
 
 #[derive(Default)]
@@ -416,6 +418,7 @@ fn step<W: CollisionWorld>(
         id,
         timers,
         dying,
+        marker,
     } = stepped;
     let Some((gait, orientation)) = living else {
         return drift(drifter, &step_body, age, &pass.drift, scratch, actions);
@@ -442,7 +445,9 @@ fn step<W: CollisionWorld>(
         awaken(rest.reborrow());
     }
     let start = *body.state();
-    let wake = written || reread || pass.drift.stirred.wakes(TileKey::at(start.position));
+    let remarked = marker.as_ref().is_some_and(DetectChanges::is_changed);
+    let wake =
+        written || reread || remarked || pass.drift.stirred.wakes(TileKey::at(start.position));
     let Some(cache) = pass.drift.section_cache(start.position, held) else {
         pass.drift.stay(entity, rest.reborrow(), wake, external);
         if id.is_some() {
@@ -453,7 +458,6 @@ fn step<W: CollisionWorld>(
     let attributes = attributes.map_or_else(MotionAttributes::default, |attributes| {
         MotionAttributes::of(attributes.instances())
     });
-    let flags = living_flags(liveness);
     let path = outcome.path;
     let at = Stepping {
         entity,
@@ -461,13 +465,17 @@ fn step<W: CollisionWorld>(
         kind: &row,
         dying,
         liveness,
-        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, flags)),
+        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, liveness)),
         start,
         looked,
         steering,
         attributes,
         no_gravity: no_gravity.get(),
-        travel: travel.state(),
+        travel: row.travel_gate.state(
+            travel.state(),
+            marker.is_some_and(|marker| marker.0),
+            no_gravity.get(),
+        ),
         wake,
         external,
     };
