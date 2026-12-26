@@ -1,3 +1,4 @@
+#[cfg(not(target_family = "wasm"))]
 mod corpus_biomes;
 #[cfg(not(target_family = "wasm"))]
 mod corpus_error;
@@ -5,7 +6,6 @@ mod corpus_error;
 mod registries_over;
 #[cfg(not(target_family = "wasm"))]
 mod registry_lookup;
-#[cfg(not(target_family = "wasm"))]
 mod sorted;
 mod sorted_json;
 #[cfg(not(target_family = "wasm"))]
@@ -13,6 +13,7 @@ mod test_corpus;
 #[cfg(not(target_family = "wasm"))]
 mod test_registries;
 
+#[cfg(not(target_family = "wasm"))]
 pub use corpus_biomes::{Biomes, biome_id, biome_tags, biomes_of, corpus_biomes, corpus_climate};
 #[cfg(not(target_family = "wasm"))]
 pub use corpus_error::CorpusError;
@@ -20,7 +21,6 @@ pub use corpus_error::CorpusError;
 pub use registries_over::{biome_registry, preset_ids, registries_over, registry_numbered_as};
 #[cfg(not(target_family = "wasm"))]
 pub use registry_lookup::RegistryLookup;
-#[cfg(not(target_family = "wasm"))]
 pub use sorted::sorted;
 pub use sorted_json::sorted_json;
 #[cfg(not(target_family = "wasm"))]
