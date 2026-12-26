@@ -9,7 +9,7 @@ use mcrs_voxel::{BlockStateId, ColumnPos, LocalPos};
 use crate::support::{blocks, fixture_generator, fixture_settings, predicates};
 
 fn generate(name: &str, layout: ColumnLayout) -> Option<StoredColumn> {
-    let generator = FlatGenerator(fixture_generator("valid", "fgen", name)?);
+    let generator = fixture_generator("valid", "fgen", name)?;
     let inputs = PlanInputs {
         seed: WorldSeed::default(),
         layout,
@@ -41,9 +41,7 @@ fn block_at(column: &StoredColumn, min_y: i32, y: i32) -> Option<BlockStateId> {
 
 #[test]
 fn the_layer_column_starts_at_min_y_and_the_biome_fills_every_section() {
-    let settings = fixture_settings("valid", "fgen", "layers")
-        .and_then(Result::ok)
-        .expect("layers decodes");
+    let settings = fixture_settings("valid", "fgen", "layers").expect("layers decodes");
     let layout = ColumnLayout::new(-4, 24).expect("the overworld extent");
     let column = generate("layers", layout).expect("layers generates");
     let wanted = [
