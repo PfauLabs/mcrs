@@ -179,28 +179,6 @@ fn structure_biomes(
     })
 }
 
-pub fn placed_structures(
-    registries: &Registries,
-    sets: &BTreeMap<ResourceLocationBuf, StructureSet>,
-    structures: &BTreeMap<ResourceLocationBuf, Structure>,
-    dimensions: &[FixedBitSet],
-) -> Result<BTreeSet<ResourceLocationBuf>, StructureFreezeError> {
-    let mut placed = BTreeSet::new();
-    for entry in sets.values().flat_map(|set| &set.structures) {
-        let Some(structure) = structures.get(&entry.structure) else {
-            continue;
-        };
-        let biomes = structure_biomes(registries, &entry.structure, structure)?;
-        if dimensions
-            .iter()
-            .any(|dimension| !biomes.is_disjoint(dimension))
-        {
-            placed.insert(entry.structure.clone());
-        }
-    }
-    Ok(placed)
-}
-
 fn biome_tag_mask<T, R>(
     inputs: &StructureInputs<'_, T, R>,
     owner: &ResourceLocationBuf,
