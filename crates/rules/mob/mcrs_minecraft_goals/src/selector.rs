@@ -1,5 +1,6 @@
 use core::cmp::Ordering;
 
+use crate::GoalEntry;
 use crate::GoalSpec;
 use crate::Interrupt;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -13,7 +14,7 @@ pub trait Goals {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Selector {
+pub(crate) struct Selector {
     running: u32,
     holders: [Option<u8>; ControlFlags::COUNT],
 }
@@ -21,19 +22,19 @@ pub struct Selector {
 impl Selector {
     pub(crate) const CAPACITY: usize = 32;
 
-    pub fn evaluate<G: Goals>(
+    pub(crate) fn evaluate<G: Goals>(
         &mut self,
-        specs: &[impl AsRef<GoalSpec>],
+        entries: &[GoalEntry],
         goals: &mut G,
         disabled: ControlFlags,
     ) {
-        let count = specs.len().min(Self::CAPACITY);
+        let count = entries.len().min(Self::CAPACITY);
         self.release_stopped();
         for goal in 0..count {
             if !self.is_running(goal) {
                 continue;
             }
-            let Some(spec) = specs.get(goal).map(|spec| *spec.as_ref()) else {
+            let Some(spec) = entries.get(goal).map(|entry| entry.goal.spec) else {
                 continue;
             };
             if spec.flags.intersects(disabled) || !goals.can_continue(goal) {
@@ -41,10 +42,10 @@ impl Selector {
             }
         }
         for goal in 0..count {
-            if self.is_running(goal) || !self.is_examined(specs, goal, disabled) {
+            if self.is_running(goal) || !self.is_examined(entries, goal, disabled) {
                 continue;
             }
-            let Some(spec) = specs.get(goal).map(|spec| *spec.as_ref()) else {
+            let Some(spec) = entries.get(goal).map(|entry| entry.goal.spec) else {
                 continue;
             };
             if !goals.can_start(goal) {
@@ -69,23 +70,16 @@ impl Selector {
     }
 
     #[must_use]
-    pub fn is_running(&self, goal: usize) -> bool {
+    pub(crate) fn is_running(&self, goal: usize) -> bool {
         goal < Self::CAPACITY && self.running & (1 << goal) != 0
     }
 
-    #[must_use]
-    pub fn holder(&self, slot: usize) -> Option<usize> {
+    fn holder(&self, slot: usize) -> Option<usize> {
         self.holders.get(slot).copied().flatten().map(usize::from)
     }
 
-    #[must_use]
-    pub(crate) fn is_examined(
-        &self,
-        specs: &[impl AsRef<GoalSpec>],
-        goal: usize,
-        disabled: ControlFlags,
-    ) -> bool {
-        let Some(spec) = specs.get(goal).map(AsRef::as_ref) else {
+    fn is_examined(&self, entries: &[GoalEntry], goal: usize, disabled: ControlFlags) -> bool {
+        let Some(spec) = entries.get(goal).map(|entry| entry.goal.spec) else {
             return false;
         };
         if self.is_running(goal) || spec.flags.intersects(disabled) {
@@ -93,9 +87,9 @@ impl Selector {
         }
         spec.flags.slots().all(|slot| match self.holder(slot) {
             None => true,
-            Some(holder) => specs
+            Some(holder) => entries
                 .get(holder)
-                .map(AsRef::as_ref)
+                .map(|entry| entry.goal.spec)
                 .is_some_and(|holder_spec| {
                     holder_spec.interrupt == Interrupt::Permitted
                         && holder_spec.priority > spec.priority

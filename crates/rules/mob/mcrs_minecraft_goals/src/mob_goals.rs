@@ -10,8 +10,9 @@ use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::Progress;
 
+use crate::GoalBody;
+use crate::GoalEntry;
 use crate::GoalKey;
-use crate::GoalSpec;
 use crate::Goals;
 use crate::KeyedGoal;
 use crate::Selector;
@@ -26,33 +27,11 @@ pub struct MobGoals {
     mind_order: Option<OrderId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Hash)]
-struct GoalEntry {
-    goal: KeyedGoal,
-    body: GoalBody,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Hash)]
-enum GoalBody {
-    Mind(usize),
-    System {
-        registration: u32,
-        wanted: bool,
-        order: Option<OrderId>,
-    },
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 enum Selection {
     #[default]
     Due,
     Done,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Rank {
-    priority: u8,
-    registration: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -65,32 +44,6 @@ pub enum GoalRefusal {
 pub struct ListedGoal {
     pub goal: KeyedGoal,
     pub running: bool,
-}
-
-impl GoalEntry {
-    fn rank(&self) -> Rank {
-        Rank {
-            priority: self.goal.spec.priority,
-            registration: match self.body {
-                GoalBody::Mind(_) => None,
-                GoalBody::System { registration, .. } => Some(registration),
-            },
-        }
-    }
-
-    fn is_of_mind(&self) -> bool {
-        matches!(self.body, GoalBody::Mind(_))
-    }
-
-    fn is_of_system(&self, key: GoalKey) -> bool {
-        !self.is_of_mind() && self.goal.key == key
-    }
-}
-
-impl AsRef<GoalSpec> for GoalEntry {
-    fn as_ref(&self) -> &GoalSpec {
-        &self.goal.spec
-    }
 }
 
 impl MobGoals {
