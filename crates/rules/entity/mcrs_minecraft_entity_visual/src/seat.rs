@@ -577,6 +577,13 @@ fn ride(kind: EntityType) -> Ride {
         .unwrap_or(DEFAULT_RIDE)
 }
 
+pub(crate) fn is_boat_or_minecart(kind: EntityType) -> bool {
+    matches!(
+        ride(kind).own,
+        Own::Boat { .. } | Own::Raft { .. } | Own::Minecart
+    )
+}
+
 pub(crate) fn buried_warden(kind: EntityType, pose: Pose) -> Option<Dimensions> {
     (kind == EntityType::Warden && matches!(pose, Pose::Digging | Pose::Emerging))
         .then(|| Dimensions::fixed(EntitySize::of(kind).width, BURIED_WARDEN_HEIGHT))

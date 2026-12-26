@@ -1,12 +1,13 @@
-use mcrs_minecraft_entity_kind::{ClientMotion, EntitySize, UpdateInterval};
+use mcrs_minecraft_entity_kind::{ClientMotion, EntitySize, UpdateInterval, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 use uuid::Uuid;
 
-use crate::seat::buried_warden;
+use crate::seat::{buried_warden, is_boat_or_minecart};
 use crate::synced_data::{BodyData, SyncedData};
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
+const FIXED_INTERPOLATION_TICKS: u32 = 3;
 
 #[cfg_attr(
     feature = "bevy",
@@ -26,12 +27,15 @@ impl ClientEntity {
         if let BodyData::TeleportDuration(ticks) = data.body {
             return ticks.max(0).cast_unsigned();
         }
-        if self.kind == EntityType::Interaction {
-            return 0;
-        }
-        match UpdateInterval::of(self.kind) {
-            UpdateInterval::Ticks(ticks) => ticks.get(),
-            UpdateInterval::Never => 0,
+        match self.kind {
+            EntityType::Player | EntityType::FishingBobber => FIXED_INTERPOLATION_TICKS,
+            EntityType::Shulker => 0,
+            kind if is_boat_or_minecart(kind) => FIXED_INTERPOLATION_TICKS,
+            kind if is_living(kind) => match UpdateInterval::of(kind) {
+                UpdateInterval::Ticks(ticks) => ticks.get(),
+                UpdateInterval::Never => 0,
+            },
+            _ => 0,
         }
     }
 

@@ -34,3 +34,23 @@ fn cents_ride_010_a_baby_of_a_kind_has_the_baby_box_of_its_type() {
         assert_eq!(entity.dimensions(&baby), expected, "{kind:?}");
     }
 }
+
+#[test]
+fn cents_interp_005_each_type_has_the_interpolation_length_of_its_row() {
+    let data = SyncedData::default();
+    for (kind, length) in [
+        (EntityType::Arrow, 0),
+        (EntityType::FishingBobber, 3),
+        (EntityType::Player, 3),
+        (EntityType::Shulker, 0),
+        (EntityType::Pig, 3),
+        (EntityType::OakBoat, 3),
+    ] {
+        let entity = ClientEntity {
+            network_id: 1,
+            uuid: Uuid::nil(),
+            kind,
+        };
+        assert_eq!(entity.interpolation_length(&data), length, "{kind:?}");
+    }
+}
