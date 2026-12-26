@@ -376,12 +376,12 @@ that stops and starts again in one tick gives no packet.
 ## 5. The values of plugins
 
 **DBGV-PLG-001** (`design`, semantic, confidence: medium). The observer is the author of a plugin. A plugin
-can set or clear a value of `entity_paths` or `goal_selectors` for an entity. The value goes to the receivers
-by the rules of section 2. A plugin thus shows the path of an entity that does not use the navigation of
-`pathfinding.md`.
+can set or clear a value of `entity_paths` or `goal_selectors` for an entity that is not a player. A value for a
+player has no effect. The value goes to the receivers by the rules of section 2. A plugin thus shows the path of
+an entity that does not use the navigation of `pathfinding.md`.
 
-A value stays until the server or a plugin sets or clears the value of that type for that entity. The last
-change of a tick holds. When the entity is removed, its values end. DBGV-PTH-007 also applies to the
+A value stays until the server or a plugin sets or clears the value of that type for that entity. This is also
+true for a value that a plugin sets before the first player can see the entity. The last change of a tick holds. When the entity is removed, its values end. DBGV-PTH-007 also applies to the
 countdown of a plugin value. A plugin cannot add a type, because a vanilla client cannot decode it.
 
 ## 6. The vanilla client
