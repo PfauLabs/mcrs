@@ -4,7 +4,6 @@ use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
-use mcrs_minecraft_mob_control::PathResult;
 use mcrs_minecraft_path::Node;
 use mcrs_test_alloc::allocations;
 use mcrs_voxel::BlockPos;
@@ -25,13 +24,7 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body
             BlockPos::new(2, 1, 0),
         ]);
         assert_eq!(
-            follower.accept(
-                PathResult::Search(&mut route.clone()),
-                1.5,
-                &input,
-                |_| false,
-                |_| false
-            ),
+            follower.accept(&mut route.clone(), 1.5, &input, |_| false, |_| false),
             PathAcceptance::Changed
         );
         let offset = if width < 1.0 { 0.5 } else { 1.5 };
@@ -60,13 +53,7 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body
         input.position = DVec3::new(2.5, 1.0, 0.5);
         assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::Done));
         assert_eq!(
-            follower.accept(
-                PathResult::Search(&mut route),
-                1.0,
-                &input,
-                |_| false,
-                |_| false
-            ),
+            follower.accept(&mut route, 1.0, &input, |_| false, |_| false),
             PathAcceptance::Changed
         );
         assert_eq!(follower.path().unwrap().next, 0);
@@ -226,7 +213,7 @@ fn fol_001_floatable_columns_supply_temporary_height_with_a_sixteen_block_scan_l
         };
         let mut follower = Follower::default();
         follower.accept(
-            PathResult::Search(&mut path([BlockPos::new(3, 4, 0)])),
+            &mut path([BlockPos::new(3, 4, 0)]),
             1.0,
             &input,
             |_| false,
@@ -271,14 +258,12 @@ fn fol_004_a_new_next_node_restarts_the_timeout_including_the_origin() {
         assert_eq!(follower.path().unwrap().next, 1);
         for tick in [119, 120] {
             input.tick = tick;
+            let mut same = path([
+                BlockPos::new(first_x, 0, 0),
+                BlockPos::new(first_x + 1, 0, 0),
+            ]);
             assert_eq!(
-                follower.accept(
-                    PathResult::Current,
-                    2.0,
-                    &input,
-                    |_| panic!("current paths skip the cauldron rule"),
-                    |_| false
-                ),
+                follower.accept(&mut same, 2.0, &input, |_| false, |_| false),
                 PathAcceptance::Same
             );
             assert_eq!(step(&mut follower, &input).ended, None);
@@ -320,16 +305,8 @@ fn warm_acceptances_and_multi_node_steps_reuse_their_buffers_without_allocations
     for index in 0..1000 {
         found.clear();
         found.nodes.push(Node::new(BlockPos::new(10, 0, 0)));
-        found.nodes.push(Node::new(ends[index % 2]));
-        follower.accept(
-            PathResult::Search(&mut found),
-            1.0,
-            &input,
-            |_| false,
-            |_| false,
-        );
-        std::hint::black_box(step(&mut follower, &input));
-        follower.accept(PathResult::Current, 1.0, &input, |_| false, |_| false);
+        found.nodes.push(Node::new(ends[index / 2 % 2]));
+        follower.accept(&mut found, 1.0, &input, |_| false, |_| false);
         std::hint::black_box(step(&mut follower, &input));
     }
     assert_eq!(

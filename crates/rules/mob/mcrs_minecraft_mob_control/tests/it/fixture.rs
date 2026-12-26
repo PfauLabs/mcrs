@@ -9,7 +9,6 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::FollowerStep;
 use mcrs_minecraft_mob_control::LookDefaults;
-use mcrs_minecraft_mob_control::PathResult;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
@@ -56,13 +55,7 @@ pub(super) fn path(positions: impl IntoIterator<Item = BlockPos>) -> Path {
 
 pub(super) fn following(mut route: Path, input: &ControlInput) -> Follower {
     let mut follower = Follower::default();
-    follower.accept(
-        PathResult::Search(&mut route),
-        1.0,
-        input,
-        |_| false,
-        |_| false,
-    );
+    follower.accept(&mut route, 1.0, input, |_| false, |_| false);
     follower
 }
 

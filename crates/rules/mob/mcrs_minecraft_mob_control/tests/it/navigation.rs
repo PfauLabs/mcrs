@@ -248,11 +248,28 @@ fn ord_005_a_request_without_a_path_ends_the_order_unless_an_entity_order_still_
             rig.compare(BlockPos::new(5, 0, 0));
             rig.accept(Some(&mut line(5)));
         }
-        rig.order(target, 0);
+        let mut order = PathOrder::to(target);
+        order.reach = 0;
+        order.speed_modifier = 2.0;
+        rig.go(order);
         assert!(rig.compare(BlockPos::new(9, 0, 0)).is_some());
         rig.accept(None);
         assert_eq!(rig.progress(), progress, "{target:?} {walks}");
-        assert_eq!(rig.walk.path().is_some(), progress == Progress::Running);
+        let kept = line(5);
+        assert_eq!(
+            rig.walk.path(),
+            (progress == Progress::Running).then_some(&kept)
+        );
+        if progress == Progress::Running {
+            let followed = rig
+                .walk
+                .step(&mut rig.navigation, &rig.input, |_| false, |_| None);
+            assert_eq!(
+                followed.wanted.map(|wanted| wanted.speed_modifier),
+                Some(1.0),
+                "a search without a path keeps the speed of the path"
+            );
+        }
     }
     let mut rig = Rig::new();
     rig.order(QUARRY, 0);

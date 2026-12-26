@@ -61,35 +61,26 @@ impl Follower {
 
     pub fn accept(
         &mut self,
-        mut result: PathResult<'_>,
+        path: &mut Path,
         speed_modifier: f32,
         input: &ControlInput,
         is_cauldron: impl Fn(BlockPos) -> bool,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
     ) -> PathAcceptance {
-        if let PathResult::Search(path) = &mut result {
-            raise_cauldrons(path, is_cauldron);
-        }
-        let outcome = acceptance(&self.path, &result);
-        if matches!(result, PathResult::NoPathToEntity) {
-            return outcome;
-        }
+        raise_cauldrons(path, is_cauldron);
+        let outcome = acceptance(&self.path, &path.nodes, path.next);
         if outcome == PathAcceptance::Dropped {
             self.drop_path();
             return outcome;
         }
-        if let PathResult::Search(path) = result {
-            if outcome == PathAcceptance::Changed {
-                mem::swap(&mut self.path, path);
-            } else {
-                self.path.target = path.target;
-                self.path.reach = path.reach;
-                self.path.status = path.status;
-            }
-        }
         if outcome == PathAcceptance::Changed {
+            mem::swap(&mut self.path, path);
             self.leg_start = input.position;
             self.start_path(temporary_position(input, has_floatable_fluid));
+        } else {
+            self.path.target = path.target;
+            self.path.reach = path.reach;
+            self.path.status = path.status;
         }
         self.speed_modifier = speed_modifier;
         outcome
@@ -336,23 +327,7 @@ pub enum PathAcceptance {
 }
 
 #[must_use]
-fn acceptance(current: &Path, result: &PathResult<'_>) -> PathAcceptance {
-    match result {
-        PathResult::NoPathToEntity => PathAcceptance::Same,
-        PathResult::NoPath => PathAcceptance::Dropped,
-        PathResult::Current => {
-            if current.next < current.nodes.len() {
-                PathAcceptance::Same
-            } else {
-                PathAcceptance::Dropped
-            }
-        }
-        PathResult::Search(result) => nodes_acceptance(current, &result.nodes, result.next),
-    }
-}
-
-#[must_use]
-fn nodes_acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
+fn acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
     if next >= nodes.len() {
         PathAcceptance::Dropped
     } else if current.next < current.nodes.len()
@@ -367,15 +342,6 @@ fn nodes_acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptan
     } else {
         PathAcceptance::Changed
     }
-}
-
-#[derive(Debug, PartialEq)]
-#[non_exhaustive]
-pub enum PathResult<'p> {
-    Search(&'p mut Path),
-    Current,
-    NoPath,
-    NoPathToEntity,
 }
 
 fn raise_cauldrons(path: &mut Path, is_cauldron: impl Fn(BlockPos) -> bool) {

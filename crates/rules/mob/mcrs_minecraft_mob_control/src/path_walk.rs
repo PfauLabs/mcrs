@@ -1,9 +1,7 @@
 use crate::follower::{STUCK_TICKS, stuck_reach};
 use crate::move_control::mob_speed;
 use crate::navigation::{Command, HeldOrder};
-use crate::{
-    ControlInput, Follower, FollowerStep, Navigation, PathAcceptance, PathEnd, PathResult,
-};
+use crate::{ControlInput, Follower, FollowerStep, Navigation, PathAcceptance, PathEnd};
 use glam::DVec3;
 use mcrs_minecraft_mob_view::{PathFailure, PathTarget, Progress};
 use mcrs_minecraft_path::{Path, PathStatus};
@@ -205,19 +203,20 @@ impl PathWalk {
         }
         let keeps_path =
             ordered && matches!(held.target, PathTarget::Entity(_)) && self.follower.is_running();
-        let result = match found {
-            Some(path) => PathResult::Search(path),
-            None if keeps_path => PathResult::NoPathToEntity,
-            None => PathResult::NoPath,
+        let dropped = match found {
+            Some(path) => {
+                let acceptance = self.follower.accept(
+                    path,
+                    held.speed_modifier,
+                    input,
+                    is_cauldron,
+                    has_floatable_fluid,
+                );
+                acceptance == PathAcceptance::Dropped
+            }
+            None => !keeps_path,
         };
-        let acceptance = self.follower.accept(
-            result,
-            held.speed_modifier,
-            input,
-            is_cauldron,
-            has_floatable_fluid,
-        );
-        if acceptance == PathAcceptance::Dropped {
+        if dropped {
             self.end(navigation, Progress::Unreachable(PathFailure::NoWay));
         }
     }
