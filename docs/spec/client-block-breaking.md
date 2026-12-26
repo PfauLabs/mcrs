@@ -60,7 +60,7 @@ The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of 
 section "Semantics, not accidents". Each rule states its label and its kind. All rules in this
 document have the label `source_suggested`, except CBK-INP-008 and those of section 10.5.
 CBK-INP-008 has the label `source_suggested_black_box_confirmed`. The rules of section 10.5 have the
-label `design`.
+label `design`, and so do the parts of a rule that an entry of section 12 names.
 
 ### 0.3 ID prefixes
 
@@ -157,9 +157,56 @@ scaffolding have a second shape inside the outline shape. When the ray crosses t
 before the outline shape, the face comes from the second shape. The block position and the hit
 point do not change.
 
-**CBK-TGT-009** (`source_suggested`, semantic). The client also tests the entities along the ray.
-An entity hit that is nearer to the eye position than the block hit gives an entity target. This
-document does not state the entity test.
+**CBK-TGT-009** (`source_suggested`, semantic, confidence: medium). The client also tests the entities
+along the ray. A candidate is an aimable entity (CBK-TGT-011) that is not the camera entity. When the
+camera entity is an ender dragon, its parts are not candidates.
+
+1. The test uses the entity box of the candidate at its position of the current tick (`client-entities.md`,
+   section 0.1). It does not use the position between two ticks that a frame shows, also for the target
+   of a frame. The box of an `interaction` is that of CENTS-DATA-006.
+2. The client grows the box by the pick radius on each side. The pick radius is 1.0 for a shulker
+   bullet and for a projectile of the tag `#minecraft:redirectable_projectile`. It is 0 for each other
+   type. RCH-TGT-002 of `reach.md` gives the same value to a check of the server.
+3. The hit point is the first point of the ray in the grown box. When the eye position is in the box,
+   the hit point is the eye position, with the distance 0. A `sulfur_cube` with an item in its body
+   slot is the exception. The client ignores it while the eye position is in its box.
+4. A candidate that has the same root vehicle as the camera entity gives a hit only when the eye
+   position is in its box. Thus the vehicle of the player, and another passenger of that vehicle, do not
+   block the view of the player.
+5. The entity hit is the hit with the smallest distance. With an equal distance, the entity is
+   unspecified.
+6. An entity hit that is nearer to the eye position than the block hit gives an entity target. Else the
+   block hit gives the target.
+
+CBK-TGT-010 then applies to that one hit. An entity hit out of the entity range is a miss. The client
+does not take the block behind that entity.
+
+**CBK-TGT-011** (`source_suggested`, semantic, confidence: medium). The table states which entities are
+aimable. An entity that the client removed is not aimable. A type that the table does not name has the
+value of its category.
+
+| Category | Types | Aimable |
+|----------|-------|---------|
+| living entity | each type | yes, with the exceptions below |
+| living entity | `player` in the game mode `spectator` | no |
+| living entity | `armor_stand` with the marker flag (CENTS-DATA-005) | no |
+| living entity | `ender_dragon`, the whole body | no |
+| part of a multipart entity | each of the parts of an `ender_dragon` | yes |
+| vehicle | each boat and each raft, with or without a chest; each minecart type | yes |
+| entity on a block | `item_frame`, `glow_item_frame`, `painting`, `leash_knot`, `cushion` | yes |
+| projectile | each type | no, with the exceptions below |
+| projectile | `shulker_bullet` | yes |
+| projectile | a type of the tag `#minecraft:redirectable_projectile`. The vanilla data pack has `fireball`, `wind_charge` and `breeze_wind_charge` there. | yes. An arrow or a trident of the tag is not aimable while it is in the ground |
+| other | `end_crystal`, `interaction`, `falling_block`, `tnt` | yes |
+| other | each other type, for example `item`, `experience_orb`, `area_effect_cloud`, `lightning_bolt`, `marker`, `evoker_fangs`, `eye_of_ender` and the three displays | no |
+
+- An invisible entity is aimable.
+- A living entity in the dying state is not aimable in mcrs. CBK-DEV-001 records the difference.
+- The content of the tag is in `data/minecraft/tags/entity_type/redirectable_projectile.json` of the client
+  jar. The client uses the tag that the server sends.
+
+`spectator-camera.md`, SPC-ACT-005, uses the same set for the server. Its experiment S1 confirms the
+value of some types.
 
 **CBK-TGT-010** (`source_suggested`, semantic). The target is a miss in each of these cases:
 
@@ -799,8 +846,10 @@ client changes no light, and the meshes of the world become complete.
   and the vanilla server closes the connection. A player cannot reach this value in normal use.
 - **CU2**: a record that outlives its chunk (CBK-PRD-011). The old server state can overwrite a
   newer chunk. This can be a defect of the reference. No experiment shows it yet.
-- **CU3**: the entity test of the ray, and the effect of the component `minecraft:attack_range` on
-  the target. CBK-TGT-009 states only the order of a block hit and an entity hit.
+- **CU3**: the effect of the component `minecraft:attack_range` of the main-hand item on the target. The
+  client first does another entity test with the distances of the component, and it does the test of
+  CBK-TGT-009 when that test finds no entity. `reach.md`, RCH-RNG-002 and RCH-CMP-002, states what a
+  server must accept. No rule states the exact hit point of the client.
 - **CU6**: a survival hold on a block that comes back after a finish. The server can refuse the
   finish and send the old block again. The vanilla client then adds progress to the old break, and
   later sends the action 3 with no action 0 before it. This can be a defect of the reference.
@@ -814,7 +863,33 @@ client changes no light, and the meshes of the world become complete.
   after it. CBK-LGT-009 states that the older light then stays. No experiment shows this with a
   vanilla server, which sends the light of a break after the block change.
 
-## 12. Experiments
+## 12. Intentional deviations
+
+### CBK-DEV-001: The crosshair ignores a dying entity
+
+- **Rule:** CBK-TGT-011.
+- **Reference:** a living entity in the dying state stays aimable until the client removes it. An attack
+  then hits the corpse and has no effect.
+- **Reason:** a player expects to hit the entity behind a corpse. This is the client side of ATK-DEV-001
+  of `player-attack.md`.
+- **Visible to the client:** yes. The target goes through the corpse. An attack in the first 20 ticks
+  after a kill can hit the next entity or start to break a block.
+- **Bug reference:** MC-1246.
+- **Test:** a differential test does not aim at a dying entity.
+
+### CBK-DEV-002: The entity that contains the eye is the nearest one
+
+- **Rule:** CBK-TGT-009, items 4 and 5.
+- **Reference:** when the eye position is in the box of one entity, a later entity of the search can
+  replace it. That entity can also have the same root vehicle as the camera entity. The result then
+  depends on the order of the search.
+- **Reason:** the order of the search has no meaning for a player.
+- **Visible to the client:** yes, only while the eye position is in the box of an entity and another
+  entity is on the ray.
+- **Bug reference:** none.
+- **Test:** a differential test does not put the eye position in the box of an entity.
+
+## 13. Experiments
 
 Use a vanilla client and a vanilla server of the game version in the table at the top of this
 document, with `online-mode=false` and `level-type=minecraft:flat`. Put a proxy between the client
@@ -842,3 +917,4 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X18 | Let the proxy send 50 `light_update` packets in one burst. Count the frames until the last one shows. | CBK-LGT-007 |
 | X19 | Record the screen at a high frame rate while you break a block next to a torch, with each value of `options.prioritizeChunkUpdates`. Compare the frame of the block with the frame of the light. | CBK-LGT-011, CBK-LGT-012 |
 | X20 | In spectator mode, press the attack input on stone, on the sky and on a pig with the entity id 1. Hold each press for 3 ticks. The input is `tools/vanilla-server/experiments/client-block-breaking/spectator-input.txt`. Each press sends one `spectator_action`. Its value is 0 on stone, 0 on the sky and 2 on the pig. The client sends no `player_action` and no `punch`. | CBK-INP-008 |
+| X21 | Aim at each entity type of CBK-TGT-011 from 2 blocks, with a wall behind it. Press the use input. Record the packets. An aimable entity gives a packet with its network id, and each other entity gives a use of the wall. Repeat 0.9 blocks beside a `fireball` that does not move, and in a boat with a second passenger. | CBK-TGT-009, CBK-TGT-011 |
