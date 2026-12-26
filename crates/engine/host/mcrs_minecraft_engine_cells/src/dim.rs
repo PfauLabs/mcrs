@@ -126,9 +126,13 @@ pub fn close_dimensions(app: &mut App) -> Vec<Entity> {
     let closing = mem::take(&mut queue.0);
     for &entity in &closing {
         let world = app.world_mut();
+        let key = world
+            .get_resource::<RunningDimensions>()
+            .and_then(|running| running.iter().find(|row| row.label == entity))
+            .map(|row| row.key.clone());
         let removed = world
             .get_resource_mut::<DimCells>()
-            .is_some_and(|mut dim_cells| dim_cells.remove(entity));
+            .is_some_and(|mut dim_cells| dim_cells.remove(entity, key));
         if !removed && world.get_entity(entity).is_ok() {
             warn!(?entity, "an entity that closes names no dimension world");
         }

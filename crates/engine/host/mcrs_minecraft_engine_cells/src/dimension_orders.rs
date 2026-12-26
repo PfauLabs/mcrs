@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_dimensions::{
     StartList,
 };
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_region_disk::region_dir;
 use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
@@ -38,7 +37,7 @@ use crate::dimension_door::{ClosedDoor, DimensionDoors};
 use crate::folder_claims::{Claimed, FolderClaims, TakenLock};
 use crate::resolve_dimension::{
     AskedDimension, DimensionSources, OpeningAsk, ResolvedDimension, WorldAccess, WorldFolder,
-    WorldValues,
+    WorldValues, dimension_folder,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -77,7 +76,12 @@ pub(crate) fn hold_orders(host: &mut World, label: Entity, orders: Vec<Dimension
     if orders.is_empty() {
         return;
     }
-    let Some(key) = host.get::<ResourceKeyBuf<Dimension>>(label).cloned() else {
+    let retiring = || host.get_resource::<DimCells>()?.retiring_key(label);
+    let Some(key) = host
+        .get::<ResourceKeyBuf<Dimension>>(label)
+        .or_else(retiring)
+        .cloned()
+    else {
         return;
     };
     let caller = CallingDimension { key, label };
@@ -274,10 +278,14 @@ pub(crate) fn carry_out_orders(
     }));
     arrived.sort_by(|left, right| left.caller.dimension().cmp(&right.caller.dimension()));
     held.append(arrived);
+    let mut blocked = BTreeSet::new();
     for called in mem::take(held) {
         let key = &called.order.key;
-        let is_start = matches!(called.caller, Caller::Start(_));
-        let waits = (dimensions.first_start.is_some() && !is_start)
+        if dimensions.first_start.is_some() && !matches!(called.caller, Caller::Start(_)) {
+            held.push(called);
+            continue;
+        }
+        let waits = blocked.contains(key)
             || running.holds(key)
             || openings.opens(key)
             || dimensions
@@ -287,6 +295,7 @@ pub(crate) fn carry_out_orders(
             || (matches!(called.order.action, DimensionAction::Delete)
                 && deleted.is_emptied_later());
         if waits {
+            blocked.insert(key.clone());
             held.push(called);
             continue;
         }
@@ -604,7 +613,7 @@ pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
 }
 
 fn start_list_is_resolved(host: &World) -> bool {
-    start_orders_left_behind(
+    start_orders_passed(
         host.get_resource::<DeletedFolder>(),
         host.get_resource::<CalledOrders>(),
         host.get_resource::<RunningOrders>(),
@@ -612,7 +621,7 @@ fn start_list_is_resolved(host: &World) -> bool {
     )
 }
 
-fn start_orders_left_behind(
+fn start_orders_passed(
     deleted: Option<&DeletedFolder>,
     called: Option<&CalledOrders>,
     running: Option<&RunningOrders>,
@@ -642,7 +651,7 @@ fn no_start_order_is_left(
     running: Option<Res<RunningOrders>>,
 ) -> bool {
     start_list.is_none()
-        || start_orders_left_behind(
+        || start_orders_passed(
             deleted.as_deref(),
             called.as_deref(),
             running.as_deref(),
@@ -653,7 +662,6 @@ fn no_start_order_is_left(
 pub(crate) fn answer_ended_openings(
     mut openings: ResMut<Openings>,
     mut running: ResMut<RunningOrders>,
-    mut called: ResMut<CalledOrders>,
     mut claims: ResMut<FolderClaims>,
     mut answers: OrderAnswers,
 ) {
@@ -668,36 +676,11 @@ pub(crate) fn answer_ended_openings(
             }
             Err(error) => {
                 claims.release_failed(&dimension);
-                let text = error.to_string();
                 if let Some((order, _)) = own {
-                    answers.send(order, Err(error));
-                }
-                for order in called.take_openings_of(&dimension) {
-                    let error = DimensionError::EarlierOpening(text.clone());
                     answers.send(order, Err(error));
                 }
             }
         }
-    }
-}
-
-impl CalledOrders {
-    fn take_openings_of(&mut self, key: &ResourceKeyBuf<Dimension>) -> Vec<CalledOrder> {
-        let mut only_openings = true;
-        self.held
-            .extract_if(.., |called| {
-                if called.order.key != *key {
-                    return false;
-                }
-                only_openings &= matches!(
-                    called.order.action,
-                    DimensionAction::Create(_)
-                        | DimensionAction::Open
-                        | DimensionAction::OpenOrCreate(_)
-                );
-                only_openings
-            })
-            .collect()
     }
 }
 
@@ -833,27 +816,24 @@ impl DimensionHost<'_, '_> {
             return Err(DimensionError::NoFileToOpenAtStart);
         }
         let save = self.save.as_ref().ok_or(DimensionError::NoWriteRight)?;
-        Ok(match (open_at_start, settings) {
-            (OpenAtStart::No, _) => orders.change_start_list(&save.0, key, StartListChange::Remove),
-            (OpenAtStart::Yes, Some((_, &autosave))) => orders.change_start_list(
-                &save.0,
-                key,
-                StartListChange::Put(StartDimension { autosave }),
-            ),
-            (OpenAtStart::Yes, None) => {
-                let sources = self.sources(key)?;
-                let update = orders.start_list.update(
-                    save.0.clone(),
-                    key.clone(),
-                    StartListChange::PutIfAbsent,
-                );
-                Progress::Running(OrderStep::Reading(IoTaskPool::get().spawn(async move {
-                    sources.check_saved()?;
-                    update.write().await?;
-                    Ok(DimensionOutcome::Done)
-                })))
+        let sources = self.sources(key)?;
+        let change = match (open_at_start, settings) {
+            (OpenAtStart::No, _) => StartListChange::Remove,
+            (OpenAtStart::Yes, Some((_, &autosave))) => {
+                StartListChange::Put(StartDimension { autosave })
             }
-        })
+            (OpenAtStart::Yes, None) => StartListChange::PutIfAbsent,
+        };
+        let update = orders
+            .start_list
+            .update(save.0.clone(), key.clone(), change);
+        Ok(Progress::Running(OrderStep::Reading(
+            IoTaskPool::get().spawn(async move {
+                sources.check_open_at_start(open_at_start)?;
+                update.write().await?;
+                Ok(DimensionOutcome::Done)
+            }),
+        )))
     }
 
     fn check_deletion(
@@ -874,9 +854,7 @@ impl DimensionHost<'_, '_> {
                 None => DimensionError::NoRecipe,
             });
         };
-        let folder = region_dir(&save.0, key)
-            .and_then(|regions| regions.parent().map(Path::to_owned))
-            .ok_or(DimensionError::OutsideSave)?;
+        let folder = dimension_folder(&save.0, key)?;
         let world = save.0.clone();
         let dimension = key.clone();
         let listed: Vec<_> = self

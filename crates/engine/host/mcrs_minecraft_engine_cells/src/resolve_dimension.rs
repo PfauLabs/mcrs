@@ -88,7 +88,13 @@ pub(crate) struct ResolvedDimension {
 struct SavedDimension {
     recipe: DimensionRecipe,
     storage: DimensionStorage,
-    unused_source: Option<RecipeSource>,
+    source: SavedSource,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SavedSource {
+    OwnFile { unused: Option<RecipeSource> },
+    Other,
 }
 
 impl DimensionSources {
@@ -111,7 +117,8 @@ impl DimensionSources {
                     .first_difference(&saved.recipe, &asked.recipe)?
                     .map_or(DimensionOutcome::Loaded, DimensionOutcome::LoadedOther);
                 Ok(ResolvedDimension {
-                    start_change: self.writes_world().then(|| asked.start_change()),
+                    start_change: (self.writes_world() && saved.source != SavedSource::Other)
+                        .then(|| asked.start_change()),
                     ..self.load(saved, asked.autosave, outcome)?
                 })
             }
@@ -121,8 +128,17 @@ impl DimensionSources {
         }
     }
 
-    pub(crate) fn check_saved(&self) -> Result<(), DimensionError> {
-        self.saved()?.map(|_| ()).ok_or(DimensionError::NoRecipe)
+    pub(crate) fn check_open_at_start(&self, asked: OpenAtStart) -> Result<(), DimensionError> {
+        match self.saved() {
+            Ok(Some(SavedDimension {
+                source: SavedSource::Other,
+                ..
+            })) => Err(DimensionError::NoFileToOpenAtStart),
+            Ok(Some(_)) => Ok(()),
+            Ok(None) | Err(_) if asked == OpenAtStart::No => Ok(()),
+            Ok(None) => Err(DimensionError::NoRecipe),
+            Err(error) => Err(error),
+        }
     }
 
     fn saved(&self) -> Result<Option<SavedDimension>, DimensionError> {
@@ -132,7 +148,9 @@ impl DimensionSources {
                     return Ok(Some(SavedDimension {
                         recipe,
                         storage: folder.map_or(DimensionStorage::World, DimensionStorage::Folder),
-                        unused_source: self.source_beside_file(),
+                        source: SavedSource::OwnFile {
+                            unused: self.source_beside_file(),
+                        },
                     }));
                 }
                 Err(SaveError::Missing { .. }) => {}
@@ -163,7 +181,7 @@ impl DimensionSources {
         SavedDimension {
             recipe,
             storage: DimensionStorage::World,
-            unused_source: None,
+            source: SavedSource::Other,
         }
     }
 
@@ -179,10 +197,7 @@ impl DimensionSources {
         let Some(world) = &self.world else {
             return Ok(None);
         };
-        region_dir(&world.path, &self.dimension)
-            .and_then(|regions| regions.parent().map(Path::to_owned))
-            .map(Some)
-            .ok_or(DimensionError::OutsideSave)
+        dimension_folder(&world.path, &self.dimension).map(Some)
     }
 
     fn first_difference(
@@ -212,7 +227,7 @@ impl DimensionSources {
         SavedDimension {
             recipe,
             storage,
-            unused_source,
+            source,
         }: SavedDimension,
         autosave: Autosave,
         outcome: DimensionOutcome,
@@ -229,7 +244,10 @@ impl DimensionSources {
             new_file: None,
             start_change: None,
             outcome,
-            unused_source,
+            unused_source: match source {
+                SavedSource::OwnFile { unused } => unused,
+                SavedSource::Other => None,
+            },
         })
     }
 
@@ -315,6 +333,15 @@ impl DimensionSources {
         let world = world.map(|world| world.path.as_path());
         NamedFolder::find(path, access, absent, world).map(Some)
     }
+}
+
+pub(crate) fn dimension_folder(
+    world: &Path,
+    key: &ResourceKeyBuf<Dimension>,
+) -> Result<PathBuf, DimensionError> {
+    region_dir(world, key)
+        .and_then(|regions| regions.parent().map(Path::to_owned))
+        .ok_or(DimensionError::OutsideSave)
 }
 
 fn same_storage(saved: &DimensionStorage, asked: &DimensionStorage) -> Result<bool, SaveError> {
