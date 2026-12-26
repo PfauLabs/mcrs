@@ -141,7 +141,7 @@ impl LightJob {
         } = self;
 
         let fill = tracing::info_span!("light_fill").entered();
-        let (block_field, sky_field) = fill_fields(&layout, &published);
+        let (mut block_field, mut sky_field) = fill_fields(&layout, &published);
         drop(fill);
 
         let seed = tracing::info_span!("light_seed").entered();
@@ -152,17 +152,15 @@ impl LightJob {
             published: &published,
             erase_plan: &erase_plan,
             sky_floors: &sky_floors,
-            block_field: &block_field,
-            sky_field: &sky_field,
             dark,
         });
-        let (block_seeds, sky_seeds) = seeder.seeds();
+        let (block_seeds, sky_seeds) = seeder.seeds(&mut block_field, &mut sky_field);
         drop(seed);
 
         let relax_span = tracing::info_span!("light_relax").entered();
         let table = SpreadTable::new(&layout, &blocks, &registry);
-        let block_rounds = relax(&block_field, &table, &blocks, &registry, block_seeds);
-        let sky_rounds = relax(&sky_field, &table, &blocks, &registry, sky_seeds);
+        let block_rounds = relax(&mut block_field, &table, &blocks, &registry, block_seeds);
+        let sky_rounds = relax(&mut sky_field, &table, &blocks, &registry, sky_seeds);
         drop(relax_span);
 
         let _read_back = tracing::info_span!("light_read_back").entered();
@@ -243,8 +241,6 @@ struct Seeder<'a> {
     published: &'a [Option<(LightStorage, LightStorage)>],
     erase_plan: &'a ErasePlan,
     sky_floors: &'a [Option<Arc<SkyFloor>>],
-    block_field: &'a LightField,
-    sky_field: &'a LightField,
     dark: bool,
     sky_frontiers: Vec<Option<SkyFrontier>>,
     new_sections: Vec<bool>,
@@ -257,8 +253,6 @@ struct SeederInput<'a> {
     published: &'a [Option<(LightStorage, LightStorage)>],
     erase_plan: &'a ErasePlan,
     sky_floors: &'a [Option<Arc<SkyFloor>>],
-    block_field: &'a LightField,
-    sky_field: &'a LightField,
     dark: bool,
 }
 
@@ -271,8 +265,6 @@ impl<'a> Seeder<'a> {
             published,
             erase_plan,
             sky_floors,
-            block_field,
-            sky_field,
             dark,
         } = input;
         let sky_frontiers: Vec<Option<SkyFrontier>> = (0..layout.column_count())
@@ -303,18 +295,20 @@ impl<'a> Seeder<'a> {
             published,
             erase_plan,
             sky_floors,
-            block_field,
-            sky_field,
             dark,
             sky_frontiers,
             new_sections,
         }
     }
 
-    fn seeds(&self) -> (Vec<CellIndex>, Vec<CellIndex>) {
+    fn seeds(
+        &self,
+        block_field: &mut LightField,
+        sky_field: &mut LightField,
+    ) -> (Vec<CellIndex>, Vec<CellIndex>) {
         let section_count = self.layout.section_count();
         let per_section: Vec<SectionSeeds> = (0..section_count)
-            .map(|section_index| self.seed_section(section_index))
+            .map(|section_index| self.seed_section(section_index, block_field, sky_field))
             .collect();
         let (block, sky): (Vec<Vec<CellIndex>>, Vec<Vec<CellIndex>>) = per_section
             .into_iter()
@@ -323,8 +317,13 @@ impl<'a> Seeder<'a> {
         (block.concat(), sky.concat())
     }
 
-    fn seed_section(&self, section_index: usize) -> SectionSeeds {
-        let mut section = SectionSeeder::new(self, section_index);
+    fn seed_section(
+        &self,
+        section_index: usize,
+        block_field: &mut LightField,
+        sky_field: &mut LightField,
+    ) -> SectionSeeds {
+        let mut section = SectionSeeder::new(self, section_index, block_field, sky_field);
         if !self.blocks.section_holds_light(section_index) {
             return section.seeds;
         }
@@ -345,7 +344,9 @@ impl<'a> Seeder<'a> {
                 .frontier
                 .is_some_and(|frontier| frontier.clears(section.base_y()))
         {
-            self.sky_field.set_section(section_index, LightLevel::MAX);
+            section
+                .sky_field
+                .set_section(section_index, LightLevel::MAX);
             return section.seeds;
         }
 
@@ -400,6 +401,8 @@ struct ErasedCell {
 
 struct SectionSeeder<'a> {
     seeder: &'a Seeder<'a>,
+    block_field: &'a mut LightField,
+    sky_field: &'a mut LightField,
     index: usize,
     base: CellIndex,
     pos: SectionPos,
@@ -410,11 +413,18 @@ struct SectionSeeder<'a> {
 }
 
 impl<'a> SectionSeeder<'a> {
-    fn new(seeder: &'a Seeder<'a>, index: usize) -> Self {
+    fn new(
+        seeder: &'a Seeder<'a>,
+        index: usize,
+        block_field: &'a mut LightField,
+        sky_field: &'a mut LightField,
+    ) -> Self {
         let pos = seeder.layout.section_pos(index);
         let column_index = seeder.layout.column_index(index);
         Self {
             seeder,
+            block_field,
+            sky_field,
             index,
             base: seeder.layout.section_base(index),
             pos,
@@ -449,16 +459,21 @@ impl<'a> SectionSeeder<'a> {
     }
 
     fn seed_kept(&mut self, index: CellIndex, sky_holds: impl FnOnce() -> bool) {
-        let Seeder {
-            block_field,
-            sky_field,
-            dark,
-            ..
-        } = *self.seeder;
-        if !dark && block_field.get(index).is_some_and(|level| !level.is_zero()) {
+        let dark = self.seeder.dark;
+        if !dark
+            && self
+                .block_field
+                .get(index)
+                .is_some_and(|level| !level.is_zero())
+        {
             self.seeds.block.push(index);
         }
-        if sky_field.get(index).is_some_and(|level| !level.is_zero()) && sky_holds() {
+        if self
+            .sky_field
+            .get(index)
+            .is_some_and(|level| !level.is_zero())
+            && sky_holds()
+        {
             self.seeds.sky.push(index);
         }
     }
@@ -474,12 +489,11 @@ impl<'a> SectionSeeder<'a> {
 
     fn raise_sky(&mut self, floors: &SkyFloor) {
         let base_y = self.base_y();
-        let sky_field = self.seeder.sky_field;
         if self
             .frontier
             .is_some_and(|frontier| frontier.clears(base_y))
         {
-            sky_field.set_section(self.index, LightLevel::MAX);
+            self.sky_field.set_section(self.index, LightLevel::MAX);
             return;
         }
         let (base_x, base_z) = (self.base_x(), self.base_z());
@@ -492,10 +506,10 @@ impl<'a> SectionSeeder<'a> {
                 let y = base_y + ly as i32;
                 let local_index = (ly << (2 * SectionPos::BITS)) | column;
                 let index = self.base | local_index as u32;
-                if y < floor || sky_field.get(index) == Some(LightLevel::MAX) {
+                if y < floor || self.sky_field.get(index) == Some(LightLevel::MAX) {
                     continue;
                 }
-                sky_field.set(index, LightLevel::MAX);
+                self.sky_field.set(index, LightLevel::MAX);
                 if self.holds(local_index, y) {
                     self.seeds.sky.push(index);
                 }
@@ -538,12 +552,7 @@ impl<'a> SectionSeeder<'a> {
     }
 
     fn seed_boxed(&mut self, bounds: Option<BoundingBox>, emission: &Emission<'_>) {
-        let Seeder {
-            block_field,
-            sky_field,
-            dark,
-            ..
-        } = *self.seeder;
+        let dark = self.seeder.dark;
         let fresh = self
             .seeder
             .published
@@ -573,7 +582,7 @@ impl<'a> SectionSeeder<'a> {
             }
         }
         if !partial && !dark && !emits && !fresh {
-            block_field.set_section(self.index, LightLevel::ZERO);
+            self.block_field.set_section(self.index, LightLevel::ZERO);
         }
         if !partial
             && self.floors.is_some()
@@ -585,13 +594,13 @@ impl<'a> SectionSeeder<'a> {
                 for local in LocalPos::all() {
                     let index = self.base | local.index() as u32;
                     let level = emission.at(local);
-                    block_field.set(index, level);
+                    self.block_field.set(index, level);
                     if !level.is_zero() {
                         self.seeds.block.push(index);
                     }
                 }
             }
-            sky_field.set_section(self.index, LightLevel::MAX);
+            self.sky_field.set_section(self.index, LightLevel::MAX);
             return;
         }
         let lowest = floor.iter().copied().min().unwrap_or(i32::MAX);
@@ -624,35 +633,25 @@ impl<'a> SectionSeeder<'a> {
     }
 
     fn seed_erased(&mut self, cell: &ErasedCell, emission: Option<&Emission<'_>>) {
-        let Seeder {
-            block_field,
-            sky_field,
-            ..
-        } = *self.seeder;
         if let Some(emission) = emission {
             let level = emission.at(LocalPos::from_index(cell.local_index));
-            block_field.set(cell.index, level);
+            self.block_field.set(cell.index, level);
             if !level.is_zero() {
                 self.seeds.block.push(cell.index);
             }
         }
         if cell.above_floor {
-            sky_field.set(cell.index, LightLevel::MAX);
+            self.sky_field.set(cell.index, LightLevel::MAX);
             if self.holds(cell.local_index, cell.y) {
                 self.seeds.sky.push(cell.index);
             }
         } else if !cell.fresh {
-            sky_field.set(cell.index, LightLevel::ZERO);
+            self.sky_field.set(cell.index, LightLevel::ZERO);
         }
     }
 
     fn seed_cells(&mut self, emission: &Emission<'_>) {
-        let Seeder {
-            block_field,
-            sky_field,
-            dark,
-            ..
-        } = *self.seeder;
+        let dark = self.seeder.dark;
         let capacity = match self.erase {
             SectionErase::None => 0,
             _ => LocalPos::COUNT / 8,
@@ -672,7 +671,7 @@ impl<'a> SectionSeeder<'a> {
             if erased {
                 if !dark {
                     let level = emission.at(local);
-                    block_field.set(index, level);
+                    self.block_field.set(index, level);
                     if !level.is_zero() {
                         self.seeds.block.push(index);
                     }
@@ -686,7 +685,7 @@ impl<'a> SectionSeeder<'a> {
                 } else {
                     LightLevel::ZERO
                 };
-                sky_field.set(index, sky);
+                self.sky_field.set(index, sky);
                 if !sky.is_zero() && self.frontier.is_none_or(|f| f.holds(local, pos.y)) {
                     self.seeds.sky.push(index);
                 }

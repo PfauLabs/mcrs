@@ -90,24 +90,18 @@ const REMOVED_INDICES: [RemovedIndex; 7] = [
     },
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Index {
-    Kept(u8),
-    Removed,
-}
-
-fn index(kind: EntityType, index: u8) -> Index {
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
     let removed = (AGEABLE.contains(&kind) && index == AGE_LOCKED)
         || REMOVED_INDICES
             .iter()
             .any(|row| row.kind == kind && row.index == index);
     if removed {
-        return Index::Removed;
+        return None;
     }
     if AGEABLE.contains(&kind) && index > AGE_LOCKED {
-        return Index::Kept(index.saturating_sub(1));
+        return Some(index.saturating_sub(1));
     }
-    Index::Kept(index)
+    Some(index)
 }
 
 pub(crate) fn entity_data(
@@ -123,8 +117,8 @@ pub(crate) fn entity_data(
     };
     map_entity_data(hop, session, out, packet, |stacks, e, field| {
         let raw = *field.value();
-        let mapped = kind.map_or(Index::Kept(raw), |kind| index(kind, raw));
-        if let Index::Kept(mapped) = mapped
+        let mapped = kind.map_or(Some(raw), |kind| data_index(kind, raw));
+        if let Some(mapped) = mapped
             && mapped != raw
         {
             e.replace(field, &mapped)?;
@@ -152,13 +146,13 @@ pub(crate) fn entity_data(
             },
         )?;
         stacks.count(lost);
-        if written.is_none() && mapped != Index::Removed {
+        if written.is_none() && mapped.is_some() {
             stacks.count(1);
             return Ok(DataEntry::Removed);
         }
         Ok(match mapped {
-            Index::Removed => DataEntry::Removed,
-            Index::Kept(_) => DataEntry::Kept,
+            Some(_) => DataEntry::Kept,
+            None => DataEntry::Removed,
         })
     })?;
     Ok(Handled::Done)

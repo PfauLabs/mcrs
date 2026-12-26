@@ -11,17 +11,18 @@ use wesl::syntax::{ModulePath, PathOrigin};
 use wesl::{CompileOptions, Resolver};
 
 use crate::shader_layout::{
-    ANIMATION_FRAME_STRUCT, BindingCond, BindingDef, BindingKind, CAMERA_STRUCT, CULL_BINDINGS,
-    CULL_ORDERED, CULL_QUAD, DEPTH_PYRAMID_BINDINGS, DRAW_ARG_ROWS, DRAW_ARGS_WGSL_FIELDS,
-    GBUFFER_BINDINGS, HIZ_BINDINGS, HIZ_DOWN, HIZ_FROM_DEPTH, PARAMS_STRUCT, PRESENT_BINDINGS,
+    ANIMATION_FRAME_STRUCT, BLOCK_OUTLINE_VIEW_BINDINGS, BindingCond, BindingDef, BindingKind,
+    CAMERA_STRUCT, CULL_BINDINGS, CULL_ORDERED, CULL_QUAD, DEPTH_PYRAMID_BINDINGS, DRAW_ARG_ROWS,
+    DRAW_ARGS_WGSL_FIELDS, GBUFFER_BINDINGS, HIZ_BINDINGS, HIZ_DOWN, HIZ_FROM_DEPTH,
+    OUTLINE_FRAME_STRUCT, OUTLINE_STROKE_STRUCT, PARAMS_STRUCT, PRESENT_BINDINGS,
     RECONSTRUCTION_STRUCT, SECTION_DESC_STRUCT, SHOW_BINDINGS, SKY_STRUCT, SKY_TEXTURES_BINDINGS,
     SKY_VIEW_BINDINGS, SPRITE_ENTRY_STRUCT, Stages, TERRAIN_DRAW_BINDINGS, TERRAIN_VIEW_BINDINGS,
     TEXT_FRAME_STRUCT, TRANSPARENCY_BINDINGS, WORLD_TEXT_TEXTURES_BINDINGS,
     WORLD_TEXT_VIEW_BINDINGS,
 };
 use mcrs_minecraft_render_layout::{
-    AnimationFrame, CameraUniform, DrawArgs, Params, Reconstruction, SectionDesc, SkyUniform,
-    SpriteEntry, TextFrame,
+    AnimationFrame, CameraUniform, DrawArgs, OutlineFrame, OutlineStroke, Params, Reconstruction,
+    SectionDesc, SkyUniform, SpriteEntry, TextFrame,
 };
 
 fn generate_draw_arg_row(out: &mut String) {
@@ -58,6 +59,8 @@ fn generate_shared_types() -> String {
     RECONSTRUCTION_STRUCT.emit_rust(&mut out);
     SKY_STRUCT.emit_rust(&mut out);
     TEXT_FRAME_STRUCT.emit_rust(&mut out);
+    OUTLINE_FRAME_STRUCT.emit_rust(&mut out);
+    OUTLINE_STROKE_STRUCT.emit_rust(&mut out);
     if out.ends_with("\n\n") {
         out.pop();
     }
@@ -390,6 +393,8 @@ const IMPORT_GROUPS: &[&[ImportSource]] = &[
             path: "mcrs_minecraft_render_layout",
             symbols: &[
                 "CAMERA_SIZE",
+                "OUTLINE_FRAME_SIZE",
+                "OUTLINE_STROKE_SIZE",
                 "PARAMS_SIZE",
                 "RECONSTRUCTION_SIZE",
                 "SKY_SIZE",
@@ -416,8 +421,9 @@ fn emit_use(out: &mut String, path: &str, symbols: &[&str]) {
     }
     let _ = writeln!(out, "use {path}::{{");
     let mut line = String::from("   ");
-    for sym in symbols {
-        if line.len() + 1 + sym.len() + 1 >= 100 {
+    for (index, sym) in symbols.iter().enumerate() {
+        let max_width = if index + 1 == symbols.len() { 100 } else { 99 };
+        if line.len() + 1 + sym.len() + 1 > max_width {
             out.push_str(&line);
             out.push('\n');
             line.clear();
@@ -610,6 +616,17 @@ fn emit_world_text_bindings(out: &mut String) {
     );
 }
 
+fn emit_block_outline_bindings(out: &mut String) {
+    emit_group(
+        out,
+        "pub",
+        "BlockOutlineViewEntries",
+        "block outline view",
+        BLOCK_OUTLINE_VIEW_BINDINGS,
+        None,
+    );
+}
+
 struct BindingOwner {
     path: &'static str,
     emit: fn(&mut String),
@@ -647,6 +664,10 @@ const BINDING_OWNERS: &[BindingOwner] = &[
     BindingOwner {
         path: "../mcrs_minecraft_render/src/world_text_bindings.rs",
         emit: emit_world_text_bindings,
+    },
+    BindingOwner {
+        path: "../mcrs_minecraft_render/src/block_outline_bindings.rs",
+        emit: emit_block_outline_bindings,
     },
 ];
 
@@ -752,6 +773,11 @@ fn generate_wesl_files() -> Vec<(&'static str, String)> {
     world_text_layout.push('\n');
     emit_wgsl_bindings(&mut world_text_layout, 1, WORLD_TEXT_TEXTURES_BINDINGS);
 
+    let mut block_outline_layout = String::new();
+    OUTLINE_FRAME_STRUCT.emit_wgsl(&mut block_outline_layout);
+    OUTLINE_STROKE_STRUCT.emit_wgsl(&mut block_outline_layout);
+    emit_wgsl_bindings(&mut block_outline_layout, 0, BLOCK_OUTLINE_VIEW_BINDINGS);
+
     vec![
         ("src/shaders/include/frame.wesl", frame),
         ("src/shaders/include/section_layout.wesl", section_layout),
@@ -785,6 +811,10 @@ fn generate_wesl_files() -> Vec<(&'static str, String)> {
         (
             "src/shaders/include/world_text_layout.wesl",
             world_text_layout,
+        ),
+        (
+            "src/shaders/include/block_outline_layout.wesl",
+            block_outline_layout,
         ),
     ]
 }
@@ -1046,6 +1076,60 @@ fn terrain_material_and_cull_structs_match_naga_offsets_and_sizes() {
     );
 }
 
+const OUTLINE_CHECKS: &[NagaCheck] = &[
+    NagaCheck {
+        struct_name: "OutlineFrame",
+        rust_size: mem::size_of::<OutlineFrame>(),
+        uniform: true,
+        min_stride_bytes: 0,
+        fields: &[
+            (
+                "view_from_relative",
+                mem::offset_of!(OutlineFrame, view_from_relative),
+            ),
+            (
+                "clip_from_view",
+                mem::offset_of!(OutlineFrame, clip_from_view),
+            ),
+            ("fog_color", mem::offset_of!(OutlineFrame, fog_color)),
+            ("viewport", mem::offset_of!(OutlineFrame, viewport)),
+            (
+                "fog_environmental",
+                mem::offset_of!(OutlineFrame, fog_environmental),
+            ),
+            (
+                "fog_render_distance",
+                mem::offset_of!(OutlineFrame, fog_render_distance),
+            ),
+            (
+                "camera_offset",
+                mem::offset_of!(OutlineFrame, camera_offset),
+            ),
+            ("view_scale", mem::offset_of!(OutlineFrame, view_scale)),
+            ("section", mem::offset_of!(OutlineFrame, section)),
+            (
+                "view_z_offset",
+                mem::offset_of!(OutlineFrame, view_z_offset),
+            ),
+        ],
+    },
+    NagaCheck {
+        struct_name: "OutlineStroke",
+        rust_size: mem::size_of::<OutlineStroke>(),
+        uniform: true,
+        min_stride_bytes: 0,
+        fields: &[
+            ("color", mem::offset_of!(OutlineStroke, color)),
+            ("block", mem::offset_of!(OutlineStroke, block)),
+            ("min_width", mem::offset_of!(OutlineStroke, min_width)),
+            (
+                "width_per_viewport_pixel",
+                mem::offset_of!(OutlineStroke, width_per_viewport_pixel),
+            ),
+        ],
+    },
+];
+
 #[test]
 fn pass_and_view_structs_match_naga_offsets_and_sizes() {
     verify_naga_struct(
@@ -1102,6 +1186,10 @@ fn pass_and_view_structs_match_naga_offsets_and_sizes() {
             ],
         },
     );
+    let outline = include_str!("../../src/shaders/include/block_outline_layout.wesl");
+    for check in OUTLINE_CHECKS {
+        verify_naga_struct(outline, check);
+    }
 }
 
 fn wesl_resolve_file(rel: &str) -> String {

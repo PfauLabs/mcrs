@@ -35,6 +35,7 @@ use mcrs_minecraft_network::{
     FrameBuffers, FrameJobs, FrameLane, Inbound, Peer, RawConnection, Recipients, SharedAppend,
     SharedFrames, TransformLoan,
 };
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
     FrameTransform, PacketFrame, PacketLife, Subjects, TransformSelector,
@@ -1485,7 +1486,7 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     };
     let profile = PlayerProfile {
         username: "Bob".to_owned(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     };
     let changes = [
         PlayerData::Entries(entries),

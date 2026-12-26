@@ -13,7 +13,7 @@
   Amendments 5 to 12 of this RFD (one engine crate, no runtime completeness gate, a hop as a
   static table, the state of a hop, the scope of the engine, entity data, data versus rule, and
   one description of a packet). Amendment 13 of this RFD (the engine walks the leaves of a
-  layout).
+  layout). RFD 85 (a plan for a whole route, derived from the rules of its hops).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of

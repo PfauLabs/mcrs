@@ -31,7 +31,6 @@ pub(crate) struct TabPlayer {
     pub(crate) session: PlayerSession,
     pub(crate) connection: Entity,
     pub(crate) profile: ListedProfile,
-    pub(crate) username: Text,
     pub(crate) plain_name: RawText<'static>,
     pub(crate) name_place: usize,
     pub(crate) state: RowState,
@@ -73,15 +72,13 @@ impl TabPlayer {
             session_list,
             report,
         } = joiner;
-        let username = Text::text(username);
-        let plain_name = encoded(&username)?;
+        let plain_name = encoded(&Text::text(username))?;
         Some(Self {
             uuid,
             session: report.session,
             connection,
             profile,
             plain_name,
-            username,
             name_place: 0,
             state: RowState {
                 game_mode: report.game_mode,
@@ -118,7 +115,7 @@ impl TabPlayer {
             order: self.order(child),
             hidden: self.is_hidden(),
             look: Look {
-                name: texts.player_name(child, &self.look, &self.username),
+                name: texts.player_name(child, &self.look, &self.plain_name),
                 skin,
                 latency: ping.map_or(RowLatency::MeasuredOf(self.uuid), RowLatency::Fixed),
                 game_mode,

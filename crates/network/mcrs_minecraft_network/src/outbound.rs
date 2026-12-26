@@ -14,6 +14,8 @@ use mcrs_minecraft_protocol::{
     translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
+#[cfg(not(target_family = "wasm"))]
+use tokio::sync::oneshot;
 use tracing::warn;
 
 use crate::frame_output::{FrameChunks, FrameHook, FrameIds, Hooked, packet_id};
@@ -32,6 +34,7 @@ enum OutboundPart {
         count: u32,
     },
     Headed(PacketHead, DeflatedBody),
+    Fact(Bytes),
     Compression(CompressionThreshold),
     Cipher(StreamKey),
     LoginAcknowledged,
@@ -41,9 +44,10 @@ enum OutboundPart {
 impl OutboundPart {
     fn len(&self) -> usize {
         match self {
-            Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed { frames: bytes, .. } => {
-                bytes.len()
-            }
+            Self::Packets(bytes)
+            | Self::Shared(bytes)
+            | Self::Fact(bytes)
+            | Self::Framed { frames: bytes, .. } => bytes.len(),
             Self::Headed(head, body) => head.bytes().len().saturating_add(body.compressed_len()),
             Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
@@ -71,7 +75,7 @@ const DEFERRED_BATCH_BYTES: usize = 64 * 1024;
 
 const SHARED_BLOCK_BATCH_BYTES: usize = 16 * 1024;
 
-const PARTS_KEPT_WHILE_IDLE: usize = 16;
+const PARTS_KEPT_WHILE_IDLE: usize = 4;
 
 #[derive(Debug)]
 pub(crate) enum AppendError {
@@ -207,6 +211,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let start = self.records.len();
         write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
         self.translate_from(start, buffers)?;
+        self.push_fact();
         self.bound_records();
         Ok(())
     }
@@ -220,6 +225,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let start = self.records.len();
         write_headed_record(&mut self.records, head, body).map_err(AppendError::Encode)?;
         self.translate_from(start, buffers)?;
+        self.push_fact();
         self.bound_records();
         Ok(())
     }
@@ -276,6 +282,7 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append_translated(&mut self, records: &[u8]) {
         self.records.extend_from_slice(records);
+        self.push_fact();
         self.bound_records();
     }
 
@@ -294,6 +301,14 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_shared(&mut self, packet: Bytes) {
         self.close_records();
         self.push(OutboundPart::Shared(packet));
+        self.push_fact();
+    }
+
+    fn push_fact(&mut self) {
+        if let Some(fact) = self.transform.take_outbound_fact() {
+            self.close_records();
+            self.push(OutboundPart::Fact(fact));
+        }
     }
 
     pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
@@ -306,9 +321,6 @@ impl<T: FrameTransform> WriterQueue<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, TransformFault> {
         let records = self.translate(records, Subjects::Any, buffers)?;
-        if records.is_empty() {
-            return Ok(0);
-        }
         let count = record_packets(&records).count();
         self.append_translated_records(records);
         Ok(count)
@@ -333,6 +345,7 @@ impl<T: FrameTransform> WriterQueue<T> {
                     count: 1,
                 },
                 PreparedPart::Records(records) => OutboundPart::Packets(records),
+                PreparedPart::Fact(fact) => OutboundPart::Fact(fact),
             });
         }
         Ok(true)
@@ -355,6 +368,7 @@ impl<T: FrameTransform> WriterQueue<T> {
             self.close_records();
             self.push(OutboundPart::Packets(records));
         }
+        self.push_fact();
     }
 
     pub(crate) fn append_deferred(
@@ -378,12 +392,13 @@ impl<T: FrameTransform> WriterQueue<T> {
     }
 
     fn defer(&mut self, records: Bytes) -> usize {
-        if records.is_empty() {
-            return 0;
-        }
         let count = record_packets(&records).count();
-        self.deferred_bytes = self.deferred_bytes.saturating_add(records.len());
-        self.deferred.push_back(OutboundPart::Packets(records));
+        let records = (!records.is_empty()).then_some(OutboundPart::Packets(records));
+        let fact = self.transform.take_outbound_fact().map(OutboundPart::Fact);
+        for part in [records, fact].into_iter().flatten() {
+            self.deferred_bytes = self.deferred_bytes.saturating_add(part.len());
+            self.deferred.push_back(part);
+        }
         count
     }
 
@@ -478,6 +493,7 @@ impl<T> WriterQueue<T> {
         if !self.open.parts.is_empty() {
             self.closed.push_back(mem::take(&mut self.open));
         }
+        self.records = BytesMut::new();
     }
 
     pub(crate) fn pop(&mut self) -> Option<OutboundBatch> {
@@ -667,10 +683,10 @@ pub(crate) enum Stop {
 
 pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     chunks: FrameChunks,
-    hooked: Option<Hooked>,
+    hooked: Option<Box<Hooked>>,
     compression: CompressionThreshold,
     transform: T,
-    buffers: FrameBuffers<T>,
+    buffers: Option<Box<FrameBuffers<T>>>,
     closer: Option<Closer>,
     frames: u64,
 }
@@ -686,14 +702,14 @@ impl<T: FrameTransform> FrameWriter<T> {
             hooked: None,
             compression,
             transform,
-            buffers: FrameBuffers::default(),
+            buffers: None,
             closer: None,
             frames: 0,
         }
     }
 
     pub(crate) fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
-        self.hooked = hook.map(Hooked::new);
+        self.hooked = hook.map(|hook| Box::new(Hooked::new(hook)));
         self
     }
 
@@ -742,8 +758,12 @@ impl<T: FrameTransform> FrameWriter<T> {
     fn capacity(&self) -> usize {
         self.chunks
             .capacity()
-            .saturating_add(self.hooked.as_ref().map_or(0, Hooked::capacity))
-            .saturating_add(self.buffers.capacity())
+            .saturating_add(self.hooked.as_ref().map_or(0, |hooked| hooked.capacity()))
+            .saturating_add(
+                self.buffers
+                    .as_ref()
+                    .map_or(0, |buffers| buffers.capacity()),
+            )
     }
 
     pub(crate) fn release_idle_buffers(&mut self) {
@@ -752,8 +772,8 @@ impl<T: FrameTransform> FrameWriter<T> {
             if let Some(hooked) = &mut self.hooked {
                 hooked.release_buffers();
             }
-            self.buffers = FrameBuffers::default();
         }
+        self.buffers = None;
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
     }
 
@@ -806,6 +826,10 @@ impl<T: FrameTransform> FrameWriter<T> {
                     };
                     self.framed(appended, Some(head.id()), 1)
                 }
+                OutboundPart::Fact(fact) => {
+                    let applied = self.transform.apply_outbound_fact(fact);
+                    applied.err().map(|fault| self.refuse(fault))
+                }
                 OutboundPart::Compression(threshold) => {
                     self.compression = threshold;
                     None
@@ -840,7 +864,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         let FrameBuffers {
             translated: record,
             translation,
-        } = &mut self.buffers;
+        } = &mut **self.buffers.get_or_insert_default();
         record.clear();
         let encoded = match state {
             ConnectionState::Configuration => {
@@ -862,20 +886,20 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn append(&mut self, packet: &[u8]) -> Option<Stop> {
-        self.buffers.translated.clear();
-        match self.transform.frame(
-            packet,
-            &mut self.buffers.translated,
-            &mut self.buffers.translation,
-        ) {
+        let FrameBuffers {
+            translated,
+            translation,
+        } = &mut **self.buffers.get_or_insert_default();
+        translated.clear();
+        match self.transform.frame(packet, translated, translation) {
             Ok(Translated::Unchanged) => self.encode(packet),
             Ok(Translated::Written) => {
-                let written = mem::take(&mut self.buffers.translated);
+                let written = mem::take(translated);
                 let stop = record_packets(&written).find_map(|packet| match packet {
                     Ok(packet) => self.encode(packet),
                     Err(truncated) => Some(self.refuse(truncated.into())),
                 });
-                self.buffers.translated = written;
+                self.buffers.get_or_insert_default().translated = written;
                 stop
             }
             Err(fault) => Some(self.refuse(fault)),
@@ -948,9 +972,10 @@ impl<T: FrameTransform> FrameWriter<T> {
         let Some(native) = closer.bodies.body(state, class) else {
             return;
         };
+        let buffers = self.buffers.get_or_insert_default();
         let body = self
             .transform
-            .connection_packet(state, native, &mut self.buffers.translation);
+            .connection_packet(state, native, &mut buffers.translation);
         match self.chunks.append_uncompressed(body, self.compression) {
             Ok(()) => self.frames = self.frames.saturating_add(1),
             Err(error) => warn!("the disconnect could not be framed: {error:#}"),
@@ -959,7 +984,7 @@ impl<T: FrameTransform> FrameWriter<T> {
 }
 
 fn append_packet(
-    hooked: &mut Option<Hooked>,
+    hooked: &mut Option<Box<Hooked>>,
     chunks: &mut FrameChunks,
     packet: &[u8],
     compression: CompressionThreshold,
@@ -974,14 +999,14 @@ fn append_packet(
 pub struct OutboundReceiver {
     batches: flume::Receiver<OutboundBatch>,
     frames: FrameWriter,
-    _end: tokio::sync::watch::Sender<Option<EndReason>>,
+    _end: oneshot::Sender<EndReason>,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
     pub(crate) fn new(
         batches: flume::Receiver<OutboundBatch>,
-        end: tokio::sync::watch::Sender<Option<EndReason>>,
+        end: oneshot::Sender<EndReason>,
     ) -> Self {
         Self {
             batches,

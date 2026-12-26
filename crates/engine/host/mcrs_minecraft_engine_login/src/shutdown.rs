@@ -164,6 +164,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_engine_shared::GameProfile;
+    use mcrs_minecraft_profile::ProfileProperties;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     #[test]
@@ -205,7 +206,7 @@ mod tests {
                 profile: GameProfile {
                     id: Uuid::nil(),
                     username: String::new(),
-                    properties: Vec::new(),
+                    properties: ProfileProperties::default(),
                 },
             })
             .id();

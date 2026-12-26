@@ -5,6 +5,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
@@ -50,7 +51,7 @@ pub(crate) fn level_particles(
     let start = out.buf.len();
     let mut excess = 0usize;
     let mut degraded = 0u64;
-    let mut stacks = Stacks::new(&hop.down, &[], &mut degraded);
+    let mut stacks = Stacks::new(&hop.down, HolderIds::empty(), &mut degraded);
     let result = burst_packets(&mut stacks, body, rebuilt, out, &mut excess);
     if let Err(error) = result {
         out.buf.truncate(start);

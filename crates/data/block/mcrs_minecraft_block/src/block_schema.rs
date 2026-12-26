@@ -591,6 +591,7 @@ components! {
     "mcrs:emissive_rendering" => emissive_rendering: bool,
     "mcrs:occlusion_shade" => occlusion_shade: f32,
     "mcrs:block_sound_set" => block_sound_set: ResourceKeyBuf<BlockSoundSet>,
+    "mcrs:opens_menu" => opens_menu: bool,
 }
 
 pub const OPTIONAL_COMPONENTS: &[&str] = &[
@@ -606,6 +607,7 @@ pub const OPTIONAL_COMPONENTS: &[&str] = &[
     "minecraft:redstone_producer",
     "mcrs:block_sound_set",
     "mcrs:occlusion_shade",
+    "mcrs:opens_menu",
 ];
 
 #[cfg(test)]

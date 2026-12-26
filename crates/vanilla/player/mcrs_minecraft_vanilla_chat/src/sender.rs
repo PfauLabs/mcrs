@@ -1,23 +1,14 @@
 use crate::chat_event::ChatSender;
+use crate::chat_type_id::chat_type_id;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_context::{CommandFailure, SERVER_NAME};
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_game_registries::chat_type::ChatType;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
-use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_command_set::VanillaContext;
-
-pub(crate) fn chat_type_id(
-    registries: Option<&Registries>,
-    key: ResourceLocation<'_>,
-) -> Option<ChatTypeId> {
-    let id = registries?.registry::<ChatType>()?.by_name(key)?;
-    Some(ChatTypeId(u32::from(id.number())))
-}
 
 pub(crate) fn chat_type(
     context: &VanillaContext,

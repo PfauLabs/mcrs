@@ -8,9 +8,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, Secti
 use crate::block::LightRegistry;
 use crate::level::{BlockColumn, LightBounds, SECTION_WIDTH};
 use crate::region::Influence;
-use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::LightStorage;
-use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, Snapshot};
 
@@ -36,13 +34,6 @@ impl Section {
             sky_light: LightStorage::Empty,
             lit: false,
             emits,
-        }
-    }
-
-    pub fn light(&self, layer: LightLayer) -> &LightStorage {
-        match layer {
-            LightLayer::Block => &self.block_light,
-            LightLayer::Sky => &self.sky_light,
         }
     }
 }
@@ -233,23 +224,6 @@ impl LightWorld {
 
     pub(crate) fn is_outside_world(&self, pos: SectionPos) -> bool {
         self.bounds.is_outside(pos.y * SECTION_WIDTH)
-    }
-
-    pub fn light_at(&self, pos: BlockPos, layer: LightLayer) -> LightLevel {
-        match self.sections.get(&SectionPos::from(pos)) {
-            Some(section) => {
-                let local = LocalPos::from(pos);
-                LightLevel::new(section.light(layer).get(
-                    local.x() as usize,
-                    local.y() as usize,
-                    local.z() as usize,
-                ))
-            }
-            None => match layer {
-                LightLayer::Block => LightLevel::ZERO,
-                LightLayer::Sky => LightLevel::MAX,
-            },
-        }
     }
 
     pub fn sky_floor(&self, column: BlockColumn) -> i32 {

@@ -9,7 +9,6 @@ use crate::{
 
 pub const PACKS_ROOT: &str = "mcrs/datapacks";
 pub const VANILLA_ROOT: &str = "minecraft";
-pub const REPOSITORY_PACKS: [&str; 2] = ["mcrs", "beta"];
 
 const FEATURE_PACKS: &str = "minecraft/datapacks";
 const METADATA: &str = "pack.mcmeta";

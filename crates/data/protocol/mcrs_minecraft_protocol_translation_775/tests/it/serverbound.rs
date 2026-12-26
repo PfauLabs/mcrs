@@ -39,7 +39,7 @@ impl Inbound {
         let schema = |protocol| Schema::of(protocol).unwrap();
         Self {
             hop: HopContext::new(schema(776), schema(775)).unwrap(),
-            state: SessionState::new(Settings::default(), schema(776), schema(775)).unwrap(),
+            state: SessionState::new(Settings::default()),
         }
     }
 
@@ -97,14 +97,6 @@ fn var_int(value: i32) -> Vec<u8> {
     let mut out = Vec::new();
     VarInt(value).encode(&mut out).unwrap();
     out
-}
-
-fn string(text: &str) -> Vec<u8> {
-    [
-        var_int(i32::try_from(text.len()).unwrap()),
-        text.as_bytes().to_vec(),
-    ]
-    .concat()
 }
 
 fn names(protocol: i32) -> Vec<String> {
@@ -239,44 +231,6 @@ fn a_debug_subscription_request_keeps_each_id_once_in_the_order_of_its_first_pla
             "{outside}"
         );
     }
-}
-
-#[test]
-fn an_answer_of_known_packs_goes_up_as_an_empty_list() {
-    let pack = [string("minecraft"), string("core"), string("26.1.2")].concat();
-    let answer =
-        |count: usize| [var_int(i32::try_from(count).unwrap()), pack.repeat(count)].concat();
-    for count in [0, 1, 64] {
-        let mut inbound = Inbound::new();
-        assert_eq!(
-            inbound
-                .send_in(
-                    Phase::Configuration,
-                    serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
-                    &answer(count)
-                )
-                .unwrap(),
-            vec![(
-                serverbound_v776::configuration_serverbound::SELECT_KNOWN_PACKS,
-                var_int(0)
-            )],
-            "{count}"
-        );
-        let counters = inbound.state.counters;
-        assert_eq!(
-            (counters.dropped, counters.pruned),
-            (0, u64::try_from(count).unwrap())
-        );
-    }
-    let mut inbound = Inbound::new();
-    assert_eq!(
-        inbound.send_in(
-            Phase::Configuration,
-            serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
-            &answer(65)
-        ),
-        Err(TranslateError::Malformed(Malformed::Body))
-    );
 }
 
 #[test]

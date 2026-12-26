@@ -11,8 +11,7 @@ use mcrs_minecraft_client_options::BlendRadius;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::ColumnPos;
 
-use crate::block_catalog::BlockCatalog;
-use crate::block_catalog::bake_catalog;
+use crate::block_catalog::{BlockCatalog, bake_catalog, bake_pending};
 use crate::cave::{self, CaveCull};
 use crate::loader::Loader;
 use crate::section_drawn::SectionDrawn;
@@ -99,7 +98,8 @@ impl Plugin for StreamPlugin {
                     follow_camera,
                     remesh_on_light_options,
                     reload_chunks.run_if(on_message::<ReloadChunks>),
-                    bake_catalog.run_if(resource_exists::<ActiveResourceSet>),
+                    bake_catalog
+                        .run_if(resource_exists::<ActiveResourceSet>.and_then(bake_pending)),
                     remesh_on_biome_tints,
                     place_meshes,
                     project_camera_section_ready,

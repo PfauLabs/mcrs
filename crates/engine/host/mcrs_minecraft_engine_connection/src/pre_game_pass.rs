@@ -23,6 +23,7 @@ pub enum NetworkSet {
 }
 
 #[derive(Component, Debug)]
+#[component(storage = "SparseSet")]
 pub struct PreGame {
     pub(crate) frames_left: usize,
 }

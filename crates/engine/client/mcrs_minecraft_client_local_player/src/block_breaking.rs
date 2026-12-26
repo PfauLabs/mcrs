@@ -390,7 +390,7 @@ fn attack(
         permission: permission.copied().unwrap_or_default(),
         piercing: slots
             .zip(selected)
-            .and_then(|(slots, selected)| slots.get(usize::from(selected.0)))
+            .and_then(|(slots, selected)| slots.selected(*selected))
             .and_then(|stack| stacks.as_ref()?.view(stack))
             .is_some_and(|view| {
                 let piercing: Option<PiercingWeapon> = view.get();

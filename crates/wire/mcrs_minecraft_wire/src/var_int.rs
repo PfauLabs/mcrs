@@ -81,7 +81,20 @@ impl Encode for VarInt {
 }
 
 impl Decode<'_> for VarInt {
+    #[inline]
     fn decode(r: &mut &[u8]) -> Result<Self> {
+        match r.split_first() {
+            Some((&byte, rest)) if byte & 0b1000_0000 == 0 => {
+                *r = rest;
+                Ok(VarInt(i32::from(byte)))
+            }
+            _ => Self::decode_long(r),
+        }
+    }
+}
+
+impl VarInt {
+    fn decode_long(r: &mut &[u8]) -> Result<Self> {
         let mut val = 0;
         for i in 0..Self::MAX_SIZE {
             let [byte] = take(r)?;

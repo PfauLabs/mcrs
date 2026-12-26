@@ -372,14 +372,13 @@ medium.
 ### TR776-CFG-001: Known packs
 
 - **Observer:** the 26.2 client.
-- **Behavior:** as TR777-CFG-001, with 26.3 and 26.2 in place of 26.4 and 26.3. The 26.2 client
-  never has the core pack of 26.3, and it gets the full body of each entry.
+- **Behavior:** as TR777-CFG-001, with 26.3 and 26.2 in place of 26.4 and 26.3.
 - **Experiment:** in the client capture, the 26.3 server offers the core pack of version 26.3.
   The 26.2 server offers version 26.2, and the 26.2 client answers with the core pack of version
   26.2.
 
-Provenance: `black_box_confirmed` (client capture) for the pack version, `design` for the full
-bodies. Reason: the down hop changes some bodies (TR776-CFG-004). Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (client capture) for the pack version and the answer, `design` for
+the rest. Kind: wire. Confidence: high.
 
 ### TR776-CFG-002: Synchronized registries
 

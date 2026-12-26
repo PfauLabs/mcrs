@@ -1,26 +1,27 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol_layout::Layout;
+use mcrs_minecraft_protocol_layout::{Layout, PacketLayout};
 
-use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, POSITION_BYTES};
+use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::wire::decode_whole;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::{
-    DownScope, Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
+    Direction, DownScope, Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
     TranslateError, drop_unmapped, renumber,
 };
 
 use crate::chunk::{
-    LevelEvents, SectionCounts, block_entities, block_entity_counted, block_entity_nbt,
-    block_entity_types, map_chunk_sections, map_section_updates,
+    ChunkPlan, ChunkRules, ChunkScratch, LevelEvents, QuartWalk, block_entity_counted,
+    block_entity_nbt, block_entity_types, level_chunk, map_section_updates,
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
+use crate::entity::EntityDataRules;
 use crate::item_packets::{
     ClientStack, CreativeSlot, HiddenWindows, WindowEnd, advancements, clears_creative_slot,
     creative_slot, item_packet, item_route,
@@ -208,27 +209,6 @@ pub fn level_particles<S>(
     .map(Handled::edited)
 }
 
-pub fn level_chunk<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    keys: fn(&mut NbtTag) -> u64,
-) -> Result<Handled, TranslateError> {
-    const COUNTS: SectionCounts = SectionCounts {
-        read: NON_AIR_COUNT_BYTES,
-        kept: NON_AIR_COUNT_BYTES,
-    };
-    let target = c.target()?;
-    let types = block_entity_types(c.hop)?;
-    let states = &c.hop.down.block_state;
-    let degraded = &mut c.session.counters.degraded;
-    c.out
-        .edit_changed(target, frame.body, |e| {
-            map_chunk_sections(e, c.rebuilt, states, COUNTS)?;
-            block_entities(e, &types, keys, |_, _| Ok(0), degraded)
-        })
-        .map(Handled::edited)
-}
-
 pub fn explode<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
@@ -269,7 +249,7 @@ fn creative_stack<S>(
     }
     let target = c.target()?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
+    let mut stacks = Stacks::new(&c.hop.up, HolderIds::empty(), &mut session.counters.pruned)
         .with_registry_keys(session.registries.keys.get());
     creative_slot(
         rules,
@@ -405,23 +385,6 @@ pub fn block_entity_data_counted<S>(
         .map(Handled::edited)
 }
 
-const MAX_KNOWN_PACKS: usize = 64;
-
-pub fn no_known_packs<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let (session, out) = (&mut *c.session, &mut c.out);
-    let answer: ServerboundSelectKnownPacks = decode_whole(frame.body)?;
-    if answer.known_packs.len() > MAX_KNOWN_PACKS {
-        return Err(MALFORMED);
-    }
-    out.edit(target, &[], |e| {
-        let here = e.here();
-        e.insert(&here, &VarInt(0))
-    })?;
-    session.count_pruned(u64::try_from(answer.known_packs.len()).unwrap_or(u64::MAX));
-    Ok(Handled::Done)
-}
-
 pub(crate) type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;
 
 pub struct HookRow<S: 'static> {
@@ -454,6 +417,9 @@ pub struct Hop<S: 'static> {
     pub entities: &'static [i32],
     pub hovers: &'static Hovers,
     pub stacks: &'static StackRules,
+    pub chunk: ChunkRules,
+    pub quarts: Option<QuartWalk<S>>,
+    pub entity_data: EntityDataRules<S>,
     pub down: Hooks<S>,
     pub up: Hooks<S>,
 }
@@ -519,6 +485,10 @@ impl<S> Hooks<S> {
         true
     }
 
+    fn hooked(&self, phase: Phase, id: i32) -> bool {
+        self.phases.iter().any(|row| row.phase == phase) || hooked(self.packets, phase, id)
+    }
+
     fn run(
         &self,
         ctx: &mut Ctx<'_, S>,
@@ -554,6 +524,20 @@ impl<S> Hop<S> {
         phase == Phase::Game && (is_entity || self.session.contains(&id))
     }
 
+    #[must_use]
+    pub fn stops(&self, hop: &HopContext, direction: Direction, phase: Phase, id: i32) -> bool {
+        match direction {
+            Direction::Down => {
+                self.is_session(phase, id, Subjects::Any)
+                    || self.down.hooked(phase, id)
+                    || (phase == Phase::Game && is_level_chunk(hop, id))
+                    || (phase == Phase::Game && !matches!(item_route(&hop.plans, id), Ok(None)))
+                    || edited_layout(hop, phase, id).is_some()
+            }
+            Direction::Up => self.up.hooked(phase, id),
+        }
+    }
+
     pub fn play_scope(
         &self,
         hop: &HopContext,
@@ -565,7 +549,7 @@ impl<S> Hop<S> {
             return DownScope::Writer;
         }
         let is_play = |phase| phase == Phase::Game;
-        if self.down.phases.iter().any(|row| is_play(row.phase)) {
+        if is_level_chunk(hop, id) || self.down.phases.iter().any(|row| is_play(row.phase)) {
             return DownScope::Queue;
         }
         let target = hop.plans.play_down().renumber(id).ok();
@@ -617,6 +601,9 @@ pub fn down<S>(
     let start = ctx.out.buf.len();
     let plan = ctx.hop.plans.down(phase);
     let mut handled = hop.down.run(ctx, phase, plan, frame)?;
+    if handled == Handled::Pass && phase == Phase::Game && is_level_chunk(ctx.hop, frame.id) {
+        handled = chunk(hop, ctx, frame)?;
+    }
     if handled == Handled::Pass {
         handled = items(hop, ctx, phase, frame)?;
     }
@@ -645,6 +632,32 @@ pub fn up<S>(
 
 pub fn dropped<S>(ctx: &mut Ctx<'_, S>, _: Frame<'_>) -> Result<Handled, TranslateError> {
     ctx.session.count_drop();
+    Ok(Handled::Done)
+}
+
+fn is_level_chunk(hop: &HopContext, id: i32) -> bool {
+    hop.plans.native_play().renumber(id) == Ok(play_clientbound::LEVEL_CHUNK_WITH_LIGHT)
+}
+
+fn chunk<S>(
+    hop: &Hop<S>,
+    ctx: &mut Ctx<'_, S>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let route = core::iter::once((hop.chunk, ctx.hop));
+    let plan = ChunkPlan::new(route).ok_or(TranslateError::Internal)?;
+    let session = &*ctx.session;
+    let state = &mut *ctx.state;
+    let quarts = hop.quarts.map(|walk| {
+        move |at, input: &mut &[u8], out: &mut Vec<u8>| walk(session, state, at, input, out)
+    });
+    let scratch = ChunkScratch {
+        sections: &mut *ctx.rebuilt,
+        entries: &mut Vec::new(),
+        biomes: &mut Vec::new(),
+    };
+    let lost = level_chunk(&plan, session, frame.body, scratch, &mut ctx.out, quarts)?;
+    ctx.session.count_degraded(lost);
     Ok(Handled::Done)
 }
 
@@ -696,6 +709,18 @@ pub fn walk_after_leading_var_int<S>(
     Ok(Handled::Done)
 }
 
+fn edited_layout(hop: &HopContext, phase: Phase, id: i32) -> Option<&'static PacketLayout> {
+    let state = match phase {
+        Phase::Login => ConnectionState::Login,
+        Phase::Configuration => ConnectionState::Configuration,
+        Phase::Game => ConnectionState::Game,
+    };
+    hop.down
+        .from
+        .packet(state, PacketSide::Clientbound, id)
+        .filter(|packet| packet.edited)
+}
+
 fn leaves<S>(
     hop: &Hop<S>,
     ctx: &mut Ctx<'_, S>,
@@ -703,15 +728,7 @@ fn leaves<S>(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let layouts = ctx.hop.down.from;
-    let state = match phase {
-        Phase::Login => ConnectionState::Login,
-        Phase::Configuration => ConnectionState::Configuration,
-        Phase::Game => ConnectionState::Game,
-    };
-    let Some(packet) = layouts
-        .packet(state, PacketSide::Clientbound, frame.id)
-        .filter(|packet| packet.edited)
-    else {
+    let Some(packet) = edited_layout(ctx.hop, phase, frame.id) else {
         return Ok(Handled::Pass);
     };
     let plan = ctx.hop.plans.down(phase);

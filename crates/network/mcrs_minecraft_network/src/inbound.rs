@@ -4,13 +4,14 @@ use tokio::sync::oneshot;
 use tokio::sync::watch;
 
 use crate::ReceivedPacket;
+use crate::traffic::{LinkState, update};
 
 pub(crate) struct InboundSender {
     packets: flume::Sender<ReceivedPacket>,
     credits: flume::Receiver<usize>,
     queued: usize,
     limit: usize,
-    blocked: watch::Sender<bool>,
+    link: watch::Sender<LinkState>,
     #[cfg(not(target_family = "wasm"))]
     receiver: Option<oneshot::Receiver<()>>,
 }
@@ -22,7 +23,11 @@ pub(crate) struct InboundReceiver {
     _alive: Option<oneshot::Sender<()>>,
 }
 
-pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundReceiver) {
+pub(crate) fn channel(
+    capacity: usize,
+    limit: usize,
+    link: watch::Sender<LinkState>,
+) -> (InboundSender, InboundReceiver) {
     let (packet_sender, packet_receiver) = flume::bounded(capacity);
     #[cfg(not(target_family = "wasm"))]
     let (alive, receiver) = oneshot::channel();
@@ -33,7 +38,7 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
             credits: credit_receiver,
             queued: 0,
             limit,
-            blocked: watch::channel(false).0,
+            link,
             #[cfg(not(target_family = "wasm"))]
             receiver: Some(receiver),
         },
@@ -47,10 +52,6 @@ pub(crate) fn channel(capacity: usize, limit: usize) -> (InboundSender, InboundR
 }
 
 impl InboundSender {
-    pub(crate) fn blocked(&self) -> watch::Receiver<bool> {
-        self.blocked.subscribe()
-    }
-
     #[cfg(not(target_family = "wasm"))]
     pub(crate) fn receiver_dropped(&mut self) -> impl Future<Output = ()> + use<> {
         let receiver = self.receiver.take();
@@ -75,18 +76,18 @@ impl InboundSender {
         let bytes = packet.payload.len();
         let waits = !self.fits(bytes) || self.packets.is_full();
         if waits {
-            self.blocked.send_replace(true);
+            update(&self.link, LinkState::count_reader_wait);
         }
         while !self.fits(bytes) {
             let Ok(credit) = self.credits.recv_async().await else {
                 return Err(SendError(packet));
             };
             self.queued = self.queued.saturating_sub(credit);
-            self.blocked.send_replace(true);
+            update(&self.link, LinkState::count_reader_wait);
         }
         self.packets.send_async(packet).await?;
         if waits {
-            self.blocked.send_replace(false);
+            update(&self.link, |link| link.reader_waits = false);
         }
         self.queued = self.queued.saturating_add(bytes);
         Ok(())
@@ -176,7 +177,7 @@ mod tests {
 
     #[test]
     fn byte_budget_allows_the_exact_boundary_and_reclaims_dequeued_payloads() {
-        let (mut sender, mut receiver) = channel(4, 8);
+        let (mut sender, mut receiver) = channel(4, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 4));
         send_now(&mut sender, packet(2, 4));
         let mut pending = Box::pin(sender.send(packet(3, 1)));
@@ -195,7 +196,7 @@ mod tests {
 
     #[test]
     fn oversized_packets_wait_for_an_empty_queue_and_admit_no_following_payload() {
-        let (mut sender, mut receiver) = channel(4, 8);
+        let (mut sender, mut receiver) = channel(4, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 4));
         {
             let mut oversized = Box::pin(sender.send(packet(2, 12)));
@@ -224,7 +225,7 @@ mod tests {
 
     #[test]
     fn packet_capacity_still_bounds_empty_payloads() {
-        let (mut sender, mut receiver) = channel(2, 8);
+        let (mut sender, mut receiver) = channel(2, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 0));
         send_now(&mut sender, packet(2, 0));
         let mut pending = Box::pin(sender.send(packet(3, 0)));
@@ -255,7 +256,7 @@ mod tests {
     #[test]
     fn dropping_the_receiver_ends_sends_waiting_for_bytes_or_slots() {
         for size in [0, 8] {
-            let (mut sender, receiver) = channel(1, 8);
+            let (mut sender, receiver) = channel(1, 8, watch::Sender::default());
             send_now(&mut sender, packet(1, size));
             let mut pending = Box::pin(sender.send(packet(2, 1)));
             let woken = Arc::new(Woken::default());
@@ -282,7 +283,7 @@ mod tests {
     #[test]
     fn dequeue_wakes_a_send_waiting_for_bytes_or_slots() {
         for size in [0, 8] {
-            let (mut sender, mut receiver) = channel(1, 8);
+            let (mut sender, mut receiver) = channel(1, 8, watch::Sender::default());
             send_now(&mut sender, packet(1, size));
             let mut pending = Box::pin(sender.send(packet(2, 1)));
             let woken = Arc::new(Woken::default());
@@ -308,7 +309,7 @@ mod tests {
 
     #[test]
     fn cancelling_a_blocked_send_does_not_consume_the_remaining_budget() {
-        let (mut sender, mut receiver) = channel(4, 8);
+        let (mut sender, mut receiver) = channel(4, 8, watch::Sender::default());
         send_now(&mut sender, packet(1, 4));
         {
             let mut cancelled = Box::pin(sender.send(packet(2, 8)));

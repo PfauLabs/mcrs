@@ -1,20 +1,38 @@
+use mcrs_minecraft_chunk::SECTION_COUNTS_BYTES;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v775 as serverbound_v775;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v775::play_serverbound as upward;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
-    Handled, HookRow, Hooks, Hop, LevelEvents, award_stats_merged, block_entity_data, commands,
-    container_click, creative_slot_packet, dropped, explode, level_event, level_particles,
-    no_before, no_known_packs, registry_data, update_attributes, update_tags,
+    AddedBlockEntity, BlockEntityTypes, ChunkRules, Handled, HookRow, Hooks, Hop, LevelEvents,
+    SectionCounts, award_stats_merged, block_entity_data, commands, container_click,
+    creative_slot_packet, dropped, explode, level_event, level_particles, no_before, registry_data,
+    update_attributes, update_tags,
 };
 
 use crate::body;
 use crate::body::HOVERS;
-use crate::{chunk, clientbound, configuration, entity, login, particle, serverbound, stack};
+use crate::{
+    block_entity, chunk, clientbound, configuration, entity, login, particle, serverbound, stack,
+};
+
+const CHUNK: ChunkRules = ChunkRules {
+    counts: SectionCounts {
+        read: SECTION_COUNTS_BYTES,
+        kept: SECTION_COUNTS_BYTES,
+    },
+    types: BlockEntityTypes::Mapped,
+    added: Some(AddedBlockEntity {
+        key: block_entity::BED,
+        block: block_entity::is_bed,
+    }),
+    saved: Some(body::keys),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
@@ -22,6 +40,12 @@ pub static HOP: Hop<()> = Hop {
     entities: &[source::SET_ENTITY_DATA, source::ENTITY_EVENT],
     hovers: &HOVERS,
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules {
+        index: entity::data_index,
+        holds: |_| false,
+    },
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -58,9 +82,6 @@ const DOWN: &[HookRow<()>] = &[
     ),
     HookRow::play(source::LOGIN, clientbound::login),
     HookRow::play(source::RESPAWN, clientbound::respawn),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, |c, f| {
-        chunk::level_chunk(c.hop, c.session, c.rebuilt, f.body, &mut c.out).map(|()| Handled::Done)
-    }),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
         block_entity_data(
             c.hop,
@@ -111,11 +132,6 @@ const DOWN: &[HookRow<()>] = &[
 ];
 
 const UP: &[HookRow<()>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        serverbound_v775::configuration_serverbound::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(upward::SPECTATE_ENTITY, serverbound::spectate),
     HookRow::play(upward::CONTAINER_CLICK, container_click),
     HookRow::play(

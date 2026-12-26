@@ -14,7 +14,7 @@ use mcrs_minecraft_network::join::{
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{FORWARDING_CHANNEL, ForwardingSecret};
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
@@ -48,12 +48,13 @@ pub(crate) const FORWARDED_PAYLOAD: [u8; 83] = [
     0x30, 0x3d, 0x00,
 ];
 
-pub(crate) fn forwarded_properties() -> Vec<Property> {
-    vec![Property {
+pub(crate) fn forwarded_properties() -> ProfileProperties {
+    ProfileProperties::encode(&[Property {
         name: "textures".to_owned(),
         value: "e30=".to_owned(),
         signature: None,
-    }]
+    }])
+    .unwrap()
 }
 
 #[test]
@@ -113,7 +114,10 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
         (login_finished.0, login_finished.1.as_str()),
         (FORWARDED_ID, "Steve")
     );
-    assert_eq!(login_finished.2, forwarded_properties());
+    assert_eq!(
+        ProfileProperties::encode(&login_finished.2).unwrap(),
+        forwarded_properties()
+    );
     assert_eq!(
         (profile.id, profile.username.as_str()),
         (FORWARDED_ID, "Steve")

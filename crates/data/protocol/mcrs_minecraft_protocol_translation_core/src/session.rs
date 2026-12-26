@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -8,7 +6,7 @@ use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, PacketSide};
 
 use crate::facts::{ENTITY_RECORD, ReaderFacts, RegistryFacts, Teleport, Tracked};
-use crate::head::{EntityHead, RecentEntities, removed_entities};
+use crate::head::{EntityHead, RecentEntities, TrackedEntities, removed_entities};
 use crate::plan::Plan;
 use crate::records::put_record;
 use crate::remap::{Remap, Remaps};
@@ -40,6 +38,14 @@ const NATIVE_CONFIGURATION_ACKNOWLEDGED: i32 = play_serverbound::CONFIGURATION_A
 pub struct Settings {
     hashed_seed: Option<i64>,
     entity_cap: usize,
+    core_pack: CorePack,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CorePack {
+    #[default]
+    Refused,
+    OfClient,
 }
 
 impl Default for Settings {
@@ -47,6 +53,7 @@ impl Default for Settings {
         Self {
             hashed_seed: None,
             entity_cap: DEFAULT_ENTITY_CAP,
+            core_pack: CorePack::default(),
         }
     }
 }
@@ -63,6 +70,11 @@ impl Settings {
     #[must_use]
     pub fn with_entity_cap(self, entity_cap: usize) -> Self {
         Self { entity_cap, ..self }
+    }
+
+    #[must_use]
+    pub fn with_core_pack(self, core_pack: CorePack) -> Self {
+        Self { core_pack, ..self }
     }
 }
 
@@ -325,10 +337,8 @@ pub enum RegistryHold {
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
     pub entity_cap: usize,
-    pub source_down: Transitions,
-    pub target_down: Transitions,
-    pub target_up: Transitions,
     pub phase: Phase,
+    pub core_pack: CorePack,
     pub level_min_y: Option<i32>,
     pub level_height: Option<i32>,
     pub registries: RegistryFacts,
@@ -336,7 +346,7 @@ pub struct SessionState {
     pub teleport: Tracked<Option<Teleport>>,
     pub player: Option<i32>,
     pub level: Option<String>,
-    pub entities: HashMap<i32, u32>,
+    pub entities: TrackedEntities,
     pub recent: RecentEntities,
     pub subjects: Subjects,
     pub counters: Counters,
@@ -344,13 +354,11 @@ pub struct SessionState {
 
 impl SessionState {
     #[must_use]
-    pub fn new(settings: Settings, source: Schema, target: Schema) -> Option<Self> {
-        Some(Self {
+    pub fn new(settings: Settings) -> Self {
+        Self {
             hashed_seed: settings.hashed_seed,
             entity_cap: settings.entity_cap,
-            source_down: Transitions::new(source, PacketSide::Clientbound)?,
-            target_down: Transitions::new(target, PacketSide::Clientbound)?,
-            target_up: Transitions::new(target, PacketSide::Serverbound)?,
+            core_pack: settings.core_pack,
             phase: Phase::Login,
             level_min_y: None,
             level_height: None,
@@ -359,11 +367,11 @@ impl SessionState {
             teleport: Tracked::default(),
             player: None,
             level: None,
-            entities: HashMap::new(),
+            entities: TrackedEntities::default(),
             recent: RecentEntities::default(),
             subjects: Subjects::Any,
             counters: Counters::default(),
-        })
+        }
     }
 
     pub fn enter_login(&mut self, body: &[u8]) -> Result<(), TranslateError> {
@@ -373,8 +381,8 @@ impl SessionState {
     pub fn enter_respawn(&mut self, mut body: &[u8]) -> Result<(), TranslateError> {
         let id = usize::try_from(SpawnInfo::read(&mut body)?.dimension_type).ok();
         let of = |values: &[Option<i32>]| id.and_then(|id| values.get(id).copied().flatten());
-        self.level_min_y = of(&self.registries.min_y);
-        self.level_height = of(&self.registries.height);
+        self.level_min_y = of(&self.registries.heights.min_y);
+        self.level_height = of(&self.registries.heights.height);
         Ok(())
     }
 
@@ -400,6 +408,7 @@ impl SessionState {
 
     pub fn track_entities(
         &mut self,
+        source: Transitions,
         phase: Phase,
         id: i32,
         body: &[u8],
@@ -407,9 +416,9 @@ impl SessionState {
         if phase != Phase::Game || self.subjects == Subjects::Players {
             return Ok(());
         }
-        if self.source_down.add_entity == Some(id) {
+        if source.add_entity == Some(id) {
             self.track_entity(body)
-        } else if self.source_down.remove_entities == Some(id) {
+        } else if source.remove_entities == Some(id) {
             self.untrack_entities(body)
         } else {
             Ok(())
@@ -418,7 +427,7 @@ impl SessionState {
 
     pub fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let EntityHead { entity, kind, .. } = EntityHead::read(body)?;
-        if self.entities.contains_key(&entity) || self.entities.len() < self.entity_cap {
+        if self.entities.contains(entity) || self.entities.len() < self.entity_cap {
             self.entities.insert(entity, kind);
         } else {
             self.counters.entity_cap_reached = self.counters.entity_cap_reached.saturating_add(1);
@@ -428,12 +437,13 @@ impl SessionState {
 
     pub fn introduce(
         &mut self,
+        source: Transitions,
         phase: Phase,
         id: i32,
         body: &[u8],
         records: &mut BytesMut,
     ) -> Result<(), TranslateError> {
-        if phase != Phase::Game || self.source_down.add_entity != Some(id) {
+        if phase != Phase::Game || source.add_entity != Some(id) {
             return Ok(());
         }
         let head = EntityHead::read(body)?;
@@ -444,7 +454,7 @@ impl SessionState {
 
     fn untrack_entities(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         for entity in removed_entities(body)? {
-            self.entities.remove(&entity);
+            self.entities.remove(entity);
         }
         Ok(())
     }

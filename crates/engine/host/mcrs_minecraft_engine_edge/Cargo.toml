@@ -52,4 +52,5 @@ mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 world-access = []
 
 [dev-dependencies]
+mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }

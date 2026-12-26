@@ -4,9 +4,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v770::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as newer_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
@@ -34,7 +32,7 @@ impl Link {
         let (newer, older) = (Schema::of(NEWER).unwrap(), Schema::of(OLDER).unwrap());
         Self {
             hop: HopContext::new(newer, older).unwrap(),
-            session: SessionState::new(Settings::default(), newer, older).unwrap(),
+            session: SessionState::new(Settings::default()),
             state: State::default(),
         }
     }
@@ -518,22 +516,4 @@ fn a_sneak_command_is_not_sent_and_the_other_actions_move_down() {
         let sent = link.run(true, Phase::Game, older::PLAYER_COMMAND, &command(action));
         assert_eq!((sent, link.counters().dropped), (expected, 0));
     }
-}
-
-#[test]
-fn the_server_learns_no_known_pack() {
-    let body = [
-        var(1),
-        encoded("minecraft"),
-        encoded("core"),
-        encoded("1.21.5"),
-    ]
-    .concat();
-    let sent = Link::new().run(
-        true,
-        Phase::Configuration,
-        older_configuration::SELECT_KNOWN_PACKS,
-        &body,
-    );
-    assert_eq!(sent, [(newer_configuration::SELECT_KNOWN_PACKS, var(0))]);
 }

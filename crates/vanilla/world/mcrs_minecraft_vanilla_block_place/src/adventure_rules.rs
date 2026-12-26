@@ -4,11 +4,10 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_section::{BlockEntities, SectionIndex};
 use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_location_predicate::{CanPlaceOn, any_predicate_matches, bake_held_predicates};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
-
-use crate::can_place_on::CanPlaceOn;
 
 #[derive(SystemParam)]
 pub(crate) struct AdventureRules<'w, 's> {
@@ -41,9 +40,11 @@ impl AdventureRules<'_, '_> {
         let Some(can_place_on): Option<CanPlaceOn> = view.get() else {
             return false;
         };
-        can_place_on.allows(registries, definitions, clicked.state, || {
-            self.saved_block_entity(clicked.dimension, clicked.pos)
-        })
+        any_predicate_matches(
+            bake_held_predicates(can_place_on.0, registries, definitions),
+            clicked.state,
+            || self.saved_block_entity(clicked.dimension, clicked.pos),
+        )
     }
 
     pub(crate) fn saved_block_entity(

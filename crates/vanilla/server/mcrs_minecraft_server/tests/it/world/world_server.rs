@@ -49,7 +49,7 @@ impl Default for WorldServer {
 
 impl WorldServer {
     pub fn start(self) -> App {
-        let mut plugins = MinecraftServerPlugins::embedded();
+        let mut plugins = MinecraftServerPlugins::embedded().with_local_packs(["beta".to_owned()]);
         plugins.core.asset_path = Some(assets().display().to_string());
         plugins.core.worlds = self.worlds;
         plugins.core.muxer = Placement::Inline;

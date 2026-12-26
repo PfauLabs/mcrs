@@ -1,41 +1,21 @@
+use bevy::ecs::system::SystemParam;
+use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags, Blocks};
+use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, Rotation};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-const MENU_BLOCKS: [&str; 21] = [
-    "minecraft:crafting_table",
-    "minecraft:cartography_table",
-    "minecraft:smithing_table",
-    "minecraft:loom",
-    "minecraft:stonecutter",
-    "minecraft:grindstone",
-    "minecraft:anvil",
-    "minecraft:chipped_anvil",
-    "minecraft:damaged_anvil",
-    "minecraft:enchanting_table",
-    "minecraft:furnace",
-    "minecraft:smoker",
-    "minecraft:blast_furnace",
-    "minecraft:brewing_stand",
-    "minecraft:beacon",
-    "minecraft:barrel",
-    "minecraft:dispenser",
-    "minecraft:dropper",
-    "minecraft:hopper",
-    "minecraft:crafter",
-    "minecraft:shulker_box",
-];
+use crate::frame_target::FrameTargetSystems;
+
 const PORTALS: [&str; 3] = [
     "minecraft:nether_portal",
     "minecraft:end_portal",
     "minecraft:end_gateway",
 ];
-const CHESTS: [&str; 2] = ["minecraft:chest", "minecraft:trapped_chest"];
-const SHULKER_BOX_SUFFIX: &str = "_shulker_box";
-const COPPER_CHEST_SUFFIX: &str = "copper_chest";
-const LECTERN: &str = "minecraft:lectern";
-const HAS_BOOK: &str = "has_book";
 const FACING: &str = "facing";
 const TYPE: &str = "type";
 const LEFT: &str = "left";
@@ -56,35 +36,69 @@ pub(crate) struct OtherHalf {
     state: BlockStateId,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum BlockRole {
-    Other,
-    Target,
-    Chest,
-    Lectern,
-}
-
 #[derive(Resource, Debug, Default)]
 pub(crate) struct SpectatorBlocks(Vec<SpectatorBlock>);
 
+pub struct SpectatorBlocksPlugin;
+
+impl Plugin for SpectatorBlocksPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<SpectatorBlocks>().add_systems(
+            PostUpdate,
+            index_spectator_blocks
+                .run_if(resource_exists_and_changed::<Blocks>)
+                .before(FrameTargetSystems),
+        );
+    }
+}
+
+fn index_spectator_blocks(blocks: Res<Blocks>, mut table: ResMut<SpectatorBlocks>) {
+    *table = SpectatorBlocks::of(&blocks.0);
+}
+
+#[derive(SystemParam)]
+pub struct SpectatorTargets<'w, 's> {
+    table: Res<'w, SpectatorBlocks>,
+    blocks: Option<Res<'w, Blocks>>,
+    store: Option<Res<'w, ColumnStore>>,
+    cats: Query<'w, 's, (&'static ClientEntity, &'static SyncedData, &'static Motion)>,
+}
+
+impl SpectatorTargets<'_, '_> {
+    #[must_use]
+    pub fn is_target(&self, pos: BlockPos) -> bool {
+        self.blocks
+            .as_deref()
+            .zip(self.store.as_deref())
+            .is_some_and(|(blocks, store)| {
+                self.table.is_target(
+                    &blocks.0,
+                    pos,
+                    |at| store.block_or_air(at),
+                    |at| sitting_cat_in_box_above(&self.cats, at),
+                )
+            })
+    }
+}
+
 impl SpectatorBlocks {
-    pub(crate) fn of(definitions: &BlockDefinitions) -> Self {
+    fn of(definitions: &BlockDefinitions) -> Self {
         let mut states = vec![SpectatorBlock::Other; definitions.state_count()];
         for entry in definitions.blocks() {
-            let role = block_role(entry.identifier.as_str());
+            let portal = PORTALS.contains(&entry.identifier.as_str());
             for offset in 0..entry.state_count {
                 let Some(state) = entry.state_at(offset) else {
                     continue;
                 };
                 if let Some(slot) = states.get_mut(state.index()) {
-                    *slot = state_role(entry, state, role);
+                    *slot = state_role(definitions, entry, state, portal);
                 }
             }
         }
         SpectatorBlocks(states)
     }
 
-    pub(crate) fn is_target(
+    fn is_target(
         &self,
         definitions: &BlockDefinitions,
         pos: BlockPos,
@@ -110,6 +124,21 @@ impl SpectatorBlocks {
             }
         }
     }
+}
+
+fn sitting_cat_in_box_above(
+    cats: &Query<(&ClientEntity, &SyncedData, &Motion)>,
+    pos: BlockPos,
+) -> bool {
+    let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
+    let lid_box = Aabb::new(above, above + DVec3::ONE);
+    cats.iter().any(|(client, data, motion)| {
+        client.kind == EntityType::Cat
+            && data.is_sitting()
+            && client.dimensions(data).is_some_and(|size| {
+                Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
+            })
+    })
 }
 
 fn lid_blocked(
@@ -146,76 +175,48 @@ fn other_half(entry: &BlockEntry, state: BlockStateId) -> Option<OtherHalf> {
     })
 }
 
-fn block_role(id: &str) -> BlockRole {
-    if MENU_BLOCKS.contains(&id) || PORTALS.contains(&id) || id.ends_with(SHULKER_BOX_SUFFIX) {
-        BlockRole::Target
-    } else if CHESTS.contains(&id) || id.ends_with(COPPER_CHEST_SUFFIX) {
-        BlockRole::Chest
-    } else if id == LECTERN {
-        BlockRole::Lectern
-    } else {
-        BlockRole::Other
-    }
-}
-
-fn state_role(entry: &BlockEntry, state: BlockStateId, role: BlockRole) -> SpectatorBlock {
-    match role {
-        BlockRole::Other => SpectatorBlock::Other,
-        BlockRole::Target => SpectatorBlock::Target,
-        BlockRole::Chest => SpectatorBlock::Chest(other_half(entry, state)),
-        BlockRole::Lectern => {
-            if entry
-                .value_of(state, HAS_BOOK)
-                .is_some_and(|value| value.renders_to("true"))
-            {
-                SpectatorBlock::Target
-            } else {
-                SpectatorBlock::Other
-            }
+fn state_role(
+    definitions: &BlockDefinitions,
+    entry: &BlockEntry,
+    state: BlockStateId,
+    portal: bool,
+) -> SpectatorBlock {
+    if definitions
+        .state(state)
+        .flags
+        .contains(BlockStateFlags::OPENS_MENU)
+    {
+        if [LEFT, RIGHT]
+            .into_iter()
+            .all(|half| entry.with_text(state, TYPE, half).is_some())
+        {
+            SpectatorBlock::Chest(other_half(entry, state))
+        } else {
+            SpectatorBlock::Target
         }
+    } else if portal {
+        SpectatorBlock::Target
+    } else {
+        SpectatorBlock::Other
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_block::definition::build_block_definitions;
-    use mcrs_minecraft_block_key::block_keys::Block;
+    use bevy::ecs::system::RunSystemOnce;
+    use mcrs_minecraft_entity_visual::Placement;
+    use mcrs_minecraft_registry_fixtures::{block_state, test_corpus};
 
     use super::*;
-    fn definitions() -> BlockDefinitions {
-        let names: Vec<&str> = Block::ALL
-            .iter()
-            .map(|block| block.as_static_str())
-            .collect();
-        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(
-            std::fs::canonicalize("../../../..")
-                .unwrap()
-                .join("assets/mcrs/block_definition"),
-        )
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .map(|path| (path.display().to_string(), std::fs::read(&path).unwrap()))
-        .collect();
-        files.sort();
-        build_block_definitions(&names, files).unwrap().0
-    }
 
     #[test]
     fn chr_show_002_the_other_half_of_a_double_chest() {
-        let definitions = definitions();
-        let table = SpectatorBlocks::of(&definitions);
-        let chest = definitions.block("minecraft:chest").unwrap();
+        let definitions = &test_corpus().0;
+        let table = SpectatorBlocks::of(definitions);
         let stone = definitions.default_state("minecraft:stone").unwrap();
         let air = definitions.default_state("minecraft:air").unwrap();
         let half = |facing: &str, kind: &str| {
-            let state = chest
-                .with_text(chest.default_state_id, "facing", facing)
-                .unwrap();
-            chest.with_text(state, "type", kind).unwrap()
+            block_state("minecraft:chest", &[("facing", facing), ("type", kind)])
         };
         let at = BlockPos::new(0, 0, 0);
         #[rustfmt::skip]
@@ -244,7 +245,7 @@ mod tests {
                     }
                 };
                 assert_eq!(
-                    table.is_target(&definitions, at, block_at, |_| false),
+                    table.is_target(definitions, at, block_at, |_| false),
                     expected,
                     "{name}"
                 );
@@ -259,22 +260,20 @@ mod tests {
             _ => air,
         };
         assert!(
-            table.is_target(&definitions, at, block_at, |_| false),
+            table.is_target(definitions, at, block_at, |_| false),
             "a mismatched neighbour is no half"
         );
     }
 
     #[test]
     fn chr_show_002_a_sitting_cat_blocks_either_half() {
-        let definitions = definitions();
-        let table = SpectatorBlocks::of(&definitions);
-        let chest = definitions.block("minecraft:chest").unwrap();
+        let definitions = &test_corpus().0;
+        let table = SpectatorBlocks::of(definitions);
         let air = definitions.default_state("minecraft:air").unwrap();
-        let state = chest
-            .with_text(chest.default_state_id, "facing", "north")
-            .unwrap();
-        let own = chest.with_text(state, "type", "left").unwrap();
-        let partner = chest.with_text(state, "type", "right").unwrap();
+        let half =
+            |kind: &str| block_state("minecraft:chest", &[("facing", "north"), ("type", kind)]);
+        let own = half("left");
+        let partner = half("right");
         let at = BlockPos::new(0, 0, 0);
         let partner_at = BlockPos::new(1, 0, 0);
         let block_at = |pos: BlockPos| {
@@ -294,7 +293,7 @@ mod tests {
         ];
         for (name, cat, expected) in cases {
             assert_eq!(
-                table.is_target(&definitions, at, block_at, |pos| Some(pos) == cat),
+                table.is_target(definitions, at, block_at, |pos| Some(pos) == cat),
                 expected,
                 "{name}"
             );
@@ -303,20 +302,15 @@ mod tests {
 
     #[test]
     fn chr_show_002_the_spectator_target_blocks() {
-        let definitions = definitions();
-        let table = SpectatorBlocks::of(&definitions);
+        let definitions = &test_corpus().0;
+        let table = SpectatorBlocks::of(definitions);
         let default = |name: &str| {
             definitions
                 .default_state(&format!("minecraft:{name}"))
                 .unwrap()
         };
-        let lectern = definitions.block("minecraft:lectern").unwrap();
-        let with_book = lectern
-            .with_text(lectern.default_state_id, HAS_BOOK, "true")
-            .unwrap();
-        let without_book = lectern
-            .with_text(lectern.default_state_id, HAS_BOOK, "false")
-            .unwrap();
+        let with_book = block_state("minecraft:lectern", &[("has_book", "true")]);
+        let without_book = block_state("minecraft:lectern", &[("has_book", "false")]);
         let at = BlockPos::new(0, 0, 0);
         let cases = [
             ("crafting table", default("crafting_table"), "air", true),
@@ -347,10 +341,63 @@ mod tests {
             let above = default(above);
             let block_at = |pos: BlockPos| if pos == at { state } else { above };
             assert_eq!(
-                table.is_target(&definitions, at, block_at, |_| false),
+                table.is_target(definitions, at, block_at, |_| false),
                 expected,
                 "{name}"
             );
+        }
+    }
+
+    #[test]
+    fn chr_show_002_a_sitting_cat_in_the_box_above_blocks_the_lid() {
+        let lid = BlockPos::new(0, 0, 0);
+        let cases = [
+            ("sitting cat above", true, DVec3::new(0.5, 1.0, 0.5), true),
+            (
+                "standing cat above",
+                false,
+                DVec3::new(0.5, 1.0, 0.5),
+                false,
+            ),
+            (
+                "sitting cat touching the top",
+                true,
+                DVec3::new(0.5, 2.0, 0.5),
+                false,
+            ),
+            (
+                "sitting cat touching the side",
+                true,
+                DVec3::new(1.0 + f64::from(0.6_f32 / 2.0), 1.0, 0.5),
+                false,
+            ),
+            (
+                "sitting cat beside the chest",
+                true,
+                DVec3::new(0.5, 0.0, 0.5),
+                false,
+            ),
+        ];
+        for (name, sitting, position, expected) in cases {
+            let mut world = World::new();
+            world.spawn((
+                ClientEntity {
+                    network_id: 1,
+                    uuid: mcrs_minecraft_protocol::uuid::Uuid::from_u128(1),
+                    kind: EntityType::Cat,
+                },
+                SyncedData {
+                    tame_flags: u8::from(sitting),
+                    ..SyncedData::default()
+                },
+                Motion::new(Placement::new(position, 0.0, 0.0), DVec3::ZERO),
+            ));
+            let found = world
+                .run_system_once(move |cats: Query<(&ClientEntity, &SyncedData, &Motion)>| {
+                    sitting_cat_in_box_above(&cats, lid)
+                })
+                .unwrap();
+            assert_eq!(found, expected, "{name}");
         }
     }
 }

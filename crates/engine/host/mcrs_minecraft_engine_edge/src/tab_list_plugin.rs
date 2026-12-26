@@ -107,7 +107,7 @@ fn new_player(
         properties,
     } = world.get(anchor)?;
     let connection = world.get::<SessionConnection>(anchor)?.entity();
-    let profile = ListedProfile::encode(*uuid, username, properties)
+    let profile = ListedProfile::new(*uuid, username, properties.clone())
         .inspect_err(|error| {
             tracing::warn!(%uuid, "the list entry of a joiner did not encode: {error:#}");
         })

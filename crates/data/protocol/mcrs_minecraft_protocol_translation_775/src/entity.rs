@@ -22,6 +22,14 @@ const CUBE_MOBS: [EntityType; 3] = [
 const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
 
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    match index {
+        _ if !CUBE_MOBS.contains(&kind) => Some(index),
+        CUBE_SIZE_776 => Some(CUBE_SIZE_775),
+        _ => (!CUBE_REMOVED_776.contains(&index)).then_some(index),
+    }
+}
+
 pub(crate) fn entity_data(
     c: &mut Ctx<'_, ()>,
     frame: Frame<'_>,

@@ -376,14 +376,13 @@ it. Kind: wire. Confidence: high.
 
 - **Observer:** the 26.1 client.
 - **Behavior:** as TR777-CFG-001, with 26.2 and 26.1 in place of 26.4 and 26.3. The version of
-  the core pack is the name of the release, for example `26.1.2` or `26.2`. Thus the 26.1 client
-  never has the core pack of 26.2.
+  the core pack is the name of the release. Protocol 775 has the releases `26.1`, `26.1.1` and
+  `26.1.2`, so the offer has three core packs.
 - **Experiment, client capture:** the server of each release offers the core pack with the name
   of its release. The client of that release answers with the same pack.
 
 Provenance: `source_suggested_black_box_confirmed` (client capture) for the pack version, `design`
-for the full bodies. Reason: the down hop changes some bodies (TR775-CFG-004, TR775-CFG-005). Kind:
-wire. Confidence: high.
+for the rest. Kind: wire. Confidence: high.
 
 ### TR775-CFG-002: Synchronized registries
 
@@ -1998,21 +1997,15 @@ its run makes, and no run makes each packet. Kind: wire. Confidence: medium.
   VarInt count of at most 64, and then the namespace, the id and the version of each pack. A larger
   count does not decode in the 26.1 form (TR777-GEN-003).
 - **26.1 client:** it answers with each offered pack that it has, with the same namespace, id and
-  version. A 26.2 server offers the core pack of version `26.2`. Thus a vanilla 26.1 client
-  answers with an empty list.
+  version.
 - **26.2 server:** an answer can be equal to the offer, pack by pack and in the same order. Then the
   server sends no body for the entries of those packs. For each other answer, it sends the body of
-  each entry. An answer with a pack of version `26.1.2` is such an other answer. The server does
-  not close the session for it.
-- **Behavior:** the up hop writes the answer as an empty list. It does not change the version of a
-  pack to `26.2`, and it does not send the packs of the client on.
-- **Count:** each pack that the up hop removes from the answer adds 1 to `pruned`
-  (`translation-777.md`, TR777-GEN-004). For a vanilla 26.1 client, the answer is already an empty list, so
-  the count is 0.
-- **Result:** the 26.2 server sends the body of each entry, also when the 26.1 client copies the
-  offer. Thus the down hop gets each body that it changes (TR775-CFG-004, TR775-CFG-005).
-- **Routes:** on a route to a server above 26.2, the hops above this hop also make the server send
-  each body (TR777-CFG-001). On a route that ends at a 26.2 server, this rule gives the bodies.
+  each entry. The server does not close the session for such an answer.
+- **Behavior:** the up hop writes the answer by TR777-CFG-001. The core pack of `26.1`, `26.1.1` or
+  `26.1.2` becomes the core pack of `26.2`. A core pack of another version goes away, also one of
+  `26.2`.
+- **Count:** each pack that goes away adds 1 to `pruned` (`translation-777.md`, TR777-GEN-004). For a
+  vanilla 26.1 client, the count is 0.
 - **Experiment, pack answer:** the 26.2 server offers `minecraft:core` of version `26.2`. With an
   answer that is equal to the offer, no entry of `registry_data` has a body. With an empty answer,
   and with `minecraft:core` of version `26.1.2`, each entry has a body, and the bot joins.
@@ -2022,9 +2015,7 @@ its run makes, and no run makes each packet. Kind: wire. Confidence: medium.
 
 Provenance: `source_suggested_black_box_confirmed` (pack answer) for the result on the 26.2 server,
 `black_box_confirmed` (client pack answer) for the answer of the 26.1 client, `design` for the
-empty list. Reason: with an
-answer that is equal to the offer, the server sends no body. The down hop cannot change a body that
-it does not get. Kind: wire. Confidence: high.
+change of the version. Reason: TR777-CFG-001 gives it. Kind: wire. Confidence: high.
 
 ---
 

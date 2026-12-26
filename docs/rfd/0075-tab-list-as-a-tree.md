@@ -158,7 +158,8 @@ fn hide(joined: On<Add<Player>>, mut commands: Commands) {
 
 - The client draws 80 rows (CPL-FILL-001). It gives no sign for the others.
 - Each row has a latency icon, a blank row too. In online mode each row also has a head. Only a signed skin
-  of one colour hides the head, so `TabSkin` takes a signed property.
+  of one colour hides the head, so `TabSkin` takes the encoded properties of
+  a profile, with the signature.
 - All columns have the width of the longest name. The engine does not cut a name.
 
 - The bodies follow `Hidden` and `Sees` for each viewer only after step 3 of RFD 57. Before it, a

@@ -36,6 +36,7 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardedIdentity, ForwardingSecret};
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
@@ -705,7 +706,7 @@ fn finish_configuration(app: &mut App, dim: Entity, username: &str, id: Uuid) ->
         GameProfile {
             id,
             username: username.to_owned(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         },
         LoginState::Accepted,
         ConfigurationStep::Preparing,

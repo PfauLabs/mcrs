@@ -363,11 +363,6 @@ fn an_entry_of_a_negotiated_pack_is_sent_without_its_data() {
 fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
     let offer = known_pack_offer(true, &selected_packs());
     let exactly: Vec<KnownPack> = offer.iter().map(offered_pack).collect();
-    let core = |version| KnownPack {
-        namespace: "minecraft",
-        id: "core",
-        version,
-    };
     let cases: [(&[_], Vec<KnownPack>, ClientPacks); 6] = [
         (&offer, exactly.clone(), ClientPacks::Known),
         (
@@ -375,7 +370,7 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
             exactly.iter().cloned().chain([OTHER_PACK]).collect(),
             ClientPacks::Unknown,
         ),
-        (&offer, vec![core("0")], ClientPacks::Unknown),
+        (&offer, vec![KnownPack::core("0")], ClientPacks::Unknown),
         (&offer, Vec::new(), ClientPacks::Unknown),
         (&offer, vec![OTHER_PACK], ClientPacks::Unknown),
         (&[], Vec::new(), ClientPacks::Unknown),
@@ -393,14 +388,7 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
 fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
     let offered = known_pack_offer(true, &selected_packs());
     let offered: Vec<KnownPack> = offered.iter().map(offered_pack).collect();
-    assert_eq!(
-        offered,
-        [KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: VERSION.id,
-        }]
-    );
+    assert_eq!(offered, [KnownPack::core(VERSION.id)]);
     assert!(known_pack_offer(false, &selected_packs()).is_empty());
 
     let mut app = crate::host_app::make_host_app();

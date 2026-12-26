@@ -3,7 +3,7 @@ use crate::mob_signal::MobSignal;
 use crate::player_entries::PlayerEntries;
 use crate::pose::Pose;
 use mcrs_engine_tile_delta::ViewerId;
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use uuid::Uuid;
@@ -37,7 +37,7 @@ pub struct PlayerSpawn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerProfile {
     pub username: String,
-    pub properties: Vec<Property>,
+    pub properties: ProfileProperties,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

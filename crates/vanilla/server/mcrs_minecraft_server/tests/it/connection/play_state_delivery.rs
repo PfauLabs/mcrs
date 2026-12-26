@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_dimension::{
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
-use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_player_file_fixtures::test_profile;
 
 use crate::support;
 
@@ -90,9 +90,8 @@ fn play_login_targets_host_anchor() {
                 dim_label,
                 ToDim::Spawn(InboundPlayerSpawn {
                     session,
+                    profile: test_profile(),
                     snapshot: PersistedSnapshot::joining_player(
-                        Uuid::new_v4(),
-                        "target_test".into(),
                         DVec3::new(0.0, 64.0, 0.0),
                         bevy_math::Vec2::ZERO,
                         Some(crate::support::client_info_with_view_distance(12)),

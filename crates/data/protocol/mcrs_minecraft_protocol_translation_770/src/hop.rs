@@ -1,14 +1,14 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v770::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, NodeChecks, award_stats_merged, block_entity_data,
-    command_tree_with, container_click, creative_slot_packet, dropped, explode, item_cooldown,
-    level_chunk, level_event, level_particles, map_explosion_without_blocks, map_particle,
-    no_known_packs, section_blocks_update, suggestion_name, update_tags,
+    BlockEntityTypes, ChunkRules, HookRow, Hooks, Hop, LevelEvents, NodeChecks, award_stats_merged,
+    block_entity_data, command_tree_with, container_click, creative_slot_packet, dropped, explode,
+    item_cooldown, level_event, level_particles, map_explosion_without_blocks, map_particle,
+    section_blocks_update, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -16,6 +16,12 @@ use crate::data::KEY_SUBSTITUTES;
 use crate::body::{self, HOVERS};
 use crate::state::State;
 use crate::{clientbound, commands, configuration, dialog, entity, serverbound, stack};
+
+const CHUNK: ChunkRules = ChunkRules {
+    types: BlockEntityTypes::Mapped,
+    saved: Some(body::saved),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_5,
@@ -28,6 +34,12 @@ pub static HOP: Hop<State> = Hop {
     ],
     hovers: &HOVERS,
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules {
+        index: entity::data_index,
+        holds: |_| false,
+    },
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -66,9 +78,6 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::WAYPOINT, dropped),
     HookRow::play(source::UPDATE_TAGS, |c, f| {
         update_tags(c, f, &configuration::ADDED_TAGS)
-    }),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, |c, f| {
-        level_chunk(c, f, body::saved)
     }),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
         let target = c.target()?;
@@ -110,11 +119,6 @@ const DOWN: &[HookRow<State>] = &[
 ];
 
 const UP: &[HookRow<State>] = &[
-    HookRow::new(
-        Phase::Configuration,
-        older_configuration::SELECT_KNOWN_PACKS,
-        no_known_packs,
-    ),
     HookRow::play(older::PLAYER_COMMAND, serverbound::player_command),
     HookRow::play(older::CONTAINER_CLICK, container_click),
     HookRow::play(older::SET_CREATIVE_MODE_SLOT, |c, f| {

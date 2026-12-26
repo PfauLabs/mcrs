@@ -50,7 +50,6 @@ const ABILITIES_KEYS: &[&str] = &[ABILITIES_KEY];
 const DIMENSION_KEYS: &[&str] = &["Dimension"];
 const LISTED_GAME_MODE_KEYS: &[&str] = &["mcrs:listed_game_mode"];
 const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
-const PROFILE_KEYS: &[&str] = &["mcrs:profile"];
 const CLIENT_INFO_KEYS: &[&str] = &["mcrs:client_info"];
 const MAX_VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:max_view_distance"];
 const TELEPORT_KEYS: &[&str] = &["mcrs:teleport"];
@@ -108,7 +107,6 @@ impl Plugin for PlayerPersistencePlugin {
                 ANNOUNCED_OP_LEVEL_KEYS,
                 PersistScope::TravelOnly,
             ),
-            app.register_persisted::<GameProfile>(PROFILE_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ClientInfo>(CLIENT_INFO_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<MaxViewDistance>(
                 MAX_VIEW_DISTANCE_KEYS,
@@ -539,17 +537,13 @@ pub struct UnreadablePlayerDat;
 pub trait PersistedSnapshotExt {
     #[doc(hidden)]
     fn joining_player(
-        uuid: Uuid,
-        username: String,
         position: bevy_math::DVec3,
         rotation: bevy_math::Vec2,
         client_info: Option<ClientInfo>,
     ) -> Self;
-    fn insert_profile(&mut self, profile: &GameProfile);
     fn insert_client_info(&mut self, info: &ClientInfo);
     fn insert_transform(&mut self, transform: Transform);
     fn insert_rotation(&mut self, rotation: Rotation);
-    fn profile(&self) -> Option<GameProfile>;
     fn client_info(&self) -> Option<ClientInfo>;
     fn transform(&self) -> Option<Transform>;
     fn pos(&self) -> Result<Option<bevy_math::DVec3>, PersistedError>;
@@ -558,18 +552,11 @@ pub trait PersistedSnapshotExt {
 
 impl PersistedSnapshotExt for PersistedSnapshot {
     fn joining_player(
-        uuid: Uuid,
-        username: String,
         position: bevy_math::DVec3,
         rotation: bevy_math::Vec2,
         client_info: Option<ClientInfo>,
     ) -> Self {
         let mut snapshot = PersistedSnapshot::default();
-        snapshot.insert_profile(&GameProfile {
-            id: uuid,
-            username,
-            properties: Vec::new(),
-        });
         snapshot.insert_transform(Transform {
             translation: position,
             rotation: Rotation::new(rotation.x, rotation.y),
@@ -578,10 +565,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
             snapshot.insert_client_info(&info);
         }
         snapshot
-    }
-
-    fn insert_profile(&mut self, profile: &GameProfile) {
-        put_logged(self, PROFILE_KEYS, profile);
     }
 
     fn insert_client_info(&mut self, info: &ClientInfo) {
@@ -601,10 +584,6 @@ impl PersistedSnapshotExt for PersistedSnapshot {
                 rotation: Some([rotation.yaw(), rotation.pitch()]),
             },
         );
-    }
-
-    fn profile(&self) -> Option<GameProfile> {
-        get_logged(self, PROFILE_KEYS)
     }
 
     fn client_info(&self) -> Option<ClientInfo> {

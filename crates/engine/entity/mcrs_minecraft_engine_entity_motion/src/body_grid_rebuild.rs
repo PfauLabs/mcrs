@@ -1,7 +1,7 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::Or;
 use bevy_ecs::query::With;
-use bevy_ecs::system::Local;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -35,10 +35,7 @@ use crate::motion_row::motion_row;
 
 const BATCHES_PER_THREAD: usize = 4;
 
-type Bodies = Or<(
-    (With<Body>, With<Gait>, With<EntityType>, With<MotionId>),
-    (With<Player>, With<Owner>),
-)>;
+type Movers = (With<Body>, With<Gait>, With<EntityType>, With<MotionId>);
 
 type GridPlayers<'w, 's> = Query<
     'w,
@@ -55,18 +52,28 @@ type GridPlayers<'w, 's> = Query<
     With<Player>,
 >;
 
-#[derive(Default)]
+#[derive(Resource, Default)]
 pub(crate) struct RebuildParts {
     gathered: Parallel<TileRows>,
     parts: Vec<TileRows>,
 }
 
-pub(crate) fn rebuild_pending(
-    bodies: Query<(), Bodies>,
-    grid: Res<BodyGrid>,
-    strayed: Res<StrayedBodies>,
-) -> bool {
-    !bodies.is_empty() || !grid.is_empty() || !strayed.is_empty()
+pub(crate) fn bodies_move(movers: Query<(), Movers>) -> bool {
+    !movers.is_empty()
+}
+
+pub(crate) fn grid_held(grid: Res<BodyGrid>, strayed: Res<StrayedBodies>) -> bool {
+    !grid.is_empty() || !strayed.is_empty()
+}
+
+pub(crate) fn release_body_grid(
+    mut grid: ResMut<BodyGrid>,
+    mut strayed: ResMut<StrayedBodies>,
+    mut buffers: ResMut<RebuildParts>,
+) {
+    grid.set_if_neq(BodyGrid::default());
+    strayed.clear();
+    *buffers = RebuildParts::default();
 }
 
 pub(crate) fn rebuild_body_grid(
@@ -86,7 +93,7 @@ pub(crate) fn rebuild_body_grid(
         With<Gait>,
     >,
     players: GridPlayers,
-    mut buffers: Local<RebuildParts>,
+    mut buffers: ResMut<RebuildParts>,
 ) {
     strayed.clear();
     let RebuildParts { gathered, parts } = &mut *buffers;

@@ -198,7 +198,9 @@ impl<'a, T: Decode<'a>, const N: usize> Decode<'a> for [T; N] {
 
 impl<'a, const N: usize> Decode<'a> for &'a [u8; N] {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        let (arr, remaining) = r.split_first_chunk::<N>().ok_or(ErrorKind::UnexpectedEnd)?;
+        let Some((arr, remaining)) = r.split_first_chunk::<N>() else {
+            return Err(ErrorKind::UnexpectedEnd.into());
+        };
         *r = remaining;
         Ok(arr)
     }
@@ -214,7 +216,9 @@ impl<T: Encode> Encode for [T] {
 impl<'a> Decode<'a> for &'a [u8] {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         let len = decode_len(r)?;
-        let (res, remaining) = r.split_at_checked(len).ok_or(ErrorKind::UnexpectedEnd)?;
+        let Some((res, remaining)) = r.split_at_checked(len) else {
+            return Err(ErrorKind::UnexpectedEnd.into());
+        };
         *r = remaining;
         Ok(res)
     }
@@ -259,7 +263,9 @@ pub(crate) fn encode_str(s: &str, max_chars: usize, mut w: impl Write) -> Result
 
 pub(crate) fn decode_str<'a>(r: &mut &'a [u8], max_chars: usize) -> Result<&'a str> {
     let len = decode_len(r)?;
-    let (res, remaining) = r.split_at_checked(len).ok_or(ErrorKind::UnexpectedEnd)?;
+    let Some((res, remaining)) = r.split_at_checked(len) else {
+        return Err(ErrorKind::UnexpectedEnd.into());
+    };
     let res = std::str::from_utf8(res)?;
     if res.len() > max_chars {
         check_len(res.encode_utf16().count(), max_chars)?;

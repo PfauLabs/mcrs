@@ -5,15 +5,22 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v772::{
     configuration_serverbound as older_configuration, play_serverbound as older,
 };
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, LevelEvents, award_stats_round_trip, commands, container_click,
-    creative_slot_packet, explode, level_chunk, level_event, level_particles, no_before,
-    registry_data, section_blocks_update, update_tags,
+    BlockEntityTypes, ChunkRules, HookRow, Hooks, Hop, LevelEvents, award_stats_round_trip,
+    commands, container_click, creative_slot_packet, explode, level_event, level_particles,
+    no_before, registry_data, section_blocks_update, update_tags,
 };
 
 use crate::saved::HOVERS;
 use crate::state::State;
 use crate::{body, chunk, clientbound, configuration, entity, npc, serverbound, stack};
+
+const CHUNK: ChunkRules = ChunkRules {
+    types: BlockEntityTypes::Mapped,
+    saved: Some(body::keys),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_7,
@@ -33,6 +40,12 @@ pub static HOP: Hop<State> = Hop {
     ],
     hovers: &HOVERS,
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules {
+        index: entity::data_index,
+        holds: |state| state.npcs.hold.is_some(),
+    },
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -62,9 +75,6 @@ const DOWN: &[HookRow<State>] = &[
         configuration::conduct,
     ),
     HookRow::play(source::UPDATE_TAGS, |c, f| update_tags(c, f, &[])),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, |c, f| {
-        level_chunk(c, f, body::keys)
-    }),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, |c, f| {

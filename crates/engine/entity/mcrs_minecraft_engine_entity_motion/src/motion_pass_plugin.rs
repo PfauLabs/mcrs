@@ -6,6 +6,7 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::not;
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -28,8 +29,11 @@ use crate::Crowding;
 use crate::Expired;
 use crate::PendingBodies;
 use crate::StirredTiles;
+use crate::body_grid_rebuild::RebuildParts;
+use crate::body_grid_rebuild::bodies_move;
+use crate::body_grid_rebuild::grid_held;
 use crate::body_grid_rebuild::rebuild_body_grid;
-use crate::body_grid_rebuild::rebuild_pending;
+use crate::body_grid_rebuild::release_body_grid;
 use crate::body_requests::CallPoint;
 use crate::body_requests::apply_body_requests;
 use crate::body_requests::bodies_pending;
@@ -63,6 +67,7 @@ impl Plugin for MotionPassPlugin {
         app.add_observer(stray_spawned);
         app.add_observer(stray_rescaled);
         app.init_resource::<BodyGrid>();
+        app.init_resource::<RebuildParts>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
         app.add_message::<BodyRequest>();
@@ -79,8 +84,11 @@ impl Plugin for MotionPassPlugin {
             FixedUpdate,
             (
                 step_orb_targets.in_set(MotionPass).before(MotionRelease),
-                rebuild_body_grid
-                    .run_if(rebuild_pending)
+                (
+                    rebuild_body_grid.run_if(bodies_move),
+                    release_body_grid.run_if(grid_held).run_if(not(bodies_move)),
+                )
+                    .chain()
                     .in_set(MotionPass)
                     .after(MotionRelease)
                     .before(MotionSteps),

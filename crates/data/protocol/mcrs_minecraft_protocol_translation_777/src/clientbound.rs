@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v777::play_clientbound as t
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity_data_index::ZOMBIE_FROSTBITE_CONVERSION_777;
+use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Frame, HopContext, LoginParts, Part, Records, SessionState, split_login,
@@ -43,7 +44,11 @@ pub(crate) fn lossy(
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.down, &[], &mut session.counters.degraded);
+    let mut stacks = Stacks::new(
+        &c.hop.down,
+        HolderIds::empty(),
+        &mut session.counters.degraded,
+    );
     c.out
         .edit(target, frame.body, |e| rule(&mut stacks, e))
         .map(|()| Handled::Done)
@@ -267,6 +272,13 @@ pub(crate) fn container(
     hidden_window(&mut c.state.jukebox_windows, c.session, frame.body, end)
 }
 
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    if !ZOMBIE_FAMILY.contains(&kind) || index < ZOMBIE_FROSTBITE_CONVERSION_777 {
+        return Some(index);
+    }
+    (index > ZOMBIE_FROSTBITE_CONVERSION_777).then(|| index.saturating_sub(1))
+}
+
 pub(crate) fn entity_data(
     hop: &HopContext,
     session: &mut SessionState,
@@ -289,7 +301,7 @@ pub(crate) fn entity_data(
                 stacks.count(1);
             }
             let mut discarded = 0u64;
-            let mut removed = Stacks::new(stacks.remaps(), &[], &mut discarded);
+            let mut removed = Stacks::new(stacks.remaps(), HolderIds::empty(), &mut discarded);
             data_value(&mut removed, e)?;
             return Ok(DataEntry::Removed);
         }
