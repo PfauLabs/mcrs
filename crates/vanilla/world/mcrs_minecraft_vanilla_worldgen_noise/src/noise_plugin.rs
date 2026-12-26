@@ -1,24 +1,21 @@
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::{SystemSet, any_with_component, resource_exists};
+use bevy_ecs::prelude::{SystemSet, any_with_component};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_state::prelude::OnEnter;
-use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_cells::TickDimensions;
-use mcrs_minecraft_engine_dimensions::DimSpawnEnqueue;
-use mcrs_minecraft_engine_generation::GenerationSet;
-use mcrs_minecraft_engine_world::DimensionBuilders;
-
-use crate::dimension_world::build_dimension_world;
-use crate::generation_stage::RELEASABLE_COLUMNS;
-use crate::plan_dimensions::{DimensionPlans, DimensionStructures, build_dimension_plans};
-use crate::world_generation::{
-    ReleasableColumns, WorldGeneration, build_world_generation, collect_world_columns,
-    request_world_columns,
-};
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_cells::TickDimensions;
+use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
+use mcrs_minecraft_engine_dimensions::GeneratorType;
+use mcrs_minecraft_engine_generation::{GenerationSet, GeneratorAppExt};
+use mcrs_minecraft_engine_world::DimensionBuilders;
+use mcrs_minecraft_registries::CurrentRegistries;
+use tracing::error;
 
-#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct DimensionPlanSet;
+use crate::generation_stage::RELEASABLE_COLUMNS;
+use crate::plan_dimensions::{NOISE, NoiseTables, plan, read};
+use crate::world_generation::{
+    ReleasableColumns, WorldGeneration, attach, collect_world_columns, request_world_columns,
+};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WorldGenerationSet {
@@ -41,19 +38,16 @@ impl Default for NoiseWorldgenPlugin {
 
 impl Plugin for NoiseWorldgenPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<DimensionStructures>();
         app.insert_resource(ReleasableColumns(self.releasable_columns));
-        app.add_systems(
-            OnEnter(AppState::Playing),
-            build_dimension_plans
-                .in_set(DimensionPlanSet)
-                .before(DimSpawnEnqueue)
-                .run_if(resource_exists::<DimensionStructures>),
-        );
-        let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
-        builders.seed::<Baked<DimensionPlans>>();
-        builders.add(build_dimension_world);
-        builders.add_host(build_world_generation);
+        app.add_generator_type(GeneratorType {
+            id: NOISE,
+            read,
+            plan,
+            attach,
+        });
+        app.world_mut()
+            .get_resource_or_init::<DimensionBuilders>()
+            .share::<Baked<NoiseTables>>();
         app.add_systems(
             TickDimensions,
             (
@@ -66,5 +60,19 @@ impl Plugin for NoiseWorldgenPlugin {
             )
                 .run_if(any_with_component::<WorldGeneration>),
         );
+    }
+
+    fn finish(&self, app: &mut App) {
+        let world = app.world();
+        let (Some(registries), Some(blocks), Some(predicates)) = (
+            world.get_resource::<CurrentRegistries>(),
+            world.get_resource::<Blocks>(),
+            world.get_resource::<BlockHeightmapPredicates>(),
+        ) else {
+            error!("no registries or heightmap predicates; no noise dimension can generate");
+            return;
+        };
+        let tables = NoiseTables::bake(registries, blocks, predicates);
+        app.insert_resource(Baked::new(tables));
     }
 }

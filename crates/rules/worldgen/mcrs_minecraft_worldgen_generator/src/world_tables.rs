@@ -1,4 +1,3 @@
-use fixedbitset::FixedBitSet;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -27,11 +26,12 @@ use mcrs_minecraft_worldgen_structure::frozen::{
 };
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
+use crate::feature_program::{placed_of, reachable_elements};
 use crate::feature_templates::FeatureTemplates;
 use crate::features::decoration_steps;
 use crate::features::{biome_set, possible_biomes};
 use crate::structures::{SetResolveError, StructureFreezeError, Templates};
-use crate::structures::{StructureInputs, VariantInputs, freeze, live_sets, placed_structures};
+use crate::structures::{StructureInputs, VariantInputs, freeze, live_sets};
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -143,8 +143,9 @@ fn feature_templates(
                 .flatten()
                 .for_each(|placed| reached.reach(placed));
         }
-        for element in &dimension.structures.frozen.elements {
-            if let FrozenElement::Feature { feature, .. } = element {
+        let frozen = &dimension.structures.frozen;
+        for element in reachable_elements(frozen, &placed_of(&dimension.structures)).ones() {
+            if let Some(FrozenElement::Feature { feature, .. }) = frozen.elements.get(element) {
                 reached.reach(feature);
             }
         }
@@ -152,57 +153,85 @@ fn feature_templates(
     Ok(reached.names)
 }
 
-pub fn freeze_dimension_structures<T>(
-    registries: &Registries,
-    blocks: &Blocks,
-    sources: &[StructureSource<'_>],
-    templates: &T,
-) -> Result<BTreeMap<ResourceLocationBuf, DimensionStructureTables>, WorldTablesError>
-where
-    T: Fn(&BTreeSet<ResourceLocationBuf>) -> Templates,
-{
-    let parameter_lists = loaded_parameter_lists(registries);
-    let mut placing = BTreeMap::new();
-    for source in sources {
-        if source.structures == StructureGeneration::On {
-            let biomes =
-                possible_biomes(source.biomes, registries, &parameter_lists).ok_or_else(|| {
-                    WorldTablesError::UnknownBiomeSource {
-                        dimension: source.dimension.clone(),
-                    }
-                })?;
-            placing.insert(source.dimension, biome_set(registries, &biomes));
-        }
+pub struct WorldStructures {
+    frozen: Arc<FrozenStructures>,
+}
+
+impl WorldStructures {
+    pub fn freeze<T>(
+        registries: &Registries,
+        blocks: &Blocks,
+        templates: &T,
+    ) -> Result<Self, WorldTablesError>
+    where
+        T: Fn(&BTreeSet<ResourceLocationBuf>) -> Templates,
+    {
+        let structures = registries
+            .registry::<Structure>()
+            .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
+        let all: BTreeSet<ResourceLocationBuf> =
+            structures.iter().map(|(_, name, _)| name.clone()).collect();
+        let freeze = |placed: &BTreeSet<ResourceLocationBuf>| {
+            freeze_structures(registries, blocks, templates, placed)
+        };
+        let frozen = match freeze(&all) {
+            Ok(frozen) => frozen,
+            Err(error) => {
+                freeze(&BTreeSet::new())?;
+                let sound: BTreeSet<ResourceLocationBuf> = all
+                    .iter()
+                    .filter(|name| match freeze(&BTreeSet::from([(*name).clone()])) {
+                        Ok(_) => true,
+                        Err(error) => {
+                            tracing::error!(structure = %name, %error, "the structure does not freeze");
+                            false
+                        }
+                    })
+                    .cloned()
+                    .collect();
+                if sound.len() == all.len() {
+                    return Err(error);
+                }
+                freeze(&sound)?
+            }
+        };
+        Ok(Self {
+            frozen: Arc::new(frozen),
+        })
     }
-    let biomes: Vec<FixedBitSet> = placing.values().cloned().collect();
-    let frozen = freeze_structures(registries, blocks, templates, &biomes)?
-        .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
-    let frozen = Arc::new(frozen);
-    sources
-        .iter()
-        .map(|source| {
-            let live = match placing.get(source.dimension) {
-                Some(biomes) => live_sets(&frozen, biomes).map_err(|reason| {
+
+    pub fn dimension(
+        &self,
+        registries: &Registries,
+        source: &StructureSource<'_>,
+    ) -> Result<DimensionStructureTables, WorldTablesError> {
+        let live = match source.structures {
+            StructureGeneration::On => {
+                let parameter_lists = loaded_parameter_lists(registries);
+                let biomes = possible_biomes(source.biomes, registries, &parameter_lists)
+                    .ok_or_else(|| WorldTablesError::UnknownBiomeSource {
+                        dimension: source.dimension.clone(),
+                    })?;
+                live_sets(&self.frozen, &biome_set(registries, &biomes)).map_err(|reason| {
                     WorldTablesError::StructureSets {
                         dimension: source.dimension.clone(),
                         reason,
                     }
-                })?,
-                None => Vec::new(),
-            };
-            tracing::info!(
-                dimension = %source.dimension,
-                live_sets = live.len(),
-                candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
-                "resolved the structure sets"
-            );
-            let tables = DimensionStructureTables {
-                frozen: Arc::clone(&frozen),
-                live,
-            };
-            Ok((source.dimension.clone(), tables))
+                })?
+            }
+            StructureGeneration::Off => Vec::new(),
+        };
+        tracing::info!(
+            dimension = %source.dimension,
+            live_sets = live.len(),
+            candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
+            "resolved the structure sets"
+        );
+        Ok(DimensionStructureTables {
+            frozen: Arc::clone(&self.frozen),
+            live,
         })
-        .collect()
+    }
 }
 
 fn named_entries<V: RegistryValue + Clone>(
@@ -225,8 +254,8 @@ fn freeze_structures<T>(
     registries: &Registries,
     blocks: &Blocks,
     templates: &T,
-    dimensions: &[FixedBitSet],
-) -> Result<Option<FrozenStructures>, WorldTablesError>
+    placed: &BTreeSet<ResourceLocationBuf>,
+) -> Result<FrozenStructures, WorldTablesError>
 where
     T: Fn(&BTreeSet<ResourceLocationBuf>) -> Templates,
 {
@@ -236,13 +265,11 @@ where
         registries.registry::<TemplatePool>(),
         registries.registry::<BiomeFile>(),
     ) else {
-        return Ok(None);
+        return Err(WorldTablesError::Missing(MissingTable::Structures));
     };
     let sets = named_entries(sets);
     let structures = named_entries(structures);
     let pools = named_entries(pools);
-    let placed = placed_structures(registries, &sets, &structures, dimensions)
-        .map_err(WorldTablesError::StructureFreeze)?;
     let resolve = |state: &PaletteState| resolve_palette_state(&blocks.0, state);
     let cats =
         spawn_selectors::<CatVariantFile>(registries).map_err(WorldTablesError::SpawnConditions)?;
@@ -256,7 +283,7 @@ where
         sets: &sets,
         structures: &structures,
         pools: &pools,
-        placed: &placed,
+        placed,
         templates,
         resolve: &resolve,
         registries,
@@ -276,7 +303,7 @@ where
         templates = frozen.templates.len(),
         "froze the structure registries"
     );
-    Ok(Some(frozen))
+    Ok(frozen)
 }
 
 fn placed_feature_tags(

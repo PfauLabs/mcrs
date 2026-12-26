@@ -2,22 +2,12 @@ use std::collections::BTreeSet;
 
 use bevy_app::{App, AppExit, Plugin};
 use bevy_asset::AssetServer;
-use bevy_ecs::prelude::{Commands, MessageWriter, Res, ResMut, resource_exists};
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_state::prelude::OnEnter;
-use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_dimensions::DimensionGenerators;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_vanilla_worldgen_noise::{
-    DimensionPlanSet, DimensionStructures, read_templates,
-};
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_worldgen_generator::world_tables::{
-    StructureSource, freeze_dimension_structures,
-};
+use mcrs_minecraft_vanilla_worldgen_noise::{NoiseWorldgenPlugin, read_templates};
+use mcrs_minecraft_worldgen_generator::world_tables::WorldStructures;
 use tracing::error;
 
 use crate::saved_monuments::build_monument_world;
@@ -27,44 +17,32 @@ pub struct StructuresPlugin;
 
 impl Plugin for StructuresPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            OnEnter(AppState::Playing),
-            freeze_structures
-                .before(DimensionPlanSet)
-                .run_if(resource_exists::<DimensionStructures>),
-        );
-        app.world_mut()
-            .get_resource_or_init::<DimensionBuilders>()
-            .add(build_monument_world);
+        let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.share::<Baked<WorldStructures>>();
+        builders.add(build_monument_world);
     }
-}
 
-fn freeze_structures(
-    mut commands: Commands,
-    (generators, list): (Res<DimensionGenerators>, Res<DimensionList>),
-    (registries, blocks): (Res<CurrentRegistries>, Res<Blocks>),
-    asset_server: Res<AssetServer>,
-    mut structures: ResMut<DimensionStructures>,
-    mut exit: MessageWriter<AppExit>,
-) {
-    let sources: Vec<_> = generators
-        .iter(&list)
-        .filter_map(|(key, entry)| match &entry.generator {
-            ChunkGenerator::Noise(generator) => Some(StructureSource {
-                dimension: key.location(),
-                biomes: &generator.biome_source,
-                structures: entry.structures,
-            }),
-            _ => None,
-        })
-        .collect();
-    let templates = |names: &BTreeSet<_>| read_templates(&asset_server, names);
-    match freeze_dimension_structures(&registries, &blocks, &sources, &templates) {
-        Ok(tables) => structures.0 = tables,
-        Err(error) => {
-            error!("{error}");
-            commands.remove_resource::<DimensionStructures>();
-            exit.write(AppExit::error());
+    fn finish(&self, app: &mut App) {
+        if !app.is_plugin_added::<NoiseWorldgenPlugin>() {
+            return;
+        }
+        let world = app.world();
+        let (Some(registries), Some(blocks), Some(asset_server)) = (
+            world.get_resource::<CurrentRegistries>(),
+            world.get_resource::<Blocks>(),
+            world.get_resource::<AssetServer>(),
+        ) else {
+            return;
+        };
+        let templates = |names: &BTreeSet<_>| read_templates(asset_server, names);
+        match WorldStructures::freeze(registries, blocks, &templates) {
+            Ok(structures) => {
+                app.insert_resource(Baked::new(structures));
+            }
+            Err(error) => {
+                error!("{error}");
+                app.world_mut().write_message(AppExit::error());
+            }
         }
     }
 }
@@ -76,18 +54,17 @@ mod tests {
     use bevy_asset::io::AssetSourceId;
     use bevy_asset::io::memory::{Dir, MemoryAssetReader};
     use bevy_asset::{AssetApp, AssetPlugin, io::AssetSourceBuilder};
-    use bevy_state::app::{AppExtStates, StatesPlugin};
     use mcrs_minecraft_assets::packs::{PackLayering, layered_reader};
     use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
     use mcrs_minecraft_registries::{Registries, Resolver};
     use mcrs_minecraft_registry_fixtures::{blocks, load_registries};
     use mcrs_minecraft_registry_load::RegistryAdditions;
-    use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
-    use mcrs_minecraft_world_preset::chunk_generator::NoiseChunkGenerator;
-    use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
+    use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+    use mcrs_minecraft_world_preset::dimension::StructureGeneration;
     use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
     use mcrs_minecraft_worldgen_fixtures::{template, vanilla_dir};
+    use mcrs_minecraft_worldgen_generator::world_tables::StructureSource;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
@@ -166,29 +143,15 @@ mod tests {
         ResourceLocationBuf::read(name).unwrap()
     }
 
-    fn entry(registries: &Registries, structures: StructureGeneration) -> DimensionEntry {
-        DimensionEntry {
-            dimension_type: registries
-                .id(&"minecraft:overworld".parse().unwrap())
+    fn fixed_void(registries: &Registries) -> BiomeSource {
+        BiomeSource::Fixed {
+            biome: registries
+                .id(&"minecraft:the_void".parse().unwrap())
                 .unwrap(),
-            generator: ChunkGenerator::Noise(NoiseChunkGenerator {
-                biome_source: BiomeSource::Fixed {
-                    biome: registries
-                        .id(&"minecraft:the_void".parse().unwrap())
-                        .unwrap(),
-                },
-                settings: registries
-                    .id(&"minecraft:overworld".parse().unwrap())
-                    .unwrap(),
-            }),
-            structures,
         }
     }
 
-    fn void_dimensions(
-        dimensions: &[(&str, StructureGeneration)],
-        prepare: impl FnOnce(&mut App),
-    ) -> App {
+    fn void_world(plugins: impl FnOnce(&mut App)) -> App {
         let files = extra_pack();
         let root = Dir::default();
         for (path, bytes) in &files {
@@ -203,10 +166,6 @@ mod tests {
         additions.local_packs.push("extra".to_owned());
         let (registries, _) =
             load_registries(&source, additions).unwrap_or_else(|error| panic!("{error}"));
-        let entries: Vec<_> = dimensions
-            .iter()
-            .map(|&(name, structures)| (name.parse().unwrap(), entry(&registries, structures)))
-            .collect();
 
         let mut app = App::new();
         app.register_asset_source(
@@ -222,56 +181,61 @@ mod tests {
                 )
             }),
         );
-        app.add_plugins((
-            TaskPoolPlugin::default(),
-            AssetPlugin::default(),
-            StatesPlugin,
-            StructuresPlugin,
-        ))
-        .insert_state(AppState::Playing)
-        .insert_resource(CurrentRegistries::new(registries))
-        .insert_resource(Blocks(Arc::clone(&blocks().0)))
-        .insert_resource(DimensionList::new(
-            entries
-                .iter()
-                .map(|(key, entry)| (ResourceKeyBuf::clone(key), entry.dimension_type)),
-        ))
-        .insert_resource(DimensionGenerators(
-            entries.into_iter().map(|(_, entry)| entry).collect(),
-        ));
-        prepare(&mut app);
-        app.update();
+        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
+            .insert_resource(CurrentRegistries::new(registries))
+            .insert_resource(Blocks(Arc::clone(&blocks().0)));
+        plugins(&mut app);
+        app.finish();
         assert!(app.should_exit().is_none());
         app
     }
 
     #[test]
     fn only_a_dimension_with_structures_places_those_of_an_extra_pack() {
-        let app = void_dimensions(
-            &[
-                ("minecraft:overworld", StructureGeneration::On),
-                ("example:lobby", StructureGeneration::Off),
-            ],
-            |app| {
-                app.init_resource::<DimensionStructures>();
-            },
-        );
-        let tables = &app.world().resource::<DimensionStructures>().0;
-        let placed = &tables[&id("minecraft:overworld")];
+        let app = void_world(|app| {
+            app.add_plugins((NoiseWorldgenPlugin::default(), StructuresPlugin));
+        });
+        let world = app.world().resource::<Baked<WorldStructures>>();
+        let registries = app.world().resource::<CurrentRegistries>();
+        let biomes = fixed_void(registries);
+        let tables = |name: &str, structures| {
+            world
+                .dimension(
+                    registries,
+                    &StructureSource {
+                        dimension: &id(name),
+                        biomes: &biomes,
+                        structures,
+                    },
+                )
+                .unwrap()
+        };
+        let placed = tables("minecraft:overworld", StructureGeneration::On);
         assert_eq!(placed.live.len(), 1);
-        assert_eq!(placed.frozen.templates.len(), 2);
+        let live: Vec<_> = placed.live[0]
+            .1
+            .iter()
+            .map(|&structure| placed.frozen.structure(structure).unwrap().id.clone())
+            .collect();
+        assert_eq!(live, [id("example:camp")]);
         let size = |name| {
             let name = ResourceLocation::read(name).unwrap();
             placed.frozen.sized_template(name).unwrap().1
         };
         assert_eq!(size("example:house"), [7, 5, 8]);
         assert_eq!(size("example:missing"), [0; 3]);
-        assert!(tables[&id("example:lobby")].live.is_empty());
+        assert!(
+            tables("example:lobby", StructureGeneration::Off)
+                .live
+                .is_empty()
+        );
     }
 
     #[test]
     fn a_world_without_a_noise_generator_gets_no_structure_tables() {
-        let app = void_dimensions(&[("minecraft:overworld", StructureGeneration::On)], |_| ());
-        assert!(!app.world().contains_resource::<DimensionStructures>());
+        let app = void_world(|app| {
+            app.add_plugins(StructuresPlugin);
+        });
+        assert!(!app.world().contains_resource::<Baked<WorldStructures>>());
     }
 }

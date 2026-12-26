@@ -634,6 +634,7 @@ mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_vanilla_worldgen_noise.workspace = true
+mcrs_minecraft_worldgen_seed_map = { workspace = true, features = ["bevy"] }
 
 [features]
 default = ["oldest-769"]

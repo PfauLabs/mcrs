@@ -15,11 +15,11 @@ use mcrs_minecraft_nbt::Error as ReadError;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_column::{ColumnGenerator, PlanInputs};
 use mcrs_minecraft_worldgen_key::biome_keys::THE_VOID;
 
-use crate::claim_generation::GeneratorClaimed;
 use crate::column_driver::{ColumnDriver, ColumnTables, collect_columns, request_columns};
 use crate::generation_plugin::GenerationSet;
 
@@ -85,11 +85,11 @@ fn read<G: ColumnGenerator>(
 }
 
 fn plan<G: ColumnGenerator>(
-    generator: &ChunkGenerator,
+    recipe: &DimensionRecipe,
     build: &DimensionBuild<'_>,
     dimension: &mut World,
 ) -> Result<(), GeneratorFailure> {
-    let settings = settings::<G>(generator)?;
+    let settings = settings::<G>(&recipe.generator)?;
     let layout = build
         .type_config
         .layout()
@@ -148,9 +148,6 @@ fn attach<G: ColumnGenerator>(
     let mut entity = host
         .get_entity_mut(label)
         .map_err(|error| GeneratorFailure::new(G::TYPE, error))?;
-    if entity.contains::<GenerationClaim>() {
-        return Err(GeneratorFailure::new(G::TYPE, GeneratorClaimed));
-    }
     entity.insert((GenerationClaim, driver));
     Ok(())
 }

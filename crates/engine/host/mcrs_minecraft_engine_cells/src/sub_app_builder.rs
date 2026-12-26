@@ -266,7 +266,7 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     add_engine_parts(&mut sub_app, &roots, &layering, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
     if let Some(generator) = &facts.generator {
-        (generator.plan)(&facts.recipe.generator, &facts.build(), sub_app.world_mut())?;
+        (generator.plan)(&facts.recipe, &facts.build(), sub_app.world_mut())?;
     }
     plugins.build(&facts.dimension, &mut sub_app);
     spawn_dimension_entity(&mut sub_app, &facts);
