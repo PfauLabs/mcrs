@@ -38,7 +38,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     key_renames: &[],
 };
 
-static CONVERSIONS: [NbtConversion; 11] = [
+static CONVERSIONS: [NbtConversion; 10] = [
     NbtConversion {
         place: Place::Component(DataComponentType::PotDecorations),
         convert: pot_decorations,
@@ -65,10 +65,6 @@ static CONVERSIONS: [NbtConversion; 11] = [
     },
     NbtConversion {
         place: Place::Component(DataComponentType::EntityData),
-        convert: nbt_data,
-    },
-    NbtConversion {
-        place: Place::Component(DataComponentType::BucketEntityData),
         convert: nbt_data,
     },
     NbtConversion {

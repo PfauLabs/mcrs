@@ -311,6 +311,8 @@ clients of 770 to 774, where no run gives each row. Kind: semantic. Confidence: 
 | 770 | a click event `show_dialog` or `custom` goes away; a partial predicate of an unknown attribute goes away; the client has no dialogs | stays |
 | 769 | each type of the table of TR769-ITEM-006 has another form; a text in NBT is a JSON text, and its hover goes away with no count; the tests in a block predicate go away; a property of `creaking_heart` in `debug_stick_state` has another name | stays |
 
+- **Bucket:** `minecraft:bucket_entity_data` stays in each hop. It names no registry that the client
+  reads (TRN-CLS-002).
 - **"Stays":** the hop does not map the compound. The client does not close the session for a name in
   it. The clients of the hops 773 to 777 check the `id` of the compound, so the `id` maps in these
   hops.

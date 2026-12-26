@@ -1047,7 +1047,7 @@ states. Kind: semantic. Confidence: high.
 ### TR775-SUB-014: Entity data of an item stack
 
 - **Observer:** the 26.1 client.
-- **Behavior:** as TR776-SUB-012 for `minecraft:entity_data` and `minecraft:bucket_entity_data`,
+- **Behavior:** as TR776-SUB-012 for `minecraft:entity_data`,
   with these changes.
 - **Entity type:** the id of the entity type maps by TR775-SUB-004. A sulfur cube becomes
   `minecraft:slime`.

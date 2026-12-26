@@ -90,10 +90,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         match (self.hop(), key) {
             (Direction::Down, DataComponentType::AttributeModifiers) => Some(Special::Attributes),
             (_, DataComponentType::BlockEntityData) => Some(Special::BlockEntity),
-            (
-                Direction::Down,
-                DataComponentType::EntityData | DataComponentType::BucketEntityData,
-            ) => Some(Special::EntityNbt),
+            (Direction::Down, DataComponentType::EntityData) => Some(Special::EntityNbt),
             (
                 Direction::Down,
                 DataComponentType::UseRemainder

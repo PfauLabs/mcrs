@@ -1092,8 +1092,8 @@ holder. Kind: semantic. Confidence: high.
 
 - **Observer:** the 26.2 client, and a 26.2 game that later reads a stack that the client keeps,
   for example in a creative hotbar.
-- **Components:** the rule applies to `minecraft:entity_data` and `minecraft:bucket_entity_data`
-  in the patch of each item stack.
+- **Components:** the rule applies to `minecraft:entity_data` in the patch of each item stack.
+  `minecraft:bucket_entity_data` stays (TRN-HOP-001).
 - **Network form:** `minecraft:entity_data` is the numeric id of an entity type, and then an NBT
   compound with no `id`. `minecraft:bucket_entity_data` is an NBT compound. Each form is the same
   in both versions.
@@ -1112,9 +1112,8 @@ holder. Kind: semantic. Confidence: high.
     example is the equipment of an armor stand.
 - **Other fields:** the down hop changes no other field. A field that only 26.3 writes stays. A
   variant key stays, because each entry of a synchronized registry stays (TR776-CFG-002).
-- **Bucket:** the same map of TR776-CFG-006 applies to `minecraft:bucket_entity_data`. The fields
-  `Age`, `Health` and `NoAI` hold no block state and no key, so the down hop keeps them. Each
-  version reads these three fields from a bucket.
+- **Bucket:** the down hop does not change `minecraft:bucket_entity_data`. Each version reads the
+  fields `Age`, `Health` and `NoAI` from a bucket.
 - **Up hop:** TR776-SB-005 gives back the 26.3 form of each block state field. A substitute entity
   type or key stays the 26.2 key. Thus a creative player who moves a stack with the entity data of
   a cushion gives the server `minecraft:interaction`.

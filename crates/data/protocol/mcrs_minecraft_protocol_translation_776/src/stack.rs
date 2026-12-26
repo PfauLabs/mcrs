@@ -102,9 +102,10 @@ pub(crate) fn special(hop: Direction, key: DataComponentType) -> Option<Special>
         {
             Some(Special::Holder)
         }
-        DataComponentType::EntityData
-        | DataComponentType::BucketEntityData
-        | DataComponentType::BlockEntityData => Some(Special::NbtData),
+        DataComponentType::EntityData | DataComponentType::BlockEntityData => {
+            Some(Special::NbtData)
+        }
+        DataComponentType::BucketEntityData if !down => Some(Special::NbtData),
         DataComponentType::Bees => Some(Special::Bees),
         DataComponentType::PotDecorations => Some(Special::PotDecorations),
         DataComponentType::Trim => Some(Special::Trim),
