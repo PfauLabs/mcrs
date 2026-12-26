@@ -21,7 +21,7 @@ use mcrs_minecraft_registries::{Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_world_preset::dimension::{Dimensions, bake};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
@@ -80,7 +80,9 @@ impl GameData {
                 biomes: &generator.biome_source,
                 structures: entry.structures,
             }],
-            ChunkGenerator::Flat(_) | ChunkGenerator::Debug => Vec::new(),
+            ChunkGenerator::Flat(_) | ChunkGenerator::Debug | ChunkGenerator::Plugin(_) => {
+                Vec::new()
+            }
         };
         let files = template_files(&packs, &stack)?;
         let builtin = mcrs_minecraft_worldgen_builtin::templates()?;
@@ -169,7 +171,7 @@ fn load_registries(packs: &DirectoryPacks) -> anyhow::Result<(Registries, PackSt
     Ok((registries, stack))
 }
 
-fn preset_dimensions(registries: &Registries) -> anyhow::Result<&Dimensions> {
+fn preset_dimensions(registries: &Registries) -> anyhow::Result<&DimensionEntries> {
     let presets = registries
         .registry::<WorldPreset>()
         .context("the registries hold no world presets")?;

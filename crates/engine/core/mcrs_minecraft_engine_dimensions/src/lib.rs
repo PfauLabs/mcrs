@@ -1,7 +1,13 @@
-#![no_std]
-
-extern crate alloc;
-
+mod dimension_answer;
 mod dimension_generators;
+mod dimension_order;
+mod dimension_template;
+mod dimensions;
+mod generator_types;
 
+pub use dimension_answer::{DimensionAnswer, DimensionError, DimensionOutcome, RecipeField};
 pub use dimension_generators::DimensionGenerators;
+pub use dimension_order::{DimensionAction, DimensionOrder, DimensionOrders};
+pub use dimension_template::{DimensionStorage, DimensionTemplate, OpenAtStart};
+pub use dimensions::Dimensions;
+pub use generator_types::{GeneratorFailure, GeneratorType, GeneratorTypes};

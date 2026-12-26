@@ -24,14 +24,15 @@ impl mcrs_minecraft_resource::RegistryValue for DimensionEntry {
     type Registry = DimensionKey;
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StructureGeneration {
     #[default]
     On,
     Off,
 }
 
-pub type Dimensions = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
+pub type DimensionEntries = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
 
 const LEADING: [ResourceKey<'static, DimensionKey>; 3] = [
     mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD,
@@ -67,7 +68,7 @@ impl fmt::Display for DimensionBakeError {
 impl core::error::Error for DimensionBakeError {}
 
 pub fn bake(
-    base: &Dimensions,
+    base: &DimensionEntries,
     registries: &Registries,
 ) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let baked = merge(base, registries)?;
@@ -81,7 +82,7 @@ pub fn bake(
 }
 
 pub fn bake_list(
-    base: &Dimensions,
+    base: &DimensionEntries,
     registries: &Registries,
 ) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let baked = merge(base, registries)?;
@@ -92,7 +93,7 @@ pub fn bake_list(
 }
 
 fn merge(
-    base: &Dimensions,
+    base: &DimensionEntries,
     registries: &Registries,
 ) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let registry = registries

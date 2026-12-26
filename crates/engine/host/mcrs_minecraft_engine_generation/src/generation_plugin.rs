@@ -1,8 +1,10 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, AppExit, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Query, ResMut, SystemSet, any_with_component};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use mcrs_minecraft_engine_cells::{DimCells, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_cells::{DimCells, GenerationClaim, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_dimensions::GeneratorTypes;
+use tracing::error;
 
 use crate::column_answers::ColumnAnswers;
 use crate::column_requests::ColumnRequests;
@@ -18,6 +20,9 @@ pub enum GenerationSet {
 
 impl Plugin for GenerationPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GeneratorTypes>();
+        app.register_required_components::<GenerationClaim, ColumnRequests>();
+        app.register_required_components::<GenerationClaim, ColumnAnswers>();
         app.configure_sets(
             TickDimensions,
             (
@@ -33,6 +38,17 @@ impl Plugin for GenerationPlugin {
             )
                 .run_if(any_with_component::<ColumnRequests>),
         );
+    }
+
+    fn finish(&self, app: &mut App) {
+        let repeated = app
+            .world()
+            .get_resource::<GeneratorTypes>()
+            .and_then(GeneratorTypes::repeated);
+        if let Some(id) = repeated {
+            error!(%id, "two plugins add one generator type");
+            app.world_mut().write_message(AppExit::error());
+        }
     }
 }
 

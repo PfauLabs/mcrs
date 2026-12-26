@@ -6368,6 +6368,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_dimensions"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_log",
+ "glam",
+ "mcrs_minecraft_command",
+ "mcrs_minecraft_command_argument",
+ "mcrs_minecraft_command_context",
+ "mcrs_minecraft_command_effects",
+ "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_engine_connection",
+ "mcrs_minecraft_engine_dimensions",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_generation",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_save",
+ "mcrs_minecraft_server",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_vanilla_command_set",
+ "mcrs_minecraft_world_preset",
+ "mcrs_minecraft_worldgen_column",
+ "mcrs_voxel",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "mcrs_minecraft_edit_box"
 version = "0.6.0"
 dependencies = [
@@ -6573,6 +6605,7 @@ dependencies = [
  "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_player_flow",
@@ -6597,7 +6630,9 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
+ "mcrs_minecraft_save",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -6813,10 +6848,19 @@ name = "mcrs_minecraft_engine_dimensions"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
+ "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_world",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_save",
  "mcrs_minecraft_world_preset",
+ "mcrs_minecraft_worldgen_column",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -7018,17 +7062,33 @@ version = "0.6.0"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "bevy_tasks",
+ "mcrs_engine_link",
  "mcrs_minecraft_anvil",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_columns",
+ "mcrs_minecraft_engine_dimensions",
+ "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_world",
  "mcrs_minecraft_heightmap",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_volume",
+ "mcrs_minecraft_world_preset",
+ "mcrs_minecraft_worldgen_column",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
+ "tracing",
 ]
 
 [[package]]
@@ -13519,6 +13579,22 @@ dependencies = [
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_key",
  "serde",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_column"
+version = "0.6.0"
+dependencies = [
+ "mcrs_minecraft_biome_file",
+ "mcrs_minecraft_block",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_volume",
+ "mcrs_voxel",
+ "serde",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

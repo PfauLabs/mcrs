@@ -409,7 +409,7 @@ pub fn write_world_gen_settings(
     write_saved_data(&path, data)
 }
 
-fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError> {
+pub(crate) fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError> {
     let io = |source| SaveError::Io {
         path: path.to_path_buf(),
         source,
@@ -477,7 +477,7 @@ fn saved_data_path(world: &Path, name: &str) -> PathBuf {
     world.join("data/minecraft").join(format!("{name}.dat"))
 }
 
-fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
+pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
     fs::read(path).map_err(|source| match source.kind() {
         std::io::ErrorKind::NotFound => SaveError::Missing {
             path: path.to_path_buf(),
@@ -778,7 +778,10 @@ fn parse_game_rules(bytes: &[u8], path: &Path) -> Result<GameRules, SaveError> {
     parse_saved_data(bytes, path)
 }
 
-fn parse_saved_data<T: DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T, SaveError> {
+pub(crate) fn parse_saved_data<T: DeserializeOwned>(
+    bytes: &[u8],
+    path: &Path,
+) -> Result<T, SaveError> {
     let file: SavedDataFile<T> = decode(bytes, path)?;
     check_data_version(file.data_version, path)?;
     Ok(file.data)

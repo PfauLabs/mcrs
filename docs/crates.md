@@ -375,6 +375,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
 - `mcrs_minecraft_worldgen_aquifer`: The aquifer: the fluid level and the fluid of a point, and the caches that serve a column
+- `mcrs_minecraft_worldgen_column`: The generator of a column: its settings, the inputs of its plan and the draft that it fills
 - `mcrs_minecraft_worldgen_feature_place`: The feature generators of the early decoration steps and of the feature types that no decoration step holds: lakes, geodes, spikes, icebergs and dungeons
 - `mcrs_minecraft_worldgen_flat`: The flat generator: its settings and the column of its layers
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
@@ -442,7 +443,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_block_update`: The block set request, the voxel update and the block drops
 - `mcrs_minecraft_engine_bridge`: The session side of the network edge: the bridge between the connections and the host, sessions, disconnects, dimension inputs and latency
 - `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
-- `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the chunk write settings and the autosave cadence
+- `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the orders for a dimension and the locks of their folders, the chunk write settings and the autosave cadence
 - `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the join preparation, the player roster rows and the index of the online players
 - `mcrs_minecraft_engine_column_lifecycle`: The loading, the tickets, the simulation area, the light gate and the trace of a column
 - `mcrs_minecraft_engine_column_streams`: The column streams of a dimension world: the column packets, the light codec, held light and hot tickets
@@ -450,7 +451,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_connection`: The Bevy edge of a server connection: the network plugin, the connection component, the pre-game event loop and its pass between ticks, the inbound rate, the status publisher, the bridge telemetry, and the events of a login, a join and a leave
 - `mcrs_minecraft_engine_damage`: The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry
 - `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app
-- `mcrs_minecraft_engine_dimensions`: The chunk generator of each dimension
+- `mcrs_minecraft_engine_dimensions`: The dimensions that a plugin asks for: the orders, the template, the answer, and the table of the generator types
 - `mcrs_minecraft_engine_edge`: The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation and the dimension change request
 - `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of a still entity as Bevy components and the table that binds each value to its entry on the wire
@@ -458,7 +459,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
 - `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the body requests, the step outcome, the movers of a tick and the sets of the motion pass
 - `mcrs_minecraft_engine_entity_visual`: The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, which stop the entities that no player rides while the world does not run (without the world tick plugin of a client, the world always runs), the ticking area, the host entity and the camera mode
-- `mcrs_minecraft_engine_generation`: The plugin point of a column generator: the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column
+- `mcrs_minecraft_engine_generation`: The plugin point of a column generator: the registration of a generator type and the driver of its columns, the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column
 - `mcrs_minecraft_engine_host`: The server-wide state of the host: the coordinator plugin, world state, the birth clock, and the host plugins of the game pause, the world clock, the server state and the op list
 - `mcrs_minecraft_engine_inventory_click`: The driver of the Java click kernel over menu entities: the plan of a click against the open menu of a viewer and the drag of each menu
 - `mcrs_minecraft_engine_inventory_menu`: Menus as entities of a viewer: layout, parts and buttons, with the commands that open and close them

@@ -66,7 +66,7 @@ pub(crate) fn deserialize(
                     fn read_held<__A: ::serde::de::SeqAccess<'de>>(
                         held: #krate::Held<__A>,
                     ) -> ::core::result::Result<Self, __A::Error> {
-                        #body.map(|Chosen(value)| value)
+                        { #body }.map(|Chosen(value)| value)
                     }
 
                     fn read_root(

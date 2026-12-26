@@ -19,7 +19,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_save::{SaveError, SaveLock};
-use mcrs_minecraft_world_preset::dimension::{Dimensions, StructureGeneration};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, StructureGeneration};
 
 use crate::require::require;
 use crate::server_core_plugin::ServerCorePlugin;
@@ -35,7 +35,7 @@ pub struct DimensionWorldsPlugin {
     pub seed: u64,
     pub level_entropy: Option<u64>,
     pub preset: String,
-    pub dimensions: Option<Dimensions>,
+    pub dimensions: Option<DimensionEntries>,
     pub structures: StructureGeneration,
     pub ops: OpList,
     pub default_op_level: u8,

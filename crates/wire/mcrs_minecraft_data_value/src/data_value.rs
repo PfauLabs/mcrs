@@ -18,6 +18,10 @@ impl DataValue {
         self.0.insert(key, text);
     }
 
+    pub(crate) fn remove(&mut self, key: &str) {
+        self.0.take(key);
+    }
+
     pub fn read<'de, T: Deserialize<'de>, E: de::Error>(self) -> Result<T, E> {
         self.as_ref().read()
     }

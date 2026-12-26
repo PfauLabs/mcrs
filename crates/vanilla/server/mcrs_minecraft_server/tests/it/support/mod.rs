@@ -27,7 +27,7 @@ use mcrs_minecraft_registry_fixtures::{
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, Dimensions, StructureGeneration, bake,
+    DimensionEntries, DimensionEntry, StructureGeneration, bake,
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
@@ -102,7 +102,7 @@ pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
         .unwrap_or_else(|error| panic!("the dimension type {name} is loaded: {error}"))
 }
 
-pub fn preset(name: impl std::fmt::Display) -> Dimensions {
+pub fn preset(name: impl std::fmt::Display) -> DimensionEntries {
     let presets = test_registries()
         .registry::<WorldPreset>()
         .expect("the presets are loaded");
@@ -115,7 +115,7 @@ pub fn preset(name: impl std::fmt::Display) -> Dimensions {
 }
 
 pub fn baked(
-    dimensions: &Dimensions,
+    dimensions: &DimensionEntries,
     registries: &Registries,
 ) -> Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)> {
     bake(dimensions, registries).expect("a list with an overworld bakes")

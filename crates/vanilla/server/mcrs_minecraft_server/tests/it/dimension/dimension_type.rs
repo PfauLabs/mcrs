@@ -10,13 +10,13 @@ use mcrs_minecraft_engine_host::enqueue_dim_spawns;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::support::{row, rows_hold};
 use crate::{host_app, support};
 
-fn host_spawning(dimensions: &Dimensions) -> App {
+fn host_spawning(dimensions: &DimensionEntries) -> App {
     let mut app = host_app::make_host_app();
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
@@ -63,7 +63,7 @@ fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(app: &mut App) {
 
 fn every_shipped_preset_dimension_spawns_with_its_entry_type(
     name: &str,
-    dimensions: &Dimensions,
+    dimensions: &DimensionEntries,
     app: &mut App,
 ) {
     let types = test_registries()

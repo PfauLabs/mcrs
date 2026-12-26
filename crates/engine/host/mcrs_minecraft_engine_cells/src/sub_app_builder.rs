@@ -29,8 +29,11 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
-    HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+    DimSpawnRequest, DimensionList, DimensionPlugins, DimensionTypeConfig, DimensionTypeId,
+    EntityIdCounter, HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+};
+use mcrs_minecraft_engine_dimensions::{
+    DimensionGenerators, DimensionOrders, GeneratorFailure, GeneratorType, GeneratorTypes,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
@@ -49,6 +52,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
 #[derive(Clone)]
 pub(crate) struct DimensionFacts {
@@ -58,6 +62,30 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) generator: Option<ChosenGenerator>,
+}
+
+#[derive(Clone)]
+pub(crate) struct ChosenGenerator {
+    pub(crate) row: GeneratorType,
+    settings: ChunkGenerator,
+}
+
+impl ChosenGenerator {
+    fn find(host: &World, dimension: &ResourceKeyBuf<Dimension>) -> Option<Self> {
+        let list = host.get_resource::<DimensionList>()?;
+        let settings = &host
+            .get_resource::<DimensionGenerators>()?
+            .get(list, dimension)?
+            .generator;
+        let row = host
+            .get_resource::<GeneratorTypes>()?
+            .get(settings.location())?;
+        Some(Self {
+            row,
+            settings: settings.clone(),
+        })
+    }
 }
 
 impl DimensionFacts {
@@ -84,6 +112,7 @@ impl DimensionFacts {
                 &environment,
             )
             .can_have_weather,
+            generator: ChosenGenerator::find(host, &request.dimension),
         })
     }
 
@@ -191,6 +220,9 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     } = parts;
     add_engine_parts(&mut sub_app, &roots, &layering, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
+    if let Some(generator) = &facts.generator {
+        (generator.row.plan)(&generator.settings, &facts.build(), sub_app.world_mut())?;
+    }
     plugins.build(&facts.dimension, &mut sub_app);
     spawn_dimension_entity(&mut sub_app, &facts);
     plugins_ready(&mut sub_app, &facts.dimension).await;
@@ -274,6 +306,7 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<CommandHandoff>();
     sub_app.add_message::<ShutdownRequest>();
     sub_app.init_resource::<DimMail>();
+    sub_app.init_resource::<DimensionOrders>();
     sub_app.init_resource::<DepartureRequests>();
     sub_app.init_resource::<ForeignPlayers>();
     sub_app.init_resource::<OwnPlayers>();
@@ -343,6 +376,8 @@ pub enum DimSpawnError {
     TwoFolders,
     #[error(transparent)]
     NotInSeed(#[from] NotInSeed),
+    #[error(transparent)]
+    Generator(#[from] GeneratorFailure),
 }
 
 fn copy_host_resources(host: &World, sub_app: &mut SubApp) {

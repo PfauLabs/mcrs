@@ -58,7 +58,7 @@ impl Node {
         matches!(self, Self::Json(Json::Null) | Self::Nbt(NbtTag::End))
     }
 
-    fn take(&mut self, key: &str) -> Option<Self> {
+    pub(crate) fn take(&mut self, key: &str) -> Option<Self> {
         match self {
             Self::Json(Json::Map(entries)) => take_entry(entries, key).map(Self::Json),
             Self::Nbt(NbtTag::Compound(compound)) => {

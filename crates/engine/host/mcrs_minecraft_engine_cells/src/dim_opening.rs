@@ -226,6 +226,11 @@ impl Landing {
         for builder in hosts {
             builder(host, label, &facts.build(), sub_app.world());
         }
+        if let Some(generator) = &facts.generator
+            && let Err(error) = (generator.row.attach)(host, label, sub_app.world_mut())
+        {
+            error!(dimension = %facts.dimension, %error, "the generator was not attached");
+        }
         switch_generation(host, &facts, label, &mut sub_app);
         host.init_resource::<DimCells>();
         host.resource_scope(|host, mut cells: Mut<DimCells>| {
