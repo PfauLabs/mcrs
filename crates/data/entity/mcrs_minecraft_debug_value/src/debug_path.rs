@@ -3,14 +3,21 @@ use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
-use crate::PathTypeId;
-
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct DebugPath {
     pub route: PathRoute,
-    pub countdown: VarInt,
+    pub countdown: PathCountdown,
 }
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct PathCountdown(pub VarInt);
+
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    require(PathCountdown)
+)]
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct PathRoute {
     pub reached: bool,
@@ -23,6 +30,21 @@ pub struct PathRoute {
     pub waypoint_distance: f32,
 }
 
+impl Default for PathRoute {
+    fn default() -> Self {
+        Self {
+            reached: false,
+            next: 0,
+            target: BlockPos::new(0, 0, 0),
+            nodes: Vec::new(),
+            open: Vec::new(),
+            closed: Vec::new(),
+            targets: Vec::new(),
+            waypoint_distance: 0.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Encode, Decode)]
 pub struct PathNode {
     pub x: i32,
@@ -31,7 +53,7 @@ pub struct PathNode {
     pub walked: f32,
     pub malus: f32,
     pub closed: bool,
-    pub kind: PathTypeId,
+    pub kind: VarInt,
     pub total_cost: f32,
 }
 

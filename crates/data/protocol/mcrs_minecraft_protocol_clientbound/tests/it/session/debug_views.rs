@@ -1,6 +1,6 @@
 use mcrs_minecraft_debug_value::{
-    DebugGoal, DebugPath, DebugType, DebugUpdate, DebugValue, GoalName, PathNode, PathRoute,
-    PathTypeId,
+    DebugGoal, DebugGoals, DebugPath, DebugType, DebugUpdate, DebugValue, GoalName, PathCountdown,
+    PathNode, PathRoute,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDebugEntityValue;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundDebugSubscriptionRequest;
@@ -12,7 +12,7 @@ fn path() -> DebugValue {
         x,
         y: -60,
         z: 6,
-        kind: PathTypeId(VarInt(2)),
+        kind: VarInt(2),
         ..PathNode::default()
     };
     DebugValue::Path(DebugPath {
@@ -26,16 +26,16 @@ fn path() -> DebugValue {
             targets: vec![PathNode::target(BlockPos::new(4, -60, 6))],
             waypoint_distance: 0.45,
         },
-        countdown: VarInt(100),
+        countdown: PathCountdown(VarInt(100)),
     })
 }
 
 fn goals() -> DebugValue {
-    DebugValue::Goals(vec![DebugGoal {
+    DebugValue::Goals(DebugGoals(vec![DebugGoal {
         priority: VarInt(5),
         running: true,
         name: GoalName::from("minecraft:stroll"),
-    }])
+    }]))
 }
 
 #[test]

@@ -3,20 +3,22 @@ use std::io::Write;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::Result;
-use mcrs_minecraft_wire::VarInt;
 use mcrs_minecraft_wire::bail;
 
-use crate::DebugGoal;
+use crate::DebugGoals;
 use crate::DebugPath;
 use crate::DebugType;
+use crate::PathCountdown;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DebugValue {
     Path(DebugPath),
-    Goals(Vec<DebugGoal>),
+    Goals(DebugGoals),
 }
 
 impl DebugValue {
+    pub const KINDS: [DebugType; 2] = [DebugType::GoalSelectors, DebugType::EntityPaths];
+
     const fn kind(&self) -> DebugType {
         match self {
             Self::Path(_) => DebugType::EntityPaths,
@@ -44,7 +46,17 @@ impl DebugUpdate {
 #[derive(Clone, Debug, PartialEq)]
 pub enum DebugChange {
     Update(DebugUpdate),
-    Countdown(VarInt),
+    Countdown(PathCountdown),
+}
+
+impl DebugChange {
+    #[must_use]
+    pub const fn kind(&self) -> DebugType {
+        match self {
+            Self::Update(update) => update.kind(),
+            Self::Countdown(_) => DebugType::EntityPaths,
+        }
+    }
 }
 
 impl Encode for DebugUpdate {
@@ -71,7 +83,7 @@ impl Decode<'_> for DebugUpdate {
         }
         Ok(Self::Set(match kind {
             DebugType::EntityPaths => DebugValue::Path(DebugPath::decode(r)?),
-            DebugType::GoalSelectors => DebugValue::Goals(Vec::decode(r)?),
+            DebugType::GoalSelectors => DebugValue::Goals(DebugGoals::decode(r)?),
             _ => bail!("the debug type {kind:?} has no typed value"),
         }))
     }

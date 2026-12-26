@@ -6361,6 +6361,7 @@ dependencies = [
 name = "mcrs_minecraft_debug_value"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
  "mcrs_minecraft_wire",
  "mcrs_voxel",
  "serde",
@@ -6875,6 +6876,7 @@ dependencies = [
  "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_entity_key",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_replication",
  "serde",
@@ -13249,6 +13251,7 @@ dependencies = [
  "bytes",
  "glam",
  "libm",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_debug_value",
@@ -13258,6 +13261,7 @@ dependencies = [
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
+ "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_ai",
@@ -13267,6 +13271,7 @@ dependencies = [
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_physics",
  "mcrs_minecraft_engine_physics_fixtures",
+ "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_entity",
@@ -13285,6 +13290,7 @@ dependencies = [
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_random",
+ "mcrs_minecraft_replication",
  "mcrs_minecraft_wire",
  "mcrs_voxel",
 ]

@@ -3,7 +3,7 @@ use std::mem;
 
 use bytes::Bytes;
 use mcrs_engine_tile_delta::ViewerId;
-use mcrs_minecraft_debug_value::{DebugChange, DebugType, DebugUpdate, DebugValue};
+use mcrs_minecraft_debug_value::{DebugChange, DebugType, DebugUpdate, DebugValue, PathCountdown};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDebugEntityValue;
@@ -30,6 +30,14 @@ struct Topic {
     kind: DebugType,
 }
 
+impl Topic {
+    fn of(subject: EntityId) -> impl Iterator<Item = Self> {
+        DebugValue::KINDS
+            .into_iter()
+            .map(move |kind| Self { subject, kind })
+    }
+}
+
 #[derive(Debug)]
 struct Current {
     value: DebugValue,
@@ -39,7 +47,7 @@ struct Current {
 #[derive(Clone, Copy, Debug)]
 struct Held {
     revision: u64,
-    countdown: Option<VarInt>,
+    countdown: Option<PathCountdown>,
 }
 
 impl Current {
@@ -59,7 +67,7 @@ impl Held {
     fn is_stale(self, now: Self) -> bool {
         self.revision != now.revision
             || match (self.countdown, now.countdown) {
-                (Some(VarInt(held)), Some(VarInt(now))) => {
+                (Some(PathCountdown(VarInt(held))), Some(PathCountdown(VarInt(now)))) => {
                     now > held || now < held && now % COUNTDOWN_STEP == 0
                 }
                 _ => false,
@@ -69,12 +77,12 @@ impl Held {
 
 impl DebugLedger {
     pub(crate) fn record(&mut self, subject: EntityId, change: &DebugChange) {
+        let topic = Topic {
+            subject,
+            kind: change.kind(),
+        };
         match change {
             DebugChange::Update(update) => {
-                let topic = Topic {
-                    subject,
-                    kind: update.kind(),
-                };
                 let value = match update {
                     DebugUpdate::Set(value) => Some(value.clone()),
                     DebugUpdate::Clear(_) => None,
@@ -82,10 +90,6 @@ impl DebugLedger {
                 self.changed.insert(topic, value);
             }
             DebugChange::Countdown(countdown) => {
-                let topic = Topic {
-                    subject,
-                    kind: DebugType::EntityPaths,
-                };
                 let value = match self.changed.get_mut(&topic) {
                     Some(changed) => changed.as_mut(),
                     None => self
@@ -101,8 +105,10 @@ impl DebugLedger {
     }
 
     pub(crate) fn remove_subject(&mut self, subject: EntityId) {
-        self.current.retain(|topic, _| topic.subject != subject);
-        self.changed.retain(|topic, _| topic.subject != subject);
+        for topic in Topic::of(subject) {
+            self.current.remove(&topic);
+            self.changed.remove(&topic);
+        }
     }
 
     pub(crate) fn set_receiver(&mut self, viewer: ViewerId, receiver: DebugReceiver) {
@@ -123,7 +129,9 @@ impl DebugLedger {
 
     pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) {
         if let Some(held) = self.held.get_mut(&viewer) {
-            held.retain(|topic, _| topic.subject != subject);
+            for topic in Topic::of(subject) {
+                held.remove(&topic);
+            }
         }
     }
 
@@ -235,8 +243,8 @@ mod tests {
     };
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_debug_value::{
-        DebugChange, DebugGoal, DebugPath, DebugType, DebugTypes, DebugUpdate, DebugValue,
-        GoalName, PathRoute,
+        DebugChange, DebugGoal, DebugGoals, DebugPath, DebugType, DebugTypes, DebugUpdate,
+        DebugValue, GoalName, PathCountdown, PathRoute,
     };
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -270,16 +278,16 @@ mod tests {
                 targets: Vec::new(),
                 waypoint_distance: 0.45,
             },
-            countdown: VarInt(countdown),
+            countdown: PathCountdown(VarInt(countdown)),
         })
     }
 
     fn goals() -> DebugValue {
-        DebugValue::Goals(vec![DebugGoal {
+        DebugValue::Goals(DebugGoals(vec![DebugGoal {
             priority: VarInt(5),
             running: true,
             name: GoalName::from("minecraft:stroll"),
-        }])
+        }]))
     }
 
     fn set(value: DebugValue) -> ReplicationData {
@@ -426,7 +434,7 @@ mod tests {
         let mut edge = Edge::new();
         edge.player(operator(&BOTH));
         edge.mob(set(path(100)));
-        edge.mob(MobReport::Debug(DebugChange::Countdown(VarInt(97))).into());
+        edge.mob(MobReport::Debug(DebugChange::Countdown(PathCountdown(VarInt(97)))).into());
         assert_eq!(edge.tick(), []);
         edge.gain();
         assert_eq!(edge.tick(), [sent(DebugUpdate::Set(path(97)))]);
@@ -467,7 +475,9 @@ mod tests {
             (80, true),
             (0, true),
         ] {
-            edge.mob(MobReport::Debug(DebugChange::Countdown(VarInt(countdown))).into());
+            edge.mob(
+                MobReport::Debug(DebugChange::Countdown(PathCountdown(VarInt(countdown)))).into(),
+            );
             let expected = is_sent.then(|| sent(DebugUpdate::Set(path(countdown))));
             assert_eq!(
                 edge.tick(),
@@ -481,7 +491,7 @@ mod tests {
     fn dbgv_val_005_the_end_of_a_value_or_of_a_receiver() {
         type Step = fn(&mut Edge);
         let clear = |kind| sent(DebugUpdate::Clear(kind));
-        let cases: [(&str, Step, Vec<_>, Step, Vec<_>); 5] = [
+        let cases: [(&str, Step, Vec<_>, Step, Vec<_>); 6] = [
             (
                 "the path ends",
                 |edge| {
@@ -515,6 +525,16 @@ mod tests {
                 vec![],
                 |edge| edge.player(operator(&BOTH)),
                 both(),
+            ),
+            (
+                "a request removes each type and the next one of the tick adds them",
+                |edge| {
+                    edge.player(operator(&[]));
+                    edge.player(operator(&BOTH));
+                },
+                both(),
+                |_| {},
+                vec![],
             ),
             ("the pairing ends", Edge::lose, vec![], Edge::gain, both()),
         ];

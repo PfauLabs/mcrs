@@ -12,9 +12,11 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_voxel.workspace = true
 serde = { workspace = true, optional = true }
 
 [features]
+bevy = ["dep:bevy_ecs"]
 serde = ["dep:serde"]

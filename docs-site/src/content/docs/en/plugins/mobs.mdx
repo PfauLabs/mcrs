@@ -21,7 +21,9 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_goal_app.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mind_commands.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
-  - crates/engine/core/mcrs_minecraft_engine_debug/src/set_debug_value.rs
+  - crates/data/entity/mcrs_minecraft_debug_value/src/debug_path.rs
+  - crates/data/entity/mcrs_minecraft_debug_value/src/debug_goal.rs
+  - crates/engine/core/mcrs_minecraft_engine_debug/src/publish_values.rs
   - crates/engine/core/mcrs_minecraft_engine_debug/src/debug_listeners.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_debug/src/mob_debug_plugin.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/src/goal_names.rs
@@ -166,7 +168,14 @@ For goals, the client writes the name of each goal above the mob. A goal that ru
 
 A client of an older version gets nothing.
 
-A plugin that moves an entity without the navigation can show a path or goals too. Write the message `SetDebugValue` from a system of `DebugSet::Write` in the dimension world; the app needs `DebugViewsPlugin`, which `MobDebugPlugin` adds. `DebugListeners::hears` tells whether an operator asked for that type, so you can skip the work. A value stays until it is set or cleared again, or until the entity is removed. A value for a player has no effect.
+A plugin that moves an entity without the navigation can show a path or goals too. Put the component `PathRoute` or `DebugGoals` on the entity in the dimension world, and change the component when the path or the goals change. The app needs `DebugViewsPlugin`, which `MobDebugPlugin` adds.
+
+- `PathCountdown` comes with `PathRoute`. It is a separate component, so a new countdown does not send the whole path again.
+- You can insert the component before any player sees the entity.
+- To take the value away, remove the component, or leave the list of nodes or goals empty.
+- A write from a system of `DebugSet::Write` goes out in the same tick. The run conditions `hears_paths` and `hears_goals` are true while an operator asks for that type, so you can skip the work.
+- `MobDebugPlugin` writes the path of each mob with `Navigation` and the goals of each mob with `MobGoals`. It replaces your value there.
+- A value for a player has no effect.
 
 [^1203]: <Status issue={1203} /> Asks where the navigation of a mob lives.
 [^231]: <Status issue={231} /> Tracks the path search of the mobs.

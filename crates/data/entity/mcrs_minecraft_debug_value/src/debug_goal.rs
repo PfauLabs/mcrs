@@ -11,6 +11,10 @@ use mcrs_minecraft_wire::utf16_len;
 
 const MAX_NAME: usize = 255;
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct DebugGoals(pub Vec<DebugGoal>);
+
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct DebugGoal {
     pub priority: VarInt,

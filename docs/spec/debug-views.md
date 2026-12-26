@@ -182,7 +182,9 @@ A respawn and a change of the dimension end each pairing and start new ones. Thu
 after the new spawn bundles. The vanilla server does the same in the steps "back", "respawn" and "spawn
 with the width 1.2".
 
-A request that keeps a type does not send the values of that type again.
+A request that keeps a type does not send the values of that type again. The server reads the requests of one
+tick in their order. Thus a request that removes a type and a later request that adds it again send the values
+again.
 
 **DBGV-VAL-004** (`design`, wire, confidence: medium). The server compares the
 value at the end of each tick with the value that the client of a receiver holds. It sends the value when the
@@ -380,8 +382,12 @@ can set or clear a value of `entity_paths` or `goal_selectors` for an entity tha
 player has no effect. The value goes to the receivers by the rules of section 2. A plugin thus shows the path of
 an entity that does not use the navigation of `pathfinding.md`.
 
+The server owns the path value of a mob with a navigation and the goal value of a mob with a goal list. It
+replaces a value that a plugin sets there.
+
 A value stays until the server or a plugin sets or clears the value of that type for that entity. This is also
-true for a value that a plugin sets before the first player can see the entity. The last change of a tick holds. When the entity is removed, its values end. DBGV-PTH-007 also applies to the
+true for a value that a plugin sets before the first player can see the entity. A path with no nodes and an
+empty goal list count as a clear. The last change of a tick holds. When the entity is removed, its values end. DBGV-PTH-007 also applies to the
 countdown of a plugin value. A plugin cannot add a type, because a vanilla client cannot decode it.
 
 ## 6. The vanilla client
