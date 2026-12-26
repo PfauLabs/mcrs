@@ -7850,6 +7850,7 @@ dependencies = [
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_inventory_transaction",
+ "mcrs_minecraft_numeric",
 ]
 
 [[package]]
@@ -9175,6 +9176,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_hash",
  "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_numeric",
 ]
 
 [[package]]

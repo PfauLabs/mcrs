@@ -104,6 +104,10 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
         self.items.extract_if(.., take)
     }
 
+    pub fn reserve_exact(&mut self, additional: usize) {
+        self.items.reserve_exact(additional);
+    }
+
     pub fn clear(&mut self) {
         self.items.clear();
     }

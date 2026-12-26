@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 
 use bevy_ecs::component::Component;
 use mcrs_minecraft_engine_item::SLOT_LIMIT;
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 
 use crate::Gate;
 use crate::SlotAccess;
@@ -9,8 +10,18 @@ use crate::SlotAccess;
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct SlotPolicy {
     rest: SlotAccess,
-    exceptions: Vec<(u16, SlotAccess)>,
+    exceptions: SortedVec<(u16, SlotAccess), ByIndex>,
     settable: u32,
+}
+
+struct ByIndex;
+
+impl SortKey<'_, (u16, SlotAccess)> for ByIndex {
+    type Key = u16;
+
+    fn key(&(index, _): &(u16, SlotAccess)) -> u16 {
+        index
+    }
 }
 
 impl SlotPolicy {
@@ -18,7 +29,7 @@ impl SlotPolicy {
     pub fn uniform(access: SlotAccess) -> Self {
         Self {
             rest: access,
-            exceptions: Vec::new(),
+            exceptions: SortedVec::new(),
             settable: u32::MAX,
         }
     }
@@ -42,21 +53,14 @@ impl SlotPolicy {
         if u32::from(index) >= self.settable {
             return;
         }
-        match self.find(index) {
-            Ok(at) if access == self.rest => {
-                self.exceptions.remove(at);
-            }
-            Ok(at) => {
-                if let Some((_, held)) = self.exceptions.get_mut(at) {
-                    *held = access;
-                }
-            }
-            Err(at) if access != self.rest => {
-                self.exceptions.reserve_exact(1);
-                self.exceptions.insert(at, (index, access));
-            }
-            Err(_) => {}
+        if access == self.rest {
+            self.exceptions.remove(&index);
+            return;
         }
+        if self.find(index).is_err() {
+            self.exceptions.reserve_exact(1);
+        }
+        self.exceptions.insert((index, access), OnEqual::Replace);
     }
 
     fn find(&self, index: u16) -> Result<usize, usize> {
@@ -75,7 +79,7 @@ impl FromIterator<SlotAccess> for SlotPolicy {
         exceptions.shrink_to_fit();
         Self {
             rest: SlotAccess::OPEN,
-            exceptions,
+            exceptions: exceptions.into(),
             settable: len,
         }
     }

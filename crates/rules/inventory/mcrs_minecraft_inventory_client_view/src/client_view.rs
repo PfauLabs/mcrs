@@ -1,5 +1,5 @@
 use crate::SlotView;
-use alloc::vec::Vec;
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 
 const UNKNOWN: &SlotView = &SlotView::Unknown;
 const EMPTY: &SlotView = &SlotView::Stack(None);
@@ -8,8 +8,18 @@ const EMPTY: &SlotView = &SlotView::Stack(None);
 pub struct ClientView {
     len: usize,
     rest: Rest,
-    differing: Vec<(usize, SlotView)>,
+    differing: SortedVec<(usize, SlotView), ByIndex>,
     cursor: SlotView,
+}
+
+struct ByIndex;
+
+impl SortKey<'_, (usize, SlotView)> for ByIndex {
+    type Key = usize;
+
+    fn key(&(index, _): &(usize, SlotView)) -> usize {
+        index
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -40,7 +50,7 @@ impl ClientView {
         Self {
             len,
             rest: Rest::Unknown,
-            differing: Vec::new(),
+            differing: SortedVec::new(),
             cursor: SlotView::Unknown,
         }
     }
@@ -57,7 +67,7 @@ impl ClientView {
 
     pub fn forget(&mut self) {
         self.rest = Rest::Unknown;
-        self.differing = Vec::new();
+        self.differing = SortedVec::new();
         self.cursor = SlotView::Unknown;
     }
 
@@ -91,21 +101,14 @@ impl ClientView {
                 return true;
             }
         };
-        match self.find(index) {
-            Ok(at) if self.rest.is(&view) => {
-                self.differing.remove(at);
-            }
-            Ok(at) => {
-                if let Some((_, held)) = self.differing.get_mut(at) {
-                    *held = view;
-                }
-            }
-            Err(at) if !self.rest.is(&view) => {
-                self.differing.reserve_exact(1);
-                self.differing.insert(at, (index, view));
-            }
-            Err(_) => {}
+        if self.rest.is(&view) {
+            self.differing.remove(&index);
+            return true;
         }
+        if self.find(index).is_err() {
+            self.differing.reserve_exact(1);
+        }
+        self.differing.insert((index, view), OnEqual::Replace);
         true
     }
 
