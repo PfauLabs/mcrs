@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_motion_state::TravelState;
@@ -109,17 +108,17 @@ where
 
 fn admit_ai<A>(
     add: On<Add<Mob>>,
-    mobs: Query<(&Travel, &EntityType), (With<Mob>, With<HeadLimits>)>,
+    mobs: Query<(&EntityType, Option<&Travel>), With<Mob>>,
     slot: Option<Res<AiSlot<A>>>,
     mut commands: Commands,
 ) where
     A: MobAi + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(slot), Ok((travel, &entity_type))) = (slot, mobs.get(entity)) else {
+    let (Some(slot), Ok((&entity_type, travel))) = (slot, mobs.get(entity)) else {
         return;
     };
-    if travel.state() == TravelState::Closed {
+    if travel.is_some_and(|travel| travel.state() == TravelState::Closed) {
         return;
     }
     let Some(mind) = (slot.ai_for)(entity_type) else {
