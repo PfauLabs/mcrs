@@ -505,6 +505,7 @@ pub enum PacketLife {
 pub enum Subjects {
     Any,
     Players,
+    Introduced,
 }
 
 #[non_exhaustive]
@@ -602,6 +603,10 @@ pub trait FrameTransform: Clone + 'static {
         None
     }
 
+    fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<Self::SharedForm> {
+        None
+    }
+
     fn translates(_form: &Self::SharedForm) -> bool {
         false
     }
@@ -682,6 +687,11 @@ impl FrameTransform for Identity {
 
     #[inline]
     fn shared_form(&self, _packet: &[u8]) -> Option<()> {
+        Some(())
+    }
+
+    #[inline]
+    fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<()> {
         Some(())
     }
 

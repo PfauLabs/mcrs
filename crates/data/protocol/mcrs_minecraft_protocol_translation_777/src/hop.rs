@@ -155,7 +155,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::DEBUG_CHUNK_VALUE, dropped),
     HookRow::play(source::DEBUG_ENTITY_VALUE, dropped),
     HookRow::play(source::DEBUG_EVENT, dropped),
-    HookRow::play(source::ADD_ENTITY, clientbound::add_entity_packet),
+    HookRow::play_entity_type(source::ADD_ENTITY, clientbound::add_entity_packet),
     HookRow::play(source::ADD_ENTITY_MOTION, |c, f| {
         clientbound::knockback(c.hop, c.session, f.body, &mut c.out)
     }),
@@ -164,7 +164,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::CONTAINER_SET_SLOT, clientbound::container),
     HookRow::play(source::CONTAINER_SET_DATA, clientbound::container),
     HookRow::play(source::CONTAINER_CLOSE, clientbound::container),
-    HookRow::play(source::SET_ENTITY_DATA, |c, f| {
+    HookRow::play_entity_type(source::SET_ENTITY_DATA, |c, f| {
         clientbound::entity_data(c.hop, c.session, f.body, &mut c.out)
     }),
 ];

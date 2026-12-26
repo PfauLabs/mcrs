@@ -82,9 +82,11 @@ These limits apply to a run:
 - The entity of such a packet is one of the last four that the run added. The check thus has a fixed cost.
 - A run ends at about 64 KiB, and the next packets start a new one.
 
-The bridge keeps the last 64 different runs and compares each new run with them. An equal run uses the
+The bridge keeps the different runs and finds an equal run by a hash of its bytes. An equal run uses the
 same buffer again, so the cache of RFD 60 finds its frames. Players who join in different ticks thus share
-one frame. A run that no player gets for 1200 flushes goes away.
+one frame. An introduction is a `Held` packet of RFD 60, so its frames stay while the bridge keeps the run.
+A run that no player gets for 1200 flushes goes away. The kept runs have a limit of 4 MiB.
+When they are larger at the end of a flush, the bridge keeps only the runs of that flush.
 
 The rule for a packet of an entity needs the type of that entity, and each session keeps the types in its
 own table. An introduction holds each type that it needs. One session thus translates it for all
@@ -92,11 +94,13 @@ sessions of the version, and the result is a shared frame.
 
 Each session must still learn the types, because a later packet can be about these entities. The
 translation writes one internal record for each added entity. The writer of each connection reads the
-records and sends nothing for them. The session that translates forgets the entities at the end.
+records and sends nothing for them. The session that translates does not keep the entities in its table.
+It keeps only the type of the last four added entities.
 
 Some hops keep more than the type, for example the data of a mannequin that an old client does not know.
-Each hop states this in `entity_facts`. When one hop of a route keeps facts of its own, each session of
-that version translates the introduction alone. Today the clients of 1.21.11 and newer share, and the
+Each hook row of a hop states what it reads. A route shares introductions when each packet that an
+introduction can hold translates for the version. Other routes translate each introduction in each
+session. Today the clients of 1.21.11 and newer share, and the
 older ones do not. For those clients the packets of a run that need no type, such as the attributes, also
 lose the shared frame that they had alone.
 
@@ -166,9 +170,10 @@ A second agent read the code and this text. It ran nothing.
    answer it.
 2. **One third of the measured clients gains nothing from the shared frames.** This stands. The section
    "What reopens this decision" names the condition.
-3. **`entity_facts` is a promise that nothing checks.** This stands in part. A test compares the shared
-   and the separate translation of a mannequin and a zombie for each hop. It does not cover a new kind
-   of state.
+3. **The statement of a hook row is a promise that nothing checks.** This stands in part. A row that
+   declares nothing counts as state of its own. A forgotten declaration thus costs sharing and not
+   correctness. A false declaration can change the bytes. A test compares the shared and the separate
+   translation of a mannequin and a zombie for each hop. It does not cover a new kind of state.
 4. **The sharing is not visible to the author of a plugin.** This stands. One packet of another type splits
    the run, and only `framed_appends_total` shows it. The bytes stay correct.
 5. **The runs do not show how much of the scenery is an introduction.** Correct. The section "Result"

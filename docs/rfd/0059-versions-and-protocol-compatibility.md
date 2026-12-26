@@ -230,7 +230,7 @@ safe.
 
 The form of such a packet is the protocol of the client. The form of the chunk packet also holds
 the level facts that its translation reads. A frame is shared only when the output is one packet,
-or when all packets of a run have one id.
+or when all packets of a run have one id. `Subjects::Introduced`, below, is the exception.
 
 A hop can claim a packet only to know the entity that the packet names. Hop 772 must find each
 mannequin, and hop 773 must know each angry mob. The state of these entities is in the writer copy,
@@ -244,6 +244,11 @@ does not apply `entities`, each rule gets the player type, and no copy keeps the
 A producer that states `Players` for a spawn thus states it for each later record of that player.
 Hop 769 drops the entity data of an entity whose type it does not know.
 A player bundle opens and closes in the same records, so the bundle state of a hop does not change.
+
+`Subjects::Introduced` says that the records add each entity that they are about. The queue copy then
+keeps the types of the last four added entities, and translates the block for the version. It writes
+one internal record for each added entity, and the writer copy of each session reads it. A route with a
+hop that keeps more than the type treats such a block as `Subjects::Any`. RFD 83 gives the reason.
 
 A player has an odd entity id and each other entity has an even one. Thus a player never has the id
 of an entity that a session tracks, also when an id is used again.

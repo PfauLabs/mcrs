@@ -91,8 +91,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 
   The sender states the life of a packet in the payload. The frames of a `Dispatch` packet stay
   while its sender holds the packet and repeats it (see "The life of a shared frame"). The
-  frames of a `Held` packet stay as long as another owner holds the packet. Only the column packets
-  and the command trees are `Held`. A `Held` packet owns its whole buffer, because
+  frames of a `Held` packet stay as long as another owner holds the packet. Only the column packets,
+  the command trees and the introductions of RFD 83 are `Held`. The bridge states the life of an
+  introduction, because it keeps the run. A `Held` packet owns its whole buffer, because
   another slice of the buffer counts as an owner. The bridge removes all frames when no connection
   is left.
 
@@ -189,6 +190,11 @@ A plugin can encode the same packet for each player apart. The buffers are then 
 cache does not find the first one. `bridge_outbound` compares the bytes of the `OwnEntityState`
 packets of one run, because these packets arrive encoded. It replaces an equal packet with the first one. It does not compare a packet of more than 8 KiB,
 because the comparison reads each byte. The table is empty at the start of each run.
+
+A run of packets that introduces its own entities is compared with the kept runs, without the limit of
+8 KiB. These runs stay between two calls. Their limit is 4 MiB. When they are larger at the end of a
+call, the bridge keeps only the runs of that call. RFD 83, "The frames of an introduction are shared",
+states the rule.
 
 ### Batches of rows
 

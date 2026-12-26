@@ -40,12 +40,14 @@ impl TranslationBuffers {
 pub(crate) struct PlayScopes {
     pub(crate) any: DownScope,
     pub(crate) players: DownScope,
+    pub(crate) introduced: DownScope,
 }
 
 #[derive(Clone, Debug)]
 pub struct RouteTable {
     pub hops: Vec<HopContext>,
     pub(crate) play_scopes: Vec<PlayScopes>,
+    pub(crate) shares_introductions: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -104,11 +106,24 @@ impl Session {
 
     pub(crate) fn play_scope(&self, id: i32, subjects: Subjects) -> Option<DownScope> {
         let row = usize::try_from(id).ok()?;
-        let PlayScopes { any, players } = *self.table.play_scopes.get(row)?;
-        Some(match subjects {
+        let PlayScopes {
+            any,
+            players,
+            introduced,
+        } = *self.table.play_scopes.get(row)?;
+        Some(match self.known_subjects(subjects) {
             Subjects::Any => any,
             Subjects::Players => players,
+            Subjects::Introduced => introduced,
         })
+    }
+
+    pub(crate) fn known_subjects(&self, subjects: Subjects) -> Subjects {
+        if subjects == Subjects::Introduced && !self.table.shares_introductions {
+            Subjects::Any
+        } else {
+            subjects
+        }
     }
 
     pub(crate) fn shares_versions(&self) -> bool {

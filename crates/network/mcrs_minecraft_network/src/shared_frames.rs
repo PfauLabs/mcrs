@@ -3,12 +3,12 @@ use std::mem;
 
 use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
-    DeflatedBody, FrameError, FrameTransform, Identity, PacketLife,
+    DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Subjects,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
-use crate::frame_output::packet_id;
+use crate::frame_output::{FrameIds, packet_id};
 
 const LENDERS: usize = 16;
 
@@ -111,8 +111,9 @@ pub(crate) struct FrameTarget<Form> {
 }
 
 pub(crate) struct FoundFrame<Tally> {
+    pub(crate) facts: Bytes,
     pub(crate) frames: Bytes,
-    pub(crate) id: i32,
+    pub(crate) ids: FrameIds,
     pub(crate) count: u32,
     pub(crate) change: Tally,
 }
@@ -128,7 +129,7 @@ pub(crate) struct WantedFrame<'a, Form> {
 #[derive(Clone, Copy)]
 pub(crate) enum SharedShape {
     Packet,
-    Run,
+    Run(Subjects),
     Body,
 }
 
@@ -223,7 +224,13 @@ impl<T: FrameTransform> SharedFrames<T> {
                     continue;
                 };
                 size.frames = size.frames.saturating_add(1);
-                size.frame_bytes = size.frame_bytes.saturating_add(made.frames.len());
+                let ids = match &made.ids {
+                    FrameIds::Same(_) => 0,
+                    FrameIds::Each(ids) => ids.len(),
+                };
+                size.frame_bytes = [made.facts.len(), made.frames.len(), ids]
+                    .into_iter()
+                    .fold(size.frame_bytes, usize::saturating_add);
             }
         }
         size
@@ -520,8 +527,9 @@ mod tests {
         frames.end_dispatch();
         count(&mut frames, &packet, PacketLife::Held, COMPRESSED);
         let made = Ok(MadeForm::Frames(FoundFrame {
+            facts: Bytes::new(),
             frames: Bytes::new(),
-            id: 7,
+            ids: FrameIds::Same(7),
             count: 1,
             change: (),
         }));
@@ -551,8 +559,9 @@ mod tests {
                 count(&mut frames, &packet, PacketLife::Dispatch, COMPRESSED);
             }
             let made = Ok(MadeForm::Frames(FoundFrame {
+                facts: Bytes::new(),
                 frames: Bytes::new(),
-                id: 7,
+                ids: FrameIds::Same(7),
                 count: 1,
                 change: (),
             }));

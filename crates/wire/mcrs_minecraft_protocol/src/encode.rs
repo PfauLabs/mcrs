@@ -137,6 +137,16 @@ pub fn write_headed_record(
     })
 }
 
+pub fn write_raw_record(records: &mut impl BufMut, packet: &[u8]) -> crate::Result<()> {
+    let length = u32::try_from(packet.len()).map_err(|_| ErrorKind::TooLong {
+        len: packet.len(),
+        max: u32::MAX as usize,
+    })?;
+    records.put_u32(length);
+    records.put_slice(packet);
+    Ok(())
+}
+
 fn append_record(
     records: &mut BytesMut,
     write: impl FnOnce(&mut BytesMut) -> crate::Result<()>,

@@ -3,12 +3,14 @@ use std::collections::HashMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, PacketSide};
 
-use crate::facts::{ReaderFacts, RegistryFacts, Teleport, Tracked};
-use crate::head::{EntityHead, removed_entities};
+use crate::facts::{ENTITY_RECORD, ReaderFacts, RegistryFacts, Teleport, Tracked};
+use crate::head::{EntityHead, RecentEntities, removed_entities};
 use crate::plan::Plan;
+use crate::records::put_record;
 use crate::remap::{Remap, Remaps};
 use crate::schema::{Domain, Registry, Schema};
 use crate::spawn_info::{SpawnInfo, split_login};
@@ -335,6 +337,7 @@ pub struct SessionState {
     pub player: Option<i32>,
     pub level: Option<String>,
     pub entities: HashMap<i32, u32>,
+    pub recent: RecentEntities,
     pub subjects: Subjects,
     pub counters: Counters,
 }
@@ -357,6 +360,7 @@ impl SessionState {
             player: None,
             level: None,
             entities: HashMap::new(),
+            recent: RecentEntities::default(),
             subjects: Subjects::Any,
             counters: Counters::default(),
         })
@@ -412,7 +416,7 @@ impl SessionState {
         }
     }
 
-    fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
+    pub fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let EntityHead { entity, kind, .. } = EntityHead::read(body)?;
         if self.entities.contains_key(&entity) || self.entities.len() < self.entity_cap {
             self.entities.insert(entity, kind);
@@ -420,6 +424,22 @@ impl SessionState {
             self.counters.entity_cap_reached = self.counters.entity_cap_reached.saturating_add(1);
         }
         Ok(())
+    }
+
+    pub fn introduce(
+        &mut self,
+        phase: Phase,
+        id: i32,
+        body: &[u8],
+        records: &mut BytesMut,
+    ) -> Result<(), TranslateError> {
+        if phase != Phase::Game || self.source_down.add_entity != Some(id) {
+            return Ok(());
+        }
+        let head = EntityHead::read(body)?;
+        let length = body.len().saturating_sub(head.rest.len());
+        self.recent.add(&head);
+        put_record(records, ENTITY_RECORD, body.get(..length).ok_or(MALFORMED)?)
     }
 
     fn untrack_entities(&mut self, body: &[u8]) -> Result<(), TranslateError> {

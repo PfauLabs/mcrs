@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::{EndpointProfile, PacketSide};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Schema, Transitions};
 
-use crate::chain::{HopRules, play_scopes};
+use crate::chain::{HopRules, play_scopes, shares_introductions};
 use crate::session::RouteTable;
 #[cfg(feature = "oldest-769")]
 use mcrs_minecraft_protocol_translation_769 as hop769;
@@ -356,9 +356,13 @@ impl Hop {
         let hops = HopContext::route(Schema::native(), target)?;
         let source = Transitions::new(Schema::native(), PacketSide::Clientbound)?;
         let route = self.route();
-        (hops.len() == route.len()).then(|| RouteTable {
-            play_scopes: play_scopes(route, &hops, source),
-            hops,
+        (hops.len() == route.len()).then(|| {
+            let play_scopes = play_scopes(route, &hops, source);
+            RouteTable {
+                shares_introductions: shares_introductions(&play_scopes),
+                play_scopes,
+                hops,
+            }
         })
     }
 }

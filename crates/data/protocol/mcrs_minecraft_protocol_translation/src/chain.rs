@@ -5,10 +5,11 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Subjects, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Encode, EndpointProfile, PacketSide, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, DownScope, FACT_RECORD, Frame, HopContext, Phase, Records, Schema, SessionState,
-    Transitions, TranslateError, put_record, record_frames, renumber, split_id,
+    Domain, DownScope, ENTITY_RECORD, FACT_RECORD, Frame, HopContext, Phase, Records, Schema,
+    SessionState, Transitions, TranslateError, put_record, record_frames, renumber, split_id,
 };
 
+use crate::introduction::Introduction;
 use crate::session::{HopStates, PlayScopes, Session, TranslationBuffers};
 
 const BODY_ARENA: usize = 4096;
@@ -89,12 +90,16 @@ pub fn down(
     let start = records.len();
     let scoped = session_scope(route, session, phase, id);
     if !scoped {
-        session.shared.track_entities(phase, id, body)?;
+        if session.shared.subjects == Subjects::Introduced {
+            session.shared.introduce(phase, id, body, records)?;
+        } else {
+            session.shared.track_entities(phase, id, body)?;
+        }
     }
     let written = if scoped {
         (-1i32)
             .checked_sub(id)
-            .filter(|mark| *mark != FACT_RECORD)
+            .filter(|mark| *mark > ENTITY_RECORD)
             .ok_or(TranslateError::Internal)
             .and_then(|mark| put_record(records, mark, body))
             .map(|()| Translated::Written)
@@ -108,7 +113,9 @@ pub fn down(
             Frame { id, body },
         );
         ran.and_then(|ran| match ran {
-            Ran::Frame(Frame { id: target, .. }) if target == id => Ok(Translated::Unchanged),
+            Ran::Frame(Frame { id: target, .. }) if target == id && records.len() == start => {
+                Ok(Translated::Unchanged)
+            }
             Ran::Frame(Frame { id: target, .. }) => {
                 put_record(records, target, body).map(|()| Translated::Written)
             }
@@ -157,6 +164,10 @@ pub fn session_down(
     let Frame { id, body } = split_id(packet)?;
     if id == FACT_RECORD {
         session.shared.registries.writer.read(body)?;
+        return Ok(Translated::Written);
+    }
+    if id == ENTITY_RECORD {
+        session.shared.track_entity(body)?;
         return Ok(Translated::Written);
     }
     let phase = session.shared.phase;
@@ -356,6 +367,14 @@ fn session_scope(route: &[HopRules], session: &Session, phase: Phase, id: i32) -
     false
 }
 
+pub(crate) fn shares_introductions(play_scopes: &[PlayScopes]) -> bool {
+    Introduction::packets().all(|id| {
+        let row = usize::try_from(id).ok();
+        let scopes = row.and_then(|row| play_scopes.get(row));
+        scopes.is_some_and(|scopes| scopes.introduced == DownScope::Version)
+    })
+}
+
 pub(crate) fn play_scopes(
     route: &[HopRules],
     hops: &[HopContext],
@@ -391,6 +410,7 @@ pub(crate) fn play_scopes(
         .map(|native| PlayScopes {
             any: scope_of(native, Subjects::Any),
             players: scope_of(native, Subjects::Players),
+            introduced: scope_of(native, Subjects::Introduced),
         })
         .collect()
 }

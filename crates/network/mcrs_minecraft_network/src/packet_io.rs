@@ -25,7 +25,7 @@ use mcrs_minecraft_move_validate::{MoveGuard, Verdict};
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::{
     Budget, CloseClass, FrameTransform, Identity, MAX_SOURCES_WITHOUT_OUTPUT, PacketHead,
-    PacketLife, PreparedPart, TransformFault, Translated,
+    PacketLife, PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::login::GameProfile;
@@ -35,7 +35,7 @@ use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Context as _, Decode, Encode, Packet, PacketDecoder,
-    PacketEncoder, PacketError, PacketSide, VarInt, WritePacket, record_packets,
+    PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use std::collections::VecDeque;
@@ -1522,15 +1522,24 @@ impl<T: FrameTransform> RawConnection<T> {
         SharedAppend::Framed
     }
 
-    fn run_target(&self, run: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
-        self.frame_target(record_packets(run).next()?.ok()?)
+    fn run_target(&self, run: &[u8], subjects: Subjects) -> Option<FrameTarget<T::SharedForm>> {
+        Some(FrameTarget {
+            form: self.queue.run_form(run, subjects)?,
+            compression: self.queue.compression(),
+        })
     }
 
-    pub fn add_run_recipient(&self, run: &Bytes, recipients: &mut Recipients<T>) -> bool {
-        let target = self.run_target(run);
+    pub fn add_run_recipient(
+        &self,
+        run: &Bytes,
+        subjects: Subjects,
+        life: PacketLife,
+        recipients: &mut Recipients<T>,
+    ) -> bool {
+        let target = self.run_target(run, subjects);
         let is_shared = target.is_some();
         if let Some(target) = target {
-            recipients.add(run, SharedShape::Run, PacketLife::Dispatch, target);
+            recipients.add(run, SharedShape::Run(subjects), life, target);
         }
         is_shared
     }
@@ -1538,16 +1547,17 @@ impl<T: FrameTransform> RawConnection<T> {
     pub fn append_run(
         &mut self,
         run: Bytes,
+        subjects: Subjects,
         frames: &SharedFrames<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let target = self.run_target(&run);
+        let target = self.run_target(&run, subjects);
         let append = self.reuse(&run, target, frames);
         if append == SharedAppend::Framed {
             return Ok(append);
         }
-        let translation = self.queue.translate(run, buffers);
+        let translation = self.queue.translate(run, subjects, buffers);
         self.forward_inbound_fact();
         let records = translation.map_err(|fault| self.end_by_transform(fault))?;
         self.queue.append_translated_records(records);
@@ -1675,7 +1685,7 @@ mod tests {
     use mcrs_minecraft_protocol::login::{ClientboundLoginDisconnect, LoginCompression};
     use mcrs_minecraft_protocol::status::PingRequest;
     use mcrs_minecraft_protocol::status::StatusResponse;
-    use mcrs_minecraft_protocol::{Bounded, VarInt};
+    use mcrs_minecraft_protocol::{Bounded, VarInt, write_raw_record};
     use mcrs_minecraft_text::Text;
     use std::borrow::Cow;
     use std::future::Future;
@@ -1775,7 +1785,7 @@ mod tests {
     async fn sent_to_two(
         packets: &[Bytes],
         hook: Option<FrameHook>,
-        as_run: bool,
+        as_run: Option<Subjects>,
     ) -> (Sent, Vec<SharedAppend>) {
         let mut connections = Vec::new();
         for _ in 0..2 {
@@ -1799,13 +1809,12 @@ mod tests {
         let mut buffers = FrameBuffers::default();
         let mut run = BytesMut::new();
         for packet in packets {
-            run.extend_from_slice(&u32::try_from(packet.len()).unwrap().to_be_bytes());
-            run.extend_from_slice(packet);
+            write_raw_record(&mut run, packet).unwrap();
         }
         let run = run.freeze();
         for (connection, _) in &connections {
-            if as_run {
-                connection.add_run_recipient(&run, &mut recipients);
+            if let Some(subjects) = as_run {
+                connection.add_run_recipient(&run, subjects, PacketLife::Dispatch, &mut recipients);
             } else {
                 for packet in packets {
                     connection.add_shared_recipient(packet, PacketLife::Dispatch, &mut recipients);
@@ -1819,8 +1828,8 @@ mod tests {
             sent_frames: Vec::new(),
         };
         for (connection, peer) in &mut connections {
-            if as_run {
-                let append = connection.append_run(run.clone(), &frames, &mut buffers);
+            if let Some(subjects) = as_run {
+                let append = connection.append_run(run.clone(), subjects, &frames, &mut buffers);
                 appends.push(append.unwrap());
             } else {
                 for packet in packets {
@@ -1848,18 +1857,26 @@ mod tests {
             body.var_int(frame.id);
             body.stream();
         }
-        let packets = [8, 300, 70].map(|len| {
-            let mut packet = vec![7; len];
-            packet[0] = 5;
-            Bytes::from(packet)
-        });
+        let packets = |ids: [u8; 3]| {
+            [(8, ids[0]), (300, ids[1]), (70, ids[2])].map(|(len, id)| {
+                let mut packet = vec![7; len];
+                packet[0] = id;
+                Bytes::from(packet)
+            })
+        };
+        let runs = [
+            (packets([5, 5, 5]), Subjects::Any),
+            (packets([5, 6, 7]), Subjects::Introduced),
+        ];
         let hooks: [Option<FrameHook>; 2] = [None, Some(id_first)];
         tokio::runtime::Runtime::new().unwrap().block_on(async {
-            for hook in hooks {
-                let (alone, _) = sent_to_two(&packets, hook, false).await;
-                let (run, appends) = sent_to_two(&packets, hook, true).await;
-                assert_eq!(run, alone, "hooked: {}", hook.is_some());
-                assert_eq!(appends, [SharedAppend::Framed; 2]);
+            for (packets, subjects) in &runs {
+                for hook in hooks {
+                    let (alone, _) = sent_to_two(packets, hook, None).await;
+                    let (run, appends) = sent_to_two(packets, hook, Some(*subjects)).await;
+                    assert_eq!(run, alone, "{subjects:?}, hooked: {}", hook.is_some());
+                    assert_eq!(appends, [SharedAppend::Framed; 2]);
+                }
             }
         });
     }
@@ -2089,8 +2106,7 @@ mod tests {
     fn record_of(length: usize) -> Bytes {
         let body = vec![0; length];
         let mut record = BytesMut::new();
-        record.extend_from_slice(&u32::try_from(body.len()).unwrap().to_be_bytes());
-        record.extend_from_slice(&body);
+        write_raw_record(&mut record, &body).unwrap();
         record.freeze()
     }
 
