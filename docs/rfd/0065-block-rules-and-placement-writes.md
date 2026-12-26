@@ -198,7 +198,7 @@ The kernel returns the result of each write and of each placement in the order o
 write, so it differs from the written state when a callback replaced it. The reasons are `Unloaded`,
 `OutsideWorld`, `NotWritable` (the section is readable but this shard does not write it),
 `NotPlaceable`, `Unsupported` and `Obstructed`. The turn reduces these results to a `TurnReport`,
-which holds the number of changed positions.
+which holds the number of positions that the action itself changed. The cascade is not in this number.
 
 The plugin has one observer of `UseItemOnRequest`. These steps run for one request:
 

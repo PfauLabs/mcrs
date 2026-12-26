@@ -395,7 +395,8 @@ their order. The same is true of the two checks in step 6, except for the messag
 8 to 15. Experiment E45. PLC-ORD-002 states when each step runs.
 
 **PLC-ORD-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). Each step of
-PLC-ORD-001 runs at the turn of the request (PLC-TCK-001), in the order of PLC-ORD-001. Each step that
+PLC-ORD-001 runs at the turn of the request (PLC-TCK-001), in the order of PLC-ORD-001. Another order
+of two steps is correct when no client can see the difference. Each step that
 reads a block reads the world after each earlier request of the tick and its cascades. This is also true
 of these steps:
 
@@ -408,7 +409,7 @@ use of a held item with the `minecraft:consumable` component, and a refusal of s
 it (PLC-INV-009).
 
 Section 10.2 states the known defects of mcrs against these rules: the use of the clicked block at step 7
-(DEV-9), the order of the steps (DEV-10) and the cooldown of the held item (DEV-11).
+(DEV-9) and the cooldown of the held item (DEV-11).
 
 ### 4.7 Positions that are not loaded
 
@@ -865,20 +866,6 @@ defect. Each entry has the parts of a deviation entry, with these changes:
 - **Test**: a differential test sends no placement request whose clicked block acts, unless the placer
   sneaks with an item in a hand.
 - **Removal**: step 7 runs at the turn of the request, as PLC-ORD-002 states.
-
-**DEV-10.**
-
-- **Rule**: PLC-ORD-002.
-- **Reference**: the steps run in the order of PLC-ORD-001.
-- **Defect**: mcrs runs step 11 before step 10.
-- **Cases**: the held item places a block of PLC-REF-002, the player does not have the permission for
-  it, and the target position is not replaceable. The reference refuses the request at step 10, and
-  mcrs refuses it at step 11.
-- **Visible to the client**: no. Each of the two refusals sends a refresh and one acknowledgement
-  (PLC-REF-001).
-- **Bug reference**: none.
-- **Test**: a differential test compares the packets, which are the same.
-- **Removal**: each step runs in the order of PLC-ORD-001.
 
 **DEV-11.**
 

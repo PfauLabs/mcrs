@@ -98,7 +98,8 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 
 Let `F_T` be the frozen state at the start of tick `T`:
 
-- the block states at the end of tick `T − 1` (PHY-CMP-009);
+- the block states at the end of tick `T − 1`, with the writes of the player actions and commands
+  that run before the pass (PHY-CMP-009);
 - the body grid: for each pushable or collidable entity, its box and the fields of PHY-RCH-006 at
   the start of `T`; for each player, its state after the moves of this tick are accepted
   (PHY-CMP-021), which `predict` writes before the main pass reads it;

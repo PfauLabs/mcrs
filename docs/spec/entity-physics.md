@@ -3588,9 +3588,8 @@ entity.
   entities that tick after it.
 - **Visible to the client:** yes, as a delay of one tick at most. Examples:
   - A player breaks the block under an item at rest with a packet. In the reference, the server
-    handles the packet before the tick, and the item starts to fall in the next tick. mcrs does not
-    use a copy for this write. The break is in the world before the entity pass of that tick, so
-    the result is the same.
+    handles the packet before the tick, and the item starts to fall in the next tick. The
+    result of mcrs is the same.
   - A scheduled tick removes the block under an item at rest. In the reference, the item starts to
     fall in the same tick. Under PHY-CMP-009, it starts to fall one tick later.
   - A `falling_block` lands and places sand. In the reference, an entity that ticks later in the
