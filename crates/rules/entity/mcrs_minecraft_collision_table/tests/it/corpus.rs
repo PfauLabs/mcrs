@@ -26,6 +26,22 @@ fn the_table_of_the_vanilla_corpus_keeps_the_shapes_and_flags() {
     scaffolding_gives_the_bottom_slab_only_with_distance_and_bottom();
 }
 
+#[test]
+fn a_shape_without_context_has_its_top() {
+    let table = table();
+    for (name, top) in [
+        ("minecraft:air", 0.0),
+        ("minecraft:stone", 1.0),
+        ("minecraft:stone_slab", 0.5),
+        ("minecraft:oak_fence", 1.5),
+        ("minecraft:scaffolding", 1.0),
+        ("minecraft:powder_snow", 0.0),
+    ] {
+        let class = table.state(state(name)).class;
+        assert_eq!(table.top_without_context(class), top, "{name}");
+    }
+}
+
 fn a_position_outside_the_world_reads_as_the_block_air() {
     assert_eq!(table().state(BlockStateId::AIR), StateCollision::AIR);
 }
