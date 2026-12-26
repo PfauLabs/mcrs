@@ -1247,24 +1247,17 @@ const B: Carrier = Carrier::BlockEntity;
 const GAPS: &[Row] = &[
     (
         Kind::Leak,
-        "attribute",
-        "attribute_modifiers[].type",
-        &[L],
-        770..=775,
-    ),
-    (
-        Kind::Leak,
         "block",
         "debug_stick_state.N",
         &[W, CO],
-        769..=775,
+        769..=774,
     ),
     (
         Kind::Leak,
         "block",
         "debug_stick_state.N",
         &[H, D, B],
-        769..=775,
+        769..=774,
     ),
     (
         Kind::Leak,
@@ -1278,7 +1271,7 @@ const GAPS: &[Row] = &[
         "block_entity_type",
         "block_entity_data.id",
         &[L],
-        769..=775,
+        769..=772,
     ),
     (
         Kind::Leak,
@@ -1294,7 +1287,7 @@ const GAPS: &[Row] = &[
         &[W, CO, H, D],
         769..=772,
     ),
-    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=775),
+    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=772),
     (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
     (
         Kind::Leak,

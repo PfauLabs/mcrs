@@ -440,8 +440,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         if removal {
             return Ok(Checked::Kept);
         }
-        sink.component(component, child)?;
-        Ok(match self.value(root, child, sink) {
+        let walked = sink
+            .component(component, child)
+            .and_then(|()| self.value(root, child, sink));
+        Ok(match walked {
             Ok(()) => Checked::Kept,
             Err(error) => Checked::Failed {
                 key: Rejected::Value(component),

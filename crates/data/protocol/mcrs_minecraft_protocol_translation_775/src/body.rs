@@ -1,24 +1,24 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
-use mcrs_minecraft_protocol_translation_core::Schema;
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    Counting, HoverItem, KeyWalk, ListSounds, NbtRules, ObjectContent, SoundIdKey, SoundRule,
-    apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects, keeps_member,
-    retain_counted, same_key,
+    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
+    Step, apply_block_rules, child_mut, drop_attribute_modifiers, drop_source_only_effects,
+    keeps_member, retain_counted, same_key,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
-use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
 use mcrs_minecraft_protocol_translation_rules::source_only_component;
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
@@ -34,8 +34,8 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_1),
     keys: &KEY_SUBSTITUTES,
-    item: Some(hover_item),
-    conversions: &[],
+    item: None,
+    conversions: &CONVERSIONS,
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -44,6 +44,29 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     blocks: &BLOCK_RULES,
     renames: &[],
 };
+
+static CONVERSIONS: [NbtConversion; 5] = [
+    NbtConversion {
+        place: Place::Component(DataComponentType::AttributeModifiers),
+        convert: attribute_modifiers,
+    },
+    NbtConversion {
+        place: Place::Component(DataComponentType::EntityData),
+        convert: nbt_data,
+    },
+    NbtConversion {
+        place: Place::Component(DataComponentType::BucketEntityData),
+        convert: nbt_data,
+    },
+    NbtConversion {
+        place: Place::Component(DataComponentType::BlockEntityData),
+        convert: block_entity_data,
+    },
+    NbtConversion {
+        place: Place::Component(DataComponentType::Bees),
+        convert: nbt_data,
+    },
+];
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
 const ENCHANTMENT: &str = "minecraft:enchantment";
@@ -60,7 +83,7 @@ const DEFINITIONS: &str = "definitions";
 const PREDICATES: &str = "predicates";
 const ATTRIBUTE: &str = "attribute";
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
-const BLOCK_ENTITY_DATA: &str = "minecraft:block_entity_data";
+const LOCK: &str = "lock";
 const ID: &str = "id";
 
 const NAMESPACE: &str = "minecraft:";
@@ -114,54 +137,73 @@ fn difficulty(tag: &mut NbtTag) {
     }
 }
 
-pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
+pub(crate) fn compound_keys(hovers: &NbtRules, compound: &mut NbtCompound) -> u64 {
     if is_entity_predicate(compound) {
         entity_predicate(compound);
     }
     apply_block_rules(compound, &BLOCK_RULES);
+    let item = compound
+        .get(COMPONENTS)
+        .and(compound.get_string(ID))
+        .map(ToString::to_string)
+        .unwrap_or_default();
     let mut dropped = 0u64;
-    for (name, child) in &mut compound.child_tags {
-        match child {
-            NbtTag::Compound(components) if name == COMPONENTS => {
-                dropped = dropped.saturating_add(components_down(Counting::Present, components));
-            }
-            NbtTag::Compound(predicates) if name == PREDICATES => {
-                dropped = dropped.saturating_add(predicates_down(predicates));
-                for (key, predicate) in &mut predicates.child_tags {
-                    if same_key(ATTRIBUTE_MODIFIERS, key) {
-                        dropped = dropped.saturating_add(attribute_sets(predicate));
-                    }
+    compound.child_tags.retain_mut(|(name, child)| {
+        if name == LOCK {
+            let lost = hovers.lock(child);
+            dropped = dropped.saturating_add(lost.unwrap_or(1));
+            return lost.is_some();
+        }
+        if let NbtTag::Compound(components) = child
+            && name == COMPONENTS
+        {
+            dropped = dropped.saturating_add(hovers.components(&item, components));
+            return true;
+        }
+        if let NbtTag::Compound(predicates) = child
+            && name == PREDICATES
+        {
+            dropped = dropped.saturating_add(predicates_down(predicates));
+            for (key, predicate) in &mut predicates.child_tags {
+                if same_key(ATTRIBUTE_MODIFIERS, key) {
+                    dropped = dropped.saturating_add(attribute_sets(predicate));
                 }
             }
-            _ => {}
         }
-        dropped = dropped.saturating_add(WALK.child(name, child, &mut compound_keys));
-    }
+        dropped = dropped
+            .saturating_add(WALK.child(name, child, &mut |inner| compound_keys(hovers, inner)));
+        true
+    });
     dropped
 }
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(tag, (), &mut compound_keys)
+    WALK.tag(tag, (), &mut |compound| compound_keys(&HOVERS, compound))
 }
 
-fn hover_item(_: &NbtRules, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, hover_components)
-}
-
-fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
-    components_down(Counting::Defaults(item), components).saturating_add(compound_keys(components))
-}
-
-fn components_down(counting: Counting<'_>, components: &mut NbtCompound) -> u64 {
-    let mut dropped = rules_components_down(HOVERS.layouts, counting, components, |key, value| {
-        !(key == BLOCK_ENTITY_DATA && source_only_block_entity(value))
-    });
-    for (key, value) in &mut components.child_tags {
-        if key == ATTRIBUTE_MODIFIERS {
-            dropped = dropped.saturating_add(drop_attribute_modifiers(HOVERS.layouts, value));
-        }
+fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
+    match hop {
+        Direction::Up => Step::Kept,
+        Direction::Down => Step::compared(value, keys),
     }
-    dropped
+}
+
+fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Step {
+    if hop == Direction::Down && source_only_block_entity(value) {
+        Step::Removed
+    } else {
+        nbt_data(hop, value)
+    }
+}
+
+fn attribute_modifiers(hop: Direction, value: &mut NbtTag) -> Step {
+    if hop == Direction::Up {
+        return Step::Kept;
+    }
+    match drop_attribute_modifiers(HOVERS.layouts, value) {
+        0 => Step::Kept,
+        lost => Step::Changed { lost },
+    }
 }
 
 fn predicates_down(predicates: &mut NbtCompound) -> u64 {

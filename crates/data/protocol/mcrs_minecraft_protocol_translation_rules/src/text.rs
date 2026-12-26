@@ -760,10 +760,14 @@ impl SavedSink for Down<'_> {
             }
         }
         let place = component.map(Place::Component);
-        if let Step::Changed { lost } = self.rules.convert(Direction::Down, place, value) {
-            self.lose(lost);
+        match self.rules.convert(Direction::Down, place, value) {
+            Step::Kept => Ok(()),
+            Step::Changed { lost } => {
+                self.lose(lost);
+                Ok(())
+            }
+            Step::Removed => Err(ShapeError::Malformed),
         }
-        Ok(())
     }
 
     fn rejected(&mut self, key: Rejected, _: ShapeError) -> Result<(), ShapeError> {

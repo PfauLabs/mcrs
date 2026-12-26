@@ -166,10 +166,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .is_some();
         if known {
             return match self.hop() {
-                Direction::Down => {
-                    self.core
-                        .rewrite_nbt(walk, root, input, level, body::compound_keys)
-                }
+                Direction::Down => self.core.rewrite_nbt(walk, root, input, level, |compound| {
+                    body::compound_keys(&body::HOVERS, compound)
+                }),
                 Direction::Up => walk.value(root, input, level, self),
             };
         }
@@ -211,7 +210,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some()
+        self.special(component).is_some() || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -222,13 +221,19 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        if self.core.filters_debug_stick(component) {
+            return self
+                .core
+                .debug_stick(&body::HOVERS, walk, root, input, level);
+        }
         match self.special(component) {
             Some(Special::Attributes) => self.attributes(walk, root, input, level),
             Some(Special::BlockEntity) => self.block_entity(walk, root, input, level),
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
             Some(Special::EntityNbt) => {
-                self.core
-                    .rewrite_nbt(walk, root, input, level, body::compound_keys)
+                self.core.rewrite_nbt(walk, root, input, level, |compound| {
+                    body::compound_keys(&body::HOVERS, compound)
+                })
             }
             None => walk.value(root, input, level, self),
         }
@@ -239,7 +244,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&body::HOVERS, node, nbt)
+        match self.hop() {
+            Direction::Up => Ok(SavedNbt::Kept),
+            Direction::Down => self.core.saved_nbt(&body::HOVERS, node, nbt),
+        }
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
