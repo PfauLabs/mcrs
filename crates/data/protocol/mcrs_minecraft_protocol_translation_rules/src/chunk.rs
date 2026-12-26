@@ -16,7 +16,6 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Records, Remap, Schema, SessionState, TranslateError,
 };
-use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
 
 const PROPERTIES: &str = "Properties";
@@ -52,24 +51,6 @@ pub fn child_mut<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mu
         .iter_mut()
         .find(|(key, _)| key == name)
         .map(|(_, tag)| tag)
-}
-
-pub fn item_components(
-    item: &mut NbtCompound,
-    down: impl FnOnce(&str, &mut NbtCompound) -> u64,
-) -> u64 {
-    let Some(NbtTag::Compound(components)) = child_mut(item, COMPONENTS) else {
-        return 0;
-    };
-    let mut components = core::mem::replace(components, NbtCompound::new());
-    let degraded = down(
-        item.get_string(ITEM_ID).unwrap_or_default(),
-        &mut components,
-    );
-    if let Some(slot) = child_mut(item, COMPONENTS) {
-        *slot = NbtTag::Compound(components);
-    }
-    degraded
 }
 
 pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> u64 {
@@ -563,8 +544,6 @@ pub(crate) fn map_section_updates(
     }
     Ok(())
 }
-
-const ITEM_ID: &str = "id";
 
 pub(crate) fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
     hop.down.block_entity_type.ok_or(TranslateError::Internal)

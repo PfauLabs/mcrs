@@ -17,12 +17,6 @@ const EFFECT_TYPES: [KeyTable; 4] = [
     KeyTable::EnchantmentValueEffectType,
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Counting<'a> {
-    Defaults(&'a str),
-    Present,
-}
-
 #[must_use]
 pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -> bool {
     let Some(pair) = layouts else {
@@ -64,23 +58,16 @@ fn default_counted(layouts: Option<LayoutPair>, item: &str, key: &str) -> bool {
         .is_some_and(|defaults| defaults.counted(item, key))
 }
 
-pub fn components_down(
+pub(crate) fn components_down(
     layouts: Option<LayoutPair>,
-    counting: Counting<'_>,
+    item: &str,
     components: &mut NbtCompound,
-    mut keep: impl FnMut(&str, &mut NbtTag) -> bool,
 ) -> u64 {
     let mut dropped = 0u64;
-    components.child_tags.retain_mut(|(key, value)| {
-        let kept = match key.strip_prefix(REMOVED) {
-            Some(removed) => !source_only_component(layouts, removed),
-            None => !source_only_component(layouts, key) && keep(key, value),
-        };
-        let counted = match counting {
-            Counting::Present => !key.starts_with(REMOVED),
-            Counting::Defaults(item) => default_counted(layouts, item, key),
-        };
-        if !kept && counted {
+    components.child_tags.retain(|(key, _)| {
+        let removed = key.strip_prefix(REMOVED).unwrap_or(key);
+        let kept = !source_only_component(layouts, removed);
+        if !kept && default_counted(layouts, item, key) {
             dropped = dropped.saturating_add(1);
         }
         kept

@@ -1,6 +1,6 @@
 use crate::chunk::BlockRule;
 use crate::chunk::{child_mut, retain_counted};
-use crate::item_rules::{Counting, components_down, keeps_member, same_key};
+use crate::item_rules::{components_down, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_item::dialog_field::{
@@ -686,6 +686,24 @@ impl<'h> Down<'h> {
         self.mapped.changed = true;
         self.mapped.dropped = self.mapped.dropped.saturating_add(lost);
     }
+
+    fn converts_predicate(
+        &mut self,
+        kind: Option<DataComponentPredicateType>,
+        value: &mut NbtTag,
+    ) -> bool {
+        match self
+            .rules
+            .convert(Direction::Down, kind.map(Place::Predicate), value)
+        {
+            Step::Kept => true,
+            Step::Changed { lost } => {
+                self.lose(lost);
+                true
+            }
+            Step::Removed => false,
+        }
+    }
 }
 
 impl SavedSink for Down<'_> {
@@ -716,19 +734,15 @@ impl SavedSink for Down<'_> {
     }
 
     fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
-        let place = self
+        let kind = self
             .older
             .data_component_predicate_types
-            .and_then(|order| order.key(u32::from(id)))
-            .map(Place::Predicate);
-        match self.rules.convert(Direction::Down, place, value) {
-            Step::Kept => true,
-            Step::Changed { lost } => {
-                self.lose(lost);
-                true
-            }
-            Step::Removed => false,
-        }
+            .and_then(|order| order.key(u32::from(id)));
+        self.converts_predicate(kind, value)
+    }
+
+    fn component_predicate(&mut self, name: &str, value: &mut NbtTag) -> bool {
+        self.converts_predicate(DataComponentPredicateType::read(name), value)
     }
 
     fn stack(&mut self, item: &str, components: &mut NbtCompound) {
@@ -736,12 +750,7 @@ impl SavedSink for Down<'_> {
             self.component_key(name);
         }
         let listed = components.child_tags.len();
-        let lost = components_down(
-            self.rules.layouts,
-            Counting::Defaults(item),
-            components,
-            |_, _| true,
-        );
+        let lost = components_down(self.rules.layouts, item, components);
         self.mapped.changed |= listed != components.child_tags.len();
         self.mapped.dropped = self.mapped.dropped.saturating_add(lost);
     }

@@ -75,6 +75,10 @@ pub trait SavedSink {
         true
     }
 
+    fn component_predicate(&mut self, _name: &str, _value: &mut NbtTag) -> bool {
+        true
+    }
+
     fn component(
         &mut self,
         _component: ComponentType,
@@ -372,6 +376,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         child: &mut NbtTag,
         sink: &mut S,
     ) -> Result<Checked, ShapeError> {
+        let text = name;
         let name = location(name)?;
         if let Some(id) = self.names.id(NameTable::DataComponentPredicateType, name) {
             if !sink.predicate(id, child) {
@@ -385,7 +390,9 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         }
         let component = self.names.id(NameTable::DataComponentType, name);
         match (roots, component) {
-            (Roots::Predicate, Some(_)) => Ok(Checked::Kept),
+            (Roots::Predicate, Some(_)) if sink.component_predicate(text, child) => {
+                Ok(Checked::Kept)
+            }
             (Roots::PredicateOnly, Some(component)) => Ok(Checked::Failed {
                 key: Rejected::Check(ComponentType(component)),
                 error: ShapeError::Malformed,
