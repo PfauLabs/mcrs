@@ -46,8 +46,7 @@ pub(crate) struct SearchBuffers {
 
 struct SearchPass<'a> {
     tick: u64,
-    blocks: MobBlocks<'a>,
-    masked: BlockWorld<'a, DimensionView<'a>>,
+    blocks: &'a DimensionView<'a>,
     tables: &'a Tables,
     tracing: Tracing,
 }
@@ -84,14 +83,7 @@ pub(crate) fn search_paths(
     };
     let pass = SearchPass {
         tick,
-        blocks: MobBlocks {
-            blocks: &blocks,
-            table: &tables.collision,
-        },
-        masked: BlockWorld {
-            blocks: &blocks,
-            table: &tables.collision,
-        },
+        blocks: &blocks,
         tables: &tables,
         tracing: if traces.is_some() {
             Tracing::On
@@ -128,16 +120,20 @@ impl SearchPass<'_> {
         let Ok(body) = walker.senses.body() else {
             return;
         };
+        let blocks = MobBlocks {
+            blocks: self.blocks,
+            table: &self.tables.collision,
+        };
         let navigation = walker.navigation.into_inner();
         let walk = walker.walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
-            let found = self.find(&body, search, buffers);
+            let found = self.find(&blocks, &body, search, buffers);
             walk.accept(
                 navigation,
                 found.then_some(&mut buffers.path),
-                &control_input(&self.blocks, self.tick, &body, &walker.steering),
-                |at| self.blocks.holds(at, BlockFlags::CAULDRON),
-                |at| self.blocks.holds(at, BlockFlags::WATER),
+                &control_input(&blocks, self.tick, &body, &walker.steering),
+                |at| blocks.holds(at, BlockFlags::CAULDRON),
+                |at| blocks.holds(at, BlockFlags::WATER),
             );
             if self.tracing == Tracing::On && found && walk.path().is_some() {
                 buffers
@@ -148,18 +144,13 @@ impl SearchPass<'_> {
         let control = walker.control.into_inner();
         let steering = walker.steering;
         steer(
-            &self.blocks,
-            self.tick,
-            &body,
-            navigation,
-            walk,
-            control,
-            steering,
+            &blocks, self.tick, &body, navigation, walk, control, steering,
         );
     }
 
     fn find(
         &self,
+        blocks: &MobBlocks<'_>,
         walker: &WalkerBody<'_>,
         search: &QueuedSearch,
         buffers: &mut SearchBuffers,
@@ -187,15 +178,15 @@ impl SearchPass<'_> {
         let region = SearchRegion::new(
             mob.path.block_position,
             search.length,
-            self.blocks.build_height(),
+            blocks.build_height(),
         );
-        let Some(mut evaluator) = GroundEvaluator::new(
-            &self.masked,
-            self.tables,
-            &mob,
-            &region,
-            &mut buffers.scratch,
-        ) else {
+        let masked = BlockWorld {
+            blocks: blocks.blocks,
+            table: blocks.table,
+        };
+        let Some(mut evaluator) =
+            GroundEvaluator::new(&masked, self.tables, &mob, &region, &mut buffers.scratch)
+        else {
             return false;
         };
         find_path(
