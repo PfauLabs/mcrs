@@ -103,7 +103,10 @@ impl Motion {
                     self.snap(placement);
                 }
             }
-            InterpolationForm::Linear(0) => self.snap(end),
+            InterpolationForm::Linear(0) => {
+                self.interpolation = MotionInterpolation::Linear(LinearInterpolation::default());
+                self.snap(end);
+            }
             InterpolationForm::Linear(length) => {
                 let mut linear = match std::mem::take(&mut self.interpolation) {
                     MotionInterpolation::Linear(linear) => linear,
