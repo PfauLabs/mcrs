@@ -3,6 +3,7 @@ use std::mem;
 use std::task::Poll;
 use std::time::Duration;
 
+use bevy_app::{App, Plugin};
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
@@ -11,10 +12,13 @@ use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, PreGameTask, ServerSideConnection, TickWake,
+    ConnectionBuffers, LoginMode, NetworkSet, PreGamePass, PreGameTask, ServerSideConnection,
+    TickWake,
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
@@ -33,11 +37,55 @@ use mcrs_minecraft_text::Text;
 
 use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
-use crate::login_clock::elapsed;
+use crate::login_clock::{LoginStarted, elapsed};
 use crate::login_settings::LoginSettings;
 use crate::singleplayer_profile::{hello_profile, unverified_reason};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
+
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct FinishOnlineLogins;
+
+pub(crate) struct OnlineLoginPlugin;
+
+impl Plugin for OnlineLoginPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(handle_key_packet);
+        app.add_observer(handle_key_packet_26_3);
+        app.add_observer(handle_options_applied);
+    }
+
+    fn finish(&self, app: &mut App) {
+        if !matches!(app.world().get_resource(), Some(LoginMode::Online)) {
+            return;
+        }
+        let Some(settings) = app.world().get_resource::<LoginSettings>() else {
+            return;
+        };
+        let max_session_calls = settings.max_session_calls;
+        let wake = app
+            .world_mut()
+            .get_resource_or_init::<TickWake>()
+            .pre_game_waker();
+        app.insert_resource(OnlineKeys::generate());
+        app.insert_resource(HasJoinedLink::new(
+            max_session_calls,
+            SessionCall::new(),
+            wake,
+        ));
+        app.add_observer(cancel_has_joined_call);
+        app.add_observer(complete_key_exchange);
+        app.add_observer(complete_has_joined_call);
+        app.add_systems(
+            PreGamePass,
+            (finish_key_tasks, finish_has_joined_calls)
+                .chain()
+                .in_set(FinishOnlineLogins)
+                .in_set(NetworkSet::FinishLogins)
+                .run_if(any_with_component::<LoginStarted>),
+        );
+    }
+}
 
 #[derive(Debug)]
 enum KeyFailure {
@@ -61,7 +109,7 @@ pub(crate) struct OnlineKeys {
 }
 
 impl OnlineKeys {
-    pub(crate) fn generate() -> Self {
+    fn generate() -> Self {
         let mut rng = rand::rng();
         Self {
             rotating: RotatingKeyPair::new(&mut rng, Duration::ZERO),
@@ -71,10 +119,10 @@ impl OnlineKeys {
 }
 
 #[derive(Resource)]
-pub(crate) struct HasJoinedLink(Link<HasJoinedStage>);
+struct HasJoinedLink(Link<HasJoinedStage>);
 
 impl HasJoinedLink {
-    pub(crate) fn new(limit: usize, session: SessionCall, wake: flume::Sender<()>) -> Self {
+    fn new(limit: usize, session: SessionCall, wake: flume::Sender<()>) -> Self {
         Self(Link::new_with_wake(
             HasJoinedStage::new(limit, session),
             Placement::Thread,
@@ -98,7 +146,7 @@ pub(crate) struct AwaitingKey {
 }
 
 #[derive(Component)]
-pub(crate) struct KeyTask {
+struct KeyTask {
     work: KeyWork,
     name: String,
 }
@@ -106,7 +154,7 @@ pub(crate) struct KeyTask {
 type KeyWork = PreGameTask<Result<EstablishedKeys, KeyFailure>>;
 
 #[derive(EntityEvent)]
-pub(crate) struct KeyTaskFinished {
+struct KeyTaskFinished {
     #[event_target]
     connection: Entity,
     name: String,
@@ -114,14 +162,14 @@ pub(crate) struct KeyTaskFinished {
 }
 
 #[derive(EntityEvent)]
-pub(crate) struct HasJoinedFinished {
+struct HasJoinedFinished {
     #[event_target]
     connection: Entity,
     class: Option<HasJoinedClass>,
 }
 
 #[derive(Component)]
-pub(crate) struct HasJoinedPending {
+struct HasJoinedPending {
     name: String,
     deferred_keys: Option<StreamKeyPair>,
 }
@@ -132,7 +180,7 @@ struct Release {
 }
 
 #[derive(Component)]
-pub(crate) struct AwaitingOptionsApplied(Option<Release>);
+struct AwaitingOptionsApplied(Option<Release>);
 
 const KEY_EXCHANGE_FAILED: &str = "key exchange failed";
 
@@ -256,7 +304,7 @@ fn unexpected_packet(
     );
 }
 
-pub(crate) fn handle_key_packet(
+fn handle_key_packet(
     event: On<Received<ServerboundKey<'static>>>,
     mut logins: Query<(&mut ServerSideConnection, Option<&mut AwaitingKey>)>,
     wake: Res<TickWake>,
@@ -283,7 +331,7 @@ pub(crate) fn handle_key_packet(
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
-pub(crate) fn handle_key_packet_26_3(
+fn handle_key_packet_26_3(
     event: On<Received<login_26_3::ServerboundKey<'static>>>,
     mut logins: Query<(&mut ServerSideConnection, Option<&mut AwaitingKey>)>,
     keys: Option<Res<OnlineKeys>>,
@@ -315,7 +363,7 @@ pub(crate) fn handle_key_packet_26_3(
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
-pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
+fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
     for (connection, mut key_task) in &mut logins {
         let Poll::Ready(outcome) = key_task.work.poll() else {
             continue;
@@ -330,7 +378,7 @@ pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut co
     }
 }
 
-pub(crate) fn complete_key_exchange(
+fn complete_key_exchange(
     mut finished: On<KeyTaskFinished>,
     mut logins: Query<&mut ServerSideConnection>,
     settings: Res<LoginSettings>,
@@ -391,18 +439,18 @@ fn authservers_down_reason() -> Text {
     Text::translate("multiplayer.disconnect.authservers_down", Vec::new())
 }
 
-pub(crate) fn cancel_has_joined_call(
+fn cancel_has_joined_call(
     removed: On<Remove<ServerSideConnection>>,
     pending: Query<(), With<HasJoinedPending>>,
-    link: Option<ResMut<HasJoinedLink>>,
+    mut link: ResMut<HasJoinedLink>,
 ) {
     let connection = removed.event().entity;
-    if let (Some(mut link), Ok(())) = (link, pending.get(connection)) {
+    if pending.contains(connection) {
         link.0.send(HasJoinedInput::Cancel(connection));
     }
 }
 
-pub(crate) fn finish_has_joined_calls(mut link: ResMut<HasJoinedLink>, mut commands: Commands) {
+fn finish_has_joined_calls(mut link: ResMut<HasJoinedLink>, mut commands: Commands) {
     for HasJoinedAnswer { connection, class } in link.0.outputs() {
         commands.trigger(HasJoinedFinished {
             connection,
@@ -411,7 +459,7 @@ pub(crate) fn finish_has_joined_calls(mut link: ResMut<HasJoinedLink>, mut comma
     }
 }
 
-pub(crate) fn complete_has_joined_call(
+fn complete_has_joined_call(
     mut finished: On<HasJoinedFinished>,
     mut calls: Query<(&mut HasJoinedPending, &mut ServerSideConnection)>,
     host: Option<Res<WorldHost>>,
@@ -478,7 +526,7 @@ pub(crate) fn complete_has_joined_call(
         .try_insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
 }
 
-pub(crate) fn handle_options_applied(
+fn handle_options_applied(
     event: On<Received<ServerboundOptionsApplied>>,
     mut logins: Query<(
         &mut ServerSideConnection,
@@ -508,7 +556,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use bevy_app::{App, Update};
+    use bevy_app::Update;
     use bevy_ecs::entity::Entity;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_session::{HasJoinedRequest, VerifiedProfile};

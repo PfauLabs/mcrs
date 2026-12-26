@@ -5,12 +5,10 @@ use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::{Has, With, Without};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
-use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, LoginMode, NetworkSet, PreGamePass, ServerSideConnection, TickWake,
-    add_pre_game_pass,
+    ConnectionBuffers, LoginMode, NetworkSet, PreGamePass, ServerSideConnection, add_pre_game_pass,
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingRefusal, forwarding_query};
@@ -19,7 +17,6 @@ use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{WritePacket, uuid};
-use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
 
 use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
@@ -28,11 +25,7 @@ use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
 pub use crate::login_settings::{LoginSettings, ServicesKeysSource};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
-use crate::online_login::{
-    HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
-    complete_has_joined_call, complete_key_exchange, finish_has_joined_calls, finish_key_tasks,
-    handle_key_packet, handle_key_packet_26_3, handle_options_applied,
-};
+use crate::online_login::{FinishOnlineLogins, OnlineLogin, OnlineLoginPlugin, OnlineStart};
 use crate::session_state::{LoginState, SessionsById};
 use crate::singleplayer_profile::{claims_host, hello_profile};
 use mcrs_minecraft_engine_bus::DisconnectCause;
@@ -62,23 +55,13 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(start_login_clock);
         app.add_observer(handle_hello_packet);
         app.add_observer(handle_custom_query_answer);
-        app.add_observer(handle_key_packet);
-        app.add_observer(handle_key_packet_26_3);
-        app.add_observer(handle_options_applied);
         app.add_observer(handle_login_acknowledged);
-        app.add_observer(cancel_has_joined_call);
-        app.add_observer(complete_key_exchange);
-        app.add_observer(complete_has_joined_call);
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
         app.add_systems(
             PreGamePass,
-            (
-                finish_key_tasks.run_if(resource_exists::<HasJoinedLink>),
-                finish_has_joined_calls.run_if(resource_exists::<HasJoinedLink>),
-                finish_awaiting_logins,
-            )
-                .chain()
+            finish_awaiting_logins
+                .after(FinishOnlineLogins)
                 .in_set(NetworkSet::FinishLogins)
                 .run_if(any_with_component::<LoginStarted>),
         );
@@ -86,21 +69,7 @@ impl bevy_app::Plugin for LoginPlugin {
             bevy_app::Update,
             end_slow_logins.run_if(any_with_component::<LoginStarted>),
         );
-    }
-
-    fn finish(&self, app: &mut bevy_app::App) {
-        if matches!(app.world().resource::<LoginMode>(), LoginMode::Online) {
-            let wake = app
-                .world_mut()
-                .get_resource_or_init::<TickWake>()
-                .pre_game_waker();
-            app.insert_resource(OnlineKeys::generate());
-            app.insert_resource(HasJoinedLink::new(
-                self.settings.max_session_calls,
-                SessionCall::new(),
-                wake,
-            ));
-        }
+        app.add_plugins(OnlineLoginPlugin);
     }
 }
 
