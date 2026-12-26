@@ -109,9 +109,9 @@ MinecraftServerPlugins::default()
     .disable::<VanillaMobAiPlugin>()
 ```
 
-The mobs stay: `/summon` still adds one, and it moves with the physics of the world, but it does not think. A static NPC needs no AI. `still_body` gives an entity of any kind that does not think or move, as [the hologram example](https://github.com/andreypfau/mcrs/tree/main/examples/hologram) shows.
+The mobs stay: `/summon` still adds one, and it moves with the physics of the world, but it does not think. A static NPC needs no AI. `still_body` gives an entity of any kind that does not think or move, as [the hologram example](https://github.com/PfauLabs/mcrs/tree/main/examples/hologram) shows.
 
-A plugin can still give AI to a mob of its own. [The guard example](https://github.com/andreypfau/mcrs/tree/main/examples/guard) disables the vanilla AI, spawns an iron golem and adds `MobAiPlugin` with an AI for that type only:
+A plugin can still give AI to a mob of its own. [The guard example](https://github.com/PfauLabs/mcrs/tree/main/examples/guard) disables the vanilla AI, spawns an iron golem and adds `MobAiPlugin` with an AI for that type only:
 
 <Example file="examples/guard/src/guard_plugin.rs" from="let guard = commands" to=".id();" title="The guard is a bundle" />
 
