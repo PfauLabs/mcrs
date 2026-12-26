@@ -470,8 +470,8 @@ fn ord_009_the_last_of_two_plugins_that_order_one_mob_in_a_tick_moves_it_in_that
     struct Heard(Vec<Progress>);
     fn go_to<const X: i32>(mut mobs: Query<&mut Navigation>, mut heard: ResMut<Heard>) {
         for mut navigation in &mut mobs {
-            navigation.go(PathOrder::to(Errands::to([X, 0, 0])));
-            heard.0.push(navigation.progress());
+            let id = navigation.go(PathOrder::to(Errands::to([X, 0, 0])));
+            heard.0.push(navigation.progress(id));
         }
     }
     let mut errands = Errands::new(1);
@@ -485,7 +485,7 @@ fn ord_009_the_last_of_two_plugins_that_order_one_mob_in_a_tick_moves_it_in_that
     assert_eq!(world.resource::<Heard>().0, [Progress::Running; 20]);
     let order = world.get::<Navigation>(pig).and_then(Navigation::order);
     assert_eq!(
-        order.map(|order| order.target),
+        order.map(|(_, order)| order.target),
         Some(Errands::to([-9, 0, 0]))
     );
     assert!(errands.position(pig).unwrap().x < 0.5);

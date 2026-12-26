@@ -2,7 +2,9 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::SearchRequest;
+use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
@@ -18,6 +20,8 @@ const QUARRY: PathTarget = PathTarget::Entity(EntityUuid::from_u128(7));
 
 struct Rig {
     navigation: Navigation,
+    walk: PathWalk,
+    last: Option<OrderId>,
     input: ControlInput,
 }
 
@@ -25,6 +29,8 @@ impl Rig {
     fn new() -> Self {
         Self {
             navigation: Navigation::default(),
+            walk: PathWalk::default(),
+            last: None,
             input: fixture::input(DVec3::new(0.5, 0.0, 0.5)),
         }
     }
@@ -32,32 +38,48 @@ impl Rig {
     fn order(&mut self, target: PathTarget, reach: u32) {
         let mut order = PathOrder::to(target);
         order.reach = reach;
-        self.navigation.go(order);
+        self.go(order);
+    }
+
+    fn go(&mut self, order: PathOrder) {
+        self.last = Some(self.navigation.go(order));
+    }
+
+    fn progress(&self) -> Progress {
+        self.last
+            .map_or(Progress::Idle, |id| self.navigation.progress(id))
+    }
+
+    fn begin_tick(&mut self, changed: &[BlockPos], tick: u64) {
+        self.walk
+            .begin_tick(&mut self.navigation, self.input.position, changed, tick);
     }
 
     fn compare(&mut self, target: BlockPos) -> Option<SearchRequest> {
         let tick = self.input.tick;
-        self.navigation.begin_tick(self.input.position, &[], tick);
-        self.navigation.target_to_compare(tick)?;
-        self.navigation.compare(Ok(target), tick)
+        self.begin_tick(&[], tick);
+        self.walk.target_to_compare(&self.navigation, tick)?;
+        self.walk.compare(&mut self.navigation, Ok(target), tick)
     }
 
     fn accept(&mut self, found: Option<&mut Path>) {
-        self.navigation
-            .accept(found, &self.input, |_| false, |_| false);
+        self.walk.accept(
+            &mut self.navigation,
+            found,
+            &self.input,
+            |_| false,
+            |_| false,
+        );
     }
 
     fn step(&mut self) {
-        self.navigation.step(&self.input, |_| false, |_| None);
+        self.walk
+            .step(&mut self.navigation, &self.input, |_| false, |_| None);
         self.input.tick += 1;
     }
 
     fn walk_to_the_end(&mut self) {
-        while let Some(node) = self
-            .navigation
-            .path()
-            .and_then(|path| path.nodes.get(path.next))
-        {
+        while let Some(node) = self.walk.path().and_then(|path| path.nodes.get(path.next)) {
             self.input.position = node.position.bottom_centre();
             self.step();
         }
@@ -80,16 +102,16 @@ fn ord_002_the_end_of_a_path_gives_the_progress_of_its_status() {
     ] {
         for target in [PathTarget::Block(BlockPos::new(5, 0, 0)), QUARRY] {
             let mut rig = Rig::new();
-            assert_eq!(rig.navigation.progress(), Progress::Idle);
+            assert_eq!(rig.progress(), Progress::Idle);
             rig.order(target, 0);
             assert!(rig.compare(BlockPos::new(5, 0, 0)).is_some());
             let mut found = line(5);
             found.status = status;
             rig.accept(Some(&mut found));
-            assert_eq!(rig.navigation.progress(), Progress::Running);
+            assert_eq!(rig.progress(), Progress::Running);
             rig.walk_to_the_end();
             assert_eq!(rig.compare(BlockPos::new(5, 0, 0)), None);
-            assert_eq!(rig.navigation.progress(), progress, "{target:?} {status:?}");
+            assert_eq!(rig.progress(), progress, "{target:?} {status:?}");
         }
     }
 }
@@ -101,17 +123,17 @@ fn ord_001_an_order_is_replaced_repeated_or_cleared() {
     rig.order(first, 0);
     rig.compare(BlockPos::new(5, 0, 0));
     rig.accept(Some(&mut line(5)));
-    let before = rig.navigation.clone();
+    let before = rig.walk.clone();
     rig.input.tick = 7;
     rig.order(first, 0);
-    rig.navigation.begin_tick(rig.input.position, &[], 7);
+    rig.begin_tick(&[], 7);
     assert_eq!(
-        rig.navigation, before,
+        rig.walk, before,
         "the same order makes no request and keeps the path"
     );
     rig.order(PathTarget::Block(BlockPos::new(0, 0, 5)), 0);
     assert_eq!(
-        rig.navigation.path(),
+        rig.walk.path(),
         Some(&line(5)),
         "the mob keeps its path until the search of the new order runs"
     );
@@ -123,8 +145,9 @@ fn ord_001_an_order_is_replaced_repeated_or_cleared() {
         })
     );
     rig.navigation.stop();
-    assert_eq!(rig.navigation.progress(), Progress::Idle);
-    assert_eq!(rig.navigation.path(), None);
+    assert_eq!(rig.progress(), Progress::Dropped);
+    rig.begin_tick(&[], 7);
+    assert_eq!(rig.walk.path(), None);
 }
 
 #[test]
@@ -183,12 +206,12 @@ fn ord_004_a_done_path_that_leads_nowhere_near_the_entity_is_searched_again_at_o
     rig.compare(BlockPos::new(2, 0, 0));
     rig.accept(Some(&mut with_reach(line(2), 1)));
     rig.walk_to_the_end();
-    assert_eq!(rig.navigation.progress(), Progress::Running);
+    assert_eq!(rig.progress(), Progress::Running);
     assert!(rig.compare(BlockPos::new(6, 0, 0)).is_some());
     rig.accept(Some(&mut with_reach(line(6), 1)));
     rig.walk_to_the_end();
     assert_eq!(rig.compare(BlockPos::new(6, 0, 1)), None);
-    assert_eq!(rig.navigation.progress(), Progress::Arrived);
+    assert_eq!(rig.progress(), Progress::Arrived);
 }
 
 #[test]
@@ -205,7 +228,7 @@ fn ord_004_the_same_nodes_take_the_status_of_the_last_search() {
     rig.accept(Some(&mut line(5)));
     rig.walk_to_the_end();
     assert_eq!(rig.compare(BlockPos::new(5, 0, 0)), None);
-    assert_eq!(rig.navigation.progress(), Progress::Arrived);
+    assert_eq!(rig.progress(), Progress::Arrived);
 }
 
 #[test]
@@ -228,21 +251,19 @@ fn ord_005_a_request_without_a_path_ends_the_order_unless_an_entity_order_still_
         rig.order(target, 0);
         assert!(rig.compare(BlockPos::new(9, 0, 0)).is_some());
         rig.accept(None);
-        assert_eq!(rig.navigation.progress(), progress, "{target:?} {walks}");
-        assert_eq!(
-            rig.navigation.path().is_some(),
-            progress == Progress::Running
-        );
+        assert_eq!(rig.progress(), progress, "{target:?} {walks}");
+        assert_eq!(rig.walk.path().is_some(), progress == Progress::Running);
     }
     let mut rig = Rig::new();
     rig.order(QUARRY, 0);
-    rig.navigation.begin_tick(rig.input.position, &[], 0);
+    rig.begin_tick(&[], 0);
     assert_eq!(
-        rig.navigation.compare(Err(PathFailure::TargetGone), 0),
+        rig.walk
+            .compare(&mut rig.navigation, Err(PathFailure::TargetGone), 0),
         None
     );
     assert_eq!(
-        rig.navigation.progress(),
+        rig.progress(),
         Progress::Unreachable(PathFailure::TargetGone)
     );
 }
@@ -260,8 +281,7 @@ fn rcp_001_a_block_near_the_rest_of_the_path_triggers_a_recompute() {
         rig.compare(BlockPos::new(20, 0, 0));
         rig.accept(Some(&mut line(20)));
         rig.input.tick = 21;
-        rig.navigation
-            .begin_tick(rig.input.position, &[at], rig.input.tick);
+        rig.begin_tick(&[at], rig.input.tick);
         assert_eq!(
             rig.compare(BlockPos::new(20, 0, 0)).is_some(),
             near,
@@ -279,19 +299,19 @@ fn rcp_002_a_recompute_waits_until_20_ticks_after_the_last_one_and_ends_with_the
     rig.accept(Some(&mut line(20)));
     let change = [BlockPos::new(10, 0, 0)];
     rig.input.tick = 30;
-    rig.navigation.begin_tick(rig.input.position, &change, 30);
+    rig.begin_tick(&change, 30);
     assert!(rig.compare(target).is_some());
     rig.accept(Some(&mut line(20)));
     for tick in 31..=50 {
         rig.input.tick = tick;
-        rig.navigation.begin_tick(rig.input.position, &change, tick);
+        rig.begin_tick(&change, tick);
         assert_eq!(rig.compare(target), None, "tick {tick}");
     }
     rig.input.tick = 51;
     assert_eq!(rig.compare(target).map(|request| request.since), Some(51));
     rig.walk_to_the_end();
-    assert_eq!(rig.navigation.progress(), Progress::Arrived);
-    assert_eq!(rig.navigation.target_to_compare(200), None);
+    assert_eq!(rig.progress(), Progress::Arrived);
+    assert_eq!(rig.walk.target_to_compare(&rig.navigation, 200), None);
 }
 
 #[test]
@@ -312,7 +332,7 @@ fn ord_003_a_new_order_reuses_only_a_reached_path_of_no_larger_reach() {
             let mut order = PathOrder::to(order);
             order.reach = reach;
             order.length = Some(32);
-            rig.navigation.go(order);
+            rig.go(order);
             assert_eq!(
                 rig.compare(target).is_some(),
                 searches,
@@ -335,7 +355,7 @@ fn ord_004_a_path_with_the_reach_of_an_older_order_does_not_end_the_new_one() {
     rig.accept(None);
     rig.walk_to_the_end();
     assert!(rig.compare(BlockPos::new(9, 0, 0)).is_some());
-    assert_eq!(rig.navigation.progress(), Progress::Running);
+    assert_eq!(rig.progress(), Progress::Running);
 }
 
 #[test]
@@ -343,7 +363,7 @@ fn ord_004_a_partial_path_to_a_target_that_moves_searches_once_in_ten_ticks_and_
     let mut rig = Rig::new();
     rig.order(QUARRY, 1);
     let mut searches = Vec::new();
-    while rig.navigation.progress() == Progress::Running {
+    while rig.progress() == Progress::Running {
         let tick = rig.input.tick;
         let target = BlockPos::new(50, 0, tick as i32);
         if rig.compare(target).is_some() {
@@ -356,7 +376,7 @@ fn ord_004_a_partial_path_to_a_target_that_moves_searches_once_in_ten_ticks_and_
         rig.step();
     }
     assert_eq!(searches, (0..=100).step_by(10).collect::<Vec<_>>());
-    assert_eq!(rig.navigation.progress(), Progress::Stuck);
+    assert_eq!(rig.progress(), Progress::Stuck);
 }
 
 fn chase_without_moving(movement_speed: f64, ticks: u64) -> Option<u64> {
@@ -371,7 +391,7 @@ fn chase_without_moving(movement_speed: f64, ticks: u64) -> Option<u64> {
             rig.accept(Some(&mut found));
         }
         rig.step();
-        rig.navigation.progress() == Progress::Stuck
+        rig.progress() == Progress::Stuck
     })
 }
 
@@ -392,13 +412,13 @@ fn ord_007_the_window_starts_again_when_the_mob_moves_and_stops_while_a_request_
     for _ in 0..300 {
         rig.step();
     }
-    assert_eq!(rig.navigation.progress(), Progress::Running);
+    assert_eq!(rig.progress(), Progress::Running);
     rig.compare(BlockPos::new(90, 0, 0));
     rig.accept(Some(&mut line(90)));
     for tick in 0..400 {
         rig.input.position.x += 0.02;
         rig.step();
-        assert_eq!(rig.navigation.progress(), Progress::Running, "tick {tick}");
+        assert_eq!(rig.progress(), Progress::Running, "tick {tick}");
     }
 }
 
@@ -421,11 +441,11 @@ fn ord_008_a_mob_more_than_a_block_from_its_leg_drops_its_path_and_searches_at_o
         rig.accept(Some(&mut line(5)));
         rig.step();
         rig.input.position += moved;
-        rig.navigation
-            .notice_position(rig.input.position, 0.6, rig.input.tick);
-        assert_eq!(rig.navigation.path().is_none(), leaves, "{moved}");
+        rig.walk
+            .notice_position(&rig.navigation, rig.input.position, 0.6, rig.input.tick);
+        assert_eq!(rig.walk.path().is_none(), leaves, "{moved}");
         assert_eq!(rig.compare(target).is_some(), leaves, "{moved}");
-        assert_eq!(rig.navigation.progress(), Progress::Running);
+        assert_eq!(rig.progress(), Progress::Running);
     }
 }
 
@@ -437,12 +457,12 @@ fn ord_004_a_recompute_that_waits_does_not_stop_the_comparison_with_the_entity()
     rig.compare(BlockPos::new(20, 0, 0));
     rig.accept(Some(&mut with_reach(line(20), 1)));
     rig.input.tick = 30;
-    rig.navigation.begin_tick(rig.input.position, &change, 30);
+    rig.begin_tick(&change, 30);
     assert!(rig.compare(BlockPos::new(20, 0, 0)).is_some());
     rig.accept(Some(&mut with_reach(line(20), 1)));
     let searched = (31..=60).find(|&tick| {
         rig.input.tick = tick;
-        rig.navigation.begin_tick(rig.input.position, &change, tick);
+        rig.begin_tick(&change, tick);
         rig.compare(BlockPos::new(20, 0, 9)).is_some()
     });
     assert_eq!(searched, Some(40));
@@ -458,7 +478,7 @@ fn ord_007_blocks_that_change_near_the_path_do_not_stretch_the_window() {
     rig.accept(Some(&mut line(20)));
     let stuck = (0..1000).find(|&side| {
         let tick = rig.input.tick;
-        rig.navigation.begin_tick(rig.input.position, &change, tick);
+        rig.begin_tick(&change, tick);
         if rig.compare(target).is_some() {
             let turn = BlockPos::new(20, 0, side % 2);
             let nodes = (0..20)
@@ -467,7 +487,7 @@ fn ord_007_blocks_that_change_near_the_path_do_not_stretch_the_window() {
             rig.accept(Some(&mut path(nodes)));
         }
         rig.step();
-        rig.navigation.progress() == Progress::Stuck
+        rig.progress() == Progress::Stuck
     });
     assert_eq!(stuck, Some(100));
 }
@@ -513,7 +533,7 @@ fn ord_009_the_orders_that_lose_a_tick_leave_no_trace_in_the_order_that_holds() 
         let stuck = (0..300).find(|_| {
             (case.loser)(&mut rig.navigation);
             rig.order(PathTarget::Block(target), 1);
-            assert_eq!(rig.navigation.progress(), Progress::Running);
+            assert_eq!(rig.progress(), Progress::Running);
             if rig.compare(target).is_some() {
                 searches += 1;
                 let mut found = with_reach(line(20), 1);
@@ -521,7 +541,7 @@ fn ord_009_the_orders_that_lose_a_tick_leave_no_trace_in_the_order_that_holds() 
                 rig.accept(Some(&mut found));
             }
             rig.step();
-            rig.navigation.progress() == Progress::Stuck
+            rig.progress() == Progress::Stuck
         });
         assert_eq!((stuck, searches), (Some(100), case.searches));
     }
@@ -531,16 +551,15 @@ fn ord_009_the_orders_that_lose_a_tick_leave_no_trace_in_the_order_that_holds() 
 fn ord_001_the_last_word_of_a_tick_is_heard_at_once() {
     let order = PathOrder::to(PathTarget::Block(BlockPos::new(5, 0, 0)));
     let mut rig = Rig::new();
-    rig.navigation.go(order);
-    assert_eq!(rig.navigation.order(), Some(&order));
+    rig.go(order);
+    let held = rig.navigation.order().map(|(_, order)| order);
+    assert_eq!(held, Some(&order));
     rig.compare(BlockPos::new(5, 0, 0));
     rig.accept(Some(&mut line(5)));
     rig.navigation.stop();
-    assert_eq!(rig.navigation.progress(), Progress::Idle);
-    assert_eq!(
-        (rig.navigation.order(), rig.navigation.path()),
-        (None, None)
-    );
+    assert_eq!(rig.progress(), Progress::Dropped);
+    rig.begin_tick(&[], 0);
+    assert_eq!((rig.navigation.order(), rig.walk.path()), (None, None));
 }
 
 #[test]
@@ -552,11 +571,11 @@ fn ord_006_a_recompute_waits_for_its_place_only_after_its_pause() {
     rig.compare(target);
     rig.accept(Some(&mut line(20)));
     rig.input.tick = 30;
-    rig.navigation.begin_tick(rig.input.position, &change, 30);
+    rig.begin_tick(&change, 30);
     assert!(rig.compare(target).is_some());
     rig.accept(Some(&mut line(20)));
     rig.input.tick = 31;
-    rig.navigation.begin_tick(rig.input.position, &change, 31);
+    rig.begin_tick(&change, 31);
     rig.input.tick = 45;
     let next = BlockPos::new(0, 0, 20);
     rig.order(PathTarget::Block(next), 0);
@@ -569,11 +588,11 @@ fn ord_001_a_repeated_order_with_a_speed_that_is_no_number_makes_no_request() {
     let mut order = PathOrder::to(PathTarget::Block(target));
     order.speed_modifier = f32::NAN;
     let mut rig = Rig::new();
-    rig.navigation.go(order);
+    rig.go(order);
     rig.compare(target);
     let mut found = with_reach(line(5), 1);
     found.status = PathStatus::SearchLimit;
     rig.accept(Some(&mut found));
-    rig.navigation.go(order);
+    rig.go(order);
     assert_eq!(rig.compare(target), None);
 }

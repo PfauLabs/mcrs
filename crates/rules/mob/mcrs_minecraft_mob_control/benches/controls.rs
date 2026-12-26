@@ -17,6 +17,7 @@ use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
@@ -35,6 +36,7 @@ const PIG_LOOK: LookDefaults = LookDefaults {
 struct Mob {
     control: MobControl,
     navigation: Navigation,
+    walk: PathWalk,
     input: ControlInput,
     gait: GaitState,
 }
@@ -50,8 +52,11 @@ fn mobs() -> Vec<Mob> {
             let target = BlockPos::from(position + DVec3::new(8.0, 0.0, 3.0));
             let mut control = MobControl::default();
             let mut navigation = Navigation::default();
+            let mut walk = PathWalk::default();
             match index % 3 {
-                0 => navigation.go(PathOrder::to(PathTarget::Block(target))),
+                0 => {
+                    navigation.go(PathOrder::to(PathTarget::Block(target)));
+                }
                 1 => control.look(&LookIntent::Around { cos: 0.6, sin: 0.8 }),
                 _ => control.look(&LookIntent::At {
                     point: DVec3::new(position.x - 3.0, 1.6, position.z + 2.0),
@@ -76,14 +81,21 @@ fn mobs() -> Vec<Mob> {
                 movement_speed: 0.25,
                 feet_block_top: None,
             };
-            navigation.begin_tick(position, &[], 0);
+            walk.begin_tick(&mut navigation, position, &[], 0);
             let mut route = Path::default();
             route.nodes.push(Node::new(target));
             route.target = target;
-            navigation.accept(Some(&mut route), &input, |_| false, |_| false);
+            walk.accept(
+                &mut navigation,
+                Some(&mut route),
+                &input,
+                |_| false,
+                |_| false,
+            );
             Mob {
                 control,
                 navigation,
+                walk,
                 input,
                 gait: GaitState::default(),
             }
@@ -97,6 +109,7 @@ fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3
     outputs.extend(mobs.iter_mut().map(|mob| {
         mob.control.before_travel(
             &mut mob.navigation,
+            &mut mob.walk,
             &mob.input,
             &PIG_LOOK,
             |_| false,

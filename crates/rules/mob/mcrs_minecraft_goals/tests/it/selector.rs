@@ -31,9 +31,6 @@ impl Script {
 }
 
 impl Goals for Script {
-    fn specs(&self) -> &[GoalSpec] {
-        &self.specs
-    }
     fn can_start(&mut self, goal: usize) -> bool {
         self.startable.get(goal).copied().unwrap_or(false)
     }
@@ -59,8 +56,8 @@ fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
     ]);
     script.startable = vec![true, true];
     let mut selector = Selector::default();
-    selector.evaluate(&mut script, ControlFlags::NONE);
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert_eq!(
         script.events,
         [Event::Start(0), Event::Tick(0), Event::Tick(0)]
@@ -78,11 +75,11 @@ fn a_smaller_priority_number_interrupts_after_the_stop_of_the_holder() {
     ]);
     let mut selector = Selector::default();
     script.startable = vec![false, false, true, false];
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     script.events.clear();
 
     script.startable = vec![true, true, false, true];
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert_eq!(
         script.events,
         [
@@ -107,11 +104,11 @@ fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluatio
     ]);
     let mut selector = Selector::default();
     script.startable = vec![false, true, false];
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     script.events.clear();
 
     script.startable = vec![true, false, true];
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert_eq!(
         script.events,
         [Event::Stop(1), Event::Start(0), Event::Tick(0)],
@@ -121,7 +118,7 @@ fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluatio
     assert_eq!(selector.holder(1), Some(1));
 
     script.events.clear();
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert_eq!(
         script.events,
         [Event::Start(2), Event::Tick(0), Event::Tick(2)]
@@ -135,12 +132,12 @@ fn a_refused_interrupt_and_a_disabled_flag_block_the_start() {
     let mut script = Script::new(vec![GoalSpec::new(1, ControlFlags::MOVE), refusing]);
     let mut selector = Selector::default();
     script.startable = vec![false, true];
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     script.startable = vec![true, true];
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert!(selector.is_running(1) && !selector.is_running(0));
 
-    selector.evaluate(&mut script, ControlFlags::MOVE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::MOVE);
     assert!(!selector.is_running(0) && !selector.is_running(1));
     assert_eq!(script.events.last(), Some(&Event::Stop(1)));
 }
@@ -153,6 +150,6 @@ fn a_goal_with_no_flag_runs_beside_the_holders() {
     ]);
     script.startable = vec![true, true];
     let mut selector = Selector::default();
-    selector.evaluate(&mut script, ControlFlags::NONE);
+    selector.evaluate(&script.specs.clone(), &mut script, ControlFlags::NONE);
     assert!(selector.is_running(0) && selector.is_running(1));
 }

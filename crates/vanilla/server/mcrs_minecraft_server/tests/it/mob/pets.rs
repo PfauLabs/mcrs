@@ -10,7 +10,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
-use mcrs_minecraft_mob_view::Progress;
 
 #[derive(Component)]
 pub(crate) struct Pet {
@@ -45,7 +44,7 @@ fn follow_owner(
             continue;
         };
         let distance = at.translation.distance(body.state().position);
-        if distance > 4.0 && navigation.progress() != Progress::Running {
+        if distance > 4.0 && navigation.order().is_none() {
             let mut order = PathOrder::to(PathTarget::Entity(owner));
             order.reach = 2;
             navigation.go(order);

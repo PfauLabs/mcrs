@@ -3,9 +3,9 @@ use core::hash::Hash;
 use core::marker::PhantomData;
 
 use glam::DVec3;
-use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
-use mcrs_minecraft_goals::Selector;
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -23,15 +23,20 @@ use mcrs_voxel::BlockPos;
 use crate::IDLE_RESET_RANGE;
 use crate::LookAroundGoal;
 use crate::LookAtPlayerGoal;
+use crate::goal_names;
 use crate::panic;
 use crate::stroll_can_continue;
 use crate::stroll_start_destination;
 
-pub const PIG_GOALS: [GoalSpec; 4] = [
-    GoalSpec::new(1, ControlFlags::MOVE),
-    GoalSpec::new(6, ControlFlags::MOVE),
-    GoalSpec::new(7, ControlFlags::LOOK),
-    GoalSpec::new(8, ControlFlags::MOVE.union(ControlFlags::LOOK)),
+pub const PIG_GOALS: [KeyedGoal; 4] = [
+    KeyedGoal::new(goal_names::PANIC, 1, ControlFlags::MOVE),
+    KeyedGoal::new(goal_names::STROLL, 6, ControlFlags::MOVE),
+    KeyedGoal::new(goal_names::LOOK_AT_PLAYER, 7, ControlFlags::LOOK),
+    KeyedGoal::new(
+        goal_names::LOOK_AROUND,
+        8,
+        ControlFlags::MOVE.union(ControlFlags::LOOK),
+    ),
 ];
 
 pub trait FarmAnimal: Clone + Copy + Debug + Default + PartialEq + Eq + Hash {
@@ -81,7 +86,6 @@ const LOOK_RANGE: f64 = 6.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct FarmAnimalGoals<A> {
-    selector: Selector,
     goals: GoalStates,
     animal: PhantomData<A>,
 }
@@ -92,13 +96,6 @@ struct GoalStates {
     look_around: LookAroundGoal,
 }
 
-impl<A: FarmAnimal> FarmAnimalGoals<A> {
-    #[must_use]
-    pub fn selector(&self) -> &Selector {
-        &self.selector
-    }
-}
-
 impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
     fn rules(&self) -> &'static AiRules {
         &AiRules {
@@ -106,20 +103,24 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
         }
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        &PIG_GOALS
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        let mut goals = PigTurn::<A, W, P> {
+        let mut mind = PigTurn::<A, W, P> {
             turn,
             goals: &mut self.goals,
             intents,
             destination: None,
             animal: PhantomData,
         };
-        self.selector.evaluate(&mut goals, turn.view.disabled);
-        intents.panic = Some(if self.selector.is_running(PANIC) {
+        goals.evaluate(&mut mind, turn.view.disabled);
+        intents.panic = Some(if goals.is_running(goal_names::PANIC) {
             Panic::Panicking
         } else {
             Panic::Calm
@@ -138,10 +139,6 @@ struct PigTurn<'s, 't, 'a, A, W: ?Sized, P: ?Sized> {
 impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
     for PigTurn<'_, '_, '_, A, W, P>
 {
-    fn specs(&self) -> &[GoalSpec] {
-        &PIG_GOALS
-    }
-
     fn can_start(&mut self, goal: usize) -> bool {
         let turn = self.turn;
         self.destination = match goal {

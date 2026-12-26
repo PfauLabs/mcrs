@@ -23,6 +23,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_pathfind::PathTypeTable;
 use mcrs_voxel::BlockPos;
@@ -120,11 +121,12 @@ impl WalkPass<'_> {
         };
         let position = body.body.position;
         let navigation = walker.navigation.into_inner();
-        navigation.begin_tick(position, self.changes, self.tick);
+        let walk = walker.walk.into_inner();
+        walk.begin_tick(navigation, position, self.changes, self.tick);
         if !body.alive || !self.blocks.takes_step(position, body.held) {
             return;
         }
-        if let Some(search) = self.search(walker.mob, navigation, &body) {
+        if let Some(search) = self.search(walker.mob, navigation, walk, &body) {
             self.requests.scope(|requests| requests.push(search));
         } else {
             let control = walker.control.into_inner();
@@ -134,6 +136,7 @@ impl WalkPass<'_> {
                 self.tick,
                 &body,
                 navigation,
+                walk,
                 control,
                 steering,
             );
@@ -144,6 +147,7 @@ impl WalkPass<'_> {
         &self,
         mob: Entity,
         navigation: &mut Navigation,
+        path_walk: &mut PathWalk,
         walker: &WalkerBody<'_>,
     ) -> Option<QueuedSearch> {
         let body = walker.body;
@@ -151,10 +155,10 @@ impl WalkPass<'_> {
         if !body.flags.on_ground && !self.blocks.holds(feet, BlockFlags::FLUID) {
             return None;
         }
-        navigation.notice_position(body.position, walker.size.width, self.tick);
-        let target = navigation.target_to_compare(self.tick)?;
-        let request = navigation.compare(self.targets.locate(target), self.tick)?;
-        let order = navigation.order()?;
+        path_walk.notice_position(navigation, body.position, walker.size.width, self.tick);
+        let target = path_walk.target_to_compare(navigation, self.tick)?;
+        let request = path_walk.compare(navigation, self.targets.locate(target), self.tick)?;
+        let (_, order) = navigation.order()?;
         Some(QueuedSearch::new(mob, walker, request, order))
     }
 }

@@ -19,12 +19,15 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_random::WorldSeed;
 
@@ -33,6 +36,7 @@ use mcrs_minecraft_random::WorldSeed;
 pub(crate) struct Thinker<A: Send + Sync + 'static> {
     senses: Senses,
     memory: &'static mut AiMemory,
+    goals: &'static mut MobGoals,
     navigation: &'static mut Navigation,
     control: &'static mut MobControl,
     mob_ai: &'static mut MobAiState<A>,
@@ -100,6 +104,7 @@ where
         let ThinkerItem {
             senses,
             memory,
+            goals,
             navigation,
             control,
             mut mob_ai,
@@ -120,7 +125,7 @@ where
             &self.players,
             mob_ai.0.rules(),
             step,
-            navigation.progress(),
+            &navigation,
             &sensed,
         );
         let AiStep::Run { tick_count } = observed.step else {
@@ -138,13 +143,22 @@ where
             world: &self.world,
         };
         let mut intents = Intents::default();
-        mob_ai.0.evaluate(&turn, &mut intents);
-        match intents.path {
-            Some(PathIntent::Go(order)) => navigation.into_inner().go(order),
-            Some(PathIntent::Stop) => navigation.into_inner().stop(),
-            None => {}
+        let goals = goals.into_inner();
+        let navigation = navigation.into_inner();
+        mob_ai.0.evaluate(&turn, goals, &mut intents);
+        goals.finish_evaluation(navigation, observed.view.disabled);
+        let system_flags = goals.system_flags();
+        let path = if system_flags.contains(ControlFlags::MOVE) {
+            Some(PathIntent::Stop)
+        } else {
+            intents.path
+        };
+        if let Some(path) = path {
+            memory.give_order(path, navigation);
         }
-        if let Some(look) = &intents.look {
+        if let Some(look) = &intents.look
+            && (*look == LookIntent::EndAround || !system_flags.contains(ControlFlags::LOOK))
+        {
             control.into_inner().look(look);
         }
         if let Some(panic) = intents.panic {

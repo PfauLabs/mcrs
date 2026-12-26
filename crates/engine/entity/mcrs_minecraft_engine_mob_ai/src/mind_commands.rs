@@ -4,9 +4,12 @@ use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
 use crate::MobAiState;
@@ -16,6 +19,10 @@ pub trait MindCommandsExt {
     fn set_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self;
 
     fn clear_mind(&mut self) -> &mut Self;
+
+    fn remove_goal(&mut self, key: GoalKey) -> &mut Self;
+
+    fn restore_goal(&mut self, key: GoalKey) -> &mut Self;
 }
 
 impl MindCommandsExt for EntityCommands<'_> {
@@ -42,6 +49,21 @@ impl MindCommandsExt for EntityCommands<'_> {
             .insert_if_new(Navigation::default());
         })
     }
+
+    fn remove_goal(&mut self, key: GoalKey) -> &mut Self {
+        self.queue(move |mut mob: EntityWorldMut| edit_goals(&mut mob, |goals| goals.remove(key)))
+    }
+
+    fn restore_goal(&mut self, key: GoalKey) -> &mut Self {
+        self.queue(move |mut mob: EntityWorldMut| edit_goals(&mut mob, |goals| goals.restore(key)))
+    }
+}
+
+pub(crate) fn edit_goals(mob: &mut EntityWorldMut, edit: impl FnOnce(&mut MobGoals)) {
+    mob.insert_if_new(MobGoals::default());
+    if let Some(goals) = mob.get_mut::<MobGoals>() {
+        edit(goals.into_inner());
+    }
 }
 
 #[derive(Resource)]
@@ -62,7 +84,7 @@ struct MindClaim {
     release: fn(&mut EntityWorldMut),
 }
 
-pub(crate) fn give_type_mind<A: Send + Sync + 'static>(
+pub(crate) fn give_type_mind<A: MobAi + Send + Sync + 'static>(
     mob: &mut EntityWorldMut,
     slot: u32,
     mind: A,
@@ -73,14 +95,32 @@ pub(crate) fn give_type_mind<A: Send + Sync + 'static>(
     }
 }
 
-fn give_mind<A: Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, mind: A) {
+fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: Claim, mind: A) {
     release_mind(mob);
+    edit_goals(mob, |goals| {
+        if goals.set_mind_goals(mind.goals()).is_err() {
+            tracing::error!(
+                mind = type_name::<A>(),
+                "the mob does not get each goal of its mind: its goal list is full"
+            );
+        }
+    });
     mob.insert((
         AiMemory::default(),
         MobAiState(mind),
         MindClaim {
             claim,
             release: |mob| {
+                let mut intents = Intents::default();
+                if let Some(mind) = mob.get_mut::<MobAiState<A>>() {
+                    mind.into_inner().0.end_all(&mut intents);
+                }
+                if let Some(look) = &intents.look
+                    && let Some(control) = mob.get_mut::<MobControl>()
+                {
+                    control.into_inner().look(look);
+                }
+                edit_goals(mob, MobGoals::clear_mind_goals);
                 mob.remove::<(AiMemory, MobAiState<A>)>();
             },
         },

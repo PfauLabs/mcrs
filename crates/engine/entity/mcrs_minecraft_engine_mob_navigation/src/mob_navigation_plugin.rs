@@ -24,6 +24,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
@@ -132,5 +133,5 @@ fn release_mob(
         };
         steering.set_if_neq(released);
     }
-    commands.entity(mob).try_remove::<MobControl>();
+    commands.entity(mob).try_remove::<(MobControl, PathWalk)>();
 }

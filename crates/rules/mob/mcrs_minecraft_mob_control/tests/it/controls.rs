@@ -9,7 +9,9 @@ use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathEnd;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_view::LookIntent;
+use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
@@ -20,6 +22,8 @@ use mcrs_voxel::BlockPos;
 struct Walker {
     control: MobControl,
     navigation: Navigation,
+    walk: PathWalk,
+    order: OrderId,
     input: ControlInput,
     gait: GaitState,
     moves: bool,
@@ -30,6 +34,8 @@ impl Walker {
         Self {
             control: MobControl::default(),
             navigation: Navigation::default(),
+            walk: PathWalk::default(),
+            order: OrderId::default(),
             input: super::fixture::input(position),
             gait: GaitState::default(),
             moves: true,
@@ -44,17 +50,28 @@ impl Walker {
         let tick = self.input.tick;
         let mut order = PathOrder::to(PathTarget::Block(target));
         order.speed_modifier = speed_modifier;
-        self.navigation.go(order);
-        self.navigation.begin_tick(self.input.position, &[], tick);
-        if self.navigation.compare(Ok(target), tick).is_some() {
-            self.navigation
-                .accept(Some(&mut path([target])), &self.input, |_| false, |_| false);
+        self.order = self.navigation.go(order);
+        self.walk
+            .begin_tick(&mut self.navigation, self.input.position, &[], tick);
+        if self
+            .walk
+            .compare(&mut self.navigation, Ok(target), tick)
+            .is_some()
+        {
+            self.walk.accept(
+                &mut self.navigation,
+                Some(&mut path([target])),
+                &self.input,
+                |_| false,
+                |_| false,
+            );
         }
     }
 
     fn tick(&mut self) -> ControlOutput {
         let output = self.control.before_travel(
             &mut self.navigation,
+            &mut self.walk,
             &self.input,
             &PIG_LOOK,
             |_| false,
@@ -104,7 +121,7 @@ fn fol_006_repeated_walks_keep_the_stuck_window_when_speed_changes() {
             assert_eq!(output.steering.unwrap().speed, 0.5);
         }
     }
-    assert_eq!(walker.navigation.progress(), Progress::Stuck);
+    assert_eq!(walker.navigation.progress(walker.order), Progress::Stuck);
 }
 
 #[test]
@@ -152,7 +169,7 @@ fn fol_003_zero_speed_does_not_report_stuck() {
         assert_eq!(walker.tick().path_ended, None);
     }
     assert!(
-        walker.navigation.path().is_some(),
+        walker.walk.path().is_some(),
         "zero speed must keep the route"
     );
 }
@@ -175,7 +192,7 @@ fn fol_003_reaching_the_node_precedes_the_stuck_check_at_tick_101() {
 fn a_walker_reaches_its_target_and_stops() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.walk_to(BlockPos::new(8, 0, 3));
-    assert_eq!(walker.navigation.progress(), Progress::Running);
+    assert_eq!(walker.navigation.progress(walker.order), Progress::Running);
     let distance = (8.0_f64 * 8.0 + 3.0 * 3.0).sqrt();
     let steady = 0.25 * 0.25 * 2.2026;
     let mut ended = None;
@@ -193,7 +210,7 @@ fn a_walker_reaches_its_target_and_stops() {
     );
     let position = walker.input.position;
     assert!((position.x - 8.5).abs() < 0.45 && (position.z - 3.5).abs() < 0.45);
-    assert_eq!(walker.navigation.progress(), Progress::Arrived);
+    assert_eq!(walker.navigation.progress(walker.order), Progress::Arrived);
     assert_eq!(
         walker.tick().steering.unwrap().forward,
         0.0,

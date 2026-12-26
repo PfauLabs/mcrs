@@ -1,5 +1,6 @@
 mod farm_animal_goals;
 mod float;
+mod goal_names;
 mod look_around;
 mod look_at_player;
 mod panic;
@@ -12,6 +13,7 @@ mod vanilla_mob_ai_plugin;
 
 pub use farm_animal_goals::*;
 pub use float::*;
+pub use goal_names::*;
 pub use look_around::*;
 pub use look_at_player::*;
 pub use panic::*;

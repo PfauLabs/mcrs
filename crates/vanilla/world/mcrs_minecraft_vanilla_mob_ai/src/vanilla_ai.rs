@@ -1,3 +1,5 @@
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -21,23 +23,32 @@ pub enum VanillaAi {
 impl MobAi for VanillaAi {
     fn rules(&self) -> &'static AiRules {
         match self {
-            Self::Pig(goals) => goals.rules(),
-            Self::Cow(goals) => goals.rules(),
-            Self::Sheep(goals) => goals.rules(),
-            Self::Chicken(goals) => goals.rules(),
+            Self::Pig(mind) => mind.rules(),
+            Self::Cow(mind) => mind.rules(),
+            Self::Sheep(mind) => mind.rules(),
+            Self::Chicken(mind) => mind.rules(),
         }
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        match self {
+            Self::Pig(mind) => mind.goals(),
+            Self::Cow(mind) => mind.goals(),
+            Self::Sheep(mind) => mind.goals(),
+            Self::Chicken(mind) => mind.goals(),
+        }
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
         match self {
-            Self::Pig(goals) => goals.evaluate(turn, intents),
-            Self::Cow(goals) => goals.evaluate(turn, intents),
-            Self::Sheep(goals) => goals.evaluate(turn, intents),
-            Self::Chicken(goals) => goals.evaluate(turn, intents),
+            Self::Pig(mind) => mind.evaluate(turn, goals, intents),
+            Self::Cow(mind) => mind.evaluate(turn, goals, intents),
+            Self::Sheep(mind) => mind.evaluate(turn, goals, intents),
+            Self::Chicken(mind) => mind.evaluate(turn, goals, intents),
         }
     }
 }

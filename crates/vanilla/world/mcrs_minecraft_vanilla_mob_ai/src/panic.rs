@@ -1,5 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
@@ -45,7 +44,7 @@ pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>
         turn.world,
         view.position,
         PANIC_SEARCH_RANGE,
-        &mut KeyedRandom::of_turn(turn, PANIC_SEARCH),
+        &mut turn.random(PANIC_SEARCH),
     )
 }
 

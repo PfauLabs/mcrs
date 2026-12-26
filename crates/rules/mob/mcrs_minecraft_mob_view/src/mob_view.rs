@@ -65,6 +65,7 @@ pub enum Progress {
     Arrived,
     Unreachable(PathFailure),
     Stuck,
+    Dropped,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

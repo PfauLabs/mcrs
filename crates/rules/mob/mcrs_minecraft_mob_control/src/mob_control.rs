@@ -8,6 +8,7 @@ use crate::LookControl;
 use crate::LookDefaults;
 use crate::MoveControl;
 use crate::Navigation;
+use crate::PathWalk;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -24,12 +25,13 @@ impl MobControl {
     pub fn before_travel(
         &mut self,
         navigation: &mut Navigation,
+        walk: &mut PathWalk,
         input: &ControlInput,
         defaults: &LookDefaults,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
         floor_level: impl Fn(BlockPos) -> Option<f64>,
     ) -> ControlOutput {
-        let followed = navigation.step(input, has_floatable_fluid, floor_level);
+        let followed = walk.step(navigation, input, has_floatable_fluid, floor_level);
         if let Some(wanted) = followed.wanted {
             self.movement.set_wanted(wanted);
         }
@@ -39,7 +41,7 @@ impl MobControl {
             input,
             defaults,
             input.rotations.head_yaw,
-            navigation.path().is_some(),
+            walk.path().is_some(),
         );
         ControlOutput {
             steering: Some(ControlSteering {

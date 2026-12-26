@@ -19,6 +19,7 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -44,7 +45,7 @@ impl<const X: i32> MobAi for Walk<X> {
         }
     }
 
-    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, intents: &mut Intents)
+    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
@@ -202,7 +203,7 @@ impl MobAi for Stare {
         }
     }
 
-    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, intents: &mut Intents)
+    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,

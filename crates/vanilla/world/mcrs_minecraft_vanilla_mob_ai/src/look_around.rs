@@ -1,4 +1,3 @@
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
@@ -14,11 +13,11 @@ pub struct LookAroundGoal {
 
 impl LookAroundGoal {
     pub fn can_start<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
-        KeyedRandom::of_turn(turn, LOOK_AROUND_WAIT).chance(LOOK_CHANCE)
+        turn.random(LOOK_AROUND_WAIT).chance(LOOK_CHANCE)
     }
 
     pub fn start<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
-        let mut random = KeyedRandom::of_turn(turn, LOOK_AROUND_START);
+        let mut random = turn.random(LOOK_AROUND_START);
         let angle = random.unit() * core::f64::consts::TAU;
         let look_time = 20 + u64::from(random.below(20));
         self.last_tick_count = Some(turn.tick_count.saturating_add(look_time));

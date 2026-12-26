@@ -38,6 +38,8 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -54,6 +56,7 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_vanilla_mob_ai::PANIC;
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 
 const PIGS: u32 = 2000;
@@ -89,12 +92,16 @@ impl MobAi for Watched {
         self.goals.rules()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        self.goals.goals()
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.goals.evaluate(turn, intents);
+        self.goals.evaluate(turn, goals, intents);
         self.seen.push(Seen {
             tick: turn.tick,
             idle_time: turn.view.idle_time,
@@ -326,12 +333,16 @@ impl MobAi for SecondAi {
         self.0.rules()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        self.0.goals()
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.0.evaluate(turn, intents);
+        self.0.evaluate(turn, goals, intents);
     }
 }
 
@@ -516,8 +527,8 @@ impl Run {
             .iter()
             .map(|&pig| PigSample {
                 panicking: world
-                    .get::<MobAiState<Watched>>(pig)
-                    .is_some_and(|ai| ai.0.goals.selector().is_running(0)),
+                    .get::<MobGoals>(pig)
+                    .is_some_and(|goals| goals.is_running(PANIC)),
                 position: body_of(world, pig).map_or(DVec3::ZERO, |body| body.position),
             })
             .collect()

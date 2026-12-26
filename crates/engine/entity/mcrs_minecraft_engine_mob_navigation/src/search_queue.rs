@@ -1,6 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::SearchRequest;
 use mcrs_minecraft_mob_view::PathOrder;
@@ -42,7 +43,10 @@ impl QueuedSearch {
     ) -> Self {
         let length = order.length.map_or_else(
             || (walker.follow_range as f32).max(SHORTEST_LENGTH),
-            |length| length as f32,
+            |length| {
+                let range = Attribute::FollowRange.definition().range;
+                range.clamp(f64::from(length)) as f32
+            },
         );
         Self {
             mob,

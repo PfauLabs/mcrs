@@ -113,9 +113,11 @@ impl SearchPass<'_> {
             return;
         };
         let navigation = walker.navigation.into_inner();
+        let walk = walker.walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
             let found = self.find(&body, search, buffers);
-            navigation.accept(
+            walk.accept(
+                navigation,
                 found.then_some(&mut buffers.path),
                 &control_input(&self.blocks, self.tick, &body, &walker.steering),
                 |at| self.blocks.holds(at, BlockFlags::CAULDRON),
@@ -129,6 +131,7 @@ impl SearchPass<'_> {
             self.tick,
             &body,
             navigation,
+            walk,
             control,
             steering,
         );

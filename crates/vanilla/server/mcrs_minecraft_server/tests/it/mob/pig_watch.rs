@@ -3,6 +3,7 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::{KeyedGoal, MobGoals};
 use mcrs_minecraft_mob_ai::{AiRules, GoalWorld, MobAi, PlayerRows, Turn};
 use mcrs_minecraft_mob_view::{DamageRecord, Intents};
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
@@ -24,12 +25,16 @@ impl MobAi for PigWatch {
         self.goals.rules()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    fn goals(&self) -> &'static [KeyedGoal] {
+        self.goals.goals()
+    }
+
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.goals.evaluate(turn, intents);
+        self.goals.evaluate(turn, goals, intents);
         self.turns.push(SeenTurn {
             idle_time: turn.view.idle_time,
             damage: turn.view.damage,

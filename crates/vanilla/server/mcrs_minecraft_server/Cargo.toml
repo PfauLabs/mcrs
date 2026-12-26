@@ -129,6 +129,7 @@ mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
 mcrs_minecraft_pathfind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_control = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_goals.workspace = true
 mcrs_minecraft_mob_ai.workspace = true
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true

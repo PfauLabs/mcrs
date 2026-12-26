@@ -1,6 +1,5 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
@@ -28,7 +27,7 @@ impl LookAtPlayerGoal {
         turn: &Turn<'_, W, P>,
         range: f64,
     ) -> bool {
-        if !KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_WAIT).chance(LOOK_CHANCE) {
+        if !turn.random(LOOK_AT_PLAYER_WAIT).chance(LOOK_CHANCE) {
             return false;
         }
         self.player = nearest_player(turn, range).map(|row| row.player);
@@ -36,7 +35,7 @@ impl LookAtPlayerGoal {
     }
 
     pub fn start<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>) {
-        let draw = KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_COUNT).below(40);
+        let draw = turn.random(LOOK_AT_PLAYER_COUNT).below(40);
         let total = 40 + draw;
         self.count = u8::try_from(total / 2 + total % 2).unwrap_or(u8::MAX);
     }

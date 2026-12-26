@@ -7320,6 +7320,7 @@ dependencies = [
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_view",
@@ -7534,6 +7535,7 @@ dependencies = [
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_view",
@@ -8511,8 +8513,9 @@ dependencies = [
 name = "mcrs_minecraft_goals"
 version = "0.6.0"
 dependencies = [
+ "bevy_ecs",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
 ]
@@ -10358,6 +10361,7 @@ version = "0.6.0"
 dependencies = [
  "glam",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
  "mcrs_voxel",
@@ -12143,6 +12147,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_game_rule_key",
+ "mcrs_minecraft_goals",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_server",

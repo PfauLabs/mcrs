@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
@@ -64,7 +65,12 @@ fn decide<A: MobAi + Default>(
         world: ground,
     };
     let mut intents = Intents::default();
-    A::default().evaluate(&turn, &mut intents);
+    let mut mind = A::default();
+    let mut goals = MobGoals::default();
+    goals
+        .set_mind_goals(mind.goals())
+        .expect("the goals of a farm animal fit in the list of a mob");
+    mind.evaluate(&turn, &mut goals, &mut intents);
     intents
 }
 

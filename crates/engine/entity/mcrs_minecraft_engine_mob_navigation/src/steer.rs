@@ -7,6 +7,7 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
@@ -20,6 +21,7 @@ pub(crate) fn steer(
     tick: u64,
     walker: &WalkerBody<'_>,
     navigation: &mut Navigation,
+    walk: &mut PathWalk,
     control: &mut MobControl,
     mut steering: Mut<'_, Steering>,
 ) {
@@ -31,6 +33,7 @@ pub(crate) fn steer(
     };
     let out = control.before_travel(
         navigation,
+        walk,
         &input,
         &defaults,
         |at| blocks.holds(at, BlockFlags::WATER),

@@ -1,5 +1,6 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::entity::EntityHashMap;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -15,6 +16,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
@@ -31,6 +33,7 @@ pub struct Errands {
     pub scene: TestScene,
     pub blocks: TestBlocks,
     pub tick: i64,
+    orders: EntityHashMap<OrderId>,
 }
 
 impl Errands {
@@ -53,6 +56,7 @@ impl Errands {
             scene,
             blocks: TestBlocks::new(),
             tick: 0,
+            orders: EntityHashMap::default(),
         }
     }
 
@@ -111,14 +115,18 @@ impl Errands {
     pub fn go(&mut self, pig: Entity, order: PathOrder) {
         let world = self.scene.app.world_mut();
         if let Some(navigation) = world.get_mut::<Navigation>(pig) {
-            navigation.into_inner().go(order);
+            let id = navigation.into_inner().go(order);
+            self.orders.insert(pig, id);
         }
     }
 
-    #[must_use]
-    pub fn progress(&self, pig: Entity) -> Option<Progress> {
-        let navigation = self.scene.app.world().get::<Navigation>(pig);
-        navigation.map(Navigation::progress)
+    pub fn progress(&mut self, pig: Entity) -> Option<Progress> {
+        let navigation = self.scene.app.world().get::<Navigation>(pig)?;
+        if let Some((id, _)) = navigation.order() {
+            self.orders.insert(pig, id);
+        }
+        let last = self.orders.get(&pig);
+        Some(last.map_or(Progress::Idle, |&id| navigation.progress(id)))
     }
 
     pub fn set_attribute(&mut self, pig: Entity, attribute: Attribute, base: f64) {

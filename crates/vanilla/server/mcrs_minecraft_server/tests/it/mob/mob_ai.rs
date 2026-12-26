@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
+use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -21,7 +22,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_ai::{VanillaAi, VanillaMobAiPlugin};
+use mcrs_minecraft_vanilla_mob_ai::{PANIC, VanillaAi, VanillaMobAiPlugin};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -30,7 +31,6 @@ use crate::mob::pets::{HaltPlugin, Halted, Pet, PetPlugin};
 use crate::mob::pig_watch::{PigWatch, add_pig_watch};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
-const PANIC: usize = 0;
 
 fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
@@ -68,22 +68,12 @@ fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
         .collect()
 }
 
-fn pig_panics(ai: &VanillaAi) -> bool {
-    let selector = match ai {
-        VanillaAi::Pig(goals) => goals.selector(),
-        VanillaAi::Cow(goals) => goals.selector(),
-        VanillaAi::Sheep(goals) => goals.selector(),
-        VanillaAi::Chicken(goals) => goals.selector(),
-    };
-    selector.is_running(PANIC)
-}
-
 fn any_pig_panics(server: &mut PlayServer) -> bool {
     let world = server.world();
     world
-        .query::<&MobAiState<VanillaAi>>()
+        .query_filtered::<&MobGoals, With<MobAiState<VanillaAi>>>()
         .iter(world)
-        .any(|ai| pig_panics(&ai.0))
+        .any(|goals| goals.is_running(PANIC))
 }
 
 fn horizontal_distance(from: DVec3, to: DVec3) -> f64 {

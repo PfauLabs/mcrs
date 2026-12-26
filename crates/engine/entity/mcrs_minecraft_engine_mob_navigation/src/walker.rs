@@ -14,6 +14,7 @@ use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
@@ -27,6 +28,7 @@ pub(crate) struct Walker {
     pub(crate) mob: Entity,
     pub(crate) senses: Senses,
     pub(crate) navigation: &'static mut Navigation,
+    pub(crate) walk: &'static mut PathWalk,
     pub(crate) control: &'static mut MobControl,
     pub(crate) steering: &'static mut Steering,
 }

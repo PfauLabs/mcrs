@@ -1,5 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::MobFlags;
@@ -24,7 +23,7 @@ pub fn stroll_is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
 pub fn stroll_start_destination<W: GoalWorld + ?Sized, P: ?Sized>(
     turn: &Turn<'_, W, P>,
 ) -> Option<DVec3> {
-    if !stroll_is_eligible(turn) || !KeyedRandom::of_turn(turn, STROLL_WAIT).chance(STROLL_CHANCE) {
+    if !stroll_is_eligible(turn) || !turn.random(STROLL_WAIT).chance(STROLL_CHANCE) {
         return None;
     }
     stroll_destination(turn)
@@ -39,7 +38,7 @@ pub fn stroll_can_continue<W: ?Sized, P: ?Sized>(
 }
 
 fn stroll_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
-    let mut random = KeyedRandom::of_turn(turn, STROLL_SEARCH);
+    let mut random = turn.random(STROLL_SEARCH);
     let world = turn.world;
     let feet = turn.view.position;
     if turn.view.flags.contains(MobFlags::IN_WATER) {

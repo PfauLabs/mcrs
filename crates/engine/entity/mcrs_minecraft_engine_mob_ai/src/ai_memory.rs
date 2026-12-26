@@ -4,12 +4,15 @@ use crate::senses::Sensed;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::DamageRecord;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
+use mcrs_minecraft_mob_view::OrderId;
 use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
 
 pub(crate) struct Observed {
@@ -28,6 +31,7 @@ pub(crate) struct AiMemory {
     idle_time: u32,
     seen: HitRecordState,
     panic: Panic,
+    order: Option<OrderId>,
 }
 
 impl AiMemory {
@@ -37,7 +41,7 @@ impl AiMemory {
         players: &AiPlayers<'_, '_, '_>,
         rules: &AiRules,
         step: AiStep,
-        path: Progress,
+        navigation: &Navigation,
         sensed: &Sensed<'_>,
     ) -> Observed {
         let position = sensed.body.position;
@@ -79,9 +83,22 @@ impl AiMemory {
                 idle_time: self.idle_time,
                 damage,
                 disabled: ControlFlags::NONE,
-                path,
+                path: self
+                    .order
+                    .map_or(Progress::Idle, |id| navigation.progress(id)),
             },
             step,
+        }
+    }
+
+    pub(crate) fn give_order(&mut self, intent: PathIntent, navigation: &mut Navigation) {
+        match intent {
+            PathIntent::Go(order) => self.order = Some(navigation.go(order)),
+            PathIntent::Stop => {
+                if let Some(id) = self.order {
+                    navigation.end(id);
+                }
+            }
         }
     }
 
