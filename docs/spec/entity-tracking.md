@@ -1182,18 +1182,15 @@ an entity that its own player controls.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type. The table
   lists the setup. Let `D` be the local difficulty factor of the position. It is 0 for a regional
   difficulty below 2 and 1 above 4. It is linear between them.
-- **Visible to the client:** yes. A summoned mob of the table gets no row of its setup, except "left
-  handed". Only the mooshroom, the polar bear, the villager, the cat, the wolf and the frog get that
-  row (TRK-SUM-008). Thus a mob holds nothing, wears nothing, rides nothing and has no effect. It is
-  an adult of the default form of its type. For example, a wolf has the variant `pale` and the sound
-  variant `classic` in each biome. `/attribute` and the save show no random bonus.
+- **Visible to the client:** yes. A summoned mob of the table gets no row of its setup. Thus a mob
+  holds nothing, wears nothing, rides nothing and has no effect. It is an adult of the default form
+  of its type. For example, a wolf has the variant `pale` and the sound variant `classic` in each
+  biome.
 - **No difference:** the cave spider. It has no setup in the reference: no bonus, no left hand, no
   rider and no effect.
 
 | Types | Setup of the reference that `summon` does not apply |
 |-------|------------------------------------------------------|
-| each type of this table | the follow range bonus of TRK-SUM-008 |
-| `zombified_piglin`, `zombie`, `husk`, `drowned`, `skeleton`, `stray`, `spider`, `creeper`, `iron_golem` | left handed, as TRK-SUM-008 states |
 | `zombie`, `husk`, `drowned`, `zombified_piglin` | a baby with the probability 0.05; the chicken of a baby; the zombie bonuses |
 | `zombie`, `husk` | armor with the probability `0.15 · D`; an item in the main hand with the probability 0.01, or 0.05 on the difficulty `hard`: 1/6 `iron_sword`, 1/6 `iron_spear`, 4/6 `iron_shovel` |
 | `drowned` | an item in the main hand with the probability 0.1: 10/16 `trident`, 6/16 `fishing_rod`; a `nautilus_shell` in the off hand with the probability 0.03, which always drops |
@@ -1205,7 +1202,6 @@ an entity that its own player controls.
 | `cat` | a variant from its spawn conditions; a random sound variant |
 | `wolf` | a variant of the biome; a random sound variant (WOLF-VAR-003) |
 | `frog` | a variant of the biome |
-| `creeper`, `iron_golem`, `mooshroom`, `polar_bear` | nothing more |
 
 The chicken of a baby: with the probability 0.05, the baby rides a chicken near it that has no
 rider. The chicken is within 5 blocks on X and Z and 3 blocks on Y. When no such chicken exists, the

@@ -194,8 +194,8 @@ let guard = commands.spawn((
   entity has, or it lacks a UUID, a body or a kind. The system despawns it before it has an id, and
   writes one warning. It runs after the commands that spawned the entity, so an `insert` that
   follows the spawn still finds the entity.
-- `first_looks` gives the looks of a mob at its first spawn. `summon` without data calls it, and a
-  plugin can call it too.
+- `first_setup` gives the looks and the attributes of a mob at its first spawn. `summon` without
+  data calls it, and a plugin can call it too.
 - `summon` gives the same bundle to `insert_kind`, which inserts it together with the kind.
   `VanillaEntityPhysicsPlugin` registers the effect that adds the mob. Without that plugin,
   `summon` of a mob fails with `commands.summon.failed`.

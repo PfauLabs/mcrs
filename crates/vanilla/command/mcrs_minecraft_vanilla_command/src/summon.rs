@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_entity_data::{CustomName, insert_kind};
 use mcrs_minecraft_engine_entity_motion::{BodyStart, mob_body};
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_physics::first_looks;
+use mcrs_minecraft_engine_physics::{FirstSetup, first_setup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid, KeyedStream};
@@ -261,17 +261,20 @@ pub fn summon_mob(worlds: &mut Worlds, summoned: SummonedMob) {
         saved,
     } = summoned;
     let world = worlds.world_mut();
-    let looks = if let Some(saved) = &saved {
-        MobLooks {
-            no_ai: saved.no_ai,
-            ..MobLooks::default()
+    let setup = if let Some(saved) = &saved {
+        FirstSetup {
+            looks: MobLooks {
+                no_ai: saved.no_ai,
+                ..MobLooks::default()
+            },
+            attributes: None,
         }
     } else {
         let tick = world
             .get_resource::<BirthClock>()
             .map_or(0, |clock| clock.0);
         let registries = world.get_resource::<CurrentRegistries>();
-        first_looks(
+        first_setup(
             entity_type,
             &KeyedStream::new(&uuid, tick),
             registries.map(|registries| &**registries),
@@ -286,11 +289,15 @@ pub fn summon_mob(worlds: &mut Worlds, summoned: SummonedMob) {
     let mut commands = world.commands();
     let entity = commands.spawn_empty();
     let mob = Mob {
-        looks,
+        looks: setup.looks,
         tags: saved.tags,
     };
     let name = CustomName(saved.custom_name.map(Text::text));
-    insert_kind(entity, entity_type, (mob, name, mob_body(uuid, start)));
+    let bundle = (mob, name, mob_body(uuid, start));
+    match setup.attributes {
+        Some(attributes) => insert_kind(entity, entity_type, (bundle, attributes)),
+        None => insert_kind(entity, entity_type, bundle),
+    }
     world.flush();
 }
 

@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
-use mcrs_minecraft_engine_physics::first_looks;
+use mcrs_minecraft_engine_physics::first_setup;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -347,18 +347,18 @@ fn a_later_spawn_with_the_uuid_of_a_mob_makes_no_second_mob() {
 }
 
 #[test]
-fn trk_dev_001_the_first_setup_gives_a_land_mob_at_most_the_left_hand() {
+fn trk_sum_008_the_first_setup_gives_the_left_hand_to_each_mob_but_the_cave_spider() {
     const MOBS: u128 = 100;
     let kinds = [
-        (EntityType::Zombie, false),
-        (EntityType::Husk, false),
-        (EntityType::Drowned, false),
-        (EntityType::Skeleton, false),
-        (EntityType::Stray, false),
-        (EntityType::Spider, false),
+        (EntityType::Zombie, true),
+        (EntityType::Husk, true),
+        (EntityType::Drowned, true),
+        (EntityType::Skeleton, true),
+        (EntityType::Stray, true),
+        (EntityType::Spider, true),
         (EntityType::CaveSpider, false),
-        (EntityType::Creeper, false),
-        (EntityType::IronGolem, false),
+        (EntityType::Creeper, true),
+        (EntityType::IronGolem, true),
         (EntityType::Mooshroom, true),
         (EntityType::PolarBear, true),
         (EntityType::Villager, true),
@@ -370,7 +370,7 @@ fn trk_dev_001_the_first_setup_gives_a_land_mob_at_most_the_left_hand() {
         let looks: Vec<MobLooks> = (0..MOBS)
             .map(|uuid| {
                 let stream = KeyedStream::new(&EntityUuid::from_u128(uuid), 0);
-                first_looks(entity_type, &stream, None)
+                first_setup(entity_type, &stream, None).looks
             })
             .collect();
         let left = MobLooks {

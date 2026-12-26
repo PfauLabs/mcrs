@@ -2,9 +2,11 @@ use std::collections::BTreeMap;
 
 use bevy_app::App;
 use bevy_math::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::unhex;
@@ -15,6 +17,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_resource::rl;
 
 use crate::command::commands::load_stone_column_at;
 use crate::mob::mob_ai::{run, start_with};
@@ -239,6 +242,43 @@ fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
     }
     server.ticks(operator, 1);
     assert!(positions(&mut server).into_keys().eq(kinds));
+}
+
+#[test]
+fn trk_sum_008_summon_without_nbt_gives_the_follow_range_bonus_to_a_zombie_but_not_a_cave_spider() {
+    let (mut server, operator) = start_with(|_| {});
+    load_stone_column_at(&mut server, 0, 0);
+    let kinds = [EntityType::CaveSpider, EntityType::Zombie];
+    for (kind, x) in kinds.into_iter().zip([2, 6]) {
+        let line = format!("summon {} {x} 64 4", kind.as_static_str());
+        run(&mut server, operator, &line);
+    }
+    server.ticks(operator, 1);
+    let mobs = mob_entities(&mut server);
+    let bonus: BTreeMap<EntityType, bool> = mobs
+        .iter()
+        .map(|mob| {
+            let attributes = server
+                .world()
+                .get::<Attributes>(mob.entity)
+                .expect("a mob has attributes");
+            let instance = attributes
+                .instances()
+                .set()
+                .instance(Attribute::FollowRange);
+            let has_bonus = instance.is_some_and(|instance| {
+                instance
+                    .modifiers()
+                    .iter()
+                    .any(|modifier| modifier.id() == rl!("minecraft:random_spawn_bonus"))
+            });
+            (mob.entity_type, has_bonus)
+        })
+        .collect();
+    assert_eq!(
+        bonus,
+        BTreeMap::from([(EntityType::CaveSpider, false), (EntityType::Zombie, true)])
+    );
 }
 
 fn positions(server: &mut crate::host_app::PlayServer) -> BTreeMap<EntityType, DVec3> {
