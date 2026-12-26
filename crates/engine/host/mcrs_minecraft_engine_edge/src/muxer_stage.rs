@@ -11,7 +11,7 @@ use rustc_hash::FxHashSet;
 
 use crate::column_views::{ColumnViews, DimColumns, DimRequests};
 use crate::edge_stats::EdgeStats;
-use mcrs_minecraft_engine_bridge::SceneryReport;
+use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 
 pub enum MuxerCall {
@@ -23,7 +23,10 @@ pub enum MuxerCall {
         session: PlayerSession,
         desired_columns_per_tick: f32,
     },
-    Scenery(SceneryReport),
+    Scenery {
+        session: PlayerSession,
+        report: SceneryReport,
+    },
     AcknowledgeScenery {
         session: PlayerSession,
     },
@@ -41,6 +44,7 @@ pub enum MuxerCall {
 pub enum MuxerOutput {
     Packets(Vec<OutboundPlayerPacket>),
     Requests(DimRequests),
+    Scenery(Vec<SceneryRelease>),
     Entities(WorldOutput),
     Stats(EdgeStats),
     TicksSent(u32),
@@ -75,7 +79,7 @@ impl MuxerStage {
             } => self
                 .views
                 .acknowledge_batch(session, desired_columns_per_tick),
-            MuxerCall::Scenery(report) => self.views.hold_scenery(report),
+            MuxerCall::Scenery { session, report } => self.views.take_report(session, report),
             MuxerCall::AcknowledgeScenery { session } => self.views.acknowledge_scenery(session),
             MuxerCall::CloseDim { dim } => self.views.close_dim(dim),
             MuxerCall::Send { blocked } => {
@@ -95,6 +99,10 @@ impl MuxerStage {
         self.views.take_changes(&mut self.changes_out);
         self.views.send(blocked, &mut self.views_out);
         self.flush_outputs(step);
+        let releases = self.views.take_releases();
+        if !releases.is_empty() {
+            step.emit(MuxerOutput::Scenery(releases));
+        }
         for requests in self.views.take_requests() {
             step.emit(MuxerOutput::Requests(requests));
         }

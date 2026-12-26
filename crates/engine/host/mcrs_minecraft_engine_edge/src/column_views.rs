@@ -1,5 +1,5 @@
-use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, VecDeque};
 use std::mem;
 
 use bevy_ecs::entity::Entity;
@@ -24,11 +24,10 @@ use smallvec::SmallVec;
 use crate::batch_pacing::BatchPacing;
 use crate::edge_stats::EdgeStats;
 use crate::link_window::{LinkWindow, Sent};
-use mcrs_minecraft_engine_bridge::SceneryReport;
+use mcrs_minecraft_engine_bridge::{ReleasedPart, SceneryPlace, SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
-    PacketPayload, PacketTarget, PlayerView, SceneryGrant, SceneryPlace, SubscriptionId,
-    ViewerPosition, to,
+    PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
 };
 
 pub(crate) const SCENERY_PING: i32 = 0x5CE4_E217;
@@ -36,8 +35,6 @@ pub(crate) const SCENERY_PING: i32 = 0x5CE4_E217;
 const NEAR_COLUMNS: u32 = 2;
 
 const MAX_WAIT_TICKS: u64 = 100;
-
-const VIEW_WAIT_TICKS: u64 = 20;
 
 const MAX_BATCH_BYTES: usize = 4 * mcrs_minecraft_network::MAX_QUEUED_BYTES_PER_SOCKET;
 
@@ -52,26 +49,48 @@ pub struct ColumnViews {
     requests: FxHashMap<Entity, Vec<ColumnRequest>>,
     sessions: Vec<PlayerSession>,
     nearest: Vec<ColumnPos>,
-    near: Vec<Picked>,
-    far: Vec<Picked>,
+    picks: Picks,
     window: LinkWindow,
-    scenery: Vec<WaitingScenery>,
+    joins: BTreeMap<u32, Join>,
+    releases: Vec<SceneryRelease>,
     closed: SortedVec<ViewerId, Itself>,
     left: FxHashSet<DimColumn>,
     changes: Vec<DimChange>,
     acks: Vec<BlockActionAck>,
 }
 
-struct WaitingScenery {
-    report: SceneryReport,
+struct Join {
     since: u64,
+    held: Vec<HeldScenery>,
+    awaits_ping: bool,
+}
+
+struct HeldScenery {
+    place: SceneryPlace,
+    bytes: usize,
+}
+
+impl Join {
+    fn new(since: u64) -> Self {
+        Self {
+            since,
+            held: Vec::new(),
+            awaits_ping: false,
+        }
+    }
+
+    fn hold(&mut self, place: SceneryPlace, bytes: usize) {
+        match self.held.iter_mut().find(|held| held.place == place) {
+            Some(held) => held.bytes = held.bytes.saturating_add(bytes),
+            None => self.held.push(HeldScenery { place, bytes }),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
-    NearScenery,
-    FarScenery,
-    AfterViews,
+    Near,
+    Far,
 }
 
 struct DimChange {
@@ -300,14 +319,11 @@ impl PlayerColumns {
         }
     }
 
-    fn scenery_turn(&self, place: SceneryPlace) -> Option<Turn> {
-        match place {
-            SceneryPlace::AfterView => self.is_view_sent().then_some(Turn::AfterViews),
-            SceneryPlace::Column(column) => match self.state(column) {
-                Some(ColumnState::Queued | ColumnState::Wanted) => None,
-                Some(ColumnState::Sent) if self.is_near(column) => Some(Turn::NearScenery),
-                Some(ColumnState::Sent) | None => Some(Turn::FarScenery),
-            },
+    fn scenery_turn(&self, column: ColumnPos) -> Option<Turn> {
+        match self.state(column) {
+            Some(ColumnState::Queued | ColumnState::Wanted) => None,
+            Some(ColumnState::Sent) if self.is_near(column) => Some(Turn::Near),
+            Some(ColumnState::Sent) | None => Some(Turn::Far),
         }
     }
 
@@ -338,6 +354,13 @@ enum Limit {
 struct Picked {
     session: PlayerSession,
     at: DimColumn,
+}
+
+#[derive(Default)]
+struct Picks {
+    near: Vec<Picked>,
+    late: Vec<Picked>,
+    far: Vec<Picked>,
 }
 
 impl ColumnViews {
@@ -393,62 +416,79 @@ impl ColumnViews {
         }
     }
 
-    pub(crate) fn hold_scenery(&mut self, report: SceneryReport) {
-        let since = self.feeds.now;
-        self.scenery.push(WaitingScenery { report, since });
+    pub(crate) fn take_report(&mut self, session: PlayerSession, report: SceneryReport) {
+        match report {
+            SceneryReport::Joined => {
+                self.joins.insert(session.0, Join::new(self.feeds.now));
+            }
+            SceneryReport::Held { place, bytes } => {
+                if let Some(join) = self.joins.get_mut(&session.0) {
+                    join.hold(place, bytes);
+                }
+            }
+        }
     }
 
-    fn grant_scenery(
-        &mut self,
-        turn: Turn,
-        blocked: &FxHashSet<PlayerSession>,
-        out: &mut Vec<OutboundPlayerPacket>,
-    ) {
+    fn release_columns(&mut self, turn: Turn, blocked: &FxHashSet<PlayerSession>) {
+        for (&session, join) in &mut self.joins {
+            let session = PlayerSession(session);
+            let Some(player) = self.players.get(&session) else {
+                continue;
+            };
+            if blocked.contains(&session) {
+                continue;
+            }
+            join.held.retain(|&HeldScenery { place, bytes }| {
+                let SceneryPlace::Column(column) = place else {
+                    return true;
+                };
+                if self.window.room() == 0 || player.scenery_turn(column) != Some(turn) {
+                    return true;
+                }
+                let part = ReleasedPart::Column(column);
+                self.releases.push(SceneryRelease { session, part });
+                self.window
+                    .sent(session, Sent::Scenery(player.sent_scenery), bytes);
+                join.awaits_ping = true;
+                false
+            });
+        }
+    }
+
+    fn end_joins(&mut self, blocked: &FxHashSet<PlayerSession>) {
         let now = self.feeds.now;
-        let mut room = self.window.room();
-        let players = &mut self.players;
-        let window = &mut self.window;
-        self.scenery.retain_mut(|waiting| {
-            let SceneryReport {
-                session,
-                place,
-                bytes,
-            } = waiting.report;
-            let waited = now.wrapping_sub(waiting.since);
-            let is_late = waited >= MAX_WAIT_TICKS;
-            if (room == 0 && !is_late) || blocked.contains(&session) {
-                return true;
+        self.joins.retain(|&session, join| {
+            let session = PlayerSession(session);
+            let mut player = self
+                .players
+                .get_mut(&session)
+                .filter(|_| !blocked.contains(&session));
+            let has_view = player.as_ref().is_some_and(|player| player.is_view_sent());
+            let has_room = join.held.is_empty() || self.window.room() > 0;
+            let ends = has_view && has_room || now.wrapping_sub(join.since) >= MAX_WAIT_TICKS;
+            if ends {
+                let part = ReleasedPart::All;
+                self.releases.push(SceneryRelease { session, part });
             }
-            let mut player = players.get_mut(&session);
-            let own_turn = match &player {
-                Some(player) => player.scenery_turn(place),
-                None => (waited >= VIEW_WAIT_TICKS).then_some(Turn::AfterViews),
-            };
-            let is_last = place == SceneryPlace::AfterView;
-            let own_turn = if is_late && (is_last || own_turn.is_some()) {
-                Some(Turn::NearScenery)
-            } else {
-                own_turn
-            };
-            if own_turn != Some(turn) {
-                return true;
-            }
-            let granted = if is_late { bytes } else { bytes.min(room) };
-            room = room.saturating_sub(granted);
-            let grant = SceneryGrant {
-                place,
-                bytes: granted,
-            };
-            out.push(to(session, PacketPayload::SceneryGrant(grant)));
             if let Some(player) = &mut player {
-                let ping = ClientboundPing { id: SCENERY_PING };
-                out.push(to(session, PacketPayload::Ping(ping)));
-                window.sent(session, Sent::Scenery(player.sent_scenery), granted);
-                player.sent_scenery = player.sent_scenery.wrapping_add(1);
+                if ends && !join.held.is_empty() {
+                    let bytes = join.held.iter().map(|held| held.bytes).sum();
+                    self.window
+                        .sent(session, Sent::Scenery(player.sent_scenery), bytes);
+                    join.awaits_ping = true;
+                }
+                if mem::take(&mut join.awaits_ping) {
+                    let part = ReleasedPart::Ping(ClientboundPing { id: SCENERY_PING });
+                    self.releases.push(SceneryRelease { session, part });
+                    player.sent_scenery = player.sent_scenery.wrapping_add(1);
+                }
             }
-            waiting.report.bytes = bytes.saturating_sub(granted);
-            waiting.report.bytes > 0
+            !ends
         });
+    }
+
+    pub(crate) fn take_releases(&mut self) -> Vec<SceneryRelease> {
+        mem::take(&mut self.releases)
     }
 
     fn request(&mut self, dim: Entity, request: ColumnRequest) {
@@ -683,8 +723,7 @@ impl ColumnViews {
     ) {
         let mut sessions = mem::take(&mut self.sessions);
         let mut nearest = mem::take(&mut self.nearest);
-        let mut near = mem::take(&mut self.near);
-        let mut far = mem::take(&mut self.far);
+        let mut picks = mem::take(&mut self.picks);
         let players = &self.players;
         self.window.begin_tick(|session, sent| {
             players
@@ -701,20 +740,21 @@ impl ColumnViews {
         self.feeds.sweep();
         for &session in &sessions {
             self.raise_queued(session, &mut nearest);
-            self.pick(session, &mut nearest, &mut near, &mut far);
+            self.pick(session, &mut nearest, &mut picks);
         }
-        self.send_batches(&near, Limit::Unlimited, out);
-        self.grant_scenery(Turn::NearScenery, blocked, out);
-        self.send_batches(&far, Limit::Window, out);
-        self.grant_scenery(Turn::FarScenery, blocked, out);
-        self.grant_scenery(Turn::AfterViews, blocked, out);
+        self.send_batches(&picks.near, Limit::Unlimited, out);
+        self.release_columns(Turn::Near, blocked);
+        self.send_batches(&picks.late, Limit::Unlimited, out);
+        self.send_batches(&picks.far, Limit::Window, out);
+        self.release_columns(Turn::Far, blocked);
+        self.end_joins(blocked);
         sessions.clear();
-        near.clear();
-        far.clear();
+        picks.near.clear();
+        picks.late.clear();
+        picks.far.clear();
         self.sessions = sessions;
         self.nearest = nearest;
-        self.near = near;
-        self.far = far;
+        self.picks = picks;
     }
 
     pub fn take_requests(&mut self) -> impl Iterator<Item = DimRequests> + '_ {
@@ -741,13 +781,7 @@ impl ColumnViews {
         }
     }
 
-    fn pick(
-        &mut self,
-        session: PlayerSession,
-        nearest: &mut Vec<ColumnPos>,
-        near: &mut Vec<Picked>,
-        far: &mut Vec<Picked>,
-    ) {
+    fn pick(&mut self, session: PlayerSession, nearest: &mut Vec<ColumnPos>, picks: &mut Picks) {
         let Some(player) = self.players.get_mut(&session) else {
             return;
         };
@@ -773,10 +807,12 @@ impl ColumnViews {
         }
         let is_late = now.wrapping_sub(player.waits_since) >= MAX_WAIT_TICKS;
         for column in nearest.drain(..) {
-            let picked = if is_late || player.is_near(column) {
-                &mut *near
+            let picked = if player.is_near(column) {
+                &mut picks.near
+            } else if is_late {
+                &mut picks.late
             } else {
-                &mut *far
+                &mut picks.far
             };
             picked.push(Picked {
                 session,
@@ -1468,6 +1504,45 @@ mod tests {
         assert!(
             !views.holds(session, column),
             "the respawn drops what the client held"
+        );
+    }
+
+    #[test]
+    fn the_near_columns_of_a_new_player_go_before_the_late_columns_of_an_old_player() {
+        let dim = dim();
+        let (old, new) = (PlayerSession(1), PlayerSession(2));
+        let (far, near) = (ColumnPos::new(3, 0), ColumnPos::new(100, 0));
+        let mut views = ColumnViews::default();
+        let join = |views: &mut ColumnViews, session, x| {
+            let view = Some(ChunkTrackingView::new(ColumnPos::new(x, 0), 4, 1));
+            report(views, dim, vec![PlayerView { session, view }]);
+        };
+        let send_columns = |views: &mut ColumnViews| -> Vec<(PacketTarget, ColumnPos)> {
+            views.window.sent(old, Sent::Scenery(0), usize::MAX);
+            let sent = send(views).into_iter();
+            sent.filter_map(|packet| match packet.data {
+                PacketPayload::ChunkLoad { column, .. } => Some((packet.target, column)),
+                _ => None,
+            })
+            .collect()
+        };
+        join(&mut views, old, 0);
+        while views.feeds.get(DimColumn { dim, column: far }).is_none() {
+            send_columns(&mut views);
+        }
+        publish(&mut views, dim, far, b"column");
+        for _ in 2..MAX_WAIT_TICKS {
+            assert_eq!(send_columns(&mut views), [], "the window has no room");
+        }
+        join(&mut views, new, 100);
+        assert_eq!(send_columns(&mut views), [], "the window has no room");
+        publish(&mut views, dim, near, b"column");
+        assert_eq!(
+            send_columns(&mut views),
+            [
+                (PacketTarget::SinglePlayer(new), near),
+                (PacketTarget::SinglePlayer(old), far),
+            ]
         );
     }
 

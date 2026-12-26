@@ -4,17 +4,20 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Remove;
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::run_once;
+use bevy_ecs::schedule::common_conditions::{on_message, run_once};
 use bevy_ecs::system::{Commands, Local, Query, Res};
+use bytes::Bytes;
 use glam::{DVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::LightLevel;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::{
     Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryValue,
@@ -23,6 +26,8 @@ use mcrs_minecraft_engine_entity_data::{
     ShownItem, TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_kind::kind::{
@@ -35,14 +40,19 @@ use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Packet, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
-use mcrs_minecraft_protocol_field::entity_data_index;
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, entity_data_index};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{IntoText, NamedColor};
+use mcrs_voxel::ColumnPos;
 
 const SECOND: u32 = 20;
 const TEXT_LIFETIME_SECONDS: u32 = 60;
+// The engine counts its own ids up from zero.
+const GREETER: i32 = 2_000_000_000;
 
 /// Spawns one still entity of each kind in front of `origin`, in each dimension world.
 #[derive(Clone, Copy, Debug)]
@@ -75,6 +85,7 @@ impl Plugin for DimensionHologramPlugin {
                 FixedUpdate,
                 (
                     spawn_holograms.run_if(run_once),
+                    greet.run_if(on_message::<PlayerEnteredWorld>),
                     (age, count_seconds, pulse_block)
                         .chain()
                         .run_if(a_second_passed),
@@ -210,6 +221,41 @@ fn spawn_holograms(
     ));
 
     bevy_log::info!("the holograms are spawned");
+}
+
+/// Shows an armor stand that no other player sees. It is not an entity of the world.
+fn greet(
+    mut entered: MessageReader<PlayerEnteredWorld>,
+    players: Query<&Owner>,
+    origin: Res<Origin>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    let position = origin.0 + DVec3::new(-4.5, 0.0, 5.0);
+    let mut packet = Vec::new();
+    let shown = ClientboundAddEntity {
+        id: VarInt(GREETER),
+        uuid: Uuid::from_u128(GREETER as u128),
+        kind: EntityType::ArmorStand,
+        pos: position,
+        movement: LpVec3::default(),
+        pitch: ByteAngle(0),
+        yaw: ByteAngle::from_degrees(180.0),
+        head_yaw: ByteAngle::from_degrees(180.0),
+        data: VarInt(0),
+    };
+    if let Err(error) = shown.encode_with_id(&mut packet) {
+        bevy_log::error!("the greeter has no wire form: {error}");
+        return;
+    }
+    let packet = Bytes::from(packet);
+    let column = ColumnPos::from(position);
+    for &PlayerEnteredWorld { player } in entered.read() {
+        if let Ok(&Owner(session)) = players.get(player) {
+            // As scenery, the packet waits for its column and does not delay the ground.
+            let packet = packet.clone();
+            packets.write(to(session, PacketPayload::Scenery { column, packet }));
+        }
+    }
 }
 
 // A block display grows from its corner, so the translation keeps the block on its position.

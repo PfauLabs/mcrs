@@ -130,9 +130,9 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    report_scenery(world, |world, report| {
+    report_scenery(world, |world, session, report| {
         let mut muxer = world.get_resource_or_init::<MuxerLink>();
-        muxer.link.send(MuxerCall::Scenery(report));
+        muxer.link.send(MuxerCall::Scenery { session, report });
     });
     let mut blocked = FxHashSet::default();
     if let Some(link) = world.get_resource::<MuxerLink>()
@@ -180,6 +180,9 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     }
                 }
                 MuxerOutput::Entities(output) => hold_output(world, output, &mut packets),
+                MuxerOutput::Scenery(releases) => {
+                    world.write_message_batch(releases);
+                }
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
                 MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),
             }

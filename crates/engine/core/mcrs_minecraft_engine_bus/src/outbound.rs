@@ -44,18 +44,6 @@ pub struct CrowdPicks {
     pub picks: Range<u32>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SceneryPlace {
-    Column(ColumnPos),
-    AfterView,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SceneryGrant {
-    pub place: SceneryPlace,
-    pub bytes: usize,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PacketTarget {
     SinglePlayer(PlayerSession),
@@ -157,7 +145,6 @@ pub enum PacketPayload {
         column: ColumnPos,
         packet: Bytes,
     },
-    SceneryGrant(SceneryGrant),
     Ping(ClientboundPing),
     SystemChat(ClientboundSystemChatPacket<'static>),
     PlayerChat(Box<UnsignedPlayerChat>),

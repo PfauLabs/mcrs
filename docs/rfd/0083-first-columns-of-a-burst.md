@@ -71,7 +71,8 @@ proposal of the agent, and the maintainer accepted it.
 first batch holds the 25 near columns when they are ready. A client that never answers gets one batch.
 
 **Superseded in part.** With RFD 88, the near columns and the far columns of one tick are separate
-batches. A client that never answers can thus get two batches in its first tick with columns.
+batches. A client that never answers can thus get two batches in its first tick with columns. In a later
+tick, a client can also have one unanswered batch more than its limit, for example 11 instead of 10.
 
 ### 2. The view distance means only the view distance
 

@@ -19,6 +19,8 @@ or `HeldScenery`, or before you write a plugin that shows its own entities to a 
 - **Scenery**: a packet that a plugin sends for a named column, such as the packet that adds an NPC
   or an item frame.
 - **Map data**: the packet with the picture of a map.
+- **Join**: the time from the entry of a player into a dimension to the end of section 1. A login, a
+  respawn and a change of dimension each start a join.
 - **Answer**: the reply of a client that shows that it read a batch of columns or a group of scenery.
 - **In flight**: sent, not answered, and sent less than 20 ticks ago.
 - **Window**: the limit for the bytes in flight of all players together.
@@ -53,28 +55,39 @@ In each tick, the edge serves all players in this order:
 
 1. the near columns;
 2. the scenery of the near columns, item frames included;
-3. the far columns;
-4. the scenery of the far columns, and of columns that are not in the view;
-5. the map data.
+3. the far columns of each player that waited 5 seconds;
+4. the other far columns;
+5. the scenery of the far columns, and of columns that are not in the view;
+6. the map data.
 
 Each step serves all players before the next step starts. A player can be in a later step than another
 player, because each client and each column has its own pace.
 
-These rules apply to the steps:
+These rules apply to the columns, also after the join:
 
-- The near columns have no shared limit. Only the pacing of the player and the limit of one batch, 16
-  MiB, apply.
+- The near columns and the columns of step 3 have no shared limit. Only the pacing of the player and the
+  limit of one batch, 16 MiB, apply.
 - The other steps share the window. The scenery of the near columns is also one of them.
-- Scenery waits until its column is sent.
-- Map data waits until the player has all columns of its view.
 - The order uses the current position of the player. It thus applies also to a player that moves.
-- One tick can give a player two batches, one with near columns and one with far columns.
+- One tick can give a player two batches, one with near columns and one with far columns. A client that
+  answers slowly can thus have one batch more than its limit, for example 11 instead of 10. This can
+  occur in any tick, not only at the start.
 
-Scenery for a player without a view waits 20 ticks. It then goes in the last step, without a ping, and
-the window does not count it.
+The order of scenery and map data applies only during a join:
 
-A respawn packet releases all scenery and all map data that the bridge holds for the player. These
-packets go before the respawn packet and outside the order.
+- The bridge holds scenery until its column is sent. It holds map data until the end of the join.
+- A join ends when the player got all columns of its view once, all scenery of columns is released, and
+  the window has room for the map data. It ends after 100 ticks, which is 5 seconds, in any case.
+- At the end, the bridge sends all that it still holds, in the order in which it came.
+- After the join, scenery and map data go at once, as before this RFD. The bridge then holds nothing,
+  reports nothing and sends no ping. A walk of the player starts no new join.
+
+A respawn packet releases all that the bridge holds for the player. These packets go before the respawn
+packet and outside the order. The respawn then starts a new join.
+
+The bridge adds the released packets after the other packets of the same tick. The far columns of a
+player can thus go before the scenery of its near columns when one tick releases both. The order between
+two players for the room in the window does not change.
 
 ### 2. The window
 
@@ -91,45 +104,50 @@ All values are bytes before compression. The extra 1/8 lets the window grow when
 more.
 
 The near columns are not limited, but they count as bytes in flight. They thus reduce the room for the
-other steps. The edge tests the room before each column. One player can thus pass the limit by one
-column, or by one packet or one run of scenery.
+other steps. The edge tests the room before each column and before each group of scenery. A group is all
+scenery of one player for one column, or all that the end of a join releases. The edge releases a whole
+group, because a part of it can hold an open bundle. One player can thus pass the limit by one column or
+by one group.
 
 The answer to columns is the batch answer that each client sends. The answer to scenery and map data is
-a `pong`. The edge sends one `ping` with a fixed id after each group of scenery or map data that it
-releases. A group belongs to one player and one column, or it is map data of one player. RFD 73 says that
-the server sends no play ping until a check reads the answers. This ping has a different reader, the
-window. It amends determination 1 of RFD 73.
+a `pong`. The edge sends at most one `ping` with a fixed id for each player and tick, after the last
+group of that tick. Its answer is for all groups of the tick. The edge sends these pings only during a
+join. RFD 73 says that the server sends no play ping until a check reads the answers. This ping has a
+different reader, the window. It amends determination 1 of RFD 73 for the time of a join.
 
 An entry without an answer leaves the count after 20 ticks. Its bytes do not count as answered. A client
 that never answers thus cannot hold the window. The bytes of a player who leaves count as answered.
 
-A wait has a limit of 100 ticks, which is 5 seconds:
+A far column has a wait limit of 100 ticks. After this time, the far columns of the player go in step 3.
+The time is not kept for each column. It starts at the last tick in which the player could get a column
+and none was ready.
 
-- Scenery whose column is sent, or is not in the view, goes outside the window after this time.
-- Map data goes outside the window after this time, also when the view is not complete.
-- The columns of a player go with the near columns after this time. The time is not kept for each
-  column. It starts at the last tick in which the player could get a column and none was ready.
+One player can have at most 16 MiB of held packets. When a packet passes this limit, the bridge releases
+all that it holds for the player and holds nothing more in this join. The bytes then count in the present
+limit for the unsent bytes of a connection, 256 MiB. A connection above that limit is closed.
 
 ### 3. The interface for a plugin
 
 A plugin sends the packets of its own entities as `PacketPayload::Scenery` with a target, the column of
-the entity and the encoded packet. The bridge holds the packet until the edge releases it. The packets
-of one player and one column keep their order.
+the entity and the encoded packet. During a join, the bridge holds the packet until the edge releases it.
+The packets of one player and one column keep their order. The example `hologram` shows such a plugin.
 
 The bridge recognises map data by the packet id. It holds map data in both forms, `Scenery` and
 `OwnEntityState`. A plugin thus gets the last step for its maps without a change.
 
+A plugin sends the later packets about such an entity as scenery of the same column. The packet that
+removes entities is also safe in an `OwnEntityState`. When the bridge holds scenery of a column, it puts
+this packet behind all that it holds. The later scenery, map data and `OwnEntityState` of the player then
+go behind the removal until the end of the join. The removal thus never overtakes the entity.
+
 Any other packet in an `OwnEntityState` goes at once, as before. The shared frames of RFD 83 work for
 both forms. A run of scenery has one target and one place in the order.
 
-A plugin must also send each later packet about such an entity as scenery of the same column. This
-includes the packet that removes the entity. The next section states what happens otherwise.
+The edge and the bridge talk through `SceneryReport` and `SceneryRelease`. These are not payloads, and a
+plugin does not write them.
 
 ## Open weaknesses
 
-- **A removal can overtake a held spawn.** A plugin can send the removal of an entity in the old way, or
-  for another column. The removal then goes first, and the entity stays on the screen of the client. No
-  code checks this.
 - **The entities that the engine replicates are not in this order.** They go as before. A lobby that
   shows many of them does not get the full gain.
 - **A steady flow of columns can leave the window.** The time of 5 seconds does not start again when the
@@ -137,8 +155,8 @@ includes the packet that removes the entity. The next section states what happen
   without the shared limit.
 - **A slow link can pass the limit.** An answer can need more than 20 ticks. The edge then stops the
   count of bytes that still wait in the queue of the link.
-- **Scenery causes pings also after the join.** A plugin that sends scenery in each tick causes one ping
-  for each player and column in each tick. RFD 73 removed pings that followed the traffic.
+- **The end of a join after 5 seconds has no order.** A player whose view is not complete then gets its
+  scenery and its map data together, outside the window. A client that never answers is such a player.
 
 ## Result
 
@@ -226,12 +244,22 @@ one value gives only the median.
 
 ## Objections
 
-No second agent read this text.
+A second agent reviewed the first version of the code and of this text. Objections 4 to 9 come from it.
 
 1. **The floor is also a constant.** This stands. The window grows above the floor by a measurement. Below
    the floor, one number applies to each link.
 2. **The bytes are counted before compression.** This stands. The link carries compressed bytes. The
    answers are counted in the same unit, but the floor has no fixed size on the link.
 3. **Most cases have one run.** This stands. The large differences are clear. The small ones are not.
-4. **The author of a plugin must know the rule for a removal.** This stands. The section "Open weaknesses"
-   states it.
+4. **Scenery of a column that never comes stays in memory without a limit.** This was correct. A hold now
+   ends after 5 seconds and has a limit of 16 MiB for each player.
+5. **An animated map brings back the pings that RFD 73 removed.** This was correct. For 2000 players that
+   stand still, the first version sent 40,000 pings each second. Now no ping goes after the join.
+6. **Each map frame arrives one tick late, also on an idle link.** This was correct. After the join,
+   scenery and map data go at once.
+7. **Late far columns go before the near columns of new players.** This was correct. They now have their
+   own step after the near columns and their scenery.
+8. **A release of a part can leave a bundle open on the client.** This was correct. The edge now releases
+   only whole groups.
+9. **The author of a plugin must know the rule for a removal.** This was correct. A removal in the old
+   form is now safe. A removal as scenery of another column can still overtake the entity.

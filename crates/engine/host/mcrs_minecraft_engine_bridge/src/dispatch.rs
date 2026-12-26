@@ -23,9 +23,12 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 use mcrs_minecraft_protocol_translation::Transform;
 use tracing::{trace, warn};
 
-use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
-use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
+use crate::bridge::{
+    BridgeFrames, PendingConnections, bridge_outbound, release_scenery, write_payload,
+};
+use crate::bridge_queue::OutboundQueue;
 use crate::crowd_batches::{CrowdBatches, Lenders, RowDemand, RowDemands, RowForms, write_picks};
+use crate::queued_packet::{EncodedPacket, PacketRun, QueuedPacket, payload_kind};
 
 type Writers<'w, 's> = Query<
     'w,
@@ -118,6 +121,9 @@ pub fn run_pending_flush(world: &mut World) {
     }
     if let Err(error) = world.run_system_cached(bridge_outbound) {
         warn!("the outbound packets were not bridged: {error}");
+    }
+    if let Err(error) = world.run_system_cached(release_scenery) {
+        warn!("the held scenery was not released: {error}");
     }
     if let Err(error) = world.run_system_cached(dispatch_pending) {
         warn!("the pending connections were not written: {error}");
