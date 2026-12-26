@@ -1,8 +1,11 @@
 use std::fmt;
+use std::hash::BuildHasher;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
+use hashbrown::hash_table::Entry;
+use hashbrown::{DefaultHashBuilder, HashTable};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::{Id, Resolve};
 use serde::de::DeserializeOwned;
@@ -22,7 +25,8 @@ impl<T> DataRegistryValue for T where
 #[derive(Debug)]
 pub struct Names {
     names: Box<[ResourceLocationBuf]>,
-    index: hashbrown::HashMap<ResourceLocationBuf, u16>,
+    index: HashTable<u16>,
+    hasher: DefaultHashBuilder,
     origins: Box<[Option<usize>]>,
 }
 
@@ -34,10 +38,26 @@ impl Names {
         if names.len() > MAX_ENTRIES {
             return Err(names.len());
         }
-        let index = names.iter().cloned().zip(0..=u16::MAX).collect();
+        let hasher = DefaultHashBuilder::default();
+        let mut index = HashTable::with_capacity(names.len());
+        for (name, number) in names.iter().zip(0..=u16::MAX) {
+            let named = |&other: &u16| names.get(usize::from(other));
+            let entry = index.entry(
+                hasher.hash_one(name),
+                |other| named(other) == Some(name),
+                |other| named(other).map_or(0, |held| hasher.hash_one(held)),
+            );
+            match entry {
+                Entry::Occupied(mut slot) => *slot.get_mut() = number,
+                Entry::Vacant(slot) => {
+                    slot.insert(number);
+                }
+            }
+        }
         Ok(Self {
             names: names.into_boxed_slice(),
             index,
+            hasher,
             origins: origins.into_boxed_slice(),
         })
     }
@@ -59,7 +79,13 @@ impl Names {
     }
 
     pub(crate) fn number_of(&self, name: ResourceLocation<'_>) -> Option<u16> {
-        self.index.get(&name).copied()
+        let hash = self.hasher.hash_one(name);
+        self.index
+            .find(hash, |&number| {
+                self.get(usize::from(number))
+                    .is_some_and(|held| held.as_location() == name)
+            })
+            .copied()
     }
 
     pub(crate) fn id<R>(&self, name: ResourceLocation<'_>) -> Option<Id<R>> {
