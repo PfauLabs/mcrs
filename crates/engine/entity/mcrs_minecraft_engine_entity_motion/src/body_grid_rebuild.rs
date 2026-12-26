@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{PlayerBody, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
@@ -57,12 +58,17 @@ pub(crate) struct RebuildParts {
     parts: Vec<TileRows>,
 }
 
-pub(crate) fn rebuild_pending(bodies: Query<(), Bodies>, grid: Res<BodyGrid>) -> bool {
-    !bodies.is_empty() || !grid.is_empty()
+pub(crate) fn rebuild_pending(
+    bodies: Query<(), Bodies>,
+    grid: Res<BodyGrid>,
+    strayed: Res<StrayedBodies>,
+) -> bool {
+    !bodies.is_empty() || !grid.is_empty() || !strayed.is_empty()
 }
 
 pub(crate) fn rebuild_body_grid(
     mut grid: ResMut<BodyGrid>,
+    mut strayed: ResMut<StrayedBodies>,
     bodies: Query<
         (
             &EntityUuid,
@@ -78,6 +84,7 @@ pub(crate) fn rebuild_body_grid(
     players: GridPlayers,
     mut buffers: Local<RebuildParts>,
 ) {
+    strayed.clear();
     let RebuildParts { gathered, parts } = &mut *buffers;
     let located = &*grid;
     let gathering = &*gathered;

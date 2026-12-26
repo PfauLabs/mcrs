@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity_motion_replication"
-description = "The replication of the moving entities, such as mobs, items and falling blocks: their network ids, their tile events for the muxer and the current boxes of the bodies near an area"
+description = "The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer"
 version.workspace = true
 edition.workspace = true
 
@@ -14,17 +14,12 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-glam.workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
-mcrs_minecraft_body_grid = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_collision_query.workspace = true
-mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
@@ -32,13 +27,10 @@ mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_motion_state.workspace = true
-mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_swing.workspace = true
 rustc-hash.workspace = true
@@ -49,6 +41,9 @@ mcrs_minecraft_engine_session.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+glam.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }

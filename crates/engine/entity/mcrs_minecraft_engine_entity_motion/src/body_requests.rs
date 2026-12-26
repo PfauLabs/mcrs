@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_entity_motion_state::BodyTeleport;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::BodyState;
@@ -20,6 +21,7 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 
 use crate::Body;
+use crate::Gait;
 use crate::NoGravity;
 use crate::Orientation;
 use crate::Rest;
@@ -40,6 +42,7 @@ type Targets<'w, 's> = Query<
         Option<&'static mut Rest>,
         Option<&'static mut Orientation>,
         Has<Still>,
+        Has<Gait>,
     )>,
 >;
 
@@ -55,6 +58,7 @@ pub(crate) fn apply_body_requests(
     mut buffer: Local<RequestBuffer>,
     mut states: Targets,
     mut movers: ResMut<Movers>,
+    mut strayed: ResMut<StrayedBodies>,
 ) {
     let RequestBuffer { run, waiting } = &mut *buffer;
     waiting.clear();
@@ -62,7 +66,7 @@ pub(crate) fn apply_body_requests(
         let Ok(state) = states.get_mut(target) else {
             continue;
         };
-        let Some((mut body, mut no_gravity, rest, orientation, still)) = state else {
+        let Some((mut body, mut no_gravity, rest, orientation, still, in_grid)) = state else {
             match call_point {
                 CallPoint::Earlier => waiting.extend(group.copied()),
                 CallPoint::Last => waiting.extend(
@@ -78,6 +82,13 @@ pub(crate) fn apply_body_requests(
         };
         let mut turned = orientation.filter(|_| still);
         for request in group {
+            let moves = matches!(
+                request.write,
+                BodyWrite::Position(_) | BodyWrite::Teleport(_)
+            );
+            if moves && in_grid {
+                strayed.insert(target);
+            }
             match request.write {
                 BodyWrite::NoGravity(state) => {
                     if let Some(no_gravity) = &mut no_gravity {

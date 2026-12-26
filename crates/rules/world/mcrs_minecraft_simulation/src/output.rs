@@ -1,5 +1,5 @@
 use crate::Message;
-use mcrs_minecraft_block_behaviour::{WriteId, WriteResult};
+use mcrs_minecraft_block_behaviour::WriteResult;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::BlockEvent;
@@ -22,7 +22,6 @@ pub struct Destroyed {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WriteOutcome {
-    pub id: WriteId,
     pub pos: BlockPos,
     pub result: WriteResult,
 }

@@ -6,9 +6,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_behaviour::{
-    BlockFacts, PlaceRequest, WorldFacts, WorldKinds, WriteIdSequence, WriteKind,
-};
+use mcrs_minecraft_block_behaviour::{BlockFacts, PlaceRequest, WorldFacts, WorldKinds, WriteKind};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_support::{
@@ -209,7 +207,6 @@ impl World {
                 .unwrap_or_else(|| panic!("no property {name}={value} on {current:?}"))
         });
         let set = self.message(MessageBody::Set {
-            id: None,
             kind: WriteKind::Adapt { listed: names },
             pos,
             state: listed,
@@ -226,7 +223,6 @@ impl World {
 
     fn strict(&mut self, pos: BlockPos, state: BlockStateId) {
         let set = self.message(MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos,
             state,
@@ -251,7 +247,6 @@ impl World {
             bounds: Aabb::new(DVec3::splat(-1000.0), DVec3::splat(-999.0)),
         };
         let place = self.message(MessageBody::Place {
-            id: WriteIdSequence::default().allocate(),
             clicked: pos,
             index: 0,
             limit: CASCADE_LIMIT,

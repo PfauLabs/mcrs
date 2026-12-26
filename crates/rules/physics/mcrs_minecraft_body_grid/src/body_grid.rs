@@ -12,7 +12,6 @@ use crate::tile_bodies::NO_BODIES;
 use crate::tile_bodies::bucket_xz;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::EntityCollider;
-use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 
@@ -109,13 +108,5 @@ impl BodyView for BodyGrid {
 
     fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>) {
         self.rows_in(of.bounds(), |row| out.push(*row));
-    }
-
-    fn occupants(&self, query: Aabb, except: EntityUuid, out: &mut Vec<Aabb>) {
-        self.rows_in(query, |row| {
-            if row.key != except && !row.flags.contains(GridFlags::SPECTATOR) {
-                out.push(row.bounds());
-            }
-        });
     }
 }

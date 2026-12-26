@@ -1,6 +1,5 @@
 use crate::chain::{Chain, ChainLimit};
 use crate::{Message, PlaceWrite};
-use mcrs_minecraft_block_behaviour::WriteId;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_random_tick::{GameTick, PrecipitationHit, SequenceClock, ShardId};
 use mcrs_minecraft_scheduled_tick::Kinds;
@@ -22,7 +21,7 @@ pub struct BlockShard<K: Kinds> {
     pub(crate) chain: Chain<K>,
     pub(crate) rain_hits: Vec<PrecipitationHit>,
     pub(crate) occupants: Vec<Aabb>,
-    pub(crate) follow_ups: Vec<(Option<WriteId>, BlockPos)>,
+    pub(crate) follow_ups: Vec<BlockPos>,
 }
 
 impl<K: Kinds> BlockShard<K> {

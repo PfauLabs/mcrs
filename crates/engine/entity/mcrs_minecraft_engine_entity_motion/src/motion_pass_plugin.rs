@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_engine_tick::SettleSet;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -36,10 +37,14 @@ use crate::body_requests::clear_movers;
 use crate::body_requests::clear_pending_bodies;
 use crate::body_requests::movers_listed;
 use crate::motion_collection::MoverQueues;
+use crate::motion_collection::StrayQueues;
 use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
+use crate::motion_collection::collect_strays;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_collection::stray_spawned;
+use crate::motion_collection::strays_queued;
 use crate::motion_step::step_server_bodies;
 use crate::motion_step::step_viewer_bodies;
 use crate::orb_target::step_orb_targets;
@@ -52,6 +57,9 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<StirredTiles>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
+        app.init_resource::<StrayedBodies>();
+        app.init_resource::<StrayQueues>();
+        app.add_observer(stray_spawned);
         app.init_resource::<BodyGrid>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
@@ -76,6 +84,7 @@ impl Plugin for MotionPassPlugin {
                     .before(MotionSteps),
                 (
                     collect_movers.run_if(movers_queued),
+                    collect_strays.run_if(strays_queued),
                     collect_step_effects.run_if(step_effects_pending),
                 )
                     .in_set(MotionEffects),
@@ -134,6 +143,7 @@ pub struct BodyRequestPlugin;
 impl Plugin for BodyRequestPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Movers>();
+        app.init_resource::<StrayedBodies>();
         app.init_resource::<PendingBodies>();
         app.add_message::<BodyRequest>();
         app.add_systems(

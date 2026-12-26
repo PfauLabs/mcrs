@@ -14,6 +14,7 @@ mod pass_queue;
 mod still;
 mod stirred_tiles;
 
+pub use body::BlocksPlacement;
 pub use body::Body;
 pub use body::BodyStart;
 pub use body::Gait;
@@ -23,7 +24,7 @@ pub use body::Rest;
 pub use body::Travel;
 pub use body::spawn_body;
 pub use body::spawn_server_body;
-pub use body_dimensions::body_dimensions;
+pub use body_dimensions::body_bounds;
 pub use body_requests::PendingBodies;
 pub use crowd_candidates::CrowdCandidate;
 pub use crowd_candidates::CrowdCandidates;

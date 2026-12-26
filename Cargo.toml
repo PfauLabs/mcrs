@@ -140,6 +140,7 @@ mcrs_minecraft_engine_session = { path = "crates/engine/world/mcrs_minecraft_eng
 mcrs_minecraft_engine_section = { path = "crates/engine/world/mcrs_minecraft_engine_section" }
 mcrs_minecraft_engine_block_update = { path = "crates/engine/world/mcrs_minecraft_engine_block_update" }
 mcrs_minecraft_engine_column_lifecycle = { path = "crates/engine/world/mcrs_minecraft_engine_column_lifecycle" }
+mcrs_minecraft_engine_body_query = { path = "crates/engine/entity/mcrs_minecraft_engine_body_query" }
 mcrs_minecraft_engine_entity = { path = "crates/engine/entity/mcrs_minecraft_engine_entity" }
 mcrs_minecraft_engine_shared = { path = "crates/engine/core/mcrs_minecraft_engine_shared" }
 mcrs_minecraft_engine_packet_events = { path = "crates/engine/core/mcrs_minecraft_engine_packet_events" }

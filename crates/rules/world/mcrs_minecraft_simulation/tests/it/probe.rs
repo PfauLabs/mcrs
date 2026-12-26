@@ -2,9 +2,9 @@ use glam::Vec3;
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, Movement, PlaceRequest, Placement, StepBlocks, StepSchedule,
-    StepUpdates, StepWrites, WriteIdSequence, WriteKind, WriteRefusal,
+    StepUpdates, StepWrites, WriteKind, WriteRefusal,
 };
-use mcrs_minecraft_collision_query::{BodyView, EntityCollider, GridRow};
+use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb as BodyBox;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -154,11 +154,7 @@ const FULL_CUBE: [ShapeBox; 1] = [ShapeBox {
 #[derive(Default)]
 pub struct ProbeBodies(pub Vec<BodyBox>);
 
-impl BodyView for ProbeBodies {
-    fn colliders(&self, _query: BodyBox, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
-
-    fn neighbours(&self, _of: &GridRow, _out: &mut Vec<GridRow>) {}
-
+impl Occupants for ProbeBodies {
     fn occupants(&self, query: BodyBox, _except: EntityUuid, out: &mut Vec<BodyBox>) {
         out.extend(self.0.iter().filter(|body| body.intersects(&query)));
     }
@@ -966,7 +962,6 @@ pub fn limited_set_message(
     message(
         counter,
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos,
             state,
@@ -1064,7 +1059,6 @@ pub fn place_message(counter: u32, clicked: BlockPos, index: u32) -> Message<Pro
     message(
         counter,
         MessageBody::Place {
-            id: WriteIdSequence::starting_at(counter).allocate(),
             clicked,
             index,
             limit: 512,
@@ -1081,7 +1075,6 @@ pub fn adapt_message(
     message(
         counter,
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Adapt { listed },
             pos,
             state,

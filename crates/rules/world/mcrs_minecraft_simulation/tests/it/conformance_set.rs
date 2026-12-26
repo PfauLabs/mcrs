@@ -1,6 +1,6 @@
 use crate::probe::*;
 use mcrs_minecraft_block::block_schema::PropertySet;
-use mcrs_minecraft_block_behaviour::{WriteIdSequence, WriteKind, WriteRefusal, WriteResult};
+use mcrs_minecraft_block_behaviour::{WriteKind, WriteRefusal, WriteResult};
 use mcrs_minecraft_collision_shape::Aabb as BodyBox;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -68,7 +68,6 @@ fn observe_set(flags: u32) -> Observed {
     let message = inbound(
         stamp(1, 0),
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos: p,
             state: B,
@@ -586,11 +585,7 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
             .expect("owned message");
         assert_eq!(
             out.outcomes,
-            [WriteOutcome {
-                id: WriteIdSequence::starting_at(7).allocate(),
-                pos: p,
-                result
-            }],
+            [WriteOutcome { pos: p, result }],
             "{placed:?}"
         );
         assert_eq!(runner.host.state(p), after, "{placed:?}");

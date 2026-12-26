@@ -2,10 +2,10 @@ use crate::SimulationVolume;
 use crate::access::SimulatedSections;
 use crate::cx::{Cx, Lane, bump};
 use crate::message::{Message, MessageBody, PlaceWrite};
-use crate::output::{StepError, StepOutput};
+use crate::output::{StepError, StepOutput, WriteOutcome};
 use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_random_tick::TickKey;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::Collected;
@@ -52,7 +52,7 @@ where
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
+    O: Occupants,
     P: OrderingPolicy,
 {
     state.shard.chain.reset();
@@ -78,12 +78,13 @@ where
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
+    O: Occupants,
 {
     let mut rest = input.inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
-            apply(cx, *first, input.places, input.bodies);
+            let outcome = apply(cx, *first, input.places, input.bodies);
+            cx.out.outcomes.extend(outcome);
             rest = tail;
             continue;
         }
@@ -94,7 +95,7 @@ where
         cx.seed_chain(run);
         rest = after;
     }
-    cx.run_follow_ups(None);
+    cx.run_follow_ups();
 }
 
 fn block_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
@@ -186,27 +187,25 @@ pub(crate) fn apply<K, V, F, B, O>(
     message: Message<K>,
     places: &[PlaceWrite],
     bodies: &O,
-) where
+) -> Option<WriteOutcome>
+where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
+    O: Occupants,
 {
     cx.shard.clock.observe(message.stamp);
     let sequence = message.stamp;
     match message.body {
         MessageBody::Set {
-            id,
             kind,
             pos,
             state,
             flags,
             limit,
-        } => cx.write(id, kind, pos, state, flags, limit),
-        MessageBody::FollowUp { writes, .. } => cx.run_follow_ups(Some(writes)),
+        } => return cx.write(kind, pos, state, flags, limit),
         MessageBody::Place {
-            id,
             clicked,
             index,
             limit,
@@ -214,7 +213,7 @@ pub(crate) fn apply<K, V, F, B, O>(
             let write = usize::try_from(index)
                 .ok()
                 .and_then(|index| places.get(index));
-            cx.place(id, clicked, limit, write, bodies);
+            return Some(cx.place(clicked, limit, write, bodies));
         }
         MessageBody::BlockTick {
             pos,
@@ -265,6 +264,7 @@ pub(crate) fn apply<K, V, F, B, O>(
         }
         MessageBody::Update(_) => {}
     }
+    None
 }
 
 pub(crate) fn run_block_tick<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, tick: Collected<K::Block>)

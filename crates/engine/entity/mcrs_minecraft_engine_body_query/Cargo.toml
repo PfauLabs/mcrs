@@ -1,0 +1,32 @@
+[package]
+name = "mcrs_minecraft_engine_body_query"
+description = "The query of the live bodies near an area: the players, the mobs and the bodies that block a placement, each with its current box"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+glam.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_body_grid = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_pose.workspace = true

@@ -115,6 +115,9 @@ impl Rest {
     }
 }
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BlocksPlacement;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BodyStart {
     pub body: BodyState,
@@ -145,6 +148,9 @@ pub fn spawn_server_body(
 ) {
     spawn_body(entity.reborrow(), entity_type, start);
     entity.insert((key, entity_type));
+    if matches!(entity_type, EntityType::FallingBlock | EntityType::Tnt) {
+        entity.insert(BlocksPlacement);
+    }
     insert_kind(entity, entity_type);
 }
 

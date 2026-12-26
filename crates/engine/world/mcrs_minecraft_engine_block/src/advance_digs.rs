@@ -1,16 +1,14 @@
-use crate::block_break::{
-    DESTRUCTION_NONE, Hit, break_block, destruction, harvest, level_event, observed,
-};
+use crate::block_break::{DESTRUCTION_NONE, destruction, level_event, observed};
+use crate::block_commands_ext::BlockCommandsExt;
+use crate::block_turn::{BlockBreak, BlockTurn};
 use crate::break_session::{BreakSession, Crack, DelayedBreak};
 use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
-use crate::ingress::run_block_ingress;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::{Commands, In, Query, Res, ResMut};
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
-use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
-use mcrs_minecraft_engine_bus::{ColumnChange, OutboundPlayerPacket};
+use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
@@ -147,40 +145,22 @@ fn break_dug_block(
     In((player, dug)): In<(Entity, DelayedBreak)>,
     players: Query<(&Owner, &InDimension)>,
     world: WorldView,
-    definitions: Option<Res<Blocks>>,
-    mut packets: MessageWriter<OutboundPlayerPacket>,
-    mut changes: MessageWriter<ColumnChange>,
-    mut requests: MessageWriter<BlockSetRequest>,
-    mut broken_blocks: MessageWriter<BlockBroken>,
     mut commands: Commands,
 ) {
-    let (Some(definitions), Ok((&Owner(breaker), &InDimension(dimension)))) =
-        (definitions, players.get(player))
-    else {
+    let Ok((&Owner(breaker), dimension)) = players.get(player) else {
         return;
     };
-    let hit = Hit {
-        pos: dug.crack.pos,
-        state: dug.state,
-        breaker,
-        dimension,
-    };
-    let Some(view) = world
-        .get(dimension)
-        .filter(|view| view.block(hit.pos) == Ok(hit.state))
-    else {
-        return;
-    };
-    let replaced = break_block(
-        &definitions,
-        &view,
-        &hit,
-        &mut packets,
-        &mut changes,
-        &mut requests,
-    );
-    broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, player));
-    if !replaced.is_empty() {
-        commands.queue(run_block_ingress);
+    let pos = dug.crack.pos;
+    let stands = world
+        .get(dimension.0)
+        .is_some_and(|view| view.block(pos) == Ok(dug.state));
+    if stands {
+        commands.apply_blocks(BlockTurn::Break(BlockBreak {
+            pos,
+            state: dug.state,
+            breaker,
+            player,
+            drops: true,
+        }));
     }
 }

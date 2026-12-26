@@ -132,7 +132,6 @@ impl<K: Kinds> TileTask<K> {
         self.overlay.clear();
         out.writes.append(&mut self.out.writes);
         out.destroyed.append(&mut self.out.destroyed);
-        out.outcomes.append(&mut self.out.outcomes);
         out.report.absorb(self.out.report);
         let mut cx = Cx::new(state, volume, out, env, now);
         for mut message in self.out.outbound.drain(..) {

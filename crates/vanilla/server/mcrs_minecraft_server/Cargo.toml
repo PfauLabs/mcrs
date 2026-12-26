@@ -61,7 +61,6 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_wire = { workspace = true, features = ["voxel"] }
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_player_tick.workspace = true
