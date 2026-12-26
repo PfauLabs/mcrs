@@ -12,21 +12,12 @@ use criterion::criterion_main;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
-use mcrs_minecraft_engine_physics_fixtures::use_threads;
+use mcrs_minecraft_engine_physics_fixtures::use_bench_threads;
 
 const WARM_UP_TICKS: u32 = 100;
 const SEED: u64 = 11;
 const SPREAD_HALF: i32 = 16;
 const MOBS: u32 = 100_000;
-
-fn threads() -> usize {
-    let threads = std::env::var("MCRS_BENCH_THREADS")
-        .ok()
-        .and_then(|threads| threads.parse().ok())
-        .unwrap_or_else(available_parallelism);
-    use_threads(threads);
-    threads
-}
 
 fn warm(mut scene: TestScene) -> TestScene {
     for _ in 0..WARM_UP_TICKS {
@@ -53,7 +44,7 @@ fn end_rebuild(mut clock: ResMut<RebuildClock>) {
 }
 
 fn entity_pass(criterion: &mut Criterion) {
-    let threads = threads();
+    let threads = use_bench_threads(available_parallelism());
     let mut scene = warm(TestScene::new(16, 50_000, 50_000, SEED));
     criterion.bench_function(
         &format!("tick of 100k items and walkers, {threads} threads"),
@@ -62,7 +53,7 @@ fn entity_pass(criterion: &mut Criterion) {
 }
 
 fn spread(criterion: &mut Criterion) {
-    let threads = threads();
+    let threads = use_bench_threads(available_parallelism());
     let mut scene = warm(TestScene::spread(SPREAD_HALF, MOBS, SEED));
     criterion.bench_function(
         &format!("spread tick of 100k mobs, {threads} threads"),
@@ -82,7 +73,7 @@ fn spread(criterion: &mut Criterion) {
 }
 
 fn pens(criterion: &mut Criterion) {
-    let threads = threads();
+    let threads = use_bench_threads(available_parallelism());
     let mut scene = warm(TestScene::pens(MOBS, SEED));
     criterion.bench_function(
         &format!("pens tick of 100k mobs, {threads} threads"),
@@ -91,7 +82,7 @@ fn pens(criterion: &mut Criterion) {
 }
 
 fn at_rest(criterion: &mut Criterion) {
-    let threads = threads();
+    let threads = use_bench_threads(available_parallelism());
     let mut scene = warm(TestScene::at_rest(SPREAD_HALF, MOBS, SEED));
     criterion.bench_function(
         &format!("at rest tick of 100k mobs, {threads} threads"),
@@ -100,7 +91,7 @@ fn at_rest(criterion: &mut Criterion) {
 }
 
 fn at_rest_with_input(criterion: &mut Criterion) {
-    let threads = threads();
+    let threads = use_bench_threads(available_parallelism());
     let mut scene = warm(TestScene::at_rest_with_input(SPREAD_HALF, MOBS, SEED));
     criterion.bench_function(
         &format!("at rest tick of 100k mobs with input and AI, {threads} threads"),
@@ -109,7 +100,7 @@ fn at_rest_with_input(criterion: &mut Criterion) {
 }
 
 fn rebuild(criterion: &mut Criterion) {
-    let threads = threads();
+    let threads = use_bench_threads(available_parallelism());
     let mut scene = TestScene::spread(SPREAD_HALF, MOBS, SEED);
     scene.app.init_resource::<RebuildClock>();
     scene.app.add_systems(
