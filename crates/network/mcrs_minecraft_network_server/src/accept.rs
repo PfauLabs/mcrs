@@ -17,7 +17,7 @@ use tokio::time::{sleep_until, timeout_at};
 use tracing::{error, info, warn};
 
 pub(crate) const SEND_BUFFER_BYTES: usize = 512 * 1024;
-pub(crate) const ACCEPT_BACKLOG: i32 = 1024;
+pub(crate) const ACCEPT_BACKLOG: i32 = 4096;
 pub(crate) const HANDLE_CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_secs(1);
 
