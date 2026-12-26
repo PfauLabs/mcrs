@@ -70,15 +70,16 @@ mod mob {
     mod dead_targets;
     mod entity_replication;
     mod item_summon;
-    mod mob_ai;
+    pub(crate) mod mob_ai;
     mod mob_kinds;
     pub(crate) mod mob_replication;
     pub(crate) mod pig_watch;
 }
 mod player {
+    mod burning;
     mod death_drops;
     mod death_messages;
-    mod drowning;
+    pub(crate) mod drowning;
     mod flight;
     mod inventory;
     mod own_attributes;

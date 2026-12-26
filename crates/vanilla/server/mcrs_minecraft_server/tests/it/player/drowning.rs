@@ -1,3 +1,4 @@
+use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use bevy_time::TimeUpdateStrategy;
@@ -39,23 +40,29 @@ use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, ow
 
 const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
 
-struct Arena {
-    server: PlayServer,
-    conn: Entity,
-    player: Entity,
+pub(crate) struct Arena {
+    pub(crate) server: PlayServer,
+    pub(crate) conn: Entity,
+    pub(crate) player: Entity,
 }
 
 impl Arena {
     fn start() -> Self {
+        Self::start_with(|app| {
+            app.add_plugins(VanillaEnvironmentDamagePlugin);
+        })
+    }
+
+    pub(crate) fn start_with(environment: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         app.add_plugins((
             BirthClockPlugin,
             VanillaEntityPhysicsPlugin,
             VanillaEntityAttributesPlugin,
             VanillaDeathMessagesPlugin,
-            VanillaEnvironmentDamagePlugin,
             VanillaRespawnPlugin::default(),
         ));
+        environment(&mut app);
         app.add_dimension_plugin(MobEffectPlugin);
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut server = PlayServer::start(app, &[], 2);
@@ -105,11 +112,11 @@ impl Arena {
         self.server.world().get::<Air>(self.player).unwrap().ticks()
     }
 
-    fn tick_packets(&mut self, ticks: usize) -> Vec<PacketPayload> {
+    pub(crate) fn tick_packets(&mut self, ticks: usize) -> Vec<PacketPayload> {
         self.server.ticks(self.conn, ticks)
     }
 
-    fn entity_id(&self) -> i32 {
+    pub(crate) fn entity_id(&self) -> i32 {
         player_network_id(self.server.session_of(self.conn).unwrap())
     }
 
@@ -139,7 +146,7 @@ fn has_drown_event(packets: &[PacketPayload], entity_id: i32) -> bool {
         })
 }
 
-fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
+pub(crate) fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
     decoded::<ClientboundDamageEvent>(packets)
         .iter()
         .any(|event| event.entity_id.0 == entity_id)

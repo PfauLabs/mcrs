@@ -253,10 +253,17 @@ Rules:
   source, also a hit of the base entity tick, writes to `PendingHits`. No source calls `hurt`
   directly.
 - The hits of the base entity tick are the exception to the two apply points. The hits of a player
-  apply in `DamageSet::PlayerApply`. The hits of another entity apply at their step (DMG-ORD-002):
-  that step takes its own requests from the queue and applies them in the order
-  of `Apply`. Later issues of `docs/spec/environment-damage.md` decide the systems of that step and
-  how `Filter` sees its requests.
+  apply in `DamageSet::PlayerApply`. DMG-ORD-002 applies the hits
+  of another entity at their step. `mcrs` does not: these hits go to `PendingHits` in
+  `DamageSet::Collect`, so `Filter` sees them and `Apply` applies them, after the motion pass.
+- `BlockDamagePlugin` owns the hits of fire, lava and the blocks that hurt a body. The resource
+  `BlockContacts` is the request for the block contacts. Without it, no pass collects them. The
+  motion pass gives the contacts of a mob. `touch_player_blocks` gives the contacts of a player, from
+  the path that `AcceptedPath` keeps. `hurt_mobs` visits only the burning mobs and the contacts. It
+  runs before `DamageSet::CollectCrowds`. For a player, `burn_players` runs before the air supply and
+  `touch_players` runs after it (ENV-ORD-001).
+- The component `FireTicks` holds the fire ticks. Each player has it, and a mob has it only while it
+  burns. `OnFire` is derived from it after the burning hit.
 - A hit builds its `Defence` from the attributes at the time of the hit. The hit comes before
   the effect tick of its step (ENV-ORD-001, EFX-TCK-001), so no later change of the same tick
   reaches it in the reference either.
