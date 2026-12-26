@@ -1,15 +1,12 @@
 use alloc::string::ToString;
-use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::never_changes;
-use mcrs_minecraft_text::field_name::COMPONENTS;
 
-use crate::body::{Preferred, block_state, keys, newer_forms_up, older_forms_down};
+use crate::body::{
+    Preferred, block_state, keys, newer_forms_up, older_forms_down, sherd_stacks, sherds,
+};
 
-pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
-
-const BRICK: &str = "minecraft:brick";
 const SHERDS: &str = "sherds";
 const STATE_FIELDS: [&str; 6] = [
     "BlockState",
@@ -77,23 +74,6 @@ fn walk_compound(compound: &mut NbtCompound, way: Way) {
     }
 }
 
-pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
-    let NbtTag::List(items) = tag else {
-        return;
-    };
-    let mut stacks = NbtCompound::new();
-    for (index, side) in SHERD_SIDES.iter().enumerate() {
-        let id = match items.get(index) {
-            Some(NbtTag::String(id)) => id.clone(),
-            _ => BRICK.to_string(),
-        };
-        let mut stack = NbtCompound::new();
-        stack.put_string("id", id);
-        stacks.put_component(side, stack);
-    }
-    *tag = NbtTag::Compound(stacks);
-}
-
 fn state_up(tag: &mut NbtTag) {
     let NbtTag::Compound(compound) = tag else {
         return;
@@ -105,33 +85,6 @@ fn state_up(tag: &mut NbtTag) {
             _ => {}
         }
     }
-}
-
-pub(crate) fn sherds(tag: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(stacks) = tag else {
-        return 0;
-    };
-    let lost = SHERD_SIDES
-        .iter()
-        .filter(|side| matches!(stacks.get(side), Some(NbtTag::Compound(stack)) if !is_one_plain_item(stack)))
-        .count();
-    let items: Vec<NbtTag> = SHERD_SIDES
-        .iter()
-        .map(|side| match stacks.get(side) {
-            Some(NbtTag::Compound(stack)) => match stack.get("id") {
-                Some(NbtTag::String(id)) => NbtTag::String(id.clone()),
-                _ => NbtTag::String(BRICK.to_string()),
-            },
-            _ => NbtTag::String(BRICK.to_string()),
-        })
-        .collect();
-    *tag = NbtTag::List(items);
-    u64::try_from(lost).unwrap_or(u64::MAX)
-}
-
-fn is_one_plain_item(stack: &NbtCompound) -> bool {
-    matches!(stack.get("count"), None | Some(NbtTag::Int(1)))
-        && !matches!(stack.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty())
 }
 
 fn state(tag: &mut NbtTag) {

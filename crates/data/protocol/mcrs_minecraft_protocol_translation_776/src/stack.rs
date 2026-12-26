@@ -184,7 +184,7 @@ pub(crate) const fn malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Stack)
 }
 
-const POT_SIDES: usize = block_entity::SHERD_SIDES.len();
+const POT_SIDES: usize = body::SHERD_SIDES.len();
 const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 
 pub(crate) static RULES: StackRules = StackRules {
@@ -635,7 +635,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn newer_forms_up_at(&mut self, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let span = &nbt.at[..nbt.at.len().saturating_sub(nbt.rest.len())];
+        let len = nbt.at.len().saturating_sub(nbt.rest.len());
+        let span = nbt.at.get(..len).unwrap_or_default();
         let holds = |key: &[u8]| span.windows(key.len()).any(|window| window == key);
         if !NEWER_FORM_KEYS.iter().any(|key| holds(key)) {
             return Ok(());

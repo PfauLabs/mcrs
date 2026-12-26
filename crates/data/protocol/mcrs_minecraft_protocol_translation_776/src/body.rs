@@ -1,4 +1,5 @@
 use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
 use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_text::field_name::COMPONENTS;
@@ -12,7 +13,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     retain_counted, same_key,
 };
 
-use crate::block_entity::{sherd_stacks, sherds};
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use crate::renames;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
@@ -37,6 +37,8 @@ const PREDICATES: &str = "predicates";
 const POTION_CONTENTS: &str = "minecraft:potion_contents";
 const POTIONS: &str = "potions";
 const POT_DECORATIONS: &str = "minecraft:pot_decorations";
+pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
+const BRICK: &str = "minecraft:brick";
 const EFFECTS: &str = "effects";
 const SIMPLE_STATE_PROVIDER: &str = "minecraft:simple_state_provider";
 const TINTED_LEAVES: &str = "minecraft:tinted_leaves";
@@ -469,4 +471,48 @@ fn each_named(tag: &mut NbtTag, visit: &mut impl FnMut(&str, &mut NbtCompound)) 
 
 fn source_only_attribute(name: &str) -> bool {
     source_only_in(HOVERS.layouts, KeyTable::EnvironmentAttribute, name)
+}
+
+pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
+    let NbtTag::List(items) = tag else {
+        return;
+    };
+    let mut stacks = NbtCompound::new();
+    for (index, side) in SHERD_SIDES.iter().enumerate() {
+        let id = match items.get(index) {
+            Some(NbtTag::String(id)) => id.clone(),
+            _ => BRICK.to_string(),
+        };
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", id);
+        stacks.put_component(side, stack);
+    }
+    *tag = NbtTag::Compound(stacks);
+}
+
+pub(crate) fn sherds(tag: &mut NbtTag) -> u64 {
+    let NbtTag::Compound(stacks) = tag else {
+        return 0;
+    };
+    let lost = SHERD_SIDES
+        .iter()
+        .filter(|side| matches!(stacks.get(side), Some(NbtTag::Compound(stack)) if !is_one_plain_item(stack)))
+        .count();
+    let items: Vec<NbtTag> = SHERD_SIDES
+        .iter()
+        .map(|side| match stacks.get(side) {
+            Some(NbtTag::Compound(stack)) => match stack.get("id") {
+                Some(NbtTag::String(id)) => NbtTag::String(id.clone()),
+                _ => NbtTag::String(BRICK.to_string()),
+            },
+            _ => NbtTag::String(BRICK.to_string()),
+        })
+        .collect();
+    *tag = NbtTag::List(items);
+    u64::try_from(lost).unwrap_or(u64::MAX)
+}
+
+fn is_one_plain_item(stack: &NbtCompound) -> bool {
+    matches!(stack.get("count"), None | Some(NbtTag::Int(1)))
+        && !matches!(stack.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty())
 }

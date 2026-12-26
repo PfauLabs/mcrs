@@ -25,7 +25,7 @@ use mcrs_minecraft_text::field_name::{
 use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
 const SOUND_ID: &str = "sound_id";
-pub const CUSTOM_DATA: &str = "minecraft:custom_data";
+const CUSTOM_DATA: &str = "minecraft:custom_data";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
 
