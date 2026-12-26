@@ -14072,6 +14072,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_seed_map",
  "mcrs_minecraft_worldgen_staging",
+ "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_terrain",
  "mcrs_voxel",
  "png",

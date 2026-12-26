@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::StartDimensions;
-use mcrs_minecraft_world_preset::dimension::DimensionEntry;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 
@@ -292,7 +292,7 @@ fn a_player_whose_saved_dimension_opens_slowly_at_the_start_enters_it() {
         let entry = DimensionEntry {
             dimension_type: support::dimension_type("minecraft:overworld"),
             generator: support::flat_without_layers(),
-            structures: Default::default(),
+            structures: StructureGeneration::default(),
         };
         let source = RecipeSource::ServerList;
         (name.into(), ListedRecipe { source, entry })
