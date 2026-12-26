@@ -3,7 +3,7 @@
 - Authors: andreypfau
 - State: prediscussion
 - Labels: crate, worldgen, engine, plugin
-- Superseded in part by: RFD 84 (section "How a dimension picks its generator": the claim, the rule
+- Superseded in part by: RFD 86 (section "How a dimension picks its generator": the claim, the rule
   that a dimension with no claim is air, and the closed set of generator types; open question 3; the items `DimensionGenerators`,
   `claim_generation`, `GeneratorClaimed`, `freeze_dimension_structures` and `FlatGenerationSet`)
 
@@ -61,7 +61,7 @@ The author read the facts at commit `f406832b5`. The tree commands are those of 
 
 ### How a dimension gets its generator today
 
-**Superseded** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), section "One path to an open dimension". `DimensionGenerators` and
+**Superseded** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), section "One path to an open dimension". `DimensionGenerators` and
 `DimensionList` go away. The list below records the earlier state.
 
 - A dimension file holds the field `generator` with a type id. `game_registries` decodes it into
@@ -165,7 +165,7 @@ plugin needs and no generator.
 
 **The classification of the state.**
 
-**Superseded in part** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md). The rows of the `ChunkGenerator` and of the claim record the
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md). The rows of the `ChunkGenerator` and of the claim record the
 earlier design: `DimensionGenerators` and the public claim go away.
 
 | Value | Kind | Owner |
@@ -179,7 +179,7 @@ earlier design: `DimensionGenerators` and the public claim go away.
 
 **The items.**
 
-**Superseded in part** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md): `claim_generation` and `GeneratorClaimed` go away.
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `claim_generation` and `GeneratorClaimed` go away.
 
 - `ColumnRequests`, a component on the label entity of a dimension. It holds the columns that
   cells ask for, each with its highest `GenerationPin`, and the views of the dimension. The
@@ -201,7 +201,7 @@ earlier design: `DimensionGenerators` and the public claim go away.
 drains each dimension, has no caller then, and the step deletes it. The asks cross from a cell
 world to the host as a field of `DimOutput`, as today. The design adds no second mechanism.
 
-**Superseded** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), section "The generator type". A plugin adds a row for its generator type
+**Superseded** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), section "The generator type". A plugin adds a row for its generator type
 and builds no plan at the start. The text below, up to "How a dimension picks its generator",
 records the earlier design.
 
@@ -227,7 +227,7 @@ plugins exists, and the engine names no variant of `ChunkGenerator`.
 pack that changes the type of a dimension changes the plugin that claims it, with no code
 change.
 
-**Superseded** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), sections "The
+**Superseded** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), sections "The
 generator type", "One path to an open dimension" and "Failures". A plugin adds a row for a generator
 type and claims no dimension. A dimension whose type has no row does not open, so no dimension is
 air without a generator. Two rows with one type stop the start. The open variant of
@@ -294,7 +294,7 @@ empty value in its place.
 program has no rung, so the scheduler runs no region. "No structures" is also data. Empty
 structure tables place no structure, and `StructureIndex::new` accepts them.
 
-**Superseded in part** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md): `freeze_dimension_structures` goes away. The structure tables
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `freeze_dimension_structures` goes away. The structure tables
 are made one time for all structures of the registries.
 
 **The named templates.** `WorldTables::build` and `freeze_dimension_structures` take a function
@@ -373,7 +373,7 @@ not close those two files at the level of items. Each step counts again and stop
 
 **Layer 5.**
 
-**Superseded in part** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md): the file `claim_generation` of this table goes away.
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): the file `claim_generation` of this table goes away.
 
 | Crate | Directory | Entries | Files |
 |---|---|---|---|
@@ -914,7 +914,7 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
    maintainer plans it, the leaf rule of RFD 26 applies: the specification names the user, the
    first step wires it, and a cut RFD measures which placers it names.
 3. **A generator type that the static registry does not hold.** Closed.
-   [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), section "The generator type", answers it:
+   [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), section "The generator type", answers it:
    `ChunkGenerator` gets one open variant with a type id and its data. The earlier text follows. A
    server that writes its own generator claims the variant `Noise` or `Flat` today. A new type id
    needs a variant of `ChunkGenerator`, and the update tool writes the registry.
@@ -1007,7 +1007,7 @@ and `worldgen_decoration` keeps 8 entries. RFD 47 also proposes that in step 5 o
 `block_state.rs` does not go to `worldgen_staging`: its items go to the files of the types that
 they take, in `block_predicate` and `worldgen_feature`, and the staging has 7 entries.
 
-**Superseded** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md): `claim_generation` goes away. The note below records the earlier
+**Superseded** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `claim_generation` goes away. The note below records the earlier
 ruling.
 
 2026-12-10, note from step 4: the coordinator settled how the generation switch of a cell knows
@@ -1034,7 +1034,7 @@ the terrain or the staging. The step deletes the test that a layer list with an 
 gives the default layers: FLAT-SET-002 makes that list an error, and FLAT-SET-004 gives the
 default layers only to the world preset. FLAT-STR and FLAT-FEA are step 9. Question 8 is new.
 
-**Superseded** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md): `FlatGenerationSet` goes away, because the flat generator uses the
+**Superseded** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md): `FlatGenerationSet` goes away, because the flat generator uses the
 generic systems of `add_generator`. The note below records the earlier ruling.
 
 2026-12-10, third note from step 4: the composer orders the generators. Bevy treats two queries
@@ -1147,10 +1147,10 @@ tables, and open question 5 is closed. A dimension states whether it has structu
 templates are read on demand, and `WorldgenTemplates` is deleted. The older notes and the crate
 map still name it.
 
-2026-12-26, RFD 84 supersedes three points of this RFD: the claim of a dimension, the rule that a
+2026-12-26, RFD 86 supersedes three points of this RFD: the claim of a dimension, the rule that a
 dimension with no claim is air, and the closed set of generator types. It also closes open question
 3. The reason: a plugin needs its own generator type in the data, and a dimension that opens while
-the server runs. RFD 84 also makes the plan of a dimension at its open and not in one system at the
+the server runs. RFD 86 also makes the plan of a dimension at its open and not in one system at the
 start. With these points, `DimensionList`, `DimensionGenerators`, `DimSpawnQueue`,
 `DimDespawnQueue`, `claim_generation`, `GeneratorClaimed`, `freeze_dimension_structures` and
 `FlatGenerationSet` go away.

@@ -3,7 +3,7 @@
 - Authors: andreypfau
 - State: discussion
 - Labels: engine, performance, memory
-- Superseded in part by: RFD 84 (step 5: the proposed messages to open and to close a dimension)
+- Superseded in part by: RFD 86 (step 5: the proposed messages to open and to close a dimension)
 
 A server lets each player create a world. It must hold hundreds of dimensions, and up to a
 thousand. A dimension opens and closes while the server runs. This RFD states what one dimension
@@ -152,7 +152,7 @@ Steps 1 and 2 come first, because they remove most of the work of the build.
 
 ## Step 5: closed dimensions
 
-**Superseded in part** by [RFD 84](0084-dimensions-and-generators-of-a-plugin.md), section "The
+**Superseded in part** by [RFD 86](0086-dimensions-and-generators-of-a-plugin.md), section "The
 call". Its calls `open`, `create` and `close` replace the two messages that this step proposes, and
 the two queues go away. These points stay: a plugin decides when a dimension closes, the engine
 closes no dimension by itself, and an event tells that a dimension has no player. The text below
@@ -214,6 +214,6 @@ The allocator keeps these pages and uses them again.
 
 ## Notes
 
-2026-12-26, RFD 84 supersedes the proposed messages of step 5. One API opens, creates and closes a
+2026-12-26, RFD 86 supersedes the proposed messages of step 5. One API opens, creates and closes a
 dimension, at the start and while the server runs. The event for a dimension with no player stays a
 part of this RFD.

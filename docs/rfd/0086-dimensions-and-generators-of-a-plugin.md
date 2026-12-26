@@ -1,4 +1,4 @@
-# RFD 84: Dimensions and generators of a plugin
+# RFD 86: Dimensions and generators of a plugin
 
 - Authors: andreypfau
 - State: committed
