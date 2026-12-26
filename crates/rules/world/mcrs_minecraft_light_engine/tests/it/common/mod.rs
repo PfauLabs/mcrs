@@ -85,8 +85,12 @@ pub fn light_at(world: &LightWorld, pos: BlockPos, layer: LightLayer) -> LightLe
             LightLayer::Sky => LightLevel::MAX,
         };
     };
+    let light = match layer {
+        LightLayer::Block => &section.block_light,
+        LightLayer::Sky => &section.sky_light,
+    };
     let local = LocalPos::from(pos);
-    LightLevel::new(section.light(layer).get(
+    LightLevel::new(light.get(
         usize::from(local.x()),
         usize::from(local.y()),
         usize::from(local.z()),

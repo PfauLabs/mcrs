@@ -8,7 +8,6 @@ use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, Secti
 use crate::block::LightRegistry;
 use crate::level::{BlockColumn, LightBounds, SECTION_WIDTH};
 use crate::region::Influence;
-use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, Snapshot};
@@ -35,13 +34,6 @@ impl Section {
             sky_light: LightStorage::Empty,
             lit: false,
             emits,
-        }
-    }
-
-    pub fn light(&self, layer: LightLayer) -> &LightStorage {
-        match layer {
-            LightLayer::Block => &self.block_light,
-            LightLayer::Sky => &self.sky_light,
         }
     }
 }
