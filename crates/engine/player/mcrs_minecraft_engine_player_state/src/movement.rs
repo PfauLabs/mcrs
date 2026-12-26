@@ -96,9 +96,6 @@ impl Plugin for MovementPlugin {
         if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
             tracing::error!("a player does not require its last movement: {error}");
         }
-        if let Err(error) = app.try_register_required_components::<Player, AcceptedPath>() {
-            tracing::error!("a player does not require its accepted path: {error}");
-        }
         app.configure_sets(
             FixedPreUpdate,
             PlayerMotionSet::OrderRequests.after(DimInboxDrain::After),

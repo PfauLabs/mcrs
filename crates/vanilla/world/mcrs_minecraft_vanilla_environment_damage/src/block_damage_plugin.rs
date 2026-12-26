@@ -6,7 +6,9 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::BlockContacts;
+use mcrs_minecraft_engine_player_state::AcceptedPath;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -57,6 +59,9 @@ impl Plugin for BlockDamageDimensionPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<DamagePlugin>() {
             app.add_plugins(DamagePlugin);
+        }
+        if let Err(error) = app.try_register_required_components::<Player, AcceptedPath>() {
+            tracing::error!("a player does not require its accepted path: {error}");
         }
         app.init_resource::<BlockContacts>()
             .init_resource::<BirthClock>()
