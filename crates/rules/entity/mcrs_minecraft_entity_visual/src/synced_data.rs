@@ -61,6 +61,7 @@ pub enum BodyData {
         size_received: bool,
     },
     TeleportDuration(i32),
+    RolledUp(bool),
 }
 
 impl BodyData {
@@ -92,6 +93,7 @@ impl BodyData {
             EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
                 Self::TeleportDuration(0)
             }
+            EntityType::Armadillo => Self::RolledUp(false),
             _ => Self::None,
         }
     }

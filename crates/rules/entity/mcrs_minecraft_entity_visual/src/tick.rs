@@ -7,7 +7,7 @@ use crate::body_turn;
 use crate::client_entity::ClientEntity;
 use crate::living::Living;
 use crate::motion::Motion;
-use crate::synced_data::SyncedData;
+use crate::synced_data::{BodyData, SyncedData};
 use crate::walk::{self, BABY_WALK_SCALE};
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::schedule::SystemSet))]
@@ -58,7 +58,8 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
         living.walk.advance(target, scale);
     }
 
-    if let Some(limits) = HeadLimits::of(entity.kind) {
+    let rolled_up = data.body == BodyData::RolledUp(true);
+    if !rolled_up && let Some(limits) = HeadLimits::of(entity.kind) {
         let turn = living.body_turn.follow(
             motion.current.yaw,
             living.head_yaw,
@@ -68,13 +69,16 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
         );
         living.body_yaw = turn.body_yaw;
         living.head_yaw = turn.head_yaw;
-    } else {
+    } else if !rolled_up {
         living.body_yaw =
             body_turn::follow_movement(motion.current.yaw, living.body_yaw, horizontal);
     }
 
     living.previous_head_yaw = unwrap_towards(living.previous_head_yaw, living.head_yaw);
     living.previous_body_yaw = unwrap_towards(living.previous_body_yaw, living.body_yaw);
+    if rolled_up {
+        living.head_yaw += trig::wrap_degrees(living.body_yaw - living.head_yaw);
+    }
 }
 
 fn unwrap_towards(angle: f32, reference: f32) -> f32 {

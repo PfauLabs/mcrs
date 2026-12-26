@@ -3,7 +3,9 @@ use mcrs_minecraft_entity_kind::{is_living, is_mob, is_tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{BodyData, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
+use mcrs_minecraft_protocol_field::entity::{
+    ArmadilloState, MetaDataValue, MetadataEntry, SnifferState,
+};
 use mcrs_minecraft_protocol_field::entity_data_index::{
     AGE_LOCKED, ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY,
     CUSTOM_NAME, DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH,
@@ -124,6 +126,9 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
         (T::Salmon, 17, MetaDataValue::VarInt(size)) => BodyData::SizeType(size.0),
         (T::Sniffer, 18, MetaDataValue::SnifferState(state)) => {
             BodyData::Digging(*state == SnifferState::Digging)
+        }
+        (T::Armadillo, 18, MetaDataValue::ArmadilloState(state)) => {
+            BodyData::RolledUp(*state != ArmadilloState::Idle)
         }
         (
             T::TextDisplay | T::BlockDisplay | T::ItemDisplay,
