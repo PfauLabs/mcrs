@@ -4,7 +4,6 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use hashbrown::hash_table::Entry;
 use hashbrown::{DefaultHashBuilder, HashTable};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::{Id, Resolve};
@@ -42,17 +41,9 @@ impl Names {
         let mut index = HashTable::with_capacity(names.len());
         for (name, number) in names.iter().zip(0..=u16::MAX) {
             let named = |&other: &u16| names.get(usize::from(other));
-            let entry = index.entry(
-                hasher.hash_one(name),
-                |other| named(other) == Some(name),
-                |other| named(other).map_or(0, |held| hasher.hash_one(held)),
-            );
-            match entry {
-                Entry::Occupied(mut slot) => *slot.get_mut() = number,
-                Entry::Vacant(slot) => {
-                    slot.insert(number);
-                }
-            }
+            index.insert_unique(hasher.hash_one(name), number, |&held| {
+                named(&held).map_or(0, |held| hasher.hash_one(held))
+            });
         }
         Ok(Self {
             names: names.into_boxed_slice(),
