@@ -142,6 +142,9 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
   - a value with a wrong tag type or with no required field;
   - a number out of the range of its field;
   - a value with a key that neither version has in a static registry.
+- **Absent field:** a field is required only when `item-stack.md`, STK-SHP-086, states it for the
+  lower version. A value with another absent field is valid, and so is a value in a bare form. The
+  hop keeps such a value.
 - **Not tested:** the hop does not test a tag name or a key of a synchronized registry. A client of
   the upper version gives the same result for such a key.
 - **Behavior:** the hop removes a value that is not valid, with the smallest holder of this list:

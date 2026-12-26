@@ -8,6 +8,6 @@ dependencies {
 
 tasks.register('texts', JavaExec) {
 	classpath = sourceSets.main.runtimeClasspath
-	mainClass = 'mcrs.noregistry.NoRegistryTexts'
+	mainClass = "mcrs.noregistry.${program}"
 	args = [release, project.property('cases'), project.property('out')]
 }

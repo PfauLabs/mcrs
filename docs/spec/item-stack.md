@@ -123,6 +123,8 @@ states the shape of eight values that are not components (standalone roots).
 - `tools/item-component-samples/repeated-keys-and-zero.json`: the cases of experiment E45.
 - `tools/item-component-samples/book_and_numbers.py`: the script that writes the cases of
   experiment E46.
+- `docs/spec/fixtures/item-component-absent-fields.json`: the meaning of each absent field in each
+  release (experiment E47). `tools/vanilla-oracle/absent-fields/measure.py` writes it.
 - `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
   pack of experiment E43.
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
@@ -3631,6 +3633,43 @@ the component map and in raw NBT data.
 For example, `{"type":null,"duration":3}` of `minecraft:attack_animation` gives `{"duration":3}`.
 `{"value":null}` of `minecraft:enchantable` is an error. Experiment E44 confirms this rule.
 
+**STK-SHP-086** (`source_suggested_black_box_confirmed`, wire). A map of the saved form in NBT can
+have an absent field. The fixture `docs/spec/fixtures/item-component-absent-fields.json` states the
+meaning of each absent field for each release from 1.21.4 to 26.4. An absent field makes a value
+not valid only when the field is necessary. The reader gives no error for each other absent field.
+
+Each entry has the key `protocols`: the first and the last protocol of the statement. The list
+`fields` has one entry for each field of each `record`. These keys select the field:
+
+- `in` and `name` select a shape: a component type in `types`, a predicate type in `predicates`, or
+  a shared shape in `nodes`. They are the keys of the shape file (STK-SHP-065).
+- `path` goes from that shape to the field. A step is a field name, `[]` for an element of a list,
+  `{}` for a value of a map, or `inline` for the inline form of an entry. In a `choice`, a step is
+  the word of the case. With the tag `bool`, it is the index of the case.
+
+The key `absent` states the meaning:
+
+| `absent` | The reader gives |
+|----------|------------------|
+| `required` | an error, because the field is necessary |
+| `none` | a value in which the field has no value |
+| `default` | the value of the key `default`, which has the notation of STK-SHP-065. For a sound, it is a key of the registry `minecraft:sound_event` |
+| `other_form` | a value of another form of the component: another case of the `choice`, or the bare form |
+
+The list `kinds` gives the same statement for the maps that are not a `record`: `stack`, `slots`,
+`typed_nbt`, `bounds`, and `tag`, which is the tag key of a `choice`. The list `bare` states the
+maps that also have a bare form. The value of the field `bare` then stands in place of the map. With
+the key `item`, one element of that field stands in place of the map. The two forms of the
+properties of a profile are in STK-SHP-025.
+
+One absent field can have different meanings in two releases. In 26.3 and older, `{}` of
+`minecraft:consumable` has the sound `minecraft:entity.generic.eat`. In 26.4, it has no sound. A
+reader or a writer thus uses the entry of its own release.
+
+A type whose saved form is not a map has no absent field. For example, `{}` of `minecraft:rarity` is
+an error in each release. The fields of a text are in `text-component.md`. Experiment E47 confirms
+this rule.
+
 **STK-SHP-080** (`source_suggested_black_box_confirmed`, wire). An `int` shape with the key `wire`
 and the value `checked` has a check of its range on the wire. The reader of the wire form gives a
 decode error for a number out of the range. Three `int` shapes have this key:
@@ -5066,3 +5105,23 @@ Results:
 - `02` and `FF` give `true`. The byte `02` gives `resolved` `true`, and a filtered title.
 - The generation 3 gives a value. The generations 4 and -1 give a decode error for the range.
 - The page of 32766 `a` gives a value, and the writer of JSON writes that page.
+
+**E47.** Rules: STK-SHP-065 and STK-SHP-086.
+
+Steps:
+
+1. Run `python3 tools/vanilla-oracle/absent-fields/measure.py <directory>`. The script uses 1.21.4,
+   1.21.5, 1.21.6, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.
+2. For each place that holds a map, the script writes one value with each field. It then removes one
+   field at a time. Each release reads each value as the saved form in NBT.
+3. Compare each value with an absent field to the value with the field at its default. The two
+   values, their NBT and their wire forms must be equal.
+4. Read `held.txt` of the directory. It gives the held value of each field with `none`. When its
+   text does not name the field, compare the NBT of the two values in `out-<release>.jsonl`.
+5. Give each release `{}` as the value of `minecraft:rarity`.
+
+Results:
+
+- The script writes the fixture. It stops when an absent field gives a value that no entry explains.
+- No field with `none` holds a value, in the text or in the NBT.
+- `{}` of `minecraft:rarity` is an error in each release.
