@@ -1,4 +1,4 @@
-# RFD 84: Who steers a mob
+# RFD 86: Who steers a mob
 
 - Authors: dsudomoin, andreypfau
 - State: published
