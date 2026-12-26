@@ -38,7 +38,7 @@ use mcrs_voxel::BlockPos;
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_decoded};
 
-const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
+pub(crate) const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
 
 pub(crate) struct Arena {
     pub(crate) server: PlayServer,

@@ -12220,6 +12220,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_builtin",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_seed_map",
  "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",

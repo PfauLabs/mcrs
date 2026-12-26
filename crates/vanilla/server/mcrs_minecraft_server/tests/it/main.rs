@@ -19,7 +19,7 @@ mod block {
     mod block_entities;
     mod block_loot_addressing;
     mod block_place;
-    mod block_support;
+    pub(crate) mod block_support;
     mod falling_block;
     mod pick_block;
 }

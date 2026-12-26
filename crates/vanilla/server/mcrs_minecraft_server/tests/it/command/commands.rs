@@ -983,7 +983,7 @@ fn blocks_and_heights_are_read(server: &mut PlayServer, op: Entity) {
     );
 }
 
-fn raining() -> Weather {
+pub(crate) fn raining() -> Weather {
     let weather = Weather {
         raining: true,
         ..Weather::default()
