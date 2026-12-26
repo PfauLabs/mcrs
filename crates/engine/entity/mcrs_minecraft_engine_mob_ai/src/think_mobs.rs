@@ -117,7 +117,7 @@ where
             AiStep::Skip
         };
         let memory = memory.into_inner();
-        let observed = memory.observe(
+        let view = memory.observe(
             self.panic_causes,
             &self.players,
             mob_ai.0.rules(),
@@ -125,7 +125,7 @@ where
             goals.mind_progress(&navigation),
             &sensed,
         );
-        let AiStep::Run { tick_count } = observed.step else {
+        let AiStep::Run { tick_count } = step else {
             return;
         };
         if !is_full_evaluation(tick_count, sensed.key.phase_offset()) {
@@ -135,7 +135,7 @@ where
             tick: self.tick,
             tick_count,
             seed: self.seed,
-            view: &observed.view,
+            view: &view,
             players: &self.players,
             world: &self.world,
         };
@@ -143,7 +143,7 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         mob_ai.0.evaluate(&turn, goals, &mut intents);
-        goals.finish_evaluation(navigation, observed.view.disabled, &mut intents);
+        goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(look) = &intents.look {
             control.into_inner().look(look);
         }

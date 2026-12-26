@@ -17,11 +17,6 @@ use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::Progress;
 
-pub(crate) struct Observed {
-    pub(crate) view: MobView,
-    pub(crate) step: AiStep,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AiStep {
     Run { tick_count: u64 },
@@ -44,7 +39,7 @@ impl AiMemory {
         step: AiStep,
         path: Progress,
         sensed: &Sensed<'_>,
-    ) -> Observed {
+    ) -> MobView {
         let position = sensed.body.position;
         let hits = sensed.hits.copied().unwrap_or_default();
         let struck_now = hits.strikes() != self.seen.strikes();
@@ -74,19 +69,16 @@ impl AiMemory {
             .into_iter()
             .filter(|(set, _)| *set)
             .fold(MobFlags::NONE, |flags, (_, flag)| flags.union(flag));
-        Observed {
-            view: MobView {
-                mob: sensed.id,
-                key: sensed.key,
-                position,
-                eye_height: sensed.eye_height,
-                flags,
-                idle_time: self.idle_time,
-                damage,
-                disabled: ControlFlags::NONE,
-                path,
-            },
-            step,
+        MobView {
+            mob: sensed.id,
+            key: sensed.key,
+            position,
+            eye_height: sensed.eye_height,
+            flags,
+            idle_time: self.idle_time,
+            damage,
+            disabled: ControlFlags::NONE,
+            path,
         }
     }
 
