@@ -38,6 +38,7 @@ struct Open<T: FrameTransform> {
     reading: Reading<T>,
     _connection: Option<oneshot::Receiver<()>>,
     waits: bool,
+    ended: Option<EndReason>,
 }
 
 impl<T: FrameTransform> Players<T> {
@@ -72,6 +73,7 @@ impl<T: FrameTransform> Players<T> {
                 reading,
                 _connection: connection,
                 waits: false,
+                ended: None,
             })),
         };
         if self.slots.len() <= token.index() {
@@ -123,10 +125,17 @@ impl<T: FrameTransform> Players<T> {
                     self.advance(token)
                 };
             }
-            Received::End | Received::Failed(_) if open.waits => return Next::Pause,
             Received::End => EndReason::PeerClosed,
             Received::Failed(kind) => EndReason::Io(kind),
         };
+        if open.waits {
+            open.ended = Some(reason);
+            return Next::Pause;
+        }
+        self.end(token, reason)
+    }
+
+    fn end(&mut self, token: Token, reason: EndReason) -> Next {
         if let Some(Session::Open(open)) = self.remove(token) {
             open.reading.end(reason);
         }
@@ -161,7 +170,10 @@ impl<T: FrameTransform> Players<T> {
             return Next::Read;
         };
         let next = match open.reading.advance(&mut spare) {
-            Ok(Step::NeedsBytes) => Next::Read,
+            Ok(Step::NeedsBytes) => match open.ended.take() {
+                Some(reason) => self.end(token, reason),
+                None => Next::Read,
+            },
             Ok(Step::Held | Step::Full) => {
                 open.waits = true;
                 self.waiting.push(token);

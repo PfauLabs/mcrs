@@ -712,6 +712,9 @@ impl<T: FrameTransform> FrameReader<T> {
                         continue;
                     }
                     *spare = decoding.take();
+                    if raw.is_empty() {
+                        *raw = BytesMut::new();
+                    }
                     return Ok(Step::NeedsBytes);
                 }
                 Err(error) => return Err(EndReason::Frame(error)),
@@ -744,9 +747,6 @@ impl<T: FrameTransform> FrameReader<T> {
     }
 
     fn receive(&mut self, bytes: &[u8]) {
-        if self.raw.is_empty() {
-            self.raw = BytesMut::new();
-        }
         self.raw.extend_from_slice(bytes);
         self.received(bytes.len());
     }
@@ -762,7 +762,6 @@ impl<T: FrameTransform> FrameReader<T> {
     async fn read_more<R: AsyncRead + Unpin>(&mut self, reader: &mut R) -> Result<(), EndReason> {
         let raw = &mut self.raw;
         let read = if raw.is_empty() {
-            *raw = BytesMut::new();
             read_idle(reader, raw).await
         } else {
             if raw.capacity() - raw.len() < MIN_READ_SIZE {

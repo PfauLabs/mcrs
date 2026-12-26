@@ -4,6 +4,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, ready};
 
+use rustix::io::Errno;
 use rustix::net::{SendFlags, Shutdown, send, shutdown};
 use tokio::io::unix::AsyncFd;
 use tokio::io::{AsyncWrite, Interest};
@@ -40,6 +41,13 @@ pub fn split(stream: TcpStream) -> io::Result<(ReadHalf, WriteHalf)> {
 }
 
 impl WriteHalf {
+    fn shutdown(&self) -> io::Result<()> {
+        match shutdown(&self.0.get_ref().0, Shutdown::Write) {
+            Ok(()) | Err(Errno::NOTCONN) => Ok(()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn poll_send(
         &self,
         cx: &mut Context<'_>,
@@ -60,6 +68,12 @@ impl WriteHalf {
                 Err(_would_block) => {}
             }
         }
+    }
+}
+
+impl Drop for WriteHalf {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
     }
 }
 
@@ -92,6 +106,6 @@ impl AsyncWrite for WriteHalf {
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Poll::Ready(Ok(shutdown(&self.0.get_ref().0, Shutdown::Write)?))
+        Poll::Ready(self.shutdown())
     }
 }

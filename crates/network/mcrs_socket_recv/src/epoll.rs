@@ -21,6 +21,7 @@ pub(crate) struct Epoll {
     poller: OwnedFd,
     slots: Slots<Next>,
     events: Vec<Event>,
+    failed: Vec<(Token, io::ErrorKind)>,
     bytes: Box<[u8]>,
 }
 
@@ -37,6 +38,7 @@ impl Epoll {
             poller,
             slots: Slots::new(),
             events: Vec::new(),
+            failed: Vec::new(),
             bytes: vec![0; BYTES_PER_PASS].into_boxed_slice(),
         })
     }
@@ -46,10 +48,12 @@ impl Epoll {
     }
 
     pub(crate) fn add(&mut self, socket: ReadHalf) -> io::Result<Token> {
-        let token = self.slots.add(socket, Next::Pause)?;
-        if let Err(error) = self.set(token, Next::Read) {
+        let token = self.slots.add(socket, Next::Read)?;
+        if let Some(slot) = self.slots.get_mut(token)
+            && let Err(error) = watch(&self.poller, &slot.socket, token)
+        {
             self.slots.remove(token);
-            return Err(error);
+            return Err(error.into());
         }
         Ok(token)
     }
@@ -59,12 +63,12 @@ impl Epoll {
             return Ok(());
         };
         match (mem::replace(&mut slot.state, next), next) {
-            (Next::Pause, Next::Read) => epoll::add(
-                &self.poller,
-                &slot.socket,
-                EventData::new_u64(token.into()),
-                EventFlags::IN | EventFlags::RDHUP,
-            )?,
+            (Next::Pause, Next::Read) => {
+                if let Err(error) = watch(&self.poller, &slot.socket, token) {
+                    slot.state = Next::Pause;
+                    self.failed.push((token, error.kind()));
+                }
+            }
             (Next::Read, Next::Pause | Next::Close) => epoll::delete(&self.poller, &slot.socket)?,
             _ => {}
         }
@@ -82,6 +86,11 @@ impl Epoll {
         if let Some(rest) = rest {
             thread::sleep(rest);
         }
+        let limit = if self.failed.is_empty() {
+            limit
+        } else {
+            Some(Duration::ZERO)
+        };
         let limit = limit
             .map(Timespec::try_from)
             .transpose()
@@ -111,6 +120,12 @@ impl Epoll {
             }
         }
         self.events = events;
+        for (token, kind) in mem::take(&mut self.failed) {
+            if self.slots.get_mut(token).is_some() {
+                let next = each(token, Received::Failed(kind));
+                self.set(token, next)?;
+            }
+        }
         Ok(pass)
     }
 
@@ -131,4 +146,13 @@ impl Epoll {
         let next = each(token, received);
         self.set(token, next)
     }
+}
+
+fn watch(poller: &OwnedFd, socket: &ReadHalf, token: Token) -> rustix::io::Result<()> {
+    epoll::add(
+        poller,
+        socket,
+        EventData::new_u64(token.into()),
+        EventFlags::IN | EventFlags::RDHUP,
+    )
 }

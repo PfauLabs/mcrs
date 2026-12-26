@@ -1,5 +1,6 @@
 use std::io;
 use std::os::fd::{AsFd, AsRawFd};
+use std::thread;
 use std::time::Duration;
 
 use io_uring::types::{CancelBuilder, Fd, SubmitArgs, Timespec};
@@ -17,6 +18,7 @@ const SUBMISSIONS: u32 = 256;
 const COMPLETIONS: u32 = 8192;
 const FLOOD_BUFFERS_PER_PASS: u32 = 32;
 const CANCEL: u64 = u64::MAX;
+const BUSY_PAUSE: Duration = Duration::from_millis(1);
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,7 +53,7 @@ impl Ring {
             .setup_defer_taskrun()
             .setup_cqsize(COMPLETIONS)
             .build(SUBMISSIONS)?;
-        let buffers = Buffers::new();
+        let buffers = Buffers::new()?;
         if let Err(error) = buffers.register(&ring.submitter()) {
             buffers.free();
             return Err(error);
@@ -141,7 +143,7 @@ impl Ring {
         // SAFETY: the entry has no pointer. Its socket stays open, because `settle` removes a slot
         // only when the kernel has no request for it, and `wake` lives as long as the ring.
         while unsafe { self.ring.submission().push(entry) }.is_err() {
-            self.ring.submit()?;
+            self.enter(0, None)?;
         }
         Ok(())
     }
@@ -170,7 +172,11 @@ impl Ring {
         match self.ring.submitter().submit_with_args(completions, &args) {
             Ok(_) => Ok(()),
             Err(error) => match Errno::from_io_error(&error) {
-                Some(Errno::TIME | Errno::INTR | Errno::BUSY) => Ok(()),
+                Some(Errno::TIME | Errno::INTR) => Ok(()),
+                Some(Errno::AGAIN | Errno::BUSY) => {
+                    thread::sleep(BUSY_PAUSE);
+                    Ok(())
+                }
                 _ => Err(error),
             },
         }
