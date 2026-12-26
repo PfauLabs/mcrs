@@ -710,7 +710,6 @@ fn read(pos: BlockPos, result: Result<BlockStateId, Unavailable>) -> Entry {
 fn expected_bodies(pos: BlockPos) -> [MessageBody<ProbeKinds>; 3] {
     [
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos,
             state: A_OTHER,

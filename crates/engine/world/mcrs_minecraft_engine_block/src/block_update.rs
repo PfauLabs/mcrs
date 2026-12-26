@@ -1,15 +1,14 @@
 use std::borrow::Cow;
 
-use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::prelude::{Commands, Res};
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
 };
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_simulation::BlockWrite;
 use mcrs_minecraft_volume::{BlockVolume, SectionBlocks};
 use mcrs_minecraft_wire::BlockStateNumber;
@@ -28,12 +27,30 @@ pub struct BroadcastMarks {
 impl BroadcastMarks {
     pub fn mark(&mut self, pos: BlockPos) {
         let section = SectionPos::from(pos);
-        let marks = self.sections.entry(section).or_insert_with(|| {
-            self.order.push(section);
-            Vec::new()
-        });
-        if !marks.contains(&pos) {
-            marks.push(pos);
+        self.sections
+            .entry(section)
+            .or_insert_with(|| {
+                self.order.push(section);
+                Vec::new()
+            })
+            .push(pos);
+    }
+
+    pub(crate) fn mark_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes {
+            self.mark(write.pos);
+        }
+    }
+
+    pub(crate) fn mark_client_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes.iter().filter(|write| reaches_clients(write)) {
+            self.mark(write.pos);
+        }
+    }
+
+    pub(crate) fn mark_silent_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes.iter().filter(|write| !reaches_clients(write)) {
+            self.mark(write.pos);
         }
     }
 
@@ -46,7 +63,7 @@ impl BroadcastMarks {
         changes: &mut MessageWriter<ColumnChange>,
     ) {
         for section in self.order.drain(..) {
-            let Some(marks) = self.sections.remove(&section) else {
+            let Some(mut marks) = self.sections.remove(&section) else {
                 continue;
             };
             let column = ColumnPos::from(section);
@@ -56,6 +73,8 @@ impl BroadcastMarks {
             let Ok(states) = blocks.section(section) else {
                 continue;
             };
+            marks.sort_unstable_by_key(|&pos| LocalPos::from(pos).index());
+            marks.dedup();
             changes.write(ColumnChange {
                 column,
                 payload: block_payload(section, &states, &marks),
@@ -73,6 +92,10 @@ impl BroadcastMarks {
             );
         }
     }
+}
+
+fn reaches_clients(write: &BlockWrite) -> bool {
+    write.flags.contains(BlockUpdateFlags::CLIENTS)
 }
 
 pub(crate) struct StepBlockEntities<'a> {
@@ -103,7 +126,7 @@ impl StepBlockEntities<'_> {
     }
 }
 
-fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
+pub(crate) fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
     blocks.block_index(old) != blocks.block_index(new)
 }
 
@@ -134,24 +157,4 @@ fn block_payload<S: SectionBlocks>(
         chunk_pos: section,
         blocks: Cow::Owned(entries),
     })
-}
-
-pub fn remove_replaced_block_entities(
-    mut placed: MessageReader<BlockPlaced>,
-    block_entities: BlockEntities,
-    blocks: Option<Res<Blocks>>,
-    mut commands: Commands,
-) {
-    let Some(blocks) = blocks else {
-        placed.clear();
-        return;
-    };
-    for placed in placed.read() {
-        if !replaces_block(&blocks, placed.old_state, placed.new_state) {
-            continue;
-        }
-        if let Some((entity, _)) = block_entities.at(placed.chunk, placed.block_pos) {
-            commands.entity(entity).try_despawn();
-        }
-    }
 }

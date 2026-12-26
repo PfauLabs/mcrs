@@ -52,8 +52,10 @@ The design before this RFD had these faults.
 Each statement is a read of the code unless it says otherwise.
 
 - The kernel reads the block storage in place, through `BlockWorld` over `WorldView`.
-- A block write of the tick is a `BlockSetRequest`. `run_block_simulation` applies it in
-  `TickSet::WorldWrite`. So the pass and the AI read the blocks of the end of the previous tick.
+- A block write is a turn of `apply_blocks` or a `BlockSetRequest`. A placement or a break of a player
+  is in the world before the next packet of the dimension ([RFD 65](0065-block-rules-and-placement-writes.md)).
+  `run_block_simulation` applies the other writes in `TickSet::WorldWrite`. So the pass and the AI
+  read the blocks of the end of the previous tick with the writes of the players of this tick.
 - The AI applies a decision in the tick in which it makes it. It runs after `TickSet::ClientInput`
   and before `TickSet::Simulate` (AIT-LAG-013).
 - No crate has a passenger or a vehicle relation.
@@ -351,8 +353,9 @@ parameter.
   So a selector does not find a player that an earlier command killed.
 - State of an apply system that lives longer than one run is in a resource, not in a `Local`.
 
-Some effects still apply in a later phase (open question 5). They are the spawn of `summon`, the
-block write of `fill`, and a change across worlds.
+Some effects still apply in a later phase (open question 5). They are the spawn of `summon` and a
+change across worlds. The block write of `fill` does not wait: the command runs one block turn
+([RFD 65](0065-block-rules-and-placement-writes.md)).
 
 ### The health and the timers
 
@@ -520,8 +523,19 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A body outside the grid, such as an item, has no own row and gets no push.
 - The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
   no body. A mob that touches a player gets the push and counts the player in its crowd.
-- A packet handler runs before the rebuild, so it reads the rows of the previous tick. It takes the
-  bounds from the components of the entity and grows its query by a margin.
+- A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
+  placement and an attack thus read `LiveBodies` of `mcrs_minecraft_engine_body_query`. It reads four
+  sources, and the box of each body comes from its components:
+  - the grid gives the bodies within 1 block of the area. Each row holds the entity of its body;
+  - `StrayedBodies` gives the living bodies that the grid does not describe: a body that spawned,
+    teleported or got a new scale after the last rebuild, or that moved more than 1 block. The motion
+    crate writes it, and the rebuild clears it;
+  - each player of the dimension is tested at its current position, without the grid;
+  - the falling blocks and the primed TNT, which have no row. An attack does not need them.
+- The test of the positions of the players costs about 4 us for 2000 players in one dimension,
+  measured on an M4 Max. Each placement and each sweep pays it.
+- A placement also tests the position of each falling block and each primed TNT, before it calculates
+  a box. 2000 falling blocks in one dimension add about 4.5 us to one placement.
 
 ### Blocks of a side
 
@@ -710,7 +724,7 @@ The design needs these edits:
    armor decides.
 4. **The owner of the arm swing of the client.** One swing component for both views of the client
    has no issue yet.
-5. **The effects of a command that wait.** The spawn of `summon`, the block write of `fill`, a
+5. **The effects of a command that wait.** The spawn of `summon`, a
    change across worlds, and a command from another world. Each needs an issue. The spawn comes
    first.
 6. **The readers of a death by a command.** For the spec author: do the drops of a death exist
@@ -760,7 +774,6 @@ The design needs these edits:
 ## Notes
 
 2026-12-26: RFD 84 supersedes a part of this RFD. The body grid no longer exists in each tick.
-A tick builds it only for a reader: a body that moves, a request to place a block, or an attack
-between players. A tick without a reader releases the grid and its buffers. Thus a packet handler
-can find no rows of the previous tick. The bound on allocations in section "The body grid" holds
-only while readers exist.
+A tick builds it only when the dimension has a living body that is not a player. Another tick
+releases the grid and its buffers. The bound on allocations in section "The body grid" holds only
+while the grid exists.

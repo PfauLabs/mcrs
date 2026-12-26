@@ -7,10 +7,10 @@ use bevy_ecs::system::Single;
 use bevy_ecs::world::Ref;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::replaceable_beside;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -30,8 +30,6 @@ use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::{Age, BodyState};
-use mcrs_minecraft_volume::BlockVolume;
-use mcrs_minecraft_volume::Unavailable;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -60,12 +58,7 @@ pub(crate) fn decide_falls(
     let Some(view) = world.get(dimension) else {
         return;
     };
-    let void_air = definitions.default_state_of(Block::VoidAir.id());
-    let state_at = |pos: BlockPos| match view.block(pos) {
-        Ok(state) => Some(state),
-        Err(Unavailable::Outside) => Some(void_air),
-        Err(_) => None,
-    };
+    let state_at = |pos: BlockPos| block_or_void(&view, &definitions, pos).ok();
     let tick = Tick {
         rules: &rules,
         definitions: &definitions,

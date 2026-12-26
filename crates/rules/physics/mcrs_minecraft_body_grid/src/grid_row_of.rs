@@ -9,14 +9,20 @@ use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BodyIds {
+    pub key: EntityUuid,
+    pub id: EntityId,
+    pub host: u64,
+}
+
 #[must_use]
 pub fn grid_row(
-    key: EntityUuid,
+    BodyIds { key, id, host }: BodyIds,
     body: &BodyState,
     path: MovePath,
     motion: &MotionRow,
     scale: f64,
-    id: EntityId,
     flags: GridFlags,
 ) -> GridRow {
     let dimensions = motion.dimensions.scaled(scale as f32);
@@ -33,6 +39,7 @@ pub fn grid_row(
         height: dimensions.height,
         key,
         id,
+        host,
         root_vehicle: id,
         team: TeamSlot::default(),
         flags,

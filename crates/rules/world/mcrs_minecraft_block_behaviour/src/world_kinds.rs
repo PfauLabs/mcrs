@@ -27,8 +27,25 @@ const RAILS: [Block; 4] = [
 #[derive(Clone, Copy, Debug)]
 pub struct WorldFacts<'a> {
     definitions: &'a BlockDefinitions,
+    known: &'a KnownStates,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct KnownStates {
     void_air: BlockStateId,
     wire: Option<WireLayout>,
+}
+
+impl KnownStates {
+    #[must_use]
+    pub fn of(definitions: &BlockDefinitions) -> Self {
+        Self {
+            void_air: definitions.default_state_of(Block::VoidAir.id()),
+            wire: definitions
+                .entry(Block::RedstoneWire.id())
+                .and_then(WireLayout::of),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -76,14 +93,8 @@ impl WireLayout {
 
 impl<'a> WorldFacts<'a> {
     #[must_use]
-    pub fn new(definitions: &'a BlockDefinitions) -> Self {
-        Self {
-            definitions,
-            void_air: definitions.default_state_of(Block::VoidAir.id()),
-            wire: definitions
-                .entry(Block::RedstoneWire.id())
-                .and_then(WireLayout::of),
-        }
+    pub fn new(definitions: &'a BlockDefinitions, known: &'a KnownStates) -> Self {
+        Self { definitions, known }
     }
 
     fn is_block(&self, state: BlockStateId, block: Block) -> bool {
@@ -107,7 +118,7 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
     }
 
     fn void_air(&self) -> BlockStateId {
-        self.void_air
+        self.known.void_air
     }
 
     fn is_air(&self, state: BlockStateId) -> bool {
@@ -138,7 +149,9 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
             Direction::West => 3,
             Direction::Down | Direction::Up => return false,
         };
-        self.wire.is_some_and(|wire| wire.connects(state, side))
+        self.known
+            .wire
+            .is_some_and(|wire| wire.connects(state, side))
     }
 
     fn is_comparator(&self, state: BlockStateId) -> bool {
@@ -201,7 +214,8 @@ mod tests {
     #[test]
     fn wire_connects_reads_each_side_of_the_state() {
         let definitions: &BlockDefinitions = &test_corpus().0;
-        let facts = WorldFacts::new(definitions);
+        let known = KnownStates::of(definitions);
+        let facts = WorldFacts::new(definitions, &known);
         let wire = definitions.entry(Block::RedstoneWire.id()).unwrap();
         let state = [
             ("north", "side"),

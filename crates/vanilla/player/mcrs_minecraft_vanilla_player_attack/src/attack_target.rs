@@ -3,12 +3,11 @@ use bevy_ecs::{
     query::{Has, QueryData, With},
     system::{Query, Res, SystemParam},
 };
-use glam::DVec3;
-use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{Body, body_dimensions};
+use mcrs_minecraft_engine_entity_motion::{Body, body_bounds};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerBody, TeleportSync};
@@ -16,9 +15,6 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_replication::wire_id;
-
-const STALE_ROW_MARGIN: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TargetClass {
@@ -66,7 +62,6 @@ pub(crate) struct PlayerTarget {
 impl PlayerTargetItem<'_, '_> {
     fn target(&self) -> Target {
         let position = self.transform.translation;
-        let dimensions = self.body.dimensions();
         Target {
             hit: HitTarget {
                 entity: self.entity,
@@ -77,7 +72,7 @@ impl PlayerTargetItem<'_, '_> {
             alive: !self.dying,
             living: true,
             spectator: self.mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
-            bounds: Aabb::of_body(position, dimensions.width, dimensions.height),
+            bounds: self.body.bounds(position),
         }
     }
 }
@@ -95,19 +90,18 @@ pub(crate) struct BodyTarget {
 
 impl BodyTargetItem<'_, '_> {
     fn target(&self) -> Option<Target> {
-        let position = self.body.state().position;
-        let dimensions = body_dimensions(*self.kind, self.attributes)?;
+        let bounds = body_bounds(self.body, *self.kind, self.attributes)?;
         Some(Target {
             hit: HitTarget {
                 entity: self.entity,
                 key: *self.key,
-                position,
+                position: self.body.state().position,
             },
             kind: *self.kind,
             alive: !self.dying,
             living: self.living,
             spectator: false,
-            bounds: Aabb::of_body(position, dimensions.width, dimensions.height),
+            bounds,
         })
     }
 }
@@ -118,7 +112,7 @@ pub(crate) struct Targets<'w, 's> {
     bodies: Query<'w, 's, BodyTarget>,
     teleports: Query<'w, 's, &'static TeleportSync>,
     ids: Option<Res<'w, NetworkIds>>,
-    grid: Option<Res<'w, BodyGrid>>,
+    live: LiveBodies<'w, 's>,
 }
 
 impl Targets<'_, '_> {
@@ -142,13 +136,9 @@ impl Targets<'_, '_> {
     }
 
     pub(crate) fn living_in(&self, area: Aabb, mut each: impl FnMut(Target)) {
-        let (Some(ids), Some(grid)) = (self.ids.as_deref(), self.grid.as_deref()) else {
-            return;
-        };
-        grid.rows_in(area.inflate(DVec3::splat(STALE_ROW_MARGIN)), |row| {
-            let target = ids
-                .get(wire_id(row.id).0)
-                .and_then(|entity| self.of_entity(entity))
+        self.live.near(area, |entity| {
+            let target = self
+                .of_entity(entity)
                 .filter(|target| target.living && target.bounds.intersects(&area));
             if let Some(target) = target {
                 each(target);

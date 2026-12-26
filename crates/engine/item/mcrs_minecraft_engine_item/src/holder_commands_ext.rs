@@ -5,11 +5,9 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use bevy_ecs::world::World;
-use bevy_math::DVec3;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::Gift;
-use crate::give::Overflow;
 use crate::give::give;
 use crate::placement::Placement;
 use crate::spawn_stack::spawn_stack;
@@ -22,8 +20,6 @@ use mcrs_minecraft_engine_slots::write_slot_changed;
 pub trait HolderCommandsExt {
     fn give(&mut self, gift: impl Into<Gift>) -> &mut Self;
 
-    fn give_or_drop(&mut self, gift: impl Into<Gift>, pos: DVec3) -> &mut Self;
-
     fn load_inventory(&mut self, values: Vec<Option<ItemStack>>) -> &mut Self;
 }
 
@@ -32,15 +28,7 @@ impl HolderCommandsExt for EntityCommands<'_> {
         let gift = gift.into();
         self.queue_silenced(move |entity: EntityWorldMut| {
             let holder = entity.id();
-            give(entity.into_world_mut(), holder, gift, Overflow::Keep);
-        })
-    }
-
-    fn give_or_drop(&mut self, gift: impl Into<Gift>, pos: DVec3) -> &mut Self {
-        let gift = gift.into();
-        self.queue_silenced(move |entity: EntityWorldMut| {
-            let holder = entity.id();
-            give(entity.into_world_mut(), holder, gift, Overflow::Drop(pos));
+            give(entity.into_world_mut(), holder, gift);
         })
     }
 

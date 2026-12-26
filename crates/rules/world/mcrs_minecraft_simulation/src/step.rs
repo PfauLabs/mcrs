@@ -1,11 +1,11 @@
 use crate::SimulationVolume;
 use crate::access::SimulatedSections;
 use crate::cx::{Cx, Lane, bump};
-use crate::message::{Message, MessageBody, PlaceWrite};
+use crate::message::{Message, MessageBody};
 use crate::output::{StepError, StepOutput};
 use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_random_tick::TickKey;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::Collected;
@@ -31,12 +31,16 @@ fn delivers_events<V: SimulatedSections>(volume: &V, section: SectionPos) -> boo
 
 fn validate<K: Kinds, V: Volume>(volume: &V, inbound: &[Message<K>]) -> Result<(), StepError> {
     for message in inbound {
-        let section = message.section();
-        if matches!(volume.access(section), Access::Read | Access::Foreign) {
-            return Err(StepError::NotOwned { section });
-        }
+        check_owned(volume, message.section())?;
     }
     Ok(())
+}
+
+fn check_owned<V: Volume>(volume: &V, section: SectionPos) -> Result<(), StepError> {
+    match volume.access(section) {
+        Access::Read | Access::Foreign => Err(StepError::NotOwned { section }),
+        Access::Write | Access::Unloaded | Access::Outside => Ok(()),
+    }
 }
 
 pub fn step<K, V, F, B, P, O>(
@@ -52,11 +56,14 @@ where
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
+    O: Occupants,
     P: OrderingPolicy,
 {
     state.shard.chain.reset();
     validate(&*volume, input.inbound)?;
+    if let Some(place) = &input.place {
+        check_owned(&*volume, SectionPos::from(place.write.request.clicked))?;
+    }
     let mut cx = Cx::new(state, volume, out, env, at.now);
     ingress(&mut cx, input);
     match at.phase {
@@ -78,12 +85,12 @@ where
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
+    O: Occupants,
 {
     let mut rest = input.inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
-            apply(cx, *first, input.places, input.bodies);
+            apply(cx, *first);
             rest = tail;
             continue;
         }
@@ -94,7 +101,10 @@ where
         cx.seed_chain(run);
         rest = after;
     }
-    cx.run_follow_ups(None);
+    if let Some(place) = input.place {
+        cx.place(place, input.bodies);
+    }
+    cx.run_follow_ups();
 }
 
 fn block_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
@@ -181,41 +191,23 @@ where
     }
 }
 
-pub(crate) fn apply<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B>,
-    message: Message<K>,
-    places: &[PlaceWrite],
-    bodies: &O,
-) where
+pub(crate) fn apply<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, message: Message<K>)
+where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     cx.shard.clock.observe(message.stamp);
     let sequence = message.stamp;
     match message.body {
         MessageBody::Set {
-            id,
             kind,
             pos,
             state,
             flags,
             limit,
-        } => cx.write(id, kind, pos, state, flags, limit),
-        MessageBody::FollowUp { writes, .. } => cx.run_follow_ups(Some(writes)),
-        MessageBody::Place {
-            id,
-            clicked,
-            index,
-            limit,
-        } => {
-            let write = usize::try_from(index)
-                .ok()
-                .and_then(|index| places.get(index));
-            cx.place(id, clicked, limit, write, bodies);
-        }
+        } => cx.write(kind, pos, state, flags, limit),
         MessageBody::BlockTick {
             pos,
             block,

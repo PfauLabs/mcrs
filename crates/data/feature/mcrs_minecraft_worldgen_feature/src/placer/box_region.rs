@@ -95,7 +95,7 @@ impl BoxRegion {
 
     pub fn clear(&mut self) {
         let air = test_state(self.world.air);
-        for y in self.blocks.bounds().min.y..=self.blocks.bounds().max.y {
+        for y in self.blocks.block_ys() {
             self.blocks.fill_layer(y, air);
         }
     }

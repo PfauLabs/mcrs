@@ -12,7 +12,7 @@ rules by id (`STK-*`) and does not state them again.
 | item component `T` | authoritative truth | a system (`Query<&mut T>`), `set`, `unset`, `reset` |
 | `Removed` | authoritative truth | `set`, `unset`, `reset`, the spawn command |
 | `InSlot` | authoritative truth of the placement | the placement commands |
-| `Dropped` | authoritative truth of the placement | `drop_at`, `give_or_drop` |
+| `Dropped` | authoritative truth of the placement | `drop_at` |
 | `Selected` | authoritative truth | the system that reads the input of the holder |
 | `Slots` | materialized: the index from a slot number to the stack | the hooks of `InSlot` |
 | occupancy mask | materialized: one bit for each slot of `Slots` | the hooks of `InSlot` |

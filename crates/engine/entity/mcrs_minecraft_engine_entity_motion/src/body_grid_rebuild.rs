@@ -1,5 +1,5 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::message::Messages;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
@@ -11,19 +11,18 @@ use bevy_tasks::TaskPool;
 use bevy_utils::Parallel;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_body_grid::BodyGridRequest;
+use mcrs_minecraft_body_grid::BodyIds;
 use mcrs_minecraft_body_grid::TileRows;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_collision_query::{GridFlags, GridRow, PushTargets, TeamSlot};
-use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{PlayerBody, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_tick::messages_pending;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -42,6 +41,7 @@ type GridPlayers<'w, 's> = Query<
     'w,
     's,
     (
+        Entity,
         &'static EntityUuid,
         &'static Owner,
         &'static Transform,
@@ -58,27 +58,30 @@ pub(crate) struct RebuildParts {
     parts: Vec<TileRows>,
 }
 
-pub(crate) fn grid_read(
-    movers: Query<(), Movers>,
-    places: Res<Messages<BlockPlaceRequest>>,
-    requests: Res<Messages<BodyGridRequest>>,
-) -> bool {
-    !movers.is_empty() || messages_pending(places) || messages_pending(requests)
+pub(crate) fn bodies_move(movers: Query<(), Movers>) -> bool {
+    !movers.is_empty()
 }
 
-pub(crate) fn grid_held(grid: Res<BodyGrid>) -> bool {
-    !grid.is_empty()
+pub(crate) fn grid_held(grid: Res<BodyGrid>, strayed: Res<StrayedBodies>) -> bool {
+    !grid.is_empty() || !strayed.is_empty()
 }
 
-pub(crate) fn release_body_grid(mut grid: ResMut<BodyGrid>, mut buffers: ResMut<RebuildParts>) {
+pub(crate) fn release_body_grid(
+    mut grid: ResMut<BodyGrid>,
+    mut strayed: ResMut<StrayedBodies>,
+    mut buffers: ResMut<RebuildParts>,
+) {
     grid.set_if_neq(BodyGrid::default());
+    strayed.clear();
     *buffers = RebuildParts::default();
 }
 
 pub(crate) fn rebuild_body_grid(
     mut grid: ResMut<BodyGrid>,
+    mut strayed: ResMut<StrayedBodies>,
     bodies: Query<
         (
+            Entity,
             &EntityUuid,
             &Body,
             &StepOutcome,
@@ -92,24 +95,28 @@ pub(crate) fn rebuild_body_grid(
     players: GridPlayers,
     mut buffers: ResMut<RebuildParts>,
 ) {
+    strayed.clear();
     let RebuildParts { gathered, parts } = &mut *buffers;
     let located = &*grid;
     let gathering = &*gathered;
     bodies.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, body, outcome, &entity_type, id, attributes, dying)| {
+        |part, (entity, key, body, outcome, &entity_type, id, attributes, dying)| {
             let Some(motion) = motion_row(entity_type) else {
                 return;
             };
             let scale = attributes.instances().value_or_default(Attribute::Scale);
             let flags = living_flags(liveness(dying));
             let row = grid_row(
-                *key,
+                BodyIds {
+                    key: *key,
+                    id: id.0,
+                    host: entity.to_bits(),
+                },
                 body.state(),
                 outcome.path,
                 &motion,
                 scale,
-                id.0,
                 flags,
             );
             located.stage(part, row);
@@ -117,7 +124,7 @@ pub(crate) fn rebuild_body_grid(
     );
     players.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (key, &Owner(session), transform, mode, body, dying)| {
+        |part, (entity, key, &Owner(session), transform, mode, body, dying)| {
             if dying.is_some_and(|dying| dying.state().corpse_removed()) {
                 return;
             }
@@ -139,6 +146,7 @@ pub(crate) fn rebuild_body_grid(
                 height: dimensions.height,
                 key: *key,
                 id,
+                host: entity.to_bits(),
                 root_vehicle: id,
                 team: TeamSlot::default(),
                 flags: GridFlags::PLAYER | mode | living_flags(liveness(dying)),

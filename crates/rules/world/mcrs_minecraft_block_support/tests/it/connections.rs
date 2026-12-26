@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_behaviour::{
-    BlockFacts, PlaceRequest, WorldFacts, WorldKinds, WriteIdSequence, WriteKind,
+    BlockFacts, KnownStates, PlaceRequest, WorldFacts, WorldKinds, WriteKind,
 };
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
@@ -19,7 +19,7 @@ use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
 use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceWrite,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceInput, PlaceWrite,
     SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest, step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
@@ -50,6 +50,8 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
             },
         )
     });
+
+static KNOWN: LazyLock<KnownStates> = LazyLock::new(|| KnownStates::of(RULES.0));
 
 struct Host(SparseVolume);
 
@@ -136,7 +138,7 @@ impl Default for World {
             shard: BlockShard::new(),
             block_ticks: TickQueue::new(),
             fluid_ticks: TickQueue::new(),
-            facts: WorldFacts::new(RULES.0),
+            facts: WorldFacts::new(RULES.0, &KNOWN),
             config: KernelConfig::default(),
             now: 1,
             counter: 0,
@@ -158,10 +160,15 @@ impl World {
     }
 
     fn step(&mut self, phase: Phase, inbound: &[Message<WorldKinds>]) {
-        self.step_with(phase, inbound, &[]);
+        self.step_with(phase, inbound, None);
     }
 
-    fn step_with(&mut self, phase: Phase, inbound: &[Message<WorldKinds>], places: &[PlaceWrite]) {
+    fn step_with(
+        &mut self,
+        phase: Phase,
+        inbound: &[Message<WorldKinds>],
+        place: Option<PlaceInput>,
+    ) {
         let env = Env {
             partition: ShardId(0),
             facts: &self.facts,
@@ -184,7 +191,7 @@ impl World {
             &env,
             PhaseInput {
                 inbound,
-                places,
+                place,
                 bodies: &NoBodies,
             },
             &mut out,
@@ -209,7 +216,6 @@ impl World {
                 .unwrap_or_else(|| panic!("no property {name}={value} on {current:?}"))
         });
         let set = self.message(MessageBody::Set {
-            id: None,
             kind: WriteKind::Adapt { listed: names },
             pos,
             state: listed,
@@ -226,7 +232,6 @@ impl World {
 
     fn strict(&mut self, pos: BlockPos, state: BlockStateId) {
         let set = self.message(MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos,
             state,
@@ -250,13 +255,11 @@ impl World {
             placer: EntityUuid::default(),
             bounds: Aabb::new(DVec3::splat(-1000.0), DVec3::splat(-999.0)),
         };
-        let place = self.message(MessageBody::Place {
-            id: WriteIdSequence::default().allocate(),
-            clicked: pos,
-            index: 0,
+        let place = PlaceInput {
+            write: &write,
             limit: CASCADE_LIMIT,
-        });
-        self.step_with(Phase::Ingress, &[place], &[write]);
+        };
+        self.step_with(Phase::Ingress, &[], Some(place));
     }
 
     fn wait(&mut self, ticks: u32) {

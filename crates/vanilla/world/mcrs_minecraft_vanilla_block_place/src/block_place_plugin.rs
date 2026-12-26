@@ -1,30 +1,22 @@
-use bevy_app::{App, FixedUpdate, Plugin};
+use std::ops::RangeInclusive;
+
+use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
-use bevy_ecs::world::EntityWorldMut;
-use bevy_math::DVec3;
+use bevy_ecs::system::{Commands, In, Query, Res};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_block_behaviour::{PlaceRequest, WriteId, WriteResult};
+use mcrs_minecraft_block_behaviour::PlaceRequest;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{
-    BlockSimulationSet, PendingBlocks, UseItemOnRequest, block_state, in_reach, reach,
-};
-use mcrs_minecraft_engine_block_update::{
-    BlockPlaceRequest, BlockSetRequest, BlockWriteOutcome, WriteAnswerSet, WriteIds,
+    BlockCommandsExt, BlockTurn, TurnResult, UseItemOnRequest, block_or_void, block_state,
+    in_reach, reach,
 };
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_item::{
-    HolderCommandsExt, StackCommandsExt, Stacks, capacity, spawn_stack,
-};
+use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
@@ -33,25 +25,23 @@ use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
-use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_item_stack::{Count, ItemStack};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_simulation::PlaceWrite;
 use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
-use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
+use mcrs_minecraft_volume::{BlockVolume, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
-use rustc_hash::FxHashMap;
 
 use crate::adventure_rules::{AdventureRules, Clicked};
 use crate::pick_block::pick_block;
@@ -62,23 +52,9 @@ pub struct BlockPlacePlugin;
 
 impl Plugin for BlockPlacePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<SwingPlayer>()
-            .add_message::<PlayerInventoryAction>()
-            .add_message::<BlockWriteOutcome>()
-            .add_message::<BlockPlaceRequest>()
-            .init_resource::<WriteIds>()
-            .init_resource::<PlaceAnswers>()
+        app.add_message::<PlayerInventoryAction>()
             .add_observer(request_placement)
-            .add_observer(pick_block)
-            .add_systems(
-                FixedUpdate,
-                answer_placements
-                    .run_if(answers_pending)
-                    .in_set(TickSet::WorldWrite)
-                    .in_set(WriteAnswerSet::Placement)
-                    .after(BlockSimulationSet)
-                    .before(DamageSet::Collect),
-            );
+            .add_observer(pick_block);
     }
 }
 
@@ -109,61 +85,33 @@ type PlacerItem<'a> = (
     Option<&'a Selected>,
 );
 
-struct Taken {
-    id: WriteId,
-    player: Entity,
-    slot: u16,
-    stack: Entity,
-    item: Option<ItemStack>,
-    room: u8,
-    at: DVec3,
-    swing: SwingPlayer,
-}
-
-struct Answer {
-    session: PlayerSession,
+#[derive(Clone, Copy)]
+struct Requested {
     dimension: Entity,
-    face: Direction,
-    clicked: BlockPos,
-    adjacent: BlockPos,
-    heights: (i32, i32),
-    void_air: BlockStateId,
-    limit_message: bool,
-    taken: Option<Taken>,
-    result: Option<WriteResult>,
-}
-
-#[derive(Resource, Default)]
-struct PlaceAnswers(Vec<Answer>);
-
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
-fn answers_pending(answers: Res<PlaceAnswers>) -> bool {
-    !answers.0.is_empty()
+    spends: Option<Entity>,
+    swing: SwingPlayer,
+    refresh: Refresh,
 }
 
 #[expect(
     clippy::too_many_lines,
-    reason = "the checks of PLC-ORD-001 that read no block run in their order over one request"
+    reason = "the checks of PLC-ORD-001 that need no target run in their order over one request"
 )]
 fn request_placement(
-    requested: On<UseItemOnRequest>,
+    used: On<UseItemOnRequest>,
     placers: Query<PlacerItem>,
-    mut stacks: Stacks,
+    stacks: Stacks,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
     items: Option<Res<Items>>,
     adventure: AdventureRules,
-    writes: PendingBlocks,
     mut packets: MessageWriter<OutboundPlayerPacket>,
-    mut places: MessageWriter<BlockPlaceRequest>,
-    mut ids: ResMut<WriteIds>,
-    mut answers: ResMut<PlaceAnswers>,
     mut commands: Commands,
 ) {
     let (Some(definitions), Some(items)) = (definitions, items) else {
         return;
     };
-    let request = requested.event();
+    let request = used.event();
     if request.sequence.0 < 0 {
         return;
     }
@@ -196,19 +144,16 @@ fn request_placement(
     let Some(view) = world.get(dimension.0) else {
         return;
     };
-    let bounds = view.bounds();
-    let heights = (bounds.min.y, bounds.max.y);
-    if !(heights.0..=heights.1).contains(&clicked.y) {
-        let side = if clicked.y > heights.1 {
+    let heights = view.block_ys();
+    if !heights.contains(&clicked.y) {
+        let side = if clicked.y > *heights.end() {
             Direction::Up
         } else {
             Direction::Down
         };
-        packets.write_batch(height_message(session, side, heights));
+        packets.write_batch(height_message(session, side, &heights));
         return;
     }
-    let void_air = definitions.default_state_of(Block::VoidAir.id());
-    let adjacent = clicked + request.face.normal();
     let slot = match request.hand {
         Hand::Main => selected.map(|selected| u16::from(selected.0)),
         Hand::Off => Some(OFF_HAND),
@@ -231,7 +176,7 @@ fn request_placement(
     };
     let passes = |stack: Entity, block: Id<Block>| {
         let can_place_on = mode.0 != GameMode::Adventure
-            || writes.block(&view, clicked).is_ok_and(|state| {
+            || view.block(clicked).is_ok_and(|state| {
                 adventure.allows(
                     &stacks,
                     stack,
@@ -240,225 +185,94 @@ fn request_placement(
                         dimension: dimension.0,
                         pos: clicked,
                         state,
-                        entity_current: !writes.is_pending(clicked),
                     },
                 )
             });
         can_place_on && placer.allows(block)
     };
-    let accepted = held
-        .filter(|&(stack, ref item)| !teleporting && passes(stack, item.block))
-        .zip(slot);
-    let taken = accepted.map(|((stack, item), slot)| {
-        let consumes = mode.0 != GameMode::Creative;
-        let returned = consumes.then(|| one_of(&mut stacks, stack)).flatten();
-        if consumes {
-            commands.entity(stack).consume(1);
-        }
-        let id = ids.allocate();
-        places.write(BlockPlaceRequest {
-            id,
-            dimension: dimension.0,
-            request: PlaceRequest {
-                clicked,
-                face: request.face,
-                cursor: request.cursor.to_array(),
-                yaw: transform.rotation.yaw(),
-                pitch: transform.rotation.pitch(),
-                sneaking: shift.is_some_and(|shift| shift.0),
-                held: item.state,
-            },
-            placer: *uuid,
-            bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
-            recursion_left: BlockSetRequest::RECURSION_LIMIT,
-        });
-        Taken {
-            id,
-            player: request.entity,
-            slot,
-            stack,
-            item: returned,
-            room: capacity(&stacks, stack),
-            at: transform.translation,
-            swing: placement_swing(request.entity, request.hand, item.interact),
-        }
-    });
-    answers.0.push(Answer {
+    let accepted = held.filter(|&(stack, ref item)| !teleporting && passes(stack, item.block));
+    let refresh = Refresh {
         session,
-        dimension: dimension.0,
         face: request.face,
         clicked,
-        adjacent,
-        heights,
-        void_air,
-        limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, heights),
-        taken,
-        result: None,
-    });
+        limit_message: (holds_block || ignites) && at_limit(request.face, clicked.y, &heights),
+    };
+    let Some((stack, item)) = accepted else {
+        refresh.refuse(&view, &mut packets);
+        refresh.send(&view, &definitions, &mut packets);
+        return;
+    };
+    let requested = Requested {
+        dimension: dimension.0,
+        spends: (mode.0 != GameMode::Creative).then_some(stack),
+        swing: placement_swing(request.entity, request.hand, item.interact),
+        refresh,
+    };
+    let place = PlaceWrite {
+        request: PlaceRequest {
+            clicked,
+            face: request.face,
+            cursor: request.cursor.to_array(),
+            yaw: transform.rotation.yaw(),
+            pitch: transform.rotation.pitch(),
+            sneaking: shift.is_some_and(|shift| shift.0),
+            held: item.state,
+        },
+        placer: *uuid,
+        bounds: body.bounds(transform.translation),
+    };
+    commands.apply_blocks_then(BlockTurn::Place(place), answer_placement, requested);
 }
 
-fn one_of(stacks: &mut Stacks, stack: Entity) -> Option<ItemStack> {
-    let mut value = stacks.to_value(stack)?;
-    value.set_count(Count::new(1)?);
-    Some(value)
-}
-
-fn answer_placements(
-    mut outcomes: MessageReader<BlockWriteOutcome>,
-    mut answers: ResMut<PlaceAnswers>,
+fn answer_placement(
+    In((result, requested)): In<(TurnResult, Requested)>,
     world: WorldView,
+    definitions: Option<Res<Blocks>>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
-    mut swings: MessageWriter<SwingPlayer>,
-    mut waiting: Local<FxHashMap<WriteId, usize>>,
-    mut hands: Hands,
+    mut commands: Commands,
 ) {
-    waiting.clear();
-    for (index, answer) in answers.0.iter().enumerate() {
-        if let Some(taken) = &answer.taken {
-            waiting.insert(taken.id, index);
+    let placed = result.is_ok_and(|report| report.changed > 0);
+    if placed {
+        commands.trigger(requested.swing);
+        if let Some(stack) = requested.spends {
+            commands.entity(stack).consume(1);
         }
     }
-    for outcome in outcomes.read() {
-        let Some(&index) = waiting.get(&outcome.id) else {
-            continue;
-        };
-        if let Some(answer) = answers.0.get_mut(index)
-            && answer.dimension == outcome.dimension
-        {
-            answer.result = Some(outcome.result);
+    let refresh = requested.refresh;
+    if let (Some(view), Some(definitions)) = (world.get(requested.dimension), definitions) {
+        if !placed {
+            refresh.refuse(&view, &mut packets);
         }
+        refresh.send(&view, &definitions, &mut packets);
     }
-    for answer in answers.0.drain(..) {
-        let placed = matches!(
-            answer.result,
-            Some(WriteResult::Written { changed: true, .. })
-        );
-        match answer.taken {
-            Some(taken) if placed => {
-                swings.write(taken.swing);
-            }
-            taken => {
-                if let Some(taken) = taken {
-                    hands.give_back(taken);
-                }
-                if answer.limit_message {
-                    packets.write_batch(height_message(
-                        answer.session,
-                        answer.face,
-                        answer.heights,
-                    ));
-                }
-            }
-        }
-        let Some(view) = world.get(answer.dimension) else {
-            continue;
-        };
-        for pos in [answer.clicked, answer.adjacent] {
-            let state = match view.block(pos) {
-                Err(Unavailable::Outside) => Ok(answer.void_air),
-                other => other,
-            };
-            if let Ok(state) = state {
-                packets.write(to(answer.session, block_state(pos, state)));
-            }
-        }
-    }
-    hands.spawn_returned();
 }
 
-#[derive(SystemParam)]
-struct Hands<'w, 's> {
-    holders: Query<'w, 's, &'static Slots>,
-    stacks: Stacks<'w, 's>,
-    returned: Local<'s, FxHashMap<Entity, u8>>,
-    spawned: Local<'s, Vec<Returned>>,
-    commands: Commands<'w, 's>,
+#[derive(Clone, Copy)]
+struct Refresh {
+    session: PlayerSession,
+    face: Direction,
+    clicked: BlockPos,
+    limit_message: bool,
 }
 
-struct Returned {
-    player: Entity,
-    slot: u16,
-    item: ItemStack,
-    room: u8,
-}
-
-impl Hands<'_, '_> {
-    fn give_back(&mut self, taken: Taken) {
-        let Some(item) = taken.item else {
-            return;
-        };
-        let hand = self
-            .holders
-            .get(taken.player)
-            .ok()
-            .map(|slots| slots.get(usize::from(taken.slot)));
-        match hand {
-            Some(None) => {
-                let waiting = self
-                    .spawned
-                    .iter_mut()
-                    .find(|held| held.player == taken.player && held.slot == taken.slot);
-                match waiting {
-                    None => self.spawned.push(Returned {
-                        player: taken.player,
-                        slot: taken.slot,
-                        item,
-                        room: taken.room,
-                    }),
-                    Some(held) => {
-                        let next = (held.item.same_item(&item) && held.item.same_components(&item))
-                            .then(|| held.item.count().get().checked_add(1))
-                            .flatten()
-                            .filter(|&next| next <= held.room)
-                            .and_then(Count::new);
-                        match next {
-                            Some(next) => held.item.set_count(next),
-                            None => {
-                                self.commands
-                                    .entity(taken.player)
-                                    .give_or_drop(item, taken.at);
-                            }
-                        }
-                    }
-                }
-            }
-            Some(Some(stack)) if stack == taken.stack => {
-                let back = self.returned.get(&stack).copied().unwrap_or(0);
-                let next = self
-                    .stacks
-                    .count(stack)
-                    .and_then(|count| count.get().checked_add(back)?.checked_add(1))
-                    .filter(|&next| next <= capacity(&self.stacks, stack))
-                    .and_then(Count::new);
-                match next {
-                    Some(next) => {
-                        self.returned.insert(stack, back.saturating_add(1));
-                        self.commands.entity(stack).insert(next).touch();
-                    }
-                    None => {
-                        self.commands
-                            .entity(taken.player)
-                            .give_or_drop(item, taken.at);
-                    }
-                }
-            }
-            _ => {
-                self.commands
-                    .entity(taken.player)
-                    .give_or_drop(item, taken.at);
-            }
+impl Refresh {
+    fn refuse(self, view: &impl Volume, packets: &mut MessageWriter<OutboundPlayerPacket>) {
+        if self.limit_message {
+            packets.write_batch(height_message(self.session, self.face, &view.block_ys()));
         }
     }
 
-    fn spawn_returned(&mut self) {
-        for held in self.spawned.drain(..) {
-            let stack = self.commands.spawn_empty().id();
-            self.commands
-                .entity(stack)
-                .queue(move |entity: EntityWorldMut| spawn_stack(entity, held.item))
-                .put_at(held.player, held.slot);
+    fn send(
+        self,
+        view: &impl BlockVolume,
+        definitions: &BlockDefinitions,
+        packets: &mut MessageWriter<OutboundPlayerPacket>,
+    ) {
+        for pos in [self.clicked, self.clicked + self.face.normal()] {
+            if let Ok(state) = block_or_void(view, definitions, pos) {
+                packets.write(to(self.session, block_state(pos, state)));
+            }
         }
-        self.returned.clear();
     }
 }
 
@@ -479,10 +293,10 @@ impl Placer {
     }
 }
 
-fn at_limit(face: Direction, y: i32, (lowest, highest): (i32, i32)) -> bool {
+fn at_limit(face: Direction, y: i32, heights: &RangeInclusive<i32>) -> bool {
     match face {
-        Direction::Up => y >= highest,
-        Direction::Down => y <= lowest,
+        Direction::Up => y >= *heights.end(),
+        Direction::Down => y <= *heights.start(),
         _ => false,
     }
 }
@@ -536,12 +350,12 @@ fn block_item(
 fn height_message(
     session: PlayerSession,
     side: Direction,
-    (lowest, highest): (i32, i32),
+    heights: &RangeInclusive<i32>,
 ) -> Option<OutboundPlayerPacket> {
     let (key, limit) = if side == Direction::Up {
-        ("build.tooHigh", highest)
+        ("build.tooHigh", *heights.end())
     } else {
-        ("build.tooLow", lowest)
+        ("build.tooLow", *heights.start())
     };
     let text: Text =
         Text::translate_args(key, vec![TranslateArg::Number(NbtTag::Int(limit))]).color(Color::RED);

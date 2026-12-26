@@ -26,46 +26,6 @@ pub enum WriteKind {
     Adapt { listed: PropertySet },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct WriteId(u32);
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct WriteIdSequence(u32);
-
-impl WriteIdSequence {
-    pub const fn starting_at(first: u32) -> Self {
-        Self(first)
-    }
-
-    pub fn allocate(&mut self) -> WriteId {
-        let id = WriteId(self.0);
-        self.0 = self.0.wrapping_add(1);
-        id
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WriteIdRange {
-    first: WriteId,
-    len: u32,
-}
-
-impl WriteIdRange {
-    pub const fn new(first: WriteId, len: u32) -> Self {
-        Self { first, len }
-    }
-
-    pub const fn contains(&self, id: WriteId) -> bool {
-        id.0.wrapping_sub(self.first.0) < self.len
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WriteResult {
-    Written { state: BlockStateId, changed: bool },
-    Refused(WriteRefusal),
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteRefusal {
     Unloaded,

@@ -6,12 +6,10 @@ use bevy_ecs::system::ParamSet;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
-use bevy_math::DVec3;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 
-use crate::Dropped;
 use crate::Stacks;
 use crate::capacity::capacity;
 use crate::placement::Placement;
@@ -46,13 +44,7 @@ pub struct Given {
     pub remainder: Option<Entity>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Overflow {
-    Keep,
-    Drop(DVec3),
-}
-
-pub(crate) fn give(world: &mut World, holder: Entity, gift: Gift, overflow: Overflow) {
+pub(crate) fn give(world: &mut World, holder: Entity, gift: Gift) {
     if world.get::<Slots>(holder).is_none() {
         return;
     }
@@ -65,7 +57,7 @@ pub(crate) fn give(world: &mut World, holder: Entity, gift: Gift, overflow: Over
             (stack, Origin::Spawned)
         }
     };
-    match (put_in(world, holder, stack, overflow), origin) {
+    match (put_in(world, holder, stack), origin) {
         (Some(given), _) => {
             world.write_message(given);
         }
@@ -81,12 +73,7 @@ enum Origin {
     Spawned,
 }
 
-pub(crate) fn put_in(
-    world: &mut World,
-    holder: Entity,
-    stack: Entity,
-    overflow: Overflow,
-) -> Option<Given> {
+pub(crate) fn put_in(world: &mut World, holder: Entity, stack: Entity) -> Option<Given> {
     world.get::<Kind>(stack)?;
     let merged = (world
         .run_system_cached_with(merge_into, Offer { holder, stack })
@@ -109,16 +96,12 @@ pub(crate) fn put_in(
         .get::<InSlot>()
         .is_some_and(|slot| slot.holder() == holder);
     let free = world.get::<Slots>(holder).and_then(Slots::first_free);
-    let placement = match (in_holder, free, overflow) {
-        (true, _, _) => None,
-        (false, Some(index), _) => Some(Placement::Slot(InSlot::new_raw(holder, index))),
-        (false, None, Overflow::Keep) => {
+    let placement = match (in_holder, free) {
+        (true, _) => None,
+        (false, Some(index)) => Some(Placement::Slot(InSlot::new_raw(holder, index))),
+        (false, None) => {
             given.remainder = Some(stack);
             None
-        }
-        (false, None, Overflow::Drop(pos)) => {
-            given.remainder = Some(stack);
-            Some(Placement::World(Dropped { pos }))
         }
     };
     if given.remainder.is_none() {

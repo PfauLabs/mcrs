@@ -22,6 +22,7 @@ use glam::DVec2;
 use glam::DVec3;
 use glam::IVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::BodyIds;
 use mcrs_minecraft_body_grid::PushOutcome;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::grid_row;
@@ -46,6 +47,7 @@ use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -92,6 +94,7 @@ use crate::Travel;
 use crate::crowd_candidates::CrowdList;
 use crate::living_flags::{liveness, living_flags};
 use crate::motion_collection::MoverQueues;
+use crate::motion_collection::StrayQueues;
 use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 
@@ -165,6 +168,7 @@ pub(crate) struct PassParts<'w, 's> {
     grid: Res<'w, BodyGrid>,
     crowding: Res<'w, Crowding>,
     crowds: ResMut<'w, CrowdCandidates>,
+    strays: ResMut<'w, StrayQueues>,
 }
 
 type ServerBodies<'w, 's> = Populated<
@@ -316,6 +320,7 @@ impl PassParts<'_, '_> {
             crowding: &self.crowding,
             grid: &self.grid,
             crowds: self.crowds.queues(),
+            strays: &self.strays.0,
         };
         (pass, buffers)
     }
@@ -323,6 +328,7 @@ impl PassParts<'_, '_> {
     fn recount(&mut self) {
         self.drift.recount();
         self.crowds.recount();
+        self.strays.0.recount();
     }
 }
 
@@ -341,6 +347,7 @@ struct PassInput<'a, W> {
     crowding: &'a Crowding,
     grid: &'a BodyGrid,
     crowds: &'a PassQueue<CrowdList>,
+    strays: &'a PassQueue<Vec<Entity>>,
 }
 
 impl<'a, W> DriftInput<'a, W> {
@@ -461,7 +468,14 @@ fn step<W: CollisionWorld>(
         kind: &row,
         dying,
         liveness,
-        own: id.map(|id| grid_row(key, &start, path, &row, attributes.scale, id.0, flags)),
+        own: id.map(|id| {
+            let ids = BodyIds {
+                key,
+                id: id.0,
+                host: entity.to_bits(),
+            };
+            grid_row(ids, &start, path, &row, attributes.scale, flags)
+        }),
         start,
         looked,
         steering,
@@ -528,6 +542,10 @@ fn advance<W: CollisionWorld>(
     let kernel = simulate(at, cache, &mut lent, age.reborrow(), pass, scratch, actions);
     if !same_bits(&at.start, body.state()) {
         body.set_changed();
+        let drift = body.state().position.distance_squared(at.start.position);
+        if drift > StrayedBodies::DRIFT * StrayedBodies::DRIFT {
+            pass.strays.push(at.entity);
+        }
     }
     if !gait.state().same_bits(&gait_before) {
         gait.set_changed();

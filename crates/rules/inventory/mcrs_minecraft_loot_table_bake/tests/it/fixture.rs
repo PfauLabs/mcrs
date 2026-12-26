@@ -114,6 +114,7 @@ pub fn keyed(table: Id<LootTable>, tick: u64) -> KeyedSeed {
         table,
         origin: BlockPos::new(0, 64, 0),
         tick,
+        turn: 0,
         cause: 1,
     }
 }

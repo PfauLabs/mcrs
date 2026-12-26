@@ -156,7 +156,10 @@ materialization one owner. See the skill `bevy-ecs`.
 - **The tick runs in phases with few sync points:** ingest packets; simulate in
   parallel, each entity writing only itself and emitting messages; resolve
   cross-entity effects and world writes serially in sorted order; project
-  derived state; encode packets in parallel per connection.
+  derived state; encode packets in parallel per connection. A block action of a player is the
+  exception: it completes, with its cascade, at the turn of its packet (RFD 65).
+- **A write and its application are one operation.** Do not split them into a message and a flush
+  that the caller must remember.
 - `mcrs_lint` (`docs/ecs-lint.md`) checks these rules:
   - No system takes `&mut World`.
   - The tick never waits.
@@ -258,6 +261,7 @@ around a rule with an equivalent in disguise.
   intermediate representation only to satisfy a rule or a lint.
 - A change that removes a finding and keeps the problem is not a fix.
 - Never disable a check. Never add an exception or an `#[allow]` on your own.
+- A lint finding is no reason to choose the home of a type.
 - When a rule and a correct design conflict, say so to the owner; do not work
   around the rule.
 - A kernel takes the derived value that it needs, such as a strength or a ramp.

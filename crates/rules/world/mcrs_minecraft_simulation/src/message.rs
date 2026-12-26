@@ -1,4 +1,4 @@
-use mcrs_minecraft_block_behaviour::{Movement, PlaceRequest, WriteId, WriteIdRange, WriteKind};
+use mcrs_minecraft_block_behaviour::{Movement, PlaceRequest, WriteKind};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -53,21 +53,10 @@ impl<K: Kinds> UpdateRequest<K> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MessageBody<K: Kinds> {
     Set {
-        id: Option<WriteId>,
         kind: WriteKind,
         pos: BlockPos,
         state: BlockStateId,
         flags: BlockUpdateFlags,
-        limit: u16,
-    },
-    FollowUp {
-        anchor: BlockPos,
-        writes: WriteIdRange,
-    },
-    Place {
-        id: WriteId,
-        clicked: BlockPos,
-        index: u32,
         limit: u16,
     },
     BlockTick {
@@ -90,8 +79,6 @@ impl<K: Kinds> Message<K> {
     pub fn section(&self) -> SectionPos {
         let pos = match &self.body {
             MessageBody::Set { pos, .. }
-            | MessageBody::FollowUp { anchor: pos, .. }
-            | MessageBody::Place { clicked: pos, .. }
             | MessageBody::BlockTick { pos, .. }
             | MessageBody::FluidTick { pos, .. } => *pos,
             MessageBody::Event(event) => event.pos,

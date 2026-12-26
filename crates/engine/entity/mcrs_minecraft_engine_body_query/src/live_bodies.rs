@@ -1,0 +1,153 @@
+use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Or;
+use bevy_ecs::query::QueryData;
+use bevy_ecs::query::With;
+use bevy_ecs::query::Without;
+use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
+use bevy_ecs::system::SystemParam;
+use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_collision_query::GridFlags;
+use mcrs_minecraft_collision_query::Occupants;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::body_bounds;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::EntitySize;
+use mcrs_minecraft_entity_kind::kind;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_pose::Pose;
+
+type LivePlayer<'a> = (
+    Entity,
+    &'a EntityUuid,
+    PlayerBody,
+    Option<&'a PlayerGameMode>,
+    Option<&'a Dying>,
+);
+type PlayerOf<'a> = <LivePlayer<'static> as QueryData>::Item<'a, 'a>;
+type LiveBody<'a> = (
+    &'a EntityUuid,
+    &'a Body,
+    &'a EntityType,
+    Option<&'a Attributes>,
+);
+type OffGridBlocker = (
+    Or<(With<kind::FallingBlock>, With<kind::Tnt>)>,
+    Without<Gait>,
+);
+
+#[derive(SystemParam)]
+pub struct LiveBodies<'w, 's> {
+    grid: Option<Res<'w, BodyGrid>>,
+    strayed: Option<Res<'w, StrayedBodies>>,
+    positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
+    players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
+    bodies: Query<'w, 's, LiveBody<'static>>,
+    blockers: Query<'w, 's, (Entity, &'static Body), OffGridBlocker>,
+}
+
+struct Reach {
+    low: DVec3,
+    high: DVec3,
+}
+
+impl Reach {
+    fn of(area: Aabb, width: f32, height: f32) -> Self {
+        let scale = Attribute::Scale.definition().range.max;
+        let half = f64::from(width) * scale / 2.0;
+        Self {
+            low: area.min - DVec3::new(half, f64::from(height) * scale, half),
+            high: area.max + DVec3::new(half, 0.0, half),
+        }
+    }
+
+    fn holds(&self, position: DVec3) -> bool {
+        position.cmpge(self.low).all() && position.cmple(self.high).all()
+    }
+}
+
+impl LiveBodies<'_, '_> {
+    pub fn near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
+        self.players_near(area, |(player, ..), _| each(player));
+        self.mobs_near(area, each);
+    }
+
+    fn players_near(&self, area: Aabb, mut each: impl FnMut(PlayerOf<'_>, DVec3)) {
+        let standing = Pose::Standing.player_dimensions();
+        let reach = Reach::of(area, standing.width, standing.height);
+        for (player, transform) in &self.positions {
+            let at = transform.translation;
+            if !reach.holds(at) {
+                continue;
+            }
+            if let Ok(found) = self.players.get(player)
+                && !found.4.is_some_and(|dying| dying.state().corpse_removed())
+            {
+                each(found, at);
+            }
+        }
+    }
+
+    fn mobs_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
+        let strayed = self.strayed.as_deref();
+        if let Some(grid) = self.grid.as_deref() {
+            grid.rows_in(area.inflate(DVec3::splat(StrayedBodies::DRIFT)), |row| {
+                if row.flags.contains(GridFlags::PLAYER) {
+                    return;
+                }
+                if let Some(body) = Entity::try_from_bits(row.host)
+                    && !strayed.is_some_and(|strayed| strayed.contains(body))
+                {
+                    each(body);
+                }
+            });
+        }
+        strayed
+            .into_iter()
+            .flat_map(StrayedBodies::entities)
+            .for_each(each);
+    }
+}
+
+impl Occupants for LiveBodies<'_, '_> {
+    fn occupants(&self, query: Aabb, except: EntityUuid, out: &mut Vec<Aabb>) {
+        let mut occupy = |bounds: Option<Aabb>| {
+            out.extend(bounds.filter(|bounds| bounds.intersects(&query)));
+        };
+        self.players_near(query, |(_, &key, body, mode, _), at| {
+            let blocks = key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
+            occupy(blocks.then(|| body.bounds(at)));
+        });
+        let other = |(&key, body, &kind, attributes): (_, _, _, _)| {
+            (key != except)
+                .then(|| body_bounds(body, kind, attributes))
+                .flatten()
+        };
+        self.mobs_near(query, |mob| {
+            occupy(self.bodies.get(mob).ok().and_then(other));
+        });
+        let [falling, tnt] = [EntityType::FallingBlock, EntityType::Tnt].map(EntitySize::of);
+        let reach = Reach::of(
+            query,
+            falling.width.max(tnt.width),
+            falling.height.max(tnt.height),
+        );
+        for (blocker, body) in &self.blockers {
+            if reach.holds(body.state().position) {
+                occupy(self.bodies.get(blocker).ok().and_then(other));
+            }
+        }
+    }
+}

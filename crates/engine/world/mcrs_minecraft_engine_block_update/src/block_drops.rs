@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::Event;
 use bevy_ecs::message::Message;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -26,6 +27,7 @@ pub struct DroppingBlock {
     pub tool: Option<ItemStack>,
     pub breaker: Option<Entity>,
     pub tick: u64,
+    pub turn: u32,
     pub world_seed: u64,
 }
 
@@ -35,12 +37,10 @@ pub struct ItemDropped {
     pub stack: ItemStack,
 }
 
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Event, Clone, Debug)]
 pub struct BlockBroken {
     pub at: BlockPos,
     pub state: BlockStateId,
-    pub left: BlockStateId,
-    pub other: Option<(BlockPos, BlockStateId)>,
-    pub harvests: bool,
     pub breaker: Entity,
+    pub drops: Vec<ItemDropped>,
 }

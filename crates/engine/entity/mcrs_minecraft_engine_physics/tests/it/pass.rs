@@ -98,7 +98,11 @@ fn run(mut scene: TestScene) -> (String, TestScene) {
         }
         scene.step();
     }
-    let states: Vec<_> = (scene.bodies().into_iter())
+    let bodies = scene.bodies();
+    let hosts: BTreeMap<EntityUuid, u64> = (bodies.iter())
+        .map(|&(entity, key, _)| (key, entity.to_bits()))
+        .collect();
+    let states: Vec<_> = (bodies.into_iter())
         .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
         .collect();
     let grid = scene.app.world().resource::<BodyGrid>();
@@ -107,7 +111,17 @@ fn run(mut scene: TestScene) -> (String, TestScene) {
         .collect();
     tiles.sort_unstable();
     tiles.dedup();
-    let rows: Vec<&[GridRow]> = tiles.iter().map(|&tile| grid.tile(tile).rows()).collect();
+    let mut rows: Vec<Vec<GridRow>> = (tiles.iter())
+        .map(|&tile| grid.tile(tile).rows().to_vec())
+        .collect();
+    for row in rows.iter_mut().flatten() {
+        assert_eq!(
+            Some(&row.host),
+            hosts.get(&row.key),
+            "a row names the entity of its body"
+        );
+        row.host = 0;
+    }
     (format!("{states:?}\n{rows:?}"), scene)
 }
 

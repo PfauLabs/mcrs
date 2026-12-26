@@ -171,10 +171,7 @@ pub fn swing(
     if world.get::<PlayerSwing>(player).is_none() {
         return Err(DimensionChangeError::NoPlayer);
     }
-    let mut messages = world
-        .get_resource_mut::<Messages<SwingPlayer>>()
-        .ok_or(DimensionChangeError::NoSwingMessages)?;
-    messages.write(SwingPlayer::new(
+    world.trigger(SwingPlayer::new(
         player,
         SwingSource::Command,
         order.hand,
@@ -234,11 +231,17 @@ pub(crate) fn obey_orders(world: &mut World) {
 mod tests {
     use super::*;
     use bevy_app::App;
+    use bevy_ecs::observer::On;
+    use bevy_ecs::system::ResMut;
+
+    #[derive(Resource, Default)]
+    struct Swings(u32);
 
     #[test]
     fn a_swing_order_for_a_non_player_is_rejected() {
         let mut app = App::new();
-        app.add_message::<SwingPlayer>();
+        app.init_resource::<Swings>();
+        app.add_observer(|_: On<SwingPlayer>, mut swings: ResMut<Swings>| swings.0 += 1);
         let world = app.world_mut();
         let non_player = world.spawn_empty().id();
         let order = PlayerOrder::Swing(SwingOrder::new(Hand::Main, SwingAnimationKind::Whack, 6));
@@ -246,8 +249,9 @@ mod tests {
             obey(world, non_player, order),
             Err(DimensionChangeError::NoPlayer)
         );
-        assert!(
-            world.resource::<Messages<SwingPlayer>>().is_empty(),
+        assert_eq!(
+            world.resource::<Swings>().0,
+            0,
             "a rejected order publishes no swing"
         );
     }
