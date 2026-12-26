@@ -1,4 +1,11 @@
 {
+  "mcrs_minecraft_block_outline_demo": [
+    "mcrs_minecraft_server*",
+    "!mcrs_minecraft_server_ticking",
+    "mcrs_minecraft_client_local_server",
+    "mcrs_minecraft_engine_server",
+    "mcrs_minecraft_inventory_server"
+  ],
   "mcrs_minecraft_hologram": [
     "mcrs_minecraft_client*",
     "!mcrs_minecraft_client_jar",

@@ -18,6 +18,7 @@ use bevy::window::{
 };
 use bevy::winit::WinitPlugin;
 use mcrs_minecraft_biome_file::BiomeFile;
+use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
@@ -28,6 +29,7 @@ use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_in_world::PauseScreen;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_render::block_outline::OutlineRenderPlugin;
 use mcrs_minecraft_render::texture_side;
 
 use mcrs_minecraft_assets::packs::PackRoots;
@@ -363,9 +365,14 @@ pub fn run() -> AppExit {
     ));
 
     app.add_plugins(ClientTerrainPlugin {
-        limits: TERRAIN_LIMITS,
+        limits: TerrainLimits::NATIVE,
         cull_keys: CullKeys::Bound,
     });
+    app.add_plugins((
+        OutlineRenderPlugin,
+        VanillaOutlineRulePlugin,
+        BlockOutlinePlugin,
+    ));
     #[cfg(feature = "dev")]
     {
         app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
@@ -493,12 +500,6 @@ fn log_monitors(monitors: Query<(&Monitor, Has<PrimaryMonitor>)>) {
         );
     }
 }
-
-const TERRAIN_LIMITS: TerrainLimits = TerrainLimits {
-    arena_scale: 4,
-    groups: 1 << 23,
-    sections: 1 << 19,
-};
 
 fn server_address(knobs: &Knobs) -> Option<SocketAddr> {
     let address = knobs.server()?;

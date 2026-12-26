@@ -46,6 +46,7 @@
           "slot_count": 3
         }
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "item_specific_speeds": [
           {

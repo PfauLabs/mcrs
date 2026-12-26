@@ -1,23 +1,23 @@
 use bevy::asset::embedded_asset;
 use bevy::core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT;
-use bevy::core_pipeline::schedule::Core3d;
+use bevy::ecs::system::SystemParam;
 use bevy::mesh::VertexBufferLayout;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
+use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
+use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::texture::GpuImage;
-use bevy::render::view::ViewDepthStencilTexture;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
-use crate::world_text::draw_world_text;
+use crate::roomy_buffer::write_roomy;
 use crate::world_text_bindings::{WorldTextTexturesEntries, WorldTextViewEntries};
-use mcrs_minecraft_render_deferred::{DeferredFrame, Lightmap, loaded};
+use mcrs_minecraft_render_deferred::Lightmap;
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::{
-    PassSlot, PassTimestamps, WorldFrameView, WorldFrameViewSystems, WorldPass, descriptor,
+    WorldFrameView, WorldFrameViewSystems, descriptor, uniform_buffer,
 };
 use mcrs_minecraft_render_layout::{TEXT_FRAME_SIZE, TextFrame};
 
@@ -67,12 +67,6 @@ impl Plugin for NameTagRenderPlugin {
                         .run_if(resource_exists::<NameTagPass>)
                         .run_if(resource_exists::<NameTags>),
                 ),
-            )
-            .add_systems(
-                Core3d,
-                draw_name_tags
-                    .in_set(WorldPass::Overlay)
-                    .after(draw_world_text),
             );
     }
 }
@@ -83,7 +77,6 @@ struct NameTagPass {
     texture_layout: BindGroupLayoutDescriptor,
     pipelines: [CachedRenderPipelineId; 2],
     buffer: Option<Buffer>,
-    capacity: u64,
     revision: Option<u64>,
     count: u32,
     through: u32,
@@ -122,31 +115,15 @@ fn init_pass(
     commands.insert_resource(NameTagPass {
         view_layout,
         texture_layout,
-        view_buffer: device.create_buffer(&BufferDescriptor {
-            label: Some("name tag view"),
-            size: TEXT_FRAME_SIZE,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }),
+        view_buffer: uniform_buffer("name tag view", TEXT_FRAME_SIZE, &device),
         pipelines,
         buffer: None,
-        capacity: 0,
         revision: None,
         count: 0,
         through: 0,
         view: None,
         texture: None,
     });
-}
-
-const VERTEX_BYTES: u64 = size_of::<NameTagVertex>() as u64;
-
-fn attribute(format: VertexFormat, offset: u64, shader_location: u32) -> VertexAttribute {
-    VertexAttribute {
-        format,
-        offset,
-        shader_location,
-    }
 }
 
 fn queue_pipeline(
@@ -169,17 +146,16 @@ fn queue_pipeline(
     );
     cache.queue_render_pipeline(RenderPipelineDescriptor {
         vertex: VertexState {
-            buffers: vec![VertexBufferLayout {
-                array_stride: VERTEX_BYTES,
-                step_mode: VertexStepMode::Vertex,
-                attributes: vec![
-                    attribute(VertexFormat::Sint32x3, 0, 0),
-                    attribute(VertexFormat::Float32x3, 12, 1),
-                    attribute(VertexFormat::Float32x2, 24, 2),
-                    attribute(VertexFormat::Float32x4, 32, 3),
-                    attribute(VertexFormat::Float32x2, 48, 4),
+            buffers: vec![VertexBufferLayout::from_vertex_formats(
+                VertexStepMode::Vertex,
+                [
+                    VertexFormat::Sint32x3,
+                    VertexFormat::Float32x3,
+                    VertexFormat::Float32x2,
+                    VertexFormat::Float32x4,
+                    VertexFormat::Float32x2,
                 ],
-            }],
+            )],
             ..descriptor.vertex
         },
         primitive: PrimitiveState {
@@ -229,19 +205,14 @@ fn prepare(
     if bytes.is_empty() {
         return;
     }
-    if pass.buffer.is_none() || pass.capacity < bytes.len() as u64 {
-        let capacity = (bytes.len() as u64 * 2).next_power_of_two();
-        pass.buffer = Some(device.create_buffer(&BufferDescriptor {
-            label: Some("name tag vertices"),
-            size: capacity,
-            usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }));
-        pass.capacity = capacity;
-    }
-    if let Some(buffer) = &pass.buffer {
-        queue.write_buffer(buffer, 0, bytes);
-    }
+    write_roomy(
+        &mut pass.buffer,
+        "name tag vertices",
+        BufferUsages::VERTEX,
+        bytes,
+        &device,
+        &queue,
+    );
 }
 
 #[cfg_attr(
@@ -301,46 +272,33 @@ fn prepare_bind_groups(
     pass.texture = Some((texture.id(), lightmap.view.id(), bind_group));
 }
 
-fn draw_name_tags(
-    view: ViewQuery<&ViewDepthStencilTexture>,
-    frame: Option<Res<DeferredFrame>>,
-    pass: Res<NameTagPass>,
-    cache: Res<PipelineCache>,
-    timestamps: Res<PassTimestamps>,
-    mut ctx: RenderContext,
-) {
-    let (Some(frame), Some(buffer), Some(view_group), Some((_, _, texture_group))) = (
-        frame,
-        pass.buffer.as_ref(),
-        pass.view.as_ref(),
-        pass.texture.as_ref(),
-    ) else {
-        return;
-    };
-    let (Some(through), Some(world)) = (
-        cache.get_render_pipeline(pass.pipelines[0]),
-        cache.get_render_pipeline(pass.pipelines[1]),
-    ) else {
-        return;
-    };
-    if pass.count == 0 {
-        return;
+#[derive(SystemParam)]
+pub(crate) struct NameTagDraws<'w> {
+    pass: Option<Res<'w, NameTagPass>>,
+    cache: Res<'w, PipelineCache>,
+}
+
+impl NameTagDraws<'_> {
+    pub(crate) fn draw<'pass>(&'pass self, render: &mut TrackedRenderPass<'pass>) {
+        let Some(pass) = self.pass.as_deref().filter(|pass| pass.count > 0) else {
+            return;
+        };
+        let [through, world] = pass.pipelines;
+        let (Some(through), Some(world), Some(buffer), Some(view), Some((_, _, texture))) = (
+            self.cache.get_render_pipeline(through),
+            self.cache.get_render_pipeline(world),
+            &pass.buffer,
+            &pass.view,
+            &pass.texture,
+        ) else {
+            return;
+        };
+        render.set_bind_group(0, view, &[]);
+        render.set_bind_group(1, texture, &[]);
+        render.set_vertex_buffer(0, buffer.slice(..));
+        render.set_render_pipeline(through);
+        render.draw(0..pass.through, 0..1);
+        render.set_render_pipeline(world);
+        render.draw(pass.through..pass.count, 0..1);
     }
-    let depth = view.into_inner();
-    let color_attachments = [Some(loaded(&frame.world))];
-    let mut render = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("name tags"),
-        color_attachments: &color_attachments,
-        depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
-        timestamp_writes: timestamps.render(PassSlot::NameTags),
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
-    render.set_bind_group(0, view_group, &[]);
-    render.set_bind_group(1, texture_group, &[]);
-    render.set_vertex_buffer(0, buffer.slice(..));
-    render.set_render_pipeline(through);
-    render.draw(0..pass.through, 0..1);
-    render.set_render_pipeline(world);
-    render.draw(pass.through..pass.count, 0..1);
 }

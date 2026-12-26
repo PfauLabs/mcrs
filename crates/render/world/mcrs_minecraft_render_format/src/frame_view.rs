@@ -4,6 +4,8 @@ pub const SIDE_PLANES: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FrameView {
+    pub clip_from_view: Mat4,
+    pub view_from_relative: Mat4,
     pub clip_from_relative: Mat4,
     pub frustum: [Vec4; SIDE_PLANES],
     pub camera_section: IVec3,
@@ -26,6 +28,8 @@ impl FrameView {
         let frustum =
             [w + x, w - x, w + y, w - y, w + z].map(|plane| plane * plane.xyz().length_recip());
         Self {
+            clip_from_view,
+            view_from_relative,
             clip_from_relative,
             frustum,
             camera_section,

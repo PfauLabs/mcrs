@@ -22,7 +22,8 @@ use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_slots::redraws_on;
 
-use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
+use crate::hud_visibility::{has_survival_hud, hud_blocked};
+use mcrs_minecraft_client_session::HudVisibility;
 use mcrs_minecraft_gui_screen::HidesHud;
 
 pub(crate) const ICON: IVec2 = IVec2::splat(9);

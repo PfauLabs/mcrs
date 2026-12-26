@@ -4,6 +4,7 @@ mod collision_tables;
 mod custom_payload;
 mod entity_data;
 mod game_packets;
+mod hud_visibility;
 mod joined_game;
 mod player;
 mod player_view;
@@ -19,6 +20,7 @@ pub use collision_tables::ClientPhysicsTables;
 pub use custom_payload::{CustomPayload, CustomPayloadAppExt, CustomPayloadChannel};
 pub use entity_data::{AcceptedEntityData, EntityDataPlugin};
 pub use game_packets::GAME_CLIENTBOUND;
+pub use hud_visibility::{HudVisibility, hud_hidden};
 pub use joined_game::{CurrentDimension, JoinSettings, JoinedGame, JoinedGamePlugin};
 pub use player::{LocalPlayer, LocalPlayerSpawned, PlayerSpawn, look_direction};
 pub use player_view::{

@@ -35,6 +35,7 @@
         "destroy_chance_modifier": 0,
         "lava_flammable": "always"
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 2.5
       },

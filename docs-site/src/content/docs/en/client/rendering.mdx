@@ -70,6 +70,11 @@ sources:
   - pr:1177
   - pr:1179
   - pr:1187
+  - pr:1375
+  - docs/rfd/0084-block-outlines-as-entities.md
+  - docs/spec/client-block-visuals.md
+  - crates/render/world/mcrs_minecraft_render/src/block_outline.rs
+  - crates/app/client/mcrs_minecraft_client_terrain/src/block_outline.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -157,9 +162,24 @@ Name tags face the camera above players and named mobs. A host's `NameTag` takes
 <Media src="picture/client-name-tag-sneaking-hidden.png" alt="The same wall with no tag, because the player behind it is crouching" caption="A crouching player's tag stays hidden" />
 </div>
 
-`NameTagPlugin` in `mcrs_minecraft_client::name_tag` is included by `ClientTerrainPlugin`. A host can add it after the renderer and entity plugins, set `NameTag` on an entity and mark the camera's entity with `CameraEntity`. The client does not yet supply the crosshair target, hidden-HUD state or passenger state to the visibility check, so those rules do not affect tags yet. Team visibility and a score line below the name are also absent. The text pass works on the minimal WebGL2 path even though that path draws no entity models.[^1062]
+`NameTagPlugin` in `mcrs_minecraft_client::name_tag` is included by `ClientTerrainPlugin`. A host can add it after the renderer and entity plugins, set `NameTag` on an entity and mark the camera's entity with `CameraEntity`. Tags are hidden while the HUD is hidden. The client does not yet supply the crosshair target or passenger state to the visibility check, so those rules do not affect tags yet. Team visibility and a score line below the name are also absent. The text pass works on the minimal WebGL2 path even though that path draws no entity models.[^1062]
 
 Signs share the font and glyph atlas with name tags. Standing and wall signs draw each side's text only toward its viewer, so looking from inside a sign no longer shows the far side mirrored. The fix applies to both rendering paths.[^1056]
+
+## Block outlines are entities
+
+Every block outline is an entity with an `Outline` component. `OutlineRenderPlugin` draws all of them. `BlockOutlinePlugin` spawns one entity with `TargetOutline` and builds its `Outline` from the block named there, and `VanillaOutlineRulePlugin` decides which block that is. None of the three belongs to `ClientTerrainPlugin`: the client adds them itself.[^1375]
+
+| To | Do this |
+|---|---|
+| Remove the outline | Leave out `BlockOutlinePlugin`. |
+| Change its colour or width | Write `OutlineStyle` on the `TargetOutline` entity. The plugin never resets it. |
+| Hide it for a while | Set `Visibility` on that entity. |
+| Draw another outline | Spawn an entity with `Outline::from_boxes`. |
+| Replace the rule | Leave out `VanillaOutlineRulePlugin` and write `TargetOutline` from your own system in `TargetOutlineSystems`. |
+| Replace the shape | Leave out `BlockOutlinePlugin`, spawn an entity with `TargetOutline` and write its `Outline` after `TargetOutlineSystems`. |
+
+`OutlineStyle` holds the normal look and the high-contrast look separately, so a new normal colour keeps the accessibility option working. The [block outline example](https://github.com/PfauLabs/mcrs/blob/main/examples/block_outline/) restyles the aimed block and outlines a whole ore vein. The outline does not follow the random offset of flowers and bamboo yet, and it ignores the world border.[^1375]
 
 ## Health and death use GUI plugins
 
@@ -184,4 +204,5 @@ Two more pieces of work are planned: a bound on memory at 96 columns, and render
 [^506]: <Status issue={506} /> Tracks rendering that embeds in a host app, which owns the window and the camera.
 [^1062]: <Status pr={1062} state="works" /> Adds name tags with host inputs and records the inputs the client does not yet supply.
 [^1056]: <Status pr={1056} state="works" /> Culls sign text seen from behind its plane.
+[^1375]: <Status pr={1375} state="works" /> Adds block outlines as entities and the high-contrast option.
 [^1085]: <Status pr={1085} state="works" /> Adds the removable health HUD and death-screen plugins.

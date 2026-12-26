@@ -1,22 +1,23 @@
 use bevy::asset::embedded_asset;
 use bevy::core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT;
-use bevy::core_pipeline::schedule::Core3d;
+use bevy::ecs::system::SystemParam;
 use bevy::mesh::VertexBufferLayout;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
+use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
+use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::texture::GpuImage;
-use bevy::render::view::ViewDepthStencilTexture;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
+use crate::roomy_buffer::write_roomy;
 use crate::world_text_bindings::{WorldTextTexturesEntries, WorldTextViewEntries};
-use mcrs_minecraft_render_deferred::{DeferredFrame, Lightmap, loaded};
+use mcrs_minecraft_render_deferred::Lightmap;
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::{
-    PassSlot, PassTimestamps, WorldFrameView, WorldFrameViewSystems, WorldPass, descriptor,
+    WorldFrameView, WorldFrameViewSystems, descriptor, uniform_buffer,
 };
 use mcrs_minecraft_render_layout::{TEXT_FRAME_SIZE, TextFrame};
 
@@ -63,18 +64,16 @@ impl Plugin for WorldTextPlugin {
                         .run_if(resource_exists::<TextPass>)
                         .run_if(resource_exists::<WorldText>),
                 ),
-            )
-            .add_systems(Core3d, draw_world_text.in_set(WorldPass::Overlay));
+            );
     }
 }
 
 #[derive(Resource)]
-pub(crate) struct TextPass {
+struct TextPass {
     view_layout: BindGroupLayoutDescriptor,
     texture_layout: BindGroupLayoutDescriptor,
     pipeline: CachedRenderPipelineId,
     buffer: Option<Buffer>,
-    capacity: u64,
     revision: Option<u64>,
     count: u32,
     view_buffer: Buffer,
@@ -95,23 +94,15 @@ fn init_text(
     commands.insert_resource(TextPass {
         view_layout,
         texture_layout,
-        view_buffer: device.create_buffer(&BufferDescriptor {
-            label: Some("world text view"),
-            size: TEXT_FRAME_SIZE,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }),
+        view_buffer: uniform_buffer("world text view", TEXT_FRAME_SIZE, &device),
         pipeline,
         buffer: None,
-        capacity: 0,
         revision: None,
         count: 0,
         view: None,
         texture: None,
     });
 }
-
-const VERTEX_BYTES: u64 = size_of::<TextVertex>() as u64;
 
 fn queue_pipeline(
     view_layout: &BindGroupLayoutDescriptor,
@@ -131,37 +122,16 @@ fn queue_pipeline(
     );
     cache.queue_render_pipeline(RenderPipelineDescriptor {
         vertex: VertexState {
-            buffers: vec![VertexBufferLayout {
-                array_stride: VERTEX_BYTES,
-                step_mode: VertexStepMode::Vertex,
-                attributes: vec![
-                    VertexAttribute {
-                        format: VertexFormat::Sint32x3,
-                        offset: 0,
-                        shader_location: 0,
-                    },
-                    VertexAttribute {
-                        format: VertexFormat::Float32x3,
-                        offset: 12,
-                        shader_location: 1,
-                    },
-                    VertexAttribute {
-                        format: VertexFormat::Float32x2,
-                        offset: 24,
-                        shader_location: 2,
-                    },
-                    VertexAttribute {
-                        format: VertexFormat::Float32x3,
-                        offset: 32,
-                        shader_location: 3,
-                    },
-                    VertexAttribute {
-                        format: VertexFormat::Float32x2,
-                        offset: 44,
-                        shader_location: 4,
-                    },
+            buffers: vec![VertexBufferLayout::from_vertex_formats(
+                VertexStepMode::Vertex,
+                [
+                    VertexFormat::Sint32x3,
+                    VertexFormat::Float32x3,
+                    VertexFormat::Float32x2,
+                    VertexFormat::Float32x3,
+                    VertexFormat::Float32x2,
                 ],
-            }],
+            )],
             ..descriptor.vertex
         },
         primitive: PrimitiveState {
@@ -210,19 +180,14 @@ fn prepare_text(
     if bytes.is_empty() {
         return;
     }
-    if pass.buffer.is_none() || pass.capacity < bytes.len() as u64 {
-        let capacity = (bytes.len() as u64 * 2).next_power_of_two();
-        pass.buffer = Some(device.create_buffer(&BufferDescriptor {
-            label: Some("world text vertices"),
-            size: capacity,
-            usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }));
-        pass.capacity = capacity;
-    }
-    if let Some(buffer) = &pass.buffer {
-        queue.write_buffer(buffer, 0, bytes);
-    }
+    write_roomy(
+        &mut pass.buffer,
+        "world text vertices",
+        BufferUsages::VERTEX,
+        bytes,
+        &device,
+        &queue,
+    );
 }
 
 #[cfg_attr(
@@ -282,42 +247,29 @@ fn prepare_text_bind_groups(
     pass.texture = Some((texture.id(), lightmap.view.id(), bind_group));
 }
 
-pub(crate) fn draw_world_text(
-    view: ViewQuery<&ViewDepthStencilTexture>,
-    frame: Option<Res<DeferredFrame>>,
-    pass: Res<TextPass>,
-    cache: Res<PipelineCache>,
-    timestamps: Res<PassTimestamps>,
-    mut ctx: RenderContext,
-) {
-    let (Some(frame), Some(id), Some(buffer), Some(view_group), Some((_, _, texture_group))) = (
-        frame,
-        Some(pass.pipeline),
-        pass.buffer.as_ref(),
-        pass.view.as_ref(),
-        pass.texture.as_ref(),
-    ) else {
-        return;
-    };
-    let Some(pipeline) = cache.get_render_pipeline(id) else {
-        return;
-    };
-    if pass.count == 0 {
-        return;
+#[derive(SystemParam)]
+pub(crate) struct WorldTextDraws<'w> {
+    pass: Option<Res<'w, TextPass>>,
+    cache: Res<'w, PipelineCache>,
+}
+
+impl WorldTextDraws<'_> {
+    pub(crate) fn draw<'pass>(&'pass self, render: &mut TrackedRenderPass<'pass>) {
+        let Some(pass) = self.pass.as_deref().filter(|pass| pass.count > 0) else {
+            return;
+        };
+        let (Some(pipeline), Some(buffer), Some(view), Some((_, _, texture))) = (
+            self.cache.get_render_pipeline(pass.pipeline),
+            &pass.buffer,
+            &pass.view,
+            &pass.texture,
+        ) else {
+            return;
+        };
+        render.set_render_pipeline(pipeline);
+        render.set_bind_group(0, view, &[]);
+        render.set_bind_group(1, texture, &[]);
+        render.set_vertex_buffer(0, buffer.slice(..));
+        render.draw(0..pass.count, 0..1);
     }
-    let depth = view.into_inner();
-    let color_attachments = [Some(loaded(&frame.world))];
-    let mut render = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("world text"),
-        color_attachments: &color_attachments,
-        depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
-        timestamp_writes: timestamps.render(PassSlot::WorldText),
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
-    render.set_render_pipeline(pipeline);
-    render.set_bind_group(0, view_group, &[]);
-    render.set_bind_group(1, texture_group, &[]);
-    render.set_vertex_buffer(0, buffer.slice(..));
-    render.draw(0..pass.count, 0..1);
 }
