@@ -93,13 +93,14 @@ def string(text):
 
 
 class Bot:
-    def __init__(self, port, protocol, packets, out, name, accept_code_of_conduct=True, confirm="move", send_loaded=True):
+    def __init__(self, port, protocol, packets, out, name, accept_code_of_conduct=True, confirm="move", send_loaded=True, client_information=None):
         self.protocol = protocol
         self.packets = packets
         self.name = name
         self.accept_code_of_conduct = accept_code_of_conduct
         self.confirm = confirm
         self.send_loaded = send_loaded
+        self.client_information = client_information
         self.pose = [UNKNOWN] * END
         self.entity = None
         self.sock = socket.create_connection(("127.0.0.1", port))
@@ -184,6 +185,8 @@ class Bot:
             elif name == "login_finished":
                 self.send("login_acknowledged")
                 self.state = CONFIGURATION
+                if self.client_information is not None:
+                    self.send("client_information", self.client_information)
             elif name == "login_disconnect":
                 raise EOFError
         elif self.state == CONFIGURATION:
@@ -253,11 +256,14 @@ class Bot:
         if self.confirm == "move" and self.protocol < 777:
             self.send("move_player_pos_rot", placement + b"\x00")
 
-    def run(self, seconds, actions, known_packs):
+    def hello(self):
         self.send("intention", varint(self.protocol) + string("localhost") + struct.pack(">H", 25565) + varint(2))
         self.state = LOGIN
         offline = uuid.uuid3(uuid.NAMESPACE_DNS, "OfflinePlayer:" + self.name).bytes
         self.send("hello", string(self.name) + offline)
+
+    def run(self, seconds, actions, known_packs):
+        self.hello()
         pending = list(actions)
         ended = False
         try:

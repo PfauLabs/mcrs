@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """usage: MINECRAFT_EULA=true python3 -I run.py [OUT]"""
+import importlib.util
 import json
 import os
-import re
 import shutil
-import socket
 import struct
-import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+spec = importlib.util.spec_from_file_location("harness", HERE.parent / "harness.py")
+harness = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(harness)
+spec = importlib.util.spec_from_file_location("bot", HERE.parent / "translation-776/bot.py")
+bot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bot)
 PORT = int(os.environ.get("VANILLA_PORT", "25572"))
 REPORTS = ROOT / "assets/mcrs/reports"
-PACKETS = json.loads((REPORTS / "packets.json").read_text())
 REGISTRIES = json.loads((REPORTS / "registries.json").read_text())
 SUBSCRIPTIONS = {
     name.removeprefix("minecraft:"): entry["protocol_id"]
@@ -25,28 +27,11 @@ SUBSCRIPTIONS = {
 GOALS = SUBSCRIPTIONS["goal_selectors"]
 PATHS = SUBSCRIPTIONS["entity_paths"]
 PROTOCOL = json.loads((ROOT / "assets/minecraft/version.json").read_text())["protocol_version"]
+PACKETS = json.loads((ROOT / f"assets/mcrs/protocol_translation/{PROTOCOL}/packets.json").read_text())
 NAME = "Viewer"
 WALKER = "minecraft:wandering_trader"
 WALKER_ID = REGISTRIES["minecraft:entity_type"]["entries"][WALKER]["protocol_id"]
 SETS = ("nodes", "open", "closed", "targets")
-
-
-def packet(state, side, name):
-    return PACKETS[state][side][f"minecraft:{name}"]["protocol_id"]
-
-
-def varint(value):
-    out = bytearray()
-    while value > 0x7F:
-        out.append(value & 0x7F | 0x80)
-        value >>= 7
-    out.append(value)
-    return bytes(out)
-
-
-def string(text):
-    data = text.encode()
-    return varint(len(data)) + data
 
 
 class Reader:
@@ -55,8 +40,6 @@ class Reader:
         self.at = 0
 
     def take(self, count):
-        if self.at + count > len(self.data):
-            raise IndexError
         self.at += count
         return self.data[self.at - count : self.at]
 
@@ -64,16 +47,12 @@ class Reader:
         return struct.unpack(f">{form}", self.take(struct.calcsize(f">{form}")))
 
     def varint(self):
-        value = shift = 0
-        while True:
-            byte = self.take(1)[0]
-            value |= (byte & 0x7F) << shift
-            shift += 7
-            if byte < 0x80:
-                return value
+        value, self.at = bot.read_varint(self.data, self.at)
+        return value
 
     def string(self):
-        return self.take(self.varint()).decode()
+        value, self.at = bot.read_string(self.data, self.at)
+        return value
 
     def list(self, read):
         return [read() for _ in range(self.varint())]
@@ -109,106 +88,56 @@ class Reader:
         return {"priority": priority, "running": running, "name_length": len(self.string())}
 
 
-class Client:
+class Client(bot.Bot):
     def __init__(self):
-        self.socket = socket.create_connection(("127.0.0.1", PORT))
-        self.buffer = b""
+        language, view_distance, chat, colors = bot.string("en_us"), b"\x08", bot.varint(0), b"\x01"
+        skin, hand, filtering, listing, particles = b"\x7f", bot.varint(1), b"\x00", b"\x01", bot.varint(0)
+        options = language + view_distance + chat + colors + skin + hand + filtering + listing + particles
+        super().__init__(PORT, PROTOCOL, PACKETS, os.devnull, NAME, client_information=options)
         self.events = []
         self.walker = None
         self.closed = False
 
-    def send(self, state, name, body=b""):
-        frame = varint(packet(state, "serverbound", name)) + body
-        self.socket.sendall(varint(len(frame)) + frame)
-
-    def receive(self, seconds):
-        self.socket.settimeout(max(seconds, 0.001))
-        while True:
-            try:
-                head = Reader(self.buffer)
-                reader = Reader(head.take(head.varint()))
-                self.buffer = self.buffer[head.at :]
-                return reader.varint(), reader
-            except IndexError:
-                pass
-            try:
-                data = self.socket.recv(65536)
-            except TimeoutError:
-                return None
-            except ConnectionResetError:
-                data = b""
-            if not data:
-                self.closed = True
-                return None
-            self.buffer += data
-
     def login(self):
-        address = string("127.0.0.1") + struct.pack(">H", PORT)
-        self.send("handshake", "intention", varint(PROTOCOL) + address + varint(2))
-        self.send("login", "hello", string(NAME) + bytes(16))
-        state = "login"
-        while state != "play":
-            number, reader = self.receive(30)
-            name = next(
-                key.removeprefix("minecraft:")
-                for key, entry in PACKETS[state]["clientbound"].items()
-                if entry["protocol_id"] == number
-            )
-            body = reader.data[reader.at :]
-            if name == "login_finished":
-                self.send("login", "login_acknowledged")
-                options = string("en_us") + b"\x08" + varint(0) + b"\x01\x7f" + varint(1)
-                state = "configuration"
-                self.send(state, "client_information", options + b"\x00\x01" + varint(0))
-            elif name in ("keep_alive", "ping"):
-                self.send(state, "pong" if name == "ping" else name, body)
-            elif name == "select_known_packs":
-                self.send(state, name, body)
-            elif name == "finish_configuration":
-                self.send(state, name)
-                state = "play"
+        self.hello()
+        self.pump(30, lambda: self.state == bot.PLAY)
+        if self.state != bot.PLAY:
+            raise SystemExit("the client did not join")
 
-    def pump(self, seconds, until=None):
+    def pump(self, seconds, until=lambda: False):
         end = time.monotonic() + seconds
         while not self.closed and time.monotonic() < end:
-            received = self.receive(end - time.monotonic())
-            if received:
-                self.handle(*received)
-            if until and any(map(until, self.events)):
-                return
+            try:
+                for received in self.receive():
+                    self.handle(received, True)
+                    if until():
+                        return
+            except (EOFError, ConnectionError):
+                self.closed = True
 
-    def handle(self, number, reader):
-        def named(name):
-            return packet("play", "clientbound", name) == number
+    def handle(self, received, known_packs):
+        if self.state == bot.PLAY:
+            self.observe(*self.name_of(received))
+        super().handle(received, known_packs)
 
-        body = reader.data[reader.at :]
-        if named("keep_alive"):
-            self.send("play", "keep_alive", body)
-        elif named("ping"):
-            self.send("play", "pong", body)
-        elif named("chunk_batch_finished"):
-            self.send("play", "chunk_batch_received", struct.pack(">f", 20.0))
-        elif named("login"):
-            self.send("play", "player_loaded")
-        elif named("respawn"):
+    def observe(self, name, body):
+        reader = Reader(body)
+        if name == "respawn":
             self.events.append({"packet": "respawn"})
-            self.send("play", "player_loaded")
-        elif named("player_position"):
-            teleport = varint(reader.varint())
-            self.send("play", "accept_teleportation", teleport + reader.take(24) + body[-12:-4])
-        elif named("add_entity"):
+            self.send("player_loaded")
+        elif name == "add_entity":
             entity = reader.varint()
             reader.take(16)
             if reader.varint() == WALKER_ID:
                 self.walker = entity
                 self.events.append({"packet": "add_entity"})
-        elif named("remove_entities"):
+        elif name == "remove_entities":
             if self.walker in reader.list(reader.varint):
                 self.events.append({"packet": "remove_entities"})
-        elif named("disconnect"):
+        elif name == "disconnect":
             decode = b"Failed to decode packet" in body
             self.events.append({"packet": "disconnect", "decode_error": decode})
-        elif named("debug/entity_value"):
+        elif name == "debug/entity_value":
             entity, kind = reader.varint(), reader.varint()
             value = None
             if reader.fields("?")[0]:
@@ -220,53 +149,12 @@ class Client:
                 self.events.append({**event, "body": body.hex()} if kind == PATHS else event)
 
     def request(self, *kinds):
-        body = varint(len(kinds)) + b"".join(map(varint, kinds))
-        self.send("play", "debug_subscription_request", body)
+        body = bot.varint(len(kinds)) + b"".join(map(bot.varint, kinds))
+        self.send("debug_subscription_request", body)
 
     def take(self):
         events, self.events = self.events, []
         return events
-
-
-class Server:
-    def __init__(self, jar, work):
-        self.lines = []
-        self.news = threading.Condition()
-        self.process = subprocess.Popen(
-            ["java", "-Xmx2G", "-jar", str(jar), "nogui"],
-            cwd=work,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        threading.Thread(target=self.read, daemon=True).start()
-
-    def read(self):
-        for line in self.process.stdout:
-            with self.news:
-                self.lines.append(line.rstrip("\n"))
-                self.news.notify_all()
-
-    def wait(self, pattern, seconds):
-        def found():
-            return any(re.search(pattern, line) for line in self.lines)
-
-        with self.news:
-            if not self.news.wait_for(found, seconds):
-                raise SystemExit("\n".join(self.lines[-20:]) + f"\nno {pattern!r}")
-
-    def run(self, *commands):
-        self.process.stdin.write("".join(f"{command}\n" for command in commands))
-        self.process.stdin.flush()
-
-    def stop(self):
-        self.run("stop")
-        try:
-            self.process.wait(30)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
 
 
 def write_world(work):
@@ -308,7 +196,7 @@ def summon(target="", attributes=""):
 def scenario(server, client):
     steps = {}
 
-    def step(name, seconds=2, until=None):
+    def step(name, seconds=2, until=lambda: False):
         client.pump(seconds, until)
         steps[name] = client.take()
 
@@ -323,7 +211,7 @@ def scenario(server, client):
     server.run(f"op {NAME}")
     step("operator status")
     walk("12,-60,4")
-    step("walk", 12, lambda event: event["packet"] == "path" and event["value"] is None)
+    step("walk", 12, lambda: any(e["packet"] == "path" and e["value"] is None for e in client.events))
     walk("4,-60,6")
     client.pump(1)
     server.run("tick freeze")
@@ -344,7 +232,7 @@ def scenario(server, client):
     server.run(f"kill {NAME}")
     client.pump(1)
     client.take()
-    client.send("play", "client_command", varint(0))
+    client.send("client_command", bot.varint(0))
     client.pump(1)
     server.run(f"tp {NAME} 40.5 -60 0.5", f"tp {NAME} 0.5 -60 0.5")
     step("respawn", 3)
@@ -363,35 +251,29 @@ def refused(body):
     client.login()
     client.pump(2)
     client.take()
-    client.send("play", "debug_subscription_request", body)
-    client.pump(2, lambda event: event["packet"] == "disconnect")
-    client.socket.close()
+    client.send("debug_subscription_request", body)
+    client.pump(2, lambda: any(event["packet"] == "disconnect" for event in client.events))
+    client.sock.close()
     return client.take()
 
 
 def main():
-    if os.environ.get("MINECRAFT_EULA") != "true":
-        raise SystemExit("read https://aka.ms/MinecraftEULA and set MINECRAFT_EULA=true")
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", PORT)) == 0:
-            raise SystemExit(f"port {PORT} is in use, set VANILLA_PORT")
-    fetch = [str(ROOT / "tools/vanilla-server/run.sh"), "fetch"]
-    jar = Path(subprocess.run(fetch, check=True, stdout=subprocess.PIPE, text=True).stdout.strip())
+    jar = harness.server_jar(PORT)
     work = jar.parent / "debug-views"
     write_world(work)
-    server = Server(jar, work)
+    server = harness.Server(jar, work)
     try:
         server.wait(r"Done \(", 300)
         client = Client()
         client.login()
         steps = scenario(server, client)
-        client.socket.close()
+        client.sock.close()
         server.wait(rf"{NAME} left the game", 30)
         server.run(f"deop {NAME}", "kill @e[tag=a]")
         refusals = {
-            "unknown id": refused(varint(1) + varint(len(SUBSCRIPTIONS))),
-            "33 ids": refused(varint(33) + varint(GOALS) * 33),
-            "32 equal ids": refused(varint(32) + varint(GOALS) * 32),
+            "unknown id": refused(bot.varint(1) + bot.varint(len(SUBSCRIPTIONS))),
+            "33 ids": refused(bot.varint(33) + bot.varint(GOALS) * 33),
+            "32 equal ids": refused(bot.varint(32) + bot.varint(GOALS) * 32),
         }
     finally:
         server.stop()

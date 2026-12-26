@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """usage: MINECRAFT_EULA=true python3 -I run.py [OUT]"""
+import importlib.util
 import json
 import math
 import os
 import re
 import shutil
-import socket
-import subprocess
 import sys
-import threading
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+spec = importlib.util.spec_from_file_location("harness", HERE.parent / "harness.py")
+harness = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(harness)
 PORT = int(os.environ.get("VANILLA_PORT", "25571"))
 TICKS = 200
 SPACING = 32
@@ -108,62 +108,12 @@ enable-query=false
     )
 
 
-class Server:
-    def __init__(self, jar, work):
-        self.lines = []
-        self.ended = False
-        self.news = threading.Condition()
-        self.process = subprocess.Popen(
-            ["java", "-Xmx2G", "-jar", str(jar), "nogui"],
-            cwd=work,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        threading.Thread(target=self.read, daemon=True).start()
-
-    def read(self):
-        for line in self.process.stdout:
-            with self.news:
-                self.lines.append(line.rstrip("\n"))
-                self.news.notify_all()
-        with self.news:
-            self.ended = True
-            self.news.notify_all()
-
-    def ask(self, command, pattern, seconds=60):
-        with self.news:
-            start = len(self.lines)
-            if command:
-                self.process.stdin.write(command + "\n")
-                self.process.stdin.flush()
-
-            def answer():
-                return next(filter(None, (re.search(pattern, x) for x in self.lines[start:])), None)
-
-            self.news.wait_for(lambda: self.ended or answer(), seconds)
-            found = answer()
-            if not found:
-                raise SystemExit("\n".join(self.lines[-20:]) + f"\nno {pattern!r} after {command!r}")
-            return found
-
-    def stop(self):
-        if self.process.poll() is None:
-            self.process.stdin.write("stop\n")
-            self.process.stdin.flush()
-            try:
-                self.process.wait(30)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
-
-    def storage(self, key):
-        answer = self.ask(
-            f"data get storage paths:log {key}",
-            r"has the following contents: (.*)|(Found no elements)",
-        )
-        return answer.group(1)
+def storage(server, key):
+    answer = server.ask(
+        f"data get storage paths:log {key}",
+        r"has the following contents: (.*)|(Found no elements)",
+    )
+    return answer.group(1)
 
 
 def first_walk(points, target):
@@ -178,7 +128,7 @@ def first_walk(points, target):
 
 def record(server, index, arena):
     origin = place(index, arena)
-    text = server.storage(f"walker{index}") or ""
+    text = storage(server, f"walker{index}") or ""
     numbers = [float(n) for n in re.findall(r"(-?\d+(?:\.\d+)?(?:E-?\d+)?)d", text)]
     points = [
         [value - base for value, base in zip(numbers[i : i + 3], origin)]
@@ -195,16 +145,16 @@ def record(server, index, arena):
         "cells": cells,
     }
     if "events" in arena:
-        ticks = [server.storage(f"walker{index}_{n}") for n in range(len(arena["events"]))]
+        ticks = [storage(server, f"walker{index}_{n}") for n in range(len(arena["events"]))]
         entry["events"] = [tick and int(tick) for tick in ticks]
         entry["x"] = [round(point[0], 4) for point in points]
     return entry
 
 
 def run(spec, work, jar):
-    server = Server(jar, work)
+    server = harness.Server(jar, work)
     try:
-        server.ask(None, r"Done \(", 300)
+        server.wait(r"Done \(", 300)
         end = (len(spec["arenas"]) // ROW + 1) * SPACING - 1
         for x in range(0, ROW * SPACING, 128):
             server.ask(f"forceload add {x} 0 {x + 127} {end}", r"force load|forced loaded|No chunks")
@@ -226,14 +176,8 @@ def run(spec, work, jar):
 
 
 def main():
-    if os.environ.get("MINECRAFT_EULA") != "true":
-        raise SystemExit("read https://aka.ms/MinecraftEULA and set MINECRAFT_EULA=true")
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", PORT)) == 0:
-            raise SystemExit(f"port {PORT} is in use, set VANILLA_PORT")
+    jar = harness.server_jar(PORT)
     spec = json.loads((HERE / "arenas.json").read_text())
-    fetch = [str(ROOT / "tools/vanilla-server/run.sh"), "fetch"]
-    jar = Path(subprocess.run(fetch, check=True, stdout=subprocess.PIPE, text=True).stdout.strip())
     work = jar.parent / "mob-paths"
     write_world(work, spec)
     recording = run(spec, work, jar)
