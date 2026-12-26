@@ -1,0 +1,237 @@
+# RFD 88: What a joining player gets first
+
+- Authors: andreypfau
+- State: discussion
+- Labels: engine, network, performance
+- Supersedes in part: RFD 83 (section 5, and each statement that no order and no limit is shared
+  between players)
+
+This RFD states the order in which the edge sends columns, scenery and map data to all players. It
+also states the limit for the bytes in flight. Read it before you change `ColumnViews`, `LinkWindow`
+or `HeldScenery`, or before you write a plugin that shows its own entities to a player.
+
+## Terms
+
+- **Near column**: a column at a Chebyshev distance of 2 or less from the column of the player. A
+  player has 25 near columns.
+- **Far column**: each other column of the view.
+- **Full view**: all columns of the view. A view distance of 3 gives 81 columns.
+- **Scenery**: a packet that a plugin sends for a named column, such as the packet that adds an NPC
+  or an item frame.
+- **Map data**: the packet with the picture of a map.
+- **Answer**: the reply of a client that shows that it read a batch of columns or a group of scenery.
+- **In flight**: sent, not answered, and sent less than 20 ticks ago.
+- **Window**: the limit for the bytes in flight of all players together.
+- **Floor**: the smallest size of the window.
+
+## Problem
+
+A lobby gets thousands of players in a few seconds. Each player must first get the ground below and
+around it.
+
+RFD 83 gave each player its near columns first. It gave no order between players. The edge gave the
+far columns, the entities and the map pictures of early players to the sockets at once. A full link
+then sent these bytes before the near columns of later players. RFD 83 named this case as a reason to
+open its decision again.
+
+A wall of map pictures makes this worse. The wall of the measured lobby has 44 maps.
+
+## Decision
+
+The maintainer made these choices:
+
+- the order of section 1;
+- the size of the window is not a constant for one link;
+- the rule uses no numbers of TCP from the kernel, because a simple rule in safe code is enough.
+
+The rule of section 2, its constants and the interface of section 3 come from the measurements and from
+the code.
+
+### 1. The order
+
+In each tick, the edge serves all players in this order:
+
+1. the near columns;
+2. the scenery of the near columns, item frames included;
+3. the far columns;
+4. the scenery of the far columns, and of columns that are not in the view;
+5. the map data.
+
+Each step serves all players before the next step starts. A player can be in a later step than another
+player, because each client and each column has its own pace.
+
+These rules apply to the steps:
+
+- The near columns have no shared limit. Only the pacing of the player and the limit of one batch, 16
+  MiB, apply.
+- The other steps share the window. The scenery of the near columns is also one of them.
+- Scenery waits until its column is sent.
+- Map data waits until the player has all columns of its view.
+- The order uses the current position of the player. It thus applies also to a player that moves.
+- One tick can give a player two batches, one with near columns and one with far columns.
+
+Scenery for a player without a view waits 20 ticks. It then goes in the last step, without a ping, and
+the window does not count it.
+
+A respawn packet releases all scenery and all map data that the bridge holds for the player. These
+packets go before the respawn packet and outside the order.
+
+### 2. The window
+
+The window is 9/8 of the highest recent answer rate, and at least the floor. The edge calculates it in
+each tick:
+
+1. It adds the bytes that the clients answered in the last 5 ticks. This is 250 ms at 20 ticks each
+   second.
+2. It reduces the kept peak by 1/32. The peak thus falls to one half in about 22 ticks.
+3. It keeps the larger of the two values as the new peak.
+4. The window is the peak plus 1/8 of the peak, or 128 MiB when that is larger.
+
+All values are bytes before compression. The extra 1/8 lets the window grow when the link can carry
+more.
+
+The near columns are not limited, but they count as bytes in flight. They thus reduce the room for the
+other steps. The edge tests the room before each column. One player can thus pass the limit by one
+column, or by one packet or one run of scenery.
+
+The answer to columns is the batch answer that each client sends. The answer to scenery and map data is
+a `pong`. The edge sends one `ping` with a fixed id after each group of scenery or map data that it
+releases. A group belongs to one player and one column, or it is map data of one player. RFD 73 says that
+the server sends no play ping until a check reads the answers. This ping has a different reader, the
+window. It amends determination 1 of RFD 73.
+
+An entry without an answer leaves the count after 20 ticks. Its bytes do not count as answered. A client
+that never answers thus cannot hold the window. The bytes of a player who leaves count as answered.
+
+A wait has a limit of 100 ticks, which is 5 seconds:
+
+- Scenery whose column is sent, or is not in the view, goes outside the window after this time.
+- Map data goes outside the window after this time, also when the view is not complete.
+- The columns of a player go with the near columns after this time. The time is not kept for each
+  column. It starts at the last tick in which the player could get a column and none was ready.
+
+### 3. The interface for a plugin
+
+A plugin sends the packets of its own entities as `PacketPayload::Scenery` with a target, the column of
+the entity and the encoded packet. The bridge holds the packet until the edge releases it. The packets
+of one player and one column keep their order.
+
+The bridge recognises map data by the packet id. It holds map data in both forms, `Scenery` and
+`OwnEntityState`. A plugin thus gets the last step for its maps without a change.
+
+Any other packet in an `OwnEntityState` goes at once, as before. The shared frames of RFD 83 work for
+both forms. A run of scenery has one target and one place in the order.
+
+A plugin must also send each later packet about such an entity as scenery of the same column. This
+includes the packet that removes the entity. The next section states what happens otherwise.
+
+## Open weaknesses
+
+- **A removal can overtake a held spawn.** A plugin can send the removal of an entity in the old way, or
+  for another column. The removal then goes first, and the entity stays on the screen of the client. No
+  code checks this.
+- **The entities that the engine replicates are not in this order.** They go as before. A lobby that
+  shows many of them does not get the full gain.
+- **A steady flow of columns can leave the window.** The time of 5 seconds does not start again when the
+  player gets a column. A player with ready columns in each tick for 5 seconds then gets its far columns
+  without the shared limit.
+- **A slow link can pass the limit.** An answer can need more than 20 ticks. The edge then stops the
+  count of bytes that still wait in the queue of the link.
+- **Scenery causes pings also after the join.** A plugin that sends scenery in each tick causes one ping
+  for each player and column in each tick. RFD 73 removed pings that followed the traffic.
+
+## Result
+
+The runs used a real lobby map, view distance 3 and a `release` build. A join needs about 385 KB. The
+players joined in groups of 150 in 5 seconds, unless a row says otherwise. The clients were test clients,
+and the link was a limited loopback link.
+
+Each value is in seconds, as median / 95th percentile. Each case has one or two runs. A small difference
+thus has no meaning. "Before" is `main`.
+
+The first table uses the constants of this RFD.
+
+| Case | 25 columns, before | 25 columns, after | Full view, before | Full view, after |
+|---|---|---|---|---|
+| 900 Mbit/s, 2300 players | 1.47 / 2.43 | 0.87 / 0.98 | 4.28 / 5.08 | 2.61 / 2.99 |
+| 900 Mbit/s, 60 ms more round trip, 2300 players | 2.18 / 3.66 | 1.33 / 1.55 | 3.67 / 5.06 | 3.02 / 3.56 |
+| 300 Mbit/s, 800 players | 2.29 / 3.01 | 1.27 / 1.84 | 5.19 / 6.22 | 3.63 / 4.59 |
+
+In the next cases, 200 players joined evenly in 5 seconds at 900 Mbit/s. The link was not full. The time
+to the near columns is equal within 2 %.
+
+| More round trip | Full view, before | Full view, after |
+|---|---|---|
+| 60 ms | 0.73 / 0.78 | 0.74 / 0.79 |
+| 150 ms | 1.49 / 1.65 | 1.45 / 1.66 |
+| 300 ms | 2.85 / 3.16 | 2.75 / 3.15 |
+
+The next cases used the same rule with a floor of 16 MiB. They were not repeated with 128 MiB. A cell with
+one value gives only the median.
+
+| Case | 25 columns, before | 25 columns, after | Full view, before | Full view, after |
+|---|---|---|---|---|
+| 900 Mbit/s, 0, 60 and 150 ms more round trip mixed, 2300 players | 1.88 / 3.69 | 1.05 / 2.15 | 3.59 / 5.07 | 2.59 / 3.22 |
+| 5000 Mbit/s, 2300 players | 0.27 | 0.27 | 0.40 | 0.41 |
+| 900 Mbit/s, 1000 players | 0.36 | 0.36 | 0.64 | 0.60 |
+| 900 Mbit/s, 200 players evenly | 0.19 | 0.19 | 0.34 | 0.34 |
+
+- On a full link, the near columns and the full view come earlier, also for the slow players.
+- On a link that is not full, the times do not change outside the noise.
+
+### What gets worse
+
+- **The map pictures come later.** In the large waves, all 44 maps of the wall arrive after about 5
+  seconds instead of 3. With 200 players they arrive after 0.34 seconds instead of 0.24. The frames show
+  empty maps until then.
+- **The last players of a wave wait longest for the far columns.** They get their near columns early, but
+  the far columns wait for room in the window.
+
+### What is not measured
+
+- the entities that the engine replicates;
+- a lobby behind a proxy, when the narrow link is behind the proxy;
+- real players.
+
+## Options that were rejected
+
+- **A fixed window.** A window of 256 MiB gave the near columns in 0.56 s and the full view in 2.61 s at
+  900 Mbit/s. This is better than the rule of section 2 for the near columns. With 60 ms more round trip,
+  the full view needed 5.1 to 9.1 s, and `main` needed 3.7 s. One constant fits one link.
+- **An estimate of the base round trip from the answer times.** It could not tell a queue from the slow
+  start of TCP. In some runs up to 1760 of 2300 players stayed without the full view. In other runs the
+  window grew past 1 GB.
+- **The numbers of TCP from the kernel.** The maintainer rejected them. A simple rule in safe code is
+  enough.
+- **A floor of 16 MiB.** With 150 ms and with 300 ms more round trip, none of 200 players got the full
+  view on an idle link.
+- **Another length of the answer time.** The table shows the medians at 900 Mbit/s. A length of 3 ticks
+  needs 3.98 s for the full view with 60 ms more round trip. These runs used a floor of
+  16 MiB.
+
+  | Ticks | 3 | 4 | 7 | 9 |
+  |---|---|---|---|---|
+  | 25 columns, seconds | 0.61 | 0.72 | 1.06 | 1.18 |
+
+- **A queue of players.** RFD 83 rejects it. A queue gives the view distance a second meaning and delays
+  the full view by seconds.
+
+## What reopens this decision
+
+- A lobby behind a proxy shows late near columns, because the narrow link is behind the proxy.
+- A lobby shows that the replicated entities delay the near columns. They then need a place in the order.
+- A real server shows that the late map pictures disturb its players more than late columns.
+- A link of a real server is idle, and players still wait for the window. The floor is then too small.
+- A link of a real server is much slower than 300 Mbit/s. The floor is then possibly too large.
+
+## Objections
+
+No second agent read this text.
+
+1. **The floor is also a constant.** This stands. The window grows above the floor by a measurement. Below
+   the floor, one number applies to each link.
+2. **The bytes are counted before compression.** This stands. The link carries compressed bytes. The
+   answers are counted in the same unit, but the floor has no fixed size on the link.
+3. **Most cases have one run.** This stands. The large differences are clear. The small ones are not.
+4. **The author of a plugin must know the rule for a removal.** This stands. The section "Open weaknesses"
+   states it.

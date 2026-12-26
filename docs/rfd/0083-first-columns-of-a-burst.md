@@ -3,11 +3,16 @@
 - Authors: andreypfau
 - State: discussion
 - Labels: engine, network, performance
+- Superseded in part by: RFD 88 (section 5, and each statement that no order and no limit is shared
+  between players)
 
 This RFD states what the edge sends first when many players join at the same moment. It also states
 what the edge does not do: no order and no limit is shared between players. Read it before you
 change `BatchPacing`, `ColumnViews` or the frames that players share, or before you write a lobby
 that delays the view of a player.
+
+**Superseded in part.** RFD 88 gives all players one order and one window. The statement above, that no
+order and no limit is shared between players, is no longer correct.
 
 ## Terms
 
@@ -57,13 +62,16 @@ runs, in milliseconds.
 
 ## Decision
 
-The maintainer made these five choices. The mechanism of section 3 is a proposal of the agent, and the
-maintainer accepted it.
+The maintainer made these five choices. RFD 88 supersedes the fifth. The mechanism of section 3 is a
+proposal of the agent, and the maintainer accepted it.
 
 ### 1. The first batch has 25 columns
 
 `BatchPacing` starts with 25 columns instead of 9. The columns of a batch are sorted by distance, so the
 first batch holds the 25 near columns when they are ready. A client that never answers gets one batch.
+
+**Superseded in part.** With RFD 88, the near columns and the far columns of one tick are separate
+batches. A client that never answers can thus get two batches in its first tick with columns.
 
 ### 2. The view distance means only the view distance
 
@@ -113,7 +121,13 @@ one player.
 A plugin gets the shared frames without a new call. It sends the packets of its entities one after the
 other and to the same target. Two sets of players are the same target when they have the same order.
 
+**Superseded in part.** The shared frames still need no new call. RFD 88 adds the payload `Scenery`, which
+names the column of an entity. A plugin uses it to get a place in the order.
+
 ### 5. No window is shared between players
+
+**Superseded by RFD 88.** The far columns, the scenery and the map data of all players share one window.
+The option that this section defers is now built. The old text stays for its reason.
 
 An earlier draft gave the far columns of all players one window of bytes. The table above shows that the far
 columns are not the cause, so the window has no measured gain. It is deferred, not rejected.
@@ -158,7 +172,8 @@ of three runs, in milliseconds.
 ## What reopens this decision
 
 - A real server fills its link while players join, and the near columns are late. Then the window has a
-  cause.
+  cause. This condition is met in a measurement with a real lobby map and a limited link. RFD 88 gives the
+  result and the new decision.
 - Most of the clients of a real server use a version that does not share. Then the hops of that version need
   the work.
 
@@ -180,3 +195,4 @@ A second agent read the code and this text. It ran nothing.
    measures the change itself.
 6. **A first batch of 25 columns is almost three times larger for a full link.** This stands. One
    hub with small columns was measured. The first condition of "What reopens this decision" covers it.
+   RFD 88 now answers it for the far columns. The near columns still have no shared limit.

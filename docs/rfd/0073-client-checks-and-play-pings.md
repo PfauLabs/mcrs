@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: network, movement, architecture
+- Amended by: RFD 88 (determination 1: a `ping` confirms scenery)
 
 This RFD states which checks of a client are always on, which ones are plugins, and when the server
 sends a `ping` in the play state. Read it before you add a check of the movement or of the reach, or
