@@ -26,6 +26,7 @@ use serde::de::MapAccess;
 use serde::de::SeqAccess;
 use serde::de::Visitor;
 
+use mcrs_minecraft_item_shape::Bare;
 use mcrs_minecraft_item_shape::CharRange;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
@@ -493,8 +494,13 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         match shape {
-            Shape::Name => {
-                let name = self.location(scalar.text().ok_or_else(|| self.bad())?)?;
+            Shape::Name | Shape::TagName => {
+                let text = scalar.text().ok_or_else(|| self.bad())?;
+                let text = match shape {
+                    Shape::TagName => text.strip_prefix(TAG_MARKER).ok_or_else(|| self.bad())?,
+                    _ => text,
+                };
+                let name = self.location(text)?;
                 self.count(name.len(), out)?;
                 out.extend(name.namespace().as_bytes());
                 out.push(b':');
@@ -597,28 +603,25 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     fn bare(
         self,
         fields: &'t [Field],
-        bare: u8,
+        bare: Bare,
         out: &mut Vec<u8>,
     ) -> Result<(usize, NodeId), ShapeError> {
-        let field = fields.get(usize::from(bare)).ok_or(self.bad())?;
+        let node = self.table.bare_node(fields, bare).ok_or(self.bad())?;
         let scratch = out.len();
         out.push(0);
-        out.push(bare);
+        out.push(bare.field());
         out.extend_from_slice(&[0; ENTRY_LENGTH]);
-        Ok((scratch, self.value_node(field)))
-    }
-
-    fn bare_text(self, fields: &[Field], bare: u8) -> bool {
-        fields
-            .get(usize::from(bare))
-            .is_some_and(|field| matches!(self.peel(self.value_node(field)), Ok((_, Shape::Text))))
+        if matches!(bare, Bare::Element(_)) {
+            self.var_int(1, out)?;
+        }
+        Ok((scratch, node))
     }
 
     fn filterable_text(
         self,
         node: NodeId,
         fields: &'t [Field],
-        bare: u8,
+        bare: Bare,
         tag: &NbtTag,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
@@ -960,7 +963,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 .map(|field| field.name)
                 .ok_or_else(|| fail(self.bad()))
         };
-        let (key_name, value_name) = (field_name(key)?, field_name(*bare)?);
+        let (key_name, value_name) = (field_name(key)?, field_name(bare.field())?);
         let start = out.len();
         let mut keys: usize = 0;
         let mut count: usize = 0;
@@ -1287,15 +1290,23 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             };
             let shape = self.shape(field.shape)?;
             if let Some(range) = given {
-                if field.default == FieldDefault::Absent && matches!(shape, Shape::Optional(_)) {
+                if matches!(field.default, FieldDefault::Absent | FieldDefault::Unstated)
+                    && matches!(shape, Shape::Optional(_))
+                {
                     out.push(1);
                 }
                 out.extend_from_within(range);
                 continue;
             }
             match (field.default, shape) {
-                (FieldDefault::Absent, Shape::Optional(_)) => out.push(0),
+                (FieldDefault::Absent | FieldDefault::Unstated, Shape::Optional(_)) => out.push(0),
                 (FieldDefault::Absent, _) => return Err(self.bad()),
+                (FieldDefault::Unstated, _) => {
+                    return Err(ShapeError::NoValue {
+                        root: self.root,
+                        field: field.name,
+                    });
+                }
                 (FieldDefault::Constant(_) | FieldDefault::Field(_), _) => {
                     self.written().default(case.fields, index, record, out)?;
                 }
@@ -1810,7 +1821,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
             Shape::Record {
                 fields,
                 bare: Some(bare),
-            } if reader.bare_text(fields, *bare) => {
+            } if reader.table.bare_is_compound(fields, *bare) => {
                 let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
                 reader
                     .filterable_text(node, fields, *bare, &tag, out)

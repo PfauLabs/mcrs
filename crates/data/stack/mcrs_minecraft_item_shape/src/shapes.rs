@@ -4,8 +4,9 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 
 use crate::name_table::NameTable;
 use crate::shape::{
-    ArrayForm, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, IntForm, NbtForm,
-    NodeId, Number, OutOfRange, Root, RootId, Roots, Shape, Single, Tag, Wire, WireRead, Word,
+    ArrayForm, Bare, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, IntForm,
+    NbtForm, NodeId, Number, OutOfRange, Root, RootId, Roots, Shape, Single, Tag, Wire, WireRead,
+    Word,
 };
 use crate::shape_table::ShapeTable;
 
@@ -245,21 +246,21 @@ static NODES: [Shape; 310] = [
             Field::new("raw", NodeId(109), FieldDefault::Absent),
             Field::new("filtered", NodeId(110), FieldDefault::Absent),
         ],
-        bare: Some(0),
+        bare: Some(Bare::Value(0)),
     },
     Shape::Record {
         fields: &[
             Field::new("raw", NodeId(111), FieldDefault::Absent),
             Field::new("filtered", NodeId(112), FieldDefault::Absent),
         ],
-        bare: Some(0),
+        bare: Some(Bare::Value(0)),
     },
     Shape::Record {
         fields: &[
             Field::new("raw", NodeId(84), FieldDefault::Absent),
             Field::new("filtered", NodeId(113), FieldDefault::Absent),
         ],
-        bare: Some(0),
+        bare: Some(Bare::Value(0)),
     },
     Shape::Record {
         fields: &[
@@ -350,7 +351,7 @@ static NODES: [Shape; 310] = [
             Field::new("value", NodeId(47), FieldDefault::Absent),
             Field::new("signature", NodeId(110), FieldDefault::Absent),
         ],
-        bare: Some(1),
+        bare: Some(Bare::Value(1)),
     },
     Shape::Choice {
         tag: Tag::Bool,
@@ -1185,7 +1186,7 @@ static NODES: [Shape; 310] = [
             Field::new("custom_effects", NodeId(201), FieldDefault::Constant(&[0])),
             Field::new("custom_name", NodeId(48), FieldDefault::Absent),
         ],
-        bare: Some(0),
+        bare: Some(Bare::Value(0)),
     },
     Shape::Record {
         fields: &[
@@ -1363,7 +1364,7 @@ static NODES: [Shape; 310] = [
             Field::new("elytra", NodeId(41), FieldDefault::Absent),
             Field::new("model", NodeId(238), FieldDefault::Absent),
         ],
-        bare: Some(0),
+        bare: Some(Bare::Value(0)),
     },
     Shape::Record {
         fields: &[

@@ -123,6 +123,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             | Shape::Double
             | Shape::String { .. }
             | Shape::Name
+            | Shape::TagName
             | Shape::Entry(_)
             | Shape::Word(_)
             | Shape::Text
@@ -150,7 +151,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             }
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
-            Shape::String { .. } | Shape::Name => self.string(input, output),
+            Shape::String { .. } | Shape::Name | Shape::TagName => self.string(input, output),
             Shape::Text => self.text(input, output),
             Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),

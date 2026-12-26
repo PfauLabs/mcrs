@@ -232,6 +232,7 @@ impl<'t> WireCheck<'t> {
             | Shape::Double
             | Shape::String { .. }
             | Shape::Name
+            | Shape::TagName
             | Shape::Entry(_)
             | Shape::Word(_)
             | Shape::Text
@@ -271,7 +272,7 @@ impl<'t> WireCheck<'t> {
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4),
             Shape::Long | Shape::Double | Shape::Position => self.bytes(input, 8),
             Shape::String { max, .. } => self.string(input, *max),
-            Shape::Name => self.string(input, NAME_MAX),
+            Shape::Name | Shape::TagName => self.string(input, NAME_MAX),
             Shape::Entry(table) => self.entry(*table, input, sink).map(drop),
             Shape::Word(words) => {
                 let id = self.var_int(input)?;

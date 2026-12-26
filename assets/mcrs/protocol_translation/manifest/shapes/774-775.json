@@ -109,7 +109,7 @@
         {
           "name": "bypassed_by",
           "shape": {
-            "optional": "name"
+            "optional": "tag_name"
           }
         },
         {
@@ -173,7 +173,7 @@
       "record": [
         {
           "name": "types",
-          "shape": "name"
+          "shape": "tag_name"
         }
       ]
     },
@@ -270,7 +270,7 @@
         ]
       }
     },
-    "minecraft:provides_banner_patterns": "name",
+    "minecraft:provides_banner_patterns": "tag_name",
     "minecraft:provides_trim_material": {
       "choice": {
         "tag": "bool",

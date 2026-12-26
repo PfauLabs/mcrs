@@ -2,6 +2,7 @@ use core::error::Error;
 use core::fmt;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_wire::ErrorKind;
 
@@ -42,8 +43,14 @@ impl WireError {
     pub(crate) fn of_shape(error: ShapeError) -> Self {
         match error {
             ShapeError::UnexpectedEnd => Self::UnexpectedEnd,
-            ShapeError::Malformed | ShapeError::Root { .. } => Self::Malformed,
-            ShapeError::BadShape(component) => Self::BadShape(component),
+            ShapeError::NoValue {
+                root: RootId::Component(component),
+                ..
+            }
+            | ShapeError::BadShape(component) => Self::BadShape(component),
+            ShapeError::Malformed | ShapeError::NoValue { .. } | ShapeError::Root { .. } => {
+                Self::Malformed
+            }
             ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
             ShapeError::TooDeep => Self::TooDeep,
             ShapeError::UnknownEntry { component, table } => {

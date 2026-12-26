@@ -231,7 +231,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
             return Ok(false);
         }
         let default = match field.default {
-            FieldDefault::Absent => return Ok(false),
+            FieldDefault::Absent | FieldDefault::Unstated => return Ok(false),
             FieldDefault::Constant(bytes) => bytes,
             FieldDefault::Field(other) => {
                 let range = self
@@ -427,11 +427,15 @@ impl<'a, L: NameLookup> Value<'a, L> {
             Shape::String { .. } => {
                 serializer.serialize_str(walk.string(input).map_err(S::Error::custom)?)
             }
-            Shape::Name => {
+            Shape::Name | Shape::TagName => {
                 let text = walk.string(input).map_err(S::Error::custom)?;
                 let name =
                     ResourceLocation::read(text).map_err(|_| S::Error::custom(walk.bad()))?;
-                serializer.collect_str(&name)
+                if matches!(shape, Shape::TagName) {
+                    serializer.collect_str(&format_args!("{TAG_MARKER}{name}"))
+                } else {
+                    serializer.collect_str(&name)
+                }
             }
             Shape::Entry(table) => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;

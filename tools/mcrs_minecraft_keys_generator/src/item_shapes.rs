@@ -112,16 +112,37 @@ pub fn historical_protocols(root: &Path, dirs: &CrateDirs) -> Result<Vec<u32>, K
         .collect())
 }
 
+pub fn native_shapes(root: &Path, text: &str, registries: &Report) -> Result<ShapeFile, KeysError> {
+    measured_shapes(root, text, NATIVE_PROTOCOL, registries)
+}
+
+fn measured_shapes(
+    root: &Path,
+    text: &str,
+    protocol: u32,
+    registries: &Report,
+) -> Result<ShapeFile, KeysError> {
+    let mut file = shapes_file::parse(text)?;
+    file.apply_absent_fields(
+        &read_text(root, shape_file::ABSENT_FIELDS)?,
+        protocol,
+        registries,
+    )?;
+    Ok(file)
+}
+
 pub fn add_historical_file(
     files: &mut Files,
     root: &Path,
+    registries: &Report,
     native: &str,
     protocols: &[u32],
     dirs: &CrateDirs,
 ) -> Result<(), KeysError> {
     let mut tables = Vec::with_capacity(protocols.len());
     for &protocol in protocols.iter().rev() {
-        let file = crate::parse(&historical_text(root, native, protocol)?)?;
+        let text = historical_text(root, native, protocol)?;
+        let file = measured_shapes(root, &text, protocol, registries)?;
         let report = read_report(root, protocol)?;
         tables.push(shapes_file(&file, &report, Table::Historical { protocol })?);
     }
@@ -165,7 +186,7 @@ fn name_table_file(
 ) -> Result<String, KeysError> {
     let mut keys = BTreeSet::new();
     for registry in file.registries().chain(FRAME_REGISTRIES) {
-        let key = shapes_file::table_key(registry)?;
+        let key = shape_file::table_key(registry)?;
         if !registries.contains_key(&key) && !names.entries.contains_key(&key) {
             return Err(KeysError::RegistryUnlisted { registry: key });
         }

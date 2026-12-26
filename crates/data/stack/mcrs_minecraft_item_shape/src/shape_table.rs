@@ -1,5 +1,7 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
+use crate::shape::Bare;
+use crate::shape::Field;
 use crate::shape::NodeId;
 use crate::shape::Root;
 use crate::shape::RootId;
@@ -36,6 +38,35 @@ impl<'t> ShapeTable<'t> {
     #[must_use]
     pub fn node(&self, id: NodeId) -> Option<&'t Shape> {
         self.nodes.get(usize::from(id.0))
+    }
+
+    fn peeled(&self, mut node: NodeId) -> Option<(NodeId, &'t Shape)> {
+        for _ in 0..=self.node_count() {
+            match self.node(node)? {
+                Shape::Optional(item) => node = *item,
+                shape => return Some((node, shape)),
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn bare_node(&self, fields: &[Field], bare: Bare) -> Option<NodeId> {
+        let field = fields.get(usize::from(bare.field()))?;
+        let (node, shape) = self.peeled(field.shape)?;
+        match (bare, shape) {
+            (Bare::Value(_), _) => Some(node),
+            (Bare::Element(_), Shape::List { item, .. }) => Some(*item),
+            (Bare::Element(_), _) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn bare_is_compound(&self, fields: &[Field], bare: Bare) -> bool {
+        matches!(bare, Bare::Element(_))
+            || self.bare_node(fields, bare).is_some_and(|node| {
+                matches!(self.node(node), Some(Shape::Text | Shape::Map { .. }))
+            })
     }
 
     #[must_use]

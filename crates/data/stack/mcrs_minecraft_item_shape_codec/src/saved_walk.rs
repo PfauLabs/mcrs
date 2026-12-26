@@ -4,6 +4,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 
+use mcrs_minecraft_item_shape::Bare;
 use mcrs_minecraft_item_shape::EmptyStack;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
@@ -181,6 +182,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                 check(string_fits(text, *max, *chars))
             }
             Shape::Name => location(string(tag)?).map(drop),
+            Shape::TagName => {
+                let tag = string(tag)?.strip_prefix(TAG_MARKER);
+                location(tag.ok_or(ShapeError::Malformed)?).map(drop)
+            }
             Shape::Entry(table) => entry(*table, tag, sink),
             Shape::Word(words) => {
                 let text = string(tag)?;
@@ -494,12 +499,12 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
     fn record<S: SavedSink>(
         self,
         fields: &[Field],
-        bare: Option<u8>,
+        bare: Option<Bare>,
         tag: &mut NbtTag,
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         match (tag, bare) {
-            (NbtTag::Compound(map), Some(bare)) if self.bare_text(fields, bare) => {
+            (NbtTag::Compound(map), Some(bare)) if self.table.bare_is_compound(fields, bare) => {
                 if self.fields(fields, map, &mut Probe).is_ok() {
                     return if S::REWRITES {
                         self.fields(fields, map, sink)
@@ -520,23 +525,19 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         }
     }
 
-    fn bare_text(self, fields: &[Field], bare: u8) -> bool {
-        fields
-            .get(usize::from(bare))
-            .is_some_and(|field| matches!(self.peel(field.shape), Ok((_, Shape::Text))))
-    }
-
     fn bare<S: SavedSink>(
         self,
         fields: &[Field],
-        bare: u8,
+        bare: Bare,
         tag: &mut NbtTag,
         sink: &mut S,
     ) -> Result<(), ShapeError> {
-        let field = fields.get(usize::from(bare)).ok_or(ShapeError::Malformed)?;
-        self.value(field.shape, tag, sink)?;
+        let at = usize::from(bare.field());
+        let node = self.table.bare_node(fields, bare);
+        let node = node.ok_or(ShapeError::Malformed)?;
+        self.value(node, tag, sink)?;
         for (index, field) in fields.iter().enumerate() {
-            if index != usize::from(bare) && self.required(field)? {
+            if index != at && self.required(field)? {
                 return Err(ShapeError::Malformed);
             }
         }

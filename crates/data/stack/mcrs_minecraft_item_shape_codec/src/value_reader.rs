@@ -144,6 +144,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             | Shape::Double
             | Shape::String { .. }
             | Shape::Name
+            | Shape::TagName
             | Shape::Entry(_)
             | Shape::Word(_)
             | Shape::Text
@@ -178,7 +179,9 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Shape::Entry(table) => self.entry(*table, input, output),
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
-            Shape::String { .. } | Shape::Name => self.string(input, output).map(drop),
+            Shape::String { .. } | Shape::Name | Shape::TagName => {
+                self.string(input, output).map(drop)
+            }
             Shape::Text => self.text(input, output),
             Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),
@@ -392,6 +395,10 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 Ok(())
             }
             (FieldDefault::Absent, _) => Err(self.bad()),
+            (FieldDefault::Unstated, _) => Err(ShapeError::NoValue {
+                root: self.root,
+                field: field.name,
+            }),
             _ => self.written().default(fields, index, record, output),
         }
     }
