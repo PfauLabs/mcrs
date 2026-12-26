@@ -47,10 +47,6 @@ impl Plugin for MobDebugDimensionPlugin {
                     show_paths.run_if(hears_paths.and_then(resource_exists::<SearchTraces>)),
                     send_paths.run_if(on_message::<PathChanged>),
                     hide_paths.run_if(not(hears_paths)),
-                )
-                    .chain()
-                    .in_set(DebugSet::Write),
-                (
                     attach_goals.run_if(hears_goals),
                     show_goals.run_if(hears_goals),
                     send_goals.run_if(on_message::<GoalsChanged>),

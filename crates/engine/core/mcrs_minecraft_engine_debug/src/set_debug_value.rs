@@ -21,15 +21,20 @@ pub(crate) fn publish_values(
     entities: Query<(&MotionId, &PublishedTile)>,
     mut events: ResMut<TileEvents>,
 ) {
-    for SetDebugValue { entity, change } in values.drain() {
-        if let Ok((id, published)) = entities.get(entity)
-            && let Some(tile) = published.tile()
-        {
-            events.push(
-                tile,
-                id.0,
-                EntityEvent::Data(MobReport::Debug(change).into()),
-            );
-        }
+    let mut waiting = Vec::new();
+    for value in values.drain() {
+        let Ok((id, published)) = entities.get(value.entity) else {
+            continue;
+        };
+        let Some(tile) = published.tile() else {
+            waiting.push(value);
+            continue;
+        };
+        events.push(
+            tile,
+            id.0,
+            EntityEvent::Data(MobReport::Debug(value.change).into()),
+        );
     }
+    values.write_batch(waiting);
 }
