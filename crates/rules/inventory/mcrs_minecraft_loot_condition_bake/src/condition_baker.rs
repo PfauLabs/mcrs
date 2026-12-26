@@ -3,7 +3,6 @@ use core::num::NonZeroI64;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
@@ -12,6 +11,7 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape_codec::{BlockPredicateFile, ItemPredicateFile};
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
 };
@@ -176,11 +176,11 @@ impl<'a> ConditionBaker<'a> {
                 enchantment: self.enchantment(enchantment.as_location()),
                 chances: chances.0.clone().into_boxed_slice(),
             },
-            ConditionShape::MatchBlock(predicate) => self.match_block(predicate.as_ref()),
+            ConditionShape::MatchBlock(predicate) => self.match_block(predicate),
             ConditionShape::MatchTool { predicate } => {
                 match predicate
                     .as_ref()
-                    .map(|predicate| self.tool_predicate(predicate.as_ref()))
+                    .map(|predicate| self.tool_predicate(predicate))
                 {
                     None => Condition::MatchTool(None),
                     Some(None) => Condition::Never,
@@ -265,8 +265,8 @@ impl<'a> ConditionBaker<'a> {
         .unwrap_or(Condition::Never)
     }
 
-    fn match_block(&mut self, saved: DataValueRef<'_>) -> Condition {
-        let baked = BakedBlockPredicate::read(saved, self.names, self.registries, self.definitions);
+    fn match_block(&mut self, file: &BlockPredicateFile) -> Condition {
+        let baked = BakedBlockPredicate::read(file, self.names, self.registries, self.definitions);
         let Some(predicate) = self.baked(baked) else {
             return Condition::Never;
         };
@@ -283,14 +283,14 @@ impl<'a> ConditionBaker<'a> {
 
     pub fn item_predicate(
         &mut self,
-        saved: DataValueRef<'_>,
+        file: &ItemPredicateFile,
     ) -> Reported<Option<BakedItemPredicate>> {
-        let predicate = self.tool_predicate(saved);
+        let predicate = self.tool_predicate(file);
         self.finish(predicate)
     }
 
-    fn tool_predicate(&mut self, saved: DataValueRef<'_>) -> Option<BakedItemPredicate> {
-        let baked = BakedItemPredicate::read(saved, self.names, self.registries);
+    fn tool_predicate(&mut self, file: &ItemPredicateFile) -> Option<BakedItemPredicate> {
+        let baked = BakedItemPredicate::read(file, self.names, self.registries);
         self.baked(baked)
     }
 

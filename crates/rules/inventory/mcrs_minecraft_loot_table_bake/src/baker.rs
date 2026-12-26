@@ -3,13 +3,13 @@ use core::mem;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::{read_saved_bytes, read_saved_patch};
@@ -861,12 +861,7 @@ impl Baker<'_, '_> {
                 item_filter,
                 on_pass,
                 on_fail,
-            } => self.filtered(
-                item_filter.as_ref(),
-                on_pass.as_deref(),
-                on_fail.as_deref(),
-                path,
-            ),
+            } => self.filtered(item_filter, on_pass.as_deref(), on_fail.as_deref(), path),
             ModifierKind::Discard => ModifierOp::Discard,
             ModifierKind::SetItem { item } => self.set_item(item, path),
             ModifierKind::SetDamage { damage, add } => ModifierOp::SetDamage {
@@ -1017,7 +1012,7 @@ impl Baker<'_, '_> {
 
     fn filtered(
         &mut self,
-        filter: DataValueRef<'_>,
+        filter: &ItemPredicateFile,
         on_pass: Option<&ModifierFile>,
         on_fail: Option<&ModifierFile>,
         path: &str,

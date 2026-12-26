@@ -64,7 +64,7 @@ impl SlotsPredicate {
             .map(|slot| {
                 Ok(BakedSlotTest {
                     range: slot.range,
-                    item: BakedItemPredicate::read(slot.item.as_ref(), names, registries)?,
+                    item: BakedItemPredicate::read(&slot.item, names, registries)?,
                 })
             })
             .collect()

@@ -7,7 +7,7 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::is_default;
-use mcrs_minecraft_data_value::{DataValueRef, data_value};
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 
@@ -18,15 +18,13 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape::{
     EntryKey, EntryRef, Leaf, NameLookup, RootId, ShapeError, ValueRef, ValueView,
 };
-use mcrs_minecraft_item_shape_codec::{
-    EntityComponentsFile, EntityPredicatesFile, MobEffectsFile, SavedSeed,
-};
+use mcrs_minecraft_item_shape_codec::{EntityComponentsFile, EntityPredicatesFile, MobEffectsFile};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
+use serde::de::{self, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, EffectTest, LivingTest};
@@ -308,16 +306,20 @@ impl EntityPredicate {
                     .ok_or(PredicateIssue::UnloadedEntityTypeTags)
             })
             .transpose()?;
-        let components = holds_entries(
-            self.components.as_ref().map(EntityComponentsFile::as_ref),
-            ENTITY_COMPONENTS_ROOT,
-            names,
-        )?;
-        let predicates = holds_entries(
-            self.predicates.as_ref().map(EntityPredicatesFile::as_ref),
-            ENTITY_PREDICATES_ROOT,
-            names,
-        )?;
+        let components = self
+            .components
+            .as_ref()
+            .map(|file| file.bytes(names))
+            .transpose()
+            .map_err(rejected)?;
+        let components = holds_entries(components.as_deref(), ENTITY_COMPONENTS_ROOT)?;
+        let predicates = self
+            .predicates
+            .as_ref()
+            .map(|file| file.bytes(names))
+            .transpose()
+            .map_err(rejected)?;
+        let predicates = holds_entries(predicates.as_deref(), ENTITY_PREDICATES_ROOT)?;
         let mut deferred = if components || predicates {
             DeferredTest::Unmatched
         } else {
@@ -361,7 +363,7 @@ impl EntityPredicate {
             effects: self
                 .effects
                 .as_ref()
-                .map(|effects| read_effects(effects.as_ref(), names))
+                .map(|effects| read_effects(effects, names))
                 .transpose()?,
             nbt: self.nbt.as_ref().map(|nbt| nbt.0.clone()),
             flags: self.flags,
@@ -379,32 +381,19 @@ impl EntityPredicate {
     }
 }
 
-fn saved_bytes<L: NameLookup>(
-    saved: DataValueRef<'_>,
-    root: RootId,
-    names: &L,
-) -> Result<Vec<u8>, PredicateIssue> {
-    let mut bytes = Vec::new();
-    let seed = SavedSeed::at_root(SHAPES, root, names, &mut bytes).ok_or(UNREADABLE)?;
-    seed.deserialize(saved.into_deserializer())
-        .map_err(|error| PredicateIssue::UnreadableEntityPredicate(Some(error.to_string())))?;
-    Ok(bytes)
+fn rejected(error: de::value::Error) -> PredicateIssue {
+    PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
 }
 
 fn unreadable(error: ShapeError) -> PredicateIssue {
     PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
 }
 
-fn holds_entries<L: NameLookup>(
-    saved: Option<DataValueRef<'_>>,
-    root: RootId,
-    names: &L,
-) -> Result<bool, PredicateIssue> {
-    let Some(saved) = saved else {
+fn holds_entries(bytes: Option<&[u8]>, root: RootId) -> Result<bool, PredicateIssue> {
+    let Some(bytes) = bytes else {
         return Ok(false);
     };
-    let bytes = saved_bytes(saved, root, names)?;
-    let value = ValueRef::at_root(&SHAPES, root, &bytes).ok_or(UNREADABLE)?;
+    let value = ValueRef::at_root(&SHAPES, root, bytes).ok_or(UNREADABLE)?;
     match ValueView::of(value).map_err(unreadable)? {
         ValueView::Entries(mut entries) => Ok(entries.next().is_some()),
         _ => Err(UNREADABLE),
@@ -412,10 +401,10 @@ fn holds_entries<L: NameLookup>(
 }
 
 fn read_effects<L: NameLookup>(
-    saved: DataValueRef<'_>,
+    file: &MobEffectsFile,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {
-    let bytes = saved_bytes(saved, MOB_EFFECTS_PREDICATE_ROOT, names)?;
+    let bytes = file.bytes(names).map_err(rejected)?;
     let value = ValueRef::at_root(&SHAPES, MOB_EFFECTS_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
     let ValueView::Entries(entries) = ValueView::of(value).map_err(unreadable)? else {
         return Err(UNREADABLE);

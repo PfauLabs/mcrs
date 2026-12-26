@@ -56,7 +56,7 @@ impl EquipmentPredicate {
         .map(|(slot, item)| {
             Ok(BakedEquipmentTest {
                 slot,
-                item: BakedItemPredicate::read(item.as_ref(), names, registries)?,
+                item: BakedItemPredicate::read(item, names, registries)?,
             })
         })
         .collect()

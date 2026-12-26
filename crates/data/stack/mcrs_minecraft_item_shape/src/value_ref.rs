@@ -83,7 +83,8 @@ impl<'a> ValueRef<'a> {
         }
     }
 
-    pub(crate) fn bytes(&self) -> &'a [u8] {
+    #[must_use]
+    pub fn bytes(&self) -> &'a [u8] {
         self.bytes
     }
 

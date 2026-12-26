@@ -1,8 +1,7 @@
 use mcrs_minecraft_codec::at_most;
-use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_item_shape_codec::ComponentPatchFile;
+use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, ItemPredicateFile};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_file::{
@@ -247,7 +246,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
-        item_filter: DataValue,
+        item_filter: ItemPredicateFile,
         on_pass: Option<Box<ModifierFile>>,
         on_fail: Option<Box<ModifierFile>>,
     },

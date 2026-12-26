@@ -32,25 +32,24 @@ pub fn read_shaped<'de, D: Deserializer<'de>>(
 macro_rules! shaped_files {
     ($($file:ident = $root:ident;)*) => {$(
         #[derive(Debug, Clone, PartialEq)]
-        pub struct $file(Canonical);
+        pub struct $file(Vec<u8>);
 
         impl $file {
-            #[must_use]
-            pub fn as_ref(&self) -> DataValueRef<'_> {
-                self.0.value.as_ref()
+            pub fn bytes(&self, names: &impl NameLookup) -> Result<Vec<u8>, de::value::Error> {
+                read_shaped($root, names, TextTape::binary(&self.0))
             }
         }
 
         impl Serialize for $file {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                TextTape::binary(&self.0.tape).serialize(serializer)
+                TextTape::binary(&self.0).serialize(serializer)
             }
         }
 
         impl<'de> Deserialize<'de> for $file {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 let file = DataValue::deserialize(deserializer)?;
-                Canonical::read($root, file.as_ref())
+                canonical($root, file.as_ref())
                     .map(Self)
                     .map_err(de::Error::custom)
             }
@@ -66,26 +65,16 @@ shaped_files! {
     MobEffectsFile = MOB_EFFECTS_PREDICATE_ROOT;
 }
 
-#[derive(Debug, Clone, PartialEq)]
-struct Canonical {
-    tape: Vec<u8>,
-    value: DataValue,
-}
-
-impl Canonical {
-    fn read(root: RootId, file: DataValueRef<'_>) -> Result<Self, de::value::Error> {
-        let names = InternedNames::of([], [file]);
-        let bytes = read_shaped(root, &names, file.into_deserializer())
-            .map_err(<de::value::Error as de::Error>::custom)?;
-        let saved = Saved::at_root(SHAPES, root, &bytes, &names).ok_or_else(|| {
-            <de::value::Error as de::Error>::custom("the value has no saved form")
-        })?;
-        let mut tape = Vec::new();
-        TextTape::record(&saved, &mut tape)
-            .map_err(|error| <de::value::Error as de::Error>::custom(error.to_string()))?;
-        let value = DataValue::deserialize(TextTape::binary(&tape))?;
-        Ok(Self { tape, value })
-    }
+fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value::Error> {
+    let names = InternedNames::of([], [file]);
+    let bytes = read_shaped(root, &names, file.into_deserializer())
+        .map_err(<de::value::Error as de::Error>::custom)?;
+    let saved = Saved::at_root(SHAPES, root, &bytes, &names)
+        .ok_or_else(|| <de::value::Error as de::Error>::custom("the value has no saved form"))?;
+    let mut tape = Vec::new();
+    TextTape::record(&saved, &mut tape)
+        .map_err(|error| <de::value::Error as de::Error>::custom(error.to_string()))?;
+    Ok(tape)
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
