@@ -37,6 +37,7 @@ mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_protocol_translation_fixtures.workspace = true
 mcrs_minecraft_protocol_translation = { workspace = true, features = ["oldest-776"] }
 mcrs_test_alloc.workspace = true
 serde.workspace = true

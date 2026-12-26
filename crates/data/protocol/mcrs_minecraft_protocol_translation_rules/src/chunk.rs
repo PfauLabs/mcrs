@@ -18,7 +18,6 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
-use smallvec::SmallVec;
 
 const PROPERTIES: &str = "Properties";
 const NAME: &str = "Name";
@@ -204,7 +203,7 @@ pub struct ChunkPlan {
     light: ChunkLight,
     heightmaps: Option<&'static [(i32, &'static str)]>,
     addition: Option<Addition>,
-    steps: SmallVec<[SavedStep; 1]>,
+    steps: Vec<SavedStep>,
 }
 
 impl ChunkPlan {
@@ -229,7 +228,7 @@ impl ChunkPlan {
             light: ChunkLight::Kept,
             heightmaps: None,
             addition: None,
-            steps: SmallVec::new(),
+            steps: Vec::new(),
         };
         for (rules, hop) in route {
             if rules.direct_states == DirectStates::RegistryWidth {

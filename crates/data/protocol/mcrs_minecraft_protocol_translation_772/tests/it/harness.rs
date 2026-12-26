@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Frame, HopContext, Phase, Records, Registry, Remap, Schema, SessionState,
     Settings, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
 pub type Packets = Vec<(i32, Vec<u8>)>;
@@ -44,7 +45,7 @@ impl Session {
         frame: Frame<'_>,
         buf: &mut Vec<u8>,
     ) -> Result<Translated, TranslateError> {
-        rules::down(
+        translate_hop_down(
             &HOP,
             &mut Ctx::new(
                 &self.hop,
