@@ -49,13 +49,16 @@ in each frame.
   the frog, and 2 for a player.
 - **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002. The age counts
   only the ticks that the entity ran, so `C` stops when the entity does not tick.
-- **Entity box**: the box of an entity with the width `w · g · s` on X and Z and the height
-  `h · g · s`. The box is centred on X and Z at the position, and its bottom is at the position.
-  `w` and `h` are the width and the height of the entity type (`entity_types.json`). `g` is the
-  baby factor that the mob document gives, or 1 for an adult. `s` is the value of the attribute
-  `minecraft:scale`, or 1 when the client has no value.
-- **Eye height**: `e · g · s`, with `e` the eye height of the entity type (`entity_types.json`), for
-  each pose. A pose with the fixed flag has the eye height `e` at each scale. `player-pose.md`
+- **Entity box**: the box of an entity with the width `w · s` on X and Z and the height `h · s`.
+  The box is centred on X and Z at the position, and its bottom is at the position. For an adult,
+  `w` and `h` are the width and the height of the entity type (`entity_types.json`). For a baby,
+  they are the width and the height of CENTS-RIDE-010. A state of the entity can multiply them
+  (CENTS-RIDE-009, item 5). `s` is the value of the attribute `minecraft:scale`, or 1 when the
+  client has no value.
+- **Eye height**: `e · s`, for each pose. For an adult, `e` is the eye height of the entity type
+  (`entity_types.json`). For a baby, `e` is the eye height of CENTS-RIDE-010. The height factor of
+  a state multiplies `e`, as it multiplies the height of the box (CENTS-RIDE-009, item 5). A pose
+  with the fixed flag has the eye height `e` at each scale. `player-pose.md`
   states the eye height of each pose of a player. `client-mob-warden.md`, MWARD-CONST-001, states the
   eye height of a warden in the poses `emerging` and `digging`.
 - **Simulation distance**: the value `simulation_distance` of the login packet, in chunks.
@@ -571,8 +574,8 @@ the leg phase by one tick.
 ### CENTS-BODY-001: Body yaw of a mob
 
 - **Inputs:** a mob; its yaw, head yaw and body yaw after step 7 of CENTS-TICK-001; the movement
-  `(dx, dz)` of step 2 of CENTS-TICK-001; the head limit `L`. `L` is 75 degrees. A mob
-  document can give another `L`.
+  `(dx, dz)` of step 2 of CENTS-TICK-001; the head limit `L`. `L` is the
+  head yaw limit of the type (`mob-goals.md`, GOAL-CTL-011).
 - **Behavior:** "`a` stays within `m` of `t`" means: when `wrap(t − a)` is in `[−m, m]`, `a`
   does not change; otherwise `a` becomes the angle at the distance `m` from `t`, on the side of
   `a`. A turn tick is a tick in which item 1 or item 2 applies. The turn head yaw is the head
@@ -778,10 +781,10 @@ entity data packet of a baby pig with a custom name. The indices 2, 3 and 16 hav
 
 - **Inputs:** the entity data of CENTS-DATA-002; the entity type.
 - **Behavior:**
-  1. The entity is on fire when bit 0 of index 0 is set and the type is not fire immune. The
-     mob document states when a type is fire immune. The zombified piglin is fire immune
-     (`entity_types.json`). The pig, the cow, the sheep, the chicken and the frog are not fire
-     immune.
+  1. The entity is on fire when bit 0 of index 0 is set and the entity is not fire-immune.
+     `entity-damage.md`, DMG-ATT-004, states when an entity is fire-immune. The client knows the
+     type, the stack of an item entity and the heart of a creaking, so it applies that rule
+     itself.
   2. The entity is invisible when bit 5 of index 0 is set.
   3. The entity glows when bit 6 of index 0 is set.
   4. The entity is fully frozen when index 7 is 140 or more.
@@ -1666,8 +1669,9 @@ for the factors of the state.
 
 - **Inputs:** a baby (CENTS-RIDE-009, item 4); the age scale `g` of its type.
 - **Behavior:**
-  1. A type of the first table below has a baby box. The baby box replaces the box and all points
-     of the type. A point that the row does not give has the default of CENTS-RIDE-009, item 2.
+  1. A type of the first table below has a baby box. The baby box replaces the box, the eye height
+     and all points of the type. A point that the row does not give has the default of
+     CENTS-RIDE-009, item 2.
   2. A type of the second table scales its adult box and all its adult points by the factor of
      the row, as CENTS-RIDE-009, item 6, states.
   3. Each other type scales its adult box and all its adult points by `g`.
@@ -1677,40 +1681,50 @@ for the factors of the state.
      `w` and `h` are the width and the height of the type (`entity_types.json`). `k` is the
      factor of the row or `g`. The factors of the state and the factor `s` of CENTS-RIDE-009,
      item 5, apply after that.
+  6. In item 3, the eye height of the baby is `f32(e · g)`, with `e` the eye height of the type
+     (`entity_types.json`). In items 1 and 2, the tables give the eye height. It is not a product
+     of the adult eye height, unless the table says so.
+  7. The height factor of the state and then `s` multiply the eye height of the baby, each as an
+     `f32` product.
+  8. The camel does not use items 3 and 6 for its box and its eye height. CENTS-RIDE-011, item 7,
+     gives them.
 - **Notation:** in the column "Box", `a × b` gives the width `a` and the height `b`. The text
   `type · k` is the box `f32(w · k) × f32(h · k)` of item 5, with `w` and `h` of the type of
-  the row.
+  the row. In the column "Eye height of the baby", `type · k` is `f32(e · k)`, with `e` of the
+  type of the row.
 
 Baby boxes:
 
-| Types | Box | Passenger point of the baby | Vehicle point of the baby |
-|-------|-----|-----------------------------|---------------------------|
-| `pig` | `0.45f × 0.45f` | `0.5f` | default |
-| `nautilus` | `type · 0.5f` | `0.5f` | default |
-| `squid`, `glow_squid` | `0.5f × 0.5f` | `0.5f` | default |
-| `cow`, `mooshroom` | `0.45f × 0.7f` | `0.75f` | default |
-| `sheep` | `0.45f × 0.65f` | `0.5625f` | default |
-| `panda` | `type · 0.5f` | `0.5625f` | default |
-| `chicken` | `0.3f × 0.4f` | `0.375f` | default |
-| `fox` | `type · 0.6f` | `0.375f` | default |
-| `goat` | `0.45f × 0.65f` | `0.53125f` | default |
-| `wolf` | `0.3f × 0.425f` | `0.4375f` | default |
-| `ocelot`, `cat` | `0.3f × 0.35f` | `0.3125f` | default |
-| `dolphin` | `type · 0.65f` | `0.3125f` | default |
-| `polar_bear` | `0.7f × 0.7f` | `0.625f` | default |
-| `axolotl` | `0.375f × 0.21f` | `0.1875f` | default |
-| `hoglin`, `zoglin` | `0.75f × 0.85f` | `0.875f` | default |
-| `strider` | `0.45f × 0.85f` | `0.65625f` | default |
-| `rabbit` | `0.24f × 0.4f` | `0.4f` | default |
-| `villager` | `0.49f × 0.98f` | `0.98f` | default |
-| `zombie`, `frostbite`, `drowned`, `husk`, `zombified_piglin`, `piglin` | `0.49f × 0.98f` | `0.98f` | `0.1875f` |
-| `zombie_villager` | `0.49f × 0.98f` | `0.98f` | `0.125f` |
-| `turtle` | `type · 0.3f` | `(0, 0.4f, −0.25f) · 0.3f` | default |
-| `horse` | `type · 0.7f` | `(0, f32(1.6f − 0.125f), 0) · 0.7f` | default |
-| `zombie_horse`, `skeleton_horse` | `type · 0.7f` | `(0, f32(1.6f − 0.25f), 0) · 0.7f` | default |
-| `llama`, `trader_llama` | `type · 0.5f` | `(0, f32(1.87f − 0.25f), −0.3f) · 0.5f` | default |
-| `donkey` | `type · 0.5f` | `(0, 1.53125f, −0.3125f) · 0.5f` | default |
-| `mule` | `type · 0.5f` | `(0, f32(1.6f + 0.03125f), −0.3125f) · 0.5f` | default |
+| Types | Box | Eye height of the baby | Passenger point of the baby | Vehicle point of the baby |
+|-------|-----|------------------------|-----------------------------|---------------------------|
+| `pig` | `0.45f × 0.45f` | `0.40625f` | `0.5f` | default |
+| `nautilus` | `type · 0.5f` | `type · 0.5f` | `0.5f` | default |
+| `squid`, `glow_squid` | `0.5f × 0.5f` | `0.37f` | `0.5f` | default |
+| `cow`, `mooshroom` | `0.45f × 0.7f` | `0.69f` | `0.75f` | default |
+| `sheep` | `0.45f × 0.65f` | `0.65625f` | `0.5625f` | default |
+| `panda` | `type · 0.5f` | `0.28125f` | `0.5625f` | default |
+| `chicken` | `0.3f × 0.4f` | `0.28125f` | `0.375f` | default |
+| `fox` | `type · 0.6f` | `0.34375f` | `0.375f` | default |
+| `goat` | `0.45f × 0.65f` | `0.59375f` | `0.53125f` | default |
+| `wolf` | `0.3f × 0.425f` | `0.34375f` | `0.4375f` | default |
+| `ocelot`, `cat` | `0.3f × 0.35f` | `0.34375f` | `0.3125f` | default |
+| `dolphin` | `type · 0.65f` | `0.09375f` | `0.3125f` | default |
+| `polar_bear` | `0.7f × 0.7f` | `0.34375f` | `0.625f` | default |
+| `axolotl` | `0.375f × 0.21f` | `0.09375f` | `0.1875f` | default |
+| `hoglin`, `zoglin` | `0.75f × 0.85f` | `0.625f` | `0.875f` | default |
+| `strider` | `0.45f × 0.85f` | `0.4375f` | `0.65625f` | default |
+| `rabbit` | `0.24f × 0.4f` | `0.39f` | `0.4f` | default |
+| `villager` | `0.49f × 0.98f` | `0.63f` | `0.98f` | default |
+| `zombie`, `drowned`, `frostbite` | `0.49f × 0.98f` | `0.775f` | `0.98f` | `0.1875f` |
+| `husk` | `0.49f × 0.98f` | `0.825f` | `0.98f` | `0.1875f` |
+| `zombified_piglin`, `piglin` | `0.49f × 0.98f` | `0.78f` | `0.98f` | `0.1875f` |
+| `zombie_villager` | `0.49f × 0.98f` | `0.67f` | `0.98f` | `0.125f` |
+| `turtle` | `type · 0.3f` | `type · 0.3f` | `(0, 0.4f, −0.25f) · 0.3f` | default |
+| `horse` | `type · 0.7f` | `type · 0.7f` | `(0, f32(1.6f − 0.125f), 0) · 0.7f` | default |
+| `zombie_horse`, `skeleton_horse` | `type · 0.7f` | `type · 0.7f` | `(0, f32(1.6f − 0.25f), 0) · 0.7f` | default |
+| `llama`, `trader_llama` | `type · 0.5f` | `type · 0.5f` | `(0, f32(1.87f − 0.25f), −0.3f) · 0.5f` | default |
+| `donkey` | `type · 0.5f` | `type · 0.5f` | `(0, 1.53125f, −0.3125f) · 0.5f` | default |
+| `mule` | `type · 0.5f` | `type · 0.5f` | `(0, f32(1.6f + 0.03125f), −0.3125f) · 0.5f` | default |
 
 In the point columns, `P · k` is the `f64` product of each coordinate of `P` and the widened
 factor `k`. A point that the table gives as a number is the point of the baby box. The factor of
@@ -1718,22 +1732,25 @@ the box does not multiply it again.
 
 Scaled boxes:
 
-| Types | Factor |
-|-------|--------|
-| `happy_ghast` | 0.2375f |
-| `armadillo` | 0.6f |
-| `armor_stand` | 0.5f |
+| Types | Factor | Eye height of the baby |
+|-------|--------|------------------------|
+| `happy_ghast` | 0.2375f | `0.46875f` |
+| `armadillo` | 0.6f | `0.21875f` |
+| `armor_stand` | 0.5f | `0.9875f` |
 
 Thus the vehicle point of a baby `happy_ghast` is `(0, −0.5f · 0.2375f, 0)`, about
 `(0, −0.11875, 0)`. A baby horse has the width `f32(1.3964844f · 0.7f)`, and a baby `bee` has
-the width `f32(0.55f · 0.5f)`. The rule of the camels is in CENTS-RIDE-011, item 7.
+the width `f32(0.55f · 0.5f)`. The eye height of a baby sheep is more than the height of its box.
 
 - **Postconditions:** a baby with the scale `s` has the points of this rule, multiplied by `s`
   (CENTS-RIDE-009, item 5).
 
+Experiment for the eye heights: set `Age:-24000` or `IsBaby:1b` on a mob with `NoAI:1b`. Run
+`execute as <mob> at @s anchored eyes run summon marker ^ ^ ^`, and read `Pos` of the marker.
+
 Provenance: `source_suggested_black_box_confirmed` for the points of the babies of `pig`, `horse`,
-`donkey`, `zombie` and `camel` (CENTS-E12); `source_suggested` for the other rows, for each box
-and for item 5. Kind: semantic. Confidence: high.
+`donkey`, `zombie` and `camel` (CENTS-E12); `source_suggested` for the other rows, for each box,
+for each eye height and for items 5 to 8. Kind: semantic. Confidence: high.
 
 ### CENTS-RIDE-011: Vehicles with their own seat rule
 
@@ -1777,7 +1794,9 @@ and for item 5. Kind: semantic. Confidence: high.
      1. Let `D` be the height of the current box. In the pose `sitting`, the box of an adult is
         1.7 × `f32(2.375f − 1.43f)`, and the box of a baby is 0.95 × 0.425. In each other pose,
         the box of an adult is the type box 1.7 × 2.375, and the box of a baby is 0.95 × 1.4.
-        Then `s` scales the box.
+        The eye height of a baby is 0.41 in the pose `sitting` and 1.38 in each other pose. The
+        eye height of an adult is 0.845 in the pose `sitting`, else the eye height of the type.
+        Then `s` scales the box and the eye height.
      2. The camel sits when the last pose tick (index 20) is less than 0. Let
         `t = T − |last pose tick|`, with `T` the game time of the client
         (`client-weather-time.md`, section 0.1, "Game time"). Before the first `set_time` of a
@@ -1831,9 +1850,9 @@ and for item 5. Kind: semantic. Confidence: high.
 
 Provenance: `source_suggested_black_box_confirmed` for the boat, the chest boat, the raft, the
 minecart with a `villager`, the camel that stands, sits, carries two passengers or is a baby, the
-slime and the spider (CENTS-E12); `source_suggested` for the transitions of a camel, the stand
-value of a horse and the term of the strider. Kind: semantic. Confidence: high for the confirmed
-rows; medium for the others.
+slime and the spider (CENTS-E12); `source_suggested` for the transitions of a camel, the eye heights
+of item 7, the stand value of a horse and the term of the strider. Kind: semantic. Confidence: high
+for the confirmed rows; medium for the others.
 
 ---
 

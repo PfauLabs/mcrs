@@ -173,7 +173,7 @@ data of a llama for `pathfinding.md`:
   = 640` nodes.
 - The malus rows and the walk value are those of the animals (ANIM-TYPE-005, GOAL-ANI-005,
   GOAL-POS-004).
-- The head turn speed is 10, the pitch limit is 40 and the head yaw limit is 75 (GOAL-ANI-006).
+- The head limits are the defaults of GOAL-CTL-011.
 
 **LLAMA-TYPE-004** (`source_suggested`, semantic, fidelity: exact, confidence: high). The mob
 category is `creature`. A llama does not despawn because of the distance to a player or the idle
@@ -670,7 +670,7 @@ the direction and the pitch, confidence: medium). A spit at the target `t` does 
 3. The direction is the unit vector of `(dx, dy + a, dz)`. Add three independent values `0.172275 ×
    (u − v)` to its three parts, with `u` and `v` uniform in `[0, 1)`. Multiply the sum by 1.5. The
    result is the velocity of the spit. Its yaw and pitch follow the velocity.
-4. Add the spit to the world (a spawn request with a new UUID of the kind `entity`).
+4. Add the spit to the world, with a new UUID of the kind `entity` (PHY-CMP-013).
 5. Play the spit sound of LLAMA-TYPE-005 at the llama, unless the llama is silent.
 6. Set the spit flag to true (LLAMA-TGT-002).
 
@@ -723,7 +723,7 @@ Thus the quirk is probably an omission, not a design. This server keeps it for c
 
 **LLAMA-SPIT-006** (`design`, semantic, fidelity: exact, confidence: medium). The goal tick of the
 ranged attack is a reflex in each tick (AIT-RFX-003 for an attack). The spit of LLAMA-SPIT-002 is a
-due event of that reflex. The spit is a spawn request with the parent key of the llama. The revenge
+due event of that reflex. The llama is the parent of the spit (PHY-CMP-013). The revenge
 goal and the wolf goal are decisions. The spit flag is own state of the llama: the reflex writes it,
 and the next decision of the revenge goal reads it.
 

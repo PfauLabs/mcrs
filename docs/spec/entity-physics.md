@@ -336,8 +336,9 @@ attribute. Let `s = f32(scale)`. When the dimensions are scalable and `s ≠ 1`,
 multiplies the width, the height and the eye height by `s` in f32. Fixed dimensions do not scale.
 
 The `sleeping` pose always has fixed dimensions with the width 0.2F, the height 0.2F and the eye
-height 0.2F. A baby of a living type has the dimensions of its type scaled by 0.5F. This scale
-applies before the scale attribute, unless the type states other baby dimensions.
+height 0.2F. `client-entities.md`, CENTS-RIDE-010, states the box and the eye height of a baby of
+each living type. The eye height of a baby is data of its type. It is not always the adult eye
+height times the scale of the box. These values apply before the scale attribute.
 
 The fixture `player_dimensions.json` agrees with this rule for `minecraft:player` at the scale 2. It
 does not show a baby, another type or a scale that is not a power of 2. Thus the label of this rule
@@ -2068,7 +2069,7 @@ The exception list:
 | Type | Flag | Value |
 |------|------|-------|
 | `wither` | `stuck_ignore` | each block |
-| `spider` | `stuck_ignore` | the set with `cobweb` |
+| `spider`, `cave_spider` | `stuck_ignore` | the set with `cobweb` |
 | `frostbite` | `stuck_ignore` | the set with `powder_snow` |
 | `fox`, `bee` | `stuck_ignore` | the set with `sweet_berry_bush` |
 | `falling_block` | `powder_snow_solid` | true |
@@ -3231,10 +3232,10 @@ hash. Each process with the same inputs gives the same UUID, at each thread coun
 The sequence of a source depends only on the order of the work of that source. Thus the new UUID
 does not depend on the layout, on the thread count or on the network id.
 
-A UUID that a save, a load or the `UUID` key of a summon gives stays as it is. A spawn with the
-UUID of an entity of the world is refused. An entity that the implementation loads keeps its
-saved UUID. A change of dimension keeps the UUID. A player keeps the UUID of its profile at each
-login and at each respawn, so it keeps its place in the order.
+A UUID that a save, a load or the `UUID` key of a summon gives stays as it is. A new entity with the
+UUID of an entity of the world does not appear, and the first entity does not change. An entity that
+the implementation loads keeps its saved UUID. A change of dimension keeps the UUID. A player keeps
+the UUID of its profile at each login and at each respawn, so it keeps its place in the order.
 
 The birth clock is a counter of each world, shared by all its dimensions. It has these properties:
 
@@ -3466,11 +3467,10 @@ command lines of its players, in the order of the input of the tick.
 Two new UUIDs can thus be equal only when the hash collides. The probability for one pair is about
 `2^-122`, because the version and the variant fix 6 of the 128 bits.
 
-A spawn with a given UUID is refused when an entity of the world that applies the spawn has that
-UUID. The rules of PHY-CMP-013 compare only the entities
-of one world, so this check is sufficient for them while each entity stays in its world. Two
-dimensions can thus hold the same given UUID. A move of an entity to another world must check its
-UUID against that world again.
+An entity with a given UUID does not appear when an entity of its new world has that UUID. The rules
+of PHY-CMP-013 compare only the entities of one world, so this check is sufficient for them while
+each entity stays in its world. Two dimensions can thus hold the same given UUID. A move of an
+entity to another world must check its UUID against that world again.
 
 Thus no rule needs a second comparison after the UUID.
 
@@ -3776,8 +3776,10 @@ for client agreement. A server that computes another result gives false setbacks
 - **U1**: the physics fixtures of the vanilla server under
   `crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/` predate the fall of PHY-ORD-001
   step 14 and PHY-FALL-004. A maintainer must record them again.
-- **U2**: no artefact gives the dimensions of each entity type and pose. The oracle task
-  `dumpPlayerDimensions` writes them for `minecraft:player` only. A `dumpDefinitions` task for
+- **U2**: no artefact gives the dimensions of each entity type in each pose and as a baby. The type
+  artefact (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`)
+  gives the adult width, height and eye height only. The oracle task `dumpPlayerDimensions` writes
+  each pose for `minecraft:player` only. A `dumpDefinitions` task for
   entity types could write the width, the height, the eye height, the fixed flag and the
   pose dimensions.
 - **U3**: the corpus does not give the speed factor, the jump factor, the bounce restitution and

@@ -29,7 +29,7 @@ of this document that owns the value. Section 16 lists these rules.
   **box**, **dimensions**, **on-ground flag**, **AI step**, **travel step**: as `entity-physics.md`,
   section 0.1, defines them.
 - **Mob**, **entity type**, **type data**, **entity data**, **default value**, **dirty entry**,
-  **spawn request**, **first spawn setup**, **hook**: as `entity-tracking.md`, section 0.1, defines
+  **first spawn setup**, **hook**: as `entity-tracking.md`, section 0.1, defines
   them.
 - **Order key**, **merge point**, **pair action**, **decision**, **reflex**, **goal**: as
   `entity-ai-timing.md`, section 0.1, defines them.

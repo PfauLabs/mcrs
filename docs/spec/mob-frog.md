@@ -205,7 +205,7 @@ the sources. Kind: semantic. Confidence: medium (section 7).
 | update interval | `3` ticks | `client-entities.md` |
 | fire immune | no | `client-entities.md` |
 | moves in all directions in the air | no | `client-entities.md` (walk accumulator) |
-| head limit `L` | `5` degrees | `client-entities.md` (body yaw) |
+| head limit `L` | GOAL-CTL-011 of `mob-goals.md` | `client-entities.md` (body yaw) |
 | death flip angle `F` | `90` degrees | `client-entity-render.md` |
 | shadow radius | `0.3` blocks | `client-entity-render.md` |
 | shadow strength | `1.0` | `client-entity-render.md` |
