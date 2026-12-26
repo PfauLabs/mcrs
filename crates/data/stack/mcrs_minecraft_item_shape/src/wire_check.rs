@@ -85,9 +85,7 @@ pub trait WireSink<'a> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError>;
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        Ok(Patch::Keep(i32::from(entry.component.0)))
-    }
+    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError>;
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError>;
 }
@@ -120,6 +118,11 @@ impl<'a> WireSink<'a> for CheckOnly {
 
     fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<SavedNbt, ShapeError> {
         Ok(SavedNbt::Kept)
+    }
+
+    #[inline]
+    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
+        Ok(Patch::Keep(i32::from(entry.component.0)))
     }
 
     fn hold(&mut self, _count: Token<'a>) -> Result<(), ShapeError> {

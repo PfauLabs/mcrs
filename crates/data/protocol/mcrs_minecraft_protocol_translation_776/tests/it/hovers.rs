@@ -93,6 +93,24 @@ fn dialog(id: &str) -> NbtTag {
     NbtTag::Compound(dialog)
 }
 
+fn with_body(body: Vec<NbtTag>) -> NbtTag {
+    let mut tag = dialog("minecraft:stone");
+    if let NbtTag::Compound(dialog) = &mut tag {
+        dialog.put("body", NbtTag::List(body));
+    }
+    tag
+}
+
+fn uncountable_item() -> NbtTag {
+    let mut stack = NbtCompound::new();
+    stack.put_string("id", "minecraft:stone".to_string());
+    stack.put_string("count", "many".to_string());
+    let mut element = NbtCompound::new();
+    element.put_string("type", "minecraft:item".to_string());
+    element.put("item", NbtTag::Compound(stack));
+    NbtTag::Compound(element)
+}
+
 fn clicked(id: &str) -> NbtTag {
     let mut click = NbtCompound::new();
     click.put_string("action", "show_dialog".to_string());
@@ -110,7 +128,7 @@ fn play(source: i32, target: i32) -> (Phase, i32, i32) {
 
 type HoverRow = ((Phase, i32, i32), Vec<u8>, Vec<u8>, u64);
 
-fn dialog_rows() -> [HoverRow; 6] {
+fn dialog_rows() -> [HoverRow; 7] {
     let system = play(
         clientbound_v777::play_clientbound::SYSTEM_CHAT,
         clientbound_v776::play_clientbound::SYSTEM_CHAT,
@@ -166,6 +184,12 @@ fn dialog_rows() -> [HoverRow; 6] {
             nbt(&dialog("minecraft:red_cushion")),
             nbt(&dialog("minecraft:red_carpet")),
             0,
+        ),
+        (
+            configured,
+            nbt(&with_body(vec![uncountable_item()])),
+            nbt(&with_body(Vec::new())),
+            1,
         ),
         (
             disconnect,

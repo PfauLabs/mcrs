@@ -16,7 +16,6 @@ use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
-use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_shape_codec::SavedPlace;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
@@ -720,6 +719,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         Ok(())
     }
 
+    pub fn predicate(&mut self, id: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
+        let table = NameTable::DataComponentPredicateType;
+        self.entry(table, id, IdForm::Plain, token).map(Patch::Keep)
+    }
+
     pub fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Component, ShapeError> {
         let Ok(source) = u32::try_from(raw) else {
             return Ok(Component::Skip(Patch::Keep(raw)));
@@ -804,7 +808,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let span =
             split_wire_below(input, level.saturating_sub(1)).map_err(|_| self.fail(malformed()))?;
         if span.first() != Some(&NBT_COMPOUND) {
-            return Ok(());
+            return Err(self.fail(malformed()));
         }
         let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
             .map_err(|_| self.fail(malformed()))?;
@@ -834,19 +838,28 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        let mut rejected = false;
         self.rewrite_nbt(walk, root, input, level, |compound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
             let place = Some(Place::Component(DataComponentType::DebugStickState));
             let converted = match rules.convert(Direction::Down, place, &mut tag) {
                 Step::Changed { lost } => lost,
-                Step::Kept | Step::Removed => 0,
+                Step::Kept => 0,
+                Step::Removed => {
+                    rejected = true;
+                    0
+                }
             };
             let lost = converted.saturating_add(rules.filter_debug_stick(&mut tag));
             if let NbtTag::Compound(state) = tag {
                 *compound = state;
             }
             lost
-        })
+        })?;
+        if rejected {
+            return Err(self.fail(TranslateError::Internal));
+        }
+        Ok(())
     }
 
     pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<NbtTag, ShapeError> {
@@ -873,8 +886,12 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
             let place = Some(Place::Component(DataComponentType::DebugStickState));
-            if rules.convert(hop, place, &mut tag) != Step::Kept {
-                self.replace(nbt.at, nbt.rest, &tag)?;
+            match rules.convert(hop, place, &mut tag) {
+                Step::Kept => {}
+                Step::Changed { .. } => {
+                    self.replace(nbt.at, nbt.rest, &tag)?;
+                }
+                Step::Removed => return Err(self.fail(TranslateError::Internal)),
             }
             return Ok(SavedNbt::Kept);
         }
@@ -1105,44 +1122,6 @@ pub enum RemovalCut {
 
 pub fn mapped_component(remaps: &Remaps, source: u32) -> Option<u32> {
     remaps.data_component_type.get(source)
-}
-
-impl<'a> WireSink<'a> for StackSplice<'_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
-        &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.entry(table, id, form, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.retarget_component(raw, token)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.text(token)
-    }
-
-    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        Ok(SavedNbt::Kept)
-    }
 }
 
 pub fn no_prelude(

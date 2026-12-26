@@ -135,6 +135,30 @@ struct Listing<'a, L> {
 }
 
 impl<L: NameLookup> SavedSink for Listing<'_, L> {
+    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut alloc::string::String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError> {
         let members = match set {
             NbtTag::String(text) => text

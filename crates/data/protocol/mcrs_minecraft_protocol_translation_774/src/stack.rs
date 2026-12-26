@@ -449,7 +449,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     fn predicate(
         &mut self,
         id: i32,
-        start: &'a [u8],
+        _start: &'a [u8],
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
         if self.hop() == Direction::Down
@@ -457,7 +457,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         {
             return Ok(Patch::Drop(id));
         }
-        self.core.predicate(id, start, token)
+        self.core.predicate(id, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {

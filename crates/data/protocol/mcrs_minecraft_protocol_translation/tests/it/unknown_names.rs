@@ -8,8 +8,8 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, SavedNbt, Shape, ShapeError, Token,
-    WireCheck, WireSink,
+    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, PatchEntry, RootId, SavedNbt, Shape,
+    ShapeError, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
     Rejected, Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack,
@@ -121,6 +121,30 @@ struct Entries {
 }
 
 impl SavedSink for Entries {
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }
@@ -959,6 +983,10 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         true
     }
 
+    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
+        Ok(Patch::Keep(i32::from(entry.component.0)))
+    }
+
     fn value(
         &mut self,
         walk: WireCheck<'_>,
@@ -1027,6 +1055,30 @@ fn token_tag(token: Token<'_>) -> Result<NbtTag, ShapeError> {
 struct Sink<'o, 'c>(&'o mut Output<'c>);
 
 impl SavedSink for Sink<'_, '_> {
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         self.0.value_of(table);
         if let NbtTag::String(name) = name {

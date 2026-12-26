@@ -53,39 +53,24 @@ pub enum Rejected {
 pub trait SavedSink {
     const REWRITES: bool = true;
 
-    fn entry(&mut self, _table: NameTable, _name: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError>;
 
-    fn keeps(&mut self, _table: NameTable, _member: &NbtTag) -> bool {
-        true
-    }
+    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool;
 
-    fn tag_set(&mut self, _table: NameTable, _set: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError>;
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError>;
 
-    fn stack(&mut self, _item: &str, _components: &mut NbtCompound) {}
+    fn stack(&mut self, item: &str, components: &mut NbtCompound);
 
-    fn component_key(&mut self, _name: &mut String) {}
+    fn component_key(&mut self, name: &mut String);
 
-    fn predicate(&mut self, _id: u16, _value: &mut NbtTag) -> bool {
-        true
-    }
+    fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool;
 
-    fn component_predicate(&mut self, _name: &str, _value: &mut NbtTag) -> bool {
-        true
-    }
+    fn component_predicate(&mut self, name: &str, value: &mut NbtTag) -> bool;
 
-    fn component(
-        &mut self,
-        _component: ComponentType,
-        _value: &mut NbtTag,
-    ) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn component(&mut self, component: ComponentType, value: &mut NbtTag)
+    -> Result<(), ShapeError>;
 
     fn rejected(&mut self, _key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
         Err(error)
@@ -97,7 +82,35 @@ struct Probe;
 impl SavedSink for Probe {
     const REWRITES: bool = false;
 
+    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut alloc::string::String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }
 }

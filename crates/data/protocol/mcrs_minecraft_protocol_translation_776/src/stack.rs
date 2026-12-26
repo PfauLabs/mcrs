@@ -679,13 +679,13 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     fn predicate(
         &mut self,
         id: i32,
-        start: &'a [u8],
+        _start: &'a [u8],
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
         if self.core.predicate_key(id) == Some(DataComponentPredicateType::PotionContents) {
             return self.potion_predicate(id, token);
         }
-        self.core.predicate(id, start, token)
+        self.core.predicate(id, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {

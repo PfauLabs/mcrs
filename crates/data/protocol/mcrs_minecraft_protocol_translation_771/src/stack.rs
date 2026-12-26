@@ -1,9 +1,9 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, ShapeError, Token, WireCheck, WireSink,
 };
+use mcrs_minecraft_item_shape::{PatchEntry, SavedNbt};
 use mcrs_minecraft_protocol_translation_core::{Direction, Editor, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -101,6 +101,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             return self.core.holder(walk, root, input, level);
         }
         walk.value(root, input, level, self)
+    }
+
+    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
+        self.core.walked(entry)
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {

@@ -93,6 +93,34 @@ impl NameLookup for Names {
 struct Strict(Vec<Rejected>);
 
 impl SavedSink for Strict {
+    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
         match text {
             NbtTag::Compound(map)

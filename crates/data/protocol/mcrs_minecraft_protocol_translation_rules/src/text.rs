@@ -588,10 +588,10 @@ impl NbtRules {
     }
 
     fn dialog(&self, dialog: &mut NbtCompound, mapped: &mut Mapped) {
-        for (name, child) in &mut dialog.child_tags {
+        dialog.child_tags.retain_mut(|(name, child)| {
             match name.as_str() {
                 TITLE | EXTERNAL_TITLE => self.walk(child, mapped),
-                BODY => each(child, |element| self.element(element, mapped)),
+                BODY => return self.body(child, mapped),
                 INPUTS => each(child, |input| self.input(input, mapped)),
                 ACTION | YES | NO | EXIT_ACTION | ACTIONS => {
                     each(child, |button| self.button(button, mapped));
@@ -599,15 +599,32 @@ impl NbtRules {
                 DIALOGS => each(child, |inline| self.dialog(inline, mapped)),
                 _ => {}
             }
+            true
+        });
+    }
+
+    fn body(&self, body: &mut NbtTag, mapped: &mut Mapped) -> bool {
+        match body {
+            NbtTag::Compound(element) => self.element(element, mapped),
+            NbtTag::List(elements) => {
+                elements.retain_mut(|element| self.body(element, mapped));
+                true
+            }
+            _ => true,
         }
     }
 
-    fn element(&self, element: &mut NbtCompound, mapped: &mut Mapped) {
+    fn element(&self, element: &mut NbtCompound, mapped: &mut Mapped) -> bool {
+        let dropped = mapped.dropped;
         for (name, child) in &mut element.child_tags {
             match (name.as_str(), child) {
                 (CONTENTS, text) => self.walk(text, mapped),
                 (mcrs_minecraft_item::dialog_field::ITEM, NbtTag::Compound(item)) => {
-                    self.item(item, mapped);
+                    if self.item(item, mapped) == Step::Removed {
+                        mapped.changed = true;
+                        mapped.dropped = dropped.saturating_add(1);
+                        return false;
+                    }
                 }
                 (DESCRIPTION, NbtTag::Compound(message)) if message.get(CONTENTS).is_some() => {
                     self.element(message, mapped);
@@ -616,6 +633,7 @@ impl NbtRules {
                 _ => {}
             }
         }
+        true
     }
 
     fn input(&self, input: &mut NbtCompound, mapped: &mut Mapped) {
@@ -759,6 +777,10 @@ impl SavedSink for Walker<'_> {
         kept
     }
 
+    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
         match (self.hop, self.rules.texts) {
             (Direction::Down, TextForm::Json { .. }) if self.json => {
@@ -835,16 +857,15 @@ impl SavedSink for Walker<'_> {
         let step = self
             .rules
             .convert(self.hop, component.map(Place::Component), value);
-        if self.hop == Direction::Up {
-            self.mapped.changed |= step != Step::Kept;
-            return Ok(());
-        }
         match step {
             Step::Kept => {}
             Step::Changed { lost } => self.lose(lost),
             Step::Removed => return Err(ShapeError::Malformed),
         }
-        if component == Some(DataComponentType::DebugStickState) && self.rules.finish.is_none() {
+        if self.hop == Direction::Down
+            && component == Some(DataComponentType::DebugStickState)
+            && self.rules.finish.is_none()
+        {
             let lost = self.rules.filter_debug_stick(value);
             if lost > 0 {
                 self.lose(lost);
