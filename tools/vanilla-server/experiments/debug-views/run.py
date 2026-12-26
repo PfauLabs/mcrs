@@ -14,7 +14,7 @@ ROOT = HERE.parents[3]
 spec = importlib.util.spec_from_file_location("harness", HERE.parent / "harness.py")
 harness = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(harness)
-spec = importlib.util.spec_from_file_location("bot", HERE.parent / "translation-776/bot.py")
+spec = importlib.util.spec_from_file_location("bot", HERE.parent / "bot.py")
 bot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bot)
 PORT = int(os.environ.get("VANILLA_PORT", "25572"))

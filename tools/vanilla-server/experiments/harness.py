@@ -20,12 +20,13 @@ def server_jar(port):
 
 
 class Server:
-    def __init__(self, jar, work):
+    def __init__(self, jar, work, memory="2G", echo=None):
+        self.echo = echo
         self.lines = []
         self.ended = False
         self.news = threading.Condition()
         self.process = subprocess.Popen(
-            ["java", "-Xmx2G", "-jar", str(jar), "nogui"],
+            ["java", f"-Xmx{memory}", "-jar", str(jar), "nogui"],
             cwd=work,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -38,6 +39,8 @@ class Server:
         for line in self.process.stdout:
             with self.news:
                 self.lines.append(line.rstrip("\n"))
+                if self.echo:
+                    self.echo(self.lines[-1])
                 self.news.notify_all()
         with self.news:
             self.ended = True

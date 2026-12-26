@@ -16,7 +16,7 @@ directory:
 - `BOT_PORT`: the server port. The default is 25873.
 
 The script runs one server and stops it at the end. The server has the seed 42, a code of conduct,
-a resource pack and a player limit of 1. The clients use `../translation-776/bot.py`.
+a resource pack and a player limit of 1. The clients use `../bot.py`.
 
 `OUT_DIR/events.txt` holds each packet of each client, each console line and each server log line.
 A line starts with the time in seconds and the name of the experiment. The experiments run in this

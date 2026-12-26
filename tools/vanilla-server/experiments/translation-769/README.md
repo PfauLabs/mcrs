@@ -1,6 +1,6 @@
 # translation-769
 
-Inputs for the experiments of `docs/spec/translation-769.md`. The runs use `run.sh`, `bot.py` and
+Inputs for the experiments of `docs/spec/translation-769.md`. The runs use `../bot.py`, and `run.sh` and
 `inject.py` of `../translation-776/`. Give `run.sh` the release 1.21.4 (protocol 769) or 1.21.5
 (protocol 770). Each line `OUT` below is an output directory.
 

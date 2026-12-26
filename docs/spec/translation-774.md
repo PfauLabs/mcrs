@@ -78,9 +78,9 @@ each question that no experiment answers yet.
 No translation of this hop exists, so each experiment below runs 1.21.11 and 26.1.2 side by side
 with the same input, or it changes frames between a client and a server of one release. A server
 runs with the tools of `README.md`, section "Experiments", in offline mode on a flat world. A bot of
-`tools/vanilla-server/experiments/translation-776/bot.py` joins with the protocol of its release,
+`tools/vanilla-server/experiments/bot.py` joins with the protocol of its release,
 and the frame tee of `tools/mcrs_minecraft_client_recorder` records a vanilla client. The decoder
-`decode.py` of the same folder reads each capture with the packet table of its release. The runner
+`decode.py` of `experiments/translation-776/` reads each capture with the packet table of its release. The runner
 `run.sh` of the same folder accepts the release 1.21.11. The inputs of each experiment are in
 `tools/vanilla-server/experiments/translation-774/`, and its `README.md` gives the command of each
 experiment. A rule cites an experiment by its name.
