@@ -80,20 +80,12 @@ fn vanilla_tags(mut names: Names) -> Names {
     names
 }
 
-fn each_tag(names: &Names) -> BTreeSet<(&String, &String)> {
-    names
-        .iter()
-        .flat_map(|(registry, tags)| tags.iter().map(move |tag| (registry, tag)))
-        .collect()
-}
-
 #[test]
 fn the_short_packet_of_the_vanilla_pack_has_the_tags_of_the_fixture() {
     let fixture: BTreeMap<i32, Names> = serde_json::from_slice(
         &std::fs::read("../../../../docs/spec/fixtures/registry/short-update-tags.json").unwrap(),
     )
     .unwrap();
-    let native = EndpointProfile::NATIVE.protocol();
     for packs in [ClientPacks::Known, ClientPacks::Unknown] {
         let mut shortened = vanilla(short(&[]), packs);
         let mut full = vanilla(UpdateTags::Full, packs);
@@ -101,20 +93,9 @@ fn the_short_packet_of_the_vanilla_pack_has_the_tags_of_the_fixture() {
             let protocol = profile.protocol();
             let context = format!("protocol {protocol} with {packs:?} packs");
             let sent = tags_of(&mut shortened, profile);
-            let whole = tags_of(&mut full, profile);
             match fixture.get(&protocol) {
-                None => assert_eq!(sent, whole, "{context}"),
-                Some(names) if protocol == native => {
-                    assert_eq!(&vanilla_tags(sent), names, "{context}");
-                }
-                Some(names) => {
-                    let sent = vanilla_tags(sent);
-                    let (sent, whole) = (each_tag(&sent), each_tag(&whole));
-                    let (listed, newest) = (each_tag(names), each_tag(&fixture[&native]));
-                    let lost: Vec<_> = (&listed & &whole).difference(&sent).copied().collect();
-                    let unknown: Vec<_> = (&sent - &listed).difference(&newest).copied().collect();
-                    assert_eq!((lost, unknown), (Vec::new(), Vec::new()), "{context}");
-                }
+                None => assert_eq!(sent, tags_of(&mut full, profile), "{context}"),
+                Some(names) => assert_eq!(&vanilla_tags(sent), names, "{context}"),
             }
         }
     }
@@ -159,9 +140,13 @@ fn a_pack_and_the_user_keep_more_tags() {
         .map(str::to_owned)
         .into();
     for profile in profiles().filter(|profile| profile.protocol() >= 775) {
+        let mut kept = kept.clone();
+        if profile.protocol() <= 776 {
+            kept.insert("minecraft:brewing_fuel".to_owned());
+        }
         assert_eq!(
             tags_of(&mut prepared, profile),
-            Names::from([("minecraft:item".to_owned(), kept.clone())]),
+            Names::from([("minecraft:item".to_owned(), kept)]),
             "protocol {}",
             profile.protocol()
         );

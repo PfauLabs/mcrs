@@ -8,8 +8,8 @@ use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
     ChunkLight, ChunkRules, DirectStates, HookRow, Hooks, Hop, NodeChecks, SectionCounts,
-    command_tree, creative_slot_packet, decode_tags, dropped, registry_data, section_blocks_update,
-    suggestion_name, tags,
+    command_tree, creative_slot_packet, dropped, registry_data, section_blocks_update,
+    suggestion_name,
 };
 
 use crate::body::HOVERS;
@@ -59,7 +59,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::new(
         Phase::Configuration,
         configuration_source::UPDATE_TAGS,
-        |c, f| tags(c, decode_tags(f.body)?, &[], configuration::claim),
+        configuration::update_tags,
     ),
     HookRow::play(source::LIGHT_UPDATE, chunk::light_update),
     HookRow::play(source::BLOCK_ENTITY_DATA, chunk::block_entity_data),
@@ -110,9 +110,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play_packet_only(source::MAP_ITEM_DATA, &[], |c, f| {
         clientbound::map_item_data(c.hop, c.session, f.body, &mut c.out)
     }),
-    HookRow::play(source::UPDATE_TAGS, |c, f| {
-        tags(c, decode_tags(f.body)?, &[], configuration::claim)
-    }),
+    HookRow::play(source::UPDATE_TAGS, configuration::update_tags),
 ];
 
 const UP: &[HookRow<State>] = &[
