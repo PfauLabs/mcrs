@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    KeySubstitute, KeyWalk, ListSounds, Mapped, NbtConversion, NbtRules, ObjectContent, Place,
-    SoundIdKey, SoundRule, Step, apply_block_rules, child_mut, never_changes, retain_counted,
+    CompoundWalk, KeySubstitute, KeyWalk, ListSounds, Mapped, NbtConversion, NbtRules,
+    ObjectContent, Place, SoundIdKey, SoundRule, Step, child_mut, never_changes, retain_counted,
     same_key,
 };
 
@@ -104,7 +104,6 @@ const PREDICATES: &str = "predicates";
 const POTION_CONTENTS: &str = "minecraft:potion_contents";
 const POTIONS: &str = "potions";
 const POT_DECORATIONS: &str = "minecraft:pot_decorations";
-const LOCK: &str = "lock";
 const MATERIAL: &str = "material";
 const DURABILITY_DAMAGE: &str = "durability_damage";
 const EFFECT_LISTS: [&str; 2] = ["on_consume_effects", "death_effects"];
@@ -120,7 +119,6 @@ const INSTRUMENT: &str = "minecraft:instrument";
 const ENCHANTMENT: &str = "minecraft:enchantment";
 const BIOME: &str = "minecraft:worldgen/biome";
 const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
-const ID: &str = "id";
 
 const MIN_USE_DURATION: f32 = 0.05;
 
@@ -327,16 +325,20 @@ pub(crate) fn block_state(mut source: NbtCompound) -> NbtCompound {
     state
 }
 
-static WALK: KeyWalk<Preferred> = KeyWalk {
-    keys: substitute,
-    hint: preferred,
-    list_hint: |hint| hint,
-    sound: SoundRule::of(
-        Schema::of(PROTOCOL_26_2),
-        0,
-        ListSounds::AnyDirectsAll,
-        SoundIdKey::Substitute,
-    ),
+static WALK: CompoundWalk<Preferred> = CompoundWalk {
+    keys: KeyWalk {
+        keys: substitute,
+        hint: preferred,
+        list_hint: |hint| hint,
+        sound: SoundRule::of(
+            Schema::of(PROTOCOL_26_2),
+            0,
+            ListSounds::AnyDirectsAll,
+            SoundIdKey::Substitute,
+        ),
+    },
+    reshape: poplar_leaves,
+    predicates: |_, _| 0,
 };
 
 pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
@@ -345,34 +347,7 @@ pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
-    WALK.tag(tag, hint, &mut |compound| compound_keys(hovers, compound))
-}
-
-fn compound_keys(hovers: &NbtRules, compound: &mut NbtCompound) -> u64 {
-    poplar_leaves(compound);
-    apply_block_rules(compound, &BLOCK_RULES);
-    let item = compound
-        .get(COMPONENTS)
-        .and(compound.get_string(ID))
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    let mut dropped = 0u64;
-    compound.child_tags.retain_mut(|(name, child)| {
-        if name == LOCK {
-            let lost = hovers.lock(child);
-            dropped = dropped.saturating_add(lost.unwrap_or(1));
-            return lost.is_some();
-        }
-        let lost = match child {
-            NbtTag::Compound(components) if name == COMPONENTS => {
-                hovers.components(&item, components)
-            }
-            _ => WALK.child(name, child, &mut |inner| compound_keys(hovers, inner)),
-        };
-        dropped = dropped.saturating_add(lost);
-        true
-    });
-    dropped
+    WALK.tag(hovers, tag, hint)
 }
 
 fn preferred(field: &str) -> Preferred {

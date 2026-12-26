@@ -1,5 +1,5 @@
 use crate::chunk::BlockRule;
-use crate::chunk::{child_mut, retain_counted};
+use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{components_down, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -37,6 +37,8 @@ const SOUND_ID: &str = "sound_id";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
+const LOCK: &str = "minecraft:lock";
+const PREDICATES: &str = "predicates";
 
 #[must_use]
 pub fn never_changes(name: &str) -> bool {
@@ -575,7 +577,7 @@ impl NbtRules {
         }
     }
 
-    pub fn lock(&self, lock: &mut NbtTag) -> Option<u64> {
+    pub(crate) fn lock(&self, lock: &mut NbtTag) -> Option<u64> {
         let root = self.layouts?.older.stacks.root_node(ITEM_PREDICATE_ROOT)?;
         let tag = core::mem::replace(lock, NbtTag::End);
         match self.saved_nbt(Direction::Down, root, tag.clone()) {
@@ -1025,6 +1027,61 @@ impl<H: Copy> KeyWalk<H> {
             degraded = degraded.saturating_add(lost);
         }
         degraded
+    }
+}
+
+pub struct CompoundWalk<H: Copy> {
+    pub keys: KeyWalk<H>,
+    pub reshape: fn(&mut NbtCompound),
+    pub predicates: fn(&NbtRules, &mut NbtCompound) -> u64,
+}
+
+impl<H: Copy> CompoundWalk<H> {
+    pub fn tag(&self, rules: &NbtRules, tag: &mut NbtTag, hint: H) -> u64 {
+        self.keys
+            .tag(tag, hint, &mut |compound| self.compound(rules, compound))
+    }
+
+    pub fn compound(&self, rules: &NbtRules, compound: &mut NbtCompound) -> u64 {
+        (self.reshape)(compound);
+        apply_block_rules(compound, rules.blocks);
+        let item = compound
+            .get(COMPONENTS)
+            .and(compound.get_string(ID))
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let mut dropped = 0u64;
+        compound.child_tags.retain_mut(|(name, child)| {
+            if same_key(LOCK, name) {
+                let lost = rules.lock(child);
+                dropped = dropped.saturating_add(lost.unwrap_or(1));
+                return lost.is_some();
+            }
+            if let NbtTag::Compound(components) = child
+                && name == COMPONENTS
+            {
+                dropped = dropped.saturating_add(rules.components(&item, components));
+                return true;
+            }
+            if let NbtTag::Compound(predicates) = child
+                && name == PREDICATES
+            {
+                dropped = dropped.saturating_add((self.predicates)(rules, predicates));
+            }
+            if let NbtTag::String(atlas) = child
+                && name == ATLAS
+                && !rules.atlases.is_empty()
+            {
+                rules.atlas(atlas, &mut Mapped::default());
+                return true;
+            }
+            dropped = dropped.saturating_add(
+                self.keys
+                    .child(name, child, &mut |inner| self.compound(rules, inner)),
+            );
+            true
+        });
+        dropped
     }
 }
 

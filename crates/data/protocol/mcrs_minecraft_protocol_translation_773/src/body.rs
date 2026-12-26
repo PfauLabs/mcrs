@@ -1,4 +1,4 @@
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Schema;
 use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut, retain_counted};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, substitute_key,
+    CompoundWalk, KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, substitute_key,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -17,15 +17,19 @@ pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     substitute: "minecraft:blocks",
 }];
 
-pub(crate) static WALK: KeyWalk<()> = KeyWalk::flat(
-    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-    SoundRule::of(
-        Schema::of(PROTOCOL_1_21_9),
-        1,
-        ListSounds::PerString,
-        SoundIdKey::Skip,
+pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
+    keys: KeyWalk::flat(
+        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
+        SoundRule::of(
+            Schema::of(PROTOCOL_1_21_9),
+            1,
+            ListSounds::PerString,
+            SoundIdKey::Skip,
+        ),
     ),
-);
+    reshape: |_| {},
+    predicates: |rules, predicates| predicates_down(rules.layouts, predicates),
+};
 
 const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
@@ -54,7 +58,7 @@ fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> b
     changed
 }
 
-pub(crate) fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) -> u64 {
+fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) -> u64 {
     let Some(pair) = layouts else {
         return 0;
     };
@@ -69,10 +73,4 @@ pub(crate) fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtC
         let component = newer.names().iter().any(|known| same_key(known, key));
         predicate || !component
     })
-}
-
-pub(crate) fn substitute_atlas(atlas: &mut String) {
-    if let Some(row) = ATLASES.iter().find(|row| same_key(row.atlas, atlas)) {
-        *atlas = row.substitute.to_string();
-    }
 }

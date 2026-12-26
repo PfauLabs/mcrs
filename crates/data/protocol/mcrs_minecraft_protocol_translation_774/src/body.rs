@@ -8,24 +8,27 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
-    Step, apply_block_rules, retain_counted,
+    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey,
+    SoundRule, Step, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
-use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
-static WALK: KeyWalk<()> = KeyWalk::flat(
-    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-    SoundRule::of(
-        Schema::of(PROTOCOL_1_21_11),
-        0,
-        ListSounds::Skip,
-        SoundIdKey::Skip,
+static WALK: CompoundWalk<()> = CompoundWalk {
+    keys: KeyWalk::flat(
+        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
+        SoundRule::of(
+            Schema::of(PROTOCOL_1_21_11),
+            0,
+            ListSounds::Skip,
+            SoundIdKey::Skip,
+        ),
     ),
-);
+    reshape: |_| {},
+    predicates: predicates_down,
+};
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_11),
@@ -62,10 +65,6 @@ const ATTRIBUTES: &str = "attributes";
 const TYPE: &str = "type";
 const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
-
-const PREDICATES: &str = "predicates";
-const LOCK: &str = "lock";
-const ID: &str = "id";
 
 const CAT_VARIANTS: [&str; 11] = [
     "all_black",
@@ -246,43 +245,11 @@ fn attributes(tag: &mut NbtTag) -> u64 {
     }
 }
 
-pub(crate) fn compound_keys(hovers: &NbtRules, compound: &mut NbtCompound) -> u64 {
-    apply_block_rules(compound, &BLOCK_RULES);
-    let item = compound
-        .get(COMPONENTS)
-        .and(compound.get_string(ID))
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    let mut dropped = 0u64;
-    compound.child_tags.retain_mut(|(name, child)| {
-        if name == LOCK {
-            let lost = hovers.lock(child);
-            dropped = dropped.saturating_add(lost.unwrap_or(1));
-            return lost.is_some();
-        }
-        if let NbtTag::Compound(components) = child
-            && name == COMPONENTS
-        {
-            dropped = dropped.saturating_add(hovers.components(&item, components));
-            return true;
-        }
-        if let NbtTag::Compound(predicates) = child
-            && name == PREDICATES
-        {
-            dropped = dropped.saturating_add(predicates_down(predicates));
-        }
-        dropped = dropped
-            .saturating_add(WALK.child(name, child, &mut |inner| compound_keys(hovers, inner)));
-        true
-    });
-    dropped
-}
-
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(tag, (), &mut |compound| compound_keys(&HOVERS, compound))
+    WALK.tag(&HOVERS, tag, ())
 }
 
-fn predicates_down(predicates: &mut NbtCompound) -> u64 {
+fn predicates_down(_: &NbtRules, predicates: &mut NbtCompound) -> u64 {
     retain_counted(&mut predicates.child_tags, |(key, _)| {
         !source_only_predicate(key)
     })

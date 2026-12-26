@@ -109,7 +109,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.special(component) {
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
             Some(Special::Nbt) => self.core.rewrite_nbt(walk, root, input, level, |compound| {
-                body::compound_keys(&body::HOVERS, compound)
+                body::WALK.compound(&body::HOVERS, compound)
             }),
             None => walk.value(root, input, level, self),
         }
