@@ -1,18 +1,20 @@
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
-use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::Candidate;
 use crate::TargetFlags;
+use crate::alert_box;
+
+const DEATH_NOTICE_REACH: f64 = 32.0;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Anger {
     pub end_time: Option<u64>,
     pub target: Option<EntityUuid>,
-    pub forgiven_hit: Option<u64>,
 }
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
@@ -31,10 +33,9 @@ impl AngerDuration {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngerSenses {
+    pub bounds: Aabb,
     pub angry_at: Option<Candidate>,
-    pub stored_target: Option<EntityUuid>,
     pub attack_target: Option<EntityUuid>,
-    pub hurt_by: Option<HurtBy>,
     pub forgive_dead_players: bool,
     pub difficulty: Difficulty,
 }
@@ -46,11 +47,6 @@ pub enum AngerUpdate {
 }
 
 impl Anger {
-    pub(crate) fn forgives(&self, hit: HurtBy) -> bool {
-        self.forgiven_hit
-            .is_some_and(|forgiven| hit.tick <= forgiven)
-    }
-
     fn is_angry(&self, game_time: u64) -> bool {
         self.end_time.is_some_and(|end| end > game_time)
     }
@@ -67,13 +63,14 @@ impl Anger {
         let dead = senses.angry_at.is_some_and(|angry_at| {
             let ends_anger = if angry_at.kind == EntityType::Player {
                 senses.forgive_dead_players
+                    && alert_box(angry_at.position, DEATH_NOTICE_REACH).intersects(&senses.bounds)
             } else {
-                senses.stored_target == Some(angry_at.key)
+                senses.attack_target.is_none()
             };
             !angry_at.flags.contains(TargetFlags::ALIVE) && ends_anger
         });
         if dead {
-            return self.stop(senses.hurt_by);
+            return self.stop();
         }
         if let Some(target) = senses.attack_target {
             self.target = Some(target);
@@ -83,19 +80,17 @@ impl Anger {
             before.is_some() && !self.is_angry(game_time) && senses.attack_target.is_none();
         let forgiven = senses.angry_at.is_some_and(|angry_at| {
             angry_at.kind == EntityType::Player
-                && angry_at.flags.contains(TargetFlags::INVULNERABLE)
+                && (angry_at.flags.contains(TargetFlags::INVULNERABLE)
+                    || senses.difficulty == Difficulty::Peaceful)
         });
-        if calmed || forgiven || senses.difficulty == Difficulty::Peaceful {
-            return self.stop(senses.hurt_by);
+        if calmed || forgiven {
+            return self.stop();
         }
         AngerUpdate::Keep
     }
 
-    fn stop(&mut self, hurt_by: Option<HurtBy>) -> AngerUpdate {
-        *self = Self {
-            forgiven_hit: hurt_by.map(|hit| hit.tick).max(self.forgiven_hit),
-            ..Self::default()
-        };
+    fn stop(&mut self) -> AngerUpdate {
+        *self = Self::default();
         AngerUpdate::Stop
     }
 }

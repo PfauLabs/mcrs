@@ -2,12 +2,10 @@ use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::TargetIntent;
 
-use crate::TargetFlags;
-use crate::combat_test::can_attack;
+use crate::combat_test::is_valid_target;
 use crate::combat_test::sees;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -57,10 +55,7 @@ impl TargetGoal {
             return false;
         };
         let reach = turn.combat.follow_range;
-        let dead_player =
-            target.kind == EntityType::Player && !target.flags.contains(TargetFlags::ALIVE);
-        if dead_player
-            || !can_attack(turn.combat.difficulty, &target)
+        if !is_valid_target(turn.combat.difficulty, &target)
             || target.position.distance_squared(turn.view.position) > reach * reach
         {
             return false;

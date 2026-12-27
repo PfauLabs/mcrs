@@ -4,6 +4,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_damage::HitRecordState;
+use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -17,7 +18,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::CombatFacts;
-use mcrs_minecraft_mob_ai::remembered_hurt_by;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::TravelState;
@@ -34,6 +34,7 @@ pub(crate) struct Senses {
     dying: Has<Dying>,
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
+    hurt_by: Option<&'static HurtBy>,
     attack_target: &'static AttackTarget,
     anger: Option<&'static Anger>,
     malus: Option<&'static MalusTable>,
@@ -70,18 +71,13 @@ impl SensesItem<'_, '_> {
         })
     }
 
-    pub(crate) fn combat_facts(
-        &self,
-        sensed: &Sensed<'_>,
-        difficulty: Difficulty,
-        now: u64,
-    ) -> CombatFacts {
+    pub(crate) fn combat_facts(&self, sensed: &Sensed<'_>, difficulty: Difficulty) -> CombatFacts {
         CombatFacts {
             bounds: Aabb::of_body(sensed.body.position, sensed.width, sensed.height),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             difficulty,
             attack_target: self.attack_target.get(),
-            hurt_by: remembered_hurt_by(self.hits.and_then(HitRecord::hurt_by), self.anger, now),
+            hurt_by: self.hurt_by.copied(),
             angry_at: self.anger.and_then(|anger| anger.target),
         }
     }

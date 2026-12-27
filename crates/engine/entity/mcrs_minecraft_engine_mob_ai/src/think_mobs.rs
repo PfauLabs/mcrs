@@ -194,7 +194,7 @@ where
             view: &view,
             players: &self.players,
             world: &world,
-            combat: senses.combat_facts(&sensed, self.difficulty, self.tick),
+            combat: senses.combat_facts(&sensed, self.difficulty),
         };
         let mut intents = Intents::default();
         let goals = goals.into_inner();

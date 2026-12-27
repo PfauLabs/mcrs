@@ -88,8 +88,11 @@ The component has one writer, the command `AttackTargetRequest`. A goal, an aler
 and a plugin each queue it. The minds queue their requests in the order of the mob UUIDs.
 A request can state the target that it replaces. The command does nothing when the component has a
 different value. An alert uses this.
-The anger state asks for no target when the target entity of a neutral mob does not exist. It states
-the target that it replaces and keeps the anger.
+One system asks for no target when the stored target of a mob fails the valid target test: the
+entity does not exist, is dead, or the mob cannot attack it. It runs directly after the anger update,
+which reads the anger state and keeps it. It states the target that it replaces. Thus a reader can
+trust the component, except in the tick in which the target became invalid. A goal tests the target
+with the same rule in that tick.
 Each change triggers the event `AttackTargetChange`, and an observer can cancel it.
 
 A target goal keeps the target that it asked for. It reads the component at its next evaluation. When

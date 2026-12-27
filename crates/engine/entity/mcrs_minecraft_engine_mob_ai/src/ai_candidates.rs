@@ -50,6 +50,16 @@ impl AiCandidates<'_, '_> {
         self.index.get(key)
     }
 
+    pub(crate) fn bounds(&self, mob: Entity) -> Option<Aabb> {
+        let (&kind, body, attributes, ..) = self.bodies.get(mob).ok()?;
+        let size = body_dimensions(kind, attributes)?;
+        Some(Aabb::of_body(
+            body.state().position,
+            size.width,
+            size.height,
+        ))
+    }
+
     fn mob(
         &self,
         key: EntityUuid,
@@ -67,7 +77,7 @@ impl AiCandidates<'_, '_> {
             position: body.state().position,
             eye_height: body_dimensions(kind, attributes)?.eye_height,
             flags: candidate_flags(None, !dying),
-            visibility: visibility(pose, effects, slots),
+            visibility: visibility(pose == Some(&Pose::Crouching), effects, slots),
             attack_target: target.and_then(|target| target.get()),
         })
     }

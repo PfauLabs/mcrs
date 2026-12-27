@@ -7,9 +7,11 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_damage::{
-    DamageSource, DamageTypeRules, DyingState, HealthState, HitRecordState, HurtBy, HurtTimersState,
+    DamageTypeRules, DyingState, HealthState, HitRecordState, HurtBy, HurtTimersState,
 };
 use mcrs_minecraft_engine_entity::Player;
+
+use crate::DamageRequest;
 
 #[derive(Component, Debug, PartialEq)]
 #[require(
@@ -93,25 +95,28 @@ impl Dying {
 #[derive(Component, Debug, PartialEq, Eq)]
 pub struct HitRecord {
     state: HitRecordState,
-    hurt_by: Option<HurtBy>,
 }
 
 impl HitRecord {
     pub(crate) const fn new(state: HitRecordState) -> Self {
-        Self {
-            state,
-            hurt_by: None,
-        }
+        Self { state }
     }
 
     #[must_use]
     pub const fn state(&self) -> &HitRecordState {
         &self.state
     }
+}
 
-    #[must_use]
-    pub const fn hurt_by(&self) -> Option<HurtBy> {
-        self.hurt_by
+pub(crate) fn note_attacker(
+    mut commands: Commands,
+    request: &DamageRequest,
+    types: &DamageTypeRules,
+    tick: u64,
+) {
+    let source = &request.hit.source;
+    if let Some(hurt_by) = HurtBy::of(source, types.tags(source.damage_type), tick) {
+        commands.entity(request.target.entity).insert(hurt_by);
     }
 }
 
@@ -205,28 +210,10 @@ impl HealthPartsItem<'_, '_> {
         }
     }
 
-    pub(crate) fn note_attacker(
-        &mut self,
-        types: &DamageTypeRules,
-        source: &DamageSource,
-        tick: u64,
-    ) {
-        let Some(hurt_by) = HurtBy::of(source, types.tags(source.damage_type), tick) else {
-            return;
-        };
-        self.record
-            .reborrow()
-            .map_unchanged(|record| &mut record.hurt_by)
-            .set_if_neq(Some(hurt_by));
-    }
-
     pub(crate) fn store(&mut self, next: &HealthSnapshot) {
         self.health.set_if_neq(Health::new(next.health));
         self.timers.set_if_neq(HurtTimers::new(next.timers));
-        self.record
-            .reborrow()
-            .map_unchanged(|record| &mut record.state)
-            .set_if_neq(next.record);
+        self.record.set_if_neq(HitRecord::new(next.record));
     }
 }
 

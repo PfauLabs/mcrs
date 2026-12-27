@@ -10,8 +10,12 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetChange;
+use mcrs_minecraft_engine_mob::AttackTargetRequest;
+use mcrs_minecraft_engine_mob::ExpectedTarget;
+use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -21,6 +25,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect::Effect;
 use mcrs_minecraft_mob_effect::EffectDuration;
@@ -30,6 +35,7 @@ use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
 const ATTACKER: u128 = 100;
 const PREY: u128 = 101;
+const HOLDER: u128 = 102;
 const DAMAGE: u32 = 7;
 const SETTLE: u64 = 12;
 
@@ -43,6 +49,7 @@ enum Attacker {
 enum Fate {
     Stays,
     Dies,
+    DiesFarAway,
     Removed,
     TurnsCreative,
 }
@@ -117,17 +124,47 @@ impl Scene {
             .expect("a wolf has a key and a body");
     }
 
+    fn target(&self, mob: Entity) -> Option<EntityUuid> {
+        self.scene
+            .app
+            .world()
+            .get::<AttackTarget>(mob)
+            .and_then(|target| target.get())
+    }
+
     fn targets(&self) -> Vec<Option<EntityUuid>> {
-        self.wolves
-            .iter()
-            .map(|&wolf| {
-                self.scene
-                    .app
-                    .world()
-                    .get::<AttackTarget>(wolf)
-                    .and_then(|target| target.get())
-            })
-            .collect()
+        self.wolves.iter().map(|&wolf| self.target(wolf)).collect()
+    }
+
+    fn anger_target(&self) -> Option<EntityUuid> {
+        self.scene
+            .app
+            .world()
+            .get::<Anger>(self.wolves[0])
+            .and_then(|anger| anger.target)
+    }
+
+    fn farm_animal_that_a_plugin_sets_on_the_attacker(&mut self) -> Entity {
+        let at = DVec3::new(4.5, f64::from(FLOOR), 8.5);
+        let holder = spawn_mob(&mut self.scene, HOLDER, EntityType::Pig, at);
+        let world = self.scene.app.world_mut();
+        world.commands().queue(AttackTargetRequest {
+            mob: holder,
+            target: Some(EntityUuid::from_u128(ATTACKER)),
+            expected: ExpectedTarget::Any,
+            cause: TargetCause::Plugin,
+        });
+        world.flush();
+        holder
+    }
+
+    fn kill_the_player(&mut self) {
+        let world = self.scene.app.world_mut();
+        spawn_health(
+            world.commands().entity(self.attacker),
+            InitialHealth::new(0.0),
+        );
+        world.flush();
     }
 }
 
@@ -140,15 +177,16 @@ fn spawn_mob(scene: &mut TestScene, key: u128, kind: EntityType, at: DVec3) -> E
 #[test]
 fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
     let cases = [
-        (Attacker::Pig, Fate::Stays, true),
-        (Attacker::Pig, Fate::Dies, false),
-        (Attacker::Pig, Fate::Removed, false),
-        (Attacker::Player, Fate::Stays, true),
-        (Attacker::Player, Fate::Dies, false),
-        (Attacker::Player, Fate::Removed, false),
-        (Attacker::Player, Fate::TurnsCreative, false),
+        (Attacker::Pig, Fate::Stays, true, true),
+        (Attacker::Pig, Fate::Dies, false, false),
+        (Attacker::Pig, Fate::Removed, false, true),
+        (Attacker::Player, Fate::Stays, true, true),
+        (Attacker::Player, Fate::Dies, false, false),
+        (Attacker::Player, Fate::DiesFarAway, false, true),
+        (Attacker::Player, Fate::Removed, false, true),
+        (Attacker::Player, Fate::TurnsCreative, false, false),
     ];
-    for (attacker, fate, kept) in cases {
+    for (attacker, fate, kept, angry) in cases {
         let mut scene = Scene::new(attacker);
         scene.run();
         assert_eq!(scene.targets(), [None; 3], "{attacker:?} before the hit");
@@ -160,22 +198,30 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
             [target, target, None],
             "{attacker:?} after the hit"
         );
+        let holder = scene.farm_animal_that_a_plugin_sets_on_the_attacker();
+        scene.run();
+        assert_eq!(scene.target(holder), target, "{attacker:?} holder");
         match (attacker, fate) {
             (_, Fate::Stays) => {}
-            (Attacker::Pig, Fate::Dies) => {
+            (Attacker::Pig, Fate::Dies | Fate::DiesFarAway) => {
                 let hit = Hit::new(1000.0, DamageSource::of(DAMAGE));
                 scene
                     .scene
                     .hit(scene.attacker, hit)
                     .expect("a pig has a key and a body");
             }
-            (Attacker::Player, Fate::Dies) => {
-                let world = scene.scene.app.world_mut();
-                spawn_health(
-                    world.commands().entity(scene.attacker),
-                    InitialHealth::new(0.0),
-                );
-                world.flush();
+            (Attacker::Player, Fate::Dies) => scene.kill_the_player(),
+            (Attacker::Player, Fate::DiesFarAway) => {
+                scene
+                    .scene
+                    .app
+                    .world_mut()
+                    .get_mut::<Transform>(scene.attacker)
+                    .expect("a player has a transform")
+                    .translation
+                    .x = -60.0;
+                scene.run();
+                scene.kill_the_player();
             }
             (_, Fate::Removed) => {
                 scene.scene.app.world_mut().despawn(scene.attacker);
@@ -198,19 +244,41 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
             held(target),
             "the near wolf, {attacker:?} {fate:?}"
         );
+        assert_eq!(
+            scene.target(holder),
+            held(target),
+            "the farm animal, {attacker:?} {fate:?}"
+        );
+        assert_eq!(
+            scene.anger_target(),
+            target.filter(|_| angry),
+            "the anger, {attacker:?} {fate:?}"
+        );
     }
 }
 
 #[test]
-fn a_hit_in_peaceful_is_forgiven_for_good() {
-    let mut scene = Scene::new(Attacker::Pig);
-    scene.set_difficulty(Difficulty::Peaceful);
-    scene.run();
-    scene.strike_first_wolf();
-    scene.run();
-    scene.set_difficulty(Difficulty::Normal);
-    scene.run();
-    assert_eq!(scene.targets(), [None; 3]);
+fn peaceful_forgives_a_player_for_good_and_no_other_mob() {
+    let cases = [
+        (Attacker::Pig, Difficulty::Peaceful, true),
+        (Attacker::Player, Difficulty::Normal, false),
+    ];
+    for (attacker, at_the_hit, kept) in cases {
+        let mut scene = Scene::new(attacker);
+        scene.set_difficulty(at_the_hit);
+        scene.run();
+        scene.strike_first_wolf();
+        scene.run();
+        let target = Some(EntityUuid::from_u128(ATTACKER));
+        assert_eq!(scene.targets()[0], target, "{attacker:?} after the hit");
+        scene.set_difficulty(Difficulty::Peaceful);
+        scene.run();
+        let held = target.filter(|_| kept);
+        assert_eq!(scene.targets()[0], held, "{attacker:?} in peaceful");
+        scene.set_difficulty(Difficulty::Normal);
+        scene.run();
+        assert_eq!(scene.targets()[0], held, "{attacker:?} after peaceful");
+    }
 }
 
 #[test]

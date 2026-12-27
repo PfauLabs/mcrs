@@ -19,6 +19,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
@@ -43,6 +44,8 @@ use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::alert_mobs::TargetAlert;
 use crate::alert_mobs::alert_mobs;
+use crate::anger_mobs::drop_lost_targets;
+use crate::anger_mobs::holds_a_target;
 use crate::anger_mobs::update_anger;
 use crate::mind_commands::AiSlot;
 use crate::mind_commands::give_type_mind;
@@ -107,8 +110,15 @@ where
                         .run_if(on_message::<TargetAlert>)
                         .after(MobSet::Think)
                         .before(MobSet::Order),
-                    update_anger
-                        .run_if(any_with_component::<Anger>.and_then(resource_exists::<GameTime>))
+                    (
+                        update_anger.run_if(
+                            any_with_component::<Anger>
+                                .or_else(any_with_component::<HurtBy>)
+                                .and_then(resource_exists::<GameTime>),
+                        ),
+                        drop_lost_targets.run_if(holds_a_target),
+                    )
+                        .chain()
                         .after(MotionPass)
                         .after(DamageSet::Requests)
                         .after(BodySet::Requests)

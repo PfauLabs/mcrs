@@ -14,7 +14,7 @@ use crate::visible_reach;
 
 const ALERT_HEIGHT_REACH: f64 = 10.0;
 
-pub(crate) fn can_attack(difficulty: Difficulty, candidate: &Candidate) -> bool {
+fn can_attack(difficulty: Difficulty, candidate: &Candidate) -> bool {
     candidate.kind != EntityType::Ghast
         && !(candidate.kind == EntityType::Player && difficulty == Difficulty::Peaceful)
         && !candidate.flags.contains(TargetFlags::INVULNERABLE)
@@ -22,7 +22,7 @@ pub(crate) fn can_attack(difficulty: Difficulty, candidate: &Candidate) -> bool 
 
 #[must_use]
 pub fn is_valid_target(difficulty: Difficulty, target: &Candidate) -> bool {
-    !target.flags.contains(TargetFlags::SPECTATOR) && can_attack(difficulty, target)
+    target.flags.is_qualified() && can_attack(difficulty, target)
 }
 
 pub(crate) fn combat_test(
@@ -32,8 +32,7 @@ pub(crate) fn combat_test(
     range: Option<f64>,
 ) -> bool {
     candidate.key != mob.key
-        && candidate.flags.is_qualified()
-        && can_attack(difficulty, candidate)
+        && is_valid_target(difficulty, candidate)
         && range.is_none_or(|range| {
             let reach = visible_reach(range, candidate.visibility);
             candidate.position.distance_squared(mob.position) <= reach * reach

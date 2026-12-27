@@ -3,6 +3,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use crate::DamageSource;
 use crate::DamageTags;
 
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    component(storage = "SparseSet")
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HurtBy {
     pub attacker: EntityUuid,

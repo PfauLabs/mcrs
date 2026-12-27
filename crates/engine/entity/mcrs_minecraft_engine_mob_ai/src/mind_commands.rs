@@ -156,7 +156,7 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
             mob: mob.id(),
             target: None,
             expected: ExpectedTarget::Any,
-            cause: TargetCause::Plugin,
+            cause: TargetCause::Mind,
         };
         mob.world_scope(|world| request.apply(world));
     }

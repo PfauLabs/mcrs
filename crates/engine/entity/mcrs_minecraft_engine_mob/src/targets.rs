@@ -25,6 +25,8 @@ pub enum TargetCause {
     Alert,
     Anger,
     Plugin,
+    Mind,
+    Lost,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

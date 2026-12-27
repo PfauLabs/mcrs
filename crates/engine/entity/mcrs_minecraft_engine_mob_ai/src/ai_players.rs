@@ -5,6 +5,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::ShiftKey;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::Slots;
@@ -21,7 +22,6 @@ use mcrs_minecraft_mob_ai::TargetFlags;
 use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_pose::Pose;
 
 type PlayerData = (
     &'static Owner,
@@ -30,6 +30,7 @@ type PlayerData = (
     Option<&'static PlayerGameMode>,
     Option<&'static Health>,
     PlayerBody,
+    Option<&'static ShiftKey>,
     Option<&'static ActiveEffects>,
     Option<&'static Slots>,
 );
@@ -56,7 +57,7 @@ impl PlayerRows for AiPlayers<'_, '_, '_> {
 }
 
 pub(crate) fn player_row(
-    (owner, uuid, transform, mode, health, body, effects, slots): PlayerItem<'_>,
+    (owner, uuid, transform, mode, health, body, shift, effects, slots): PlayerItem<'_>,
 ) -> PlayerRow {
     PlayerRow {
         player: EntityId(player_network_id(owner.0).cast_unsigned()),
@@ -64,18 +65,18 @@ pub(crate) fn player_row(
         position: transform.translation,
         eye_height: body.dimensions().eye_height,
         flags: candidate_flags(mode, player_alive(health)),
-        visibility: visibility(Some(body.pose), effects, slots),
+        visibility: visibility(shift.is_some_and(|shift| shift.0), effects, slots),
         vehicle: None,
     }
 }
 
 pub(crate) fn visibility(
-    pose: Option<&Pose>,
+    sneaking: bool,
     effects: Option<&ActiveEffects>,
     slots: Option<&Slots>,
 ) -> f32 {
     visibility_factor(Concealment {
-        sneaking: pose == Some(&Pose::Crouching),
+        sneaking,
         invisible_armor: effects
             .is_some_and(|effects| effects.contains(MobEffect::Invisibility))
             .then(|| armor_pieces(slots)),
