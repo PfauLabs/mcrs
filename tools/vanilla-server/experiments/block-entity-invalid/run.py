@@ -213,7 +213,7 @@ def change_column(work):
 
 def log(server, start):
     said = (re.sub(r"^\[[\d:]+\] \[[^]]*/(\w+)\]:? ?", r"\1 ", line) for line in server.lines[start:])
-    problems = [line for line in said if re.match(r"WARN |ERROR |  \S", line) and not re.search("OFFLINE|authenticate|internet access|online-mode", line)]
+    problems = [line for line in said if re.match(r"WARN |ERROR |  \S|minecraft:\w+ //", line) and not re.search("OFFLINE|authenticate|internet access|online-mode", line)]
     named = (re.sub(r"\[[a-z]+(\.[\w$]+){2,}\] ?|( //)? \b[a-z]+(\.[\w$]+){3,}(@[0-9a-f]+)?|@?\b[A-Z]\w+(?=\{x=)|\b[A-Z]\w+(?=\[\{)", "", line) for line in problems)
     return [re.sub(r"\w+\[minecraft:root / ([^]]+)\]", r"\1", line) for line in named]
 

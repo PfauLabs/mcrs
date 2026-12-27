@@ -441,9 +441,11 @@ table reference and a seed directly, with the fields of CTL-HLD-002:
 A compound with `LootTable` and without `LootTableSeed` gives the seed 0. Thus each chest that
 `setblock` places with only `LootTable` rolls from a keyed stream (CTL-ROL-007).
 
-**CTL-GEN-004** (`black_box_confirmed` for the type and the file with no template, `design` for the
-kept entry, semantic, confidence high). A template can come from a data pack, and its compounds can
-hold each NBT value. No compound of a block fails the template or stops the start of the server.
+**CTL-GEN-004** (`black_box_confirmed` for the type, the file with no template, the jigsaw block and
+the structure block, `design` for the kept entry and the rows of CTL-DEV-005, semantic, confidence
+high). A template can come from a data pack, and its compounds can hold each NBT value. A block can
+also have no compound. Neither a compound nor its absence fails the template or stops the start of
+the server.
 
 - **Type:** the block that the placement puts gives the block entity type. The fields `id`, `x`, `y`
   and `z` of the compound have no effect. Thus a compound with no `id`, or with an unknown `id`, loads
@@ -453,9 +455,28 @@ hold each NBT value. No compound of a block fails the template or stops the star
   of `persistence.md`, SAVE-CHUNK-001. The kept entry has the `id` of the type and the position of
   the placed block. Each other key is as in the template, with the seed of CTL-GEN-002.
 - **Invalid value of a sent key:** the block gets its block entity, as SAVE-CHUNK-001 states.
-- **Log:** when the server reads the template, it logs one warning for each compound of case 5 and
-  for each invalid value of a sent key. The warning has the key of the template, the type, the
-  position in the template and the error.
+- **Jigsaw block:** a structure replaces a `minecraft:jigsaw` of its template by the block state of
+  `final_state`. The table below gives the result. A fixed type is a structure type that names its
+  templates itself, for example `minecraft:igloo`. The shipped templates of
+  `minecraft:ruined_portal` have jigsaw blocks. In a fixed type, the replacement comes after the
+  placement of all blocks of the piece. No processor of the structure changes the result.
+- **Other keys of a jigsaw block:** a value of `name`, `target`, `pool`, `joint`,
+  `placement_priority` or `selection_priority` that is not valid gives the default of
+  `block-entity-sync.md`, BES-KEY-003. The structure then uses the jigsaw block with that default.
+- **Structure block:** a structure does not place a `minecraft:structure_block`. The world keeps its
+  block. A compound with the `mode` `"DATA"` is a data marker of the structure. A structure block
+  with no compound, with no `mode`, or with a `mode` that is not a name of BES-KEY-003 is no data
+  marker, and it has no other effect.
+- **`place template`:** this command replaces no jigsaw block and no structure block. It places each
+  of them with the data of its compound. `final_state` stays as it is, also when it gives no block
+  state. A block with no compound gets the data of a block with no load (BES-KEY-003).
+- **Log:** when the server reads the template, it logs one warning for each of these:
+  - a compound of case 5;
+  - an invalid value of a sent key;
+  - a `final_state` that gives no block state;
+  - a jigsaw block with no compound.
+
+  The warning has the key of the template, the type, the position in the template and the error.
 - **File with no template:** when the server cannot read the file, it logs an error with the key.
   The template then does not exist.
   - `place template` fails with `commands.place.template.invalid`. The load mode of a structure block
@@ -465,10 +486,24 @@ hold each NBT value. No compound of a block fails the template or stops the star
   - A structure type can name a template itself, and not through a pool. `docs/structures.md`, T6,
     gives the result for such a template.
 
+| Jigsaw block | Template of a pool element | Template of a fixed type |
+|--------------|----------------------------|--------------------------|
+| `final_state` gives a block state | that block state, with no compound | that block state, with no compound |
+| `final_state` is `minecraft:structure_void` | no block; the world keeps its block | `minecraft:structure_void` |
+| no `final_state`, or a tag that is not a String | `minecraft:air` | `minecraft:air` |
+| `final_state` gives no block state | no block; the world keeps its block | `minecraft:air` |
+| no compound | the jigsaw block stays; it is not in the list of `docs/structures.md`, J4 (CTL-DEV-005) | the jigsaw block stays |
+
+A `final_state` gives no block state in these cases: the empty string, an invalid name, an unknown
+block, an unknown property and an invalid value of a property. A compound after the block state has
+no effect.
+
 Reason for one rule: a compound that does not decode has the same result in a template and in a saved
 chunk. The owner of the data finds the value in the log and in the save, and the world loads.
-SAVE-DEV-022 records the reference. Evidence:
-`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`.
+SAVE-DEV-022 records the reference. Evidence: `record.jsonl` and, for a jigsaw block and a structure
+block, `jigsaw.jsonl` in `tools/vanilla-server/experiments/block-entity-invalid/`. The row
+`minecraft:structure_void` of a fixed type and the order of its replacement are `source_suggested`,
+confidence medium.
 
 ## 5. Intentional deviations, unresolved items
 
@@ -524,6 +559,22 @@ SAVE-DEV-022 records the reference. Evidence:
   drop of the break gets the stacks some ticks after the event.
 - **Test**: a differential test compares the slots and the stacks after the roll is complete. It
   does not compare the tick of the stacks.
+
+**CTL-DEV-005.**
+
+- **Rule**: CTL-GEN-004, a jigsaw block with no compound, and a structure block with no valid
+  `mode`.
+- **Reference**: the assembly of a jigsaw structure fails for a jigsaw block with no compound. The
+  placement of a structure fails for a structure block whose compound has no valid `mode`. In both
+  cases `place structure` fails with an unexpected error, and the generation of the column fails. A
+  new world that has such a structure near its spawn never completes its start. For a structure
+  block with no compound, the reference agrees with the rule. For a `final_state` that gives no
+  block state, it logs an error at each placement, and not one warning at the read of the template.
+- **Reason**: one block of a data pack must not stop the server. A jigsaw block with no compound
+  stays, as in a fixed type.
+- **Visible to the client**: yes, only for a data pack with such a template. The player sees a
+  structure where the vanilla server has no column.
+- **Test**: a differential test does not use such a template.
 
 ### 5.2 Unresolved
 
