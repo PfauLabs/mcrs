@@ -28,6 +28,7 @@ const FLAGS_MODULE: &str = "data_component_type_flags";
 const COMPONENT_TYPE_MODULE: &str = "component_type";
 const NAME_TABLE_MODULE: &str = "name_table";
 const FRAME_REGISTRIES: [&str; 2] = ["item", "data_component_type"];
+const TEXT_REGISTRIES: [&str; 1] = ["dialog"];
 
 const COMPONENT_TYPE_FILE: &str = "#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
      pub struct ComponentType(pub u16);\n";
@@ -185,7 +186,11 @@ fn name_table_file(
     names: &Names,
 ) -> Result<String, KeysError> {
     let mut keys = BTreeSet::new();
-    for registry in file.registries().chain(FRAME_REGISTRIES) {
+    for registry in file
+        .registries()
+        .chain(FRAME_REGISTRIES)
+        .chain(TEXT_REGISTRIES)
+    {
         let key = shape_file::table_key(registry)?;
         if !registries.contains_key(&key) && !names.entries.contains_key(&key) {
             return Err(KeysError::RegistryUnlisted { registry: key });
