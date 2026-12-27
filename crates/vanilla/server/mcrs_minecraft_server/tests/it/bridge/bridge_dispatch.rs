@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockEvent, ClientboundBlockUpdate,
 };
 
-use crate::support::sand_as_tag_and_as_members;
+use crate::support::{packed, sand_as_tag_and_as_members};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
@@ -49,9 +49,7 @@ use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
-use mcrs_minecraft_protocol::{
-    ConnectionState, PackedPacket, Packet, PacketEncoder, PacketUnpacker,
-};
+use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
@@ -89,12 +87,7 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     .unwrap();
     PacketPayload::ChunkLoad {
         column,
-        packet: PackedPacket::pack(
-            &packet,
-            CompressionThreshold(0),
-            &mut PacketEncoder::default(),
-        )
-        .expect("the packet packs"),
+        packet: packed(&packet),
     }
 }
 

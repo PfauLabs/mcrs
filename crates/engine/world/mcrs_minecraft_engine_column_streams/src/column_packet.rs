@@ -7,7 +7,7 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, Packet, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
-    CellKind, ChunkData, ChunkDataBlockEntity, SectionDirectBits, encode_section,
+    CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -41,6 +41,12 @@ fn cell_kind(blocks: &Blocks, state: BlockStateId) -> CellKind {
         CellKind::Block
     }
 }
+
+const SECTION_DATA_BYTES: usize = 16 * 1024;
+
+const WIRE_LIGHT_ARRAY_BYTES: usize = size_of::<LightChunk>() + 3;
+
+const PACKET_SLACK_BYTES: usize = 4 * 1024;
 
 #[derive(Default)]
 pub(crate) struct ColumnEncoder {
@@ -83,6 +89,7 @@ pub(crate) fn encode_stored_column(
         frames,
     } = encoder;
     sections.clear();
+    sections.reserve(SECTION_DATA_BYTES);
     for section in &stored.sections {
         if let Err(err) = encode_section(
             &section.blocks.0.0,
@@ -128,6 +135,8 @@ pub(crate) fn encode_stored_column(
     } = &stored.heightmaps;
     let heightmaps = client_heightmaps(surface, motion, no_leaves);
     packet.clear();
+    let light_arrays = light_data.sky_light_arrays.len() + light_data.block_light_arrays.len();
+    packet.reserve(sections.len() + light_arrays * WIRE_LIGHT_ARRAY_BYTES + PACKET_SLACK_BYTES);
     let encoded = ClientboundLevelChunkWithLight {
         pos: column,
         chunk_data: ChunkData {

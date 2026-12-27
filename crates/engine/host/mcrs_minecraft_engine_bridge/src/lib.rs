@@ -14,9 +14,7 @@ mod player_chat_index;
 mod queued_packet;
 mod session;
 
-pub use bridge::{
-    BridgeFrames, OutboundFlush, PendingConnections, bridge_outbound, report_scenery,
-};
+pub use bridge::{BridgeFrames, OutboundFlush, PendingConnections, bridge_outbound};
 pub use bridge_plugin::BridgePlugin;
 pub use bridge_queue::OutboundQueue;
 pub use crowd_batches::CrowdBatches;

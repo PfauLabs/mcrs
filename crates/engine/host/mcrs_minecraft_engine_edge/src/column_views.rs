@@ -8,7 +8,7 @@ use mcrs_engine_muxer::{ChunkStream, StreamNeed, StreamVersion};
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
-use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec, kept_capacity};
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec, clear_scratch, kept_capacity};
 use mcrs_minecraft_protocol::{PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
@@ -792,10 +792,12 @@ impl ColumnViews {
         self.release_scenery(Turn::Far, blocked);
         self.release_scenery(Turn::FarMaps, blocked);
         self.end_joins(blocked);
-        clear_scratch(&mut sessions);
-        clear_scratch(&mut picks.near);
-        clear_scratch(&mut picks.late);
-        clear_scratch(&mut picks.far);
+        let used = sessions.len();
+        clear_scratch(&mut sessions, used);
+        for lane in [&mut picks.near, &mut picks.late, &mut picks.far] {
+            let used = lane.len();
+            clear_scratch(lane, used);
+        }
         self.sessions = sessions;
         self.nearest = nearest;
         self.picks = picks;
@@ -922,12 +924,6 @@ impl ColumnViews {
     }
 }
 
-fn clear_scratch<T>(scratch: &mut Vec<T>) {
-    let kept = kept_capacity(scratch.len(), scratch.capacity());
-    scratch.clear();
-    scratch.shrink_to(kept);
-}
-
 fn logged_bytes(change: &ColumnChange) -> usize {
     let heap = match &change.payload {
         PacketPayload::LightUpdate(update) => update.light_data.heap_bytes(),
@@ -1017,7 +1013,7 @@ impl DimColumns {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::borrow::Cow;
     use std::hash::BuildHasher;
 
@@ -1094,7 +1090,7 @@ mod tests {
             .collect()
     }
 
-    fn packed(packet: &[u8]) -> PackedPacket {
+    pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
         PackedPacket::pack(
             packet,
             CompressionThreshold(0),

@@ -183,6 +183,7 @@ mod tests {
     use super::*;
     use std::num::NonZeroU32;
 
+    use crate::column_views::tests::packed;
     use bevy_ecs::world::World as EcsWorld;
     use bevy_math::DVec3;
     use bevy_tasks::block_on;
@@ -194,7 +195,6 @@ mod tests {
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_protocol::uuid::Uuid;
-    use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -265,12 +265,7 @@ mod tests {
                 versions: vec![ColumnVersion {
                     column,
                     subscription,
-                    packet: PackedPacket::pack(
-                        b"chunk",
-                        CompressionThreshold(0),
-                        &mut PacketEncoder::default(),
-                    )
-                    .expect("the packet packs"),
+                    packet: packed(b"chunk"),
                 }],
                 ..DimColumns::default()
             },

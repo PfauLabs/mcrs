@@ -16,9 +16,7 @@ use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_engine_bridge::{
-    DimInputs, HostAnchorRef, PendingConnections, SceneryReport, report_scenery,
-};
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
 use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
@@ -52,7 +50,6 @@ pub struct MuxerLink {
     view_dims: FxHashMap<PlayerSession, Entity>,
     entities: EntityReplication,
     lag_ticks: u32,
-    scenery: Vec<(PlayerSession, SceneryReport)>,
 }
 
 impl FromWorld for MuxerLink {
@@ -66,7 +63,6 @@ impl FromWorld for MuxerLink {
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,
-            scenery: Vec::new(),
         }
     }
 }
@@ -136,14 +132,11 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    report_scenery(world, |world, session, report| {
-        let mut muxer = world.get_resource_or_init::<MuxerLink>();
-        muxer.scenery.push((session, report));
-    });
-    if let Some(mut muxer) = world.get_resource_mut::<MuxerLink>()
-        && !muxer.scenery.is_empty()
+    if let Some(mut pending) = world.get_resource_mut::<PendingConnections>()
+        && !pending.scenery.is_empty()
     {
-        let reports = mem::take(&mut muxer.scenery);
+        let reports = mem::take(&mut pending.scenery);
+        let mut muxer = world.get_resource_or_init::<MuxerLink>();
         muxer.link.send(MuxerCall::Scenery(reports));
     }
     let mut blocked = FxHashSet::default();

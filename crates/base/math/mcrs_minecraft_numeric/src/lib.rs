@@ -12,7 +12,7 @@ mod exponential;
 mod interpolation;
 mod sorted;
 
-pub use capacity::kept_capacity;
+pub use capacity::{clear_scratch, kept_capacity};
 pub use comparison::{clamp_f32, floor_i32, max_f32, min_f32};
 pub use divisor::Divisor;
 #[cfg(feature = "std")]

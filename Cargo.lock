@@ -10764,6 +10764,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_network",
  "mcrs_minecraft_network_readers",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_resource",
