@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Place,
-    Refused, Side, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, never_changes,
-    retain_counted, same_key,
+    Refused, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, never_changes, retain_counted,
+    same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -31,10 +31,9 @@ const fn rules(fields: &'static [FieldRule]) -> NbtRules {
     NbtRules {
         fields,
         layouts: LayoutPair::above(PROTOCOL_26_2),
-        down_source: Side::Older,
         keys: &KEY_SUBSTITUTES,
         texts: TextForm::Nbt,
-        finish: None,
+        stack: None,
         conversions: &CONVERSIONS,
         uuid: None,
         atlases: &[],

@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
+    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey,
     SoundRule, TextForm, ValueRule, full_key, substitute_key, valid_uuid,
 };
 
@@ -19,10 +19,9 @@ const ID: &str = "id";
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_7),
-    down_source: Side::Older,
     keys: &KEY_SUBSTITUTES,
     texts: TextForm::Nbt,
-    finish: None,
+    stack: None,
     conversions: &CONVERSIONS,
     fields: &[],
     uuid: Some(valid_uuid),

@@ -58,9 +58,13 @@ fn stated(rows: &[(&str, RangeInclusive<i32>)], path: &str, client: i32) -> bool
     })
 }
 
-const STATED_CHANGES: [(&str, RangeInclusive<i32>); 7] = [
+const STATED_CHANGES: [(&str, RangeInclusive<i32>); 8] = [
     ("minecraft:copper_sword.minecraft:tool", 769..=769),
     ("minecraft:equippable#", 769..=770),
+    (
+        "minecraft:lock.predicates.minecraft:custom_data#",
+        769..=769,
+    ),
     ("minecraft:mace.minecraft:tool", 769..=769),
     ("minecraft:provides_trim_material#0", 770..=776),
     ("minecraft:tool#0", 769..=769),

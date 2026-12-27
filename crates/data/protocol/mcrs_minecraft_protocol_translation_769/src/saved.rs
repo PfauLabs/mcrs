@@ -4,10 +4,11 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey, SoundRule,
-    TextForm, ValueRule, apply_block_rules, substitute_key,
+    KeyWalk, ListSounds, NbtRules, ObjectContent, Refused, SoundIdKey, SoundRule, TextForm,
+    apply_block_rules, remove_hovers, substitute_key,
 };
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
+use mcrs_minecraft_text::json_to_text;
 
 use crate::component_form;
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
@@ -16,7 +17,6 @@ use crate::text;
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_4);
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
-const SHEARING_SOUND: &str = "shearing_sound";
 const COUNT: &str = "count";
 const TEXT_COMPONENTS: [DataComponentType; 4] = [
     DataComponentType::CustomName,
@@ -32,44 +32,40 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: PAIR,
-    down_source: Side::Newer,
     keys: &KEY_SUBSTITUTES,
     texts: TextForm::Json {
         components: &TEXT_COMPONENTS,
-        read_json: text::from_json,
-        read_nbt: text_up,
+        read_json: from_json,
     },
-    finish: Some(component_form::finish),
-    conversions: &CONVERSIONS,
+    stack: Some(component_form::tooltip),
+    conversions: &component_form::CONVERSIONS,
     fields: &[],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
-    events: Some(text::events_down),
+    events: Some(text::events),
     blocks: &BLOCK_RULES,
     renames: &[],
     key_renames: &KEY_RENAMES,
 };
 
-static CONVERSIONS: [ValueRule; 1] = [ValueRule {
-    place: Place::Component(DataComponentType::Equippable),
-    convert: shearing_sound,
-}];
-
-fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refused> {
-    if let NbtTag::Compound(equippable) = equippable
-        && hop == Direction::Down
-    {
-        equippable
-            .child_tags
-            .retain(|(key, _)| key != SHEARING_SOUND);
-    }
-    Ok(0)
-}
-
-pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
-    text::up(text, |item| HOVERS.stack(Direction::Up, item))
+fn from_json(text: &mut NbtTag) -> u64 {
+    let NbtTag::String(json) = text else {
+        return 0;
+    };
+    let parsed = json_to_text(json).filter(|tag| {
+        matches!(
+            tag,
+            NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)
+        )
+    });
+    let Some(parsed) = parsed else {
+        return 1;
+    };
+    *text = parsed;
+    remove_hovers(text, text::OLDER_HOVER_EVENT);
+    HOVERS.tree(Direction::Up, text)
 }
 
 pub(crate) fn json(text: &mut NbtTag) -> u64 {
@@ -106,11 +102,9 @@ fn is_stack(compound: &NbtCompound) -> bool {
 }
 
 pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {
-    let source = stack.clone();
     HOVERS
         .stack(Direction::Down, stack)
         .unwrap_or_else(|Refused| {
-            *stack = source;
             stack.child_tags.retain(|(name, _)| name != COMPONENTS);
             1
         })

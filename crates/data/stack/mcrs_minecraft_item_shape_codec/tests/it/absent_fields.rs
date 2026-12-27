@@ -100,7 +100,7 @@ impl SavedSink for Strict {
         true
     }
 
-    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
     fn component_key(&mut self, _: &mut String) {}
 

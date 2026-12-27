@@ -20,7 +20,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::component_form::{debug_stick, ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
-use crate::saved::{HOVERS, text_up};
+use crate::saved::HOVERS;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
 };
@@ -330,7 +330,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return self.core.text(&HOVERS, token);
         }
         let mut text = self.core.saved_tag(token)?;
-        let pruned = text_up(&mut text);
+        let pruned = HOVERS.tree(Direction::Up, &mut text);
         self.core.count(pruned);
         self.core.replace_changed(token.at, token.rest, &text)
     }

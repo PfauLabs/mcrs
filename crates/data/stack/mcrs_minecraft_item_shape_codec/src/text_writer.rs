@@ -143,7 +143,7 @@ impl<L: NameLookup> SavedSink for Listing<'_, L> {
         true
     }
 
-    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
     fn component_key(&mut self, _: &mut alloc::string::String) {}
 

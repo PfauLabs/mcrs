@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_protocol_translation_rules::{AddedTag, Handled, Side, TextForm};
+use mcrs_minecraft_protocol_translation_rules::{AddedTag, Handled, TextForm};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -34,10 +34,9 @@ const FLUIDS: &str = "fluids";
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_3),
-    down_source: Side::Older,
     keys: &crate::data::KEY_SUBSTITUTES,
     texts: TextForm::Nbt,
-    finish: None,
+    stack: None,
     conversions: &CONVERSIONS,
     fields: &[FieldRule {
         holds: |key| key == FLUIDS,

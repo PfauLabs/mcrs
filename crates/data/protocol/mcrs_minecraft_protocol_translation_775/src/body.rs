@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, FieldRule, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side,
+    CompoundWalk, FieldRule, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused,
     SoundIdKey, SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut,
     drop_source_only_effects, keeps_member, retain_counted, same_key,
 };
@@ -36,10 +36,9 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_1),
-    down_source: Side::Older,
     keys: &KEY_SUBSTITUTES,
     texts: TextForm::Nbt,
-    finish: None,
+    stack: None,
     conversions: &CONVERSIONS,
     fields: &[FieldRule {
         holds: |key| part_index(key).is_some(),

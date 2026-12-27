@@ -115,12 +115,6 @@ pub struct AtlasSubstitute {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Side {
-    Older,
-    Newer,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Place {
     Component(DataComponentType),
     Predicate(DataComponentPredicateType),
@@ -143,17 +137,16 @@ pub struct FieldRule {
 
 pub struct NbtRules {
     pub layouts: Option<LayoutPair>,
-    pub down_source: Side,
     pub keys: &'static [KeySubstitute],
     pub texts: TextForm,
-    pub finish: Option<fn(Direction, &mut NbtCompound) -> Result<u64, Refused>>,
+    pub stack: Option<fn(Direction, Option<&str>, &mut NbtCompound) -> u64>,
     pub conversions: &'static [ValueRule],
     pub fields: &'static [FieldRule],
     pub uuid: Option<fn(Option<&NbtTag>) -> bool>,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
-    pub events: Option<fn(&mut NbtCompound) -> u64>,
+    pub events: Option<fn(Direction, &mut NbtCompound) -> u64>,
     pub blocks: &'static [BlockRule],
     pub renames: &'static [(DataComponentType, &'static str)],
     pub key_renames: &'static [KeySubstitute],
@@ -165,7 +158,6 @@ pub enum TextForm {
     Json {
         components: &'static [DataComponentType],
         read_json: fn(&mut NbtTag) -> u64,
-        read_nbt: fn(&mut NbtTag) -> u64,
     },
 }
 
@@ -361,7 +353,7 @@ impl NbtRules {
                     *lost = lost.saturating_add(1);
                 }
                 if let Some(events) = self.events {
-                    *lost = lost.saturating_add(events(text));
+                    *lost = lost.saturating_add(events(Direction::Down, text));
                 }
             }
             _ => {}
@@ -451,11 +443,11 @@ impl NbtRules {
         let source = walker.source;
         let mut tag = NbtTag::Compound(core::mem::take(stack));
         let walked = walk_stack(source.stacks, &mut tag, source, &mut walker);
-        let (Ok(()), NbtTag::Compound(walked)) = (walked, tag) else {
-            return Err(Refused);
-        };
-        *stack = walked;
-        walker.finish(stack)
+        if let NbtTag::Compound(walked) = tag {
+            *stack = walked;
+        }
+        walked.map_err(|_| Refused)?;
+        Ok(walker.lost)
     }
 
     #[must_use]
@@ -477,7 +469,7 @@ impl NbtRules {
             return 0;
         };
         let source = walker.source;
-        SavedSink::stack(&mut walker, item, components);
+        SavedSink::stack(&mut walker, Some(item), components);
         let walked = walk_components(source.stacks, components, source, &mut walker);
         if walked.is_err() {
             let lost = retain_counted(&mut components.child_tags, |_| false);
@@ -499,10 +491,7 @@ impl NbtRules {
         let source = walker.source;
         walker.lose(self.convert(hop, converted, tag)?);
         walk_saved(source.stacks, root, tag, source, &mut walker).map_err(|_| Refused)?;
-        match tag {
-            NbtTag::Compound(value) => walker.finish(value),
-            _ => Ok(walker.lost),
-        }
+        Ok(walker.lost)
     }
 
     pub(crate) fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
@@ -632,7 +621,10 @@ impl NbtRules {
                 }
             }
             NbtTag::Compound(compound) => {
-                lost = self.apply_fields(Direction::Up, compound);
+                lost = self
+                    .events
+                    .map_or(0, |events| events(Direction::Up, compound));
+                lost = lost.saturating_add(self.apply_fields(Direction::Up, compound));
                 let item = compound
                     .get(COMPONENTS)
                     .and(compound.get_string(ID))
@@ -820,9 +812,9 @@ struct Walker<'h> {
 impl<'h> Walker<'h> {
     fn new(rules: &'h NbtRules, hop: Direction) -> Option<Self> {
         let pair = rules.layouts?;
-        let source = match (hop, rules.down_source) {
-            (Direction::Down, Side::Older) | (Direction::Up, Side::Newer) => pair.older,
-            (Direction::Down, Side::Newer) | (Direction::Up, Side::Older) => pair.newer,
+        let source = match hop {
+            Direction::Down => pair.older,
+            Direction::Up => pair.newer,
         };
         Some(Self {
             rules,
@@ -836,13 +828,6 @@ impl<'h> Walker<'h> {
 
     fn lose(&mut self, lost: u64) {
         self.lost = self.lost.saturating_add(lost);
-    }
-
-    fn finish(&mut self, value: &mut NbtCompound) -> Result<u64, Refused> {
-        if let Some(finish) = self.rules.finish {
-            self.lose(finish(self.hop, value)?);
-        }
-        Ok(self.lost)
     }
 
     fn drop_unheld_removals(&self, components: &mut NbtCompound) -> u64 {
@@ -916,19 +901,11 @@ impl SavedSink for Walker<'_> {
                 self.lose(lost);
             }
             (Direction::Down, _) => self.rules.walk(text, &mut self.lost),
-            (
-                Direction::Up,
-                TextForm::Json {
-                    read_json,
-                    read_nbt,
-                    ..
-                },
-            ) => {
-                let read = if self.json { read_json } else { read_nbt };
-                let lost = read(text);
+            (Direction::Up, TextForm::Json { read_json, .. }) if self.json => {
+                let lost = read_json(text);
                 self.lose(lost);
             }
-            (Direction::Up, TextForm::Nbt) => {
+            (Direction::Up, _) => {
                 let lost = self.rules.tree(Direction::Up, text);
                 self.lose(lost);
             }
@@ -941,6 +918,7 @@ impl SavedSink for Walker<'_> {
     }
 
     fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
+        self.json = false;
         let kind = self
             .source
             .data_component_predicate_types
@@ -949,10 +927,18 @@ impl SavedSink for Walker<'_> {
     }
 
     fn component_predicate(&mut self, name: &str, value: &mut NbtTag) -> bool {
+        self.json = false;
         self.converts_predicate(DataComponentPredicateType::read(name), value)
     }
 
-    fn stack(&mut self, item: &str, components: &mut NbtCompound) {
+    fn stack(&mut self, item: Option<&str>, components: &mut NbtCompound) {
+        if let Some(stack) = self.rules.stack {
+            let lost = stack(self.hop, item, components);
+            self.lose(lost);
+        }
+        let Some(item) = item else {
+            return;
+        };
         if self.hop == Direction::Up {
             let lost = self.drop_unheld_removals(components);
             self.lose(lost);
@@ -960,9 +946,6 @@ impl SavedSink for Walker<'_> {
         }
         for (name, _) in &mut components.child_tags {
             self.component_key(name);
-        }
-        if self.rules.finish.is_some() {
-            return;
         }
         self.lose(components_down(self.rules.layouts, item, components));
     }
@@ -977,11 +960,16 @@ impl SavedSink for Walker<'_> {
             self.json = component.is_some_and(|component| components.contains(&component));
         }
         let stick = component == Some(DataComponentType::DebugStickState);
-        let converted = if stick && self.rules.finish.is_none() {
+        let place = component.map(Place::Component);
+        let ruled = self
+            .rules
+            .conversions
+            .iter()
+            .any(|rule| Some(rule.place) == place);
+        let converted = if stick && !ruled {
             self.rules.debug_stick(self.hop, value)
         } else {
-            self.rules
-                .convert(self.hop, component.map(Place::Component), value)
+            self.rules.convert(self.hop, place, value)
         };
         self.lose(converted.map_err(|Refused| ShapeError::Malformed)?);
         if self.hop == Direction::Down && component == Some(DataComponentType::TooltipDisplay) {
@@ -1024,7 +1012,7 @@ fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
     }
 }
 
-pub fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
+fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
     match tag {
         NbtTag::List(texts) => texts.iter_mut().for_each(|text| each_text(text, visit)),
         NbtTag::Compound(text) => {

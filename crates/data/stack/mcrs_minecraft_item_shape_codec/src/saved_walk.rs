@@ -55,7 +55,7 @@ pub trait SavedSink {
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError>;
 
-    fn stack(&mut self, item: &str, components: &mut NbtCompound);
+    fn stack(&mut self, item: Option<&str>, components: &mut NbtCompound);
 
     fn component_key(&mut self, name: &mut String);
 
@@ -90,7 +90,7 @@ impl SavedSink for Probe {
         Ok(())
     }
 
-    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
     fn component_key(&mut self, _: &mut alloc::string::String) {}
 
@@ -359,7 +359,12 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         let map = compound(tag)?;
         check(count_fits(map.child_tags.len(), 0, max))?;
         match roots {
-            Roots::Component => self.components(map, Removals::Refused, sink),
+            Roots::Component => {
+                if S::REWRITES {
+                    sink.stack(None, map);
+                }
+                self.components(map, Removals::Refused, sink)
+            }
             Roots::Predicate | Roots::PredicateOnly => self.predicates(roots, map, sink),
         }
     }
@@ -627,7 +632,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                 }
             }
             if let Some((id, components)) = id.zip(components) {
-                sink.stack(id, components);
+                sink.stack(Some(id), components);
             }
         }
         let mut named = false;

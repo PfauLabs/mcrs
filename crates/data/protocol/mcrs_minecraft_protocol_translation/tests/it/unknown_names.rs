@@ -130,7 +130,7 @@ impl SavedSink for Entries {
         true
     }
 
-    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
     fn component_key(&mut self, _: &mut String) {}
 
@@ -367,15 +367,6 @@ impl NameLookup for ClientNames {
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         report_names().unwrap().tag_name(table, id)
-    }
-}
-
-fn skip_predicates(protocol: i32, lock: &mut NbtTag) {
-    if let NbtTag::Compound(lock) = lock
-        && !REGISTRIES[&protocol].contains_key(PREDICATE_TYPES)
-    {
-        lock.child_tags
-            .retain(|(key, child)| key != "predicates" || !matches!(child, NbtTag::Compound(_)));
     }
 }
 
@@ -895,18 +886,6 @@ impl<'c> Output<'c> {
     fn saved_stack(&mut self, stack: &NbtTag) {
         let names = ClientNames(self.protocol);
         let mut stack = stack.clone();
-        if let NbtTag::Compound(stack) = &mut stack
-            && let Some((_, NbtTag::Compound(components))) = stack
-                .child_tags
-                .iter_mut()
-                .find(|(key, _)| key == "components")
-            && let Some((_, lock)) = components
-                .child_tags
-                .iter_mut()
-                .find(|(key, _)| key == LOCK)
-        {
-            skip_predicates(self.protocol, lock);
-        }
         let table = self.layouts.stacks;
         if let Err(error) = walk_stack(table, &mut stack, &names, &mut Sink(self)) {
             self.unreadable(format!("sends a stack that does not read: {error:?}"));
@@ -949,8 +928,7 @@ impl<'c> Output<'c> {
         let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
         if key == LOCK {
             match without_nbt_budget(|| NbtTag::decode(&mut &*whole)) {
-                Ok(mut tag) => {
-                    skip_predicates(self.protocol, &mut tag);
+                Ok(tag) => {
                     let root = table.root_node(ITEM_PREDICATE_ROOT).unwrap();
                     self.saved_value(table, root, key, tag, seen.counted);
                 }
@@ -1131,7 +1109,6 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
         if let Some((_, root)) = SavedPlace::of(table, table, node) {
-            skip_predicates(self.0.protocol, &mut tag);
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }
@@ -1151,7 +1128,7 @@ impl SavedSink for Sink<'_, '_> {
         true
     }
 
-    fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
 
     fn component_key(&mut self, _: &mut String) {}
 

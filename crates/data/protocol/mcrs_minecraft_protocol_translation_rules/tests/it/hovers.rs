@@ -2,9 +2,8 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::Side;
 use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, Refused, TextForm, child_mut,
+    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, TextForm,
 };
 
 static KEYS: [KeySubstitute; 2] = [
@@ -20,27 +19,24 @@ static KEYS: [KeySubstitute; 2] = [
     },
 ];
 
-fn keep(_: Direction, _: &mut NbtCompound) -> Result<u64, Refused> {
-    Ok(0)
+fn keep(_: Direction, _: Option<&str>, _: &mut NbtCompound) -> u64 {
+    0
 }
 
-fn remove_components(_: Direction, item: &mut NbtCompound) -> Result<u64, Refused> {
-    match child_mut(item, "components") {
-        Some(NbtTag::Compound(components)) if !components.child_tags.is_empty() => {
-            components.child_tags.clear();
-            Ok(2)
-        }
-        _ => Ok(0),
+fn remove_components(_: Direction, _: Option<&str>, components: &mut NbtCompound) -> u64 {
+    if components.child_tags.is_empty() {
+        return 0;
     }
+    components.child_tags.clear();
+    2
 }
 
-fn hovers(finish: fn(Direction, &mut NbtCompound) -> Result<u64, Refused>) -> NbtRules {
+fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRules {
     NbtRules {
         layouts: LayoutPair::above(PROTOCOL_1_21_4),
-        down_source: Side::Newer,
         keys: &KEYS,
         texts: TextForm::Nbt,
-        finish: Some(finish),
+        stack: Some(stack),
         conversions: &[],
         fields: &[],
         uuid: None,

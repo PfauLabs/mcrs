@@ -2,18 +2,17 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_translation_rules::{
-    Refused, child_mut, each_text, remove_hovers, substitute_of,
-};
+use mcrs_minecraft_protocol_translation_core::Direction;
+use mcrs_minecraft_protocol_translation_rules::substitute_of;
 use mcrs_minecraft_text::field_name::{
     ACTION, CLICK_EVENT, COMPONENTS, HOVER_EVENT, ID, NAME, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
     TYPE, UUID, VALUE,
 };
-use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri, json_to_text};
+use mcrs_minecraft_text::{is_allowed_chat_character, is_web_uri};
 
 use crate::data::KEY_RENAMES;
 
-const OLDER_HOVER_EVENT: &str = "hoverEvent";
+pub(crate) const OLDER_HOVER_EVENT: &str = "hoverEvent";
 const OLDER_CLICK_EVENT: &str = "clickEvent";
 const CONTENTS: &str = "contents";
 const COUNT: &str = "count";
@@ -27,14 +26,19 @@ const COMMAND: &str = "command";
 const PAGE: &str = "page";
 const FIRST_PAGE: i32 = 1;
 
-pub(crate) type ItemUp = fn(&mut NbtCompound) -> Result<u64, Refused>;
-
 struct Names {
     from: &'static str,
     to: &'static str,
 }
 
-pub(crate) fn events_down(text: &mut NbtCompound) -> u64 {
+pub(crate) fn events(hop: Direction, text: &mut NbtCompound) -> u64 {
+    match hop {
+        Direction::Down => events_down(text),
+        Direction::Up => events_up(text),
+    }
+}
+
+fn events_down(text: &mut NbtCompound) -> u64 {
     let click = Names {
         from: CLICK_EVENT,
         to: OLDER_CLICK_EVENT,
@@ -202,50 +206,4 @@ pub(crate) fn entity_type_up(key: &mut String) {
     if let Some(newer) = substitute_of(&KEY_RENAMES, key) {
         *key = newer.to_string();
     }
-}
-
-pub(crate) fn from_json(text: &mut NbtTag) -> u64 {
-    let NbtTag::String(json) = text else {
-        return 0;
-    };
-    let parsed = json_to_text(json).filter(|tag| {
-        matches!(
-            tag,
-            NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)
-        )
-    });
-    let Some(parsed) = parsed else {
-        return 1;
-    };
-    *text = parsed;
-    remove_hovers(text, OLDER_HOVER_EVENT);
-    up(text, |_| Err(Refused))
-}
-
-pub(crate) fn up(text: &mut NbtTag, item: ItemUp) -> u64 {
-    let mut pruned = 0u64;
-    each_text(text, &mut |text| {
-        pruned = pruned.saturating_add(hover_text_up(text, item));
-    });
-    pruned
-}
-
-fn hover_text_up(text: &mut NbtCompound, item: ItemUp) -> u64 {
-    let lost = events_up(text);
-    let Some(NbtTag::Compound(hover)) = child_mut(text, HOVER_EVENT) else {
-        return lost;
-    };
-    let field = match hover.get_string(ACTION) {
-        Some(SHOW_ITEM) => {
-            return lost.saturating_add(item(hover).unwrap_or_else(|Refused| {
-                take(text, HOVER_EVENT);
-                1
-            }));
-        }
-        Some(SHOW_ENTITY) => NAME,
-        Some(SHOW_TEXT) => VALUE,
-        _ => return lost,
-    };
-    let nested = child_mut(hover, field).map_or(0, |text| up(text, item));
-    lost.saturating_add(nested)
 }
