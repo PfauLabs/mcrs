@@ -37,7 +37,7 @@ use std::num::NonZeroUsize;
 use tracing::warn;
 
 use crate::column_packet::{
-    ColumnEncoder, ColumnWire, StoredLight, encode_stored_column, section_direct_bits,
+    ColumnWire, SECTION_DATA_BYTES, StoredLight, encode_stored_column, section_direct_bits,
 };
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
@@ -361,10 +361,10 @@ fn light_change(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packet of the column, and the packet moves into the outbound column message"
+        reason = "allocates only for a column that is ready or relit in this tick: the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
 pub(crate) fn land_viewed_columns(
     mut store: ResMut<ColumnStoreLink>,
     dims: Single<(&mut ColumnStreams, &ColumnLoading, Has<HasSkyLight>)>,
@@ -632,9 +632,10 @@ fn encode_ready(
     versions: &mut MessageWriter<ColumnVersion>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
-        let mut encoder = ColumnEncoder::default();
+        let mut sections = Vec::with_capacity(SECTION_DATA_BYTES);
         for column in ready {
-            column.packet = encode_stored_column(column.column, &column.stored, wire, &mut encoder);
+            column.packet =
+                encode_stored_column(column.column, &column.stored, wire, &mut sections);
         }
     };
     let pool = ComputeTaskPool::try_get();
@@ -676,10 +677,10 @@ fn encode_ready(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packet of the column, and the packet moves into the outbound column message"
+        reason = "allocates only for a column that is ready in this tick: the column snapshot, the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]
 fn publish_ready_columns(
     mut dims: Query<(&ColumnIndex, &mut ColumnStreams, Has<HasSkyLight>)>,
     snapshots: ColumnSnapshots,
