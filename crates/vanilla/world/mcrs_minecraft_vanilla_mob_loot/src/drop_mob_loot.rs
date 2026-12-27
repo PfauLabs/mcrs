@@ -1,6 +1,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res};
@@ -137,23 +138,19 @@ fn release(world: &mut World, mut drops: MobDeathDrops, values: Vec<ItemStack>) 
             world.get_entity(stack).is_ok().then_some(stack)
         })
         .collect();
-    let rolled = drops.stacks.clone();
+    let mut discarded = drops.stacks.clone();
     world.trigger_ref(&mut drops);
     world.flush();
-    for stack in rolled {
-        let left_out = !drops.stacks.contains(&stack);
-        if left_out && Placement::of(world, stack) == Some(Placement::Nowhere) {
+    discarded.retain(|stack| !drops.stacks.contains(stack));
+    if drops.cancelled {
+        discarded.append(&mut drops.stacks);
+    }
+    for stack in discarded {
+        if has_no_place(world, stack) {
             world.despawn(stack);
         }
     }
-    if drops.cancelled {
-        for stack in drops.stacks {
-            if Placement::of(world, stack).is_some() {
-                world.despawn(stack);
-            }
-        }
-        return;
-    }
+    drops.stacks.retain(|&stack| has_no_place(world, stack));
     let launch = Launch {
         source: BirthSource::Entity(drops.uuid),
         form: Form::Default(drops.position),
@@ -163,4 +160,8 @@ fn release(world: &mut World, mut drops: MobDeathDrops, values: Vec<ItemStack>) 
     for stack in drops.stacks {
         commands.entity(stack).launch(launch);
     }
+}
+
+fn has_no_place(world: &World, stack: Entity) -> bool {
+    Placement::of(world, stack) == Some(Placement::Nowhere)
 }

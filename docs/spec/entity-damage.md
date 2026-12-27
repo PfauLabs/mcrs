@@ -620,6 +620,8 @@ at 0, the entity dies. The death occurs one time for each entity. It does these 
      then empty.
    - At this point, a plugin can add, change or cancel the stacks before the item entities appear.
      No item entity appears when the list is empty after the plugins.
+   - After the plugins, the server drops or discards only a stack that has no place. A stack that a
+     plugin put into a container stays there, also when the plugin cancels the drops.
 5. Send the entity event 3 to the tracking players (DMG-NET-003).
 6. Set the pose to `dying` (DMG-NET-002).
 
