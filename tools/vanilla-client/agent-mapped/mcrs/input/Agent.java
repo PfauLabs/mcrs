@@ -25,6 +25,9 @@ public final class Agent {
         String client = names.internal("net.minecraft.client.Minecraft");
         String tick = names.obfuscatedMethod("net.minecraft.client.Minecraft", "tick");
         instrumentation.addTransformer(new Mute());
+        if (Boolean.getBoolean("mcrs.hidden")) {
+            instrumentation.addTransformer(new Hide());
+        }
         instrumentation.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> redefined,

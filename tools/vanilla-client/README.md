@@ -97,10 +97,16 @@ window open and sets `maxFps` with vsync off. `inactivityFpsLimit:minimized` kee
 rate when nobody touches the keyboard.
 
 `VANILLA_CLIENT_HIDDEN=true` keeps the window hidden from the start to the end. Use it for an
-experiment that reads packets and takes no screenshot. It needs a release without `client_mappings`.
-For a release with GLFW, the agent creates the window as not visible and not focused. For a release
-that has a separate call to show the window, such as 26.4, the agent removes that call. A 26.3
-client has no such call and no GLFW, so the agent does not hide its window.
+experiment that reads packets and takes no screenshot. It works with each release. The class `Hide`
+in `agent-common/` is part of both agents and changes only LWJGL, as follows:
+
+- SDL creates each window as hidden and not focusable, and not full screen.
+- GLFW creates each window as not visible, not focused and not full screen.
+- The LWJGL methods that show, raise, restore, maximise or flash a window, or put it full screen,
+  return at once. The SDL message boxes return at once too, so an error does not show a dialog.
+
+If LWJGL does not have one of these methods, the client stops with exit status 9 when it loads the
+class.
 
 The client never moves the cursor, grabs the mouse or starts an input method. This applies to a
 hidden window, to a minimised window and to an open window. The class `Mute` in `agent-common/` is

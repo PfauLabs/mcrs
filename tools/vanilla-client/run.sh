@@ -58,7 +58,6 @@ done | xargs -P 16 -n 1 sh -c '
 
 mappings=
 if jq -e '.downloads.client_mappings' "$package" >/dev/null; then
-    [ "$hidden" = false ] || { echo "VANILLA_CLIENT_HIDDEN needs a release without client_mappings" >&2; exit 2; }
     mappings="$work/client_mappings.txt"
     fetch_verified "$mappings" \
         "$(jq -r '.downloads.client_mappings.url' "$package")" \
