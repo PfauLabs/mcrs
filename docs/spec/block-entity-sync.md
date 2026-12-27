@@ -396,10 +396,12 @@ agrees for each key.
 | `mirror` | `"NONE"`, `"LEFT_RIGHT"`, `"FRONT_BACK"` |
 
 - **Block entity with no load:** a block that the server places with no saved data gets a block
-  entity with the table values. Two keys are different:
+  entity with the table values. Three keys are different:
   - `joint` of `minecraft:jigsaw` is `"rollable"` for each orientation;
   - `auto` of `minecraft:command_block` is `1b` for a chain command block. A chain command block
-    with saved data that has no `auto` has `0b`.
+    with saved data that has no `auto` has `0b`;
+  - `mode` of `minecraft:structure_block` and `minecraft:test_block` is the property `mode` of the
+    block state. Example: a `minecraft:structure_block` with its default state has `mode:"LOAD"`.
 - **Default of a block entity that exists:** a load into a `minecraft:vault` or a
   `minecraft:test_instance_block` that exists keeps its `shared_data` or `data` when the saved data
   does not have the key. The table value applies to a new block entity. `Levels` of a
@@ -409,7 +411,9 @@ Provenance: `source_suggested_black_box_confirmed`; `source_suggested` for `faci
 `progress`, `extending` and `source` of `minecraft:piston`, a block entity that exists, the
 condition of the beam and the vanilla client of a beacon. Kind: semantic. Confidence: high, medium
 for the `source_suggested` parts. Experiment E6 agrees for `blockState` and for
-`minecraft:command_block`. Experiment E4 agrees for
+`minecraft:command_block`. `tools/vanilla-server/experiments/block-entity-invalid/jigsaw.jsonl`
+agrees for `mode` of a `minecraft:structure_block` with no load. The same rule for
+`minecraft:test_block` is `source_suggested`. Experiment E4 agrees for
 each other row, for the wrong type, for the widths, for the conversions, for the names and for the
 other values that the load changes.
 
@@ -475,6 +479,9 @@ vanilla server never writes the key to the save.
 - **Filtered messages:** the load does not repair a text of `filtered_messages`. One text that is
   not valid makes the full list invalid. This applies also to a readable text with an invalid
   optional field, for example `{text:"w",color:"nope"}`.
+- **Dialog that does not decode:** a click event with such a dialog is not an invalid field of this
+  rule, in `messages` and in `filtered_messages`. The saved side text keeps it. BES-KEY-006 states
+  its client data.
 - **Unreadable text:** a text with no valid content is not readable. Examples: the Int `5`, and the
   map `{bold:1b}`. One such text in a list of 4 thus gives the default side text.
 - **Other side:** an invalid field of one side text does not change the other side text. It also does
@@ -532,6 +539,11 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
   `dialog.md`, sections 1 to 4, states its keys. The server must not send an unknown key of that
   map, at each depth: in the dialog, its body, its inputs, its buttons, its actions, its texts and
   each inner dialog.
+- **Dialog that does not decode:** such a map has a value that is not valid, or it has no value at a
+  necessary key, at some depth. Examples: an unknown `type`, no `title`, and `pause:"x"`. The server
+  must remove the click event from the client data. The text and each other field of it stay. The
+  saved data keeps the click event without a change. An unknown key does not make a dialog invalid.
+  Section 5 records the reference.
 - **Spawn data:** the keys are `entity`, `custom_spawn_rules` and `equipment`.
   - `entity` is a free compound.
   - `custom_spawn_rules` has `block_light_limit` and `sky_light_limit`. Each limit is a number, a
@@ -556,9 +568,8 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
   - a stack of `sherds` that is not valid;
   - a limit of `custom_spawn_rules`, or `equipment`, that is not valid;
   - an entry of a component patch that is not valid (STK-SAV-006);
-  - an optional field of a readable text that is not valid (BES-KEY-005). A click event with a
-    dialog of an unknown type is such a field;
-  - an optional field of a dialog that is not valid, for example `pause:"x"`.
+  - an optional field of a readable text that is not valid (BES-KEY-005);
+  - a click event with a dialog that does not decode.
 
   BES-KEY-005 states the result for a side text.
 - **World:** an invalid value does not remove the block entity from the world, and its other keys
@@ -582,11 +593,14 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
   `Items:[{Slot:0b,id:"minecraft:apple",count:1,secret:1,components:{"minecraft:custom_data":{a:1}}}]`.
   The client data has
   `Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"minecraft:custom_data":{a:1}}}]`.
+- **Example:** a message of a sign is
+  `{text:"t",bold:1b,click_event:{action:"show_dialog",dialog:{type:"mcrs:secret"}}}`.
+  The client data has `{text:"t",bold:1b}`. The next save has the full message.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`tools/vanilla-server/experiments/block-entity-nested-keys/record.jsonl`); `design` for the
-bullets Private data and Save; `source_suggested` for the packet of BES-KEY-002, for
-`minecraft:hanging_sign`, and for the components `minecraft:bucket_entity_data`,
+(`tools/vanilla-server/experiments/block-entity-nested-keys/record.jsonl`); `design` for the bullets
+Private data, Save and Dialog that does not decode; `source_suggested` for the packet of
+BES-KEY-002, for `minecraft:hanging_sign`, and for the components `minecraft:bucket_entity_data`,
 `minecraft:entity_data` and `minecraft:block_entity_data`. Kind: wire, deviation for the save.
 Confidence: high, medium for the `source_suggested` parts. Experiment E6 agrees for each other row
 of the table.
@@ -639,6 +653,20 @@ For E5 and E6, the script starts the server and a scripted client.
 - **Bug reference:** none.
 - **Test:** a differential test of the saves removes the unknown keys and the invalid values before
   it compares a block entity.
+
+### A dialog that does not decode
+
+- **Rule:** BES-KEY-006 and BES-KEY-005.
+- **Reference:** the vanilla server drops only an optional field of the dialog that is not valid.
+  Example: `pause:"x"` is absent from the client data, and the click event stays. For an unknown
+  `type`, it drops the click event, and the text stays. The next save has the same value as the
+  client data. The run of experiment E6 shows both cases.
+- **Reason:** one result for each dialog that does not decode needs no list of the optional fields
+  of each dialog type. The save keeps the dialog for its owner.
+- **Visible to the client:** yes, only for a dialog that a command, a data pack or a tool wrote with
+  an invalid optional field. A click on the text then opens no dialog.
+- **Bug reference:** none.
+- **Test:** a differential test does not use a dialog with an invalid field.
 
 ## 6. Unresolved
 
