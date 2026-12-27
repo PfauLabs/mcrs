@@ -171,6 +171,17 @@ fn template_entity(
             "a block entity of a template is kept as it was saved"
         );
     }
+    if let Some(id) = report_as {
+        for key in entity.invalid_keys() {
+            tracing::warn!(
+                template = %id,
+                kind = entity.saved().get_string("id"),
+                ?pos,
+                key,
+                "a block entity of a template has an invalid value that no client gets"
+            );
+        }
+    }
     entity
 }
 
@@ -343,12 +354,6 @@ pub enum TemplateError {
         pos: [u16; 3],
         what: String,
     },
-    #[error("{id}: structure block at {pos:?}: {what}")]
-    Marker {
-        id: ResourceLocationBuf,
-        pos: [u16; 3],
-        what: String,
-    },
     #[error("{id}: entity {index}: {what}")]
     Entity {
         id: ResourceLocationBuf,
@@ -432,28 +437,22 @@ impl std::str::FromStr for PaletteState {
     }
 }
 
-fn int_or_zero(nbt: &NbtCompound, key: &str) -> Result<i32, String> {
-    Ok(match nbt.get(key) {
-        None => 0,
+fn int_or_zero(nbt: &NbtCompound, key: &str) -> i32 {
+    match nbt.get(key) {
         Some(NbtTag::Byte(v)) => i32::from(*v),
         Some(NbtTag::Short(v)) => i32::from(*v),
         Some(NbtTag::Int(v)) => *v,
         Some(NbtTag::Long(v)) => *v as i32,
         Some(NbtTag::Float(v)) => *v as i32,
         Some(NbtTag::Double(v)) => *v as i32,
-        Some(_) => return Err(format!("{key}: not a number")),
-    })
+        _ => 0,
+    }
 }
 
-fn id_or(
-    nbt: &NbtCompound,
-    key: &str,
-    default: ResourceLocation<'static>,
-) -> Result<ResourceLocationBuf, String> {
-    match nbt.get_string(key) {
-        Some(text) => ResourceLocationBuf::read(text).map_err(|e| format!("{key}: {e}")),
-        None => Ok(default.to_buf()),
-    }
+fn id_or(nbt: &NbtCompound, key: &str, default: ResourceLocation<'static>) -> ResourceLocationBuf {
+    nbt.get_string(key)
+        .and_then(|text| ResourceLocationBuf::read(text).ok())
+        .unwrap_or_else(|| default.to_buf())
 }
 
 impl Template {
@@ -533,8 +532,7 @@ impl Template {
                 );
             for (pos, entry, resolved, nbt) in ordered {
                 if entry.id.as_str() == Block::StructureBlock.as_static_str() {
-                    let marker = nbt.map(|nbt| data_marker(id, pos, nbt)).transpose()?;
-                    palette_markers.extend(marker.flatten());
+                    palette_markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
                 } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
                     palette_jigsaws.push(jigsaw_block(id, pos, resolved, nbt, resolve)?);
                 }
@@ -648,24 +646,12 @@ impl Template {
     }
 }
 
-fn data_marker(
-    id: &ResourceLocationBuf,
-    pos: [u16; 3],
-    nbt: &NbtCompound,
-) -> Result<Option<DataMarker>, TemplateError> {
+fn data_marker(pos: [u16; 3], nbt: &NbtCompound) -> Option<DataMarker> {
     match nbt.get_string("mode") {
-        Some("DATA") => Ok(Some(DataMarker {
+        Some("SAVE" | "LOAD" | "CORNER") => None,
+        _ => Some(DataMarker {
             pos,
             metadata: nbt.get_string("metadata").unwrap_or_default().to_owned(),
-        })),
-        Some("SAVE" | "LOAD" | "CORNER") => Ok(None),
-        other => Err(TemplateError::Marker {
-            id: id.clone(),
-            pos,
-            what: match other {
-                Some(mode) => format!("unknown mode `{mode}`"),
-                None => "missing mode".to_owned(),
-            },
         }),
     }
 }
@@ -691,9 +677,8 @@ fn jigsaw_block(
     let joint = match nbt.get_string("joint") {
         Some("rollable") => Joint::Rollable,
         Some("aligned") => Joint::Aligned,
-        Some(other) => return Err(jigsaw(format!("unknown joint `{other}`"))),
-        None if front.is_vertical() => Joint::Rollable,
-        None => Joint::Aligned,
+        _ if front.is_vertical() => Joint::Rollable,
+        _ => Joint::Aligned,
     };
     let final_state = nbt
         .get_string("final_state")
@@ -714,11 +699,11 @@ fn jigsaw_block(
         front,
         top,
         joint,
-        name: id_or(nbt, "name", EMPTY_LABEL).map_err(&jigsaw)?,
-        pool: id_or(nbt, "pool", crate::template_pool_keys::EMPTY.location()).map_err(&jigsaw)?,
-        target: id_or(nbt, "target", EMPTY_LABEL).map_err(&jigsaw)?,
-        placement_priority: int_or_zero(nbt, "placement_priority").map_err(&jigsaw)?,
-        selection_priority: int_or_zero(nbt, "selection_priority").map_err(&jigsaw)?,
+        name: id_or(nbt, "name", EMPTY_LABEL),
+        pool: id_or(nbt, "pool", crate::template_pool_keys::EMPTY.location()),
+        target: id_or(nbt, "target", EMPTY_LABEL),
+        placement_priority: int_or_zero(nbt, "placement_priority"),
+        selection_priority: int_or_zero(nbt, "selection_priority"),
         final_state,
     })
 }
@@ -1037,6 +1022,18 @@ mod tests {
                 ),
                 block([0, 0, 0], 0, Some(jigsaw_nbt(&[]))),
                 block(
+                    [0, 0, 1],
+                    0,
+                    Some(jigsaw_nbt(&[
+                        ("joint", s("loose")),
+                        ("name", NbtTag::Int(1)),
+                        ("pool", s("Pool")),
+                        ("target", s("a b")),
+                        ("placement_priority", NbtTag::List(Vec::new())),
+                        ("selection_priority", s("7")),
+                    ])),
+                ),
+                block(
                     [1, 0, 0],
                     0,
                     Some(jigsaw_nbt(&[
@@ -1056,7 +1053,14 @@ mod tests {
         );
         let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
         let jigsaws = &manifest.jigsaws[0];
-        assert_eq!(jigsaws.len(), 3);
+        assert_eq!(jigsaws.len(), 4);
+        assert_eq!(
+            jigsaws[1],
+            JigsawBlock {
+                pos: [0, 0, 1],
+                ..jigsaws[0].clone()
+            }
+        );
         let empty = rl!("minecraft:empty").to_buf();
         assert_eq!(
             jigsaws[0],
@@ -1074,7 +1078,7 @@ mod tests {
             }
         );
         assert_eq!(
-            jigsaws[1],
+            jigsaws[2],
             JigsawBlock {
                 pos: [1, 0, 0],
                 front: Direction::North,
@@ -1095,13 +1099,13 @@ mod tests {
                 ),
             }
         );
-        assert_eq!(jigsaws[2].pos, [0, 1, 0]);
+        assert_eq!(jigsaws[3].pos, [0, 1, 0]);
         assert_eq!(
-            (jigsaws[2].front, jigsaws[2].top),
+            (jigsaws[3].front, jigsaws[3].top),
             (Direction::Up, Direction::East)
         );
-        assert_eq!(jigsaws[2].joint, Joint::Rollable);
-        assert_eq!(jigsaws[2].final_state, None);
+        assert_eq!(jigsaws[3].joint, Joint::Rollable);
+        assert_eq!(jigsaws[3].final_state, None);
     }
 
     #[test]
@@ -1267,13 +1271,6 @@ mod tests {
             what(&jigsaw(Some(jigsaw_nbt(&[])), &[])),
             "missing orientation"
         );
-        assert_eq!(
-            what(&jigsaw(
-                Some(jigsaw_nbt(&[("joint", s("loose"))])),
-                &[("orientation", "north_up")]
-            )),
-            "unknown joint `loose`"
-        );
         assert!(
             what(&jigsaw(
                 Some(jigsaw_nbt(&[("final_state", s("minecraft:stone[lit"))])),
@@ -1290,20 +1287,6 @@ mod tests {
                 &[("orientation", "north_up")]
             )),
             "unknown final_state minecraft:stone[lit=bogus]"
-        );
-        assert_eq!(
-            what(&jigsaw(
-                Some(jigsaw_nbt(&[("pool", s("Pool"))])),
-                &[("orientation", "north_up")]
-            )),
-            "pool: Not a valid resource location: Pool Non [a-z0-9/._-] character in path of location: minecraft:Pool"
-        );
-        assert_eq!(
-            what(&jigsaw(
-                Some(jigsaw_nbt(&[("selection_priority", s("7"))])),
-                &[("orientation", "north_up")]
-            )),
-            "selection_priority: not a number"
         );
     }
 
@@ -1385,21 +1368,25 @@ mod tests {
         .collect();
         assert_eq!(clipped, [(IVec3::new(10, 21, 31), "chest")]);
 
-        let bad = |entries: &[(&str, NbtTag)]| {
+        for entries in [
+            &[][..],
+            &[("mode", s("data"))],
+            &[("mode", NbtTag::Int(2)), ("metadata", NbtTag::Int(3))],
+        ] {
             let t = template(
                 vec![state("minecraft:structure_block", &[])],
                 vec![structure_block([0, 0, 0], entries)],
             );
-            match t.freeze(&id(), &resolve).unwrap_err() {
-                TemplateError::Marker { pos, what, .. } => {
-                    assert_eq!(pos, [0, 0, 0]);
-                    what
-                }
-                other => panic!("{other}"),
-            }
-        };
-        assert_eq!(bad(&[]), "missing mode");
-        assert_eq!(bad(&[("mode", s("data"))]), "unknown mode `data`");
+            let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+            assert_eq!(
+                manifest.markers,
+                [[DataMarker {
+                    pos: [0, 0, 0],
+                    metadata: String::new(),
+                }]],
+                "{entries:?}"
+            );
+        }
     }
 
     fn entity(nbt: NbtCompound) -> TemplateEntity {
