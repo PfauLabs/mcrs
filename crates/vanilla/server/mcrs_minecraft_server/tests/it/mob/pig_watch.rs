@@ -5,7 +5,7 @@ use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{KeyedGoal, MobGoals};
 use mcrs_minecraft_mob_ai::{
-    AiRules, GoalWorld, MobAi, PlayerRows, TargetCandidates, TargetScratch, Turn,
+    AiRules, AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn,
 };
 use mcrs_minecraft_mob_view::{DamageRecord, Intents};
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimal;
@@ -37,7 +37,7 @@ impl MobAi for PigWatch {
         turn: &Turn<'_, W, P>,
         goals: &mut MobGoals,
         intents: &mut Intents,
-        scratch: &mut TargetScratch,
+        scratch: &mut AiScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,

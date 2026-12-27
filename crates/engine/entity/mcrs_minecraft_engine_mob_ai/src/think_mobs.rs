@@ -31,8 +31,8 @@ use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_control::MobControl;
@@ -56,7 +56,7 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 pub(crate) struct Targeting<'w, 's> {
     candidates: AiCandidates<'w, 's>,
     difficulty: Res<'w, WorldDifficulty>,
-    buffers: Local<'s, Parallel<(TargetOutbox, TargetScratch)>>,
+    buffers: Local<'s, Parallel<(TargetOutbox, AiScratch)>>,
     requests: Local<'s, Vec<OrderedRequest>>,
     commands: Commands<'w, 's>,
     alerts: MessageWriter<'w, TargetAlert>,
@@ -146,7 +146,7 @@ where
         &self,
         thinker: ThinkerItem<'_, '_, A>,
         outbox: &mut TargetOutbox,
-        scratch: &mut TargetScratch,
+        scratch: &mut AiScratch,
     ) {
         let ThinkerItem {
             entity,

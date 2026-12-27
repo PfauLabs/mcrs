@@ -1,7 +1,13 @@
-use crate::{AngerDuration, CombatFacts, GoalWorld, PlayerRows, TargetCandidates, TargetScratch};
+use crate::{AngerDuration, Candidate, CombatFacts, GoalWorld, PlayerRows, TargetCandidates};
+use alloc::vec::Vec;
 use mcrs_minecraft_goals::{KeyedGoal, KeyedRandom, MobGoals, Part};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
+
+#[derive(Debug, Default)]
+pub struct AiScratch {
+    pub(crate) targets: Vec<(f64, Candidate)>,
+}
 
 pub trait MobAi {
     fn rules(&self) -> &'static AiRules;
@@ -19,7 +25,7 @@ pub trait MobAi {
         turn: &Turn<'_, W, P>,
         goals: &mut MobGoals,
         intents: &mut Intents,
-        scratch: &mut TargetScratch,
+        scratch: &mut AiScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;

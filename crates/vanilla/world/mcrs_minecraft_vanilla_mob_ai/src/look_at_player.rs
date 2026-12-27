@@ -1,8 +1,8 @@
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_mob_ai::GoalWorld;
-use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetFlags;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::visible_reach;
 use mcrs_minecraft_mob_view::Intents;
@@ -46,7 +46,7 @@ impl LookAtPlayerGoal {
         intents: &mut Intents,
     ) {
         if let Some(row) = self.row(turn)
-            && row.flags.contains(PlayerFlags::ALIVE)
+            && row.flags.contains(TargetFlags::ALIVE)
         {
             intents.look = Some(LookIntent::At {
                 point: row.eye(),
@@ -66,7 +66,7 @@ impl LookAtPlayerGoal {
     ) -> bool {
         self.count > 0
             && self.row(turn).is_some_and(|row| {
-                row.flags.contains(PlayerFlags::ALIVE)
+                row.flags.contains(TargetFlags::ALIVE)
                     && row.position.distance_squared(turn.view.position) <= range * range
             })
     }

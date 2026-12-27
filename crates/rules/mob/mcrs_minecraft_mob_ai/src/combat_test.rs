@@ -7,8 +7,8 @@ use mcrs_minecraft_mob_view::MobView;
 
 use crate::Candidate;
 use crate::GoalWorld;
-use crate::PlayerFlags;
 use crate::TargetCandidates;
+use crate::TargetFlags;
 use crate::Turn;
 use crate::visible_reach;
 
@@ -17,7 +17,7 @@ const ALERT_HEIGHT_REACH: f64 = 10.0;
 pub(crate) fn can_attack(difficulty: Difficulty, candidate: &Candidate) -> bool {
     candidate.kind != EntityType::Ghast
         && !(candidate.kind == EntityType::Player && difficulty == Difficulty::Peaceful)
-        && !candidate.flags.contains(PlayerFlags::INVULNERABLE)
+        && !candidate.flags.contains(TargetFlags::INVULNERABLE)
 }
 
 #[must_use]
@@ -27,7 +27,7 @@ pub fn valid_target<C: TargetCandidates + ?Sized>(
     stored: Option<EntityUuid>,
 ) -> Option<EntityUuid> {
     let target = candidates.candidate(stored?)?;
-    (!target.flags.contains(PlayerFlags::SPECTATOR) && can_attack(difficulty, &target))
+    (!target.flags.contains(TargetFlags::SPECTATOR) && can_attack(difficulty, &target))
         .then_some(target.key)
 }
 
@@ -38,8 +38,7 @@ pub(crate) fn combat_test(
     range: Option<f64>,
 ) -> bool {
     candidate.key != mob.key
-        && candidate.flags.contains(PlayerFlags::ALIVE)
-        && !candidate.flags.contains(PlayerFlags::SPECTATOR)
+        && candidate.flags.is_qualified()
         && can_attack(difficulty, candidate)
         && range.is_none_or(|range| {
             let reach = visible_reach(range, candidate.visibility);
@@ -68,7 +67,6 @@ pub fn receives_alert<C: TargetCandidates + ?Sized>(
     proposer: EntityUuid,
 ) -> bool {
     receiver.key != proposer
-        && receiver.flags.contains(PlayerFlags::ALIVE)
-        && !receiver.flags.contains(PlayerFlags::SPECTATOR)
+        && receiver.flags.is_qualified()
         && valid_target(candidates, difficulty, receiver.attack_target).is_none()
 }

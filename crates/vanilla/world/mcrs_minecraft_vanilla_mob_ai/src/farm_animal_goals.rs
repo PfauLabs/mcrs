@@ -4,11 +4,11 @@ use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -94,7 +94,7 @@ impl MobAi for FarmAnimalGoals {
         turn: &Turn<'_, W, P>,
         goals: &mut MobGoals,
         intents: &mut Intents,
-        _: &mut TargetScratch,
+        _: &mut AiScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,

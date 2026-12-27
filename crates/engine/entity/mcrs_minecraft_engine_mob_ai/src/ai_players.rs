@@ -14,9 +14,9 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_mob_ai::Concealment;
-use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetFlags;
 use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
@@ -93,17 +93,17 @@ fn player_alive(health: Option<&Health>) -> bool {
     health.is_none_or(Health::has_health)
 }
 
-pub(crate) fn candidate_flags(mode: Option<&PlayerGameMode>, alive: bool) -> PlayerFlags {
+pub(crate) fn candidate_flags(mode: Option<&PlayerGameMode>, alive: bool) -> TargetFlags {
     let alive = if alive {
-        PlayerFlags::ALIVE
+        TargetFlags::ALIVE
     } else {
-        PlayerFlags::NONE
+        TargetFlags::NONE
     };
     match mode.map(|mode| mode.0) {
         Some(GameMode::Spectator) => alive
-            .union(PlayerFlags::SPECTATOR)
-            .union(PlayerFlags::INVULNERABLE),
-        Some(GameMode::Creative) => alive.union(PlayerFlags::INVULNERABLE),
+            .union(TargetFlags::SPECTATOR)
+            .union(TargetFlags::INVULNERABLE),
+        Some(GameMode::Creative) => alive.union(TargetFlags::INVULNERABLE),
         _ => alive,
     }
 }

@@ -1,16 +1,16 @@
+use crate::AiScratch;
 use crate::GoalWorld;
 use crate::HurtAlert;
 use crate::HurtByTarget;
 use crate::NearestTarget;
 use crate::TargetCandidates;
-use crate::TargetScratch;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::TargetIntent;
 
-use crate::PlayerFlags;
+use crate::TargetFlags;
 use crate::combat_test::can_attack;
 use crate::combat_test::sees;
 
@@ -27,7 +27,7 @@ pub enum TargetSlot {
 }
 
 impl TargetSlot {
-    pub fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>, scratch: &mut TargetScratch) -> bool
+    pub fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>, scratch: &mut AiScratch) -> bool
     where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
@@ -106,7 +106,7 @@ impl TargetGoal {
         };
         let reach = turn.combat.follow_range;
         let dead_player =
-            target.kind == EntityType::Player && !target.flags.contains(PlayerFlags::ALIVE);
+            target.kind == EntityType::Player && !target.flags.contains(TargetFlags::ALIVE);
         if dead_player
             || !can_attack(turn.combat.difficulty, &target)
             || target.position.distance_squared(turn.view.position) > reach * reach

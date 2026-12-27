@@ -6,6 +6,7 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::Part;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::Candidate;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::CombatFacts;
@@ -14,10 +15,9 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
 use mcrs_minecraft_mob_ai::Keep;
 use mcrs_minecraft_mob_ai::NearestTarget;
-use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetScratch;
+use mcrs_minecraft_mob_ai::TargetFlags;
 use mcrs_minecraft_mob_ai::TargetSet;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::visibility_factor;
@@ -60,7 +60,7 @@ impl GoalWorld for WallBelowZero {
 struct Seen {
     key: u128,
     x: f64,
-    flags: PlayerFlags,
+    flags: TargetFlags,
     visibility: f32,
 }
 
@@ -68,7 +68,7 @@ fn at(key: u128, x: f64) -> Seen {
     Seen {
         key,
         x,
-        flags: PlayerFlags::ALIVE,
+        flags: TargetFlags::ALIVE,
         visibility: 1.0,
     }
 }
@@ -119,7 +119,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
             angry_at: None,
         },
     };
-    goal.can_start(&turn, &mut TargetScratch::default());
+    goal.can_start(&turn, &mut AiScratch::default());
     let mut intents = Intents::default();
     goal.start(&mut intents);
     intents
@@ -138,7 +138,7 @@ fn the_nearest_target_that_the_mob_can_see_and_attack() {
         sneaking: true,
         invisible_armor: None,
     });
-    let creative = PlayerFlags::ALIVE.union(PlayerFlags::INVULNERABLE);
+    let creative = TargetFlags::ALIVE.union(TargetFlags::INVULNERABLE);
     let cases: [(&str, Vec<Seen>, Option<u128>); 8] = [
         ("the nearer one", vec![at(1, 5.0), at(2, 3.0)], Some(2)),
         ("behind a wall", vec![at(1, 5.0), at(2, -3.0)], Some(1)),

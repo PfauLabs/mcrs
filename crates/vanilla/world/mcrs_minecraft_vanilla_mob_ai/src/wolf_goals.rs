@@ -5,6 +5,7 @@ use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::HurtAlert;
@@ -15,7 +16,6 @@ use mcrs_minecraft_mob_ai::NearestTarget;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::TargetSet;
 use mcrs_minecraft_mob_ai::TargetSlot;
 use mcrs_minecraft_mob_ai::Temperament;
@@ -140,7 +140,7 @@ impl MobAi for WolfGoals {
         turn: &Turn<'_, W, P>,
         goals: &mut MobGoals,
         intents: &mut Intents,
-        scratch: &mut TargetScratch,
+        scratch: &mut AiScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
@@ -160,7 +160,7 @@ struct WolfTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     turn: &'t Turn<'a, W, P>,
     goals: &'s mut WolfGoals,
     intents: &'s mut Intents,
-    scratch: &'s mut TargetScratch,
+    scratch: &'s mut AiScratch,
     destination: Option<DVec3>,
 }
 

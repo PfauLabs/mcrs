@@ -28,11 +28,11 @@ use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -60,7 +60,7 @@ impl<const X: i32> MobAi for Walk<X> {
         _: &Turn<'_, W, P>,
         _: &mut MobGoals,
         intents: &mut Intents,
-        _: &mut TargetScratch,
+        _: &mut AiScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
@@ -208,7 +208,7 @@ impl MobAi for Stare {
         _: &Turn<'_, W, P>,
         _: &mut MobGoals,
         intents: &mut Intents,
-        _: &mut TargetScratch,
+        _: &mut AiScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,

@@ -5,9 +5,7 @@ use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::Candidate;
-use crate::PlayerFlags;
-
-const DURATION_DRAW: u64 = 0xA16E_0001;
+use crate::TargetFlags;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -26,8 +24,8 @@ pub struct AngerDuration {
 
 impl AngerDuration {
     fn draw(self, stream: &KeyedStream) -> u64 {
-        let count = f64::from(self.longest.saturating_sub(self.shortest)) + 1.0;
-        u64::from(self.shortest) + (stream.unit(DURATION_DRAW) * count) as u64
+        let count = self.longest.saturating_sub(self.shortest).saturating_add(1);
+        u64::from(self.shortest) + u64::from(stream.below(count))
     }
 }
 
@@ -72,7 +70,7 @@ impl Anger {
             } else {
                 senses.stored_target == Some(angry_at.key)
             };
-            !angry_at.flags.contains(PlayerFlags::ALIVE) && ends_anger
+            !angry_at.flags.contains(TargetFlags::ALIVE) && ends_anger
         });
         if dead {
             return self.stop(senses.hurt_by);
@@ -85,7 +83,7 @@ impl Anger {
             before.is_some() && !self.is_angry(game_time) && senses.attack_target.is_none();
         let forgiven = senses.angry_at.is_some_and(|angry_at| {
             angry_at.kind == EntityType::Player
-                && angry_at.flags.contains(PlayerFlags::INVULNERABLE)
+                && angry_at.flags.contains(TargetFlags::INVULNERABLE)
         });
         if calmed || forgiven || senses.difficulty == Difficulty::Peaceful {
             return self.stop(senses.hurt_by);

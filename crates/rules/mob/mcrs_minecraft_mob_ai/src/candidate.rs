@@ -3,8 +3,8 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::PlayerFlags;
 use crate::PlayerRow;
+use crate::TargetFlags;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Candidate {
@@ -12,7 +12,7 @@ pub struct Candidate {
     pub kind: EntityType,
     pub position: DVec3,
     pub eye_height: f32,
-    pub flags: PlayerFlags,
+    pub flags: TargetFlags,
     pub visibility: f32,
     pub attack_target: Option<EntityUuid>,
 }

@@ -1,8 +1,8 @@
+use crate::AiScratch;
 use crate::Candidate;
 use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
-use alloc::vec::Vec;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -15,9 +15,6 @@ use crate::combat_test::sees;
 use crate::target_goal::TargetGoal;
 
 const UNSEEN_LIMIT: u32 = 30;
-
-#[derive(Debug, Default)]
-pub struct TargetScratch(Vec<(f64, Candidate)>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NearestTarget {
@@ -54,7 +51,7 @@ impl NearestTarget {
         }
     }
 
-    pub fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>, scratch: &mut TargetScratch) -> bool
+    pub fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>, scratch: &mut AiScratch) -> bool
     where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
@@ -63,17 +60,12 @@ impl NearestTarget {
         self.found.is_some()
     }
 
-    fn find<W, P>(&self, turn: &Turn<'_, W, P>, scratch: &mut TargetScratch) -> Option<EntityUuid>
+    fn find<W, P>(&self, turn: &Turn<'_, W, P>, scratch: &mut AiScratch) -> Option<EntityUuid>
     where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
     {
-        if self.interval > 0
-            && turn
-                .random(self.gate)
-                .below(self.interval / 2 + self.interval % 2)
-                != 0
-        {
+        if self.interval > 0 && turn.random(self.gate).below(self.interval.div_ceil(2)) != 0 {
             return None;
         }
         let range = turn.combat.follow_range;
@@ -92,7 +84,7 @@ impl NearestTarget {
                 .map(|candidate| candidate.key),
             TargetSet::Types(types) => {
                 let eye = turn.view.eye();
-                let found = &mut scratch.0;
+                let found = &mut scratch.targets;
                 found.clear();
                 let bounds = turn.combat.bounds.inflate(DVec3::splat(range));
                 turn.world.each_of_types(bounds, types, |candidate| {
@@ -100,13 +92,19 @@ impl NearestTarget {
                         found.push((candidate.position.distance_squared(eye), candidate));
                     }
                 });
-                found.sort_unstable_by(|(near, a), (far, b)| {
-                    near.total_cmp(far).then(a.key.cmp(&b.key))
-                });
-                found
-                    .iter()
-                    .find(|(_, candidate)| sees(turn, candidate))
-                    .map(|(_, candidate)| candidate.key)
+                loop {
+                    let (nearest, _) =
+                        found
+                            .iter()
+                            .enumerate()
+                            .min_by(|(_, (near, a)), (_, (far, b))| {
+                                near.total_cmp(far).then(a.key.cmp(&b.key))
+                            })?;
+                    let (_, candidate) = found.swap_remove(nearest);
+                    if sees(turn, &candidate) {
+                        return Some(candidate.key);
+                    }
+                }
             }
         }
     }

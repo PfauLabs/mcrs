@@ -16,12 +16,7 @@ pub fn fall_limit(fighter: Option<FighterHealth>, difficulty: Difficulty) -> i32
         return SAFE_FALL;
     };
     let spare = health - max_health as f32 * SPARE_HEALTH_SHARE;
-    let steps_below_hard = match difficulty {
-        Difficulty::Peaceful => 3,
-        Difficulty::Easy => 2,
-        Difficulty::Normal => 1,
-        Difficulty::Hard => 0,
-    };
+    let steps_below_hard = Difficulty::Hard.id() - difficulty.id();
     (spare as i32)
         .saturating_sub(steps_below_hard * 4)
         .max(0)
