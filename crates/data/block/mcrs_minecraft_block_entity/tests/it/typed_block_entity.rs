@@ -79,7 +79,7 @@ fn sign_text(text: &str) -> SignText {
             Text::Plain(String::new()),
         ],
         filtered_messages: None,
-        color: "black".to_owned(),
+        color: DyeColor::Black,
         has_glowing_text: false,
     }
 }

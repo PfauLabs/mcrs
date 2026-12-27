@@ -303,6 +303,7 @@ mod tests {
     use mcrs_minecraft_block_entity::SignUpdate;
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_chunk::{VoxelId, direct_bits, encode_container};
+    use mcrs_minecraft_item::DyeColor;
     use mcrs_minecraft_protocol::{Decode, VarInt};
     use mcrs_minecraft_protocol_clientbound::chunk::{
         ChunkData, ChunkDataBlockEntity, ChunkSection, ColumnBiomesData, LightData,
@@ -755,7 +756,7 @@ mod tests {
         let signs: Vec<_> = column.signs().collect();
         assert_eq!(signs.len(), 1);
         assert_eq!(signs[0].pos, at);
-        assert_eq!(signs[0].texts.front_text.color, "red");
+        assert_eq!(signs[0].texts.front_text.color, DyeColor::Red);
         store.insert(ColumnPos::from(at), column);
         assert!(store.has_sign(at));
 
@@ -765,7 +766,7 @@ mod tests {
         assert!(!store.set_sign(BlockPos::new(17, 200, -2), texts));
         let column = store.get(ColumnPos::from(at)).unwrap();
         let sign = column.signs().next().unwrap();
-        assert_eq!(sign.texts.front_text.color, "blue");
+        assert_eq!(sign.texts.front_text.color, DyeColor::Blue);
 
         assert!(store.remove_sign(at));
         assert!(!store.remove_sign(at));

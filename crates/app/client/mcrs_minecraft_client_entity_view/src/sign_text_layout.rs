@@ -2,7 +2,7 @@ use bevy::log::warn;
 use bevy::math::{DMat4, DVec3, IVec2, Vec2, Vec3};
 use mcrs_minecraft_block_entity::{SignText, Text as StoredText};
 use mcrs_minecraft_client_column_cache::{SignFamily, SignMount};
-use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item::{DyeColor, Text};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::IntoText;
 use mcrs_voxel::BlockPos;
@@ -81,24 +81,24 @@ pub struct DyeColors {
     pub dark: u32,
 }
 
-pub fn dye_colors(dye: &str) -> DyeColors {
+pub fn dye_colors(dye: DyeColor) -> DyeColors {
     let bright: u32 = match dye {
-        "white" => 0xFFFF_FFFF,
-        "orange" => 0xFFFF_681F,
-        "magenta" => 0xFFFF_00FF,
-        "light_blue" => 0xFF9A_C0CD,
-        "yellow" => 0xFFFF_FF00,
-        "lime" => 0xFFBF_FF00,
-        "pink" => 0xFFFF_69B4,
-        "gray" => 0xFF80_8080,
-        "light_gray" => 0xFFD3_D3D3,
-        "cyan" => 0xFF00_FFFF,
-        "purple" => 0xFFA0_20F0,
-        "blue" => 0xFF00_00FF,
-        "brown" => 0xFF8B_4513,
-        "green" => 0xFF00_FF00,
-        "red" => 0xFFFF_0000,
-        _ => 0xFF00_0000,
+        DyeColor::White => 0xFFFF_FFFF,
+        DyeColor::Orange => 0xFFFF_681F,
+        DyeColor::Magenta => 0xFFFF_00FF,
+        DyeColor::LightBlue => 0xFF9A_C0CD,
+        DyeColor::Yellow => 0xFFFF_FF00,
+        DyeColor::Lime => 0xFFBF_FF00,
+        DyeColor::Pink => 0xFFFF_69B4,
+        DyeColor::Gray => 0xFF80_8080,
+        DyeColor::LightGray => 0xFFD3_D3D3,
+        DyeColor::Cyan => 0xFF00_FFFF,
+        DyeColor::Purple => 0xFFA0_20F0,
+        DyeColor::Blue => 0xFF00_00FF,
+        DyeColor::Brown => 0xFF8B_4513,
+        DyeColor::Green => 0xFF00_FF00,
+        DyeColor::Red => 0xFFFF_0000,
+        DyeColor::Black => 0xFF00_0000,
     };
     let dark = |shift: u32| (((bright >> shift) & 0xFF) * 4 / 10) << shift;
     DyeColors {
@@ -149,7 +149,7 @@ pub struct Paint {
     pub light: u32,
 }
 
-pub fn paint(dye: &str, glow: Glow, range: OutlineRange, block_light: u32) -> Paint {
+pub fn paint(dye: DyeColor, glow: Glow, range: OutlineRange, block_light: u32) -> Paint {
     let DyeColors { bright, dark } = dye_colors(dye);
     if glow == Glow::Plain {
         return Paint {
@@ -170,7 +170,7 @@ pub fn paint(dye: &str, glow: Glow, range: OutlineRange, block_light: u32) -> Pa
     }
 }
 
-pub fn dye_is_black(dye: &str) -> bool {
+pub fn dye_is_black(dye: DyeColor) -> bool {
     dye_colors(dye).bright == 0xFF00_0000
 }
 
@@ -366,7 +366,7 @@ mod tests {
             outline_distance_squared: f64,
         },
         DyeColors {
-            dye: String,
+            dye: DyeColor,
             bright: i32,
             dark: i32,
         },
@@ -383,7 +383,7 @@ mod tests {
         },
         Paint {
             family: String,
-            dye: String,
+            dye: DyeColor,
             glowing: bool,
             outline_in_range: bool,
             color: i32,
@@ -453,12 +453,12 @@ mod tests {
         for case in cases() {
             if let Case::DyeColors { dye, bright, dark } = case {
                 assert_eq!(
-                    dye_colors(&dye),
+                    dye_colors(dye),
                     DyeColors {
                         bright: bright as u32,
                         dark: dark as u32
                     },
-                    "{dye}"
+                    "{dye:?}"
                 );
                 rows += 1;
             }
@@ -551,7 +551,7 @@ mod tests {
             };
             assert!(matches!(family.as_str(), "standing" | "hanging"));
             let got = paint(
-                &dye,
+                dye,
                 if glowing { Glow::Glowing } else { Glow::Plain },
                 if outline_in_range {
                     OutlineRange::Near
@@ -562,14 +562,14 @@ mod tests {
             );
             assert_eq!(
                 got.color, color as u32,
-                "{dye} {glowing} {outline_in_range}"
+                "{dye:?} {glowing} {outline_in_range}"
             );
             assert_eq!(
                 got.outline.unwrap_or(0),
                 outline_color as u32,
-                "{dye} {glowing} {outline_in_range}"
+                "{dye:?} {glowing} {outline_in_range}"
             );
-            assert_eq!(got.light, light, "{dye} {glowing} {outline_in_range}");
+            assert_eq!(got.light, light, "{dye:?} {glowing} {outline_in_range}");
             rows += 1;
         }
         assert_eq!(rows, 128);

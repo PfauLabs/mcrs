@@ -5093,6 +5093,7 @@ dependencies = [
  "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_item",
  "mcrs_minecraft_light_engine",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_network",
