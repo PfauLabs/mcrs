@@ -108,8 +108,8 @@ leak or a file count that a skeleton shows before the logic exists.
 - Run a long command with `run_in_background: true`. The harness tells you when it
   exits.
 - Wait for a line in a log or a file with `Monitor`.
-- Do not poll with `sleep`, with `until` or with `while` loops. The hook
-  `.claude/hooks/bash-guard.sh` denies them.
+- Do not poll with `sleep`, with `until` or with `while` loops in a `Bash` command. The hook
+  `.claude/hooks/bash-guard.sh` denies them there. A `Monitor` command can use them.
 - Give a progress line to the owner after each step that ends, not only at the end.
 
 ## Check budget
