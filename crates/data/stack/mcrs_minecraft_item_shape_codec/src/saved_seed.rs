@@ -1859,7 +1859,9 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
         match shape {
             Shape::Text => {
                 let text = <Text>::deserialize(deserializer)?;
-                check_events(reader.table, reader.root, reader.names, &text).map_err(fail)?;
+                if let EntryMode::Name = reader.entries {
+                    check_events(reader.table, reader.root, reader.names, &text).map_err(fail)?;
+                }
                 if page_bound::has_pages(reader.root) && !page_bound::within_page_bound(&text) {
                     return Err(fail(reader.bad()));
                 }
