@@ -1,5 +1,5 @@
 use bevy_ecs::message::Message;
-use mcrs_minecraft_protocol::PackedPacket;
+use bytes::Bytes;
 use mcrs_voxel::ColumnPos;
 
 use crate::column_request::SubscriptionId;
@@ -8,5 +8,5 @@ use crate::column_request::SubscriptionId;
 pub struct ColumnVersion {
     pub column: ColumnPos,
     pub subscription: SubscriptionId,
-    pub packet: PackedPacket,
+    pub packet: Bytes,
 }

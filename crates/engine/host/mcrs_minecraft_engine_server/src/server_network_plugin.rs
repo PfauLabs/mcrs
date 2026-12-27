@@ -12,7 +12,6 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
-use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
@@ -132,7 +131,6 @@ impl Plugin for ServerNetworkPlugin {
         builders.seed::<LoginMode>();
         builders.add(insert_online_mode);
         builders.share::<SetForm>();
-        builders.share::<CompressionThreshold>();
         app.add_plugins(ServicesKeysPlugin);
     }
 }

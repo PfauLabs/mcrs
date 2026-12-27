@@ -9,6 +9,7 @@ use mcrs_engine_link::{Link, Placement};
 use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChunkBatchReceived, ServerboundPong,
 };
@@ -57,9 +58,13 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
+        let threshold = world
+            .get_resource::<CompressionThreshold>()
+            .copied()
+            .unwrap_or_default();
         let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
-            link: Link::new_with_wake(MuxerStage::default(), placement, wake),
+            link: Link::new_with_wake(MuxerStage::new(threshold), placement, wake),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,

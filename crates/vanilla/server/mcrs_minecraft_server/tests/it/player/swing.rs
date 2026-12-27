@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use crate::support::packed;
 use bevy_app::FixedFirst;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
@@ -23,6 +22,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -496,7 +496,7 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
     server.world().write_message(ColumnVersion {
         column,
         subscription,
-        packet: packed(b"chunk"),
+        packet: Bytes::from_static(b"chunk"),
     });
     let _ = server.ticks_all(3);
 

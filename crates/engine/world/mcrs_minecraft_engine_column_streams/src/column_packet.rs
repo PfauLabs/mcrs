@@ -5,7 +5,8 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, Packet, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::bytes::Bytes;
+use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, SectionDirectBits, encode_section,
 };
@@ -52,7 +53,6 @@ const PACKET_SLACK_BYTES: usize = 4 * 1024;
 pub(crate) struct ColumnEncoder {
     sections: Vec<u8>,
     packet: Vec<u8>,
-    frames: PacketEncoder,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +67,6 @@ pub(crate) struct ColumnWire<'a> {
     pub(crate) blocks: &'a Blocks,
     pub(crate) light: StoredLight,
     pub(crate) names: Option<&'a RegistryNames<'a>>,
-    pub(crate) compression: CompressionThreshold,
 }
 
 pub(crate) fn encode_stored_column(
@@ -75,19 +74,14 @@ pub(crate) fn encode_stored_column(
     stored: &StoredColumn,
     wire: ColumnWire<'_>,
     encoder: &mut ColumnEncoder,
-) -> Option<PackedPacket> {
+) -> Option<Bytes> {
     let ColumnWire {
         direct_bits,
         blocks,
         light,
         names,
-        compression,
     } = wire;
-    let ColumnEncoder {
-        sections,
-        packet,
-        frames,
-    } = encoder;
+    let ColumnEncoder { sections, packet } = encoder;
     sections.clear();
     sections.reserve(SECTION_DATA_BYTES);
     for section in &stored.sections {
@@ -156,16 +150,7 @@ pub(crate) fn encode_stored_column(
         );
         return None;
     }
-    PackedPacket::pack(packet, compression, frames)
-        .inspect_err(|err| {
-            warn!(
-                %err,
-                col_x = column.x,
-                col_z = column.z,
-                "packing a column for the wire"
-            );
-        })
-        .ok()
+    Some(Bytes::copy_from_slice(packet))
 }
 
 const WORLD_SURFACE: i32 = 1;
@@ -199,7 +184,7 @@ mod tests {
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
-    use mcrs_minecraft_protocol::{Decode, PacketUnpacker};
+    use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::LocalPos;
@@ -289,14 +274,12 @@ mod tests {
                 blocks,
                 light: StoredLight::Fullbright,
                 names: None,
-                compression: CompressionThreshold(0),
             },
             &mut ColumnEncoder::default(),
         )
         .expect("the column encodes");
 
-        let mut unpacker = PacketUnpacker::default();
-        let mut body = packet.unpack(&mut unpacker).expect("the packet unpacks");
+        let mut body = &packet[..];
         VarInt::decode(&mut body).expect("the packet id");
         let decoded = ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body");
         let mut data = decoded.chunk_data.data;

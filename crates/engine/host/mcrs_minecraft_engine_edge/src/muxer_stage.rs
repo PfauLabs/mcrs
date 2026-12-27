@@ -6,10 +6,13 @@ use mcrs_engine_link::{Stage, Step};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::WorldOutput;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_protocol::frame::FrameError;
+use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket};
 use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
 
-use crate::column_views::{ColumnViews, DimColumns, DimRequests};
+use crate::column_packing::PackJob;
+use crate::column_views::{ColumnViews, DimColumns, DimRequests, UnpackedColumns};
 use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
@@ -51,6 +54,7 @@ pub enum MuxerOutput {
 #[derive(Default)]
 pub struct MuxerStage {
     views: ColumnViews,
+    threshold: CompressionThreshold,
     entities: Muxers<EntityCodec>,
     calls: VecDeque<MuxerCall>,
     waiting_ticks: u32,
@@ -60,6 +64,13 @@ pub struct MuxerStage {
 }
 
 impl MuxerStage {
+    pub(crate) fn new(threshold: CompressionThreshold) -> Self {
+        Self {
+            threshold,
+            ..Self::default()
+        }
+    }
+
     #[cfg(feature = "world-access")]
     #[must_use]
     pub fn views(&self) -> &ColumnViews {
@@ -70,6 +81,17 @@ impl MuxerStage {
         match call {
             MuxerCall::Dim { dim, columns } => {
                 self.views.take_dim(dim, columns, &mut self.views_out);
+                let UnpackedColumns {
+                    publications,
+                    packets,
+                } = self.views.take_unpacked();
+                if !packets.is_empty() {
+                    let job = PackJob {
+                        packets,
+                        threshold: self.threshold,
+                    };
+                    self.views.take_packed(publications, job.run());
+                }
             }
             MuxerCall::Acknowledge {
                 session,
@@ -149,7 +171,7 @@ impl Stage for MuxerStage {
 
     type Input = MuxerCall;
     type Output = MuxerOutput;
-    type TaskOutput = ();
+    type TaskOutput = Vec<Result<PackedPacket, FrameError>>;
 
     fn receive(&mut self, call: Self::Input) {
         if matches!(call, MuxerCall::Send { .. }) {
@@ -183,7 +205,6 @@ mod tests {
     use super::*;
     use std::num::NonZeroU32;
 
-    use crate::column_views::tests::packed;
     use bevy_ecs::world::World as EcsWorld;
     use bevy_math::DVec3;
     use bevy_tasks::block_on;
@@ -194,6 +215,7 @@ mod tests {
     };
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
+    use mcrs_minecraft_protocol::bytes::Bytes;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
@@ -265,7 +287,7 @@ mod tests {
                 versions: vec![ColumnVersion {
                     column,
                     subscription,
-                    packet: packed(b"chunk"),
+                    packet: Bytes::from_static(b"chunk"),
                 }],
                 ..DimColumns::default()
             },

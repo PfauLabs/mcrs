@@ -9,6 +9,8 @@ use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec, clear_scratch, kept_capacity};
+use mcrs_minecraft_protocol::bytes::Bytes;
+use mcrs_minecraft_protocol::frame::FrameError;
 use mcrs_minecraft_protocol::{PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
@@ -18,6 +20,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
+use tracing::warn;
 
 use crate::batch_pacing::BatchPacing;
 use crate::edge_stats::EdgeStats;
@@ -56,9 +59,16 @@ const VERSION_LIFE_TICKS: u64 = 600;
 const MAX_VERSION_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Default)]
+pub(crate) struct UnpackedColumns {
+    pub(crate) publications: Vec<Publication>,
+    pub(crate) packets: Vec<Bytes>,
+}
+
+#[derive(Default)]
 pub struct ColumnViews {
     players: FxHashMap<PlayerSession, PlayerColumns>,
     feeds: Feeds,
+    unpacked: UnpackedColumns,
     requests: FxHashMap<Entity, Vec<ColumnRequest>>,
     sessions: Vec<PlayerSession>,
     nearest: Vec<ColumnPos>,
@@ -139,7 +149,7 @@ struct Feed {
 }
 
 #[derive(Clone, Copy)]
-struct Publication {
+pub(crate) struct Publication {
     at: DimColumn,
     serial: u64,
     tick: u64,
@@ -188,26 +198,33 @@ impl Feeds {
         Some(result)
     }
 
-    fn begin(&mut self, at: DimColumn, subscription: SubscriptionId) -> Option<u64> {
+    fn begin(&mut self, at: DimColumn, subscription: SubscriptionId) -> Option<Publication> {
         if self.subscription(at) != Some(subscription) || !self.update(at, ChunkStream::begin)? {
             return None;
         }
         self.serial = self.serial.wrapping_add(1);
-        let serial = self.serial;
-        self.streams.get_mut(&at)?.publication = serial;
-        self.ages.push_back(Publication {
+        let publication = Publication {
             at,
-            serial,
+            serial: self.serial,
             tick: self.now,
-        });
-        Some(serial)
+        };
+        self.streams.get_mut(&at)?.publication = publication.serial;
+        self.ages.push_back(publication);
+        Some(publication)
     }
 
-    fn fill(&mut self, at: DimColumn, serial: u64, packet: PackedPacket) {
-        if self.is_published(at, serial) {
-            let held_len = packet.bytes().len();
-            self.update(at, |stream| stream.fill(packet, held_len));
+    fn take_packed(&mut self, publication: Publication, packet: Option<PackedPacket>) {
+        let Publication { at, serial, .. } = publication;
+        if !self.is_published(at, serial) {
+            return;
         }
+        self.update(at, |stream| match packet {
+            Some(packet) => {
+                let held_len = packet.bytes().len();
+                stream.fill(packet, held_len);
+            }
+            None => stream.fail(),
+        });
     }
 
     fn hand_over(
@@ -671,8 +688,37 @@ impl ColumnViews {
             dim,
             column: version.column,
         };
-        if let Some(serial) = self.feeds.begin(at, version.subscription) {
-            self.feeds.fill(at, serial, version.packet);
+        if let Some(publication) = self.feeds.begin(at, version.subscription) {
+            self.unpacked.publications.push(publication);
+            self.unpacked.packets.push(version.packet);
+        }
+    }
+
+    pub(crate) fn take_unpacked(&mut self) -> UnpackedColumns {
+        mem::take(&mut self.unpacked)
+    }
+
+    pub(crate) fn take_packed(
+        &mut self,
+        publications: Vec<Publication>,
+        packed: Vec<Result<PackedPacket, FrameError>>,
+    ) {
+        let mut packed = packed.into_iter();
+        for publication in publications {
+            let packet = packed.next().and_then(|packet| {
+                let DimColumn { column, .. } = publication.at;
+                packet
+                    .inspect_err(|err| {
+                        warn!(
+                            %err,
+                            col_x = column.x,
+                            col_z = column.z,
+                            "packing a column for the wire"
+                        );
+                    })
+                    .ok()
+            });
+            self.feeds.take_packed(publication, packet);
         }
     }
 
@@ -1026,6 +1072,7 @@ pub(crate) mod tests {
     use std::hash::BuildHasher;
 
     use super::*;
+    use crate::column_packing::PackJob;
     use bevy_ecs::world::World as EcsWorld;
     use mcrs_minecraft_engine_bus::ColumnAudience;
     use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
@@ -1098,7 +1145,7 @@ pub(crate) mod tests {
             .collect()
     }
 
-    pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
+    fn packed(packet: &[u8]) -> PackedPacket {
         PackedPacket::pack(
             packet,
             CompressionThreshold(0),
@@ -1108,14 +1155,25 @@ pub(crate) mod tests {
     }
 
     fn publish(views: &mut ColumnViews, dim: Entity, column: ColumnPos, packet: &'static [u8]) {
-        views.take_version(
-            dim,
-            ColumnVersion {
-                column,
-                subscription: subscription(views, dim, column),
-                packet: packed(packet),
-            },
-        );
+        let version = ColumnVersion {
+            column,
+            subscription: subscription(views, dim, column),
+            packet: Bytes::from_static(packet),
+        };
+        land(views, dim, version);
+    }
+
+    fn land(views: &mut ColumnViews, dim: Entity, version: ColumnVersion) {
+        views.take_version(dim, version);
+        let UnpackedColumns {
+            publications,
+            packets,
+        } = views.take_unpacked();
+        let job = PackJob {
+            packets,
+            threshold: CompressionThreshold(0),
+        };
+        views.take_packed(publications, job.run());
     }
 
     fn block_change(column: ColumnPos) -> ColumnChange {
@@ -1485,7 +1543,7 @@ pub(crate) mod tests {
         let version = |wanted| ColumnVersion {
             column: wanted,
             subscription: ids.iter().find(|(column, _)| *column == wanted).unwrap().1,
-            packet: packed(b"column"),
+            packet: Bytes::from_static(b"column"),
         };
         let blocks =
             vec![ChunkBlockUpdateEntry::new(); MAX_VERSION_BYTES * 3 / 8 / size_of::<u64>()];
@@ -1498,10 +1556,10 @@ pub(crate) mod tests {
             audience: ColumnAudience::Everyone,
         };
 
-        views.take_version(dim, version(waited));
+        land(&mut views, dim, version(waited));
         views.take_change(dim, large_change(waited));
         for column in [old, young] {
-            views.take_version(dim, version(column));
+            land(&mut views, dim, version(column));
             views.take_change(dim, large_change(column));
             views.send(&blocked, 1, &mut Vec::new());
             views.acknowledge_batch(taker, 9.0);
@@ -1532,13 +1590,13 @@ pub(crate) mod tests {
         let late = ColumnVersion {
             column,
             subscription: subscription(&views, dim, column),
-            packet: packed(b"old"),
+            packet: Bytes::from_static(b"old"),
         };
         look(&mut views, dim, session, 1);
         look(&mut views, dim, session, 0);
         send(&mut views);
 
-        views.take_version(dim, late);
+        land(&mut views, dim, late);
         publish(&mut views, dim, column, b"new");
 
         assert_eq!(

@@ -26,7 +26,8 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, VarInt};
+use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -102,7 +103,6 @@ impl Plugin for ColumnStreamPlugin {
         app.add_message::<ColumnCoverage>();
         app.add_message::<ColumnUnproduced>();
         app.init_resource::<ColumnRequests>();
-        app.init_resource::<CompressionThreshold>();
         app.add_message::<ColumnAwaitsLight>();
         app.add_message::<ColumnLightSettled>();
         app.add_message::<SectionRelit>();
@@ -361,7 +361,7 @@ fn light_change(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packed frame of the column, and the packed frame moves into the outbound column message"
+        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packet of the column, and the packet moves into the outbound column message"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
@@ -375,7 +375,6 @@ pub(crate) fn land_viewed_columns(
     mut changes: MessageWriter<ColumnChange>,
     mut taken: Local<Vec<ReadyColumn>>,
     listed: ListedNames,
-    compression: Res<CompressionThreshold>,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
@@ -418,7 +417,6 @@ pub(crate) fn land_viewed_columns(
             blocks: &blocks,
             light,
             names: listed.get().as_ref(),
-            compression: *compression,
         },
         &mut streams,
         &mut versions,
@@ -622,7 +620,7 @@ pub(crate) struct ReadyColumn {
     column: ColumnPos,
     subscription: SubscriptionId,
     stored: StoredColumn,
-    packet: Option<PackedPacket>,
+    packet: Option<Bytes>,
 }
 
 const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
@@ -678,7 +676,7 @@ fn encode_ready(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packed frame of the column, and the packed frame moves into the outbound column message"
+        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packet of the column, and the packet moves into the outbound column message"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
@@ -694,7 +692,6 @@ fn publish_ready_columns(
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
     listed: ListedNames,
-    compression: Res<CompressionThreshold>,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
@@ -724,7 +721,6 @@ fn publish_ready_columns(
                 blocks: &blocks,
                 light,
                 names: listed.get().as_ref(),
-                compression: *compression,
             },
             &mut streams,
             &mut versions,

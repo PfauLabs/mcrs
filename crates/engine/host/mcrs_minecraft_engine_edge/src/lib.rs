@@ -2,6 +2,7 @@
 
 mod backlog;
 mod batch_pacing;
+mod column_packing;
 mod column_views;
 mod departure_routing;
 mod dim_lifecycle;
