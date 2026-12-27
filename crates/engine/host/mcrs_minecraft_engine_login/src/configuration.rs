@@ -29,6 +29,7 @@ use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network::identity;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::KnownPack;
@@ -186,6 +187,7 @@ fn on_configuration_enter(
             .entity(entity)
             .try_insert(ConfigurationStep::KnownPacks(offered));
     }
+    buffers.release_spare(scratch_capacity);
 }
 
 fn on_known_packs_response(
@@ -286,6 +288,7 @@ fn finish_prepared_joins(
         }
         commands.trigger(EntryDue { connection });
     }
+    buffers.release_spare(scratch_capacity);
 }
 
 fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {
