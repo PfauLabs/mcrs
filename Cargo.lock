@@ -7785,7 +7785,6 @@ dependencies = [
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_player_file_fixtures",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",

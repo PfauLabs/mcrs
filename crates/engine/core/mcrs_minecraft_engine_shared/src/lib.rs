@@ -28,7 +28,8 @@ pub use inbound::{
 pub use ops::{DefaultOpLevel, EditOps, OPS_FILE, OpList, OpListEntry, OpListError, WorldHost};
 pub use persisted_registry::{
     CaptureCause, PersistScope, PersistedAppExt, PersistedError, PersistedForm,
-    PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
+    PersistedRegistrationError, PersistedRegistry, PersistedSnapshot, decode_persisted,
+    encode_persisted,
 };
 pub use player_entered_world::PlayerEnteredWorld;
 pub use server_edit::{

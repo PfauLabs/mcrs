@@ -40,7 +40,7 @@ use mcrs_minecraft_engine_player_state::{
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
     PersistScope, PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry,
-    PersistedSnapshot, PlayerFlying, WriteJob,
+    PersistedSnapshot, PlayerFlying, WriteJob, decode_persisted, encode_persisted,
 };
 
 const POSE_KEYS: &[&str] = &["Pos", "Rotation"];
@@ -148,20 +148,6 @@ impl Plugin for PlayerPersistencePlugin {
     }
 }
 
-fn decode<T: serde::de::DeserializeOwned>(
-    key: &'static str,
-    tag: &NbtTag,
-) -> Result<T, PersistedError> {
-    mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
-        .map_err(|source| PersistedError::Decode { key, source })
-}
-
-fn encode<T: Serialize>(key: &'static str, value: &T) -> Result<Option<NbtTag>, PersistedError> {
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(value)
-        .map(Some)
-        .map_err(|source| PersistedError::Encode { key, source })
-}
-
 fn capture_pose(
     world: &World,
     player: Entity,
@@ -170,7 +156,7 @@ fn capture_pose(
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
-    encode("Pos", &SavedTransform::from_value(transform))
+    encode_persisted("Pos", &SavedTransform::from_value(transform)).map(Some)
 }
 
 fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
@@ -178,7 +164,7 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
         key: "Pos",
         source: mcrs_minecraft_nbt::Error::SerdeError(message),
     };
-    let pose: SavedTransform = decode("Pos", tag)?;
+    let pose: SavedTransform = decode_persisted("Pos", tag.clone())?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
     if let Some(pos) = pose.pos {
         if pos.iter().any(|v| !v.is_finite()) {
@@ -209,7 +195,7 @@ fn capture_carried_state(
     }
     let absent = CarriedFileState::default();
     let carried = world.get::<CarriedFileState>(player).unwrap_or(&absent);
-    encode(std::any::type_name::<CarriedFileState>(), carried)
+    encode_persisted(std::any::type_name::<CarriedFileState>(), carried).map(Some)
 }
 
 fn apply_carried_state(
@@ -217,7 +203,8 @@ fn apply_carried_state(
     player: Entity,
     tag: &NbtTag,
 ) -> Result<(), PersistedError> {
-    let carried: CarriedFileState = decode(std::any::type_name::<CarriedFileState>(), tag)?;
+    let carried: CarriedFileState =
+        decode_persisted(std::any::type_name::<CarriedFileState>(), tag.clone())?;
     let mut entity = world
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?;
@@ -237,11 +224,11 @@ fn capture_uuid(
     let Some(profile) = world.get::<GameProfile>(player) else {
         return Ok(None);
     };
-    encode("UUID", &Ints(uuid_to_int_array(profile.id)))
+    encode_persisted("UUID", &Ints(uuid_to_int_array(profile.id))).map(Some)
 }
 
 fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    decode::<Ints<4>>("UUID", tag).map(drop)
+    decode_persisted::<Ints<4>>("UUID", tag.clone()).map(drop)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -271,7 +258,7 @@ fn capture_health(
     };
     let timers = world.get::<HurtTimers>(player).map(HurtTimers::state);
     let dying = world.get::<Dying>(player).map(Dying::state);
-    encode(
+    encode_persisted(
         HEALTH_KEY,
         &SavedHealth {
             health: Some(health.health),
@@ -280,10 +267,11 @@ fn capture_health(
             death_time: dying.map_or(0, |dying| i16::from(dying.death_time)),
         },
     )
+    .map(Some)
 }
 
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedHealth = decode(HEALTH_KEY, tag)?;
+    let saved: SavedHealth = decode_persisted(HEALTH_KEY, tag.clone())?;
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
@@ -395,7 +383,7 @@ fn capture_abilities(
         .get::<AbilitySpeeds>(player)
         .copied()
         .unwrap_or_default();
-    encode(
+    encode_persisted(
         ABILITIES_KEY,
         &SavedAbilities {
             invulnerable: abilities.invulnerable,
@@ -407,10 +395,11 @@ fn capture_abilities(
             walk_speed: speeds.walking,
         },
     )
+    .map(Some)
 }
 
 fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedAbilities = decode(ABILITIES_KEY, tag)?;
+    let saved: SavedAbilities = decode_persisted(ABILITIES_KEY, tag.clone())?;
     let speeds = saved.speeds();
     let flying = PlayerFlying(saved.flying);
     world
