@@ -475,6 +475,18 @@ pub enum Component {
     Skip(Patch),
 }
 
+#[derive(Clone, Copy)]
+enum NbtForm {
+    Compound,
+    Occupants,
+}
+
+#[derive(Clone, Copy)]
+pub struct NbtComponent {
+    place: Place,
+    form: NbtForm,
+}
+
 pub struct StackSplice<'c, 'a, 'e> {
     editor: &'c mut Editor<'a, 'e>,
     rules: &'c StackRules,
@@ -850,6 +862,64 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         for _ in 0..count {
             self.rewrite_nbt(walk, data.shape, input, inner, &mut rewrite)?;
             walk.fields(rest, input, inner, &mut CheckOnly)?;
+        }
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn nbt_component(
+        &self,
+        rules: &NbtRules,
+        component: ComponentType,
+    ) -> Option<NbtComponent> {
+        let key = self.component_key(component)?;
+        let form = match key {
+            DataComponentType::EntityData
+            | DataComponentType::BlockEntityData
+            | DataComponentType::BucketEntityData => NbtForm::Compound,
+            DataComponentType::Bees => NbtForm::Occupants,
+            _ => return None,
+        };
+        let place = Place::Component(key);
+        rules
+            .conversions
+            .iter()
+            .any(|conversion| conversion.place == place)
+            .then_some(NbtComponent { place, form })
+    }
+
+    pub fn convert_nbt(
+        &mut self,
+        rules: &NbtRules,
+        component: NbtComponent,
+        walk: WireCheck<'_>,
+        root: NodeId,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let hop = self.direction();
+        let mut refused = false;
+        let rewrite = |compound: &mut NbtCompound| {
+            let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
+            let lost = match rules.convert(hop, Some(component.place), &mut tag) {
+                Step::Changed { lost } => lost,
+                Step::Kept => 0,
+                Step::Removed => {
+                    refused = true;
+                    0
+                }
+            };
+            if let NbtTag::Compound(converted) = tag {
+                *compound = converted;
+            }
+            lost
+        };
+        match component.form {
+            NbtForm::Compound => self.rewrite_nbt(walk, root, input, level, rewrite)?,
+            NbtForm::Occupants => self.bee_data(walk, root, input, level, rewrite)?,
+        }
+        if refused {
+            return Err(self.fail(TranslateError::Internal));
         }
         Ok(())
     }

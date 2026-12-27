@@ -22,8 +22,8 @@ use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Component, Count, MissingComponent, RecipeRules, RemovalCut, StackForm,
-    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
+    AdvancementPosition, Component, Count, MissingComponent, NbtComponent, RecipeRules, RemovalCut,
+    StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::body;
@@ -63,7 +63,6 @@ fn patch<'a>(
 enum Special {
     Attributes,
     BlockEntity,
-    EntityNbt,
     Holder,
 }
 
@@ -90,7 +89,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         match (self.hop(), key) {
             (Direction::Down, DataComponentType::AttributeModifiers) => Some(Special::Attributes),
             (_, DataComponentType::BlockEntityData) => Some(Special::BlockEntity),
-            (Direction::Down, DataComponentType::EntityData) => Some(Special::EntityNbt),
             (
                 Direction::Down,
                 DataComponentType::UseRemainder
@@ -100,6 +98,13 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             ) => Some(Special::Holder),
             _ => None,
         }
+    }
+
+    fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
+        let down = self.hop() == Direction::Down;
+        self.core
+            .nbt_component(&body::HOVERS, component)
+            .filter(|_| down)
     }
 
     fn attributes(
@@ -207,7 +212,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters_debug_stick(component)
+        self.special(component).is_some()
+            || self.nbt_component(component).is_some()
+            || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -227,12 +234,12 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Some(Special::Attributes) => self.attributes(walk, root, input, level),
             Some(Special::BlockEntity) => self.block_entity(walk, root, input, level),
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            Some(Special::EntityNbt) => {
-                self.core.rewrite_nbt(walk, root, input, level, |compound| {
-                    body::WALK.compound(&body::HOVERS, compound)
-                })
-            }
-            None => walk.value(root, input, level, self),
+            None => match self.nbt_component(component) {
+                Some(nbt) => self
+                    .core
+                    .convert_nbt(&body::HOVERS, nbt, walk, root, input, level),
+                None => walk.value(root, input, level, self),
+            },
         }
     }
 

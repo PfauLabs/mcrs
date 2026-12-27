@@ -1,4 +1,3 @@
-use crate::block_entity;
 use crate::body;
 use crate::renames;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -73,8 +72,6 @@ pub(crate) enum Special {
     Instrument,
     ConsumeEffects,
     MapDecorations,
-    NbtData,
-    Bees,
     Holder,
 }
 
@@ -91,11 +88,6 @@ pub(crate) fn special(hop: Direction, key: DataComponentType) -> Option<Special>
         {
             Some(Special::Holder)
         }
-        DataComponentType::EntityData | DataComponentType::BlockEntityData => {
-            Some(Special::NbtData)
-        }
-        DataComponentType::BucketEntityData if !down => Some(Special::NbtData),
-        DataComponentType::Bees => Some(Special::Bees),
         DataComponentType::PotDecorations => Some(Special::PotDecorations),
         DataComponentType::Trim => Some(Special::Trim),
         DataComponentType::ProvidesTrimMaterial => Some(Special::TrimMaterial),
@@ -587,7 +579,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters_debug_stick(component)
+        self.special(component).is_some()
+            || self.core.nbt_component(&body::HOVERS, component).is_some()
+            || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -616,28 +610,13 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                     0
                 })
             }
-            (Some(Special::NbtData), Direction::Up) => {
-                self.core.rewrite_nbt(walk, root, input, level, |compound| {
-                    block_entity::up(compound);
-                    0
-                })
-            }
-            (Some(Special::NbtData), Direction::Down) => {
-                self.core
-                    .rewrite_nbt(walk, root, input, level, block_entity::down)
-            }
-            (Some(Special::Bees), Direction::Up) => {
-                self.core.bee_data(walk, root, input, level, |compound| {
-                    block_entity::up(compound);
-                    0
-                })
-            }
-            (Some(Special::Bees), Direction::Down) => {
-                self.core
-                    .bee_data(walk, root, input, level, block_entity::down)
-            }
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
-            (None, _) => walk.value(root, input, level, self),
+            (None, _) => match self.core.nbt_component(&body::HOVERS, component) {
+                Some(nbt) => self
+                    .core
+                    .convert_nbt(&body::HOVERS, nbt, walk, root, input, level),
+                None => walk.value(root, input, level, self),
+            },
         }
     }
 

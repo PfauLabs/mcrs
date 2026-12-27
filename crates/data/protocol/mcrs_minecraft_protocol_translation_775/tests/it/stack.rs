@@ -962,3 +962,54 @@ pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     strip_lengths(&SHAPES_776, stack, &mut out).unwrap();
     out
 }
+
+fn riding_cube(protocol: i32, cube: &str, held: &str) -> Vec<u8> {
+    let mut body = NbtCompound::new();
+    body.put_string("id", held.to_owned());
+    let mut equipment = NbtCompound::new();
+    equipment.put_component("body", body);
+    let mut passenger = NbtCompound::new();
+    passenger.put_string("id", cube.to_owned());
+    passenger.put_component("equipment", equipment);
+    let mut data = NbtCompound::new();
+    data.put(
+        "Passengers",
+        NbtTag::List(vec![NbtTag::Compound(passenger)]),
+    );
+    let mut out = var(id(protocol, "minecraft:entity_type", "minecraft:pig"));
+    data.encode(&mut out).unwrap();
+    out
+}
+
+#[test]
+fn a_bee_and_entity_data_take_the_same_substitutes_on_the_wire() {
+    let apple = |protocol| item(protocol, "minecraft:apple");
+    let data = |protocol, (cube, held)| {
+        (
+            DataComponentType::EntityData,
+            riding_cube(protocol, cube, held),
+        )
+    };
+    let bees = |protocol, (cube, held)| {
+        let occupant = [riding_cube(protocol, cube, held), var(10), var(20)].concat();
+        (DataComponentType::Bees, [var(1), occupant].concat())
+    };
+    let source = ("minecraft:sulfur_cube", "minecraft:cinnabar");
+    let target = ("minecraft:slime", "minecraft:granite");
+    for (kind, value, component, expected) in [
+        (data(776, source), data(775, target)),
+        (bees(776, source), bees(775, target)),
+    ]
+    .map(|(sent, got)| (sent.0, sent.1, got.0, got.1))
+    {
+        let stack = stack_of(apple(776), &[(newer_id(kind), value)], &[]);
+        assert_eq!(
+            stack_down(&stack),
+            (
+                stack_of(apple(775), &[(older_id(component), expected)], &[]),
+                0
+            ),
+            "{component:?}"
+        );
+    }
+}

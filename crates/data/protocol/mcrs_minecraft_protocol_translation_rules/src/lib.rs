@@ -124,6 +124,7 @@ pub use stack::AdvancementPosition;
 pub use stack::Component;
 pub use stack::Count;
 pub use stack::MissingComponent;
+pub use stack::NbtComponent;
 pub use stack::RecipeRules;
 pub use stack::RemovalCut;
 pub use stack::SplicePatch;

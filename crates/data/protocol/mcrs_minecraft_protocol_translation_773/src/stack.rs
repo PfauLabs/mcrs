@@ -19,11 +19,11 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, mapped_component, no_prelude,
+    AdvancementPosition, Count, MissingComponent, NbtComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
-use crate::{body, saved};
+use crate::saved;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 const TYPED: u8 = 1;
@@ -64,7 +64,6 @@ fn patch<'a>(
 enum Special {
     BlockPredicates,
     Consumable,
-    BlockEntity,
 }
 
 fn special(hop: Direction, key: DataComponentType) -> Option<Special> {
@@ -73,7 +72,6 @@ fn special(hop: Direction, key: DataComponentType) -> Option<Special> {
             Some(Special::BlockPredicates)
         }
         DataComponentType::Consumable if hop == Direction::Down => Some(Special::Consumable),
-        DataComponentType::BlockEntityData if hop == Direction::Down => Some(Special::BlockEntity),
         _ => None,
     }
 }
@@ -110,6 +108,13 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn special(&self, component: ComponentType) -> Option<Special> {
         special(self.hop(), self.core.component_key(component)?)
+    }
+
+    fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
+        let down = self.hop() == Direction::Down;
+        self.core
+            .nbt_component(&saved::HOVERS, component)
+            .filter(|_| down)
     }
 
     fn record(&self, walk: WireCheck<'_>, node: NodeId) -> Result<&'static [Field], ShapeError> {
@@ -211,7 +216,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters_debug_stick(component)
+        self.special(component).is_some()
+            || self.nbt_component(component).is_some()
+            || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -230,12 +237,12 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.special(component) {
             Some(Special::BlockPredicates) => self.block_predicates(walk, root, input, level),
             Some(Special::Consumable) => self.consumable(walk, root, input, level),
-            Some(Special::BlockEntity) => {
-                self.core.rewrite_nbt(walk, root, input, level, |compound| {
-                    body::WALK.compound(&saved::HOVERS, compound)
-                })
-            }
-            None => walk.value(root, input, level, self),
+            None => match self.nbt_component(component) {
+                Some(nbt) => self
+                    .core
+                    .convert_nbt(&saved::HOVERS, nbt, walk, root, input, level),
+                None => walk.value(root, input, level, self),
+            },
         }
     }
 

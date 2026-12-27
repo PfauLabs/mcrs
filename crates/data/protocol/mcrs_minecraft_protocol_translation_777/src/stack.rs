@@ -18,8 +18,6 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -27,6 +25,7 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::Count;
 use mcrs_minecraft_protocol_translation_rules::MissingComponent;
+use mcrs_minecraft_protocol_translation_rules::NbtComponent;
 use mcrs_minecraft_protocol_translation_rules::RecipeRules;
 use mcrs_minecraft_protocol_translation_rules::RemovalCut;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
@@ -39,16 +38,11 @@ use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
 use crate::configuration::HOVERS;
-use crate::configuration::saved;
 
 const TOOLTIP_DISPLAY: ComponentType =
     ComponentType(DataComponentType::TooltipDisplay.id().number());
 const CONSUMABLE: ComponentType = ComponentType(DataComponentType::Consumable.id().number());
 const EQUIPPABLE: ComponentType = ComponentType(DataComponentType::Equippable.id().number());
-const ENTITY_DATA: ComponentType = ComponentType(DataComponentType::EntityData.id().number());
-const BLOCK_ENTITY_DATA: ComponentType =
-    ComponentType(DataComponentType::BlockEntityData.id().number());
-const BEES: ComponentType = ComponentType(DataComponentType::Bees.id().number());
 
 pub(crate) static RULES: StackRules = StackRules {
     patch,
@@ -81,15 +75,6 @@ fn patch<'a>(
     shapes.patch(input, level, &mut Splice::new(core))
 }
 
-fn map_saved(compound: &mut NbtCompound) -> u64 {
-    let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-    let lost = saved(&mut tag);
-    if let NbtTag::Compound(mapped) = tag {
-        *compound = mapped;
-    }
-    lost
-}
-
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Direction,
@@ -109,6 +94,11 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             core,
             hop,
         }
+    }
+
+    fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
+        let down = self.hop == Direction::Down;
+        self.core.nbt_component(&HOVERS, component).filter(|_| down)
     }
 
     fn insert(&mut self, at: &'a [u8], value: &impl Encode) -> Result<(), ShapeError> {
@@ -259,10 +249,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     fn takes(&self, component: ComponentType) -> bool {
         matches!(
             self.native(component),
-            Some(
-                TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE | ENTITY_DATA | BLOCK_ENTITY_DATA | BEES
-            )
-        ) || self.core.filters_debug_stick(component)
+            Some(TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE)
+        ) || self.nbt_component(component).is_some()
+            || self.core.filters_debug_stick(component)
     }
 
     fn value(
@@ -279,13 +268,12 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.native(component) {
             Some(TOOLTIP_DISPLAY) => self.tooltip(walk, root, input, level),
             Some(CONSUMABLE | EQUIPPABLE) => self.sounds(walk, root, input, level),
-            Some(ENTITY_DATA | BLOCK_ENTITY_DATA) if self.hop == Direction::Down => {
-                self.core.rewrite_nbt(walk, root, input, level, map_saved)
-            }
-            Some(BEES) if self.hop == Direction::Down => {
-                self.core.bee_data(walk, root, input, level, map_saved)
-            }
-            _ => walk.value(root, input, level, self),
+            _ => match self.nbt_component(component) {
+                Some(nbt) => self
+                    .core
+                    .convert_nbt(&HOVERS, nbt, walk, root, input, level),
+                None => walk.value(root, input, level, self),
+            },
         }
     }
 
