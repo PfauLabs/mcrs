@@ -36,6 +36,9 @@ use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::support::{dropped, replies, set_host};
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+
+const DAMAGE: Id<DamageType> = Id::checked(0, 1).expect("an id");
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
@@ -272,7 +275,7 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
         .single(world)
         .unwrap();
     for (causing, gold) in [(None, false), (Some(player), true)] {
-        let mut source = DamageSource::of(Id::checked(0, 1).expect("an id"));
+        let mut source = DamageSource::of(DAMAGE);
         source.cause.causing = causing;
         let found = (0..400).any(|death| {
             let position = DVec3::new(

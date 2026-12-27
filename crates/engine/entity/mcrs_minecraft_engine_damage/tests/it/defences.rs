@@ -98,7 +98,7 @@ fn a_hit_reads_the_immunity_of_the_type_and_the_armor_of_a_target_spawned_before
             scene::request(
                 entity,
                 10.0,
-                damage_type.number(),
+                damage_type,
                 WriterKey::Command { sequence: 0 },
             ),
         );

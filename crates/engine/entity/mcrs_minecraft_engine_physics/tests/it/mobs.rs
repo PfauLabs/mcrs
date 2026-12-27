@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
@@ -37,6 +38,8 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_resource_id::Id;
+
+const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
 
 fn pig(scene: &mut TestScene, id: u32, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
@@ -279,10 +282,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     );
 
     scene
-        .hit(
-            first,
-            Hit::new(100.0, DamageSource::of(Id::checked(0, 8).expect("an id"))),
-        )
+        .hit(first, Hit::new(100.0, DamageSource::of(DAMAGE)))
         .expect("the mob has a key and a body");
     scene.step();
     let outcome = (scene.app.world().resource::<Messages<Damaged>>())
