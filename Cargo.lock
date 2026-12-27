@@ -13455,7 +13455,6 @@ dependencies = [
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
- "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_entity_query",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob",
