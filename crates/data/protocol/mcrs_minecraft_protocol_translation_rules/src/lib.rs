@@ -166,3 +166,4 @@ pub use text::never_changes;
 pub use text::remove_hovers;
 pub use text::substitute_key;
 pub use text::substitute_of;
+pub use text::valid_uuid;

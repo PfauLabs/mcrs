@@ -484,3 +484,36 @@ fn the_up_hop_gives_each_sound_in_nbt_its_26_3_meaning() {
         }
     }
 }
+
+#[test]
+fn a_hover_with_no_valid_id_or_count_or_uuid_leaves_its_text_going_up() {
+    let sent = |protocol, hover: &str| {
+        let json = format!(r#"{{"text":"t","hover_event":{hover}}}"#);
+        let name = vec![Component("custom_name"), Nbt(json.leak())];
+        bytes(protocol, &stack("apple", &[name]))
+    };
+    let kept = |protocol| {
+        let name = vec![Component("custom_name"), Nbt(r#"{"text":"t"}"#)];
+        bytes(protocol, &stack("apple", &[name]))
+    };
+    let refused = [
+        r#"{"action":"show_item","id":5}"#,
+        r#"{"action":"show_item","count":1}"#,
+        r#"{"action":"show_item","id":"minecraft:apple","count":"x"}"#,
+        r#"{"action":"show_item","id":"minecraft:apple","count":0}"#,
+        r#"{"action":"show_entity","uuid":"00000000-0000-0000-0000-000000000001"}"#,
+        r#"{"action":"show_entity","id":5,"uuid":"00000000-0000-0000-0000-000000000001"}"#,
+        r#"{"action":"show_entity","id":"minecraft:pig"}"#,
+        r#"{"action":"show_entity","id":"minecraft:pig","uuid":"x"}"#,
+    ];
+    for hover in refused {
+        assert_eq!(up(&sent(777, hover)), Ok(kept(778)), "{hover}");
+    }
+    let valid = [
+        r#"{"action":"show_item","id":"minecraft:apple","count":2}"#,
+        r#"{"action":"show_entity","id":"minecraft:pig","uuid":"00000000-0000-0000-0000-000000000001"}"#,
+    ];
+    for hover in valid {
+        assert_eq!(up(&sent(777, hover)), Ok(sent(778, hover)), "{hover}");
+    }
+}

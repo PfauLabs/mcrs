@@ -32,8 +32,10 @@ use mcrs_minecraft_text::field_name::{
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
     SPRITE, TEXT, TRANSLATE, TYPE, UUID, VALUE, WITH,
 };
+use mcrs_minecraft_text::parse_hyphenated_uuid;
 use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
+const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
 const HIDDEN_COMPONENTS: &str = "hidden_components";
@@ -592,6 +594,7 @@ impl NbtRules {
         };
         same_key(LOCK, text)
             || text == COMPONENTS
+            || hop == Direction::Up && (text == SHOW_ITEM || text == SHOW_ENTITY)
             || self.fields.iter().any(|row| (row.holds)(text))
             || hop == Direction::Down
                 && (self.marks_rewrite(string)
@@ -639,6 +642,9 @@ impl NbtRules {
                     if never_changes(name) {
                         return true;
                     }
+                    if name == HOVER_EVENT {
+                        return self.keeps_hover(child, &mut lost);
+                    }
                     if same_key(LOCK, name) {
                         return self.keeps_lock(Direction::Up, child, &mut lost);
                     }
@@ -656,6 +662,31 @@ impl NbtRules {
             _ => {}
         }
         lost
+    }
+
+    fn keeps_hover(&self, event: &mut NbtTag, lost: &mut u64) -> bool {
+        if let NbtTag::Compound(hover) = event {
+            match hover.get_string(ACTION) {
+                Some(SHOW_ITEM) => {
+                    let dropped = self.stack(Direction::Up, hover);
+                    let Ok(dropped) = dropped else {
+                        *lost = lost.saturating_add(1);
+                        return false;
+                    };
+                    *lost = lost.saturating_add(dropped);
+                    return true;
+                }
+                Some(SHOW_ENTITY)
+                    if hover.get_string(ID).is_none() || !valid_uuid(hover.get(UUID)) =>
+                {
+                    *lost = lost.saturating_add(1);
+                    return false;
+                }
+                _ => {}
+            }
+        }
+        *lost = lost.saturating_add(self.up_forms(event));
+        true
     }
 
     fn apply_fields(&self, hop: Direction, compound: &mut NbtCompound) -> u64 {
@@ -1005,6 +1036,17 @@ pub fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
             visit(text);
         }
         _ => {}
+    }
+}
+
+pub fn valid_uuid(value: Option<&NbtTag>) -> bool {
+    match value {
+        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
+        Some(NbtTag::List(ints)) => {
+            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
+        }
+        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
+        _ => false,
     }
 }
 

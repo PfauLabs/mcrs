@@ -7,15 +7,13 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
-    SoundRule, TextForm, ValueRule, full_key, substitute_key,
+    SoundRule, TextForm, ValueRule, full_key, substitute_key, valid_uuid,
 };
-use mcrs_minecraft_text::parse_hyphenated_uuid;
 
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
 
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
-const UUID_INTS: usize = 4;
 const ENTITY_DATA: &str = "entity_data";
 const ID: &str = "id";
 
@@ -27,7 +25,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     finish: None,
     conversions: &CONVERSIONS,
     fields: &[],
-    uuid: Some(int_or_hyphenated_uuid),
+    uuid: Some(valid_uuid),
     atlases: &[],
     objects: ObjectContent::Literal,
     removed_clicks: &[],
@@ -77,17 +75,6 @@ static WALK: CompoundWalk<()> = CompoundWalk {
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
     WALK.tag(&HOVERS, Direction::Down, tag, ())
-}
-
-fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
-    match value {
-        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
-        Some(NbtTag::List(ints)) => {
-            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
-        }
-        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
-        _ => false,
-    }
 }
 
 fn skin_patch(hop: Direction, profile: &mut NbtTag) -> Result<u64, Refused> {
