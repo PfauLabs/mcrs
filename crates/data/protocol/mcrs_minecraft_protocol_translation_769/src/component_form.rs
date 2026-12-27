@@ -59,7 +59,7 @@ const ACTIVE: &str = "active";
 const AWAKE: &str = "awake";
 const UPROOTED: &str = "uprooted";
 
-pub(crate) static CONVERSIONS: [ValueRule; 10] = [
+pub(crate) static CONVERSIONS: [ValueRule; 9] = [
     ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
         convert: modifiers,
@@ -87,10 +87,6 @@ pub(crate) static CONVERSIONS: [ValueRule; 10] = [
     ValueRule {
         place: Place::Component(DataComponentType::BlockState),
         convert: block_state,
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::DebugStickState),
-        convert: |hop, state| Ok(debug_stick(hop, state)),
     },
     ValueRule {
         place: Place::Predicate(DataComponentPredicateType::AttributeModifiers),

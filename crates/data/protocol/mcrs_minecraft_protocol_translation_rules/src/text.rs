@@ -961,12 +961,7 @@ impl SavedSink for Walker<'_> {
         }
         let stick = component == Some(DataComponentType::DebugStickState);
         let place = component.map(Place::Component);
-        let ruled = self
-            .rules
-            .conversions
-            .iter()
-            .any(|rule| Some(rule.place) == place);
-        let converted = if stick && !ruled {
+        let converted = if stick {
             self.rules.debug_stick(self.hop, value)
         } else {
             self.rules.convert(self.hop, place, value)
