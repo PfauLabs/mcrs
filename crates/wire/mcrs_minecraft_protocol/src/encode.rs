@@ -238,11 +238,17 @@ impl PackedPacket {
         threshold: CompressionThreshold,
         encoder: &mut PacketEncoder,
     ) -> Result<Self, FrameError> {
-        let packed_at = if threshold.is_on() { PACKED } else { threshold };
-        encoder.clear();
-        encoder.append_encoded(packet, packed_at)?;
-        let bytes = Bytes::copy_from_slice(encoder.framed());
-        encoder.clear();
+        let (packed_at, bytes) = if threshold.is_on() {
+            encoder.clear();
+            encoder.append_encoded(packet, PACKED)?;
+            let bytes = Bytes::copy_from_slice(encoder.framed());
+            encoder.clear();
+            (PACKED, bytes)
+        } else {
+            let mut framed = Vec::new();
+            append_frame(&mut framed, packet, threshold, &mut None)?;
+            (threshold, Bytes::from(framed))
+        };
         let mut head = [0; VarInt::MAX_SIZE];
         for (head, &byte) in head.iter_mut().zip(packet) {
             *head = byte;
