@@ -108,7 +108,6 @@ impl<T: FrameTransform> FrameBuffers<T> {
         let Self {
             translated,
             translation,
-            ..
         } = self;
         translated.clear();
         let written = transform.outbound(packet, subjects, translated, translation)?;
@@ -127,7 +126,6 @@ impl<T: FrameTransform> FrameBuffers<T> {
         let Self {
             translated,
             translation,
-            ..
         } = self;
         translate_records(records, translated, |packet, out| {
             transform.outbound(packet, subjects, out, translation)
@@ -204,8 +202,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let start = self.records.len();
         write_record(&mut self.records, packet).map_err(AppendError::Encode)?;
         self.translate_from(start, buffers)?;
-        self.push_fact();
-        self.bound_records();
+        self.end_packet();
         Ok(())
     }
 
@@ -218,8 +215,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let start = self.records.len();
         write_headed_record(&mut self.records, head, body).map_err(AppendError::Encode)?;
         self.translate_from(start, buffers)?;
-        self.push_fact();
-        self.bound_records();
+        self.end_packet();
         Ok(())
     }
 
@@ -232,11 +228,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         &mut self,
         start: usize,
         buffers: &mut FrameBuffers<T>,
-    ) -> Result<Translated, AppendError> {
+    ) -> Result<(), AppendError> {
         let FrameBuffers {
             translated,
             translation,
-            ..
         } = buffers;
         translated.clear();
         let encoded = self
@@ -247,11 +242,11 @@ impl<T: FrameTransform> WriterQueue<T> {
             .transform
             .outbound(encoded, Subjects::Any, translated, translation);
         match written {
-            Ok(Translated::Unchanged) => Ok(Translated::Unchanged),
+            Ok(Translated::Unchanged) => Ok(()),
             Ok(Translated::Written) => {
                 self.records.truncate(start);
                 self.records.extend_from_slice(translated);
-                Ok(Translated::Written)
+                Ok(())
             }
             Err(fault) => {
                 self.records.truncate(start);
@@ -276,6 +271,10 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append_translated(&mut self, records: &[u8]) {
         self.records.extend_from_slice(records);
+        self.end_packet();
+    }
+
+    fn end_packet(&mut self) {
         self.push_fact();
         self.bound_records();
     }
@@ -362,11 +361,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         match translated {
             Translated::Unchanged => {
                 write_raw_record(&mut self.records, output).map_err(AppendError::Encode)?;
-                self.push_fact();
-                self.bound_records();
             }
-            Translated::Written => self.append_translated(output),
+            Translated::Written => self.records.extend_from_slice(output),
         }
+        self.end_packet();
         Ok(())
     }
 
@@ -914,7 +912,6 @@ impl<T: FrameTransform> FrameWriter<T> {
         let FrameBuffers {
             translated: record,
             translation,
-            ..
         } = &mut **self.buffers.get_or_insert_default();
         record.clear();
         let encoded = match state {
@@ -940,7 +937,6 @@ impl<T: FrameTransform> FrameWriter<T> {
         let FrameBuffers {
             translated,
             translation,
-            ..
         } = &mut **self.buffers.get_or_insert_default();
         translated.clear();
         match self.transform.frame(packet, translated, translation) {
