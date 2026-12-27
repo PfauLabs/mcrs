@@ -50,8 +50,8 @@ The author read the facts at commit `151dcb4f7`. Each `cargo tree` command ran w
 | `random_step` | 115 | `random_step`, `TileRun`, `TileScratch` |
 | `region` | 54 | the private bounds and colour of a tile |
 | `section` | 20 | the private section order and two size helpers |
-| `shard` | 111 | `BlockShard`, `KernelConfig`, `Env`, `Phase`, `PlaceInput`, `StepAt` |
-| `step` | 304 | `step`, `write_cells`, `place` |
+| `shard` | 111 | `BlockShard`, `KernelConfig`, `Env`, `Phase`, `PhaseInput`, `StepAt` |
+| `step` | 304 | `step` |
 | `tick_queue` | 505 | `TickQueue`, `PositionedTick`, `SavedTick`, `SectionTicks`, `SectionTicksRef`, `Collected`, `Queued` |
 | `tile_task` | 189 | the private task of one tile |
 
@@ -92,8 +92,8 @@ The tree of `engine_columns` holds `mcrs_voxel`, `core`, `random_tick`, `schedul
 | `random_step` | `random_step`, `TileRun`, `TileScratch` | `engine_block` |
 | `region` | none; the file is private | |
 | `section` | none; the file is private | |
-| `shard` | `BlockShard`, `Env`, `Phase`, `PlaceInput`, `StepAt`; `KernelConfig` | `engine_block`; `server` |
-| `step` | `step`, `write_cells`, `place` | `engine_block` |
+| `shard` | `BlockShard`, `Env`, `Phase`, `PhaseInput`, `StepAt`; `KernelConfig` | `engine_block`; `server` |
+| `step` | `step` | `engine_block` |
 | `tick_queue` | `TickQueue`, `SavedTick`, `SectionTicksRef` | `engine_block` |
 | `tile_task` | none; the file is private | |
 

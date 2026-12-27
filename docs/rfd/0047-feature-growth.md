@@ -112,7 +112,7 @@ this plugin. RFD 43, step 6, moves the plugin to `vanilla_worldgen_features`.
   implementations of the contract are `BlockSupport` and the empty host `InertBlocks`. Since
   [RFD 6](0006-host-dimension-boundary.md), section "Baked tables", `BlockTablesPlugin` makes `B`
   in the host, one time for all dimension worlds.
-- `random_step` of `simulation` runs the random ticks of each tile in parallel, over the
+- `Env::random_step` of `simulation` runs the random ticks of each tile in parallel, over the
   volume `OverlaidVolume` of `overlay.rs`. A random pick whose `reach` does not fit its tile, or
   that leaves its tile, is undone. It runs again after the tiles, in one serial pass on the
   shard (`random_hit`, `reruns`). The region of a tile in `region.rs` is 128 blocks wide: an
@@ -130,10 +130,8 @@ this plugin. RFD 43, step 6, moves the plugin to `vanilla_worldgen_features`.
 
 - `engine_block` turns the packet of a use on a block into the event `UseItemOnRequest`.
 - `BlockPlacePlugin` of `vanilla_block_place` is a dimension plugin. Its observer handles the
-  event when the packet arrives, reads the blocks through `WorldView`, and writes
-  `BlockSetRequest` with a flag word.
-- `run_block_simulation` reads `BlockSetRequest` in `TickSet::WorldWrite`. It writes a request
-  for a column of another partition into the outbox of that partition.
+  event when the packet arrives, reads the blocks through `WorldView`, and queues a turn of
+  `apply_blocks` ([RFD 65](0065-block-rules-and-placement-writes.md)).
 
 ### The specification
 
@@ -256,7 +254,7 @@ runs inside the step.
 1. An observer of `vanilla_growth` handles `UseItemOnRequest`. When the
    item in the hand is `minecraft:bone_meal`, it writes `FertilizeRequest` of `engine_block`:
    the dimension, the target, and a ticket that names the entity and the hand.
-2. `run_block_simulation` reads the requests with `BlockSetRequest`. The step runs each request
+2. `run_block_simulation` reads the requests. The step runs each request
    in its serial phase, in the order of arrival. It calls the hook `fertilize` of the block
    contract with the target, its state and the dimension random. The hook returns `NotValid`
    or `Used`.
@@ -446,7 +444,7 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 | `growth` in layer 4, beside `falling_block` | `AGENTS.md` places a behaviour without Bevy in layer 6. The table is vanilla content, not a generic kernel. Open question 3 asks the owner. |
 | One crate for the rules and the plugin | The rules then pull Bevy, and the profile "Kernel caller" cannot take them. |
 | `LiveVolume` in its own crate | One type with one user is a crate for one helper. A second live user moves it (see "What would reopen this"). |
-| The bone meal use as a batch of `BlockSetRequest` from a plugin system | A placement reads its own writes, and a put back needs the state before the removal. The plugin then needs a second volume that buffers writes: a second write mechanism. |
+| The bone meal use as a list of block writes from a plugin system | A placement reads its own writes, and a put back needs the state before the removal. The plugin then needs a second volume that buffers writes: a second write mechanism. |
 | The test and the roll in the input system, the action in the step | The test and the action then read the dimension at two times, against GRO-PLC-003. |
 | A generic hook "use an item on a block" | No second user exists. Open question 4 asks the owner. |
 | `dyn` for the dispatch or the volume | `AGENTS.md` forbids a trait object. |

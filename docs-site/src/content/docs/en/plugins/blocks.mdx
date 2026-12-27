@@ -91,7 +91,7 @@ To place by your own rules, leave it out of the group with `disable::<VanillaBlo
 
 To change blocks from your own observer, use the same commands. `BlockCommandsExt` of `mcrs_minecraft_engine_block` adds `apply_blocks` and `apply_blocks_then` to `Commands`. A `BlockTurn` is a break (`Break`), a placement (`Place`) or a list of writes (`Write`). The types `PlaceWrite` and `CellWrite` come from `mcrs_minecraft_simulation`. The turn completes with its drops and neighbour updates before the next packet. `apply_blocks_then` also runs your system with a `TurnResult`: a `TurnReport` or a `TurnError`. The blocks are already written at that point: if your system cannot run, for example because a resource is missing, the engine logs an error and the blocks stay.
 
-The message `BlockSetRequest` is for a write that can wait. The block tick applies it at the end of the tick.
+To set one block, use `commands.apply_blocks(BlockTurn::set(pos, state))`. It is the same command for a system, an observer and the vanilla falling blocks. A read after the command applies sees the new block.
 
 ### Reach follows the pose of the player
 
@@ -126,13 +126,13 @@ The drops are data. A data pack that changes the loot table of a block changes w
 
 The server calls both functions once, when the app finishes its build, and all dimension worlds share the result. Add your `BlockTablesPlugin` after the plugin that loads the registries, for example after `MinecraftServerPlugins`. If a registry resource is missing, the server logs an error and stops.
 
-The behaviour implements `BlockBehaviour`, and the drops implement `BlockDrops`. The vanilla behaviour is `SupportAndConnections` of `mcrs_minecraft_block_support`, and the vanilla drops are `VanillaBlockDrops`. `BlockSupport` alone handles only the loss of support, so it refuses every placement. To replace the rules, disable `VanillaBlocksPlugin` and add your own `BlockTablesPlugin`. This example keeps the vanilla behaviour and drops nothing:
+The behaviour implements `BlockBehaviour`, and the drops implement `BlockDrops`. The vanilla behaviour is `SupportAndConnections` of `mcrs_minecraft_block_support`, and the vanilla drops are `VanillaBlockDrops`. `BlockSupport` alone handles only the loss of support, so it refuses every placement and breaks only the hit half of a door. The method `other_part` of `BlockBehaviour` names the block that breaks together with the hit block. To replace the rules, disable `VanillaBlocksPlugin` and add your own `BlockTablesPlugin`. This example keeps the vanilla behaviour and drops nothing:
 
 ```rust
 use bevy_app::PluginGroup;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
-    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+    BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_engine_block::{BakedDrops, BlockBake, BlockTablesPlugin};
 use mcrs_minecraft_engine_block_update::{BlockDrops, NoBlockLoot};
@@ -152,6 +152,7 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
         support,
         connections: BlockConnections::bake(blocks, registries),
         placing: BlockPlacing::bake(blocks),
+        parts: BlockParts::bake(blocks),
     }
 }
 

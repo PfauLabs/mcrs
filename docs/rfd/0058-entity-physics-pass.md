@@ -52,10 +52,11 @@ The design before this RFD had these faults.
 Each statement is a read of the code unless it says otherwise.
 
 - The kernel reads the block storage in place, through `BlockWorld` over `WorldView`.
-- A block write is a turn of `apply_blocks` or a `BlockSetRequest`. A placement or a break of a player
+- A block write of a system is a turn of `apply_blocks`. A placement or a break of a player
   is in the world before the next packet of the dimension ([RFD 65](0065-block-rules-and-placement-writes.md)).
-  `run_block_simulation` applies the other writes in `TickSet::WorldWrite`. So the pass and the AI
-  read the blocks of the end of the previous tick with the writes of the players of this tick.
+  `run_block_simulation` runs the block ticks in `TickSet::WorldWrite`. So the pass and the AI
+  read the blocks of the end of the previous tick with the writes of the players of this tick. The pass
+  also reads the cells that the falling blocks of this tick left.
 - The AI applies a decision in the tick in which it makes it. It runs after `TickSet::ClientInput`
   and before `TickSet::Simulate` (AIT-LAG-013).
 - No crate has a passenger or a vehicle relation.

@@ -54,11 +54,11 @@ takes one `BlockTurn`: `Break`, `Place` or `Write`. A dig that finishes in a tic
 at its own turn, in `TickSet::ClientInput`. `/fill` uses `Write` with its list of positions. One turn does
 these steps:
 
-1. For a break, it reads the block, finds the other half of a door, a bed or a plant, and sends the
-   effects. It rolls the drops of the break, because a loot condition reads both halves. A dig that
-   ends later names the state that it expects, and the turn does nothing when the block is another one.
-2. It applies the writes or the placement with the cascades. This is the phase `Ingress` of the
-   kernel.
+1. It gives the action to the kernel. The kernel applies the writes, the placement or the break with
+   the cascades.
+2. For a break, it sends the effects and rolls the drops from the outcome of the kernel. A loot
+   condition reads both halves of a door or a plant as they were before the break. The output of the
+   kernel holds the old state of each written position, so the roll needs no copy of the world.
 3. It removes each replaced block entity.
 4. It sends `BlockPlaced` and the drops of the cascades.
 5. For a break that changed the world, it triggers the event `BlockBroken` with the rolled drops. An
@@ -66,7 +66,7 @@ these steps:
 6. It gives a `TurnReport` or a `TurnError` to the answer system of the caller, when there is one.
 
 One turn is one registered Bevy system, `take_turn`. The block tick is another system. Both use the
-same functions for a phase of the kernel and for the hand-off of its output.
+same stepper of the kernel and the same hand-off of its output.
 
 An observer of `BlockBroken` can queue a turn, for example to break the rest of a tree. That turn runs
 at once, and its caller gets the result at once. Its own `BlockBroken` waits in the queue
@@ -81,12 +81,9 @@ Two breaks at one position in one tick must not roll the same drops. So the seed
 number of the turn. The dimension counts its turns, and no change of the game time resets the count.
 The block tick has the number 0.
 
-`BlockSetRequest` stays for a writer that wants the end of the tick, such as a falling block that
-lands. Only the block tick reads it.
-
 The block tick runs once in each server tick, in `TickSet::WorldWrite`: the scheduled block ticks,
-the fluid ticks, the random ticks and the block events. It first applies each `BlockSetRequest`. It
-sends one broadcast of the changed blocks for the tick.
+the fluid ticks, the random ticks and the block events. It sends one broadcast of the changed blocks
+for the tick.
 
 A turn runs at the game time of the last block tick (`block-simulation.md`, SIM-TICK-001).
 `BlockSimulation` stores that time. Thus a tick that the action of a player schedules with a delay of 1
@@ -110,14 +107,15 @@ build without link-time optimization, with no sockets and no mobs.
 ### A placement is an input of the kernel
 
 The kernel message `Set` carries one `WriteKind`, defined in `mcrs_minecraft_block_behaviour`. The
-kinds are `Set` and `Adapt`. A placement is not a message. The kernel has three entries:
+kinds are `Set` and `Adapt`. A placement and a break are not messages. The kernel runs on an `Env`:
+the facts, the behaviour, the order and the limits. `Env` has these methods:
 
-- `step` runs one phase of the block tick on its inbound messages.
-- `write_cells` applies the `CellWrite` list of a break or of a command. It reads the list of the
-  caller, so a large fill makes no copy as messages.
-- `place` applies one `PlaceWrite` with its cascade limit. Only this entry reads the bodies in the
-  way. The `PlaceWrite` has the `PlaceRequest`, the UUID of the placer and the box of the placer at
-  the turn.
+- `step` and `random_step` run the phases of the block tick.
+- `write_cells` applies a `CellWrite` list. It reads the list of the caller, so a large fill makes no
+  copy as messages.
+- `place` applies one `PlaceWrite`. Only this method reads the bodies in the way. The `PlaceWrite`
+  has the `PlaceRequest`, the UUID of the placer and the box of the placer at the turn.
+- `break_block` breaks one block with its other half.
 
 The update flags keep only the bits of the game.
 
@@ -136,7 +134,7 @@ the same connections. A block rule of another type must keep the two hooks consi
 The command `/fill` without `strict` produces `Adapt`. It builds `listed` from the properties that
 the command text names, through `BlockProperties::index_of`. A position that the mode `hollow`
 empties is an `Adapt` with an empty set. The kernel keeps the position of each `Adapt` that changed a
-state. At the end of the ingress of the step, it makes the neighbour updates and the comparator updates of
+state. At the end of `write_cells`, it makes the neighbour updates and the comparator updates of
 these positions, in the order of the writes. One command is one turn, so these updates run after all
 writes of the command. A command with `strict` sends `Set` with the flags of CMD-FILL-007.
 
@@ -186,8 +184,7 @@ The reasons:
   earlier writes itself. That is a second kernel.
 - A bit for a concept of mcrs in a value that mirrors the game makes each reader mask it.
 
-The turn of a player action holds the writes of that action only. The block tick holds the deferred
-writes in the order of arrival.
+The turn of an action holds the writes of that action only.
 
 The earlier text ordered the breaks of a tick before the placements of the tick. **Superseded** by the
 section "Each player action runs before the next packet".
@@ -247,10 +244,46 @@ the item when the packet arrived and returned it after a refusal. It gave the an
 `TickSet::WorldWrite`, after all requests of the tick, and it ordered that answer after the answer of
 the fill command.
 
+### One break contract
+
+`Env::break_block` takes a position and, for a dig that ends later, the expected state. The break does
+nothing when the block is another one. The method does these steps:
+
+1. It reads the block.
+2. It asks the hook `BlockBehaviour::other_part` for the other half of a door, a bed or a tall plant
+   (BRK-PRT-001). The default hook returns no part.
+3. It calculates the state that each part leaves: the block of its fluid, or air (BRK-ACK-003). Water
+   and lava leave themselves, except the levels 9 to 15, which leave level 8 (BRK-ACK-004, BRK-ACK-005). This
+   is the rule of a block that loses its support, so the kernel has one function for both.
+4. It writes the part that is not the main part, and then the main part.
+
+The kernel puts `Broken` in its output: the two parts with their old states and the states that they
+leave. The effects, the drops and `BlockBroken` come from this value. The vanilla hook reads
+`BlockParts` of `mcrs_minecraft_block_support`, one row for each state, so the turn reads no property
+by its name.
+
+The reason: which blocks have two halves is behaviour of the game. In the engine, that rule applied to
+each block with the property `half`, also when a plugin had replaced the block rules.
+
+### A falling block is a turn
+
+The start and the landing of a falling block each take a turn of `apply_blocks`. The turns run in the
+order of the positions. A landing reads the world at its turn. When an earlier landing filled the
+cell, the plugin decides the landing again from the world.
+
+An earlier version sent the message `BlockSetRequest`, and the next block tick applied it. Two defects
+followed:
+
+- The second landing on one cell had to imitate the write of the first one.
+- The write ran at the time of the next block tick, so a scheduled tick after it came one tick late. A
+  column of sand falls 2 ticks apart (FBK-SPN-001).
+
+The message is gone, so `apply_blocks` is the only way to write a block from a system.
+
 ### The cascade of each write completes before the next write
 
-The kernel applies one message with its shape updates and its neighbour updates. Then it applies the
-next message. This is the semantics of one set outside a chain in the game (`block-simulation.md`,
+The kernel applies one write with its shape updates and its neighbour updates. Then it applies the
+next write. This is the semantics of one set outside a chain in the game (`block-simulation.md`,
 SIM-NBR-003). The result of a write then does not depend on the writes after it in the same tick.
 
 ### The overlay of pending writes serves the breaks
@@ -271,8 +304,7 @@ properties of the overlay:
 
 The overlay stays because a break still reads the world at the handling: the state that it hits,
 the other part of a door or a bed, the dig rate and the old state of the level event. The drops and
-`BlockBroken` come from these reads. A break becomes a kernel message only with a break hook and with
-drops and events that come from its outcome.
+`BlockBroken` come from these reads.
 
 ### The engine owns the bake
 

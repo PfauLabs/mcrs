@@ -39,7 +39,7 @@ import Example from '~/components/Example.astro';
 
 Чтобы менять блоки из своего наблюдателя, используйте те же команды. `BlockCommandsExt` из `mcrs_minecraft_engine_block` добавляет к `Commands` методы `apply_blocks` и `apply_blocks_then`. `BlockTurn` - это ломание (`Break`), установка (`Place`) или список записей (`Write`). Типы `PlaceWrite` и `CellWrite` находятся в `mcrs_minecraft_simulation`. Действие завершается вместе с дропом и обновлениями соседей до следующего пакета. `apply_blocks_then` затем запускает вашу систему с `TurnResult`: это `TurnReport` или `TurnError`. Блоки к этому моменту уже записаны: если ваша система не может запуститься, например нет нужного ресурса, движок пишет ошибку в лог, а блоки остаются.
 
-Сообщение `BlockSetRequest` нужно для записи, которая может подождать. Ее выполняет блочный тик в конце тика.
+Чтобы поставить один блок, вызовите `commands.apply_blocks(BlockTurn::set(pos, state))`. Эта команда одна для систем, наблюдателей и ванильных падающих блоков. Чтение после выполнения команды видит новый блок.
 
 ### Дальность зависит от позы игрока
 
@@ -74,13 +74,13 @@ import Example from '~/components/Example.astro';
 
 Сервер вызывает обе функции один раз, когда приложение заканчивает сборку, и все миры измерений пользуются общим результатом. Добавляйте свой `BlockTablesPlugin` после плагина, который загружает реестры, например после `MinecraftServerPlugins`. Если ресурса с реестрами нет, сервер пишет ошибку в лог и останавливается.
 
-Поведение реализует `BlockBehaviour`, дроп - `BlockDrops`. Ванильное поведение - `SupportAndConnections` из `mcrs_minecraft_block_support`, ванильный дроп - `VanillaBlockDrops`. Один `BlockSupport` отвечает только за потерю опоры, поэтому он отклоняет любую установку блока. Чтобы заменить правила, отключите `VanillaBlocksPlugin` и добавьте свой `BlockTablesPlugin`. Этот пример оставляет ванильное поведение и ничего не роняет:
+Поведение реализует `BlockBehaviour`, дроп - `BlockDrops`. Ванильное поведение - `SupportAndConnections` из `mcrs_minecraft_block_support`, ванильный дроп - `VanillaBlockDrops`. Один `BlockSupport` отвечает только за потерю опоры, поэтому он отклоняет любую установку блока, а у двери ломает только ту половину, по которой ударили. Метод `other_part` из `BlockBehaviour` называет блок, который ломается вместе с задетым. Чтобы заменить правила, отключите `VanillaBlocksPlugin` и добавьте свой `BlockTablesPlugin`. Этот пример оставляет ванильное поведение и ничего не роняет:
 
 ```rust
 use bevy_app::PluginGroup;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
-    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+    BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_engine_block::{BakedDrops, BlockBake, BlockTablesPlugin};
 use mcrs_minecraft_engine_block_update::{BlockDrops, NoBlockLoot};
@@ -100,6 +100,7 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
         support,
         connections: BlockConnections::bake(blocks, registries),
         placing: BlockPlacing::bake(blocks),
+        parts: BlockParts::bake(blocks),
     }
 }
 
