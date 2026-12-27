@@ -171,7 +171,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
         BIOME => removed.pruned = biome(body),
         ENCHANTMENT => {
             enchantment(body);
-            potion_predicates_in(body);
+            let _uncounted = potion_predicates_in(body);
         }
         _ => {}
     }
@@ -363,8 +363,7 @@ static WALK: CompoundWalk<Preferred> = CompoundWalk {
 };
 
 pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
-    walk(tag, Way::Down);
-    keys(hovers, tag, Preferred::Item)
+    walk(tag, Way::Down).saturating_add(keys(hovers, tag, Preferred::Item))
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
@@ -558,19 +557,35 @@ fn bucket_data(hop: Direction, value: &mut NbtTag) -> Step {
     }
 }
 
-fn potion_predicates_in(tag: &mut NbtTag) {
+fn potion_predicates_in(tag: &mut NbtTag) -> u64 {
+    let mut lost = 0u64;
     each_named(tag, &mut |name, holder| {
         if name == PREDICATES {
-            potion_predicates_down(holder);
+            lost = lost.saturating_add(potion_predicates_down(holder));
         }
     });
+    lost
 }
 
-fn potion_predicates_down(predicates: &mut NbtCompound) {
+fn potion_predicates_down(predicates: &mut NbtCompound) -> u64 {
+    let mut lost = 0u64;
     predicates.child_tags.retain_mut(|(name, predicate)| {
-        !same_key(POTION_CONTENTS, name)
-            || potion_predicate(Direction::Down, predicate) != Step::Removed
+        if !same_key(POTION_CONTENTS, name) {
+            return true;
+        }
+        match potion_predicate(Direction::Down, predicate) {
+            Step::Kept => true,
+            Step::Changed { lost: degraded } => {
+                lost = lost.saturating_add(degraded);
+                true
+            }
+            Step::Removed => {
+                lost = lost.saturating_add(1);
+                false
+            }
+        }
     });
+    lost
 }
 
 fn each_named(tag: &mut NbtTag, visit: &mut impl FnMut(&str, &mut NbtCompound)) {
@@ -640,24 +655,25 @@ fn is_one_plain_item(stack: &NbtCompound) -> bool {
         && !matches!(stack.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty())
 }
 
-fn walk(tag: &mut NbtTag, way: Way) {
+fn walk(tag: &mut NbtTag, way: Way) -> u64 {
     match tag {
         NbtTag::Compound(compound) => walk_compound(compound, way),
-        NbtTag::List(list) => list.iter_mut().for_each(|child| walk(child, way)),
-        _ => {}
+        NbtTag::List(list) => list
+            .iter_mut()
+            .fold(0, |lost, child| lost.saturating_add(walk(child, way))),
+        _ => 0,
     }
 }
 
-pub(crate) fn walk_compound(compound: &mut NbtCompound, way: Way) {
+pub(crate) fn walk_compound(compound: &mut NbtCompound, way: Way) -> u64 {
+    let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
         if never_changes(name) {
             continue;
         }
         if name == SHERDS {
             match way {
-                Way::Down => {
-                    sherds(child);
-                }
+                Way::Down => lost = lost.saturating_add(sherds(child)),
                 Way::Up => sherd_stacks(child),
             }
         } else if STATE_FIELDS.contains(&name.as_str()) {
@@ -666,9 +682,10 @@ pub(crate) fn walk_compound(compound: &mut NbtCompound, way: Way) {
                 Way::Up => state_up(child),
             }
         } else {
-            walk(child, way);
+            lost = lost.saturating_add(walk(child, way));
         }
     }
+    lost
 }
 
 fn state_up(tag: &mut NbtTag) {
