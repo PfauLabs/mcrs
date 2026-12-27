@@ -118,6 +118,9 @@ for its run. `docs/clean-room.md` states when the label changes.
 One document owns each test, for example the test that an entity is in water. Other documents
 refer to its rule id and do not repeat the test.
 
+`mob-land-goals.md` owns the goals of the spider, the cave spider, the creeper, the polar bear, the
+mooshroom and the iron golem that no shared document states.
+
 ## One home for each shared translation rule
 
 A hop document `translation-<protocol>.md` states the differences between two adjacent versions. A
