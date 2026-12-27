@@ -9,7 +9,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_item::ItemCommandsExt;
+use mcrs_minecraft_engine_item::{Placement, spawn_stack};
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
@@ -119,16 +119,39 @@ pub(crate) fn drop_mob_loot(
             entity_type,
             position: death.position,
             source: death.source,
-            stacks: rolled.drain(..).flatten().collect(),
+            stacks: Vec::new(),
             cancelled: false,
         };
-        commands.queue(move |world: &mut World| release(world, drops));
+        let values: Vec<ItemStack> = rolled.drain(..).flatten().collect();
+        commands.queue(move |world: &mut World| release(world, drops, values));
     }
 }
 
-fn release(world: &mut World, mut drops: MobDeathDrops) {
+fn release(world: &mut World, mut drops: MobDeathDrops, values: Vec<ItemStack>) {
+    drops.stacks = values
+        .into_iter()
+        .filter_map(|value| {
+            let entity = world.spawn_empty();
+            let stack = entity.id();
+            spawn_stack(entity, value);
+            world.get_entity(stack).is_ok().then_some(stack)
+        })
+        .collect();
+    let rolled = drops.stacks.clone();
     world.trigger_ref(&mut drops);
+    world.flush();
+    for stack in rolled {
+        let left_out = !drops.stacks.contains(&stack);
+        if left_out && Placement::of(world, stack) == Some(Placement::Nowhere) {
+            world.despawn(stack);
+        }
+    }
     if drops.cancelled {
+        for stack in drops.stacks {
+            if Placement::of(world, stack).is_some() {
+                world.despawn(stack);
+            }
+        }
         return;
     }
     let launch = Launch {
@@ -138,6 +161,6 @@ fn release(world: &mut World, mut drops: MobDeathDrops) {
     };
     let mut commands = world.commands();
     for stack in drops.stacks {
-        commands.spawn_stack(stack).launch(launch);
+        commands.entity(stack).launch(launch);
     }
 }

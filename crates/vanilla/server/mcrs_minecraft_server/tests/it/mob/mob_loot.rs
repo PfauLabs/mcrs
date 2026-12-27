@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
+use bevy_ecs::system::Commands;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::DamageSource;
@@ -10,11 +11,12 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
+use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
@@ -98,12 +100,9 @@ fn cancel(mut drops: On<MobDeathDrops>) {
     drops.cancelled = true;
 }
 
-fn add_stone(mut drops: On<MobDeathDrops>) {
-    let stone = Kind(Item::Stone.id().number());
-    drops.stacks.push(ItemStack::new(
-        stone,
-        Count::new(1).expect("a count above 0"),
-    ));
+fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
+    let stone = commands.spawn_item(Kind(Item::Stone.id().number())).id();
+    drops.stacks.push(stone);
 }
 
 fn start(observing: Observing) -> (PlayServer, Entity) {
@@ -190,7 +189,10 @@ fn an_observer_and_a_game_rule_decide_what_a_death_drops() {
         let (mut server, operator) = start(observing);
         replies(&mut server, operator, setup);
         kill(&mut server, operator, "minecraft:chicken", table);
-        assert_eq!(dropped(server.world_in(server.dim)), drops, "{setup}");
+        let world = server.world_in(server.dim);
+        assert_eq!(dropped(world), drops, "{setup}");
+        let stacks = world.query::<&Kind>().iter(world).count();
+        assert_eq!(stacks, drops.len(), "stack entities: {setup}");
     }
 }
 
