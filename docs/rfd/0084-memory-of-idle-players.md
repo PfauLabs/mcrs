@@ -65,6 +65,10 @@ The sender of the entity packets encodes the profile entry of an unlisted player
 
 The column queues of a view also go when they are empty.
 
+The writer of a connection allocates the state of its frame hook when a batch arrives. It releases
+that state when its queue is empty. The sessions of all connections share one copy of the settings
+and of the default registry facts. A session makes its own copy only when it changes a value.
+
 ### 3. Late and early state uses sparse storage
 
 A component that a player gets after its spawn, or loses before its end, moves the player to
@@ -74,6 +78,11 @@ in two wide tables.
 Such a component uses sparse storage. Examples are `PreGame`, `Latency`, `Replicated`, `Slots`,
 `InSlot` and `MenuDrag`. Use this rule when you add a component that not every player has from
 its spawn to its end.
+
+A component that a server can remove before the player leaves also uses sparse storage. `GameProfile`
+is an example. `PlayerFileState` holds only the values that the server reads or changes. All other
+values of the player file are in `CarriedFileState`. A player has this component only when one of
+these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move
 
@@ -115,6 +124,38 @@ the grid now, so the message is gone. A dimension with only players has no grid,
 
 CI checks the server library with all three features off.
 
+### 7. A column version is held as one compressed frame
+
+The edge holds a column version as a `PackedPacket`, the compressed frame of the newest protocol. It
+does not hold the raw packet. A client of that protocol gets this frame. For each other form, a frame
+job unpacks the frame. The lane releases its unpack buffers when its jobs end.
+
+The address and the length of the frame are still the key of the frame cache. The cache entry holds
+the frame, so no other frame can have the same key while the entry exists.
+
+### 8. A queue gives the room of a wave back
+
+The owner of a queue releases the spare room when the queue uses less than a quarter of its capacity.
+It keeps room for twice the last use, and at least for 64 elements. An equal load in the next tick
+thus does not allocate. `kept_capacity` of `mcrs_minecraft_numeric` is this rule.
+
+A message buffer of Bevy keeps the size of its peak, because Bevy has no function that releases it.
+
+### Result of decisions 7 and 8
+
+This measurement also includes the writer state of section 2 and the two components of section 3. The
+lobby hub had 75 players that stayed. Then 2000 players joined, left, and joined again. The hub used
+the `release` build, `dirty_decay_ms:0`, and a release of its program pages each 10 seconds. Each
+value is one run. Two runs of one build differ by about 2 MB.
+
+| Value | Before | After |
+|---|---|---|
+| Resident, first wave | 125.8 MB | 115.3 MB |
+| Resident, the first wave left | 103.7 MB | 96.2 MB |
+| Resident, second wave | 133.9 MB | 121.1 MB |
+| Resident peak, from the kernel | 140.9 MB | 127.9 MB |
+| Time to the first 25 columns, p50 | 243 ms | 238 ms |
+
 ### Smaller changes
 
 The same branch removes second copies and spare capacity. Examples are the player name in the tab
@@ -150,6 +191,8 @@ changed after the light was stored. A specification must first say when stored l
 - **Keep only the encoded tab row.** A plugin then cannot read the skin.
 - **Send the profile into a dimension through NBT.** A later step must then join equal copies.
 - **Keep a slice of the login frame.** The slice holds the full frame in memory.
+- **No held packet, with the version of the column as the key.** A client form without a frame must
+  then ask the dimension for the packet and wait for it.
 - **A periodic pass that shrinks all buffers.** The work is in proportion to the population, not to
   the change. A buffer also stays large until the next pass.
 - **One feature for each plugin.** It gives many combinations that nothing checks.
