@@ -18,7 +18,9 @@ use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::orientation_state;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -101,8 +103,9 @@ fn steer_navigated_mob(add: On<Add<Navigation>>, mut commands: Commands) {
         .entity(add.event().entity)
         .queue(|mut mob: EntityWorldMut| {
             let wanted = mob
-                .get::<Orientation>()
-                .map(|orientation| WantedRotation::from(*orientation.state()))
+                .get::<Transform>()
+                .zip(mob.get::<BodyRotation>())
+                .map(|(transform, body)| WantedRotation::from(orientation_state(transform, body)))
                 .unwrap_or_default();
             mob.insert_if_new(Steering {
                 wanted,

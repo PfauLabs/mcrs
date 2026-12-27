@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_damage::{
     Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
 };
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
+use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeEdit, Attributes, CarriedPlayerAttributes, SavedPlayerAttributes,
@@ -19,6 +20,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -34,8 +36,8 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
-    SavedTransform, SentAbilities, ShiftKey, TeleportSync, player_state_keys,
+    ClientInfo, Ints, ListedGameMode, PlayerFileState, PlayerSprinting, SavedTransform,
+    SentAbilities, ShiftKey, TeleportSync, player_state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -59,6 +61,7 @@ const SPRINTING_KEYS: &[&str] = &["mcrs:sprinting"];
 const SHIFT_KEY_KEYS: &[&str] = &["mcrs:shift_key"];
 const UUID_KEYS: &[&str] = &["UUID"];
 const ON_GROUND_KEYS: &[&str] = &["OnGround"];
+const FALL_DISTANCE_KEYS: &[&str] = &["fall_distance"];
 const ACTIVE_EFFECTS_KEYS: &[&str] = &["active_effects"];
 const AIR_KEYS: &[&str] = &["Air"];
 const HEALTH_KEY: &str = "Health";
@@ -82,7 +85,8 @@ impl Plugin for PlayerPersistencePlugin {
                 apply_uuid,
             ),
             app.register_persisted::<PlayerFileState>(player_state_keys(), PersistScope::Persisted),
-            app.register_persisted::<ClientOnGround>(ON_GROUND_KEYS, PersistScope::Persisted),
+            app.register_persisted::<OnGround>(ON_GROUND_KEYS, PersistScope::Persisted),
+            app.register_persisted::<FallDistance>(FALL_DISTANCE_KEYS, PersistScope::Persisted),
             app.register_persisted_as::<PlayerGameMode, GameType>(
                 GAME_TYPE_KEYS,
                 PersistScope::Persisted,
@@ -989,7 +993,7 @@ mod tests {
                 test_profile(),
                 Transform::default(),
                 PlayerFileState::default(),
-                ClientOnGround(true),
+                OnGround(true),
             ))
             .id();
 

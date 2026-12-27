@@ -1,10 +1,11 @@
 use bytes::Bytes;
 use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSetEntityMotion,
-    ClientboundSwingAnimation, ClientboundTakeItemEntity,
+    ClientboundSwingAnimation, ClientboundTakeItemEntity, ClientboundTeleportEntity,
 };
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::LpVec3;
@@ -35,6 +36,12 @@ pub enum MobSignal {
     Motion {
         velocity: DVec3,
     },
+    Teleported {
+        position: DVec3,
+        velocity: DVec3,
+        look: Look,
+        on_ground: bool,
+    },
 }
 
 impl MobSignal {
@@ -46,7 +53,8 @@ impl MobSignal {
             | Self::Removed
             | Self::Taken { .. }
             | Self::Swing { .. }
-            | Self::Motion { .. } => Recipients::Observers,
+            | Self::Motion { .. }
+            | Self::Teleported { .. } => Recipients::Observers,
         }
     }
 
@@ -98,6 +106,19 @@ impl MobSignal {
             Self::Motion { velocity } => record(&ClientboundSetEntityMotion {
                 entity_id,
                 velocity: LpVec3(velocity),
+            })?,
+            Self::Teleported {
+                position,
+                velocity,
+                look,
+                on_ground,
+            } => record(&ClientboundTeleportEntity {
+                entity_id,
+                position,
+                velocity,
+                look,
+                relatives: RelativeFlags::empty(),
+                on_ground,
             })?,
         };
         Ok(Some(packet))

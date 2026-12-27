@@ -28,14 +28,15 @@ use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 
-use crate::Body;
+use crate::Contacts;
 use crate::Gait;
+use crate::Kinematics;
 use crate::living_flags::{liveness, living_flags};
 use crate::motion_row::motion_row;
 
 const BATCHES_PER_THREAD: usize = 4;
 
-pub(crate) type GridMovers = (With<Body>, With<Gait>, With<EntityType>, With<MotionId>);
+pub(crate) type GridMovers = (With<Contacts>, With<Gait>, With<EntityType>, With<MotionId>);
 
 type GridPlayers<'w, 's> = Query<
     'w,
@@ -79,7 +80,7 @@ pub(crate) fn rebuild_body_grid(
         (
             Entity,
             &EntityUuid,
-            &Body,
+            Kinematics,
             &StepOutcome,
             &EntityType,
             &MotionId,
@@ -109,7 +110,7 @@ pub(crate) fn rebuild_body_grid(
                     root_vehicle: id.0,
                     host: entity.to_bits(),
                 },
-                body.state(),
+                &body.state(),
                 outcome.path,
                 &motion,
                 scale,

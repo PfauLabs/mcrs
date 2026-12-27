@@ -321,7 +321,6 @@ fn is_default_icon(icon: &LocatorBarIcon) -> bool {
 pub struct PlayerFileState {
     #[serde(rename = "Motion")]
     pub motion: [f64; 3],
-    pub fall_distance: f64,
     #[serde(rename = "Fire")]
     pub fire: i16,
     #[serde(rename = "Invulnerable")]
@@ -436,7 +435,6 @@ impl Default for PlayerFileState {
     fn default() -> Self {
         Self {
             motion: [0.0; 3],
-            fall_distance: 0.0,
             fire: 0,
             invulnerable: false,
             portal_cooldown: 0,

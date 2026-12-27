@@ -21,10 +21,11 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
-use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
@@ -84,7 +85,7 @@ fn owned(value: StringValue) -> String {
 
 fn land_everyone(
     call: Call<StringValue>,
-    mut players: Query<&mut ClientOnGround>,
+    mut players: Query<&mut OnGround, With<Player>>,
     mut output: CommandOutput,
 ) -> CommandResult {
     let landed = players.iter_mut().map(|mut ground| ground.0 = true).count();

@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
@@ -21,9 +22,9 @@ use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
+    BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_body,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -308,6 +309,11 @@ impl TestScene {
             .get(EntityUuid::from_u128(uuid))
     }
 
+    #[must_use]
+    pub fn velocity_mut(&mut self, entity: Entity) -> Option<Mut<'_, Velocity>> {
+        self.app.world_mut().get_mut::<Velocity>(entity)
+    }
+
     pub fn spawn_player(&mut self, uuid: u128, at: DVec3) -> Entity {
         self.app
             .world_mut()
@@ -331,7 +337,10 @@ impl TestScene {
 
     #[must_use]
     pub fn orientation(&self, entity: Entity) -> Option<OrientationState> {
-        (self.app.world().get::<Orientation>(entity)).map(|orientation| *orientation.state())
+        let body = self.app.world().get_entity(entity).ok()?;
+        body.get::<Transform>()
+            .zip(body.get::<BodyRotation>())
+            .map(|(transform, rotation)| orientation_state(transform, rotation))
     }
 
     #[must_use]
@@ -360,10 +369,10 @@ impl TestScene {
 
     pub fn bodies(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
         let world = self.app.world_mut();
-        let mut query = world.query::<(Entity, &EntityUuid, &Body)>();
+        let mut query = world.query::<(Entity, &EntityUuid, Kinematics)>();
         let mut bodies: Vec<(Entity, EntityUuid, BodyState)> = query
             .iter(world)
-            .map(|(entity, key, body)| (entity, *key, *body.state()))
+            .map(|(entity, key, body)| (entity, *key, body.state()))
             .collect();
         bodies.sort_by_key(|(_, key, _)| *key);
         bodies

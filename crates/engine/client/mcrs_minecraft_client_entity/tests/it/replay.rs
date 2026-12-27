@@ -400,7 +400,12 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
             row.previous_position,
             &context("previous position"),
         );
-        assert_eq!(motion.on_ground, row.on_ground, "{}", context("on ground"));
+        assert_eq!(
+            inputs.on_ground.0,
+            row.on_ground,
+            "{}",
+            context("on ground")
+        );
         assert_eq!(
             motion.interpolation.has_path(),
             row.path_after_update,

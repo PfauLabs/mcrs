@@ -16,11 +16,10 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
@@ -175,8 +174,8 @@ fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     assert_eq!(seen(&mut app), expected, "only the loaded body steps");
     assert_eq!(
         app.world()
-            .get::<Body>(unloaded)
-            .map(|body| body.state().position),
+            .get::<Transform>(unloaded)
+            .map(|body| body.translation),
         Some(start),
         "the unloaded body does not move"
     );
@@ -187,8 +186,8 @@ fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     );
 
     let teleport = |app: &mut App, position: DVec3| {
-        app.world_mut()
-            .write_message(BodyRequest::new(unloaded, BodyWrite::Position(position)));
+        let mut transform = (app.world_mut().get_mut::<Transform>(unloaded)).expect("a body");
+        transform.translation = position;
     };
     teleport(&mut app, DVec3::new(100.5, 3.0, 2.5));
     assert_eq!(

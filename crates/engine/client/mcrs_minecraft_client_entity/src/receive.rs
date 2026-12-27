@@ -5,9 +5,8 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{AcceptedEntityData, InSession, JoinedGame, LocalPlayer};
-use mcrs_minecraft_engine_entity::Riding;
+use mcrs_minecraft_engine_entity::{Riding, Velocity};
 use mcrs_minecraft_engine_entity_data::insert_kind;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
@@ -41,8 +40,8 @@ use crate::network_entities::NetworkEntities;
 use crate::passengers::{on_set_passengers, remember_carried_player};
 use crate::receive_movement;
 use crate::remembered_vehicle::RememberedVehicle;
-use crate::tracked_velocity::TrackedVelocity;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, OrbTarget, spawn_body};
+use crate::velocity_approach::VelocityApproach;
+use mcrs_minecraft_engine_entity_motion::{BodyStart, NoGravity, OrbTarget, spawn_body};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -133,10 +132,10 @@ fn on_add_entity(
             _ => {}
         }
     } else {
-        spawned.insert(TrackedVelocity::new(velocity));
+        spawned.insert(Velocity(velocity));
     }
     if client.kind == EntityType::Player {
-        spawned.insert(PlayerPoseTicks::default());
+        spawned.insert((PlayerPoseTicks::default(), VelocityApproach::default()));
     }
     if LivingKind::of(client.kind).is_some() {
         let head_yaw = match client.kind {
@@ -215,9 +214,8 @@ fn on_set_entity_data(
         &mut SyncedData,
         Option<&mut Fuse>,
         Option<&mut ItemEntityStack>,
-        Has<Body>,
+        Option<&mut NoGravity>,
     )>,
-    mut bodies: MessageWriter<BodyRequest>,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -225,7 +223,7 @@ fn on_set_entity_data(
     let Some(entity) = entities.get(packet.entity_id.0) else {
         return;
     };
-    let Ok((client, mut data, mut fuse, mut stack, simulated)) = query.get_mut(entity) else {
+    let Ok((client, mut data, mut fuse, mut stack, mut gravity)) = query.get_mut(entity) else {
         return;
     };
     apply_entity_data(&mut data, client.kind, &packet.metadata.0);
@@ -235,7 +233,7 @@ fn on_set_entity_data(
             &entry.value,
             fuse.as_mut(),
             stack.as_mut(),
-            simulated,
+            gravity.as_mut(),
         ) {
             (FUSE_INDEX, MetaDataValue::VarInt(ticks), Some(fuse), _, _) => {
                 fuse.set_if_neq(Fuse(ticks.0));
@@ -245,8 +243,14 @@ fn on_set_entity_data(
                     stack.0 = item.clone();
                 }
             }
-            (entity_data_index::NO_GRAVITY, MetaDataValue::Boolean(no_gravity), _, _, true) => {
-                bodies.write(BodyRequest::new(entity, BodyWrite::NoGravity(*no_gravity)));
+            (
+                entity_data_index::NO_GRAVITY,
+                MetaDataValue::Boolean(no_gravity),
+                _,
+                _,
+                Some(gravity),
+            ) => {
+                gravity.set_if_neq(NoGravity(*no_gravity));
             }
             _ => {}
         }

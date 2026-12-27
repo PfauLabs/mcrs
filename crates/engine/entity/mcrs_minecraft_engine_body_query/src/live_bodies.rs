@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
@@ -5,7 +6,9 @@ use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use bevy_ecs::system::SystemChangeTick;
 use bevy_ecs::system::SystemParam;
+use bevy_ecs::world::Ref;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
@@ -15,7 +18,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::Marker;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::body_bounds;
 use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
@@ -41,12 +44,13 @@ type LivePlayer<'a> = (
 type PlayerOf<'a> = <LivePlayer<'static> as QueryData>::Item<'a, 'a>;
 type LiveBody<'a> = (
     &'a EntityUuid,
-    &'a Body,
+    &'a Transform,
     &'a EntityType,
     Option<&'a Attributes>,
     Option<&'a Marker>,
 );
-type OffGridBlocker = (With<BlocksPlacement>, Without<Gait>);
+type Blocker = (With<BlocksPlacement>, With<Contacts>);
+type OffGridBlocker = (With<BlocksPlacement>, With<Contacts>, Without<Gait>);
 
 #[derive(SystemParam)]
 pub struct LiveBodies<'w, 's> {
@@ -54,8 +58,10 @@ pub struct LiveBodies<'w, 's> {
     strayed: Option<Res<'w, StrayedBodies>>,
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
-    bodies: Query<'w, 's, LiveBody<'static>, With<BlocksPlacement>>,
-    blockers: Query<'w, 's, (Entity, &'static Body, &'static EntitySize), OffGridBlocker>,
+    bodies: Query<'w, 's, LiveBody<'static>, Blocker>,
+    blockers: Query<'w, 's, (Entity, &'static Transform, &'static EntitySize), OffGridBlocker>,
+    living: Query<'w, 's, (Entity, Ref<'static, Transform>), With<Gait>>,
+    ticks: SystemChangeTick,
 }
 
 struct Reach {
@@ -101,13 +107,23 @@ impl LiveBodies<'_, '_> {
 
     pub fn mobs_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
         let strayed = self.strayed.as_deref();
+        let listed = |body| strayed.is_some_and(|strayed| strayed.contains(body));
+        let written = |transform: Ref<Transform>| {
+            strayed.is_some_and(|strayed| {
+                strayed.written_after_step(transform.last_changed(), self.ticks.this_run())
+            })
+        };
         if let Some(grid) = self.grid.as_deref() {
             grid.rows_in(area.inflate(DVec3::splat(StrayedBodies::DRIFT)), |row| {
                 if row.flags.contains(GridFlags::PLAYER) {
                     return;
                 }
                 if let Some(body) = Entity::try_from_bits(row.host)
-                    && !strayed.is_some_and(|strayed| strayed.contains(body))
+                    && !listed(body)
+                    && !self
+                        .living
+                        .get(body)
+                        .is_ok_and(|(_, transform)| written(transform))
                 {
                     each(body);
                 }
@@ -116,7 +132,12 @@ impl LiveBodies<'_, '_> {
         strayed
             .into_iter()
             .flat_map(StrayedBodies::entities)
-            .for_each(each);
+            .for_each(&mut each);
+        for (body, transform) in &self.living {
+            if !listed(body) && written(transform) {
+                each(body);
+            }
+        }
     }
 }
 
@@ -130,17 +151,23 @@ impl Occupants for LiveBodies<'_, '_> {
                 blocker && key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
             occupy(blocks.then(|| body.bounds(at)));
         });
-        let other = |(&key, body, &kind, attributes, marker): (_, _, _, _, Option<&Marker>)| {
+        let other = |(&key, transform, &kind, attributes, marker): (
+            _,
+            &Transform,
+            _,
+            _,
+            Option<&Marker>,
+        )| {
             (key != except && !marker.is_some_and(|marker| marker.0))
-                .then(|| body_bounds(body, kind, attributes))
+                .then(|| body_bounds(transform.translation, kind, attributes))
                 .flatten()
         };
         self.mobs_near(query, |mob| {
             occupy(self.bodies.get(mob).ok().and_then(other));
         });
-        for (blocker, body, size) in &self.blockers {
+        for (blocker, transform, size) in &self.blockers {
             let reach = Reach::of(query, size.width, size.height);
-            if reach.holds(body.state().position) {
+            if reach.holds(transform.translation) {
                 occupy(self.bodies.get(blocker).ok().and_then(other));
             }
         }

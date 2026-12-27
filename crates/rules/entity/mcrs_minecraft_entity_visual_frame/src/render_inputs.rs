@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
     walk::WalkFrame,
 };
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, OnGround};
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
@@ -20,6 +20,7 @@ pub const MOVING_DISTANCE: f64 = 1e-5;
 pub type RenderInputsQuery = (
     &'static ClientEntity,
     &'static Motion,
+    &'static OnGround,
     &'static Age,
     Option<&'static Living>,
     &'static SyncedData,
@@ -35,6 +36,7 @@ pub type RenderInputsQuery = (
 pub struct RenderInputs<'a> {
     pub entity: &'a ClientEntity,
     pub motion: &'a Motion,
+    pub on_ground: &'a OnGround,
     pub age: &'a Age,
     pub living: Option<&'a Living>,
     pub data: &'a SyncedData,
@@ -50,6 +52,7 @@ impl<'a>
     From<(
         &'a ClientEntity,
         &'a Motion,
+        &'a OnGround,
         &'a Age,
         Option<&'a Living>,
         &'a SyncedData,
@@ -62,9 +65,23 @@ impl<'a>
     )> for RenderInputs<'a>
 {
     fn from(
-        (entity, motion, age, living, data, equipment, pose_ticks, velocity, bed, swing, warden): (
+        (
+            entity,
+            motion,
+            on_ground,
+            age,
+            living,
+            data,
+            equipment,
+            pose_ticks,
+            velocity,
+            bed,
+            swing,
+            warden,
+        ): (
             &'a ClientEntity,
             &'a Motion,
+            &'a OnGround,
             &'a Age,
             Option<&'a Living>,
             &'a SyncedData,
@@ -79,6 +96,7 @@ impl<'a>
         Self {
             entity,
             motion,
+            on_ground,
             age,
             living,
             data,
@@ -241,7 +259,7 @@ impl RenderInputs<'_> {
             vertical_speed: movement.y * f64::from(TICKS_PER_SECOND),
             position_delta: movement,
             moving: movement.abs().max_element() > MOVING_DISTANCE,
-            on_ground: motion.on_ground,
+            on_ground: self.on_ground.0,
             in_water: motion.in_water,
             upside_down: data.upside_down,
             riding: false,

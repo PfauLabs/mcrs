@@ -4,13 +4,16 @@ use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
+use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
-use mcrs_minecraft_engine_entity_motion::{Body, Still};
+use mcrs_minecraft_engine_entity_motion::{Contacts, Still};
+use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawned;
@@ -27,6 +30,7 @@ use crate::assign_ids::Assigned;
 use crate::assign_ids::assign_ids;
 use crate::departures::Departures;
 use crate::departures::depart;
+use crate::list_movers::{list_frozen_movers, list_still_movers};
 use crate::mob_news::MobNews;
 use crate::mob_news::take_mob_news;
 use crate::network_ids::NetworkIds;
@@ -53,7 +57,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.register_required_components_with::<Still, Appearance>(|| Appearance {
             look: SpawnLook::Custom { data: 0 },
         });
-        app.register_required_components::<Body, PublishedTile>();
+        app.register_required_components::<Contacts, PublishedTile>();
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
@@ -64,6 +68,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<TileEvents>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
+        app.add_message::<EntityTeleported>();
         app.add_observer(depart);
         app.add_observer(remember_network_id);
         app.add_observer(forget_network_id);
@@ -73,6 +78,15 @@ impl Plugin for EntityMotionReplicationPlugin {
         );
         app.configure_sets(FixedUpdate, OwnAttributesSet.before(MobPublish));
         app.configure_sets(FixedUpdate, MobPublish.after(DamageSet::Clamp));
+        app.add_systems(
+            FixedUpdate,
+            (
+                list_still_movers.run_if(any_with_component::<Still>),
+                list_frozen_movers.run_if(any_with_component::<Contacts>),
+            )
+                .chain()
+                .in_set(MotionEffects),
+        );
         app.add_systems(
             FixedUpdate,
             assign_ids
@@ -85,7 +99,8 @@ impl Plugin for EntityMotionReplicationPlugin {
                 .run_if(
                     on_message::<MobSpawned>
                         .or_else(on_message::<MobSwung>)
-                        .or_else(on_message::<Damaged>),
+                        .or_else(on_message::<Damaged>)
+                        .or_else(on_message::<EntityTeleported>),
                 )
                 .in_set(MobPublish),
         );

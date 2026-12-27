@@ -1,12 +1,14 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
+use bevy_ecs::query::With;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::EntityIndex;
@@ -35,7 +37,7 @@ pub(crate) struct AiCandidates<'w, 's> {
         (
             &'static EntityUuid,
             &'static EntityType,
-            &'static Body,
+            &'static Transform,
             Option<&'static Attributes>,
             Option<&'static AttackTarget>,
             Has<Dying>,
@@ -43,6 +45,7 @@ pub(crate) struct AiCandidates<'w, 's> {
             Option<&'static ActiveEffects>,
             Option<&'static Slots>,
         ),
+        With<Contacts>,
     >,
 }
 
@@ -52,10 +55,10 @@ impl AiCandidates<'_, '_> {
     }
 
     pub(crate) fn bounds(&self, mob: Entity) -> Option<Aabb> {
-        let (_, &kind, body, attributes, ..) = self.bodies.get(mob).ok()?;
+        let (_, &kind, transform, attributes, ..) = self.bodies.get(mob).ok()?;
         let size = body_dimensions(kind, attributes)?;
         Some(Aabb::of_body(
-            body.state().position,
+            transform.translation,
             size.width,
             size.height,
         ))
@@ -66,10 +69,10 @@ impl AiCandidates<'_, '_> {
         entity: Entity,
         wanted: impl FnOnce(EntityType, Aabb) -> bool,
     ) -> Option<Candidate> {
-        let (&key, &kind, body, attributes, target, dying, pose, effects, slots) =
+        let (&key, &kind, transform, attributes, target, dying, pose, effects, slots) =
             self.bodies.get(entity).ok()?;
         let size = body_dimensions(kind, attributes)?;
-        let position = body.state().position;
+        let position = transform.translation;
         if !wanted(kind, Aabb::of_body(position, size.width, size.height)) {
             return None;
         }

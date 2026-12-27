@@ -49,23 +49,19 @@ impl EntityView for CommandLootHost<'_, '_, '_> {
             Some(body) => Some(body.entity_type.id()),
             None => self
                 .world
-                .player_of(entity)
-                .map(|_| EntityType::Player.id()),
+                .is_player(entity)
+                .then(|| EntityType::Player.id()),
         }
     }
 
     fn position(&self, entity: Entity) -> Option<DVec3> {
-        match self.world.body_of(entity) {
-            Some(body) => Some(body.position()),
-            None => Some(self.world.player_of(entity)?.position),
-        }
+        let (transform, _) = self.world.placed(entity)?;
+        Some(transform.translation)
     }
 
     fn is_on_ground(&self, entity: Entity) -> Option<bool> {
-        match self.world.body_of(entity) {
-            Some(body) => Some(body.body.flags.on_ground),
-            None => Some(self.world.player_of(entity)?.on_ground),
-        }
+        let (_, on_ground) = self.world.placed(entity)?;
+        Some(on_ground.is_some_and(|ground| ground.0))
     }
 }
 

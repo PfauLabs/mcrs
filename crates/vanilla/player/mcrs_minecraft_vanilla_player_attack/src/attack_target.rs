@@ -7,7 +7,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{Body, body_bounds};
+use mcrs_minecraft_engine_entity_motion::{Contacts, body_bounds};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerBody, TeleportSync};
@@ -82,7 +82,7 @@ pub(crate) struct BodyTarget {
     entity: Entity,
     key: &'static EntityUuid,
     kind: &'static EntityType,
-    body: &'static Body,
+    transform: &'static Transform,
     attributes: Option<&'static Attributes>,
     dying: Has<Dying>,
     living: Has<Health>,
@@ -90,12 +90,12 @@ pub(crate) struct BodyTarget {
 
 impl BodyTargetItem<'_, '_> {
     fn target(&self) -> Option<Target> {
-        let bounds = body_bounds(self.body, *self.kind, self.attributes)?;
+        let bounds = body_bounds(self.transform.translation, *self.kind, self.attributes)?;
         Some(Target {
             hit: HitTarget {
                 entity: self.entity,
                 key: *self.key,
-                position: self.body.state().position,
+                position: self.transform.translation,
             },
             kind: *self.kind,
             alive: !self.dying,
@@ -109,7 +109,7 @@ impl BodyTargetItem<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct Targets<'w, 's> {
     players: Query<'w, 's, PlayerTarget, With<Owner>>,
-    bodies: Query<'w, 's, BodyTarget>,
+    bodies: Query<'w, 's, BodyTarget, With<Contacts>>,
     teleports: Query<'w, 's, &'static TeleportSync>,
     ids: Option<Res<'w, NetworkIds>>,
     live: LiveBodies<'w, 's>,

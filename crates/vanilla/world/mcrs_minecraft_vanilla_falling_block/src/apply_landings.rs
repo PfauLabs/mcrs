@@ -14,7 +14,8 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, TurnResult, block_or_void};
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::EntitySize;
@@ -72,14 +73,14 @@ pub(crate) fn apply_landings(
 fn land(
     In(entity): In<Entity>,
     mut commands: Commands,
-    landed: Query<(&Landed, &Falling, &EntityUuid, &Body)>,
+    landed: Query<(&Landed, &Falling, &EntityUuid, &Transform), With<Contacts>>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
     game_rules: Option<Res<GameRules>>,
 ) {
-    let (Ok((&Landed { landing, cell }, Falling(fall), key, body)), Some(view)) =
+    let (Ok((&Landed { landing, cell }, Falling(fall), key, transform)), Some(view)) =
         (landed.get(entity), world.get(*dimension))
     else {
         return;
@@ -100,7 +101,7 @@ fn land(
         entity,
         fall: *fall,
         cell: cell.pos,
-        position: body.state().position,
+        position: transform.translation,
         key: *key,
         landing,
     };

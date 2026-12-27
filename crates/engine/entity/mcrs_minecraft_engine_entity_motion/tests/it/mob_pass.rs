@@ -3,6 +3,7 @@ use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::World;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
@@ -29,30 +30,29 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_entity::{BodyRotation, FallDistance, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::Expiry;
 use mcrs_minecraft_engine_entity_motion::ExpiryCause;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
-use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
+use mcrs_minecraft_engine_entity_motion::orientation_state;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -63,6 +63,8 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -140,9 +142,9 @@ fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
     entity
 }
 
-fn request(app: &mut App, target: Entity, write: BodyWrite) {
-    app.world_mut()
-        .write_message(BodyRequest::new(target, write));
+fn push_east(app: &mut App, target: Entity) {
+    let mut velocity = (app.world_mut().get_mut::<Velocity>(target)).expect("a moving entity");
+    velocity.0 += DVec3::X;
 }
 
 fn tick(app: &mut App) {
@@ -151,7 +153,18 @@ fn tick(app: &mut App) {
 }
 
 fn body(app: &App, entity: Entity) -> BodyState {
-    *app.world().get::<Body>(entity).expect("a mob").state()
+    let entity = app.world().entity(entity);
+    (entity.get_components::<Kinematics>())
+        .expect("a mob")
+        .state()
+}
+
+fn orientation(world: &World, entity: Entity) -> Option<OrientationState> {
+    let entity = world.get_entity(entity).ok()?;
+    entity
+        .get::<Transform>()
+        .zip(entity.get::<BodyRotation>())
+        .map(|(transform, rotation)| orientation_state(transform, rotation))
 }
 
 #[test]
@@ -180,11 +193,8 @@ fn the_body_grid_equals_a_full_rebuild_after_spawn_move_death_and_despawn() {
     let [first, second, third, fourth, fifth] = mobs[..] else {
         panic!("five mobs");
     };
-    request(
-        &mut app,
-        first,
-        BodyWrite::Position(DVec3::new(70.0, 64.0, 0.5)),
-    );
+    let mut transform = (app.world_mut().get_mut::<Transform>(first)).expect("a mob");
+    transform.translation = DVec3::new(70.0, 64.0, 0.5);
     kill(&mut app, second);
     app.world_mut().despawn(third);
     app.world_mut().entity_mut(fourth).remove::<MotionId>();
@@ -227,7 +237,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     let rows: Vec<GridRow> = (world.query_filtered::<(
         Entity,
         &EntityUuid,
-        &Body,
+        Kinematics,
         &StepOutcome,
         &MotionId,
         &Attributes,
@@ -247,7 +257,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
                 root_vehicle: id.0,
                 host: entity.to_bits(),
             },
-            body.state(),
+            &body.state(),
             outcome.path,
             &MotionRow::zombie(),
             scale,
@@ -279,8 +289,8 @@ fn the_pass_turns_a_mob_to_the_wanted_rotation_of_each_step() {
     let yaw = |app: &App| {
         let world = app.world();
         let living = world.get::<Gait>(zombie).is_some();
-        let orientation = world.get::<Orientation>(zombie)?;
-        living.then_some(orientation.state().yaw)
+        let orientation = orientation(world, zombie)?;
+        living.then_some(orientation.yaw)
     };
     for wanted in [90.0, 10.0] {
         let mut steering = Steering::default();
@@ -295,11 +305,7 @@ fn the_pass_turns_a_mob_to_the_wanted_rotation_of_each_step() {
 fn a_held_mob_keeps_its_orientation_against_the_wanted_rotation() {
     let mut app = app(Crowding::default());
     let zombie = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
-    let before = *app
-        .world()
-        .get::<Orientation>(zombie)
-        .expect("a mob")
-        .state();
+    let before = orientation(app.world(), zombie).expect("a mob");
     let mut steering = Steering::default();
     steering.wanted.yaw = before.yaw + 90.0;
     steering.wanted.head_yaw = before.head_yaw + 45.0;
@@ -307,11 +313,7 @@ fn a_held_mob_keeps_its_orientation_against_the_wanted_rotation() {
         .entity_mut(zombie)
         .insert((steering, MotionHold));
     tick(&mut app);
-    let after = *app
-        .world()
-        .get::<Orientation>(zombie)
-        .expect("a mob")
-        .state();
+    let after = orientation(app.world(), zombie).expect("a mob");
     assert_eq!(after, before);
 }
 
@@ -491,14 +493,12 @@ fn the_mover_collection_stays_off_once_its_queue_is_empty() {
 
 #[test]
 fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
-    let mut app = grid_app();
+    let mut app = app(Crowding::default());
     let pushed = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
-    let world = app.world_mut();
-    world.run_schedule(FixedFirst);
-    request(&mut app, pushed, BodyWrite::Impulse(DVec3::X));
-    let world = app.world_mut();
-    world.run_schedule(CommandSettle);
-    world.run_schedule(FixedUpdate);
+    tick(&mut app);
+    app.world_mut().run_schedule(FixedFirst);
+    push_east(&mut app, pushed);
+    app.world_mut().run_schedule(FixedUpdate);
     assert_eq!(app.world().resource::<Movers>().entities(), [pushed]);
 }
 
@@ -530,10 +530,18 @@ fn a_body_at_rest_for_a_step_shows_no_change() {
         let entity = world.entity(entity);
         let age = entity.get::<Age>().map(|age| age.get());
         let changed = [
-            entity.get_ref::<Body>().map(|part| part.last_changed()),
+            entity
+                .get_ref::<Transform>()
+                .map(|part| part.last_changed()),
+            entity.get_ref::<Velocity>().map(|part| part.last_changed()),
+            entity.get_ref::<OnGround>().map(|part| part.last_changed()),
+            entity
+                .get_ref::<FallDistance>()
+                .map(|part| part.last_changed()),
+            entity.get_ref::<Contacts>().map(|part| part.last_changed()),
             entity.get_ref::<Rest>().map(|part| part.last_changed()),
             entity
-                .get_ref::<Orientation>()
+                .get_ref::<BodyRotation>()
                 .map(|part| part.last_changed()),
             entity.get_ref::<Gait>().map(|part| part.last_changed()),
         ];

@@ -12,7 +12,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::type_max_health;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
@@ -337,10 +337,10 @@ fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
     scene.step();
 
     let world = scene.app.world_mut();
-    let mut mobs = world.query_filtered::<(&EntityUuid, &Body), With<Mob>>();
+    let mut mobs = world.query_filtered::<(&EntityUuid, &Transform), With<Mob>>();
     let mut spawned: Vec<(u128, f64)> = mobs
         .iter(world)
-        .map(|(key, body)| (key.as_u128(), body.state().position.x))
+        .map(|(key, body)| (key.as_u128(), body.translation.x))
         .collect();
     spawned.sort_by_key(|(uuid, _)| *uuid);
     assert_eq!(spawned, [(5, 5.5), (6, 7.5), (7, 12.5)]);

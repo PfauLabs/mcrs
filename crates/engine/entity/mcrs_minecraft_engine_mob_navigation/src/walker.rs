@@ -6,8 +6,8 @@ use bevy_ecs::query::QueryData;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -46,8 +46,8 @@ pub(crate) struct Senses {
     pub(crate) attack_target: Option<&'static AttackTarget>,
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
-    body: Option<&'static Body>,
-    orientation: Option<&'static Orientation>,
+    kinematics: Option<Kinematics>,
+    body_rotation: Option<&'static BodyRotation>,
     travel: Option<&'static Travel>,
     head_limits: Option<&'static HeadLimits>,
     pub(crate) attributes: Option<&'static Attributes>,
@@ -68,7 +68,7 @@ pub(crate) struct WalkerBody<'a> {
     pub(crate) key: EntityUuid,
     pub(crate) size: Dimensions,
     pub(crate) head_limits: HeadLimits,
-    pub(crate) body: &'a BodyState,
+    pub(crate) body: BodyState,
     pub(crate) orientation: OrientationState,
     pub(crate) malus: Option<&'a MalusTable>,
     pub(crate) step_height: f32,
@@ -80,12 +80,13 @@ pub(crate) struct WalkerBody<'a> {
 
 impl SensesItem<'_, '_> {
     pub(crate) fn body(&self) -> Result<WalkerBody<'_>, MissingPart> {
+        let kinematics = part(self.kinematics.as_ref())?;
         Ok(WalkerBody {
             key: *part(self.key)?,
             size: part(body_dimensions(*part(self.kind)?, self.attributes))?,
             head_limits: self.head_limits.copied().unwrap_or_default(),
-            body: part(self.body)?.state(),
-            orientation: *part(self.orientation)?.state(),
+            body: kinematics.state(),
+            orientation: kinematics.orientation(part(self.body_rotation)?),
             malus: self.malus,
             step_height: attribute_value(self.attributes, Attribute::StepHeight) as f32,
             movement_speed: attribute_value(self.attributes, Attribute::MovementSpeed),

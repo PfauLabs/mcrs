@@ -20,3 +20,7 @@ pub struct MoveFlags {
     pub below_collision: bool,
     pub minor_collision: bool,
 }
+
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub struct OnGround(pub bool);

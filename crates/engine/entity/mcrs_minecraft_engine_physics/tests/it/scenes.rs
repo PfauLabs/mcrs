@@ -7,10 +7,10 @@ use mcrs_minecraft_damage::HurtTimersState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_damage::HurtTimers;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
-use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
@@ -65,8 +65,8 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let mut query = world.query::<(
         (
             &EntityUuid,
-            &Body,
-            Option<&Orientation>,
+            Kinematics,
+            Option<&BodyRotation>,
             Option<&Gait>,
             &Travel,
             &NoGravity,
@@ -79,15 +79,15 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let mut states: Vec<Hashed> = query
         .iter(world)
         .map(|(parts, steering, health, dying)| {
-            let (key, body, orientation, gait, travel, no_gravity, age) = parts;
+            let (key, body, rotation, gait, travel, no_gravity, age) = parts;
             Hashed {
                 key: *key,
-                body: *body.state(),
-                orientation: (orientation.map(|orientation| *orientation.state()))
+                body: body.state(),
+                orientation: (rotation.map(|rotation| body.orientation(rotation)))
                     .unwrap_or_default(),
                 gait: gait.map(|gait| *gait.state()),
                 travel: travel.state(),
-                no_gravity: no_gravity.get(),
+                no_gravity: no_gravity.0,
                 age: age.get(),
                 steering: steering.copied().unwrap_or_default(),
                 health: health.map(|(health, timers)| (*health.state(), *timers.state())),

@@ -4,13 +4,16 @@ use crate::interpolation::{Interpolation, Start};
 use crate::path::PacketPath;
 use crate::placement::{Placement, Rotation};
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    require(mcrs_minecraft_motion_state::OnGround)
+)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Motion {
     pub current: Placement,
     pub previous: Placement,
     pub delta_base: DVec3,
-    pub on_ground: bool,
     pub in_water: bool,
     pub interpolation: Interpolation,
 }
@@ -22,7 +25,6 @@ impl Motion {
             current: placement,
             previous: placement,
             delta_base,
-            on_ground: false,
             in_water: false,
             interpolation: Interpolation::default(),
         }

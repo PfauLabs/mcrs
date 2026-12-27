@@ -1,13 +1,14 @@
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate, Update};
 use bevy_ecs::prelude::*;
+use bevy_ecs::query::With;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::{EntityDataPlugin, SessionSet, session_boundary};
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_engine_entity::Riding;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyRequestPlugin, ViewerMotionPlugin};
-use mcrs_minecraft_engine_entity_motion_state::BodySet;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::{Contacts, ViewerMotionPlugin};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
@@ -23,7 +24,7 @@ use crate::receive::{self, EntityDamaged, sync_scale};
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::remove_spent_entities::remove_spent_entities;
 use crate::simulated_step::{ViewerBlocks, stir_changed_blocks, tiles_stirred};
-use crate::tracked_velocity::tick_velocities;
+use crate::velocity_approach::tick_velocities;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ClientEntityMotion;
@@ -35,9 +36,6 @@ impl Plugin for ClientEntityPlugin {
         app.add_plugins(ViewerMotionPlugin::<ViewerBlocks<'static>>::default());
         if !app.is_plugin_added::<EntityDataPlugin>() {
             app.add_plugins(EntityDataPlugin);
-        }
-        if !app.is_plugin_added::<BodyRequestPlugin>() {
-            app.add_plugins(BodyRequestPlugin);
         }
         if !app.is_plugin_added::<AttributeEditPlugin>() {
             app.add_plugins(AttributeEditPlugin);
@@ -89,10 +87,6 @@ impl Plugin for ClientEntityPlugin {
                 PostUpdate,
                 project_simulated_positions.in_set(ClientEntityMotion),
             )
-            .configure_sets(
-                Update,
-                BodySet::ReceivedRequests.after(ClientNetworkSystems::Receive),
-            )
             .add_systems(
                 Update,
                 sync_scale
@@ -109,13 +103,13 @@ impl Plugin for ClientEntityPlugin {
     }
 }
 
-fn project_simulated_positions(mut entities: Populated<(&Body, &mut Motion), Changed<Body>>) {
-    for (body, mut motion) in &mut entities {
-        let position = body.state().position;
-        let on_ground = body.state().flags.on_ground;
-        if motion.current.position != position || motion.on_ground != on_ground {
+fn project_simulated_positions(
+    mut entities: Populated<(&Transform, &mut Motion), (Changed<Transform>, With<Contacts>)>,
+) {
+    for (transform, mut motion) in &mut entities {
+        let position = transform.translation;
+        if motion.current.position != position {
             motion.current.position = position;
-            motion.on_ground = on_ground;
         }
     }
 }

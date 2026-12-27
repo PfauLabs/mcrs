@@ -1,7 +1,10 @@
 use bevy_derive::{Deref, DerefMut};
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Message;
 use bevy_ecs::prelude::Component;
 use bevy_math::*;
 use mcrs_minecraft_core::Look;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rotation {
@@ -98,8 +101,22 @@ impl Default for Transform {
     }
 }
 
-#[derive(Copy, Clone, Debug, Deref, DerefMut, Component)]
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EntityTeleported {
+    pub entity: Entity,
+}
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Deref, DerefMut, Component)]
 pub struct Velocity(pub DVec3);
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct FallDistance(pub f64);
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct BodyRotation {
+    pub head_yaw: f32,
+    pub body_yaw: f32,
+}
 
 #[cfg(test)]
 mod tests {

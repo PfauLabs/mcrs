@@ -1,7 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_client_entity::TrackedVelocity;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -171,9 +170,9 @@ fn living_velocity(client: &Client) -> DVec3 {
     client
         .app
         .world()
-        .get::<TrackedVelocity>(entity)
+        .get::<Velocity>(entity)
         .expect("a living entity has a velocity")
-        .value
+        .0
 }
 
 #[test]
@@ -183,13 +182,7 @@ fn the_velocity_follows_the_packet_rule_of_each_entity_class() {
     let mut item = Client::new();
     item.receive(add_entity(ID, EntityType::Item, start, 0.0, 0.0));
     set_motion(&mut item, DVec3::new(0.0, 0.5, 0.0));
-    let entity = item.entity(ID).expect("the item was added");
-    let state = item
-        .app
-        .world()
-        .get::<Body>(entity)
-        .expect("an item is simulated");
-    assert_eq!(state.state().velocity, wire(DVec3::new(0.0, 0.5, 0.0)));
+    assert_eq!(item.motion(ID).velocity, wire(DVec3::new(0.0, 0.5, 0.0)));
 
     let mut pig = Client::new();
     pig.receive(add_entity(ID, EntityType::Pig, start, 0.0, 0.0));
@@ -394,14 +387,8 @@ fn an_impulse_adds_to_the_velocity_of_each_entity_class() {
     item.receive(add_entity(ID, EntityType::Item, start, 0.0, 0.0));
     set_motion(&mut item, DVec3::X);
     add(&mut item);
-    let entity = item.entity(ID).expect("the item was added");
-    let state = item
-        .app
-        .world()
-        .get::<Body>(entity)
-        .expect("an item is simulated");
     assert_eq!(
-        state.state().velocity,
+        item.motion(ID).velocity,
         wire(DVec3::X) + wire(impulse),
         "the impulse adds to the velocity of the packet before it"
     );

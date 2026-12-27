@@ -40,7 +40,7 @@ impl AiMemory {
         path: Progress,
         sensed: &Sensed<'_>,
     ) -> MobView {
-        let position = sensed.body.position;
+        let position = sensed.position;
         let hits = sensed.hits.copied().unwrap_or_default();
         let struck_now = hits.strikes() != self.seen.strikes();
         self.seen = hits;
@@ -62,7 +62,7 @@ impl AiMemory {
         };
         let marks = [
             (sensed.alive, MobFlags::ALIVE),
-            (sensed.body.flags.on_ground, MobFlags::ON_GROUND),
+            (sensed.on_ground, MobFlags::ON_GROUND),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
         ];
         let flags = marks

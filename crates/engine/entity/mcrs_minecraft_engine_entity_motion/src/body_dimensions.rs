@@ -1,3 +1,4 @@
+use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -5,7 +6,6 @@ use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Dimensions;
 
-use crate::Body;
 use crate::motion_row::motion_row;
 
 #[must_use]
@@ -19,14 +19,10 @@ pub fn body_dimensions(
 
 #[must_use]
 pub fn body_bounds(
-    body: &Body,
+    position: DVec3,
     entity_type: EntityType,
     attributes: Option<&Attributes>,
 ) -> Option<Aabb> {
     let size = body_dimensions(entity_type, attributes)?;
-    Some(Aabb::of_body(
-        body.state().position,
-        size.width,
-        size.height,
-    ))
+    Some(Aabb::of_body(position, size.width, size.height))
 }

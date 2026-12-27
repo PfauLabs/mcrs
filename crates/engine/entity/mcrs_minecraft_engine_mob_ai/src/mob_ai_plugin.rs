@@ -22,7 +22,6 @@ use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
-use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
@@ -119,7 +118,6 @@ where
                         .chain()
                         .after(MotionPass)
                         .after(DamageSet::Requests)
-                        .after(BodySet::Requests)
                         .after(PlayerMotionSet::Requests)
                         .in_set(TickSet::WorldWrite),
                 ),

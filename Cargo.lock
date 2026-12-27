@@ -6548,6 +6548,7 @@ dependencies = [
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
+ "mcrs_minecraft_motion_state",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
@@ -7021,6 +7022,7 @@ dependencies = [
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_resource",
+ "serde",
 ]
 
 [[package]]
@@ -7081,7 +7083,6 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_physics_fixtures",
- "mcrs_minecraft_player_motion_state",
  "mcrs_minecraft_pose",
  "mcrs_voxel",
 ]
@@ -7103,6 +7104,7 @@ dependencies = [
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_state",
@@ -7151,7 +7153,6 @@ dependencies = [
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_motion_state",
- "mcrs_minecraft_player_motion_state",
 ]
 
 [[package]]
@@ -7590,6 +7591,7 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
@@ -7784,6 +7786,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_mob_effect",
+ "mcrs_minecraft_motion_state",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_player_file_fixtures",
@@ -10630,6 +10633,7 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_pose",
  "mcrs_voxel",
+ "serde",
 ]
 
 [[package]]
@@ -10872,7 +10876,6 @@ dependencies = [
  "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
- "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_ai",
  "mcrs_minecraft_engine_mob_debug",
@@ -12955,6 +12958,7 @@ dependencies = [
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_attribute",
@@ -12967,6 +12971,7 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
+ "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_motion_state",
@@ -12978,6 +12983,7 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_registries",
+ "mcrs_minecraft_replication",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_simulation",
  "mcrs_minecraft_snbt",
@@ -13140,6 +13146,7 @@ dependencies = [
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
@@ -13296,6 +13303,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
@@ -13473,6 +13481,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
+ "mcrs_minecraft_motion_state",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",

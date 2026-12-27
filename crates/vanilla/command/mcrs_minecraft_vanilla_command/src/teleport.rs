@@ -1,10 +1,11 @@
 use bevy_app::App;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector};
-use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation, PlayerEntry};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{
     Coordinates, RotationArgument, RotationValue, Vec3Argument,
 };
@@ -13,15 +14,22 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_dimension::DimensionLabel;
+use mcrs_minecraft_engine_entity::{BodyRotation, EntityTeleported, Rotation, Transform, Velocity};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{DimensionChange, RelativeRotation, relative_move};
+use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_kind::EntitySize;
+use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_motion_state::{OnGround, OrientationState};
+use mcrs_minecraft_player_motion_state::{
+    DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
+};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
+use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, EntityView, SelectionBuffers, SelfSource, VanillaContext, VanillaNode,
@@ -46,12 +54,23 @@ pub enum Facing {
         player: PlayerSession,
         at: LookAnchor,
     },
+    Entity {
+        entity: Entity,
+        id: EntityId,
+        at: LookAnchor,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TeleportPlayer {
     pub player: PlayerSession,
     pub to: Teleport,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TeleportEntity {
+    entity: Entity,
+    to: Teleport,
 }
 
 struct Move<'a> {
@@ -195,20 +214,21 @@ fn one<'c>(
     first.ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))
 }
 
-fn mob_not_supported() -> CommandFailure {
+fn entity_stays_in_its_dimension() -> CommandFailure {
     CommandFailure(Text::text(
-        "teleport does not move or face a mob yet; only players can be victims or facing targets",
+        "teleport does not move an entity that is not a player to another dimension yet",
     ))
 }
 
 fn to_entity(
     context: &VanillaContext,
     call: &Invocation,
+    here: Entity,
     selector: &Selector<'_>,
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
     let entity = one(context, call, selector, found)?;
-    let dimension = entity.dimension_label(context.targets(), call.source.dimension);
+    let dimension = entity.dimension_label(context.targets(), here);
     Ok(Destination {
         to: Teleport {
             dimension,
@@ -230,21 +250,29 @@ fn destination(
     goal: Goal<'_>,
     context: &VanillaContext,
     call: &Invocation,
+    here: Entity,
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
     let source = context.source(&call.source)?;
     let (location, rotation, facing) = match goal {
-        Goal::Entity(selector) => return to_entity(context, call, &selector, found),
+        Goal::Entity(selector) => return to_entity(context, call, here, &selector, found),
         Goal::LocationFacing {
             location,
             entity,
             anchor,
         } => {
-            let EntityView::Player(entity) = one(context, call, &entity, found)? else {
-                return Err(mob_not_supported());
+            let target = match one(context, call, &entity, found)? {
+                EntityView::Player(player) => Facing::Player {
+                    player: player.session,
+                    at: anchor,
+                },
+                EntityView::Body { view, .. } => Facing::Entity {
+                    entity: view.entity,
+                    id: view.id,
+                    at: anchor,
+                },
             };
-            let player = entity.session;
-            (location, None, Some(Facing::Player { player, at: anchor }))
+            (location, None, Some(target))
         }
         Goal::Location { location, turn } => match turn {
             Turn::Keep => (location, None, None),
@@ -288,6 +316,8 @@ fn teleport_victims(
     context: VanillaContext,
     mut output: CommandOutput,
     mut teleports: ResMut<EffectQueue<TeleportPlayer>>,
+    mut entity_teleports: ResMut<EffectQueue<TeleportEntity>>,
+    here: Res<DimensionLabel>,
     mut found_victims: Local<SelectionBuffers>,
     mut found_entity: Local<SelectionBuffers>,
 ) -> CommandResult {
@@ -305,39 +335,48 @@ fn teleport_victims(
             DeadPlayers::Skip,
             victims,
         )?;
-        if victims.bodies().next().is_some() {
-            return Err(mob_not_supported());
-        }
-        let destination = destination(goal, &context, call.invocation, &mut found_entity)?;
+        let destination = destination(goal, &context, call.invocation, here.0, &mut found_entity)?;
         if !within_world_bounds(destination.to.position) {
             return Err(CommandFailure::translate(
                 "commands.teleport.invalidPosition",
                 vec![],
             ));
         }
-        let Some(first) = victims.players().next() else {
+        if destination.to.dimension != here.0 && victims.bodies().next().is_some() {
+            return Err(entity_stays_in_its_dimension());
+        }
+        let Some(first) = victims.first() else {
             return Ok(0);
         };
-        for victim in victims.players() {
-            output.effect(
-                &mut teleports,
-                TeleportPlayer {
-                    player: victim.session,
-                    to: destination.to,
-                },
-            );
+        for victim in victims.iter() {
+            match victim {
+                EntityView::Player(player) => output.effect(
+                    &mut teleports,
+                    TeleportPlayer {
+                        player: player.session,
+                        to: destination.to,
+                    },
+                ),
+                EntityView::Body { view, .. } => output.effect(
+                    &mut entity_teleports,
+                    TeleportEntity {
+                        entity: view.entity,
+                        to: destination.to,
+                    },
+                ),
+            }
         }
         let moved = victims.len();
-        let message = success_message(first, moved, destination);
+        let message = success_message(first.display_name(), moved, destination);
         output.success(call.invocation, message, Feedback::SourceAndOperators);
         Ok(i32::try_from(moved).unwrap_or(i32::MAX))
     })
 }
 
-fn success_message(first: &PlayerEntry, moved: usize, destination: Destination) -> Text {
+fn success_message(first: Text, moved: usize, destination: Destination) -> Text {
     let single = moved == 1;
     let subject = if single {
-        first.display_name()
+        first
     } else {
         moved.to_string().into_text()
     };
@@ -367,31 +406,77 @@ fn success_message(first: &PlayerEntry, moved: usize, destination: Destination) 
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mover {
+    Player(PlayerSession),
+    Entity(Entity),
+}
+
 fn facing(
-    worlds: &Worlds,
-    victim: PlayerSession,
+    worlds: &mut Worlds,
+    mover: Mover,
     at: DVec3,
     facing: Facing,
 ) -> Option<(DVec3, Option<LookAtEntity>)> {
-    match facing {
-        Facing::Position(position) => Some((position, None)),
+    let (part, position, eye_height, id) = match facing {
+        Facing::Position(position) => return Some((position, None)),
         Facing::Player { player, at: part } => {
             let target = worlds.targets().players.get(player)?;
-            let position = if player == victim {
+            let position = if mover == Mover::Player(player) {
                 at
             } else {
                 target.transform.translation
             };
-            let eye_height = f64::from(target.dimensions.eye_height);
-            Some((
-                mcrs_minecraft_command::anchored(part, position, eye_height),
-                Some(LookAtEntity {
-                    id: VarInt(player_network_id(player)),
-                    anchor: part,
-                }),
-            ))
+            let eye_height = target.dimensions.eye_height;
+            (
+                part,
+                position,
+                eye_height,
+                VarInt(player_network_id(player)),
+            )
         }
-    }
+        Facing::Entity {
+            entity,
+            id,
+            at: part,
+        } => {
+            let target = worlds.world_mut().get_entity(entity).ok()?;
+            let held = target.get::<Transform>()?.translation;
+            let position = if mover == Mover::Entity(entity) {
+                at
+            } else {
+                held
+            };
+            let eye_height = target.get::<EntitySize>()?.eye_height;
+            (part, position, eye_height, wire_id(id))
+        }
+    };
+    Some((
+        mcrs_minecraft_command::anchored(part, position, f64::from(eye_height)),
+        Some(LookAtEntity { id, anchor: part }),
+    ))
+}
+
+fn step_of(current: Transform, to: &Teleport, dimension_change: DimensionChange) -> Step {
+    let from = OrientationState::facing(current.rotation.yaw(), current.rotation.pitch());
+    let look = to
+        .rotation
+        .map_or(from, |look| OrientationState::facing(look.yaw, look.pitch));
+    relative_move(
+        current.translation,
+        from,
+        to.position,
+        look,
+        to.relative_position,
+        to.relative_rotation,
+        dimension_change,
+    )
+}
+
+fn turned_to(from: Transform, anchor: LookAnchor, eye_height: f32, target: DVec3) -> Rotation {
+    let eyes = mcrs_minecraft_command::anchored(anchor, from.translation, f64::from(eye_height));
+    let look = mcrs_minecraft_command_coordinate::rotation_toward(eyes, target);
+    Rotation::new(look.yaw, look.pitch)
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: TeleportPlayer) {
@@ -404,36 +489,22 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
         return;
     };
     let (origin, current) = (victim.dimension, victim.transform);
-    let eye_height = f64::from(victim.dimensions.eye_height);
-    let from = OrientationState::facing(current.rotation.yaw(), current.rotation.pitch());
-    let look = to
-        .rotation
-        .map_or(from, |look| OrientationState::facing(look.yaw, look.pitch));
+    let eye_height = victim.dimensions.eye_height;
     let dimension_change = if origin == destination {
         DimensionChange::Stays
     } else {
         DimensionChange::Changes
     };
-    let step = relative_move(
-        current.translation,
-        from,
-        to.position,
-        look,
-        to.relative_position,
-        to.relative_rotation,
-        dimension_change,
-    );
+    let step = step_of(current, &to, dimension_change);
     let mut transform = Transform {
         translation: to.position,
         rotation: landing(current, &step).rotation,
     };
     let facing = to
         .facing
-        .and_then(|target| facing(worlds, player, to.position, target));
+        .and_then(|target| facing(worlds, Mover::Player(player), to.position, target));
     if let Some((target, _)) = facing {
-        let eyes = mcrs_minecraft_command::anchored(to.anchor, to.position, eye_height);
-        let look = mcrs_minecraft_command_coordinate::rotation_toward(eyes, target);
-        transform.rotation = Rotation::new(look.yaw, look.pitch);
+        transform.rotation = turned_to(transform, to.anchor, eye_height, target);
     }
     let arrival = Arrival {
         transform,
@@ -453,4 +524,56 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
     if let Err(error) = worlds.teleport(player, destination, arrival) {
         tracing::error!(?player, "a teleport did not move its victim: {error}");
     }
+}
+
+pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: TeleportEntity) {
+    let facing = to
+        .facing
+        .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
+    let world = worlds.world_mut();
+    let held = world.get_entity_mut(entity).ok().and_then(|victim| {
+        let current = *victim.get::<Transform>()?;
+        let velocity = victim.get::<Velocity>()?.0;
+        let eye_height = victim.get::<EntitySize>()?.eye_height;
+        Some((victim, current, velocity, eye_height))
+    });
+    let Some((mut victim, current, velocity, eye_height)) = held else {
+        tracing::error!(?entity, "a teleport names no entity with a body");
+        return;
+    };
+    let step = step_of(current, &to, DimensionChange::Stays);
+    let moved = teleported(
+        current.translation,
+        velocity,
+        current.rotation.into(),
+        &step,
+    );
+    let mut transform = Transform {
+        translation: to.position,
+        rotation: Rotation::new(moved.look.yaw, moved.look.pitch),
+    };
+    if let Some((target, _)) = facing {
+        transform.rotation = turned_to(transform, to.anchor, eye_height, target);
+    }
+    if let Some(mut held) = victim.get_mut::<Transform>() {
+        held.set_if_neq(transform);
+    }
+    if let Some(mut held) = victim.get_mut::<Velocity>() {
+        held.set_if_neq(Velocity(moved.velocity.with_y(0.0)));
+    }
+    if let Some(mut held) = victim.get_mut::<OnGround>() {
+        held.set_if_neq(OnGround(true));
+    }
+    if let Some(mut held) = victim.get_mut::<BodyRotation>() {
+        let yaw = transform.rotation.yaw();
+        let body_yaw = if facing.is_some() { yaw } else { held.body_yaw };
+        held.set_if_neq(BodyRotation {
+            head_yaw: yaw,
+            body_yaw,
+        });
+    }
+    if let Some(mut navigation) = victim.get_mut::<Navigation>() {
+        navigation.stop();
+    }
+    world.write_message(EntityTeleported { entity });
 }

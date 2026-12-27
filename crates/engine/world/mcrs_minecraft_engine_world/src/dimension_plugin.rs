@@ -33,7 +33,6 @@ impl Plugin for DimensionPlugin {
             (
                 SettleSet::Hits,
                 SettleSet::Report,
-                SettleSet::Body,
                 SettleSet::Player,
                 SettleSet::Effects,
             )

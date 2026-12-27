@@ -4,14 +4,12 @@ use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
-use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -36,8 +34,8 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
         let mut query = world.query::<(
             Entity,
             &EntityUuid,
-            &Body,
-            Option<&Orientation>,
+            Kinematics,
+            Option<&BodyRotation>,
             &NoGravity,
             &Travel,
             Option<&Gait>,
@@ -48,13 +46,13 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
         let mut bodies: Vec<_> = query
             .iter(world)
             .map(
-                |(entity, key, body, orientation, no_gravity, travel, gait, kind, id, steering)| {
+                |(entity, key, body, rotation, no_gravity, travel, gait, kind, id, steering)| {
                     let start = BodyStart {
-                        body: *body.state(),
-                        orientation: orientation.map(|it| *it.state()).unwrap_or_default(),
+                        body: body.state(),
+                        orientation: rotation.map(|it| body.orientation(it)).unwrap_or_default(),
                         travel: travel.state(),
                         gait: gait.map(|it| *it.state()).unwrap_or_default(),
-                        no_gravity: no_gravity.get(),
+                        no_gravity: no_gravity.0,
                     };
                     (entity, *key, start, *kind, id.0, steering.copied())
                 },
@@ -82,13 +80,12 @@ fn push_impulses(scene: &mut TestScene) {
             targets.push(entity);
         }
     }
-    let requests = tiles.values().flatten().flat_map(|&target| {
-        [1.0, 2.0].map(|step| {
-            let effect = DVec3::new(0.1 / 3.0, 0.0, 0.07 * step);
-            BodyRequest::new(target, BodyWrite::Impulse(effect))
-        })
-    });
-    scene.app.world_mut().write_message_batch(requests);
+    for &target in tiles.values().flatten() {
+        for step in [1.0, 2.0] {
+            scene.velocity_mut(target).expect("a body").0 +=
+                DVec3::new(0.1 / 3.0, 0.0, 0.07 * step);
+        }
+    }
 }
 
 fn run(mut scene: TestScene) -> (String, TestScene) {
@@ -153,10 +150,7 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
         scene.app.world_mut().entity_mut(entity).insert(MotionHold);
     }
     let effect = DVec3::new(0.25, 0.5, -0.125);
-    scene
-        .app
-        .world_mut()
-        .write_message(BodyRequest::new(target, BodyWrite::Impulse(effect)));
+    scene.velocity_mut(target).expect("a body").0 += effect;
     scene.step();
     let after = scene.body(target).expect("the target stays");
     assert_eq!(

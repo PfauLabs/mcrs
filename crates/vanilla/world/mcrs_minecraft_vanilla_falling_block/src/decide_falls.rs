@@ -5,6 +5,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::Single;
 use bevy_ecs::world::Ref;
+use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::replaceable_beside;
@@ -12,7 +13,8 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::{Transform, Velocity};
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
@@ -30,7 +32,7 @@ use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::{Age, BodyState};
+use mcrs_minecraft_motion_state::{Age, OnGround};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -41,7 +43,19 @@ use crate::falling_block_rules::FallingBlockRules;
 
 pub(crate) fn decide_falls(
     mut commands: Commands,
-    falls: Query<(Entity, &Falling, &EntityUuid, &Body, Ref<Age>, &StepOutcome)>,
+    falls: Query<
+        (
+            Entity,
+            &Falling,
+            &EntityUuid,
+            &Transform,
+            &Velocity,
+            &OnGround,
+            Ref<Age>,
+            &StepOutcome,
+        ),
+        With<Contacts>,
+    >,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
     rules: Res<Baked<FallingBlockRules>>,
@@ -63,7 +77,7 @@ pub(crate) fn decide_falls(
         },
         entity_drops: entity_drops(game_rules.as_deref()),
     };
-    for (entity, Falling(fall), key, body, age, outcome) in &falls {
+    for (entity, Falling(fall), key, transform, velocity, on_ground, age, outcome) in &falls {
         if ticked(&age)
             && let Some(cell) = tick.after_move(
                 commands.reborrow(),
@@ -71,7 +85,9 @@ pub(crate) fn decide_falls(
                 fall,
                 Fallen {
                     key: *key,
-                    body: body.state(),
+                    position: transform.translation,
+                    velocity: velocity.0,
+                    on_ground: on_ground.0,
                     age: age.get(),
                 },
                 outcome,
@@ -99,9 +115,11 @@ pub(crate) fn entity_drops(game_rules: Option<&GameRules>) -> EntityDrops {
     }
 }
 
-struct Fallen<'a> {
+struct Fallen {
     key: EntityUuid,
-    body: &'a BodyState,
+    position: DVec3,
+    velocity: DVec3,
+    on_ground: bool,
     age: u32,
 }
 
@@ -119,19 +137,18 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
         mut commands: Commands<'_, '_>,
         entity: Entity,
         fall: &Fall,
-        motion: Fallen<'_>,
+        motion: Fallen,
         outcome: &StepOutcome,
     ) -> Option<TargetCell> {
-        let body = motion.body;
         let cell = fall.target_cell(
             &self.rules.table,
             self.definitions,
             self.state_at,
             outcome.start,
-            body.position,
-            body.velocity,
+            motion.position,
+            motion.velocity,
         );
-        let ground = if body.flags.on_ground {
+        let ground = if motion.on_ground {
             Ground::OnGround
         } else {
             Ground::Airborne
@@ -141,7 +158,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
             self.rules.settings,
             ground,
             cell.water,
-            block_at(body.position).y,
+            block_at(motion.position).y,
             self.height,
             self.entity_drops,
         );
@@ -154,7 +171,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
                         self.rules,
                         self.definitions,
                         fall.carried,
-                        body.position,
+                        motion.position,
                         motion.key,
                     );
                 }

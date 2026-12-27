@@ -19,9 +19,8 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
@@ -46,8 +45,7 @@ use crate::walker::WalkerItem;
 #[derive(SystemParam)]
 pub(crate) struct TargetParts<'w, 's> {
     index: Res<'w, EntityIndex>,
-    bodies: Query<'w, 's, &'static Body>,
-    players: Query<'w, 's, &'static Transform, With<Player>>,
+    positions: Query<'w, 's, &'static Transform>,
 }
 
 struct WalkPass<'a> {
@@ -62,7 +60,10 @@ pub(crate) fn decay_steering(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     tables: Res<Baked<Tables>>,
-    mut mobs: Query<(&Body, Has<MotionHold>, &mut Steering), (With<Mob>, Without<Dying>)>,
+    mut mobs: Query<
+        (&Transform, Has<MotionHold>, &mut Steering),
+        (With<Mob>, With<Contacts>, Without<Dying>),
+    >,
 ) {
     let Some(blocks) = world.get(*dimension) else {
         return;
@@ -71,13 +72,14 @@ pub(crate) fn decay_steering(
         blocks: &blocks,
         table: &tables.collision,
     };
-    mobs.par_iter_mut().for_each(|(body, held, mut steering)| {
-        if blocks.takes_step(body.state().position, held) {
-            let mut next = *steering;
-            next.decay();
-            steering.set_if_neq(next);
-        }
-    });
+    mobs.par_iter_mut()
+        .for_each(|(transform, held, mut steering)| {
+            if blocks.takes_step(transform.translation, held) {
+                let mut next = *steering;
+                next.decay();
+                steering.set_if_neq(next);
+            }
+        });
 }
 
 pub(crate) fn navigate_mobs(
@@ -103,9 +105,8 @@ pub(crate) fn navigate_mobs(
         tick,
         blocks,
         targets: PathTargets {
-            players: &targets.players,
             index: &targets.index,
-            bodies: &targets.bodies,
+            positions: &targets.positions,
             blocks,
         },
         changes: &changes,
@@ -168,7 +169,7 @@ impl WalkPass<'_> {
         path_walk: &mut PathWalk,
         walker: &WalkerBody<'_>,
     ) -> Option<QueuedSearch> {
-        let body = walker.body;
+        let body = &walker.body;
         let feet = BlockPos::from(body.position);
         if !body.flags.on_ground && !self.blocks.holds(feet, BlockFlags::FLUID) {
             return None;

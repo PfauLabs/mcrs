@@ -13,10 +13,10 @@ use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_damage::type_max_health;
+use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Gait;
-use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -234,11 +234,11 @@ impl Run {
 
     fn mobs(&mut self) -> Vec<(EntityId, BodyState, OrientationState)> {
         let world = self.scene.app.world_mut();
-        let mut query =
-            world.query_filtered::<(&MotionId, &EntityUuid, &Body, &Orientation), With<Gait>>();
+        let mut query = world
+            .query_filtered::<(&MotionId, &EntityUuid, Kinematics, &BodyRotation), With<Gait>>();
         let mut mobs: Vec<(EntityUuid, EntityId, BodyState, OrientationState)> = query
             .iter(world)
-            .map(|(id, key, body, orientation)| (*key, id.0, *body.state(), *orientation.state()))
+            .map(|(id, key, body, rotation)| (*key, id.0, body.state(), body.orientation(rotation)))
             .collect();
         mobs.sort_by_key(|(key, ..)| *key);
         mobs.into_iter()

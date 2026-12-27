@@ -168,7 +168,7 @@ impl SearchPass<'_> {
         search: &QueuedSearch,
         buffers: &mut SearchBuffers,
     ) -> bool {
-        let body = walker.body;
+        let body = &walker.body;
         let size = walker.size;
         let mut mob = MobInputs::new(
             QueryEntity {

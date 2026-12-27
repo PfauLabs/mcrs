@@ -8,7 +8,8 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
+use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
@@ -44,8 +45,8 @@ type Entities<'world, 'state> = Query<
     (
         (
             &'static EntityUuid,
-            &'static Body,
-            Option<&'static Orientation>,
+            Kinematics,
+            Option<&'static BodyRotation>,
         ),
         Option<&'static StepOutcome>,
         Option<&'static Appearance>,
@@ -125,7 +126,7 @@ pub(crate) fn publish_motion(
     moved.sort_unstable();
     moved.dedup();
     for &subject in &moved {
-        let Ok(((_, body, orientation), outcome, _, health, dying, mut published)) =
+        let Ok(((_, body, rotation), outcome, _, health, dying, mut published)) =
             entities.get_mut(subject.entity)
         else {
             continue;
@@ -133,7 +134,8 @@ pub(crate) fn publish_motion(
         let Some(before) = published.0 else {
             continue;
         };
-        let tile = TileKey::at(body.state().position);
+        let state = body.state();
+        let tile = TileKey::at(state.position);
         if before != tile {
             published.0 = Some(tile);
             events.push(before, subject.id, EntityEvent::Leave { to: tile });
@@ -145,8 +147,8 @@ pub(crate) fn publish_motion(
             tile,
             subject.id,
             viewed(
-                body.state(),
-                orientation.map(Orientation::state),
+                &state,
+                rotation.map(|rotation| body.orientation(rotation)).as_ref(),
                 health.map(Health::state),
                 dying,
                 &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
@@ -164,13 +166,13 @@ pub(crate) fn publish_motion(
             continue;
         }
         push_strikes(strikes, &mut events);
-        if let Ok(((_, body, orientation), _, _, health, dying, published)) =
+        if let Ok(((_, body, rotation), _, _, health, dying, published)) =
             entities.get(first.subject.entity)
             && let Some(tile) = published.tile()
         {
             let view = viewed(
-                body.state(),
-                orientation.map(Orientation::state),
+                &body.state(),
+                rotation.map(|rotation| body.orientation(rotation)).as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -259,18 +261,19 @@ fn publish_mob_spawns(
         let Ok((mob, kind, id)) = mobs.get(entity) else {
             continue;
         };
-        let Ok(((key, body, orientation), _, _, health, dying, mut published)) =
+        let Ok(((key, body, rotation), _, _, health, dying, mut published)) =
             entities.get_mut(entity)
         else {
             continue;
         };
-        let tile = TileKey::at(body.state().position);
+        let state = body.state();
+        let tile = TileKey::at(state.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
             viewed(
-                body.state(),
-                orientation.map(Orientation::state),
+                &state,
+                rotation.map(|rotation| body.orientation(rotation)).as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),

@@ -403,8 +403,8 @@ A mob is a Bevy entity (planned). It has these components:
 |-----------|---------|
 | `Mob` | identity; the index `EntityUuid -> Entity` has one owner |
 | `EntityUuid` | the order key (§4) |
-| `Body`, `NoGravity`, `Travel`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
-| `Orientation`, `Gait` | the owned components of a living body; the spawn adds them when the motion row of the type is living |
+| `Transform`, `Velocity`, `OnGround`, `NoGravity`, `Travel`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
+| `BodyRotation`, `Gait` | the owned components of a living body; the spawn adds them when the motion row of the type is living |
 | `EntityType` | the type of the mob; `motion_row` gives the `MotionRow` of the type |
 | `Steering` | the input and the wanted rotation; the navigation writes it, the pass reads it |
 | `Navigation`, `PathWalk`, `MobControl` | the order of the mob with its result, its path, and its move and look control (`mcrs_minecraft_mob_control`) |
@@ -441,21 +441,21 @@ row.
 server has no `PlayerRows` store yet. A copy of `Transform` in rows would give a second home for
 the position, and its tile could disagree with the tile of the replication for one tick. The
 movement check must write the player row first. Then `Transform` becomes a projection of the row,
-and the rows become the one home of the player position. The player state already holds a `Body`
-and the shared `Orientation`, and players and server entities use the same `TileKey::at`.
+and the rows become the one home of the player position. The player state already holds a `Transform`
+and the shared `BodyRotation`, and players and server entities use the same `TileKey::at`.
 
 ### 6.4 Classification
 
 | Data | Class (bevy-ecs) | Home | Writer |
 |------|------------------|------|--------|
-| position, velocity, rotation, pose, motion state, rest, steering of an entity | authoritative | the owned components of the motion plugin (`Body`, `Orientation`, `Rest` and the others); players: `PlayerRows` | the writer of the phase (§3.7) |
+| position, velocity, rotation, pose, motion state, rest, steering of an entity | authoritative | the owned components of the motion plugin (`Transform`, `Velocity`, `BodyRotation`, `Rest` and the others); players: `PlayerRows` | the writer of the phase (§3.7) |
 | entity type, UUID | authoritative, immutable | components (`EntityType`, `EntityUuid`) | the life cycle |
 | body size | derived from class, pose, `scale`, baby; cached per entity | component | one projection in the apply step; `tick_player` derives it from the pose on read (§9) |
 | accepted player state, server copy | authoritative | `PlayerRows` + `Prediction` | `predict`, the server part |
 | grid rows, position table | materialized, frozen | `BodyGrid` | its owner system, before the pass |
-| the owned components of a moving entity that is not a player (`Body`, `Rest`, `Age` and the others) | authoritative | ECS components | the motion pass in `Simulate`; outside `Simulate`, `apply_body_requests` for a body request of a plugin (§6.9) |
+| the owned components of a moving entity that is not a player (`Transform`, `Velocity`, `Rest`, `Age` and the others) | authoritative | ECS components | the motion pass in `Simulate`; any system with a plain write (RFD 58) |
 | `MotionRow` of an entity | derived from the entity type | none: `motion_row` computes it at each step | none |
-| `Dropped.pos` of an item | projection of `Body` | ECS component | one writer: the item plugin, after the motion pass |
+| `Dropped.pos` of an item | projection of `Transform` | ECS component | one writer: the item plugin, after the motion pass |
 | `Movers` | temporal fact of the tick | resource | the motion pass; it holds from the end of one pass to the start of the next |
 | `PublishedTile` | materialized: the tile in which the viewers know the entity | ECS component | the publisher, in `MotionPublish` |
 | cold state of items, falling blocks, TNT, orbs, projectiles | authoritative | ECS components | the kind plugin, claims |
@@ -537,7 +537,7 @@ A plugin adds a kind in these steps:
    spawn it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a
    client, spawn it with `spawn_body` and the type; the pass of the client reads the type from
    `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
-   `moves_as_living` gets `Orientation` and `Gait`.
+   `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the
    replication plugin gives a `MotionId` to each entity with an `Appearance`. An entity without an
@@ -546,11 +546,11 @@ A plugin adds a kind in these steps:
 4. Read the result after `MotionPass`. `StepOutcome` holds the start position, the collision flags
    and the outcome of the kernel, for example a landing. `Movers` lists the entities whose motion
    changed in a way that a viewer sees.
-5. Give an impulse as a `BodyRequest`. `apply_body_requests` applies it and wakes a resting entity.
-   Only the motion plugin writes `Body`.
-6. End the entity: despawn it, or remove its `Body`. Only the row of an experience orb has a
+5. Give an impulse as a write of `Velocity`. The pass sees the change and wakes a resting entity.
+   The motion pass writes `Transform`. RFD 58 lists the other writers.
+6. End the entity: despawn it, or remove its `Transform`. Only the row of an experience orb has a
    lifetime; the pass ends no other kind. The replication plugin then publishes the removal and removes the
-   `MotionId`. A later `Body` gets a new id and a new spawn.
+   `MotionId`. A later `Transform` gets a new id and a new spawn.
 7. Show the entity with `Appearance { kind, look }`. `kind` is the type data of the entity, with its
    `ClientMotion` and its `PreciseSync`. For a kind that `mcrs_minecraft_replication` does not know,
    `look` is `SpawnLook::Custom` with the data of `add_entity` and the entries that differ from
@@ -828,7 +828,7 @@ pub fn apply_teleport(state: &mut PlayerState, rotation: &mut PlayerRotation, pa
 /// PHY-MOV-001. A `piston` move first passes `limit_piston` (PHY-BLK-002), which the block
 /// domain calls with the sums of the entity for the game tick.
 pub fn move_body<W: CollisionWorld, B: BodyView>(
-    view: View<'_, W, B>, mover: &Mover, body: &mut Body, kind: MoverKind, displacement: DVec3,
+    view: View<'_, W, B>, mover: &Mover, body: &mut BodyState, kind: MoverKind, displacement: DVec3,
     scratch: &mut Scratch,
 ) -> MoveOutcome;
 /// PHY-SRV-006: resolves `probe.displacement` for `probe.bounds`, with step-up; changes no state.
@@ -840,7 +840,9 @@ pub fn move_body<W: CollisionWorld, B: BodyView>(
 #[must_use] pub fn intersects<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>, entity: &QueryEntity, bounds: Aabb, entities: &mut Vec<EntityCollider>,
 ) -> bool;
-#[must_use] pub fn read_zone(body: &Body, row: &MotionRow, displacement: DVec3) -> Aabb;
+impl Aabb {
+    #[must_use] pub fn read_zone(self, displacement: DVec3, step_height: f32) -> Self;
+}
 
 /// End boxes of the hard colliders per tile; `ready(tile)` is `None` until every collider group
 /// that touches the tile has finished.

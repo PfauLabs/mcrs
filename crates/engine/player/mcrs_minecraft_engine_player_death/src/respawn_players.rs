@@ -6,7 +6,9 @@ use mcrs_minecraft_damage::max_health;
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
+use mcrs_minecraft_engine_entity::{
+    ChangeDimensionRequest, DimensionChangeCause, FallDistance, Player,
+};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
@@ -24,6 +26,7 @@ use crate::send_health::SentHealth;
 type RespawnedPlayer<'a> = (
     &'a Health,
     &'a mut PlayerFileState,
+    &'a mut FallDistance,
     &'a PlayerGameMode,
     &'a mut AbilitySpeeds,
     &'a mut SentAbilities,
@@ -52,6 +55,7 @@ pub(crate) fn respawn_players(
         let Ok((
             current,
             mut file_state,
+            mut fall_distance,
             game_mode,
             mut speeds,
             mut sent_abilities,
@@ -85,6 +89,7 @@ pub(crate) fn respawn_players(
             max_health(attributes.instances()),
         ));
         reset_file_state(&mut file_state);
+        fall_distance.set_if_neq(FallDistance::default());
         speeds.set_if_neq(AbilitySpeeds::default());
         flying.set_if_neq(PlayerFlying(game_mode.always_flies()));
         let abilities = ClientboundPlayerAbilities::new(game_mode.0, *speeds, flying.0);
@@ -133,6 +138,5 @@ fn reset_file_state(state: &mut PlayerFileState) {
     state.food_exhaustion_level = fresh.food_exhaustion_level;
     state.fire = fresh.fire;
     state.ticks_frozen = fresh.ticks_frozen;
-    state.fall_distance = fresh.fall_distance;
     state.portal_cooldown = fresh.portal_cooldown;
 }

@@ -13,7 +13,7 @@ mod orientation;
 mod stuck_ignore;
 
 pub use age::Age;
-pub use body::{BodyState, MoveFlags};
+pub use body::{BodyState, MoveFlags, OnGround};
 pub use category::Category;
 pub use gait_state::GaitState;
 pub use living::{MotionEffects, MoveInput, Steering, TravelState, WantedRotation};

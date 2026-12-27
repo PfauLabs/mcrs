@@ -1,7 +1,9 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::With;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_tick::TickPace;
@@ -92,9 +94,9 @@ fn snapshot(server: &mut PlayServer) -> (i64, f64) {
     let game_time = server.app.world().resource::<GameTime>().0;
     let world = server.world();
     let pig = world
-        .query::<&Body>()
+        .query_filtered::<&Transform, With<Contacts>>()
         .iter(world)
-        .map(|body| body.state().position.y)
+        .map(|body| body.translation.y)
         .next()
         .expect("the pig exists");
     (game_time, pig)

@@ -11,22 +11,22 @@ use mcrs_minecraft_engine_bus::{
     DisconnectCause, GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
 use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
     ServerboundMovePlayerPosRot, ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly,
     ServerboundMoveVehicle,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::loaded_client::UnloadedClient;
 use crate::player_request::{
     LevelLoadStarts, PlayerMotionSet, PlayerRequest, apply_player_requests, send_level_packets,
 };
-use crate::player_state::PlayerFileState;
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
@@ -34,9 +34,6 @@ use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
-
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct ClientOnGround(pub bool);
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct LastMove {
@@ -64,8 +61,11 @@ impl Plugin for MovementPlugin {
         app.add_observer(handle_accept_teleportation);
         app.add_message::<PlayerRequest>();
         app.add_message::<LevelLoadStarts>();
-        if let Err(error) = app.try_register_required_components::<Player, ClientOnGround>() {
+        if let Err(error) = app.try_register_required_components::<Player, OnGround>() {
             tracing::error!("a player does not require its on-ground flag: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, FallDistance>() {
+            tracing::error!("a player does not require its fall distance: {error}");
         }
         if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
             tracing::error!("a player does not require its last movement: {error}");
@@ -130,7 +130,7 @@ fn handle_move_pos(on: On<Received<ServerboundMovePlayerPos>>, mut players: Movi
             on.entity,
             PlayerMove {
                 position: Some(p.position.into()),
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
         );
@@ -144,7 +144,7 @@ fn handle_move_pos_rot(on: On<Received<ServerboundMovePlayerPosRot>>, mut player
             PlayerMove {
                 position: Some(p.position.into()),
                 look: Some(Rotation::new(p.look.yaw, p.look.pitch)),
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                on_ground: OnGround(p.flags.on_ground()),
             },
         );
     }
@@ -156,7 +156,7 @@ fn handle_move_rot(on: On<Received<ServerboundMovePlayerRot>>, mut players: Movi
             on.entity,
             PlayerMove {
                 look: Some(Rotation::new(p.look.yaw, p.look.pitch)),
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
         );
@@ -171,7 +171,7 @@ fn handle_move_status_only(
         players.accept(
             on.entity,
             PlayerMove {
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
         );
@@ -207,16 +207,16 @@ fn handle_client_tick_end(
 struct PlayerMove {
     position: Option<DVec3>,
     look: Option<Rotation>,
-    on_ground: ClientOnGround,
+    on_ground: OnGround,
 }
 
 type MovingPlayer = (
     &'static Owner,
     &'static mut TeleportSync,
     &'static mut Transform,
-    &'static mut ClientOnGround,
+    &'static mut OnGround,
     Option<&'static mut LastMove>,
-    Option<&'static mut PlayerFileState>,
+    Option<&'static mut FallDistance>,
     Option<&'static PlayerFlying>,
 );
 
@@ -256,7 +256,7 @@ impl MovingPlayers<'_, '_> {
         if self.answer_pending_teleport(player, movement.look) {
             return;
         }
-        let Ok((_, mut state, mut transform, mut on_ground, last_move, file_state, flying)) =
+        let Ok((_, mut state, mut transform, mut on_ground, last_move, fall_distance, flying)) =
             self.players.get_mut(player)
         else {
             return;
@@ -274,15 +274,14 @@ impl MovingPlayers<'_, '_> {
             transform.set_if_neq(transform.with_rotation(look));
         }
         on_ground.set_if_neq(movement.on_ground);
-        if let Some(file_state) = file_state {
+        if let Some(mut fall_distance) = fall_distance {
             let stops_fall = on_ground.0 || delta.y > 0.0 || flying.is_some_and(|flying| flying.0);
-            let mut fall_distance = file_state.map_unchanged(|state| &mut state.fall_distance);
             let next = if stops_fall {
                 0.0
             } else {
-                *fall_distance - delta.y
+                fall_distance.0 - delta.y
             };
-            fall_distance.set_if_neq(next);
+            fall_distance.set_if_neq(FallDistance(next));
         }
         state.client_moved_to(*transform);
     }
@@ -491,7 +490,7 @@ mod tests {
                     Owner(PlayerSession(1)),
                     destination,
                     state,
-                    ClientOnGround::default(),
+                    OnGround::default(),
                 ))
                 .id();
             let look = Rotation::new(90.0, -30.0);
@@ -525,7 +524,7 @@ mod tests {
                 Owner(PlayerSession(1)),
                 Transform::default(),
                 unconfirmed,
-                ClientOnGround::default(),
+                OnGround::default(),
             ))
             .id();
         let confirmed = world
@@ -533,7 +532,7 @@ mod tests {
                 Owner(PlayerSession(2)),
                 Transform::default(),
                 TeleportSync::default(),
-                ClientOnGround::default(),
+                OnGround::default(),
             ))
             .id();
         let to = DVec3::new(5.0, 64.0, 5.0);
@@ -727,7 +726,7 @@ mod tests {
                 Owner(PlayerSession(1)),
                 destination,
                 state,
-                ClientOnGround::default(),
+                OnGround::default(),
             ))
             .id();
         let mut body = Vec::new();
@@ -776,7 +775,7 @@ mod tests {
             let mut body = Vec::new();
             packet.encode(&mut body).unwrap();
             world.trigger(Received::<P>::new(player, body.into()));
-            world.get::<ClientOnGround>(player).unwrap().0
+            world.get::<OnGround>(player).unwrap().0
         }
         let flags = |on_ground| MoveFlags::new().with_on_ground(on_ground);
         let vehicle = |on_ground| ServerboundMoveVehicle {
@@ -796,7 +795,7 @@ mod tests {
                 Owner(PlayerSession(1)),
                 Transform::default(),
                 TeleportSync::default(),
-                ClientOnGround::default(),
+                OnGround::default(),
             ))
             .id();
 
@@ -855,9 +854,9 @@ mod tests {
                 Owner(PlayerSession(1)),
                 Transform::default().with_translation(DVec3::new(0.0, 10.0, 0.0)),
                 TeleportSync::default(),
-                ClientOnGround(false),
+                OnGround(false),
                 LastMove::default(),
-                PlayerFileState::default(),
+                FallDistance::default(),
             ))
             .id();
 
@@ -891,7 +890,7 @@ mod tests {
                 .abs()
                 < 1.0e-9
         );
-        assert!((world.get::<PlayerFileState>(player).unwrap().fall_distance - 1.5).abs() < 1.0e-9);
+        assert!((world.get::<FallDistance>(player).unwrap().0 - 1.5).abs() < 1.0e-9);
 
         send_tick_end(&mut world);
         assert!(
@@ -914,8 +913,7 @@ mod tests {
             "tick end clears movement when no move packet arrived"
         );
 
-        let fall_distance =
-            |world: &World| world.get::<PlayerFileState>(player).unwrap().fall_distance;
+        let fall_distance = |world: &World| world.get::<FallDistance>(player).unwrap().0;
         send_pos(&mut world, DVec3::new(0.3, 8.0, 0.4), true);
         assert_eq!(fall_distance(&world), 0.0, "PHY-FALL-001: the ground");
 

@@ -100,6 +100,41 @@ The reasons:
 - A request keeps the order of the game in one serial place. The pass stays free of writes to
   other entities, so it does not depend on the count of threads.
 
+### Writes of the motion components
+
+This section supersedes each text below about `Body`, `Orientation`, `PlayerGait`,
+`apply_body_requests`, `BodyRequest`, the local request and the owner of the motion components.
+Determinations 3 and 5 do not apply to the motion components. `Body`, `Orientation`, `PlayerGait`
+and `BodyRequest` no longer exist.
+
+The motion components are the truth. Any system writes them with a plain write. There is no
+request message. This table gives the present writers.
+
+| Component | Crate | Writers on the server | Writers on the client |
+|---|---|---|---|
+| `Transform` | `mcrs_minecraft_engine_entity` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player | the receive systems, the passengers, the orb move, the local step |
+| `Velocity` | same | the pass; the knockback of a mob. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
+| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player | the receive systems; the pass, for a simulated entity |
+| `FallDistance` | `mcrs_minecraft_engine_entity` | the pass; the accepted moves, the respawn and the restore of a player | the pass |
+| `Contacts` | `mcrs_minecraft_engine_entity_motion` | the pass | the pass |
+| `BodyRotation` | `mcrs_minecraft_engine_entity` | the pass, with the body turn | the pass |
+| `NoGravity` | `mcrs_minecraft_engine_entity_motion` | the spawn | the spawn, the receive systems |
+
+- The spawn of a body gives each component its start value.
+- A server player has `OnGround` and `FallDistance` as required components of `Player`. The saved
+  state of a player holds no second copy of the fall distance.
+- A server player has no `Velocity`: its client does not send one. The state of the player file keeps
+  the saved value, so no query can read it as the present velocity.
+- On the client, the visual `Motion` requires `OnGround`. Thus each entity that a client draws has
+  it. `OnGround` is in `mcrs_minecraft_motion_state`, because the render path reads it.
+- The writes of one tick apply in the order of their systems or observers. A later write reads the
+  result of an earlier write.
+- A system that writes them runs before the pass, when the pass must use the value in the same tick.
+- The pass wakes a body by change detection. The writes of the pass itself do not wake it.
+- The motion replication appends a written body to `Movers`, because only it reads the list. One
+  system does this for a `Still` body. A second system does this in a frozen game.
+- A writer of `Velocity` does not write the velocity of a `Still` body.
+
 ## Design
 
 ### The shape of an owned component
@@ -158,12 +193,11 @@ temporal fact. A command is truth with one source.
 
 | Component or resource | Crate | Owner: the systems that write it | Kind |
 |---|---|---|---|
-| `Body` | `mcrs_minecraft_engine_entity_motion` | the pass; the local step for the local player; `apply_body_requests` | truth |
-| `Orientation` | same | the pass and the local step, from the wanted rotation; `apply_body_requests`. Only a living body has it | truth |
-| `NoGravity`, `Travel` | same | the pass (the flying move control); `apply_body_requests` | truth |
+| `Body`, `Orientation` | | superseded, see "Writes of the motion components" | |
+| `Travel` | `mcrs_minecraft_engine_entity_motion` | the spawn | truth |
 | `Gait` | same | the pass, with the body turn. Only a living body has it | truth |
-| `PlayerGait` | same | the local step; `apply_local_requests` | truth, client only |
-| `Rest` | same | the pass; `apply_body_requests` sets it to awake | materialized derived |
+| `PlayerGait` | | superseded, the type no longer exists | |
+| `Rest` | `mcrs_minecraft_engine_entity_motion` | the pass | materialized derived |
 | `Age` | `mcrs_minecraft_motion_state` | the pass on the server; `tick_entities` of the visual tick on the client | truth |
 | `StepOutcome` | `mcrs_minecraft_engine_entity_motion_state` | `spawn_body`; the pass | temporal fact of one step |
 | `Movers` (resource) | same | cleared at the start of a tick; each writer of a body appends, so an entity can occur twice; the reader sorts and removes the duplicates once | materialized work queue |
@@ -174,7 +208,7 @@ temporal fact. A command is truth with one source.
 | the timer work list | same | the apply of the hits, `apply_health_requests` and the insert hook of `HurtTimers` add; the count systems remove | materialized |
 | the immunity table by entity type | same | one system, when the registries change | materialized derived |
 | `Attributes` (holds `AttributeInstances`) | `mcrs_minecraft_engine_mob_attributes` | `apply_attribute_edit` | truth |
-| `TeleportSync`, `PlayerSprinting`, the `Transform` of a server player | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
+| `TeleportSync`, `PlayerSprinting` | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
 | `EntityUuid`, `EntityType` | the key crates | only the spawner | truth, fixed at the spawn |
 | `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation`, or a system in `MobSet::Order` or `MobSet::Override` for a mob without one | command |
 | `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
@@ -206,8 +240,8 @@ These values are derived at each read, and no component holds them:
 These are temporal facts, which are messages: `Damaged`, `Died`, `AttributeChanged`,
 `EntityDamaged` on the client, `MobSpawned`, `MobSwung`, and `StepFact` with its feature.
 
-These are requests: the hit lists `PendingHits` and `CommandHits`, `BodyRequest`, the player
-request, the health request, and the local request of the client. `AttributeEdit` is an event: its
+These are requests: the hit lists `PendingHits` and `CommandHits`, the player request and the
+health request. `BodyRequest` and the local request are superseded. `AttributeEdit` is an event: its
 observer applies it at the trigger, so a later packet of the same tick reads the new value.
 
 ### Tick phases
@@ -219,7 +253,8 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
 2. **`DomainInput`**: spawns and the block-place wake.
 3. **`ClientInput`**: the accepted moves of the players, then the health requests. Then the hits
    of the attack packets apply in packet order (ATK-ORD-002), and then the body and player
-   requests. These call points have no gate, so they also act in a frozen or paused game.
+   requests. These call points have no gate, so they also act in a frozen or paused game. The body
+   requests are superseded.
 4. **Count**: `count_timers` for each entity that is not a player, in `DamageSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
 5. **AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
@@ -240,7 +275,7 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    `DamageSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
    `DamageSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
    `DamageSet::Report`. Then the body, player and health
-   requests apply, before `Project`.
+   requests apply, before `Project`. The body requests are superseded.
 10. **Merge point**: the grants of the AI proposals (AIT-CPL-002) and the claim arbitration
     (PHY-CMP-017). They are not requests, and this RFD does not design them.
 11. **`Project` and `Output`**: replication, as RFD 57 states.
@@ -251,18 +286,20 @@ must be in the grid of this tick.
 
 ### The write queue
 
+The text about `BodyRequest` in this section is superseded. See "Writes of the motion components".
+
 A request to an entity goes to the owner of the component. Each kind of request has one list.
 
 | List | Holds | Owner that applies it |
 |---|---|---|
 | `PendingHits` | the hits of the packets and of the pass | the damage plugin |
 | `CommandHits` | the hits of one command | the damage plugin, in `CommandSettle` |
-| `BodyRequest` | a knockback, an impulse, a teleport, a value that a packet sets | the motion plugin |
+| `BodyRequest` | superseded | none |
 | player request | a placement, a sprint stop | the player motion plugin |
 | health request | a reset (respawn) or a set (client packets) | the damage plugin |
 | restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin, at the trigger |
-| local request | a reset of the gait, the flight state, a sprint stop, a received pose | the motion plugin of the client |
+| local request | superseded | none |
 
 **Hits.**
 
@@ -279,7 +316,8 @@ A request to an entity goes to the owner of the component. Each kind of request 
   died earlier in the same apply and has a lower key (DMG-CRW-002). It reads no position and no
   grid.
 - The knockback of a hit is a field of the hit entry. The apply computes it from the result of the
-  hit. A knockback on a body becomes a body request. For a player, the hit report carries it and
+  hit. A knockback on a body is a write of its `Velocity`.
+  This supersedes the body request. For a player, the hit report carries it and
   the attack crate sends the packet.
 
 **Requests.**
@@ -343,7 +381,7 @@ parameter.
   pushes a hit or sends a request. It writes no owned component.
 - After a command whose outbox had an effect, `settle` runs `CommandSettle` one time.
 - Each owner adds its call point system to `CommandSettle`: the hits, then the body and player
-  requests. So each kind of request keeps one apply function. An `AttributeEdit` needs no call
+  requests. So each kind of request keeps one apply function. The body requests are superseded. An `AttributeEdit` needs no call
   point, because it applies at the trigger.
 - The run applies only `CommandHits`, in the order of the pushes. The hits of an attack packet
   stay in `PendingHits` for the packet phase.
@@ -495,16 +533,17 @@ this tick" on both sides.
 **The client.** The client adds the request plugins of the owner crates and the motion plugin for
 the entities that it steps.
 
-- Its receive systems send body requests. An experience orb gets `OrbTarget`, and the pass moves
+- Its receive systems write the motion components. They do not send body requests (superseded).
+  An experience orb gets `OrbTarget`, and the pass moves
   it one step to the target in each tick.
-- The local player has `Body`, `Orientation` and `PlayerGait` of the motion plugin. One private
-  local step runs `tick_player` on them.
+- Superseded: the local player with `Body`, `Orientation` and `PlayerGait`. One local step runs
+  `tick_player` and writes `Transform` and `Velocity`.
 - `LocalInput` holds the keys and the wanted rotation. The input plugin merges its sources and is
   its one writer. A bot adds its own plugin in place of it.
 - A look is a message with two kinds: a relative turn adds to a pending turn, and an absolute
-  facing sends a rotation request. No system outside the motion plugin writes a rotation.
-- The pose of the local player has one place, `PlayerGait`. A received pose is a local request
-  that applies before the step, and the step selection then replaces it (POSE-CLI-001).
+  facing sends a rotation request. This is superseded: a rotation is a write of `Transform`.
+- Superseded: the pose in `PlayerGait` and the local request. The step selection replaces a
+  received pose (POSE-CLI-001).
 - `give_sprint_modifier` compares the sprint state of the gait with the modifier in the instance,
   and triggers an `AttributeEdit` on a difference. It keeps no state.
 
@@ -525,17 +564,20 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
   no body. A mob that touches a player gets the push and counts the player in its crowd.
 - A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
-  placement and an attack thus read `LiveBodies` of `mcrs_minecraft_engine_body_query`. It reads four
+  placement and an attack thus read `LiveBodies` of `mcrs_minecraft_engine_body_query`. It reads five
   sources, and the box of each body comes from its components:
   - the grid gives the bodies within 1 block of the area. Each row holds the entity of its body;
   - `StrayedBodies` gives the living bodies that the grid does not describe: a body that spawned,
     teleported or got a new scale after the last rebuild, or that moved more than 1 block. The motion
     crate writes it, and the rebuild clears it;
+  - a living body whose `Transform` another system wrote after the last step. The step records its
+    change tick in `StrayedBodies`, and the query compares the tick of each living body with it. So a
+    writer states nothing, and each call visits each living body;
   - each player of the dimension is tested at its current position, without the grid;
   - the bodies with the component `BlocksPlacement` that have no row, for example the falling blocks and
     the primed TNT. The kind of an entity gives the component
     ([RFD 65](0065-block-rules-and-placement-writes.md)). An attack does not need them. A placement ignores
-    each body of the three other sources that does not have the component.
+    each body of the four other sources that does not have the component.
 - The test of the positions of the players costs about 4 us for 2000 players in one dimension,
   measured on an M4 Max. Each placement and each sweep pays it.
 - A placement also tests the position of each such body with no row, before it calculates
@@ -570,7 +612,7 @@ The owner crates depend in one direction.
 - The motion plugin reads the damage components and `Attributes`. Neither of those crates names a
   component of the motion plugin.
 - The open data of the motion stays in `mcrs_minecraft_engine_entity_motion_state`: `StepOutcome`,
-  `MotionHold`, `Movers`, `BodyRequest` and the system sets.
+  `MotionHold`, `Movers` and the system sets. `BodyRequest` is superseded.
 - `Steering`, `Age` and `MotionAttributes` are types of the rules crate
   `mcrs_minecraft_motion_state`, with `Component` under its `bevy` feature.
 - `EntityType` of `mcrs_minecraft_entity_type_key` is a component under its `bevy` feature.
@@ -587,7 +629,7 @@ A host changes the motion through the data of the game, not through a parallel m
 | speed, step height, gravity, scale, jump strength | an `AttributeEdit` |
 | the move of a mob | an order: `go` and `stop` of its `Navigation`, from a system in `MobSet::Order` or from a mind |
 | the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the mind of its type |
-| a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a teleport, a rotation | a body request |
+| a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a teleport, a rotation | a write of the component. The body request is superseded |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |
 
@@ -610,7 +652,7 @@ A planned feature follows these rules:
   The damage plugin names no component of the motion plugin. Its shape follows the one position.
 - Footstep, swim and splash facts are the message `StepFact`. The pass, the player motion plugin
   and the local step each send it for their bodies.
-- The fall distance of a server player is an owned component of the player motion plugin.
+- The fall distance of a server player is `FallDistance`. The owned component is superseded.
 - The last hit by a player is a field of `HitRecord`.
 - The equipment is a source of `AttributeEdit`.
 - A sound, a particle or an award goes through the one request message of its domain.
@@ -626,8 +668,8 @@ attribute modifiers of `gravity`, `scale` and `step_height`.
 3. A test runs the spread scene and the pens scene for 200 ticks on 8 threads. The state of each
    scene matches its golden hash bit for bit.
 
-The state hash holds only truth: `EntityUuid`, `Body`, the input of `Steering`, `Gait`,
-`Orientation`, `NoGravity`, `Travel`, `Age`, and the health components. `Rest`, `StepOutcome` and
+The state hash holds only truth: `EntityUuid`, the motion components, the input of `Steering`,
+`Gait`, `NoGravity`, `Travel`, `Age`, and the health components. `Rest`, `StepOutcome` and
 the attribute values are not in it. A `refactor` commit leaves each golden as it is.
 
 ### The owner check
@@ -739,8 +781,8 @@ The design needs these edits:
 7. **The run condition of `publish_motion`.** For the maintainer. With `ticked` as the one step
    test, the system must run in each run of the pass. An early return costs one run in an idle
    tick.
-8. **The position component of a server player.** Does a server player get `Body`? The answer
-   fixes the shape of the fluid contact and of the fall distance of a player.
+8. **The position component of a server player.** Superseded: a server player has `Transform`,
+   `OnGround` and `FallDistance`. The shape of its fluid contact is open.
 9. **The client entity ids.** A client entity needs the components `EntityUuid` and `EntityType`
    in place of the fields of `ClientEntity`. Then the pass has one system for both sides.
 10. **The spawn functions that replace.** `spawn_health` and `spawn_attributes` insert their

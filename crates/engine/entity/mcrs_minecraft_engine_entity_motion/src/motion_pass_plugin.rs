@@ -4,47 +4,34 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
-use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{any_match_filter, not};
-use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
-use mcrs_minecraft_engine_tick::CommandSettle;
-use mcrs_minecraft_engine_tick::SettleSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
-use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::GridMovers;
 use crate::body_grid_rebuild::RebuildParts;
 use crate::body_grid_rebuild::grid_held;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::release_body_grid;
-use crate::body_requests::CallPoint;
-use crate::body_requests::apply_body_requests;
-use crate::body_requests::bodies_pending;
-use crate::body_requests::clear_movers;
-use crate::body_requests::clear_pending_bodies;
-use crate::body_requests::movers_listed;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::StrayQueues;
+use crate::motion_collection::clear_movers;
 use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::collect_strays;
+use crate::motion_collection::movers_listed;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
 use crate::motion_collection::stray_rescaled;
@@ -70,7 +57,6 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<RebuildParts>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
-        app.add_message::<BodyRequest>();
         app.configure_sets(
             FixedUpdate,
             (
@@ -94,81 +80,19 @@ impl Plugin for MotionPassPlugin {
                     .in_set(MotionPass)
                     .after(MotionRelease)
                     .before(MotionSteps),
+                collect_movers
+                    .run_if(movers_queued)
+                    .in_set(MotionPass)
+                    .after(MotionSteps)
+                    .before(MotionEffects),
                 (
-                    collect_movers.run_if(movers_queued),
                     collect_strays.run_if(strays_queued),
                     collect_step_effects.run_if(step_effects_pending),
                 )
                     .in_set(MotionEffects),
             ),
         );
-        add_body_requests(app);
-    }
-}
-
-fn add_body_requests(app: &mut App) {
-    app.configure_sets(
-        FixedUpdate,
-        (
-            BodySet::PacketRequests
-                .after(TickSet::ClientInput)
-                .before(TickSet::Simulate)
-                .after(DamageSet::PacketReport)
-                .before(DamageSet::Count)
-                .before(MotionPass),
-            BodySet::Requests
-                .in_set(TickSet::WorldWrite)
-                .after(DamageSet::Report)
-                .after(MotionPass),
-        ),
-    );
-    app.add_systems(
-        FixedUpdate,
-        (
-            apply_body_requests
-                .with_input(CallPoint::Earlier)
-                .run_if(messages_pending::<BodyRequest>)
-                .in_set(BodySet::PacketRequests),
-            apply_body_requests
-                .with_input(CallPoint::Last)
-                .run_if(messages_pending::<BodyRequest>)
-                .in_set(BodySet::Requests),
-        ),
-    );
-    app.add_systems(FixedFirst, clear_movers.run_if(movers_listed));
-    app.configure_sets(
-        CommandSettle,
-        BodySet::PacketRequests.in_set(SettleSet::Body),
-    );
-    app.add_systems(
-        CommandSettle,
-        apply_body_requests
-            .with_input(CallPoint::Earlier)
-            .run_if(messages_pending::<BodyRequest>)
-            .in_set(BodySet::PacketRequests),
-    );
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct BodyRequestPlugin;
-
-impl Plugin for BodyRequestPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<Movers>();
-        app.init_resource::<StrayedBodies>();
-        app.init_resource::<PendingBodies>();
-        app.add_message::<BodyRequest>();
-        app.add_systems(
-            Update,
-            (
-                apply_body_requests
-                    .with_input(CallPoint::Last)
-                    .run_if(messages_pending::<BodyRequest>),
-                clear_pending_bodies.run_if(bodies_pending),
-            )
-                .chain()
-                .in_set(BodySet::ReceivedRequests),
-        );
+        app.add_systems(FixedFirst, clear_movers.run_if(movers_listed));
     }
 }
 

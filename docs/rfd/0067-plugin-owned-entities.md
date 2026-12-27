@@ -82,6 +82,9 @@ It leaves out four:
 
 ## Proposal
 
+The text about `apply_body_requests` and `BodyRequest` in this section is superseded. A plugin
+writes the motion components. See RFD 58, "Writes of the motion components".
+
 ```rust
 let hologram = commands
     .spawn((

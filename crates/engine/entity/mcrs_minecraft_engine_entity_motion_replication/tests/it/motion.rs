@@ -14,12 +14,13 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::NoGravity;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
@@ -99,11 +100,6 @@ fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity 
         look: SpawnLook::Mob(MobLooks::default()),
     });
     entity
-}
-
-fn request(app: &mut App, target: Entity, write: BodyWrite) {
-    app.world_mut()
-        .write_message(BodyRequest::new(target, write));
 }
 
 fn tick(app: &mut App) -> Vec<&'static str> {
@@ -359,14 +355,15 @@ fn a_write_of_another_system_to_an_entity_at_rest_is_published_once() {
         EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
-    request(&mut app, block, BodyWrite::NoGravity(true));
+    app.world_mut().entity_mut(block).insert(NoGravity(true));
     for _ in 0..5 {
         tick(&mut app);
     }
     assert!(moves(&mut app).is_empty(), "the block floats still");
 
     let teleport = DVec3::new(1.5, 3.0, 0.5);
-    request(&mut app, block, BodyWrite::Position(teleport));
+    let mut transform = (app.world_mut().get_mut::<Transform>(block)).expect("a moving entity");
+    transform.translation = teleport;
 
     assert_eq!(moves(&mut app), [teleport], "the write reaches the viewers");
     assert!(moves(&mut app).is_empty(), "the write is published once");
@@ -390,11 +387,8 @@ fn a_write_to_a_held_entity_at_rest_wakes_it_after_the_release() {
     );
 
     app.world_mut().entity_mut(block).insert(MotionHold);
-    request(
-        &mut app,
-        block,
-        BodyWrite::Velocity(DVec3::new(0.0, 0.5, 0.0)),
-    );
+    let mut velocity = (app.world_mut().get_mut::<Velocity>(block)).expect("a moving entity");
+    velocity.0 = DVec3::new(0.0, 0.5, 0.0);
     tick(&mut app);
     app.world_mut().entity_mut(block).remove::<MotionHold>();
     tick(&mut app);
