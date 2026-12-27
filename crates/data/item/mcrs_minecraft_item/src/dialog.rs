@@ -3,7 +3,7 @@ use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use crate::{ItemValue, Text};
 use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
-    Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
+    Bounded, CompactList, NonEmpty, Validate, cut_bounded, default_true, is_default, is_true,
 };
 use mcrs_minecraft_data_value::{DataKind, DataValue, data_value};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -44,6 +44,18 @@ text_default!(true_text, is_true_text, "true");
 text_default!(false_text, is_false_text, "false");
 text_default!(generic_value, is_generic_value, "options.generic_value");
 
+fn some_cut_bounded<
+    'de,
+    D: Deserializer<'de>,
+    const MIN: i32,
+    const MAX: i32,
+    const DEFAULT: i32,
+>(
+    d: D,
+) -> Result<Option<Bounded<MIN, MAX, DEFAULT>>, D::Error> {
+    cut_bounded(d).map(Some)
+}
+
 fn is_variable_name(name: &str) -> bool {
     name.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
@@ -67,7 +79,11 @@ impl AfterAction {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlainMessage<M: Refs = Resolved> {
     pub contents: Text<M>,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub width: ControlWidth,
 }
 
@@ -106,9 +122,17 @@ pub struct ItemBody<M: Refs = Resolved> {
     pub show_decorations: bool,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub show_tooltip: bool,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub width: ItemSize,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub height: ItemSize,
 }
 
@@ -156,7 +180,11 @@ validated!(NumberRangeInput<Named>);
 #[serde(remote = "Self")]
 pub struct NumberRangeInput<M: Refs = Resolved> {
     pub key: InputKey,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub width: ControlWidth,
     pub label: Text<M>,
     #[serde(default = "generic_value", skip_serializing_if = "is_generic_value")]
@@ -245,7 +273,11 @@ validated!(SingleOptionInput<Named>);
 #[serde(remote = "Self")]
 pub struct SingleOptionInput<M: Refs = Resolved> {
     pub key: InputKey,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub width: ControlWidth,
     pub options: NonEmpty<OptionEntry<M>>,
     pub label: Text<M>,
@@ -271,9 +303,17 @@ impl<M: Refs> Validate for SingleOptionInput<M> {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Multiline {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "some_cut_bounded"
+    )]
     pub max_lines: Option<Positive>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "some_cut_bounded"
+    )]
     pub height: Option<Height>,
 }
 
@@ -284,14 +324,22 @@ validated!(TextInput<Named>);
 #[serde(remote = "Self")]
 pub struct TextInput<M: Refs = Resolved> {
     pub key: InputKey,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub width: ControlWidth,
     pub label: Text<M>,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub label_visible: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub initial: String,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub max_length: MaxLength,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multiline: Option<Multiline>,
@@ -457,7 +505,11 @@ pub struct ActionButton<M: Refs = Resolved> {
     pub label: Text<M>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<Text<M>>,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_default",
+        deserialize_with = "cut_bounded"
+    )]
     pub width: ButtonWidth,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<Action<M>>,
@@ -528,16 +580,16 @@ dialog_type!(MultiAction {
     pub actions: NonEmpty<ActionButton<M>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_action: Option<ActionButton<M>>,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub columns: Columns,
 });
 
 dialog_type!(ServerLinks {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_action: Option<ActionButton<M>>,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub columns: Columns,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub button_width: ButtonWidth,
 });
 
@@ -545,9 +597,9 @@ dialog_type!(DialogList {
     pub dialogs: M::Set<mcrs_minecraft_item_component_key::registry_keys::Dialog>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_action: Option<ActionButton<M>>,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub columns: Columns,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub button_width: ButtonWidth,
 });
 

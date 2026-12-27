@@ -1,6 +1,6 @@
 use std::fmt;
 
-use mcrs_minecraft_codec::{Bounded, cut_int_value, int_value, is_default};
+use mcrs_minecraft_codec::{Bounded, cut_bounded, is_default};
 use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -79,19 +79,10 @@ impl core::error::Error for SavedItemError {}
 #[derive(Deserialize)]
 struct SavedItemRepr {
     id: ResourceLocationBuf,
-    #[serde(default, deserialize_with = "stack_count")]
+    #[serde(default, deserialize_with = "cut_bounded")]
     count: Bounded<1, 99, 1>,
     #[serde(default)]
     components: ComponentPatchFile,
-}
-
-fn stack_count<'de, D: Deserializer<'de>>(d: D) -> Result<Bounded<1, 99, 1>, D::Error> {
-    let count = if d.is_human_readable() {
-        int_value(d)
-    } else {
-        cut_int_value(d)
-    }?;
-    Bounded::new(count).map_err(serde::de::Error::custom)
 }
 
 impl SavedItemRepr {

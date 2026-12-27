@@ -16,6 +16,7 @@ mod validate;
 pub use at_most::at_most;
 pub use bounded::{
     Bounded, Int, NonNegativeFloat, NonNegativeInt, OutOfRange, PositiveFloat, PositiveInt,
+    cut_bounded,
 };
 pub use bounded_string::{BoundedString, OwnedStringTooLong, StringTooLong};
 pub use color::{ArgbInt, HexRgb, RgbInt};
