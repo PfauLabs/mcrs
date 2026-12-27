@@ -215,15 +215,10 @@ impl RowForm {
         self.lenders = Lenders::default();
         let is_held =
             |made: &MadeRows| made.batch.is_some_and(|batch| batches.get(batch).is_some());
-        for kept in self.kept.iter_mut().filter(|kept| !is_held(kept)) {
-            kept.clear();
-        }
+        self.kept.retain(is_held);
         for made in &mut self.made {
             if is_held(made) {
-                match self.kept.iter_mut().find(|kept| kept.batch.is_none()) {
-                    Some(spare) => mem::swap(spare, made),
-                    None => self.kept.push(mem::take(made)),
-                }
+                self.kept.push(mem::take(made));
             }
             made.clear();
         }
