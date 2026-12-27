@@ -53,7 +53,7 @@ fn no_jigsaw_block_stays_in_a_template_of_a_fixed_type() -> Checked {
                 mirror: Mirror::None,
                 pivot: IVec3::ZERO,
             },
-            &chain,
+            chain,
             LiquidSettings::ApplyWaterlogging,
             EntitySpawning::Skip,
             &mut PieceTarget {
