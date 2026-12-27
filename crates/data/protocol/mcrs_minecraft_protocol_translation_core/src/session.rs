@@ -1,7 +1,6 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, PacketSide};
@@ -339,7 +338,7 @@ pub enum RegistryHold {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionState {
-    pub settings: Baked<Settings>,
+    pub settings: Settings,
     pub phase: Phase,
     pub level_min_y: Option<i32>,
     pub level_height: Option<i32>,
@@ -358,7 +357,7 @@ impl SessionState {
     #[must_use]
     pub fn new(settings: Settings) -> Self {
         Self {
-            settings: Baked::new(settings),
+            settings,
             phase: Phase::Login,
             level_min_y: None,
             level_height: None,

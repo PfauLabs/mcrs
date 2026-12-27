@@ -11,7 +11,7 @@ use rustc_hash::FxHashSet;
 
 use crate::column_views::{ColumnViews, DimColumns, DimRequests};
 use crate::edge_stats::EdgeStats;
-use mcrs_minecraft_engine_bridge::{SceneryRelease, SessionScenery};
+use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 
 pub enum MuxerCall {
@@ -23,7 +23,7 @@ pub enum MuxerCall {
         session: PlayerSession,
         desired_columns_per_tick: f32,
     },
-    Scenery(Vec<SessionScenery>),
+    Scenery(Vec<(PlayerSession, SceneryReport)>),
     AcknowledgeScenery {
         session: PlayerSession,
         ping: i32,
@@ -78,7 +78,7 @@ impl MuxerStage {
                 .views
                 .acknowledge_batch(session, desired_columns_per_tick),
             MuxerCall::Scenery(reports) => {
-                for SessionScenery { session, report } in reports {
+                for (session, report) in reports {
                     self.views.take_report(session, report);
                 }
             }

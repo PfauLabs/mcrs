@@ -1,3 +1,5 @@
+use std::mem;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Query, ResMut, Resource};
@@ -15,7 +17,7 @@ use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, HostAnchorRef, PendingConnections, take_scenery_reports,
+    DimInputs, HostAnchorRef, PendingConnections, SceneryReport, report_scenery,
 };
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
@@ -50,6 +52,7 @@ pub struct MuxerLink {
     view_dims: FxHashMap<PlayerSession, Entity>,
     entities: EntityReplication,
     lag_ticks: u32,
+    scenery: Vec<(PlayerSession, SceneryReport)>,
 }
 
 impl FromWorld for MuxerLink {
@@ -63,6 +66,7 @@ impl FromWorld for MuxerLink {
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,
+            scenery: Vec::new(),
         }
     }
 }
@@ -132,9 +136,14 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    let reports = take_scenery_reports(world);
-    if !reports.is_empty() {
+    report_scenery(world, |world, session, report| {
         let mut muxer = world.get_resource_or_init::<MuxerLink>();
+        muxer.scenery.push((session, report));
+    });
+    if let Some(mut muxer) = world.get_resource_mut::<MuxerLink>()
+        && !muxer.scenery.is_empty()
+    {
+        let reports = mem::take(&mut muxer.scenery);
         muxer.link.send(MuxerCall::Scenery(reports));
     }
     let mut blocked = FxHashSet::default();

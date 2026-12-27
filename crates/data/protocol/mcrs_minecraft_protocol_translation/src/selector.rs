@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::frame::TransformSelector;
-use mcrs_minecraft_protocol_translation_core::{CorePack, SessionState, Settings};
+use mcrs_minecraft_protocol_translation_core::{CorePack, RegistryFacts, SessionState, Settings};
 
 use crate::hop::Hop;
 use crate::route::RouteTable;
@@ -13,7 +13,8 @@ use crate::transform::Transform;
 
 #[derive(Clone, Debug)]
 pub struct Selector {
-    initial: SessionState,
+    settings: Settings,
+    registries: RegistryFacts,
     tables: Vec<(Hop, Baked<RouteTable>)>,
 }
 
@@ -26,7 +27,8 @@ impl Default for Selector {
 impl From<Settings> for Selector {
     fn from(settings: Settings) -> Self {
         Self {
-            initial: SessionState::new(settings),
+            settings,
+            registries: RegistryFacts::default(),
             tables: Hop::compiled()
                 .filter_map(|hop| Some((hop, Baked::new(RouteTable::of(hop)?))))
                 .collect(),
@@ -36,30 +38,37 @@ impl From<Settings> for Selector {
 
 impl Selector {
     #[must_use]
-    pub fn with_hashed_seed(mut self, hashed_seed: i64) -> Self {
-        let settings = self.initial.settings.own();
-        *settings = settings.with_hashed_seed(hashed_seed);
-        self
+    pub fn with_hashed_seed(self, hashed_seed: i64) -> Self {
+        Self {
+            settings: self.settings.with_hashed_seed(hashed_seed),
+            ..self
+        }
     }
 
     #[must_use]
-    pub fn with_entity_cap(mut self, entity_cap: usize) -> Self {
-        let settings = self.initial.settings.own();
-        *settings = settings.with_entity_cap(entity_cap);
-        self
+    pub fn with_entity_cap(self, entity_cap: usize) -> Self {
+        Self {
+            settings: self.settings.with_entity_cap(entity_cap),
+            ..self
+        }
     }
 
     #[must_use]
-    pub fn with_client_core_pack(mut self) -> Self {
-        let settings = self.initial.settings.own();
-        *settings = settings.with_core_pack(CorePack::OfClient);
-        self
+    pub fn with_client_core_pack(self) -> Self {
+        Self {
+            settings: self.settings.with_core_pack(CorePack::OfClient),
+            ..self
+        }
     }
 
     #[must_use]
     pub fn session(&self, hop: Hop) -> Option<Session> {
         let (_, table) = self.tables.iter().find(|(own, _)| *own == hop)?;
-        Some(Session::new(self.initial.clone(), table.clone()))
+        let state = SessionState {
+            registries: self.registries.clone(),
+            ..SessionState::new(self.settings)
+        };
+        Some(Session::new(state, table.clone()))
     }
 }
 

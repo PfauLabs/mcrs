@@ -66,8 +66,8 @@ The sender of the entity packets encodes the profile entry of an unlisted player
 The column queues of a view also go when they are empty.
 
 The writer of a connection allocates the state of its frame hook when a batch arrives. It releases
-that state when its queue is empty. The sessions of all connections share one copy of the settings
-and of the default registry facts. A session makes its own copy only when it changes a value.
+that state when its queue is empty. The sessions of all connections share one copy
+of the default registry facts. A session makes its own copy only when it changes a value.
 
 ### 3. Late and early state uses sparse storage
 

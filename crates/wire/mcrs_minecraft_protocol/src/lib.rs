@@ -28,7 +28,6 @@ pub mod game;
 pub mod handshake;
 pub mod login;
 pub mod login_26_3;
-mod packed_packet;
 mod packet;
 mod packet_error;
 pub mod status;
@@ -43,11 +42,10 @@ pub use endpoint_profile::{
     EndpointProfile, KeyForm, PROTOCOL_1_21_4, PROTOCOL_1_21_5, PROTOCOL_1_21_6, PROTOCOL_1_21_7,
     PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, PROTOCOL_26_2, PROTOCOL_26_3, SwitchMode,
 };
-pub use frame::CompressionThreshold;
+pub use frame::{CompressionThreshold, PackedForm, PackedPacket, PacketUnpacker};
 pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };
-pub use packed_packet::{PackedForm, PackedPacket, PacketUnpacker};
 pub use packet::{ConnectionState, EncodedBody, Packet, PacketSide};
 pub use packet_error::PacketError;
 pub use {bytes, mcrs_minecraft_nbt as nbt, mcrs_minecraft_wire as wire, uuid};
