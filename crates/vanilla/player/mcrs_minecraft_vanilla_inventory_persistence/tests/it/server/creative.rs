@@ -195,7 +195,7 @@ fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
 }
 
 #[test]
-fn inv_cre_004_a_stack_whose_name_hovers_an_unreadable_item_is_no_packet() {
+fn inv_cre_007_a_stack_whose_name_hovers_an_unreadable_item_disconnects() {
     let shown = |id: &str| {
         format!(
             r#"{{"text": "x", "hover_event": {{"action": "show_item", "id": "minecraft:{id}"}}}}"#
@@ -208,18 +208,17 @@ fn inv_cre_004_a_stack_whose_name_hovers_an_unreadable_item_is_no_packet() {
         )
     };
     let cases = [
-        (shown("no_such_item"), false),
-        (nested("no_such_item"), false),
-        (shown("dirt"), true),
-        (nested("dirt"), true),
+        (GameMode::Creative, shown("no_such_item"), false),
+        (GameMode::Creative, nested("no_such_item"), false),
+        (GameMode::Survival, shown("no_such_item"), false),
+        (GameMode::Creative, shown("dirt"), true),
+        (GameMode::Creative, nested("dirt"), true),
     ];
-    for (name, taken) in cases {
+    for (mode, name, taken) in cases {
         let mut app = app();
         let world = app.world_mut();
         let player = joined(world);
-        world
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Creative));
+        world.entity_mut(player).insert(PlayerGameMode(mode));
         let mut text = Vec::new();
         NbtTag::Compound(parse_compound(&name).expect("a text"))
             .encode(&mut text)
@@ -246,7 +245,13 @@ fn inv_cre_004_a_stack_whose_name_hovers_an_unreadable_item_is_no_packet() {
 
         let set = slot_stack(world, player, 0).is_some_and(|stack| !stack.patch().is_empty());
         assert_eq!(set, taken, "{name}");
-        assert_eq!(sent(world), Vec::<String>::new(), "{name}");
+        let expected: &[&str] = if taken {
+            &[]
+        } else {
+            assert_eq!(stacks(world, player), [(0, STONE, 5)], "{name}");
+            &["disconnect MalformedPacket"]
+        };
+        assert_eq!(sent(world), expected, "{name}");
     }
 }
 

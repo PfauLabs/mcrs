@@ -213,6 +213,7 @@ pub(crate) fn sent(world: &mut World) -> Vec<String> {
             }
             PacketPayload::OpenScreen(screen) => Some(format!("open {}", screen.container_id.0)),
             PacketPayload::ContainerClose(close) => Some(format!("close {}", close.container_id.0)),
+            PacketPayload::Disconnect { cause, .. } => Some(format!("disconnect {cause:?}")),
             _ => None,
         })
         .collect()
