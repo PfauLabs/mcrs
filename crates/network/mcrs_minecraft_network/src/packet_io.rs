@@ -2036,8 +2036,7 @@ mod tests {
         let mut frames = SharedFrames::default();
         frames.count(recipients);
         let mut jobs = FrameJobs::default();
-        for mut task in jobs.start(&mut frames, 1, |_, request| lender.serve(request)) {
-            let forms = task.take_forms();
+        for (forms, task) in jobs.start(&mut frames, 1, |_, request| lender.serve(request)) {
             forms.end(Some(task.run()), &mut frames);
         }
         frames

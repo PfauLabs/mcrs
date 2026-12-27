@@ -15,8 +15,8 @@ use mcrs_minecraft_engine_connection::{
     WakingTask,
 };
 use mcrs_minecraft_network::{
-    EndReason, FrameJobs, FrameTask, FrameUse, Instant, PoolWork, RawConnection, Recipients,
-    SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
+    EndReason, FrameJobs, FrameTask, FrameUse, Instant, PlannedForms, PoolWork, RawConnection,
+    Recipients, SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_numeric::kept_capacity;
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketHead, PacketLife};
@@ -283,8 +283,8 @@ impl Dispatch<'_> {
                 conn.raw.serve(request);
             }
         });
-        for task in tasks {
-            spawn(task, self.waker.as_deref(), open_frames, frames);
+        for (forms, task) in tasks {
+            spawn(forms, task, self.waker.as_deref(), open_frames, frames);
         }
     }
 
@@ -591,12 +591,12 @@ fn run_all<Work: FnOnce() + Send>(pool: Option<&TaskPool>, lanes: impl Iterator<
 }
 
 fn spawn(
-    mut task: FrameTask<Transform>,
+    forms: PlannedForms<Transform>,
+    task: FrameTask<Transform>,
     waker: Option<&TickWake>,
     open_frames: &mut Vec<OpenFrames>,
     frames: &mut BridgeFrames,
 ) {
-    let forms = task.take_forms();
     let run = move || task.run();
     let spawned = match waker {
         Some(waker) => WakingTask::spawn(waker.muxer_waker(), run),

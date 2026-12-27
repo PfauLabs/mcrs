@@ -235,7 +235,9 @@ pool. A task of less than 16 KiB takes a further packet, because the start of a 
 its work.
 
 All forms of one packet are in one task, so the task unpacks a column one time. A task clones
-the transform of one recipient for each translated form. The connection thus stays free. When a
+the transform of one recipient for each translated form. The connection thus stays free. The clone
+does not hold the list of the tracked entities, because no hook of a shared frame reads that list.
+A task drops the translated content of a form when the frame of that form is ready. When a
 translation of a small packet makes an output that the threshold compresses, the frame moves to a
 task. The translated output and its tally go with it, so the task translates nothing again.
 

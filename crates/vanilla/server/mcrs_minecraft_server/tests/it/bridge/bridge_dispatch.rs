@@ -608,8 +608,7 @@ fn made_frames(
         let lender = usize::try_from(lender).unwrap();
         connections[lender].0.serve(request);
     });
-    for mut task in tasks {
-        let forms = task.take_forms();
+    for (forms, task) in tasks {
         forms.end(Some(task.run()), &mut frames);
     }
     frames

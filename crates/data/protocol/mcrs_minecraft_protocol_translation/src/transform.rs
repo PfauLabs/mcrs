@@ -1,5 +1,6 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+use core::mem;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
@@ -264,6 +265,16 @@ impl FrameTransform for Transform {
     #[inline]
     fn translates(form: &SharedForm) -> bool {
         *form != SharedForm::Native
+    }
+
+    fn clone_for_frames(&mut self) -> Self {
+        let Self::Translated(hop, session, role) = self else {
+            return Self::Native;
+        };
+        let entities = mem::take(&mut session.shared.entities);
+        let copy = Self::Translated(*hop, session.clone(), *role);
+        session.shared.entities = entities;
+        copy
     }
 
     #[inline]

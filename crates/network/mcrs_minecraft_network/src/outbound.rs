@@ -132,6 +132,25 @@ impl<T: FrameTransform> FrameBuffers<T> {
         })
     }
 
+    pub(crate) fn translate_onto(
+        &mut self,
+        transform: &mut T,
+        packet: &[u8],
+        subjects: Subjects,
+        out: &mut BytesMut,
+    ) -> Result<(), AppendError> {
+        let start = out.len();
+        let written = match transform.outbound(packet, subjects, out, &mut self.translation) {
+            Ok(Translated::Unchanged) => write_raw_record(out, packet).map_err(AppendError::Encode),
+            Ok(Translated::Written) => Ok(()),
+            Err(fault) => Err(AppendError::Transform(fault)),
+        };
+        if written.is_err() {
+            out.truncate(start);
+        }
+        written
+    }
+
     pub fn translate_row(
         &mut self,
         transform: &mut T,
@@ -141,25 +160,19 @@ impl<T: FrameTransform> FrameBuffers<T> {
     ) -> Result<(), TransformFault> {
         let start = out.len();
         for packet in record_packets(row) {
-            let written = packet
-                .map_err(TransformFault::from)
-                .and_then(|packet| self.translate_packet(transform, packet, subjects));
-            let (translated, output) = match written {
-                Ok(written) => written,
-                Err(fault) => {
-                    out.truncate(start);
-                    return Err(fault);
-                }
-            };
-            if translated == Translated::Written {
-                out.extend_from_slice(output);
-            } else if write_raw_record(out, output).is_err() {
-                let id = packet_id(output).unwrap_or(-1);
+            let written = packet.map_err(TransformFault::from).and_then(|packet| {
+                let written = self.translate_onto(transform, packet, subjects, out);
+                written.map_err(|error| match error {
+                    AppendError::Transform(fault) => fault,
+                    AppendError::Encode(_) => TransformFault {
+                        id: packet_id(packet).unwrap_or(-1),
+                        kind: FaultKind::Internal,
+                    },
+                })
+            });
+            if written.is_err() {
                 out.truncate(start);
-                return Err(TransformFault {
-                    id,
-                    kind: FaultKind::Internal,
-                });
+                return written;
             }
         }
         Ok(())
@@ -353,15 +366,12 @@ impl<T: FrameTransform> WriterQueue<T> {
         packet: &[u8],
         buffers: &mut FrameBuffers<T>,
     ) -> Result<(), AppendError> {
-        let (translated, output) = self
-            .translate_shared(packet, buffers)
-            .map_err(AppendError::Transform)?;
-        match translated {
-            Translated::Unchanged => {
-                write_raw_record(&mut self.records, output).map_err(AppendError::Encode)?;
-            }
-            Translated::Written => self.records.extend_from_slice(output),
-        }
+        buffers.translate_onto(
+            &mut self.transform,
+            packet,
+            Subjects::Any,
+            &mut self.records,
+        )?;
         self.end_packet();
         Ok(())
     }
@@ -614,14 +624,7 @@ impl<T: FrameTransform + Default> TransformLoan<T> {
     }
 }
 
-pub(crate) fn only_packet(translated: Translated, output: &[u8]) -> Option<&[u8]> {
-    match translated {
-        Translated::Unchanged => Some(output),
-        Translated::Written => only_record(output),
-    }
-}
-
-fn only_record(records: &[u8]) -> Option<&[u8]> {
+pub(crate) fn only_record(records: &[u8]) -> Option<&[u8]> {
     let mut packets = record_packets(records);
     let packet = packets.next()?.ok()?;
     packets.next().is_none().then_some(packet)

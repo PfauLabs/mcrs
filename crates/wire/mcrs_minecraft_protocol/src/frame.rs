@@ -611,6 +611,10 @@ pub trait FrameTransform: Clone + 'static {
         None
     }
 
+    fn clone_for_frames(&mut self) -> Self {
+        self.clone()
+    }
+
     fn translates(_form: &Self::SharedForm) -> bool {
         false
     }
