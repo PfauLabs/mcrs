@@ -64,7 +64,7 @@ impl TestFixture {
             half_width: 0.3,
             height: 1.95,
             key: EntityUuid::from_u128(u128::from(index)),
-            id,
+            host: u64::from(index),
             root_vehicle: id,
             team: TeamSlot::default(),
             flags: GridFlags::PUSHABLE,

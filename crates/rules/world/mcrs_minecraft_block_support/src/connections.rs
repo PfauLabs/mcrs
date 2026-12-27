@@ -3,7 +3,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, ShapeId};
 use mcrs_minecraft_block::placement_filter::FaceTest;
 use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, PlaceRequest, Placement, StepBlocks, StepSchedule, WriteRefusal,
+    BlockBehaviour, OtherPart, PlaceRequest, Placement, StepBlocks, StepSchedule, WriteRefusal,
 };
 use mcrs_minecraft_block_key::{block_keys::Block, block_tag_keys as tags};
 use mcrs_minecraft_core::{Axis, Direction, direction::DirectionSet};
@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 
 use crate::block_support::BlockSupport;
 use crate::face_test::{self, Rect};
+use crate::parts::BlockParts;
 use crate::placing::{BlockPlacing, Spot};
 
 const LID_REGIONS: [Rect; 5] = [
@@ -152,6 +153,7 @@ pub struct SupportAndConnections {
     pub support: BlockSupport,
     pub connections: BlockConnections,
     pub placing: BlockPlacing,
+    pub parts: BlockParts,
 }
 
 impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
@@ -193,6 +195,15 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         } else {
             Err(WriteRefusal::Unsupported)
         }
+    }
+
+    fn other_part(
+        &self,
+        at: BlockPos,
+        state: BlockStateId,
+        read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Option<OtherPart> {
+        self.parts.other(at, state, read)
     }
 
     fn adapt_state(

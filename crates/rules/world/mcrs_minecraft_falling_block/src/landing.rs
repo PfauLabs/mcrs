@@ -127,6 +127,7 @@ pub enum LandingOutcome {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
+    pub replaced: BlockStateId,
     pub placed: BlockStateId,
     pub concrete: Option<BlockStateId>,
 }

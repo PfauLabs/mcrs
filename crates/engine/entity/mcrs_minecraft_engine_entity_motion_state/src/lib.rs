@@ -8,6 +8,7 @@ mod motion_id;
 mod motion_pass;
 mod movers;
 mod step_outcome;
+mod strayed_bodies;
 mod ticked;
 
 pub use body_request::BodyRequest;
@@ -23,4 +24,5 @@ pub use motion_pass::MotionRelease;
 pub use motion_pass::MotionSteps;
 pub use movers::Movers;
 pub use step_outcome::StepOutcome;
+pub use strayed_bodies::StrayedBodies;
 pub use ticked::ticked;

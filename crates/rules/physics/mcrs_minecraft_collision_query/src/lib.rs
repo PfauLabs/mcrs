@@ -10,6 +10,7 @@ mod view;
 pub use body_view::BodyView;
 pub use body_view::EntityCollider;
 pub use body_view::NoBodies;
+pub use body_view::Occupants;
 pub use collide::collide;
 pub use grid_row::{GridFlags, GridRow, PushTargets, TeamSlot};
 pub use query::ColliderSource;

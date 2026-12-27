@@ -16,7 +16,11 @@ pub struct KeyedSeed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LootSource {
     Entity(EntityUuid),
-    Block { at: BlockPos, cause: BlockLootCause },
+    Block {
+        at: BlockPos,
+        turn: u32,
+        cause: BlockLootCause,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,10 +42,11 @@ pub(crate) fn stream(seed: KeyedSeed, name_key: u64) -> XoroshiroRandom {
             .words()
             .into_iter()
             .fold(state, |state, word| mix(state ^ word)),
-        LootSource::Block { at, cause } => [
+        LootSource::Block { at, turn, cause } => [
             u64::from(at.x.cast_unsigned()),
             u64::from(at.y.cast_unsigned()),
             u64::from(at.z.cast_unsigned()),
+            u64::from(turn),
             match cause {
                 BlockLootCause::Break => 1,
                 BlockLootCause::Removal => 2,

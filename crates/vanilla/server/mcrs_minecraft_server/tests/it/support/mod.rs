@@ -39,13 +39,12 @@ use mcrs_minecraft_world_preset::dimension::{
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use bevy_ecs::message::Messages;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_core::MainArm;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
@@ -68,6 +67,7 @@ use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaChatPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin,
 };
+use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -343,21 +343,15 @@ pub fn placing_app_with(table: ItemTable) -> App {
     app
 }
 
-pub fn write_block(
-    server: &mut PlayServer,
-    dimension: Entity,
-    pos: BlockPos,
-    state: BlockStateId,
-    flags: BlockUpdateFlags,
-) {
-    server
-        .world()
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            flags,
-            recursion_left: 1,
-            ..BlockSetRequest::set(dimension, pos, state)
-        });
+pub fn write_block(world: &mut World, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
+    let write = CellWrite {
+        flags,
+        ..CellWrite::set(pos, state)
+    };
+    world
+        .commands()
+        .apply_blocks(BlockTurn::Write([write].into_iter().collect()));
+    world.flush();
 }
 
 pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {

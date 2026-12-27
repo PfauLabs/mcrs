@@ -15,6 +15,7 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::BodyIds;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_body_grid::grid_row;
@@ -227,6 +228,7 @@ fn assert_grid_rebuilt(app: &mut App) {
 fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     let world = app.world_mut();
     let rows: Vec<GridRow> = (world.query_filtered::<(
+        Entity,
         &EntityUuid,
         &Body,
         &StepOutcome,
@@ -235,7 +237,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         Has<Dying>,
     ), (With<Gait>, With<EntityType>)>())
     .iter(world)
-    .map(|(key, body, outcome, id, attributes, dying)| {
+    .map(|(entity, key, body, outcome, id, attributes, dying)| {
         let flags = if dying {
             GridFlags::empty()
         } else {
@@ -243,12 +245,15 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         };
         let scale = attributes.instances().value_or_default(Attribute::Scale);
         grid_row(
-            *key,
+            BodyIds {
+                key: *key,
+                root_vehicle: id.0,
+                host: entity.to_bits(),
+            },
             body.state(),
             outcome.path,
             &MotionRow::zombie(),
             scale,
-            id.0,
             flags,
         )
     })

@@ -6,21 +6,19 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_behaviour::{
-    BlockFacts, PlaceRequest, WorldFacts, WorldKinds, WriteIdSequence, WriteKind,
-};
+use mcrs_minecraft_block_behaviour::{BlockFacts, PlaceRequest, WorldKinds, WriteKind};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_support::{
-    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+    BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
 use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceWrite,
-    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest, step,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PlaceInput, PlaceWrite,
+    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{Access, BlockVolume, BlockVolumeMut, Denied, Unavailable, Volume};
@@ -47,9 +45,13 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
                 support: BlockSupport::bake(defs, registries).0,
                 connections: BlockConnections::bake(defs, registries),
                 placing: BlockPlacing::bake(defs),
+                parts: BlockParts::bake(defs),
             },
         )
     });
+
+static FACTS: LazyLock<BlockFacts<WorldKinds>> =
+    LazyLock::new(|| BlockFacts::bake(RULES.0).expect("the states fit the table"));
 
 struct Host(SparseVolume);
 
@@ -123,7 +125,6 @@ struct World {
     shard: BlockShard<WorldKinds>,
     block_ticks: TickQueue<Id<Block>>,
     fluid_ticks: TickQueue<Id<Fluid>>,
-    facts: WorldFacts<'static>,
     config: KernelConfig,
     now: i64,
     counter: u32,
@@ -136,7 +137,6 @@ impl Default for World {
             shard: BlockShard::new(),
             block_ticks: TickQueue::new(),
             fluid_ticks: TickQueue::new(),
-            facts: WorldFacts::new(RULES.0),
             config: KernelConfig::default(),
             now: 1,
             counter: 0,
@@ -158,19 +158,15 @@ impl World {
     }
 
     fn step(&mut self, phase: Phase, inbound: &[Message<WorldKinds>]) {
-        self.step_with(phase, inbound, &[]);
-    }
-
-    fn step_with(&mut self, phase: Phase, inbound: &[Message<WorldKinds>], places: &[PlaceWrite]) {
         let env = Env {
             partition: ShardId(0),
-            facts: &self.facts,
+            facts: &FACTS,
             behaviour: &RULES.1,
             policy: &SemanticOrder,
             config: &self.config,
         };
         let mut out = StepOutput::default();
-        let stepped = step(
+        let stepped = env.step(
             StepState {
                 shard: &mut self.shard,
                 block_ticks: &mut self.block_ticks,
@@ -181,12 +177,7 @@ impl World {
                 phase,
             },
             &mut self.host,
-            &env,
-            PhaseInput {
-                inbound,
-                places,
-                bodies: &NoBodies,
-            },
+            inbound,
             &mut out,
         );
         assert!(stepped.is_ok(), "the volume owns each section: {stepped:?}");
@@ -209,7 +200,6 @@ impl World {
                 .unwrap_or_else(|| panic!("no property {name}={value} on {current:?}"))
         });
         let set = self.message(MessageBody::Set {
-            id: None,
             kind: WriteKind::Adapt { listed: names },
             pos,
             state: listed,
@@ -218,7 +208,7 @@ impl World {
         });
         let follow_up = self.message(MessageBody::Update(UpdateRequest::Around {
             source: pos,
-            block: BlockFacts::<WorldKinds>::block_of(&self.facts, listed),
+            block: FACTS.of(listed).block,
             skip: None,
         }));
         self.step(Phase::Ingress, &[set, follow_up]);
@@ -226,7 +216,6 @@ impl World {
 
     fn strict(&mut self, pos: BlockPos, state: BlockStateId) {
         let set = self.message(MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos,
             state,
@@ -250,13 +239,28 @@ impl World {
             placer: EntityUuid::default(),
             bounds: Aabb::new(DVec3::splat(-1000.0), DVec3::splat(-999.0)),
         };
-        let place = self.message(MessageBody::Place {
-            id: WriteIdSequence::default().allocate(),
-            clicked: pos,
-            index: 0,
-            limit: CASCADE_LIMIT,
-        });
-        self.step_with(Phase::Ingress, &[place], &[write]);
+        let env = Env {
+            partition: ShardId(0),
+            facts: &FACTS,
+            behaviour: &RULES.1,
+            policy: &SemanticOrder,
+            config: &self.config,
+        };
+        let placed = env.place(
+            StepState {
+                shard: &mut self.shard,
+                block_ticks: &mut self.block_ticks,
+                fluid_ticks: &mut self.fluid_ticks,
+            },
+            GameTick(self.now),
+            &mut self.host,
+            PlaceInput {
+                write: &write,
+                bodies: &NoBodies,
+            },
+            &mut StepOutput::default(),
+        );
+        assert!(placed.is_ok(), "the volume owns each section: {placed:?}");
     }
 
     fn wait(&mut self, ticks: u32) {

@@ -39,6 +39,9 @@ pub(crate) fn propose_falls(
     ordered.sort_unstable_by_key(|arrival| (arrival.request.pos.to_array(), arrival.order));
     ordered.dedup_by_key(|arrival| arrival.request.pos);
     for Arrival { request, .. } in &ordered {
-        commands.spawn(PendingFall(start(table, *request.pos, request.state)));
+        commands.spawn(PendingFall {
+            start: start(table, *request.pos, request.state),
+            expected: request.state,
+        });
     }
 }

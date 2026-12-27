@@ -844,37 +844,6 @@ Provenance: `documentation`. Kind: semantic. Confidence: low.
 - **Bug reference:** none.
 - **Test:** a differential test compares the knockback only for a player at rest.
 
-### ATK-DEV-009: A sweep finds its targets at their positions of the previous tick
-
-- **Rule:** ATK-SWP-002 step 3.
-- **Reference:** the search reads the position of each entity at the time of the attack.
-- **mcrs:** the search reads an index of the living entities. The entity pass of the previous tick
-  made that index. The search grows its box by 4.0 on each axis, and then compares the current box
-  of each entity that it finds. Thus an entity that moved a small distance is in the correct set.
-  The sweep does not find an entity that moved more than 4.0 away from its position in the index.
-  It also does not find an entity that entered the dimension after the previous pass.
-- **Reason:** a search over all players and mobs costs more for each attack when more players are in
-  the dimension.
-- **Visible to the client:** yes, only for an entity that a teleport or a very fast move brings to
-  the target in the tick of the attack.
-- **Bug reference:** none.
-- **Test:** a differential test does not teleport an entity to the target in the tick of the attack.
-
-### ATK-DEV-010: An interaction or a drop resets the attack counter after the packets of the tick
-
-- **Rule:** ATK-STR-002, events 3 and 4.
-- **Reference:** the swing resets the attack counter when the server handles its packet. A later
-  attack packet of the same tick reads the counter 0.
-- **mcrs:** the reset occurs in the same tick, after the last packet and after the block writes of
-  the tick. An attack packet of the same tick reads the counter from before the reset.
-- **Reason:** the swing of a placement starts only after the server writes the block
-  (`block-placing.md`, DEV-11).
-- **Visible to the client:** yes, only when an attack packet follows the interaction or the drop in
-  one tick. That attack can have a larger amount.
-- **Bug reference:** none.
-- **Test:** a differential test does not send an attack packet in the tick of an interaction or a
-  drop.
-
 ### ATK-DEV-011: The attack reads the blocks around the attacker itself
 
 - **Rule:** ATK-DMG-003, the conditions of the water, the climbable block and the passenger.

@@ -59,6 +59,7 @@ impl BlockDrops for VanillaBlockDrops {
             tick: block.tick,
             source: LootSource::Block {
                 at: block.at,
+                turn: block.turn,
                 cause: match block.breaker {
                     Some(_) => BlockLootCause::Break,
                     None => BlockLootCause::Removal,
