@@ -14,6 +14,13 @@ pub struct MobView {
     pub path: Progress,
 }
 
+impl MobView {
+    #[must_use]
+    pub fn eye(&self) -> DVec3 {
+        self.position + DVec3::Y * f64::from(self.eye_height)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct MobFlags(u16);
 

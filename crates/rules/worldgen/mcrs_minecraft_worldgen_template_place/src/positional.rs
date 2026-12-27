@@ -4,7 +4,9 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
-use mcrs_minecraft_worldgen_feature::template::{DataMarker, FrozenTemplate, data_markers};
+use mcrs_minecraft_worldgen_feature::template::{
+    DataMarker, FrozenTemplate, JigsawBlock, data_markers,
+};
 use mcrs_voxel::BoundingBox;
 
 use crate::entity::GeneratedEntity;
@@ -13,6 +15,7 @@ use crate::template::{CompiledChain, EntitySpawning, Placement, SettingsRandom, 
 #[derive(Clone, Copy)]
 pub struct PosedTemplate<'a> {
     pub template: &'a FrozenTemplate,
+    pub jigsaws: &'a [Vec<JigsawBlock>],
     pub position: IVec3,
     pub rotation: Rotation,
     pub mirror: Mirror,
@@ -52,6 +55,7 @@ pub fn place_positional<W: WorldGenVolume>(
 ) -> Option<usize> {
     let PosedTemplate {
         template,
+        jigsaws,
         position,
         rotation,
         mirror,
@@ -65,7 +69,7 @@ pub fn place_positional<W: WorldGenVolume>(
     place_template(
         &Placement {
             template,
-            jigsaws: &[],
+            jigsaws: jigsaws.get(palette).map_or(&[][..], Vec::as_slice),
             palette,
             position,
             reference: target.reference,

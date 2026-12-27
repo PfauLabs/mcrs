@@ -5,12 +5,15 @@ use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -39,13 +42,15 @@ pub(crate) struct Walker {
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
+    pub(crate) health: Option<&'static Health>,
+    pub(crate) attack_target: Option<&'static AttackTarget>,
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
     body: Option<&'static Body>,
     orientation: Option<&'static Orientation>,
     travel: Option<&'static Travel>,
     head_limits: Option<&'static HeadLimits>,
-    attributes: Option<&'static Attributes>,
+    pub(crate) attributes: Option<&'static Attributes>,
     malus: Option<&'static MalusTable>,
     dying: Has<Dying>,
     held: Has<MotionHold>,
@@ -75,12 +80,6 @@ pub(crate) struct WalkerBody<'a> {
 
 impl SensesItem<'_, '_> {
     pub(crate) fn body(&self) -> Result<WalkerBody<'_>, MissingPart> {
-        let attribute = |attribute: Attribute| {
-            self.attributes
-                .map_or(attribute.definition().default, |attributes| {
-                    attributes.instances().value_or_default(attribute)
-                })
-        };
         Ok(WalkerBody {
             key: *part(self.key)?,
             size: part(body_dimensions(*part(self.kind)?, self.attributes))?,
@@ -88,9 +87,9 @@ impl SensesItem<'_, '_> {
             body: part(self.body)?.state(),
             orientation: *part(self.orientation)?.state(),
             malus: self.malus,
-            step_height: attribute(Attribute::StepHeight) as f32,
-            movement_speed: attribute(Attribute::MovementSpeed),
-            follow_range: attribute(Attribute::FollowRange),
+            step_height: attribute_value(self.attributes, Attribute::StepHeight) as f32,
+            movement_speed: attribute_value(self.attributes, Attribute::MovementSpeed),
+            follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             alive: !self.dying,
             held: self.held
                 || self

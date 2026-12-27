@@ -13,6 +13,7 @@ use mcrs_minecraft_mob_view::Progress;
 use crate::GoalBody;
 use crate::GoalEntry;
 use crate::GoalKey;
+use crate::GoalList;
 use crate::Goals;
 use crate::KeyedGoal;
 use crate::Selector;
@@ -75,7 +76,13 @@ impl MobGoals {
             self.take(at);
         }
         let mut after = 0;
-        for (index, &goal) in goals.iter().enumerate() {
+        let listed = |list| {
+            goals
+                .iter()
+                .enumerate()
+                .filter(move |(_, goal)| goal.spec.list == list)
+        };
+        for (index, &goal) in listed(GoalList::Target).chain(listed(GoalList::Action)) {
             if self.system_goal(goal.key).is_some() {
                 refuse(GoalRefusal::NameTaken(goal.key));
                 continue;

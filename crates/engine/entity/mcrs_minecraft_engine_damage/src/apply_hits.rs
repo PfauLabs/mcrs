@@ -30,7 +30,7 @@ use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
 use crate::bake_damage_types::{ImmunityTable, switched_off};
-use crate::health::{HealthParts, HealthSnapshot, follow_health};
+use crate::health::{HealthParts, HealthSnapshot, follow_health, note_attacker};
 use crate::health::{TimerList, TimerWork};
 use crate::pending_hits::CommandHits;
 
@@ -233,6 +233,7 @@ impl HitApply<'_, '_> {
                 next_record.strike();
                 if report.outcome != HitOutcome::Rejected {
                     next_record.accept(tick, request.hit.source.damage_type);
+                    note_attacker(commands.reborrow(), request, &types, tick);
                 }
             }
             parts.store(&HealthSnapshot {

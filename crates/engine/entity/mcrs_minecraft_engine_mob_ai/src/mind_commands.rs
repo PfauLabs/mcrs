@@ -1,14 +1,21 @@
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Command;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
+use mcrs_minecraft_engine_mob::AttackTargetRequest;
+use mcrs_minecraft_engine_mob::ExpectedTarget;
+use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_ai::Anger;
+use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::Temperament;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::LookIntent;
@@ -101,10 +108,22 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
     if let Some(control) = mob.get_mut::<MobControl>() {
         control.into_inner().look(&LookIntent::EndAround);
     }
+    let replaces = mob
+        .get::<MindClaim>()
+        .is_some_and(|held| held.claim != Claim::Goal);
     if let Some(release) = mob.get::<MindClaim>().map(|held| held.release) {
         release(mob);
     }
+    if replaces {
+        mob.remove::<(Anger, AngerDuration)>();
+    }
     mob.insert_if_new(MobGoals::default());
+    match mind.temperament() {
+        Temperament::Passive => {}
+        Temperament::Neutral(duration) => {
+            mob.insert_if_new(Anger::default()).insert(duration);
+        }
+    }
     if let Ok((mut goals, navigation)) =
         mob.get_components_mut::<(&mut MobGoals, Option<&mut Navigation>)>()
     {
@@ -132,4 +151,13 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
         },
     ))
     .insert_if_new(Navigation::default());
+    if replaces {
+        let request = AttackTargetRequest {
+            mob: mob.id(),
+            target: None,
+            expected: ExpectedTarget::Any,
+            cause: TargetCause::Mind,
+        };
+        mob.world_scope(|world| request.apply(world));
+    }
 }

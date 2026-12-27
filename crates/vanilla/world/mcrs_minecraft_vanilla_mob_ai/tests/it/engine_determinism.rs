@@ -43,9 +43,11 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
@@ -68,7 +70,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 431_927_346_050_227_913;
+const SHORT_GOLDEN: u64 = 15_498_215_322_268_072_521;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -95,12 +97,17 @@ impl MobAi for Watched {
         self.goals.goals()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
-    where
-        W: GoalWorld + ?Sized,
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        scratch: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.goals.evaluate(turn, goals, intents);
+        self.goals.evaluate(turn, goals, intents, scratch);
         self.seen.push(Seen {
             tick: turn.tick,
             idle_time: turn.view.idle_time,
@@ -345,12 +352,17 @@ impl MobAi for SecondAi {
         self.0.goals()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
-    where
-        W: GoalWorld + ?Sized,
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        scratch: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.0.evaluate(turn, goals, intents);
+        self.0.evaluate(turn, goals, intents, scratch);
     }
 }
 

@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
@@ -62,7 +63,7 @@ fn scene(minds: fn(&mut App), flags: ControlFlags) -> (Errands, Entity) {
     let mut errands = Errands::new(1);
     let app = &mut errands.scene.app;
     minds(app);
-    app.add_mob_goal::<Errand>(ERRAND, GoalSpec::new(5, flags))
+    app.add_mob_goal::<Errand>(ERRAND, GoalSpec::new(GoalList::Action, 5, flags))
         .add_systems(FixedUpdate, run_errands.in_set(MobSet::Order));
     errands.player([3, 0, 0]);
     let pig = errands.pig(1, [0, 0, 0]);

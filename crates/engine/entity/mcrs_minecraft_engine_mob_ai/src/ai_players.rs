@@ -1,39 +1,50 @@
 use bevy_ecs::prelude::With;
+use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Query;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::ShiftKey;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_mob_ai::PlayerFlags;
+use mcrs_minecraft_inventory_player::ArmourSlot;
+use mcrs_minecraft_mob_ai::Concealment;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetFlags;
+use mcrs_minecraft_mob_ai::visibility_factor;
+use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
-pub(crate) type Players<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static Owner,
-        &'static EntityUuid,
-        &'static Transform,
-        Option<&'static PlayerGameMode>,
-        Option<&'static Health>,
-        PlayerBody,
-    ),
-    With<Player>,
->;
+type PlayerData = (
+    &'static Owner,
+    &'static EntityUuid,
+    &'static Transform,
+    Option<&'static PlayerGameMode>,
+    Option<&'static Health>,
+    PlayerBody,
+    Option<&'static ShiftKey>,
+    Option<&'static ActiveEffects>,
+    Option<&'static Slots>,
+);
+
+pub(crate) type Players<'w, 's> = Query<'w, 's, PlayerData, With<Player>>;
 
 pub(crate) struct AiPlayers<'q, 'w, 's>(pub(crate) &'q Players<'w, 's>);
 
+pub(crate) type PlayerItem<'a> = <PlayerData as QueryData>::Item<'a, 'a>;
+
 impl AiPlayers<'_, '_, '_> {
     pub(crate) fn qualified_within(&self, position: DVec3, reach: f64) -> bool {
-        self.0.iter().any(|(_, _, transform, mode, health, _)| {
-            player_flags(mode, health).is_qualified()
+        self.0.iter().any(|(_, _, transform, mode, health, ..)| {
+            candidate_flags(mode, player_alive(health)).is_qualified()
                 && transform.translation.distance_squared(position) < reach * reach
         })
     }
@@ -41,29 +52,64 @@ impl AiPlayers<'_, '_, '_> {
 
 impl PlayerRows for AiPlayers<'_, '_, '_> {
     fn players(&self) -> impl Iterator<Item = PlayerRow> {
-        self.0
-            .iter()
-            .map(|(owner, uuid, transform, mode, health, body)| PlayerRow {
-                player: EntityId(player_network_id(owner.0).cast_unsigned()),
-                key: *uuid,
-                position: transform.translation,
-                eye_height: body.dimensions().eye_height,
-                flags: player_flags(mode, health),
-                visibility: 1.0,
-                vehicle: None,
-            })
+        self.0.iter().map(player_row)
     }
 }
 
-fn player_flags(mode: Option<&PlayerGameMode>, health: Option<&Health>) -> PlayerFlags {
-    let alive = if health.is_none_or(Health::has_health) {
-        PlayerFlags::ALIVE
-    } else {
-        PlayerFlags::NONE
-    };
-    if mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
-        alive.union(PlayerFlags::SPECTATOR)
-    } else {
-        alive
+pub(crate) fn player_row(
+    (owner, uuid, transform, mode, health, body, shift, effects, slots): PlayerItem<'_>,
+) -> PlayerRow {
+    PlayerRow {
+        player: EntityId(player_network_id(owner.0).cast_unsigned()),
+        key: *uuid,
+        position: transform.translation,
+        eye_height: body.dimensions().eye_height,
+        flags: candidate_flags(mode, player_alive(health)),
+        visibility: visibility(shift.is_some_and(|shift| shift.0), effects, slots),
+        vehicle: None,
     }
+}
+
+pub(crate) fn visibility(
+    sneaking: bool,
+    effects: Option<&ActiveEffects>,
+    slots: Option<&Slots>,
+) -> f32 {
+    visibility_factor(Concealment {
+        sneaking,
+        invisible_armor: effects
+            .is_some_and(|effects| effects.contains(MobEffect::Invisibility))
+            .then(|| armor_pieces(slots)),
+    })
+}
+
+fn armor_pieces(slots: Option<&Slots>) -> u8 {
+    let worn = ArmourSlot::ALL
+        .into_iter()
+        .filter(|slot| slots.is_some_and(|slots| slots.get(usize::from(slot.index())).is_some()))
+        .count();
+    u8::try_from(worn).unwrap_or(u8::MAX)
+}
+
+fn player_alive(health: Option<&Health>) -> bool {
+    health.is_none_or(Health::has_health)
+}
+
+pub(crate) fn candidate_flags(mode: Option<&PlayerGameMode>, alive: bool) -> TargetFlags {
+    let alive = if alive {
+        TargetFlags::ALIVE
+    } else {
+        TargetFlags::NONE
+    };
+    let Some(&PlayerGameMode(mode)) = mode else {
+        return alive;
+    };
+    let mut flags = alive;
+    if Abilities::new(mode).invulnerable {
+        flags = flags.union(TargetFlags::INVULNERABLE);
+    }
+    if mode == GameMode::Spectator {
+        flags = flags.union(TargetFlags::SPECTATOR);
+    }
+    flags
 }

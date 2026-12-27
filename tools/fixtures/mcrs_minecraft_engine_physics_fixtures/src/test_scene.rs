@@ -38,6 +38,8 @@ use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -68,7 +70,11 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use crate::floor::FLOOR;
 use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::MobExtras;
+use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
@@ -286,6 +292,38 @@ impl TestScene {
             world.flush();
         }
         entity
+    }
+
+    #[must_use]
+    pub fn request_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Option<Entity> {
+        self.app.world_mut().write_message(MobSpawnRequest {
+            entity_type: kind,
+            position: at,
+            uuid,
+            setup: SpawnSetup::None,
+            extras: MobExtras::default(),
+        });
+        self.step();
+        self.app
+            .world()
+            .resource::<EntityIndex>()
+            .get(EntityUuid::from_u128(uuid))
+    }
+
+    pub fn spawn_player(&mut self, uuid: u128, at: DVec3) -> Entity {
+        self.app
+            .world_mut()
+            .spawn((
+                Player,
+                Owner(PlayerSession(1)),
+                EntityUuid::from_u128(uuid),
+                Transform {
+                    translation: at,
+                    ..Transform::IDENTITY
+                },
+                Pose::Standing,
+            ))
+            .id()
     }
 
     #[must_use]

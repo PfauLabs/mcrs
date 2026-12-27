@@ -495,6 +495,16 @@ pub struct Placement<'a> {
     pub entities: EntitySpawning,
 }
 
+impl<'a> Placement<'a> {
+    fn jigsaws_after_placement(&self) -> &'a [JigsawBlock] {
+        let replaced_by_chain = self
+            .chain
+            .iter()
+            .any(|p| matches!(p, CompiledProcessor::JigsawReplacement { .. }));
+        if replaced_by_chain { &[] } else { self.jigsaws }
+    }
+}
+
 fn run_processor<W: WorldGenVolume>(
     processor: &CompiledProcessor,
     site: &mut Site<'_, W>,
@@ -518,16 +528,17 @@ pub struct Processed {
     pub nbt: Option<NbtCompound>,
 }
 
+fn jigsaw_at(jigsaws: &[JigsawBlock], template_pos: IVec3) -> Option<&JigsawBlock> {
+    jigsaws
+        .iter()
+        .find(|j| IVec3::from(j.pos.map(i32::from)) == template_pos)
+}
+
 fn replace_jigsaw(jigsaw: &StateMask, p: &Placement<'_>, b: &mut Processed) -> bool {
     if !jigsaw.contains(b.state.0 as usize) || b.nbt.is_none() {
         return true;
     }
-    let template_pos = b.template_pos;
-    match p
-        .jigsaws
-        .iter()
-        .find(|j| IVec3::from(j.pos.map(i32::from)) == template_pos)
-    {
+    match jigsaw_at(p.jigsaws, b.template_pos) {
         None => true,
         Some(JigsawBlock {
             final_state: None, ..
@@ -726,6 +737,7 @@ pub fn place_template<W: WorldGenVolume>(
         .chain
         .iter()
         .any(|p| matches!(p, CompiledProcessor::Capped { .. }));
+    let replaced_after_placement = p.jigsaws_after_placement();
 
     let mut processed = Vec::with_capacity(palette.blocks().len());
     for (block, nbt) in palette.iter() {
@@ -762,7 +774,8 @@ pub fn place_template<W: WorldGenVolume>(
         let world = site.states;
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         site.set(pos, state);
-        let holds_entity = world.has_block_entity.contains(state.0 as usize);
+        let holds_entity = world.has_block_entity.contains(state.0 as usize)
+            && jigsaw_at(replaced_after_placement, b.template_pos).is_none();
         if let Some(nbt) = b.nbt.as_ref().filter(|_| holds_entity) {
             let seed =
                 GeneratedBlockEntity::wants_loot_seed(nbt).then(|| site.rng.next_java_long());
@@ -789,6 +802,14 @@ pub fn place_template<W: WorldGenVolume>(
     }
 
     spread_waterlog(site, &mut to_fill, &locked);
+    for jigsaw in replaced_after_placement {
+        let template_pos = IVec3::from(jigsaw.pos.map(i32::from));
+        let world_pos = transform(template_pos, p.mirror, p.rotation, p.pivot) + p.position;
+        if inside(world_pos) {
+            let state = jigsaw.final_state.unwrap_or(site.states.structure_void);
+            site.set(BlockPos::from(world_pos), state);
+        }
+    }
 
     if p.entities == EntitySpawning::Skip {
         return true;

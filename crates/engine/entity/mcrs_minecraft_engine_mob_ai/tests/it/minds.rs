@@ -24,12 +24,15 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -52,9 +55,14 @@ impl<const X: i32> MobAi for Walk<X> {
         }
     }
 
-    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
-    where
-        W: GoalWorld + ?Sized,
+    fn evaluate<W, P>(
+        &mut self,
+        _: &Turn<'_, W, P>,
+        _: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         intents.path = Some(PathIntent::Go(PathOrder::to(Errands::to([X, 0, 0]))));
@@ -195,9 +203,14 @@ impl MobAi for Stare {
         }
     }
 
-    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
-    where
-        W: GoalWorld + ?Sized,
+    fn evaluate<W, P>(
+        &mut self,
+        _: &Turn<'_, W, P>,
+        _: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         intents.look = Some(LookIntent::Around {
@@ -338,7 +351,10 @@ fn ord_001_an_order_from_before_a_new_navigation_does_not_end_a_later_one() {
     ] {
         let mut errands = errands_with(|app| {
             app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
-            app.add_mob_goal::<Errand>(ERRAND, GoalSpec::new(3, ControlFlags::MOVE));
+            app.add_mob_goal::<Errand>(
+                ERRAND,
+                GoalSpec::new(GoalList::Action, 3, ControlFlags::MOVE),
+            );
         });
         let pig = errands.pig(1, [0, 0, 0]);
         let order = PathOrder::to(Errands::to([9, 0, 0]));

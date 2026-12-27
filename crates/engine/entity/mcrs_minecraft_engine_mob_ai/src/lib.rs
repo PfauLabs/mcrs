@@ -1,6 +1,9 @@
+mod ai_candidates;
 mod ai_memory;
 mod ai_panic_causes;
 mod ai_players;
+mod alert_mobs;
+mod anger_mobs;
 mod block_goal_world;
 mod mind_commands;
 mod mob_ai_plugin;
@@ -8,6 +11,7 @@ mod mob_ai_state;
 mod mob_goal_app;
 mod no_mind;
 mod senses;
+mod target_outbox;
 mod think_mobs;
 
 pub use ai_panic_causes::AiPanicCauses;

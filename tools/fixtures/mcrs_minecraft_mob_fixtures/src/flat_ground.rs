@@ -4,6 +4,7 @@ use glam::DVec3;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_voxel::BlockPos;
 
 const WATER_MALUS: f32 = 8.0;
@@ -32,6 +33,8 @@ impl Pond {
             && at.z <= self.max_z
     }
 }
+
+impl TargetCandidates for FlatGround {}
 
 impl GoalWorld for FlatGround {
     fn build_height(&self) -> RangeInclusive<i32> {
