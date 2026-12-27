@@ -1,3 +1,5 @@
+use std::mem;
+
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 
@@ -8,7 +10,7 @@ const MAX_KEPT_CHANGES: usize = 32;
 pub struct ChunkStream<P, C> {
     waiting: SortedVec<ViewerId, Itself>,
     holders: SortedVec<ViewerId, Itself>,
-    version: Option<StreamVersion<P, C>>,
+    version: Version<P, C>,
     asked: Asked,
 }
 
@@ -17,7 +19,7 @@ impl<P, C> Default for ChunkStream<P, C> {
         Self {
             waiting: SortedVec::new(),
             holders: SortedVec::new(),
-            version: None,
+            version: Version::None,
             asked: Asked::No,
         }
     }
@@ -27,6 +29,13 @@ impl<P, C> Default for ChunkStream<P, C> {
 enum Asked {
     No,
     Yes,
+}
+
+#[derive(Clone, Debug)]
+enum Version<P, C> {
+    None,
+    Open(StreamVersion<(), C>),
+    Filled(StreamVersion<P, C>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +50,21 @@ impl<P, C> StreamVersion<P, C> {
     #[must_use]
     pub fn logged_bytes(&self) -> usize {
         self.logged_bytes
+    }
+
+    fn len(&self) -> usize {
+        self.held_len.saturating_add(self.logged_bytes)
+    }
+}
+
+impl<P, C: Clone> StreamVersion<P, C> {
+    fn log(&mut self, change: &C, bytes: usize, limit: usize) -> bool {
+        let has_room = self.changes.len() < limit;
+        if has_room {
+            self.changes.push(change.clone());
+            self.logged_bytes = self.logged_bytes.saturating_add(bytes);
+        }
+        has_room
     }
 }
 
@@ -59,7 +83,7 @@ impl<P, C> ChunkStream<P, C> {
 
     #[must_use]
     pub fn is_ready(&self) -> bool {
-        self.version.is_some()
+        matches!(self.version, Version::Filled(_))
     }
 
     #[must_use]
@@ -69,19 +93,21 @@ impl<P, C> ChunkStream<P, C> {
 
     #[must_use]
     pub fn version_len(&self) -> usize {
-        self.version.as_ref().map_or(0, |version| {
-            version.held_len.saturating_add(version.logged_bytes)
-        })
+        match &self.version {
+            Version::None => 0,
+            Version::Open(version) => version.len(),
+            Version::Filled(version) => version.len(),
+        }
     }
 
     pub fn evict(&mut self) {
         if self.waiting.is_empty() {
-            self.version = None;
+            self.version = Version::None;
         }
     }
 
     pub fn hand_over(&mut self, viewer: ViewerId, send: impl FnOnce(&StreamVersion<P, C>)) -> bool {
-        let Some(version) = &self.version else {
+        let Version::Filled(version) = &self.version else {
             return false;
         };
         send(version);
@@ -95,7 +121,7 @@ impl<P, C> ChunkStream<P, C> {
     }
 
     fn ask(&mut self) -> StreamNeed {
-        if self.version.is_some() || self.asked == Asked::Yes {
+        if !matches!(self.version, Version::None) || self.asked == Asked::Yes {
             return StreamNeed::Nothing;
         }
         self.asked = Asked::Yes;
@@ -131,50 +157,76 @@ impl<P, C> ChunkStream<P, C> {
             return StreamNeed::Nothing;
         }
         if self.holders.is_empty() {
-            self.version = None;
+            self.version = Version::None;
             return StreamNeed::Drop;
         }
-        if self
-            .version
-            .as_ref()
-            .is_some_and(|version| version.changes.len() > MAX_KEPT_CHANGES)
-        {
-            self.version = None;
+        let changes = match &self.version {
+            Version::None => 0,
+            Version::Open(version) => version.changes.len(),
+            Version::Filled(version) => version.changes.len(),
+        };
+        if changes > MAX_KEPT_CHANGES {
+            self.version = Version::None;
         }
         StreamNeed::Nothing
     }
 
-    pub fn publish(&mut self, packet: P, held_len: usize) {
+    #[must_use]
+    pub fn begin(&mut self) -> bool {
         self.asked = Asked::No;
-        if self.waiting.is_empty() {
-            return;
+        let is_waited = self.is_waited();
+        if is_waited {
+            self.version = Version::Open(StreamVersion {
+                packet: (),
+                changes: Vec::new(),
+                held_len: 0,
+                logged_bytes: 0,
+            });
         }
-        self.version = Some(StreamVersion {
-            packet,
-            changes: Vec::new(),
-            held_len,
-            logged_bytes: 0,
-        });
+        is_waited
+    }
+
+    pub fn fill(&mut self, packet: P, held_len: usize) {
+        if let Version::Open(StreamVersion {
+            changes,
+            logged_bytes,
+            ..
+        }) = &mut self.version
+        {
+            self.version = Version::Filled(StreamVersion {
+                packet,
+                changes: mem::take(changes),
+                held_len,
+                logged_bytes: *logged_bytes,
+            });
+        }
+    }
+
+    pub fn fail(&mut self) {
+        if matches!(self.version, Version::Open(_)) {
+            self.version = Version::None;
+            self.asked = Asked::Yes;
+        }
     }
 }
 
 impl<P, C: Clone> ChunkStream<P, C> {
     pub fn log(&mut self, change: &C, bytes: usize) -> StreamNeed {
         let waited = !self.waiting.is_empty();
-        let Some(version) = &mut self.version else {
-            return StreamNeed::Nothing;
-        };
         let limit = if waited {
             MAX_LOGGED_CHANGES
         } else {
             MAX_KEPT_CHANGES
         };
-        if version.changes.len() < limit {
-            version.changes.push(change.clone());
-            version.logged_bytes = version.logged_bytes.saturating_add(bytes);
+        let is_kept = match &mut self.version {
+            Version::None => true,
+            Version::Open(version) => version.log(change, bytes, limit),
+            Version::Filled(version) => version.log(change, bytes, limit),
+        };
+        if is_kept {
             return StreamNeed::Nothing;
         }
-        self.version = None;
+        self.version = Version::None;
         if waited {
             self.ask()
         } else {
@@ -191,7 +243,8 @@ mod tests {
     fn a_version_with_too_many_changes_is_asked_for_again() {
         let mut stream: ChunkStream<&str, usize> = ChunkStream::default();
         let _ = stream.wait(ViewerId(1));
-        stream.publish("v", 1);
+        assert!(stream.begin());
+        stream.fill("v", 1);
         for change in 0..MAX_LOGGED_CHANGES {
             assert_eq!(stream.log(&change, 0), StreamNeed::Nothing);
         }
@@ -206,7 +259,8 @@ mod tests {
         for (changes, kept) in cases {
             let mut stream: ChunkStream<&str, usize> = ChunkStream::default();
             let _ = stream.wait(ViewerId(1));
-            stream.publish("v", 1);
+            assert!(stream.begin());
+            stream.fill("v", 1);
             assert!(stream.hand_over(ViewerId(1), |_| {}));
             for change in 0..changes {
                 assert_eq!(stream.log(&change, 0), StreamNeed::Nothing, "{changes}");

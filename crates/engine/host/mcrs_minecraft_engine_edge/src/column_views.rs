@@ -188,25 +188,26 @@ impl Feeds {
         Some(result)
     }
 
-    fn publish(&mut self, at: DimColumn, subscription: SubscriptionId, packet: PackedPacket) {
-        let Some(feed) = self
-            .streams
-            .get_mut(&at)
-            .filter(|feed| feed.subscription == subscription)
-        else {
-            return;
-        };
-        if feed.stream.is_waited() {
-            self.serial = self.serial.wrapping_add(1);
-            feed.publication = self.serial;
-            self.ages.push_back(Publication {
-                at,
-                serial: self.serial,
-                tick: self.now,
-            });
+    fn begin(&mut self, at: DimColumn, subscription: SubscriptionId) -> Option<u64> {
+        if self.subscription(at) != Some(subscription) || !self.update(at, ChunkStream::begin)? {
+            return None;
         }
-        let held_len = packet.bytes().len();
-        self.update(at, |stream| stream.publish(packet, held_len));
+        self.serial = self.serial.wrapping_add(1);
+        let serial = self.serial;
+        self.streams.get_mut(&at)?.publication = serial;
+        self.ages.push_back(Publication {
+            at,
+            serial,
+            tick: self.now,
+        });
+        Some(serial)
+    }
+
+    fn fill(&mut self, at: DimColumn, serial: u64, packet: PackedPacket) {
+        if self.is_published(at, serial) {
+            let held_len = packet.bytes().len();
+            self.update(at, |stream| stream.fill(packet, held_len));
+        }
     }
 
     fn hand_over(
@@ -670,7 +671,9 @@ impl ColumnViews {
             dim,
             column: version.column,
         };
-        self.feeds.publish(at, version.subscription, version.packet);
+        if let Some(serial) = self.feeds.begin(at, version.subscription) {
+            self.feeds.fill(at, serial, version.packet);
+        }
     }
 
     fn take_change(&mut self, dim: Entity, change: ColumnChange) {
