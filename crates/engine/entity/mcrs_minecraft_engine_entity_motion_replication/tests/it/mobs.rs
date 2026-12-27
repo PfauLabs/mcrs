@@ -11,7 +11,6 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_entity_data::EntityDataAppExt;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
@@ -441,10 +440,6 @@ fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
         }]
     };
     let mut scene = scene();
-    scene
-        .app
-        .entity_data(&[EntityType::Wolf])
-        .entry::<Anger>(index::WOLF_ANGER_END);
     scene
         .app
         .register_required_components_with::<Mob, Anger>(move || angry_until(400));
