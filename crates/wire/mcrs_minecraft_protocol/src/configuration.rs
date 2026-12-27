@@ -37,8 +37,8 @@ impl<'a> KnownPack<'a> {
 pub struct ClientboundCustomPayload<'a>(pub ClientboundPayload<'a>);
 
 #[derive(Clone, Debug, Encode, Decode)]
-pub struct ClientboundDisconnect {
-    pub reason: mcrs_minecraft_text::Text,
+pub struct ClientboundDisconnect<'a> {
+    pub reason: mcrs_minecraft_text::RawText<'a>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

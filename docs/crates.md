@@ -79,12 +79,14 @@ Use the crate that owns the item. Do not write a second copy.
 ### network
 
 - `mcrs_minecraft_network`: The connection core of Minecraft: Java Edition: the packet stream with its cipher and compression, the inbound and outbound queues, the shared frames, the writer wakes, the keep-alive and the client login
+- `mcrs_minecraft_network_readers`: How a server reads the sockets of its players: one thread through io_uring or epoll, or one task for each connection
 - `mcrs_minecraft_network_server`: The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement and the player forwarding of Velocity and BungeeCord
 
 ### Other
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 - `mcrs_minecraft_session`: The calls of the online login to the session server and to the Minecraft services: the join, the check of a join and the services keys, with the classification of the answers and the blocking call
+- `mcrs_socket_recv`: Reads many TCP sockets on one thread with a minimum gap between two reads, through epoll or io_uring
 
 ## data
 
@@ -682,7 +684,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
 - `mcrs_minecraft_engine_physics_fixtures`: The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin, and pigs whose AI takes path orders
 - `mcrs_minecraft_gui_fixtures`: A GUI test app with the screen and menu plugins and the corpus assets, and the key, click and frame helpers that the GUI tests drive it with
-- `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share
+- `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share, and the raw form of a text
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches

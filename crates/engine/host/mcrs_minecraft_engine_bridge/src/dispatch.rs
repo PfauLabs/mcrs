@@ -17,15 +17,17 @@ use mcrs_minecraft_network::{
 };
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketLife};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Encode, EndpointProfile, Packet, RECORD_LENGTH_BYTES, record_packets,
+    ConnectionState, Decode, EndpointProfile, RECORD_LENGTH_BYTES, record_packets,
 };
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerChat;
 use mcrs_minecraft_protocol_translation::Transform;
+use mcrs_minecraft_text::RawText;
 use tracing::{trace, warn};
 
-use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, write_payload};
-use crate::bridge_queue::{EncodedPacket, OutboundQueue, PacketRun, QueuedPacket, payload_kind};
+use crate::bridge::{BridgeFrames, PendingConnections, bridge_outbound, release_scenery};
+use crate::bridge_queue::OutboundQueue;
 use crate::crowd_batches::{CrowdBatches, Lenders, RowDemand, RowDemands, RowForms, write_picks};
+use crate::payload_text::write_payload;
+use crate::queued_packet::{EncodedPacket, PacketRun, QueuedPacket, payload_kind};
 
 type Writers<'w, 's> = Query<
     'w,
@@ -119,6 +121,9 @@ pub fn run_pending_flush(world: &mut World) {
     if let Err(error) = world.run_system_cached(bridge_outbound) {
         warn!("the outbound packets were not bridged: {error}");
     }
+    if let Err(error) = world.run_system_cached(release_scenery) {
+        warn!("the held scenery was not released: {error}");
+    }
     if let Err(error) = world.run_system_cached(dispatch_pending) {
         warn!("the pending connections were not written: {error}");
     }
@@ -164,6 +169,7 @@ fn dispatch_visiting(
         visiting,
         leaving,
         batches,
+        ..
     } = pending;
     visiting.extend(connections.drain(..));
     visiting.sort_unstable();
@@ -675,7 +681,10 @@ fn settle_written(
         visit.queue.packets.clear();
         if let Some(QueuedPacket::Disconnect { cause, reason }) = kick {
             let connection = commands.entity(visit.entity);
-            visit.conn.kick(connection, cause, reason);
+            let reason = reason
+                .as_ref()
+                .and_then(|reason| RawText::decode(&mut &reason[..]).ok());
+            visit.conn.kick_written(connection, cause, reason.as_ref());
         }
         visit.turn = send(visit.conn, wakes);
     }
@@ -786,16 +795,6 @@ fn write_queue(
                     }
                 }
             }
-            QueuedPacket::Payload(PacketPayload::PlayerChat(chat)) => {
-                telemetry.packets.count(PacketKind::Other);
-                let packet = ClientboundPlayerChat {
-                    global_index: chat_index.next(),
-                    body: chat.body(),
-                };
-                if append_packet(entity, raw, buffers, &packet, telemetry) {
-                    chat_index.advance();
-                }
-            }
             QueuedPacket::Payload(payload) => {
                 if matches!(
                     payload,
@@ -874,22 +873,6 @@ fn append_picks(
         telemetry
             .packets
             .add(PacketKind::Replication, packets as u64);
-    }
-}
-
-fn append_packet<P: Encode + Packet>(
-    entity: Entity,
-    raw: &mut RawConnection<Transform>,
-    buffers: &mut ConnectionBuffers,
-    packet: &P,
-    telemetry: &mut BridgeTelemetry,
-) -> bool {
-    if let Err(error) = raw.append(packet, buffers) {
-        warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
-        false
-    } else {
-        telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
-        true
     }
 }
 

@@ -11,6 +11,7 @@ use rustc_hash::FxHashSet;
 
 use crate::column_views::{ColumnViews, DimColumns, DimRequests};
 use crate::edge_stats::EdgeStats;
+use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 
 pub enum MuxerCall {
@@ -21,6 +22,14 @@ pub enum MuxerCall {
     Acknowledge {
         session: PlayerSession,
         desired_columns_per_tick: f32,
+    },
+    Scenery {
+        session: PlayerSession,
+        report: SceneryReport,
+    },
+    AcknowledgeScenery {
+        session: PlayerSession,
+        ping: i32,
     },
     CloseDim {
         dim: Entity,
@@ -36,6 +45,7 @@ pub enum MuxerCall {
 pub enum MuxerOutput {
     Packets(Vec<OutboundPlayerPacket>),
     Requests(DimRequests),
+    Scenery(Vec<SceneryRelease>),
     Entities(WorldOutput),
     Stats(EdgeStats),
     TicksSent(u32),
@@ -70,6 +80,10 @@ impl MuxerStage {
             } => self
                 .views
                 .acknowledge_batch(session, desired_columns_per_tick),
+            MuxerCall::Scenery { session, report } => self.views.take_report(session, report),
+            MuxerCall::AcknowledgeScenery { session, ping } => {
+                self.views.acknowledge_scenery(session, ping);
+            }
             MuxerCall::CloseDim { dim } => self.views.close_dim(dim),
             MuxerCall::Send { blocked } => {
                 self.waiting_ticks = self.waiting_ticks.saturating_sub(1);
@@ -86,8 +100,12 @@ impl MuxerStage {
 
     fn send(&mut self, blocked: &FxHashSet<PlayerSession>, ticks: u32, step: &mut Step<'_, Self>) {
         self.views.take_changes(&mut self.changes_out);
-        self.views.send(blocked, &mut self.views_out);
+        self.views.send(blocked, ticks, &mut self.views_out);
         self.flush_outputs(step);
+        let releases = self.views.take_releases();
+        if !releases.is_empty() {
+            step.emit(MuxerOutput::Scenery(releases));
+        }
         for requests in self.views.take_requests() {
             step.emit(MuxerOutput::Requests(requests));
         }

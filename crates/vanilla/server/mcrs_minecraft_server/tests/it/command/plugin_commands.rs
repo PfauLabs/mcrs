@@ -205,7 +205,7 @@ fn ask(server: &mut PlayServer, player: Entity, text: &str) -> Shown {
     let reply = reply.expect("every request gets a reply");
     let shown = reply.suggestions.iter().map(|suggestion| {
         let tooltip = suggestion.tooltip.as_ref();
-        let tooltip = tooltip.map(|text| text.to_text().unwrap().map(&ItemHoverMap).unwrap());
+        let tooltip = tooltip.map(|text| text.clone().map(&ItemHoverMap).unwrap());
         (suggestion.text.to_string(), tooltip)
     });
     (reply.start.0, shown.collect())

@@ -30,6 +30,15 @@ pub enum ForwardingProxies {
     Any,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReadModeSetting {
+    #[default]
+    Auto,
+    IoUring,
+    Epoll,
+    Tokio,
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(pub String);
 
@@ -99,6 +108,7 @@ pub struct ServerSettings {
     pub bind_address: Option<IpAddr>,
     pub port: Option<u16>,
     pub compute_threads: Option<NonZeroUsize>,
+    pub network_read_mode: ReadModeSetting,
     pub default_game_mode: Option<GameMode>,
     pub difficulty: Difficulty,
     pub mob_ai: bool,
@@ -129,6 +139,7 @@ impl Default for ServerSettings {
             bind_address: None,
             port: None,
             compute_threads: None,
+            network_read_mode: ReadModeSetting::default(),
             default_game_mode: None,
             difficulty: Difficulty::Easy,
             mob_ai: true,
@@ -178,6 +189,13 @@ impl ServerSettings {
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
                 raw.parse().ok()
             }),
+            network_read_mode: reader
+                .read_or_stop(
+                    "NETWORK_READ_MODE",
+                    "auto, io_uring, epoll or tokio",
+                    read_mode,
+                )
+                .unwrap_or(defaults.network_read_mode),
             default_game_mode: reader.read("DEFAULT_GAMEMODE", "a game mode", |raw| {
                 raw.to_ascii_lowercase().parse().ok()
             }),
@@ -305,6 +323,16 @@ fn forwarding_mode(raw: &str) -> Option<ForwardingMode> {
     }
 }
 
+fn read_mode(raw: &str) -> Option<ReadModeSetting> {
+    match raw.to_ascii_lowercase().as_str() {
+        "auto" => Some(ReadModeSetting::Auto),
+        "io_uring" => Some(ReadModeSetting::IoUring),
+        "epoll" => Some(ReadModeSetting::Epoll),
+        "tokio" => Some(ReadModeSetting::Tokio),
+        _ => None,
+    }
+}
+
 fn tokens(raw: &str) -> Vec<Secret> {
     if raw.trim().is_empty() {
         return Vec::new();
@@ -358,6 +386,7 @@ mod tests {
             ("BIND_ADDRESS", " 127.0.0.1 "),
             ("PORT", " 25570 "),
             ("COMPUTE_THREADS", "8"),
+            ("NETWORK_READ_MODE", " IO_uring "),
             ("WORLD_SEED", "-1"),
             ("WORLD_PRESET", " Flat "),
             ("DEFAULT_GAMEMODE", " Survival "),
@@ -392,6 +421,7 @@ mod tests {
                 bind_address: Some([127, 0, 0, 1].into()),
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
+                network_read_mode: ReadModeSetting::IoUring,
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,
                 mob_ai: false,
@@ -586,6 +616,7 @@ mod tests {
     fn an_unreadable_address_or_proxy_setting_gives_no_settings() {
         for (name, value) in [
             ("BIND_ADDRESS", "localhost"),
+            ("NETWORK_READ_MODE", "uring"),
             ("FORWARDING", "enabled"),
             ("FORWARDING_PROXIES", "velocity"),
             ("PROXY_UPSTREAMS", "192.0.2.1,localhost"),

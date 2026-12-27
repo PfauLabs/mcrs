@@ -25,6 +25,7 @@ impl Plugin for MuxerPlugin {
         app.init_resource::<SessionAnchors>();
         app.add_plugins(TabListPlugin);
         app.add_observer(muxer_link::acknowledge_batch);
+        app.add_observer(muxer_link::acknowledge_scenery);
         app.world_mut()
             .get_resource_or_insert_with(PacketDispatcher::serverbound)
             .set_play(GAME_SERVERBOUND);

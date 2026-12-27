@@ -15,8 +15,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
-use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_protocol_clientbound::clientbound::OpenScreen;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::menu_content::SyncedMenu;
@@ -86,15 +85,11 @@ pub(crate) fn open_menu_sync(
     };
     let container_id = last.advance();
     let mut sync = MenuSync::new(layout.len());
-    if let Some(&Owner(session)) = owner
-        && let Some(title) = title
-            .and_then(|MenuTitle(text)| RawText::from_text(text).ok())
-            .or_else(|| RawText::from_text(&MenuTitle::default().0).ok())
-    {
-        let screen = ClientboundOpenScreen {
+    if let Some(&Owner(session)) = owner {
+        let screen = OpenScreen {
             container_id: VarInt(i32::from(container_id)),
             menu_type: kind,
-            title,
+            title: title.map_or_else(|| MenuTitle::default().0, |MenuTitle(text)| text.clone()),
         };
         packets.write(to(session, PacketPayload::OpenScreen(screen)));
         let content = menu_content(

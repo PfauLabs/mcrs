@@ -83,7 +83,7 @@ pub(crate) fn parse_line<S: CommandSet>(
         Err((message, context)) => {
             let mut outbox = world.get_resource_mut::<CommandOutbox>()?;
             for message in core::iter::once(message).chain(context) {
-                outbox.packets.extend(system_message(*player, &message));
+                outbox.packets.push(system_message(*player, &message));
             }
             None
         }

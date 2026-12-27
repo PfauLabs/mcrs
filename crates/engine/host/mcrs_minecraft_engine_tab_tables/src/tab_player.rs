@@ -11,6 +11,7 @@ use mcrs_minecraft_text::{RawText, Text};
 
 use crate::tab_nodes::{ListId, Views};
 use crate::tab_texts::{Frame, HeldLook, TabTexts, encoded};
+use mcrs_minecraft_item_shape::{NameLookup, NoNames};
 
 #[derive(Debug)]
 pub struct NewTabPlayer {
@@ -60,7 +61,11 @@ pub(crate) struct ClientTab {
 }
 
 impl TabPlayer {
-    pub(crate) fn new(joiner: NewTabPlayer, texts: &mut TabTexts) -> Option<Self> {
+    pub(crate) fn new(
+        joiner: NewTabPlayer,
+        texts: &mut TabTexts,
+        names: &impl NameLookup,
+    ) -> Option<Self> {
         let NewTabPlayer {
             uuid,
             connection,
@@ -72,7 +77,7 @@ impl TabPlayer {
             session_list,
             report,
         } = joiner;
-        let plain_name = encoded(&Text::text(username))?;
+        let plain_name = encoded(&Text::text(username), &NoNames, &mut Vec::new())?;
         Some(Self {
             uuid,
             session: report.session,
@@ -86,7 +91,7 @@ impl TabPlayer {
             },
             shown_latency: latency,
             sight: report.sight,
-            look: texts.hold(&report.look),
+            look: texts.hold(&report.look, names),
             views: Views {
                 dimension,
                 in_dimension: report.views,
@@ -98,7 +103,12 @@ impl TabPlayer {
         })
     }
 
-    pub(crate) fn row(&self, child: Option<&HeldLook>, texts: &mut TabTexts) -> PlayerRow {
+    pub(crate) fn row(
+        &self,
+        child: Option<&HeldLook>,
+        texts: &mut TabTexts,
+        names: &impl NameLookup,
+    ) -> PlayerRow {
         let ping = child.and_then(HeldLook::ping).or_else(|| self.look.ping());
         let skin = child.and_then(HeldLook::skin).or_else(|| self.look.skin());
         let game_mode = child.and_then(HeldLook::game_mode);
@@ -115,7 +125,7 @@ impl TabPlayer {
             order: self.order(child),
             hidden: self.is_hidden(),
             look: Look {
-                name: texts.player_name(child, &self.look, &self.plain_name),
+                name: texts.player_name(child, &self.look, &self.plain_name, names),
                 skin,
                 latency: ping.map_or(RowLatency::MeasuredOf(self.uuid), RowLatency::Fixed),
                 game_mode,

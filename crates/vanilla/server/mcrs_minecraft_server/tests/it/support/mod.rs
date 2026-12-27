@@ -11,6 +11,7 @@ use bevy_ecs::system::ResMut;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
@@ -22,7 +23,8 @@ use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{
-    test_corpus, test_item_table, test_known_packs, test_registries, test_registries_with,
+    tag_members, test_corpus, test_item_table, test_known_packs, test_registries,
+    test_registries_with,
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -45,6 +47,7 @@ use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
@@ -265,8 +268,8 @@ pub fn chats(packets: &[PacketPayload]) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter_map(|packet| match packet {
-            PacketPayload::SystemChat(chat) => {
-                Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap())
+            PacketPayload::SystemChat { content, .. } => {
+                Some(content.clone().map(&ItemHoverMap).unwrap())
             }
             _ => None,
         })
@@ -497,4 +500,21 @@ pub fn hears(holder: PlayerSession, change: &ColumnChange) -> bool {
         ColumnAudience::Everyone | ColumnAudience::Newcomers => None,
     };
     change.audience.reaches(holder, beside_the_event)
+}
+
+fn can_break_text(blocks: &str) -> mcrs_minecraft_text::Text {
+    let snbt = format!(
+        r#"{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{"minecraft:can_break":{{blocks:{blocks}}}}}}}}}"#
+    );
+    let tag = mcrs_minecraft_snbt::parse_compound(&snbt).expect("the text is SNBT");
+    from_tag(NbtTag::Compound(tag)).expect("the text reads")
+}
+
+pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_minecraft_text::Text)
+{
+    let members = tag_members::<Block>(test_registries(), "minecraft:sand").join("\",\"");
+    (
+        can_break_text("\"#minecraft:sand\""),
+        can_break_text(&format!("[\"{members}\"]")),
+    )
 }

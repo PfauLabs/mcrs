@@ -2,12 +2,13 @@ use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::{is_living, is_mob, is_tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyData, PaintingPicture, SyncedData, UPSIDE_DOWN_NAMES, VariantId,
+    BodyData, NameText, PaintingPicture, SyncedData, UPSIDE_DOWN_NAMES, VariantId,
 };
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_field::entity::{
     ArmadilloState, MetaDataValue, MetadataEntry, SnifferState,
 };
@@ -19,7 +20,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 };
 use mcrs_minecraft_registries::{Named, Ref, Wire};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_text::{RawText, TextContent};
 
 const PIGLIN_BABY: u8 = 17;
 const MAP_ID: ComponentType = ComponentType(DataComponentType::MapId.id().number());
@@ -55,9 +56,9 @@ fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<
     let mob = is_mob(kind);
     match (entry.index, &entry.value) {
         (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,
-        (CUSTOM_NAME, MetaDataValue::OptionalText(name)) => {
-            synced.upside_down = name.as_ref().is_some_and(is_upside_down_name);
-            synced.custom_name.clone_from(name);
+        (CUSTOM_NAME, MetaDataValue::OptionalText(raw)) => {
+            synced.custom_name = raw.as_ref().and_then(read_name);
+            synced.upside_down = synced.custom_name.as_ref().is_some_and(is_upside_down_name);
         }
         (NAME_VISIBLE, MetaDataValue::Boolean(visible)) => synced.name_visible = *visible,
         (POSE, MetaDataValue::Pose(pose)) => synced.pose = *pose,
@@ -79,6 +80,10 @@ fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<
         (_, MetaDataValue::FrogVariant(id)) => synced.variant = Some(VariantId::Frog(*id)),
         _ => {}
     }
+}
+
+fn read_name(raw: &RawText<'_>) -> Option<NameText> {
+    NameText::decode(&mut raw.as_bytes()).ok()
 }
 
 fn baby_index(kind: EntityType) -> Option<u8> {
@@ -232,8 +237,9 @@ mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
     use mcrs_minecraft_entity_kind::FireImmune;
+    use mcrs_minecraft_item_shape::NoNames;
+    use mcrs_minecraft_item_shape_codec::write_text;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_resource_id::Id;
 
     fn entry(index: u8, value: MetaDataValue<'static>) -> MetadataEntry<'static> {
         MetadataEntry { index, value }
@@ -266,7 +272,13 @@ mod tests {
     fn the_plain_text_of_the_custom_name_turns_an_entity_upside_down() {
         let type_data = EntityType::Pig;
         let mut data = SyncedData::default();
-        let name = |text: Text<Named>| entry(2, MetaDataValue::OptionalText(Some(text)));
+        let name = |text: Text<Named>| {
+            let mut scratch = Vec::new();
+            let raw = write_text(&text, &NoNames, &mut scratch)
+                .expect("the name encodes")
+                .into_owned();
+            entry(2, MetaDataValue::OptionalText(Some(raw)))
+        };
         apply_entity_data(&mut data, type_data, &[name(Text::text("Dinner") + "bone")]);
         assert!(data.upside_down, "the siblings count in the plain text");
         apply_entity_data(&mut data, type_data, &[name(Text::text("dinnerbone"))]);

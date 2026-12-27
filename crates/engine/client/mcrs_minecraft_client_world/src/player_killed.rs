@@ -52,13 +52,12 @@ mod tests {
     use bevy::math::DVec3;
     use mcrs_minecraft_engine_damage::{Dying, Health, InitialHealth, spawn_health};
     use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_item::Text;
+    use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ClientCommandAction, ServerboundClientCommand,
     };
-    use mcrs_minecraft_text::RawText;
 
     use crate::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, RespawnScreen, player_at};
@@ -104,7 +103,8 @@ mod tests {
             connection,
             &ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: RawText::from_text(&Text::text("fell")).unwrap(),
+                message: raw_text(&<mcrs_minecraft_text::Text>::text("fell"))
+                    .expect("the text encodes"),
             },
         )
         .unwrap();
@@ -132,7 +132,8 @@ mod tests {
         session
             .receive(ClientboundPlayerCombatKill {
                 player_id: VarInt(OWN_PLAYER),
-                message: RawText::from_text(&Text::text("fell")).unwrap(),
+                message: raw_text(&<mcrs_minecraft_text::Text>::text("fell"))
+                    .expect("the text encodes"),
             })
             .unwrap();
         session.app.update();

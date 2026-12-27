@@ -36,6 +36,7 @@ mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_network_readers.workspace = true
 mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
@@ -74,6 +75,7 @@ tokio.workspace = true
 bevy_tasks.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_profile.workspace = true
+mcrs_minecraft_text.workspace = true
 
 [features]
 oldest-777 = ["mcrs_minecraft_engine_connection/oldest-777"]

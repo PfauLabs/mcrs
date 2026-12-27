@@ -1,12 +1,42 @@
 use bevy_ecs::component::{Component, ComponentId, Immutable};
 use bevy_ecs::world::{FilteredEntityRef, World};
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape_codec::write_text;
+use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::RawText;
 
 use crate::entry_changes::queue_changes;
 
 pub trait EntryValue: Component<Mutability = Immutable> + Default {
-    fn entry(&self) -> MetaDataValue<'static>;
+    fn entry(&self) -> EntryData;
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum EntryData {
+    Value(MetaDataValue<'static>),
+    Text(Text<Named>),
+    OptionalText(Option<Text<Named>>),
+}
+
+impl EntryData {
+    pub(crate) fn on_wire<L: NameLookup>(
+        self,
+        names: &L,
+        scratch: &mut Vec<u8>,
+    ) -> Result<MetaDataValue<'static>> {
+        let mut raw =
+            |text: &Text<Named>| write_text(text, names, scratch).map(RawText::into_owned);
+        Ok(match self {
+            Self::Value(value) => value,
+            Self::Text(text) => MetaDataValue::Text(raw(&text)?),
+            Self::OptionalText(text) => {
+                MetaDataValue::OptionalText(text.as_ref().map(raw).transpose()?)
+            }
+        })
+    }
 }
 
 pub(crate) trait BitsValue: Component<Mutability = Immutable> + Default {
@@ -65,8 +95,8 @@ macro_rules! entry_value {
         }
 
         impl $crate::EntryValue for $name {
-            fn entry(&self) -> mcrs_minecraft_protocol_field::entity::MetaDataValue<'static> {
-                $wire(self.0)
+            fn entry(&self) -> $crate::EntryData {
+                $crate::EntryData::Value($wire(self.0))
             }
         }
     };

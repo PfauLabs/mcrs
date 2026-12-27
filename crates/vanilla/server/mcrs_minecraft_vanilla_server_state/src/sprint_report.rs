@@ -28,7 +28,7 @@ pub(crate) fn report_sprint(
         return;
     };
     let message = report_message(report, pace.state());
-    packets.write_batch(system_message(PlayerSession::SERVER, &message));
+    packets.write(system_message(PlayerSession::SERVER, &message));
 }
 
 #[cfg(test)]

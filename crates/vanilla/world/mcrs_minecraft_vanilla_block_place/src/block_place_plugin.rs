@@ -42,12 +42,11 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemStack};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
-use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
+use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -545,12 +544,11 @@ fn height_message(
     };
     let text: Text =
         Text::translate_args(key, vec![TranslateArg::Number(NbtTag::Int(limit))]).color(Color::RED);
-    let content = RawText::from_text(&text).ok()?;
     Some(to(
         session,
-        PacketPayload::SystemChat(ClientboundSystemChatPacket {
-            content,
+        PacketPayload::SystemChat {
+            content: text,
             overlay: true,
-        }),
+        },
     ))
 }

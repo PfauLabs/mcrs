@@ -1713,7 +1713,7 @@ static NAMED_777: [NodeId; 8] = [
 pub static SHAPES_777: ShapeTable<'static> =
     ShapeTable::new(&NODES_777, &COMPONENTS_777, &PREDICATES_777, &NAMED_777);
 
-static NODES_776: [Shape; 305] = [
+static NODES_776: [Shape; 302] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -3172,24 +3172,15 @@ static NODES_776: [Shape; 305] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(282)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(283), FieldDefault::Absent),
-            Field::new("effects", NodeId(284), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(286), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(283), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(288), FieldDefault::Absent),
+            Field::new("explosions", NodeId(285), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -3200,13 +3191,13 @@ static NODES_776: [Shape; 305] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(290), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(287), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(292), FieldDefault::Absent),
+            Field::new("pages", NodeId(289), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -3216,24 +3207,24 @@ static NODES_776: [Shape; 305] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(294), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(291), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(296)),
+    Shape::Optional(NodeId(293)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(298)),
+    Shape::Optional(NodeId(295)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(297), FieldDefault::Absent),
-            Field::new("pattern", NodeId(299), FieldDefault::Absent),
+            Field::new("material", NodeId(294), FieldDefault::Absent),
+            Field::new("pattern", NodeId(296), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(301)),
+    Shape::Optional(NodeId(298)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(302), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(299), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::VillagerType),
@@ -3357,18 +3348,18 @@ static PREDICATES_776: [NodeId; 15] = [
     NodeId(280),
     NodeId(281),
     NodeId(281),
-    NodeId(285),
+    NodeId(282),
     NodeId(53),
-    NodeId(287),
-    NodeId(287),
+    NodeId(284),
+    NodeId(284),
     NodeId(20),
-    NodeId(289),
-    NodeId(291),
-    NodeId(293),
-    NodeId(295),
+    NodeId(286),
+    NodeId(288),
+    NodeId(290),
+    NodeId(292),
+    NodeId(297),
     NodeId(300),
-    NodeId(303),
-    NodeId(304),
+    NodeId(301),
 ];
 
 static NAMED_776: [NodeId; 8] = [
@@ -3385,7 +3376,7 @@ static NAMED_776: [NodeId; 8] = [
 pub static SHAPES_776: ShapeTable<'static> =
     ShapeTable::new(&NODES_776, &COMPONENTS_776, &PREDICATES_776, &NAMED_776);
 
-static NODES_775: [Shape; 304] = [
+static NODES_775: [Shape; 301] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -4838,24 +4829,15 @@ static NODES_775: [Shape; 304] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(281)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(282), FieldDefault::Absent),
-            Field::new("effects", NodeId(283), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(285), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(282), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(287), FieldDefault::Absent),
+            Field::new("explosions", NodeId(284), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -4866,13 +4848,13 @@ static NODES_775: [Shape; 304] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(289), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(286), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(291), FieldDefault::Absent),
+            Field::new("pages", NodeId(288), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -4882,24 +4864,24 @@ static NODES_775: [Shape; 304] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(293), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(290), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(295)),
+    Shape::Optional(NodeId(292)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(297)),
+    Shape::Optional(NodeId(294)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(296), FieldDefault::Absent),
-            Field::new("pattern", NodeId(298), FieldDefault::Absent),
+            Field::new("material", NodeId(293), FieldDefault::Absent),
+            Field::new("pattern", NodeId(295), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(300)),
+    Shape::Optional(NodeId(297)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(301), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(298), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::VillagerType),
@@ -5022,18 +5004,18 @@ static PREDICATES_775: [NodeId; 15] = [
     NodeId(279),
     NodeId(280),
     NodeId(280),
-    NodeId(284),
+    NodeId(281),
     NodeId(53),
-    NodeId(286),
-    NodeId(286),
+    NodeId(283),
+    NodeId(283),
     NodeId(20),
-    NodeId(288),
-    NodeId(290),
-    NodeId(292),
-    NodeId(294),
+    NodeId(285),
+    NodeId(287),
+    NodeId(289),
+    NodeId(291),
+    NodeId(296),
     NodeId(299),
-    NodeId(302),
-    NodeId(303),
+    NodeId(300),
 ];
 
 static NAMED_775: [NodeId; 8] = [
@@ -5050,7 +5032,7 @@ static NAMED_775: [NodeId; 8] = [
 pub static SHAPES_775: ShapeTable<'static> =
     ShapeTable::new(&NODES_775, &COMPONENTS_775, &PREDICATES_775, &NAMED_775);
 
-static NODES_774: [Shape; 304] = [
+static NODES_774: [Shape; 301] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -6529,24 +6511,15 @@ static NODES_774: [Shape; 304] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(282)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(283), FieldDefault::Absent),
-            Field::new("effects", NodeId(284), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(286), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(283), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(288), FieldDefault::Absent),
+            Field::new("explosions", NodeId(285), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -6557,13 +6530,13 @@ static NODES_774: [Shape; 304] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(290), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(287), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(292), FieldDefault::Absent),
+            Field::new("pages", NodeId(289), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -6573,24 +6546,24 @@ static NODES_774: [Shape; 304] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(294), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(291), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(296)),
+    Shape::Optional(NodeId(293)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(298)),
+    Shape::Optional(NodeId(295)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(297), FieldDefault::Absent),
-            Field::new("pattern", NodeId(299), FieldDefault::Absent),
+            Field::new("material", NodeId(294), FieldDefault::Absent),
+            Field::new("pattern", NodeId(296), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(301)),
+    Shape::Optional(NodeId(298)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(302), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(299), FieldDefault::Absent)],
         bare: None,
     },
 ];
@@ -6706,17 +6679,17 @@ static PREDICATES_774: [NodeId; 14] = [
     NodeId(280),
     NodeId(281),
     NodeId(281),
-    NodeId(285),
+    NodeId(282),
     NodeId(53),
-    NodeId(287),
-    NodeId(287),
+    NodeId(284),
+    NodeId(284),
     NodeId(20),
-    NodeId(289),
-    NodeId(291),
-    NodeId(293),
-    NodeId(295),
+    NodeId(286),
+    NodeId(288),
+    NodeId(290),
+    NodeId(292),
+    NodeId(297),
     NodeId(300),
-    NodeId(303),
 ];
 
 static NAMED_774: [NodeId; 8] = [
@@ -6733,7 +6706,7 @@ static NAMED_774: [NodeId; 8] = [
 pub static SHAPES_774: ShapeTable<'static> =
     ShapeTable::new(&NODES_774, &COMPONENTS_774, &PREDICATES_774, &NAMED_774);
 
-static NODES_773: [Shape; 298] = [
+static NODES_773: [Shape; 295] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -8136,24 +8109,15 @@ static NODES_773: [Shape; 298] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(276)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(277), FieldDefault::Absent),
-            Field::new("effects", NodeId(278), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(280), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(277), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(282), FieldDefault::Absent),
+            Field::new("explosions", NodeId(279), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -8164,13 +8128,13 @@ static NODES_773: [Shape; 298] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(284), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(281), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(286), FieldDefault::Absent),
+            Field::new("pages", NodeId(283), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -8180,24 +8144,24 @@ static NODES_773: [Shape; 298] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(288), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(285), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(290)),
+    Shape::Optional(NodeId(287)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(292)),
+    Shape::Optional(NodeId(289)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(291), FieldDefault::Absent),
-            Field::new("pattern", NodeId(293), FieldDefault::Absent),
+            Field::new("material", NodeId(288), FieldDefault::Absent),
+            Field::new("pattern", NodeId(290), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(295)),
+    Shape::Optional(NodeId(292)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(296), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(293), FieldDefault::Absent)],
         bare: None,
     },
 ];
@@ -8305,17 +8269,17 @@ static PREDICATES_773: [NodeId; 14] = [
     NodeId(274),
     NodeId(275),
     NodeId(275),
-    NodeId(279),
+    NodeId(276),
     NodeId(53),
-    NodeId(281),
-    NodeId(281),
+    NodeId(278),
+    NodeId(278),
     NodeId(20),
-    NodeId(283),
-    NodeId(285),
-    NodeId(287),
-    NodeId(289),
+    NodeId(280),
+    NodeId(282),
+    NodeId(284),
+    NodeId(286),
+    NodeId(291),
     NodeId(294),
-    NodeId(297),
 ];
 
 static NAMED_773: [NodeId; 8] = [
@@ -8332,7 +8296,7 @@ static NAMED_773: [NodeId; 8] = [
 pub static SHAPES_773: ShapeTable<'static> =
     ShapeTable::new(&NODES_773, &COMPONENTS_773, &PREDICATES_773, &NAMED_773);
 
-static NODES_772: [Shape; 292] = [
+static NODES_772: [Shape; 289] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -9706,24 +9670,15 @@ static NODES_772: [Shape; 292] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(269)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(270), FieldDefault::Absent),
-            Field::new("effects", NodeId(271), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(273), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(270), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(275), FieldDefault::Absent),
+            Field::new("explosions", NodeId(272), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -9734,13 +9689,13 @@ static NODES_772: [Shape; 292] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(277), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(274), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(279), FieldDefault::Absent),
+            Field::new("pages", NodeId(276), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -9750,24 +9705,24 @@ static NODES_772: [Shape; 292] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(281), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(278), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(283)),
+    Shape::Optional(NodeId(280)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(285)),
+    Shape::Optional(NodeId(282)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(284), FieldDefault::Absent),
-            Field::new("pattern", NodeId(286), FieldDefault::Absent),
+            Field::new("material", NodeId(281), FieldDefault::Absent),
+            Field::new("pattern", NodeId(283), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(288)),
+    Shape::Optional(NodeId(285)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(289), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(286), FieldDefault::Absent)],
         bare: None,
     },
     Shape::KeyedMap {
@@ -9879,24 +9834,24 @@ static PREDICATES_772: [NodeId; 14] = [
     NodeId(267),
     NodeId(268),
     NodeId(268),
-    NodeId(272),
+    NodeId(269),
     NodeId(53),
-    NodeId(274),
-    NodeId(274),
+    NodeId(271),
+    NodeId(271),
     NodeId(20),
-    NodeId(276),
-    NodeId(278),
-    NodeId(280),
-    NodeId(282),
+    NodeId(273),
+    NodeId(275),
+    NodeId(277),
+    NodeId(279),
+    NodeId(284),
     NodeId(287),
-    NodeId(290),
 ];
 
 static NAMED_772: [NodeId; 8] = [
     NodeId(10),
     NodeId(17),
     NodeId(55),
-    NodeId(291),
+    NodeId(288),
     NodeId(22),
     NodeId(24),
     NodeId(16),
@@ -9906,7 +9861,7 @@ static NAMED_772: [NodeId; 8] = [
 pub static SHAPES_772: ShapeTable<'static> =
     ShapeTable::new(&NODES_772, &COMPONENTS_772, &PREDICATES_772, &NAMED_772);
 
-static NODES_771: [Shape; 292] = [
+static NODES_771: [Shape; 289] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -11280,24 +11235,15 @@ static NODES_771: [Shape; 292] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(269)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(270), FieldDefault::Absent),
-            Field::new("effects", NodeId(271), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(273), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(270), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(275), FieldDefault::Absent),
+            Field::new("explosions", NodeId(272), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -11308,13 +11254,13 @@ static NODES_771: [Shape; 292] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(277), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(274), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(279), FieldDefault::Absent),
+            Field::new("pages", NodeId(276), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -11324,24 +11270,24 @@ static NODES_771: [Shape; 292] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(281), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(278), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(283)),
+    Shape::Optional(NodeId(280)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(285)),
+    Shape::Optional(NodeId(282)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(284), FieldDefault::Absent),
-            Field::new("pattern", NodeId(286), FieldDefault::Absent),
+            Field::new("material", NodeId(281), FieldDefault::Absent),
+            Field::new("pattern", NodeId(283), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(288)),
+    Shape::Optional(NodeId(285)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(289), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(286), FieldDefault::Absent)],
         bare: None,
     },
     Shape::KeyedMap {
@@ -11453,24 +11399,24 @@ static PREDICATES_771: [NodeId; 14] = [
     NodeId(267),
     NodeId(268),
     NodeId(268),
-    NodeId(272),
+    NodeId(269),
     NodeId(53),
-    NodeId(274),
-    NodeId(274),
+    NodeId(271),
+    NodeId(271),
     NodeId(20),
-    NodeId(276),
-    NodeId(278),
-    NodeId(280),
-    NodeId(282),
+    NodeId(273),
+    NodeId(275),
+    NodeId(277),
+    NodeId(279),
+    NodeId(284),
     NodeId(287),
-    NodeId(290),
 ];
 
 static NAMED_771: [NodeId; 8] = [
     NodeId(10),
     NodeId(17),
     NodeId(55),
-    NodeId(291),
+    NodeId(288),
     NodeId(22),
     NodeId(24),
     NodeId(16),
@@ -11480,7 +11426,7 @@ static NAMED_771: [NodeId; 8] = [
 pub static SHAPES_771: ShapeTable<'static> =
     ShapeTable::new(&NODES_771, &COMPONENTS_771, &PREDICATES_771, &NAMED_771);
 
-static NODES_770: [Shape; 290] = [
+static NODES_770: [Shape; 287] = [
     Shape::Record {
         fields: &[
             Field::new("attribute", NodeId(39), FieldDefault::Absent),
@@ -12839,24 +12785,15 @@ static NODES_770: [Shape; 290] = [
         single: Single::List,
     },
     Shape::EntrySet(NameTable::Potion),
-    Shape::Optional(NodeId(267)),
-    Shape::Optional(NodeId(6)),
-    Shape::Record {
-        fields: &[
-            Field::new("potions", NodeId(268), FieldDefault::Absent),
-            Field::new("effects", NodeId(269), FieldDefault::Absent),
-        ],
-        bare: None,
-    },
     Shape::Optional(NodeId(5)),
     Shape::Record {
-        fields: &[Field::new("items", NodeId(271), FieldDefault::Absent)],
+        fields: &[Field::new("items", NodeId(268), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(4)),
     Shape::Record {
         fields: &[
-            Field::new("explosions", NodeId(273), FieldDefault::Absent),
+            Field::new("explosions", NodeId(270), FieldDefault::Absent),
             Field::new(
                 "flight_duration",
                 NodeId(59),
@@ -12867,13 +12804,13 @@ static NODES_770: [Shape; 290] = [
     },
     Shape::Optional(NodeId(7)),
     Shape::Record {
-        fields: &[Field::new("pages", NodeId(275), FieldDefault::Absent)],
+        fields: &[Field::new("pages", NodeId(272), FieldDefault::Absent)],
         bare: None,
     },
     Shape::Optional(NodeId(8)),
     Shape::Record {
         fields: &[
-            Field::new("pages", NodeId(277), FieldDefault::Absent),
+            Field::new("pages", NodeId(274), FieldDefault::Absent),
             Field::new("author", NodeId(48), FieldDefault::Absent),
             Field::new("title", NodeId(48), FieldDefault::Absent),
             Field::new("generation", NodeId(59), FieldDefault::Constant(&[0, 0])),
@@ -12883,24 +12820,24 @@ static NODES_770: [Shape; 290] = [
     },
     Shape::Optional(NodeId(3)),
     Shape::Record {
-        fields: &[Field::new("modifiers", NodeId(279), FieldDefault::Absent)],
+        fields: &[Field::new("modifiers", NodeId(276), FieldDefault::Absent)],
         bare: None,
     },
     Shape::EntrySet(NameTable::TrimMaterial),
-    Shape::Optional(NodeId(281)),
+    Shape::Optional(NodeId(278)),
     Shape::EntrySet(NameTable::TrimPattern),
-    Shape::Optional(NodeId(283)),
+    Shape::Optional(NodeId(280)),
     Shape::Record {
         fields: &[
-            Field::new("material", NodeId(282), FieldDefault::Absent),
-            Field::new("pattern", NodeId(284), FieldDefault::Absent),
+            Field::new("material", NodeId(279), FieldDefault::Absent),
+            Field::new("pattern", NodeId(281), FieldDefault::Absent),
         ],
         bare: None,
     },
     Shape::EntrySet(NameTable::JukeboxSong),
-    Shape::Optional(NodeId(286)),
+    Shape::Optional(NodeId(283)),
     Shape::Record {
-        fields: &[Field::new("song", NodeId(287), FieldDefault::Absent)],
+        fields: &[Field::new("song", NodeId(284), FieldDefault::Absent)],
         bare: None,
     },
     Shape::KeyedMap {
@@ -13012,24 +12949,24 @@ static PREDICATES_770: [NodeId; 14] = [
     NodeId(265),
     NodeId(266),
     NodeId(266),
-    NodeId(270),
+    NodeId(267),
     NodeId(53),
-    NodeId(272),
-    NodeId(272),
+    NodeId(269),
+    NodeId(269),
     NodeId(20),
-    NodeId(274),
-    NodeId(276),
-    NodeId(278),
-    NodeId(280),
+    NodeId(271),
+    NodeId(273),
+    NodeId(275),
+    NodeId(277),
+    NodeId(282),
     NodeId(285),
-    NodeId(288),
 ];
 
 static NAMED_770: [NodeId; 8] = [
     NodeId(10),
     NodeId(17),
     NodeId(55),
-    NodeId(289),
+    NodeId(286),
     NodeId(22),
     NodeId(24),
     NodeId(16),

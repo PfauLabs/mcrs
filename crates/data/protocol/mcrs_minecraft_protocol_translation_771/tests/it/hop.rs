@@ -332,6 +332,40 @@ fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
 }
 
 #[test]
+fn a_stack_of_the_new_disc_takes_the_disc_13_with_a_flagged_song_holder() {
+    let mut run = Run::new();
+    let mut song = NbtCompound::new();
+    song.put_string("sound_event", "minecraft:music_disc.13".to_string());
+    let mut songs = Vec::new();
+    ClientboundRegistryData {
+        registry: ResourceLocation::new_static("minecraft:jukebox_song").unwrap(),
+        entries: vec![Entry {
+            id: ResourceLocation::new_static("minecraft:lava_chicken").unwrap(),
+            data: Some(Cow::Owned(NbtTag::Compound(song))),
+        }],
+    }
+    .encode(&mut songs)
+    .unwrap();
+    run.down(Phase::Configuration, configuration::REGISTRY_DATA, &songs);
+    let disc = [1, newer_id("minecraft:item", NEW_DISC), 0, 0].map(var_int);
+    let sent = run.down(Phase::Game, source::SET_CURSOR_ITEM, &disc.concat());
+    let component = |key| var_int(newer_id("minecraft:data_component_type", key));
+    let want = [
+        var_int(1),
+        var_int(newer_id("minecraft:item", DISC_13)),
+        var_int(2),
+        var_int(0),
+        component("minecraft:rarity"),
+        var_int(2),
+        component("minecraft:jukebox_playable"),
+        vec![1],
+        var_int(1),
+    ]
+    .concat();
+    assert_eq!(sent, [(target::SET_CURSOR_ITEM, want)]);
+}
+
+#[test]
 fn a_tag_of_items_loses_the_new_disc_and_keeps_the_ids_of_the_others() {
     let new_disc = newer_id("minecraft:item", NEW_DISC);
     let stone = newer_id("minecraft:item", "minecraft:stone");
