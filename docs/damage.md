@@ -233,7 +233,10 @@ a frozen tick. `GameTickSystems` is the gate of the pause of an integrated serve
 tick, a player counts in both places, because the player sets have no freeze gate. An entity
 that does not tick keeps its counters, because `DamageSet::Count` has the freeze gate
 (CMD-TICK-012). All count sets are in `GameTickSystems`, so no entity counts while the game
-is paused. RFD 58 states the systems and their sets.
+is paused.
+`DamageSet::Report` is not in `GameTickSystems`. A command can kill a player in a pause, and the
+readers of that death must see it. Each system of the set runs only when its message is present.
+RFD 58 states the systems and their sets.
 
 Rules:
 
