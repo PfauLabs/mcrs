@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_column_lifecycle::{
 };
 use mcrs_minecraft_engine_host::WorldLock;
 use mcrs_minecraft_engine_host::WorldOpenError;
-use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
+use mcrs_minecraft_engine_login::login::DEFAULT_COMPRESSION_THRESHOLD;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
     ServerThreadError, WorldFolder,
@@ -31,6 +31,7 @@ use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldPause;
 use mcrs_minecraft_profile::offline_player_uuid;
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_file::SynchronousWrites;
 use mcrs_minecraft_registries::Registries;
@@ -320,9 +321,9 @@ fn build_server(
             network: ServerNetworkPlugin {
                 bind_address: integrated_bind_address(settings.open_to_lan),
                 compression_threshold: if settings.open_to_lan {
-                    NetworkCompressionThreshold::default()
+                    DEFAULT_COMPRESSION_THRESHOLD
                 } else {
-                    NetworkCompressionThreshold(-1)
+                    CompressionThreshold(-1)
                 },
                 ..Default::default()
             },

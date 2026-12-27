@@ -12,11 +12,12 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
-    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold,
+    DEFAULT_COMPRESSION_THRESHOLD, JoinLimits, LoginPlugin, LoginSettings,
 };
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
@@ -28,7 +29,7 @@ pub struct ServerNetworkPlugin {
     pub bind_address: SocketAddr,
     pub announce_on_lan: bool,
     pub offer_known_packs: bool,
-    pub compression_threshold: NetworkCompressionThreshold,
+    pub compression_threshold: CompressionThreshold,
     pub join_limits: JoinLimits,
     pub motd: String,
     pub favicon: Option<String>,
@@ -52,7 +53,7 @@ impl ServerNetworkPlugin {
     pub fn embedded() -> Self {
         Self {
             bind_address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
-            compression_threshold: NetworkCompressionThreshold(-1),
+            compression_threshold: CompressionThreshold(-1),
             login_mode: LoginMode::Offline,
             ..Default::default()
         }
@@ -65,7 +66,7 @@ impl Default for ServerNetworkPlugin {
             bind_address: SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 25565).into(),
             announce_on_lan: true,
             offer_known_packs: true,
-            compression_threshold: NetworkCompressionThreshold::default(),
+            compression_threshold: DEFAULT_COMPRESSION_THRESHOLD,
             join_limits: JoinLimits::default(),
             motd: "mcrs Server".to_owned(),
             favicon: Some(default_favicon()),
@@ -110,7 +111,6 @@ impl Plugin for ServerNetworkPlugin {
             read_mode: self.read_mode,
         });
         app.insert_resource(self.compression_threshold);
-        app.insert_resource(self.compression_threshold.announced().unwrap_or_default());
         app.add_plugins(LoginPlugin {
             settings: self.login.clone(),
         });

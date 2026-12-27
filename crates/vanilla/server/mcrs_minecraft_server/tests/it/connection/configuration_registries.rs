@@ -9,7 +9,6 @@ use mcrs_minecraft_engine_connection::{PreGamePass, ServerSideConnection};
 use mcrs_minecraft_engine_login::configuration::{
     ConfigurationStatePlugin, KnownPackOffer, known_pack_offer, negotiated, offered_pack,
 };
-use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -17,7 +16,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::{Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
 use mcrs_minecraft_registries::{
     ClientPacks, CurrentRegistries, NetworkSnapshot, Origin, Registries,
 };
@@ -534,7 +533,7 @@ fn a_registry_too_large_for_a_frame_stops_the_server_before_the_first_tick() {
     });
     let mut app = crate::host_app::make_host_app();
     app.insert_resource(CurrentRegistries::new(registries))
-        .insert_resource(NetworkCompressionThreshold(-1))
+        .insert_resource(CompressionThreshold(-1))
         .add_plugins(ConfigurationStatePlugin);
     app.finish();
     assert_eq!(app.should_exit(), Some(AppExit::error()));

@@ -1,7 +1,6 @@
 use std::net::Ipv4Addr;
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{CompressedFrame, FrameBody};
@@ -43,7 +42,7 @@ async fn receive_id_first(io: &mut PacketIo<TcpStream>) {
 #[test]
 fn frame_012_an_upstream_gets_the_layout_of_its_hook_in_both_switch_modes() {
     let network = || ServerNetworkPlugin {
-        compression_threshold: NetworkCompressionThreshold(THRESHOLD),
+        compression_threshold: CompressionThreshold(THRESHOLD),
         upstreams: vec![Upstream::new(Ipv4Addr::LOCALHOST.into()).with_frame_hook(id_first)],
         ..ServerNetworkPlugin::embedded()
     };

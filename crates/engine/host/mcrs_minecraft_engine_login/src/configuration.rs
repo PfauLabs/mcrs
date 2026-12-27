@@ -1,6 +1,5 @@
 use crate::admission_request::request_entry;
 use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
-use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
 use bevy_app::{App, AppExit, Plugin, Update};
@@ -43,7 +42,7 @@ use mcrs_minecraft_protocol::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
+use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, WritePacket};
 use mcrs_minecraft_protocol_translation::UpdateTags;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
@@ -53,7 +52,6 @@ pub struct ConfigurationStatePlugin;
 
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<ServerBrand>();
         add_pre_game_pass(app);
         app.add_systems(
@@ -80,8 +78,9 @@ impl Plugin for ConfigurationStatePlugin {
     fn finish(&self, app: &mut App) {
         let world = app.world_mut();
         let threshold = world
-            .resource::<NetworkCompressionThreshold>()
-            .announced()
+            .get_resource::<CompressionThreshold>()
+            .copied()
+            .filter(|threshold| threshold.is_on())
             .unwrap_or_default();
         let update_tags = world
             .get_resource::<UpdateTags>()
