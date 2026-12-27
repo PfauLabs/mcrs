@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use mcrs_engine_link::Placement;
+use mcrs_minecraft_network::PoolWork;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::FrameError;
 use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
@@ -64,11 +65,11 @@ impl PackJob {
             .into_iter()
             .map(|packet| PackedPacket::pack(&packet, threshold, &mut encoder))
             .collect();
-        let pack = ColumnPack {
-            columns: packets.len(),
+        let pack = ColumnPack(PoolWork {
+            count: packets.len(),
             run: running.elapsed(),
             wait,
-        };
+        });
         (packets, pack)
     }
 }

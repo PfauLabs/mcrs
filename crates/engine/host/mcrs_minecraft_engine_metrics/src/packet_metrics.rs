@@ -8,6 +8,7 @@ use mcrs_metrics::{Histogram, Page};
 use mcrs_minecraft_engine_bridge::{BridgeFrames, FrameWork, OutboundQueue};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_edge::{ColumnPack, EdgeStats, MuxerLink};
+use mcrs_minecraft_network::PoolWork;
 
 use crate::exporter::{CollectMetrics, add_page};
 
@@ -18,8 +19,7 @@ impl Plugin for PacketMetricsPlugin {
         add_page(app);
         app.add_message::<ColumnPack>();
         app.add_message::<FrameWork>();
-        app.init_resource::<PackTimes>();
-        app.init_resource::<FrameTimes>();
+        app.init_resource::<PoolTimes>();
         app.add_systems(
             Last,
             (
@@ -35,118 +35,102 @@ impl Plugin for PacketMetricsPlugin {
                 write_frame_cache,
                 write_queues,
                 write_columns,
-                write_packs,
-                write_frames,
+                write_pool_times,
             )
                 .in_set(CollectMetrics),
         );
     }
 }
 
-type PackSeconds = Histogram<10>;
+type WorkSeconds = Histogram<10>;
 
-const PACK_SECONDS: PackSeconds = Histogram::new([
+const WORK_SECONDS: WorkSeconds = Histogram::new([
     0.0005, 0.001, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.025, 0.05, 0.1,
 ]);
 
-#[derive(Resource)]
-struct PackTimes {
-    columns: u64,
-    run: PackSeconds,
-    wait: PackSeconds,
+struct WorkTimes {
+    count: u64,
+    run: WorkSeconds,
+    wait: WorkSeconds,
 }
 
-impl Default for PackTimes {
+impl Default for WorkTimes {
     fn default() -> Self {
         Self {
-            columns: 0,
-            run: PACK_SECONDS,
-            wait: PACK_SECONDS,
+            count: 0,
+            run: WORK_SECONDS,
+            wait: WORK_SECONDS,
         }
     }
 }
 
-impl PackTimes {
-    fn observe(&mut self, pack: ColumnPack) {
-        let ColumnPack { columns, run, wait } = pack;
-        self.columns = self.columns.saturating_add(columns as u64);
+impl WorkTimes {
+    fn observe(&mut self, work: PoolWork) {
+        let PoolWork { count, run, wait } = work;
+        self.count = self.count.saturating_add(count as u64);
         self.run.observe(run.as_secs_f64());
         self.wait.observe(wait.as_secs_f64());
     }
 }
 
-fn record_packs(mut packs: MessageReader<ColumnPack>, mut times: ResMut<PackTimes>) {
-    for &pack in packs.read() {
-        times.observe(pack);
+#[derive(Resource, Default)]
+struct PoolTimes {
+    columns: WorkTimes,
+    frames: WorkTimes,
+}
+
+fn record_packs(mut packs: MessageReader<ColumnPack>, mut times: ResMut<PoolTimes>) {
+    for &ColumnPack(work) in packs.read() {
+        times.columns.observe(work);
     }
 }
 
-fn write_packs(times: Res<PackTimes>, mut page: ResMut<Page>) {
-    page.counter(
-        "mcrs_packed_columns_total",
-        "Columns that the server compressed for the players.",
-    )
-    .value(times.columns);
-    page.histogram(
-        "mcrs_column_pack_seconds",
-        "Time to compress one batch of columns.",
-    )
-    .buckets(&[], &times.run);
-    page.histogram(
-        "mcrs_column_pack_wait_seconds",
-        "Time that a batch of columns waits for a thread of the background pool.",
-    )
-    .buckets(&[], &times.wait);
-}
-
-#[derive(Resource)]
-struct FrameTimes {
-    frames: u64,
-    run: PackSeconds,
-    wait: PackSeconds,
-}
-
-impl Default for FrameTimes {
-    fn default() -> Self {
-        Self {
-            frames: 0,
-            run: PACK_SECONDS,
-            wait: PACK_SECONDS,
-        }
+fn record_frames(mut works: MessageReader<FrameWork>, mut times: ResMut<PoolTimes>) {
+    for &FrameWork(work) in works.read() {
+        times.frames.observe(work);
     }
 }
 
-impl FrameTimes {
-    fn observe(&mut self, work: FrameWork) {
-        let FrameWork { frames, run, wait } = work;
-        self.frames = self.frames.saturating_add(frames as u64);
-        self.run.observe(run.as_secs_f64());
-        self.wait.observe(wait.as_secs_f64());
+fn write_pool_times(times: Res<PoolTimes>, mut page: ResMut<Page>) {
+    let PoolTimes { columns, frames } = &*times;
+    for (name, help, count) in [
+        (
+            "mcrs_packed_columns_total",
+            "Columns that the server compressed for the players.",
+            columns.count,
+        ),
+        (
+            "mcrs_background_frames_total",
+            "Frames that a task of the background pool made.",
+            frames.count,
+        ),
+    ] {
+        page.counter(name, help).value(count);
     }
-}
-
-fn record_frames(mut works: MessageReader<FrameWork>, mut times: ResMut<FrameTimes>) {
-    for &work in works.read() {
-        times.observe(work);
+    for (name, help, seconds) in [
+        (
+            "mcrs_column_pack_seconds",
+            "Time to compress one batch of columns.",
+            &columns.run,
+        ),
+        (
+            "mcrs_column_pack_wait_seconds",
+            "Time that a batch of columns waits for a thread of the background pool.",
+            &columns.wait,
+        ),
+        (
+            "mcrs_background_frame_seconds",
+            "Time to make the frames of one packet in a background task.",
+            &frames.run,
+        ),
+        (
+            "mcrs_background_frame_wait_seconds",
+            "Time that a frame task waits for a thread of the background pool.",
+            &frames.wait,
+        ),
+    ] {
+        page.histogram(name, help).buckets(&[], seconds);
     }
-}
-
-fn write_frames(times: Res<FrameTimes>, mut page: ResMut<Page>) {
-    page.counter(
-        "mcrs_background_frames_total",
-        "Frames that a task of the background pool made.",
-    )
-    .value(times.frames);
-    page.histogram(
-        "mcrs_background_frame_seconds",
-        "Time to make the frames of one packet in a background task.",
-    )
-    .buckets(&[], &times.run);
-    page.histogram(
-        "mcrs_background_frame_wait_seconds",
-        "Time that a frame task waits for a thread of the background pool.",
-    )
-    .buckets(&[], &times.wait);
 }
 
 fn write_telemetry(telemetry: Option<Res<BridgeTelemetry>>, mut page: ResMut<Page>) {

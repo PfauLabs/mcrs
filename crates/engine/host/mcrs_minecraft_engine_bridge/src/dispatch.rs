@@ -1,6 +1,5 @@
 use std::mem;
 use std::task::Poll;
-use std::time::Duration;
 
 use bevy_ecs::change_detection::{DetectChanges, Ref};
 use bevy_ecs::entity::{Entity, EntityHashSet, EntityIndexSet};
@@ -16,8 +15,8 @@ use mcrs_minecraft_engine_connection::{
     WakingTask,
 };
 use mcrs_minecraft_network::{
-    EndReason, FrameJobs, FrameMaker, FrameTask, Instant, PlannedFrames, RawConnection, Recipients,
-    SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
+    EndReason, FrameJobs, FrameMaker, FrameTask, Instant, PlannedFrames, PoolWork, RawConnection,
+    Recipients, SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketHead, PacketLife};
 use mcrs_minecraft_protocol::{
@@ -136,11 +135,7 @@ pub fn dispatch_pending(players: Writers, commands: Commands, mut dispatch: Disp
 }
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameWork {
-    pub frames: usize,
-    pub run: Duration,
-    pub wait: Duration,
-}
+pub struct FrameWork(pub PoolWork);
 
 #[derive(SystemParam)]
 pub struct Dispatch<'w, 's> {
@@ -207,11 +202,11 @@ impl Dispatch<'_, '_> {
                 return false;
             };
             if let Some(works) = &mut self.works {
-                works.write(FrameWork {
-                    frames: made.count(),
+                works.write(FrameWork(PoolWork {
+                    count: made.count(),
                     run: made.run,
                     wait: made.wait,
-                });
+                }));
             }
             packets = packets.saturating_add(made.settle(&mut self.frames));
             false

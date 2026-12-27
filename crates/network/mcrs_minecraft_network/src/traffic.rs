@@ -35,6 +35,13 @@ impl Traffic {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PoolWork {
+    pub count: usize,
+    pub run: Duration,
+    pub wait: Duration,
+}
+
 #[derive(Default)]
 pub(crate) struct LinkState {
     traffic: Traffic,
