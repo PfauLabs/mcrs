@@ -3,16 +3,18 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::canonical_component;
+use mcrs_minecraft_item::dialog::Dialog;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape_codec::InternedNames;
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::{from_tag, nbt_int_array, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::{from_tag, nbt_int_array, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::ResolveError;
-use mcrs_minecraft_text::{ItemHover, Text as Component, TextMap};
+use mcrs_minecraft_text::{DialogRef, ItemHover, Text as Component, TextMap};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -36,6 +38,7 @@ pub(crate) enum Form {
     SharedData,
     InstanceData,
     Errors,
+    Ints(usize),
 }
 
 impl Form {
@@ -68,6 +71,10 @@ impl Form {
                     .filter_map(rewritten::<InstanceError>)
                     .collect(),
             )),
+            (Form::Ints(len), _) => from_tag::<Vec<i32>>(tag.clone())
+                .ok()
+                .filter(|ints| ints.len() == len)
+                .map(NbtTag::IntArray),
             _ => None,
         }
     }
@@ -101,23 +108,50 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
         Ok(entity.clone())
     }
 
-    fn dialog(
-        &self,
-        dialog: &mcrs_minecraft_text::DialogRef,
-    ) -> Result<mcrs_minecraft_text::DialogRef, ResolveError> {
-        Ok(dialog.clone())
+    fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
+        match dialog {
+            DialogRef::Reference(id) => Ok(DialogRef::Reference(id.clone())),
+            DialogRef::Inline(held) => known_dialog(held)
+                .map(DialogRef::Inline)
+                .ok_or_else(|| ResolveError::new("not a dialog")),
+        }
     }
+}
+
+fn known_dialog(held: &NbtCompound) -> Option<NbtCompound> {
+    let read = |held| from_tag::<Dialog<Named>>(NbtTag::Compound(held));
+    let dialog = read(held.clone())
+        .or_else(|_| {
+            let mut valid = held.clone();
+            valid.child_tags.retain(|(key, value)| {
+                if key == "type" {
+                    return true;
+                }
+                let mut alone = NbtCompound::new();
+                if let Some(kind) = held.get("type") {
+                    alone.put("type", kind.clone());
+                }
+                alone.put(key, value.clone());
+                !matches!(read(alone), Err(error) if !error.to_string().contains("missing field"))
+            });
+            read(valid)
+        })
+        .ok()?;
+    to_nbt_compound(&dialog).ok()
 }
 
 fn text(tag: &NbtTag) -> Option<NbtTag> {
     if let NbtTag::String(_) = tag {
         return Some(tag.clone());
     }
-    let component = match from_tag::<Component>(tag.clone()) {
-        Ok(component) => component,
-        Err(_) => from_tag(readable(tag.clone())?).ok()?,
+    let known = |tag| from_tag::<Component>(tag).ok()?.map(&KnownHovers).ok();
+    let component = match known(tag.clone()) {
+        Some(component) => component,
+        None => known(readable(tag.clone(), |text| {
+            text.map(&KnownHovers).is_ok()
+        })?)?,
     };
-    to_nbt_tag(&component.map(&KnownHovers).ok()?).ok()
+    to_nbt_tag(&component).ok()
 }
 
 fn side(held: &NbtCompound) -> Option<NbtTag> {

@@ -6,7 +6,7 @@ use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::BlockPos;
 
-use crate::client_data::client_form;
+use crate::client_data::{client_form, invalid_keys, with_client_values};
 use crate::{JigsawFront, TypedBlockEntity, apply_load_defaults};
 
 const AXES: [&str; 3] = ["x", "y", "z"];
@@ -56,8 +56,13 @@ impl SavedBlockEntity {
         }
         let mut loaded = compound.clone();
         apply_load_defaults(kind, &mut loaded, front);
-        match TypedBlockEntity::from_compound(&loaded).and_then(|_| check_loot(kind, &compound)) {
-            Ok(()) => Ok(Self::modelled(loaded)),
+        let entry = Self::modelled(loaded);
+        let decoded = TypedBlockEntity::from_compound(&entry.saved).or_else(|error| {
+            let client = entry.client.as_deref().ok_or(error)?;
+            TypedBlockEntity::from_compound(&with_client_values(kind, &entry.saved, client))
+        });
+        match decoded.and_then(|_| check_loot(kind, &compound)) {
+            Ok(()) => Ok(entry),
             Err(error) => Err(Box::new(Undecodable {
                 error,
                 kept: Self::opaque(compound),
@@ -138,6 +143,13 @@ impl SavedBlockEntity {
 
     pub fn client_saved(&self) -> &NbtCompound {
         self.client.as_deref().unwrap_or(&self.saved)
+    }
+
+    pub fn invalid_keys(&self) -> impl Iterator<Item = &'static str> {
+        self.kind()
+            .filter(|_| self.modelled && self.client.is_some())
+            .into_iter()
+            .flat_map(|kind| invalid_keys(kind, &self.saved))
     }
 
     pub fn saved_with_components(&self) -> NbtCompound {

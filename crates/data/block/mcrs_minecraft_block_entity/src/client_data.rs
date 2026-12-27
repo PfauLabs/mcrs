@@ -136,7 +136,10 @@ const ROWS: &[(BlockEntityType, Row)] = &[
             saved("SpawnData").holding(Form::SpawnData),
         ]),
     ),
-    (BlockEntityType::CreakingHeart, row(&[saved("creaking")])),
+    (
+        BlockEntityType::CreakingHeart,
+        row(&[saved("creaking").holding(Form::Ints(4))]),
+    ),
     (
         BlockEntityType::Piston,
         row(&[
@@ -200,17 +203,20 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         BlockEntityType::EndGateway,
         row(&[
             always("Age", Fill::Long(0)),
-            saved("exit_portal"),
+            saved("exit_portal").holding(Form::Ints(3)),
             saved_true("ExactTeleport"),
         ]),
     ),
-    (BlockEntityType::Conduit, row(&[saved("Target")])),
+    (
+        BlockEntityType::Conduit,
+        row(&[saved("Target").holding(Form::Ints(4))]),
+    ),
     (
         BlockEntityType::Jigsaw,
         row(&[
-            always("name", Fill::Str("minecraft:empty")),
-            always("target", Fill::Str("minecraft:empty")),
-            always("pool", Fill::Str("minecraft:empty")),
+            always("name", Fill::Str("minecraft:empty")).holding(Form::Location),
+            always("target", Fill::Str("minecraft:empty")).holding(Form::Location),
+            always("pool", Fill::Str("minecraft:empty")).holding(Form::Location),
             always("final_state", Fill::Str("minecraft:air")),
             key("joint", Rule::Joint),
             always("placement_priority", Fill::Int(0)),
@@ -298,13 +304,13 @@ fn row_of(kind: BlockEntityType) -> Row {
 }
 
 const COMMAND_BLOCK: &[Key] = &[
-    saved("Command"),
-    saved("SuccessCount"),
-    saved("TrackOutput"),
-    saved("UpdateLastExecution"),
-    saved("powered"),
-    saved("conditionMet"),
-    saved("auto"),
+    always("Command", Fill::Str("")),
+    always("SuccessCount", Fill::Int(0)),
+    always("TrackOutput", Fill::Byte(1)),
+    always("UpdateLastExecution", Fill::Byte(1)),
+    always("powered", Fill::Byte(0)),
+    always("conditionMet", Fill::Byte(0)),
+    always("auto", Fill::Byte(0)),
     saved("CustomName").holding(Form::Text),
     saved("LastOutput").holding(Form::Text),
     saved("LastExecution"),
@@ -515,7 +521,11 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
 }
 
 pub fn apply_load_defaults(kind: BlockEntityType, saved: &mut NbtCompound, front: JigsawFront) {
-    for key in row_of(kind).sent {
+    load_keys(row_of(kind).sent, saved, front);
+}
+
+fn load_keys(keys: &[Key], saved: &mut NbtCompound, front: JigsawFront) {
+    for key in keys {
         let existing = saved
             .child_tags
             .extract_if(.., |(name, _)| name == key.name)
@@ -568,6 +578,7 @@ pub fn client_data(
 
 #[must_use]
 pub fn command_block_edit_data(mut saved: NbtCompound) -> NbtCompound {
+    load_keys(COMMAND_BLOCK, &mut saved, JigsawFront::default());
     let tracks_output = saved.get_byte("TrackOutput").is_some_and(|flag| flag != 0);
     let tracks_execution = saved
         .get_byte("UpdateLastExecution")
@@ -601,6 +612,53 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> Option<
         }
     }
     differs.then(|| Box::new(filtered))
+}
+
+pub(crate) fn with_client_values(
+    kind: BlockEntityType,
+    saved: &NbtCompound,
+    client: &NbtCompound,
+) -> NbtCompound {
+    let mut known = saved.clone();
+    known
+        .child_tags
+        .retain(|(name, _)| row_of(kind).sent.iter().all(|key| key.name != name));
+    known.child_tags.extend(client.child_tags.iter().cloned());
+    known
+}
+
+pub(crate) fn invalid_keys(
+    kind: BlockEntityType,
+    saved: &NbtCompound,
+) -> impl Iterator<Item = &'static str> {
+    row_of(kind)
+        .sent
+        .iter()
+        .filter(|key| {
+            saved.get(key.name).is_some_and(|tag| {
+                key.form
+                    .client(tag)
+                    .is_none_or(|client| loses(tag, &client))
+            })
+        })
+        .map(|key| key.name)
+}
+
+fn loses(saved: &NbtTag, client: &NbtTag) -> bool {
+    match (saved, client) {
+        (NbtTag::Compound(saved), NbtTag::Compound(client)) => saved
+            .child_tags
+            .iter()
+            .any(|(key, value)| client.get(key).is_none_or(|kept| loses(value, kept))),
+        (NbtTag::List(saved), NbtTag::List(client)) => {
+            saved.len() > client.len()
+                || saved
+                    .iter()
+                    .zip(client)
+                    .any(|(value, kept)| loses(value, kept))
+        }
+        _ => false,
+    }
 }
 
 fn same(left: &NbtTag, right: &NbtTag) -> bool {

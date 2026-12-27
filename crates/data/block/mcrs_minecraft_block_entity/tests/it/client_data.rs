@@ -408,6 +408,10 @@ fn a_game_master_gets_the_command_block_values() {
                 ("LastOutput", text("hi")),
                 ("LastExecution", NbtTag::Long(3)),
                 ("CustomName", parse(KNOWN_TEXT).unwrap()),
+                ("SuccessCount", NbtTag::Int(0)),
+                ("powered", byte(0)),
+                ("conditionMet", byte(0)),
+                ("auto", byte(0)),
             ]),
         ),
         (
@@ -423,6 +427,29 @@ fn a_game_master_gets_the_command_block_values() {
                 ("Command", text("say hi")),
                 ("TrackOutput", byte(0)),
                 ("UpdateLastExecution", byte(0)),
+                ("SuccessCount", NbtTag::Int(0)),
+                ("powered", byte(0)),
+                ("conditionMet", byte(0)),
+                ("auto", byte(0)),
+            ]),
+        ),
+        (
+            "absent and wrong values count as the defaults",
+            saved(&[
+                ("auto", text("x")),
+                ("LastOutput", text("hi")),
+                ("LastExecution", NbtTag::Long(3)),
+            ]),
+            expected(&[
+                ("Command", text("")),
+                ("SuccessCount", NbtTag::Int(0)),
+                ("TrackOutput", byte(1)),
+                ("UpdateLastExecution", byte(1)),
+                ("powered", byte(0)),
+                ("conditionMet", byte(0)),
+                ("auto", byte(0)),
+                ("LastOutput", text("hi")),
+                ("LastExecution", NbtTag::Long(3)),
             ]),
         ),
     ];
@@ -498,6 +525,11 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         "sign",
         r#"{id:"minecraft:sign",secret:"x",is_waxed:1b,back_text:BLANK,front_text:{secret:"x",has_glowing_text:0b,color:"black",messages:[TEXT,{translate:"b",with:[TEXT],secret:"x"},{text:"c",extra:[TEXT],secret:"x"},{text:"d",click_event:{action:"custom",id:"a:b",payload:{secret:"x"},secret:"x"},hover_event:{action:"show_text",value:TEXT,secret:"x"}}]}}"#,
         r#"{is_waxed:1b,back_text:BLANK,front_text:{has_glowing_text:0b,color:"black",messages:[KNOWN_TEXT,{translate:"b",with:[KNOWN_TEXT]},{text:"c",extra:[KNOWN_TEXT]},{text:"d",click_event:{action:"custom",id:"a:b",payload:{secret:"x"}},hover_event:{action:"show_text",value:KNOWN_TEXT}}]}}"#,
+    ),
+    (
+        "inline dialog",
+        r#"{id:"minecraft:skull",custom_name:{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:multi_action",secret:"x",title:TEXT,body:{type:"minecraft:plain_message",contents:TEXT,secret:"x"},actions:[{label:"a",secret:"x",action:{type:"minecraft:dynamic/custom",id:"a:b",additions:{secret:"x"},secret:"x"}},{label:"d",action:{type:"minecraft:show_dialog",dialog:{type:"minecraft:notice",title:"n",secret:"x"}}}]}}}}"#,
+        r#"{custom_name:{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:multi_action",title:KNOWN_TEXT,body:{type:"minecraft:plain_message",contents:KNOWN_TEXT},actions:[{label:"a",action:{type:"minecraft:dynamic/custom",id:"a:b",additions:{secret:"x"}}},{label:"d",action:{type:"minecraft:show_dialog",dialog:{type:"minecraft:notice",title:"n"}}}]}}}}"#,
     ),
     (
         "item of a hover",
@@ -607,7 +639,7 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
     (
         "invalid spawn data",
         r#"{id:"minecraft:mob_spawner",SpawnData:{secret:"x"}}"#,
-        r"{}",
+        r"{SPAWNER}",
     ),
     (
         "invalid spawn rules",
@@ -689,6 +721,7 @@ fn normal_data_keeps_no_second_form() {
         }
         let entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).expect(text);
         assert!(std::ptr::eq(entry.client_saved(), entry.saved()), "{text}");
+        assert_eq!(entry.invalid_keys().next(), None, "{text}");
     }
 }
 
@@ -702,4 +735,100 @@ fn a_loot_table_takes_the_stack_out_of_the_client_form() {
     let mut entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).unwrap();
     entry.set_loot("example:table".to_owned(), 0).unwrap();
     assert_eq!(entry.client_saved().get("item"), None);
+}
+
+const INVALID_VALUES: &[(&str, &str, &[&str])] = &[
+    (
+        r#"{id:"minecraft:mob_spawner",SpawnData:5,Delay:7s}"#,
+        r"{Delay:7s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s,MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnRange:4s}",
+        &["SpawnData"],
+    ),
+    (
+        r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{},custom_spawn_rules:5}}"#,
+        r"{SPAWNER,SpawnData:{entity:{}}}",
+        &["SpawnData"],
+    ),
+    (
+        r#"{id:"minecraft:skull",profile:5,custom_name:"a"}"#,
+        r#"{custom_name:"a"}"#,
+        &["profile"],
+    ),
+    (
+        r#"{id:"minecraft:skull",note_block_sound:5,custom_name:"a"}"#,
+        r#"{custom_name:"a"}"#,
+        &["note_block_sound"],
+    ),
+    (
+        r#"{id:"minecraft:banner",patterns:[{pattern:5,color:"blue"},{pattern:"minecraft:stripe_top",color:"blue"}]}"#,
+        r#"{components:{},patterns:[{pattern:"minecraft:stripe_top",color:"blue"}]}"#,
+        &["patterns"],
+    ),
+    (
+        r#"{id:"minecraft:end_gateway",exit_portal:"x",Age:4L}"#,
+        r"{Age:4L}",
+        &["exit_portal"],
+    ),
+    (
+        r#"{id:"minecraft:creaking_heart",creaking:5}"#,
+        "{}",
+        &["creaking"],
+    ),
+    (
+        r#"{id:"minecraft:trial_spawner",spawn_data:{secret:1}}"#,
+        "{}",
+        &["spawn_data"],
+    ),
+    (
+        r#"{id:"minecraft:decorated_pot",item:5,sherds:5}"#,
+        "{}",
+        &["sherds", "item"],
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[5,{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+        &["Items"],
+    ),
+    (
+        r#"{id:"minecraft:jigsaw",pool:"Pool"}"#,
+        r#"{name:"minecraft:empty",target:"minecraft:empty",pool:"minecraft:empty",final_state:"minecraft:air",joint:"aligned",placement_priority:0,selection_priority:0}"#,
+        &["pool"],
+    ),
+    (
+        r#"{id:"minecraft:skull",custom_name:{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"n",pause:"x",external_title:5}}}}"#,
+        r#"{custom_name:{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"n"}}}}"#,
+        &["custom_name"],
+    ),
+    (
+        r#"{id:"minecraft:skull",custom_name:{text:"t",bold:1b,click_event:{action:"show_dialog",dialog:{type:"mcrs:secret",title:"n"}}}}"#,
+        r#"{custom_name:{text:"t",bold:1b}}"#,
+        &["custom_name"],
+    ),
+];
+
+#[test]
+fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
+    for &(saved, want, keys) in INVALID_VALUES {
+        let Some(NbtTag::Compound(mut input)) = parse(saved) else {
+            panic!("{saved}");
+        };
+        for axis in ["x", "y", "z"] {
+            input.put_int(axis, 0);
+        }
+        let entry = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).expect(saved);
+        assert!(!entry.is_opaque(), "{saved}");
+        for (name, tag) in input.child_tags {
+            assert_eq!(entry.saved().get(&name), Some(&tag), "{saved}: {name}");
+        }
+        let sent = client_data(
+            entry.kind().expect(saved),
+            entry.client_saved(),
+            TrialSpawnerPhase::Other,
+        );
+        assert_eq!(
+            ordered(NbtTag::Compound(sent)),
+            ordered(parse(&filled(want)).expect(want)),
+            "{saved}"
+        );
+        assert_eq!(entry.invalid_keys().collect::<Vec<_>>(), keys, "{saved}");
+    }
 }

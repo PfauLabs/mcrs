@@ -78,7 +78,11 @@ fn first_readable(tag: Option<&NbtTag>) -> Option<Box<[Text; 4]>> {
     let Some(NbtTag::List(lines)) = tag else {
         return None;
     };
-    let mut readable = lines.iter().cloned().filter_map(readable).map(Text::from);
+    let mut readable = lines
+        .iter()
+        .cloned()
+        .filter_map(|line| readable(line, any))
+        .map(Text::from);
     Some(Box::new([
         readable.next()?,
         readable.next()?,
@@ -98,13 +102,21 @@ fn all_valid(tag: &NbtTag) -> Option<Box<[Text; 4]>> {
         .then(|| Box::new(lines.clone().map(Text::from)))
 }
 
-fn is_component(tag: &NbtTag) -> bool {
-    matches!(tag, NbtTag::String(_))
-        || mcrs_minecraft_nbt_serde::from_tag::<Component>(tag.clone()).is_ok()
+fn component(tag: &NbtTag) -> Option<Component> {
+    mcrs_minecraft_nbt_serde::from_tag(tag.clone()).ok()
 }
 
-pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
-    if is_component(&tag) {
+fn is_component(tag: &NbtTag) -> bool {
+    matches!(tag, NbtTag::String(_)) || component(tag).is_some()
+}
+
+fn any(_: &Component) -> bool {
+    true
+}
+
+pub(crate) fn readable(tag: NbtTag, valid: impl Fn(&Component) -> bool + Copy) -> Option<NbtTag> {
+    let shown = |tag: &NbtTag| component(tag).is_some_and(|text| valid(&text));
+    if matches!(tag, NbtTag::String(_)) || shown(&tag) {
         return Some(tag);
     }
     let NbtTag::Compound(mut map) = tag else {
@@ -112,24 +124,36 @@ pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
     };
     map.child_tags = std::mem::take(&mut map.child_tags)
         .into_iter()
-        .filter_map(|(key, value)| readable_field(key, value))
+        .filter_map(|(key, value)| readable_field(key, value, valid))
         .collect();
-    Some(NbtTag::Compound(map)).filter(is_component)
+    Some(NbtTag::Compound(map)).filter(shown)
 }
 
-fn readable_field(key: String, value: NbtTag) -> Option<(String, NbtTag)> {
+fn readable_field(
+    key: String,
+    value: NbtTag,
+    valid: impl Fn(&Component) -> bool + Copy,
+) -> Option<(String, NbtTag)> {
     if key == field_name::EXTRA {
         let NbtTag::List(children) = value else {
             return None;
         };
-        let children: Vec<_> = children.into_iter().filter_map(readable).collect();
+        let children: Vec<_> = children
+            .into_iter()
+            .filter_map(|child| readable(child, valid))
+            .collect();
         return (!children.is_empty()).then_some((key, NbtTag::List(children)));
     }
     let mut alone = NbtCompound::new();
     alone.put(&key, value.clone());
-    mcrs_minecraft_nbt_serde::from_tag::<Style<ItemHover>>(NbtTag::Compound(alone))
-        .is_ok()
-        .then_some((key, value))
+    let mut shown =
+        mcrs_minecraft_nbt_serde::from_tag::<Style<ItemHover>>(NbtTag::Compound(alone.clone()))
+            .is_ok();
+    if key == field_name::CLICK_EVENT || key == field_name::HOVER_EVENT {
+        alone.put("text", "");
+        shown &= component(&NbtTag::Compound(alone)).is_some_and(|text| valid(&text));
+    }
+    shown.then_some((key, value))
 }
 
 fn is_set(tag: &NbtTag) -> bool {
