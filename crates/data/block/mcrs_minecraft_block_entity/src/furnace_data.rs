@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
@@ -38,6 +38,8 @@ pub struct FurnaceData {
         skip_serializing_if = "Option::is_none"
     )]
     pub custom_name: Option<Text>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lock: Option<NbtTag>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub components: Option<NbtCompound>,
 }

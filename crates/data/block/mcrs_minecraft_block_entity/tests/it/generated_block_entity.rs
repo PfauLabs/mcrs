@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
+use mcrs_minecraft_resource::rl;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
@@ -29,8 +33,15 @@ fn container(loot: Option<&str>) -> ContainerData {
         loot_table_seed: 0,
         items: vec![bread()],
         custom_name: Some(Text::Plain("box".to_owned())),
+        lock: Some(lock()),
         components: None,
     }
+}
+
+fn lock() -> NbtTag {
+    let mut lock = NbtCompound::new();
+    lock.put_string("items", "minecraft:tripwire_hook".to_owned());
+    NbtTag::Compound(lock)
 }
 
 fn bread() -> NbtCompound {
@@ -54,6 +65,7 @@ fn furnace() -> FurnaceData {
         items: Vec::new(),
         recipes_used: BTreeMap::from([("minecraft:iron_ingot".to_owned(), 2)]),
         custom_name: None,
+        lock: Some(lock()),
         components: None,
     }
 }
@@ -117,6 +129,7 @@ fn one_of_each() -> Vec<GeneratedBlockEntity> {
             total_fuel: 20,
             speed_multiplier: 1.0,
             custom_name: None,
+            lock: Some(lock()),
             components: None,
         },
         Campfire {
@@ -202,10 +215,19 @@ fn one_of_each() -> Vec<GeneratedBlockEntity> {
             x: 1,
             y: -2,
             z: 3,
-            patterns: vec![BannerLayer {
-                pattern: "minecraft:rhombus".to_owned(),
-                color: "cyan".to_owned(),
-            }],
+            patterns: vec![
+                BannerLayer {
+                    pattern: Holder::Reference(rl!("minecraft:rhombus").into()),
+                    color: DyeColor::Cyan,
+                },
+                BannerLayer {
+                    pattern: Holder::Inline(Box::new(BannerPattern {
+                        asset_id: rl!("mcrs:x").into(),
+                        translation_key: "block.mcrs.banner.x".to_owned(),
+                    })),
+                    color: DyeColor::LightBlue,
+                },
+            ],
             custom_name: None,
             components: None,
         },

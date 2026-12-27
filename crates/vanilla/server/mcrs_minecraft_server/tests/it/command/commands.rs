@@ -899,6 +899,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
             loot_table_seed: 0,
             items: Vec::new(),
             custom_name: None,
+            lock: None,
             components: None,
         }),
     );

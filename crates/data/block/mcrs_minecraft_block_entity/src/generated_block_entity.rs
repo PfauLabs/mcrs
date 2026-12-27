@@ -2,8 +2,11 @@ use std::io::Cursor;
 
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -79,6 +82,8 @@ pub enum GeneratedBlockEntity {
             skip_serializing_if = "Option::is_none"
         )]
         custom_name: Option<Text>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lock: Option<NbtTag>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
     },
@@ -503,8 +508,8 @@ impl GeneratedBlockEntity {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BannerLayer {
-    pub pattern: String,
-    pub color: String,
+    pub pattern: Holder<BannerPattern>,
+    pub color: DyeColor,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
