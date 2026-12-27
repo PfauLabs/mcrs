@@ -21,7 +21,6 @@ use mcrs_minecraft_text::HoverEvent;
 use mcrs_minecraft_text::ItemHover;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
-use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
@@ -67,17 +66,15 @@ use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
-use crate::stack_key::MAX_COUNT;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
 use crate::stack_key::TAG_MARKER;
 use crate::written::Earlier;
+use crate::written::REMOVAL;
+use crate::written::SLOT_SIZE;
+use crate::written::VALUE;
 use crate::written::Written;
-
-const VALUE: u8 = 0;
-const REMOVAL: u8 = 1;
-const SLOT_SIZE: usize = 4;
 
 pub struct SavedSeed<'a, L> {
     seed: NodeSeed<'a, 'a, L>,
@@ -278,14 +275,6 @@ struct Fields {
 }
 
 #[derive(Clone, Copy)]
-struct PatchEntry {
-    marker: u8,
-    component: ComponentType,
-    start: usize,
-    end: usize,
-}
-
-#[derive(Clone, Copy)]
 enum Cases<'t> {
     Record(&'t [Field]),
     Choice {
@@ -368,11 +357,11 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn var_int(self, value: i32, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        VarInt(value).encode(&mut *out).map_err(|_| self.bad())
+        self.written().var_int(value, out)
     }
 
     fn count(self, count: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        self.var_int(i32::try_from(count).map_err(|_| self.bad())?, out)
+        self.written().count(count, out)
     }
 
     fn prefix(self, start: usize, count: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
@@ -380,16 +369,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self.count(count, out)?;
         let size = out.len().saturating_sub(end);
         out.get_mut(start..).ok_or(self.bad())?.rotate_right(size);
-        Ok(())
-    }
-
-    fn cut(self, range: Range<usize>, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let removed = range.len();
-        out.get_mut(range.start..)
-            .filter(|tail| tail.len() >= removed)
-            .ok_or(self.bad())?
-            .rotate_left(removed);
-        out.truncate(out.len().saturating_sub(removed));
         Ok(())
     }
 
@@ -1377,7 +1356,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let case = self.case(cases, 0).ok_or(self.bad())?;
         let scratch = scratch..out.len();
         self.assemble(case, cases, scratch.clone(), out)?;
-        self.cut(scratch, out)
+        self.written().cut(scratch, out)
     }
 
     fn choice<'de, A: MapAccess<'de>>(
@@ -1403,7 +1382,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 self.tagged_case(cases, read.tag, scratch.clone(), out)
             }
         };
-        chosen.and_then(|()| self.cut(scratch, out)).map_err(fail)
+        chosen
+            .and_then(|()| self.written().cut(scratch, out))
+            .map_err(fail)
     }
 
     fn bool_case(
@@ -1637,7 +1618,8 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
 
     fn item_only(self, text: &str, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         let item = self.item(text)?;
-        self.finish_stack(Some(item), None, out.len(), out)
+        self.written()
+            .finish_stack(Some(item), None, out.len(), out)
     }
 
     fn stack<'de, A: MapAccess<'de>>(self, mut map: A, out: &mut Vec<u8>) -> Result<(), A::Error> {
@@ -1660,7 +1642,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 }
             }
         }
-        self.finish_stack(item, count, scratch, out).map_err(fail)
+        self.written()
+            .finish_stack(item, count, scratch, out)
+            .map_err(fail)
     }
 
     fn patch_key(self, name: &str) -> Result<(u8, ComponentType, NodeId), ShapeError> {
@@ -1672,29 +1656,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         Ok((marker, component, root))
     }
 
-    fn patch_entry(self, at: usize, out: &[u8]) -> Result<PatchEntry, ShapeError> {
-        let marker = *out.get(at).ok_or_else(|| self.bad())?;
-        let start = at.saturating_add(1);
-        let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
-        let raw = self.splitter().var_int(&mut rest)?;
-        let component = u16::try_from(raw)
-            .map(ComponentType)
-            .map_err(|_| self.bad())?;
-        if marker == VALUE {
-            let root = self
-                .table
-                .component_root(component)
-                .ok_or_else(|| self.bad())?;
-            self.of(component).splitter().split(root, &mut rest)?;
-        }
-        Ok(PatchEntry {
-            marker,
-            component,
-            start,
-            end: out.len().saturating_sub(rest.len()),
-        })
-    }
-
     fn components<'de, A: MapAccess<'de>>(
         self,
         mut map: A,
@@ -1704,7 +1665,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         while let Some((marker, component, root)) =
             map.next_key_seed(StrSeed(|name: &str| self.patch_key(name)))?
         {
-            self.replace(start, marker, component, out).map_err(fail)?;
+            self.written()
+                .replace(start, marker, component, out)
+                .map_err(fail)?;
             out.push(marker);
             self.var_int(i32::from(component.0), out).map_err(fail)?;
             if marker == VALUE {
@@ -1714,72 +1677,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             }
         }
         Ok(())
-    }
-
-    fn replace(
-        self,
-        start: usize,
-        marker: u8,
-        component: ComponentType,
-        out: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        let mut at = start;
-        while at < out.len() {
-            let entry = self.patch_entry(at, out)?;
-            if entry.component != component {
-                at = entry.end;
-                continue;
-            }
-            if entry.marker == marker {
-                return Err(self.bad());
-            }
-            return self.cut(at..entry.end, out);
-        }
-        Ok(())
-    }
-
-    fn finish_stack(
-        self,
-        item: Option<i32>,
-        count: Option<Scalar<'static>>,
-        scratch: usize,
-        out: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        let item = item.ok_or_else(|| self.bad())?;
-        let count = match count {
-            Some(count) => count.int().ok_or_else(|| self.bad())?,
-            None => 1,
-        };
-        if !(1..=MAX_COUNT).contains(&count) {
-            return Err(self.bad());
-        }
-        let entries = scratch..out.len();
-        let mut counts = [0_usize; 2];
-        let mut at = entries.start;
-        while at < entries.end {
-            let entry = self.patch_entry(at, out)?;
-            let kind = counts
-                .get_mut(usize::from(entry.marker))
-                .ok_or_else(|| self.bad())?;
-            *kind = kind.saturating_add(1);
-            at = entry.end;
-        }
-        self.var_int(item, out)?;
-        self.var_int(count, out)?;
-        for kind in counts {
-            self.count(kind, out)?;
-        }
-        for marker in [VALUE, REMOVAL] {
-            let mut at = entries.start;
-            while at < entries.end {
-                let entry = self.patch_entry(at, out)?;
-                if entry.marker == marker {
-                    out.extend_from_within(entry.start..entry.end);
-                }
-                at = entry.end;
-            }
-        }
-        self.cut(entries, out)
     }
 
     fn slots<'de, A: SeqAccess<'de>>(
@@ -1797,61 +1694,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             count = count.saturating_add(1);
         }
         self.check_count(count, 0, max).map_err(fail)?;
-        self.finish_slots(max, scratch, out).map_err(fail)
-    }
-
-    fn slot_entry(self, at: usize, out: &[u8]) -> Result<(i32, Range<usize>), ShapeError> {
-        let start = at.saturating_add(SLOT_SIZE);
-        let slot = out.get(at..start).ok_or_else(|| self.bad())?;
-        let slot = i32::from_be_bytes(slot.try_into().map_err(|_| self.bad())?);
-        let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
-        let stack = self.splitter().split_stack(&mut rest)?;
-        Ok((slot, start..start.saturating_add(stack.len())))
-    }
-
-    fn finish_slots(self, max: u32, scratch: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let entries = scratch..out.len();
-        let mut kept: usize = 0;
-        let mut at = entries.start;
-        while at < entries.end {
-            let (slot, stack) = self.slot_entry(at, out)?;
-            let slot = u32::try_from(slot)
-                .ok()
-                .filter(|slot| *slot < max)
-                .and_then(|slot| usize::try_from(slot).ok())
-                .ok_or_else(|| self.bad())?;
-            kept = kept.max(slot.saturating_add(1));
-            at = stack.end;
-        }
-        self.count(kept, out)?;
-        for slot in 0..kept {
-            match self.find_slot(entries.clone(), slot, out)? {
-                Some(stack) => {
-                    out.push(1);
-                    out.extend_from_within(stack);
-                }
-                None => out.push(0),
-            }
-        }
-        self.cut(entries, out)
-    }
-
-    fn find_slot(
-        self,
-        entries: Range<usize>,
-        slot: usize,
-        out: &[u8],
-    ) -> Result<Option<Range<usize>>, ShapeError> {
-        let mut last = None;
-        let mut at = entries.start;
-        while at < entries.end {
-            let (found, stack) = self.slot_entry(at, out)?;
-            at = stack.end;
-            if usize::try_from(found).is_ok_and(|found| found == slot) {
-                last = Some(stack);
-            }
-        }
-        Ok(last)
+        self.written().finish_slots(max, scratch, out).map_err(fail)
     }
 
     fn slot<'de, A: MapAccess<'de>>(self, mut map: A, out: &mut Vec<u8>) -> Result<(), A::Error> {
