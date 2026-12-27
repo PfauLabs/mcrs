@@ -9,6 +9,7 @@ use mcrs_minecraft_wire::VarInt;
 use serde::de::DeserializeSeed;
 
 use crate::saved_seed::SavedSeed;
+use crate::stack_key::MAX_COUNT;
 use crate::written::Earlier;
 use crate::written::Written;
 use mcrs_minecraft_item_shape::Field;
@@ -61,8 +62,6 @@ pub fn read_wire<L: NameLookup>(
         }
     }
 }
-
-const STACK_COUNT_MAX: i32 = 99;
 
 pub(crate) struct ValueReader<'t, L> {
     table: ShapeTable<'t>,
@@ -533,7 +532,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             return Err(self.bad());
         }
         let count = self.var_int(input, output)?;
-        if !(1..=STACK_COUNT_MAX).contains(&count) {
+        if !(1..=MAX_COUNT).contains(&count) {
             return Err(self.bad());
         }
         let values = self.var_int(input, output)?;

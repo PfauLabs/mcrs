@@ -110,7 +110,8 @@ String that is equal to a key has no known meaning there. Kind: wire. Confidence
 
 - **Observer:** the client, a player and a user of the library.
 - **Scope:** an unknown name in each static registry of TRN-CLS-002. Examples are an item, a block, a
-  sound, an entity type, an attribute and a component type.
+  sound, an entity type, an attribute and a component type. A name that neither version has is out of
+  this scope: the translator does not check it, because a client of the upper version rejects it too.
 - **Behavior:** the down hop applies the wire rule of the hop to the name:
   1. A name with a substitute becomes the substitute. It adds to no counter (TR777-GEN-004, step 5).
   2. A sound with no substitute becomes the compound `{sound_id: <key>}`. In a list, each sound of
@@ -141,7 +142,7 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
   the lower version. The hop tests it after TRN-NBT-003. These values are not valid:
   - a value with a wrong tag type or with no required field;
   - a number out of the range of its field;
-  - a value with a key that neither version has in a static registry.
+  - a component type or a partial predicate type that neither version has.
 - **Absent field:** a field is required only when `item-stack.md`, STK-SHP-086, states it for the
   lower version. A value with another absent field is valid, and so is a value in a bare form. The
   hop keeps such a value.

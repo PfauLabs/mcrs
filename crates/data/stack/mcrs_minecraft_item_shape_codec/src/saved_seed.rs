@@ -57,6 +57,7 @@ use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
+use crate::stack_key::MAX_COUNT;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
@@ -64,7 +65,6 @@ use crate::stack_key::TAG_MARKER;
 use crate::written::Earlier;
 use crate::written::Written;
 
-const MAX_COUNT: i32 = 99;
 const VALUE: u8 = 0;
 const REMOVAL: u8 = 1;
 const SLOT_SIZE: usize = 4;

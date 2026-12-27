@@ -34,6 +34,7 @@ use crate::stack_key::COUNT;
 use crate::stack_key::ID;
 use crate::stack_key::ITEM;
 use crate::stack_key::MAX;
+use crate::stack_key::MAX_COUNT;
 use crate::stack_key::MIN;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SLOT;
@@ -645,7 +646,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                     named = true;
                 }
                 (ID, _) => return Err(ShapeError::Malformed),
-                (COUNT, count) => number(count).map(drop)?,
+                (COUNT, count) => {
+                    let count = number(count)?.int().ok_or(ShapeError::Malformed)?;
+                    check((1..=MAX_COUNT).contains(&count))?;
+                }
                 (COMPONENTS, NbtTag::Compound(components)) => {
                     self.components(components, Removals::Allowed, sink)?;
                 }
@@ -668,7 +672,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         check(count_fits(slots.len(), 0, max))?;
         for slot in slots {
             let map = compound(slot)?;
-            number(child(map, SLOT).ok_or(ShapeError::Malformed)?)?;
+            let slot = number(child(map, SLOT).ok_or(ShapeError::Malformed)?)?
+                .int()
+                .ok_or(ShapeError::Malformed)?;
+            check(u32::try_from(slot).is_ok_and(|slot| slot < max))?;
             self.stack(child(map, ITEM).ok_or(ShapeError::Malformed)?, sink)?;
         }
         Ok(())
