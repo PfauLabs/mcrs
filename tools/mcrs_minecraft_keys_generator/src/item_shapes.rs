@@ -433,7 +433,15 @@ pub(crate) fn read_report(root: &Path, protocol: u32) -> Result<Report, KeysErro
     let mut lists: BTreeMap<String, Vec<String>> =
         serde_json::from_str(&read_text(root, &path)?)
             .map_err(|source| KeysError::DeltaParse { path, source })?;
-    let predicates = lists.remove(PREDICATE_TYPE).unwrap_or_default();
+    let predicates = lists
+        .remove(PREDICATE_TYPE)
+        .or_else(|| {
+            FORMER_NAMES
+                .iter()
+                .filter(|(name, _)| *name == PREDICATE_TYPE)
+                .find_map(|(_, former)| lists.remove(*former))
+        })
+        .unwrap_or_default();
     Ok(lists
         .remove_entry(COMPONENT_TYPE)
         .into_iter()

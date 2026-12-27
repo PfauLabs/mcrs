@@ -360,7 +360,6 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         check(count_fits(map.child_tags.len(), 0, max))?;
         match roots {
             Roots::Component => self.components(map, Removals::Refused, sink),
-            Roots::Predicate | Roots::PredicateOnly if self.table.predicate_count() == 0 => Ok(()),
             Roots::Predicate | Roots::PredicateOnly => self.predicates(roots, map, sink),
         }
     }
