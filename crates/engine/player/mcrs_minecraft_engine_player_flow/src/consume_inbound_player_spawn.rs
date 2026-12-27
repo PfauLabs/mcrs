@@ -60,7 +60,7 @@ pub(crate) fn consume_inbound_player_spawn(
     mut entered: MessageWriter<PlayerEnteredWorld>,
     level: LevelState,
     entry: LevelResources,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
     saved_spawn: Option<Res<SavedSpawn>>,
     online: Option<Res<OnlineMode>>,
 ) {
@@ -111,9 +111,7 @@ pub(crate) fn consume_inbound_player_spawn(
                 PlayerSpawnInfo::new(dimension_type.0, dim_key.clone(), default_game_mode.0),
                 view_distance.distance(),
                 simulation_distance.horizontal,
-                game_rules
-                    .as_deref()
-                    .is_none_or(|rules| !rules.is_on(GameRule::ImmediateRespawn)),
+                !game_rules.is_on(GameRule::ImmediateRespawn),
                 online.as_deref().is_some_and(|online| online.0),
             ),
         ));
@@ -309,7 +307,8 @@ mod tests {
         .insert_resource(DefaultGameMode(case.default_mode))
         .insert_resource(OpList::default())
         .insert_resource(DefaultOpLevel::default())
-        .insert_resource(GameTime::default());
+        .insert_resource(GameTime::default())
+        .init_resource::<GameRules>();
         if let Some(pos) = case.spawn_override {
             app.insert_resource(SpawnOverride(pos));
         }

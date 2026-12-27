@@ -339,16 +339,12 @@ struct StepOutlets<'w, 's> {
 #[derive(SystemParam)]
 struct DropOutlet<'w> {
     dropped: MessageWriter<'w, ItemDropped>,
-    game_rules: Option<Res<'w, GameRules>>,
+    game_rules: Res<'w, GameRules>,
 }
 
 impl DropOutlet<'_> {
     fn write(&mut self, at: BlockPos, stacks: impl Iterator<Item = ItemStack>) {
-        let on = self
-            .game_rules
-            .as_deref()
-            .is_none_or(|rules| rules.is_on(GameRule::BlockDrops));
-        if on {
+        if self.game_rules.is_on(GameRule::BlockDrops) {
             self.dropped
                 .write_batch(stacks.map(|stack| ItemDropped { at, stack }));
         }

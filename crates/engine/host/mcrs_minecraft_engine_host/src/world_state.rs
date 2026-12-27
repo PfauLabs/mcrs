@@ -315,7 +315,7 @@ pub struct WorldStateSources<'w> {
     time: Option<Res<'w, GameTime>>,
     difficulty: Option<Res<'w, WorldDifficulty>>,
     weather: Option<Res<'w, Weather>>,
-    rules: Option<Res<'w, GameRules>>,
+    rules: Res<'w, GameRules>,
     clocks: Option<Res<'w, WorldClocks>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     birth_clock: Option<Res<'w, BirthClock>>,
@@ -333,13 +333,10 @@ impl WorldStateSources<'_> {
             raining: weather.raining,
             thundering: weather.thundering,
         });
-        let rules = self.rules.as_deref().map(|rules| {
-            let mut saved = mcrs_minecraft_save::GameRules::default();
-            for &rule in GameRule::ALL {
-                saved.set(rule, rules.get(rule));
-            }
-            saved
-        });
+        let mut rules = mcrs_minecraft_save::GameRules::default();
+        for &rule in GameRule::ALL {
+            rules.set(rule, self.rules.get(rule));
+        }
         let clocks = match (self.clocks.as_deref(), self.registries.as_deref()) {
             (Some(clocks), Some(registries)) => {
                 registries.registry::<WorldClock>().map(|registry| {
@@ -358,7 +355,7 @@ impl WorldStateSources<'_> {
             time: Some(time.0),
             difficulty: self.difficulty.as_deref().copied(),
             weather,
-            rules,
+            rules: Some(rules),
             clocks,
             birth_clock: self.birth_clock.as_deref().copied().map(reserved),
         })

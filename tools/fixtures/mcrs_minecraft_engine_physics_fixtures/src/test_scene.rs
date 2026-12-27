@@ -67,6 +67,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
 use mcrs_minecraft_engine_damage::type_max_health;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
@@ -175,6 +176,7 @@ impl TestScene {
                 .chain(),
         )
         .insert_resource(Baked::new(tables))
+        .init_resource::<GameRules>()
         .add_plugins(EntityPhysicsPlugin);
         app.edit_schedule(FixedUpdate, |schedule| {
             schedule.set_build_settings(ScheduleBuildSettings {

@@ -48,7 +48,7 @@ type Targets<'w, 's> = Query<'w, 's, HealthParts, Or<(With<StepOutcome>, With<Tr
 #[derive(SystemParam)]
 pub struct Defences<'w, 's> {
     immunity: Option<Res<'w, ImmunityTable>>,
-    rules: Option<Res<'w, GameRules>>,
+    rules: Res<'w, GameRules>,
     targets: Query<
         'w,
         's,
@@ -73,10 +73,8 @@ impl Defences<'_, '_> {
             (Some(table), Some(&entity_type)) => table.immune(entity_type),
             _ => DamageTags::empty(),
         };
-        if entity_type == Some(&EntityType::Player)
-            && let Some(rules) = &self.rules
-        {
-            immune = immune.union(switched_off(rules));
+        if entity_type == Some(&EntityType::Player) {
+            immune = immune.union(switched_off(&self.rules));
         }
         let mut gate = HitGate::new(immune);
         gate.ability_invulnerable = mode.is_some_and(|mode| Abilities::new(mode.0).invulnerable);

@@ -54,7 +54,7 @@ pub(crate) fn decide_falls(
     world: WorldView,
     rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
 ) {
     let (dimension, config) = *dimension;
     let Some(view) = world.get(dimension) else {
@@ -74,7 +74,7 @@ pub(crate) fn decide_falls(
             min_y: config.min_y,
             height: config.height,
         },
-        entity_drops: entity_drops(game_rules.as_deref()),
+        entity_drops: entity_drops(&game_rules),
     };
     for (entity, Falling(fall), key, body, age, outcome) in &falls {
         if ticked(&age)
@@ -95,8 +95,8 @@ pub(crate) fn decide_falls(
     }
 }
 
-pub(crate) fn entity_drops(game_rules: Option<&GameRules>) -> EntityDrops {
-    if game_rules.is_none_or(|rules| rules.is_on(GameRule::EntityDrops)) {
+pub(crate) fn entity_drops(game_rules: &GameRules) -> EntityDrops {
+    if game_rules.is_on(GameRule::EntityDrops) {
         EntityDrops::On
     } else {
         EntityDrops::Off

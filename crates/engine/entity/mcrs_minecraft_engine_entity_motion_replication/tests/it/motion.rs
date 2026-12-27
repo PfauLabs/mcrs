@@ -13,6 +13,7 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_body;
@@ -62,6 +63,7 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .init_resource::<EntityIdCounter>()
+    .init_resource::<GameRules>()
     .insert_resource(Baked::new(Tables::new(blocks.table)))
     .add_plugins((EntityMotionPlugin, EntityMotionReplicationPlugin));
     app.edit_schedule(FixedUpdate, |schedule| {

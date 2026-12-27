@@ -35,7 +35,7 @@ use crate::mob_loot_world::{MobLootWorld, Subject};
 
 pub(crate) fn drop_mob_loot(
     mut deaths: MessageReader<Died>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     loot: Res<Baked<BakedLoot>>,
     registries: Res<CurrentRegistries>,
     seed: Res<WorldSeed>,
@@ -48,7 +48,7 @@ pub(crate) fn drop_mob_loot(
     mut name: Local<String>,
     mut commands: Commands,
 ) {
-    if !rules.is_none_or(|rules| rules.is_on(GameRule::MobDrops)) {
+    if !rules.is_on(GameRule::MobDrops) {
         deaths.clear();
         return;
     }

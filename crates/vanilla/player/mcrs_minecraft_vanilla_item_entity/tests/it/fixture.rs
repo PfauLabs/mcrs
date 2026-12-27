@@ -1,4 +1,5 @@
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_dimension::GameRules;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -94,6 +95,7 @@ pub fn app() -> App {
     .init_resource::<EntityIdCounter>()
     .insert_resource(Baked::new(Tables::new(blocks.table)))
     .init_resource::<BirthClock>()
+    .init_resource::<GameRules>()
     .insert_resource(*TABLE)
     .insert_resource(CurrentRegistries::new(test_registries().clone()))
     .add_plugins((

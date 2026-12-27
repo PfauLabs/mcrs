@@ -67,10 +67,10 @@ impl Plugin for PlayerAttackPlugin {
 }
 
 fn players_can_attack(
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     players: Query<(), (With<Player>, With<Owner>)>,
 ) -> bool {
-    rules.is_none_or(|rules| rules.is_on(GameRule::Pvp)) && players.iter().nth(1).is_some()
+    rules.is_on(GameRule::Pvp) && players.iter().nth(1).is_some()
 }
 
 fn request_body_grid(mut requests: MessageWriter<BodyGridRequest>) {

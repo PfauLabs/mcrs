@@ -69,7 +69,7 @@ pub(crate) fn apply_landings(
     dimension: Single<Entity, With<Dimension>>,
     rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
     mut blocks: MessageWriter<BlockSetRequest>,
     mut changes: MessageWriter<ColumnChange>,
     mut kept: Local<Vec<Kept>>,
@@ -84,7 +84,7 @@ pub(crate) fn apply_landings(
         });
     }
     kept.sort_unstable_by_key(|kept| (kept.target.to_array(), kept.key));
-    let entity_drops = entity_drops(game_rules.as_deref());
+    let entity_drops = entity_drops(&game_rules);
     let mut claim: Option<Claim> = None;
     for Kept { entity, .. } in &kept {
         let Ok((entity, Landed { landing, target }, Falling(falling_block), key, body)) =

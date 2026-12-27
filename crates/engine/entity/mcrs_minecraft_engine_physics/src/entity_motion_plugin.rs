@@ -8,6 +8,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::resource_changed;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::If;
 use bevy_ecs::system::Res;
@@ -53,7 +54,7 @@ impl Plugin for EntityMotionPlugin {
             write_crowding
                 .run_if(
                     resource_exists_and_changed::<CrowdDamageType>
-                        .or_else(resource_exists_and_changed::<GameRules>),
+                        .or_else(resource_changed::<GameRules>),
                 )
                 .in_set(TickSet::DomainInput)
                 .after(find_crowd_damage_type),
@@ -97,20 +98,18 @@ impl BlockSource for ServerBlocks<'static, 'static> {
 
 fn write_crowding(
     crowd: Option<Res<CrowdDamageType>>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     mut crowding: ResMut<Crowding>,
 ) {
     crowding.set_if_neq(Crowding {
-        rules: push_rules(rules.as_deref()),
+        rules: push_rules(&rules),
         damage_type: crowd.and_then(|crowd| crowd.0),
     });
 }
 
-fn push_rules(rules: Option<&GameRules>) -> PushRules {
+fn push_rules(rules: &GameRules) -> PushRules {
     PushRules {
-        max_entity_cramming: rules.map_or(PushRules::default().max_entity_cramming, |rules| {
-            rules.get(GameRule::MaxEntityCramming)
-        }),
+        max_entity_cramming: rules.get(GameRule::MaxEntityCramming),
         ..PushRules::default()
     }
 }

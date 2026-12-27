@@ -26,14 +26,14 @@ use crate::death_message_text::death_message_text;
 
 pub(crate) fn describe_player_deaths(
     mut deaths: MessageReader<Died>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     registries: Option<Res<CurrentRegistries>>,
     players: Query<(&EntityUuid, &GameProfile), With<Player>>,
     index: Res<EntityIndex>,
     mobs: Query<(Option<&CustomName>, &EntityType), With<Mob>>,
     mut messages: MessageWriter<DeathMessage>,
 ) {
-    if !rules.is_some_and(|rules| rules.is_on(GameRule::ShowDeathMessages)) {
+    if !rules.is_on(GameRule::ShowDeathMessages) {
         deaths.clear();
         return;
     }

@@ -148,7 +148,7 @@ impl Region {
 #[derive(SystemParam)]
 pub(crate) struct FillWorld<'w, 's> {
     view: DimensionView<'w, 's>,
-    rules: Option<Res<'w, GameRules>>,
+    rules: Res<'w, GameRules>,
     blocks: Option<Res<'w, Blocks>>,
     forced: Res<'w, ForcedColumns>,
     label: Res<'w, DimensionLabel>,
@@ -195,11 +195,7 @@ fn run(
     view.readable([from.x, from.y, from.z])?;
     view.readable([to.x, to.y, to.z])?;
     let region = Region::new(from, to);
-    let limit = rules.as_deref().map_or_else(
-        || GameRules::default().get(GameRule::MaxBlockModifications),
-        |rules| rules.get(GameRule::MaxBlockModifications),
-    );
-    region.check(limit)?;
+    region.check(rules.get(GameRule::MaxBlockModifications))?;
     let state = blocks
         .as_deref()
         .and_then(|blocks| block.state(blocks))

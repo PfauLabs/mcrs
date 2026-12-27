@@ -42,6 +42,7 @@ mcrs_minecraft_pose.workspace = true
 mcrs_voxel.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }

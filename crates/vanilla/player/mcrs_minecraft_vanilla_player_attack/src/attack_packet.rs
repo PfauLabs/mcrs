@@ -196,7 +196,7 @@ pub(crate) fn on_attack(
     targets: Targets,
     stacks: Option<Stacks>,
     surroundings: Surroundings,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     registries: Option<Res<CurrentRegistries>>,
     clock: Res<BirthClock>,
     mut pending: ResMut<PendingHits>,
@@ -247,9 +247,7 @@ pub(crate) fn on_attack(
     let now = clock.0;
     let previous = *counter;
     counter.set_if_neq(AttackCounter { reset_at: now });
-    let pvp = rules
-        .as_deref()
-        .is_none_or(|rules| rules.is_on(GameRule::Pvp));
+    let pvp = rules.is_on(GameRule::Pvp);
     if target.kind == EntityType::Player && !pvp {
         return;
     }
