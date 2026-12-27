@@ -23,9 +23,13 @@ fn spawn_aged(app: &mut App, kind: EntityType, velocity: DVec3, age: Age) -> Ent
             Living::new(0.0),
             age,
             Velocity(velocity),
-            VelocityApproach::default(),
         ))
         .id();
+    if kind == EntityType::Player {
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(VelocityApproach::default());
+    }
     app.world_mut().flush();
     entity
 }

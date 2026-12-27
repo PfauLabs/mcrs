@@ -151,8 +151,8 @@ fn follow_player(
     players: Query<(&Transform, &EntityUuid), With<Player>>,
     mut pets: Query<(&mut Pet, &Transform, &mut MobGoals, &mut Navigation)>,
 ) {
-    for (mut pet, body, mut goals, mut navigation) in &mut pets {
-        let position = body.translation;
+    for (mut pet, transform, mut goals, mut navigation) in &mut pets {
+        let position = transform.translation;
         let far = players
             .iter()
             .map(|(at, &uuid)| (at.translation.distance(position), uuid))

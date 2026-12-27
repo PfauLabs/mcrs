@@ -11,9 +11,8 @@ use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_animation::PropertyDeclarations;
 use mcrs_minecraft_entity_render::EntityRenderPlugin;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
-use mcrs_minecraft_entity_visual::{ClientEntity, ClientEntityTick, Living};
+use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_entity_visual_frame::{EntityLightSystems, TickVelocity};
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -132,25 +131,17 @@ fn finish_build(mut build: ResMut<EntityAssetsBuild>, mut commands: Commands) {
 
 fn add_tick_velocity(
     event: On<Add<VelocityApproach>>,
-    entities: Query<(&ClientEntity, &Velocity)>,
+    entities: Query<&Velocity>,
     mut commands: Commands,
 ) {
-    let Ok((client, velocity)) = entities.get(event.entity) else {
-        return;
-    };
-    if client.kind == EntityType::Player {
+    if let Ok(velocity) = entities.get(event.entity) {
         commands
             .entity(event.entity)
             .insert_if_new(TickVelocity::new(velocity.0));
     }
 }
 
-fn advance_tick_velocities(
-    mut entities: Populated<
-        (Ref<Age>, &Velocity, &mut TickVelocity),
-        (With<Living>, With<VelocityApproach>),
-    >,
-) {
+fn advance_tick_velocities(mut entities: Populated<(Ref<Age>, &Velocity, &mut TickVelocity)>) {
     for (age, velocity, mut tick_velocity) in &mut entities {
         if ticked(&age) {
             tick_velocity.advance(velocity.0);
@@ -162,6 +153,7 @@ fn advance_tick_velocities(
 mod tests {
     use bevy::app::TaskPoolPlugin;
     use mcrs_minecraft_engine_entity_visual::CameraMode;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_view::EntityPasses;
     use mcrs_minecraft_registry_fixtures::{registries_declaring, test_registries};
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;

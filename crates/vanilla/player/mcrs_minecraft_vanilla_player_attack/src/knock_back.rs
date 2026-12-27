@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::{
     message::{MessageReader, MessageWriter},
     query::{With, Without},
@@ -34,7 +35,7 @@ type Players<'w, 's> = Query<
         &'static EntityUuid,
         &'static Owner,
         &'static Transform,
-        Option<&'static OnGround>,
+        &'static OnGround,
         Option<&'static Attributes>,
     ),
 >;
@@ -91,7 +92,7 @@ pub(crate) fn knock_back(
                     DVec3::ZERO,
                     Some(transform.translation),
                     resistance(attributes),
-                    footing(on_ground.is_some_and(|ground| ground.0)),
+                    footing(on_ground.0),
                     &KeyedStream::new(uuid, tick),
                 );
                 let packet = ClientboundSetEntityMotion {
@@ -116,9 +117,7 @@ pub(crate) fn knock_back(
                 footing(on_ground.0),
                 &KeyedStream::new(key, tick),
             );
-            if after != velocity.0 {
-                velocity.0 = after;
-            }
+            velocity.set_if_neq(Velocity(after));
         }
         let AttackHit::Primary {
             attacker,

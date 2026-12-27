@@ -72,14 +72,14 @@ type Attackers<'w, 's> = Query<
 pub(crate) struct Motion {
     on_ground: &'static OnGround,
     last_move: &'static LastMove,
-    fall_distance: Option<&'static FallDistance>,
+    fall_distance: &'static FallDistance,
     dimension: &'static InDimension,
     effects: Option<&'static ActiveEffects>,
 }
 
 impl MotionItem<'_, '_> {
     fn falls(&self) -> bool {
-        !self.on_ground.0 && self.fall_distance.is_some_and(|fall| fall.0 > 0.0)
+        !self.on_ground.0 && self.fall_distance.0 > 0.0
     }
 
     fn allows_critical(&self, surroundings: &Surroundings, position: DVec3, bounds: Aabb) -> bool {

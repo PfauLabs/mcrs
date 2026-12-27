@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_damage::type_max_health;
-use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
@@ -234,16 +233,15 @@ impl Run {
 
     fn mobs(&mut self) -> Vec<(EntityId, BodyState, OrientationState)> {
         let world = self.scene.app.world_mut();
-        let mut query = world
-            .query_filtered::<(&MotionId, &EntityUuid, Kinematics, &BodyRotation), With<Gait>>();
+        let mut query = world.query_filtered::<(&MotionId, &EntityUuid, Kinematics), With<Gait>>();
         let mut mobs: Vec<(EntityUuid, EntityId, BodyState, OrientationState)> = query
             .iter(world)
-            .map(|(id, key, kinematics, rotation)| {
+            .map(|(id, key, kinematics)| {
                 (
                     *key,
                     id.0,
                     kinematics.state(),
-                    kinematics.orientation(rotation),
+                    kinematics.orientation().expect("a mob turns"),
                 )
             })
             .collect();

@@ -73,25 +73,36 @@ pub const fn orientation_state(transform: &Transform, body: &BodyRotation) -> Or
     }
 }
 
-pub(crate) fn orientation_components(state: &OrientationState) -> (Rotation, BodyRotation) {
-    (
-        Rotation::new(state.yaw, state.pitch),
-        BodyRotation {
+pub(crate) struct OrientationComponents {
+    pub(crate) look: Rotation,
+    pub(crate) body: BodyRotation,
+}
+
+pub(crate) fn orientation_components(state: &OrientationState) -> OrientationComponents {
+    OrientationComponents {
+        look: Rotation::new(state.yaw, state.pitch),
+        body: BodyRotation {
             head_yaw: state.head_yaw,
             body_yaw: state.body_yaw,
         },
-    )
+    }
 }
 
-pub(crate) fn motion_components(
-    state: &BodyState,
-) -> (DVec3, Velocity, OnGround, FallDistance, Contacts) {
-    (
-        state.position,
-        Velocity(state.velocity),
-        OnGround(state.flags.on_ground),
-        FallDistance(state.fall_distance),
-        Contacts {
+pub(crate) struct MotionValues {
+    position: DVec3,
+    velocity: Velocity,
+    on_ground: OnGround,
+    fall_distance: FallDistance,
+    contacts: Contacts,
+}
+
+pub(crate) fn motion_components(state: &BodyState) -> MotionValues {
+    MotionValues {
+        position: state.position,
+        velocity: Velocity(state.velocity),
+        on_ground: OnGround(state.flags.on_ground),
+        fall_distance: FallDistance(state.fall_distance),
+        contacts: Contacts {
             horizontal_collision: state.flags.horizontal_collision,
             vertical_collision: state.flags.vertical_collision,
             below_collision: state.flags.below_collision,
@@ -100,7 +111,7 @@ pub(crate) fn motion_components(
             support_missed: state.support_missed,
             stuck: state.stuck,
         },
-    )
+    }
 }
 
 #[derive(QueryData)]
@@ -110,6 +121,7 @@ pub struct Kinematics {
     on_ground: &'static OnGround,
     fall_distance: &'static FallDistance,
     contacts: &'static Contacts,
+    body_rotation: Option<&'static BodyRotation>,
 }
 
 impl KinematicsItem<'_, '_> {
@@ -125,8 +137,14 @@ impl KinematicsItem<'_, '_> {
     }
 
     #[must_use]
-    pub const fn orientation(&self, body: &BodyRotation) -> OrientationState {
-        orientation_state(self.transform, body)
+    pub const fn look(&self) -> Rotation {
+        self.transform.rotation
+    }
+
+    #[must_use]
+    pub fn orientation(&self) -> Option<OrientationState> {
+        self.body_rotation
+            .map(|body| orientation_state(self.transform, body))
     }
 }
 
@@ -172,7 +190,13 @@ impl KinematicsMutItem<'_, '_> {
     }
 
     pub(crate) fn store(&mut self, next: &BodyState) {
-        let (position, velocity, on_ground, fall_distance, contacts) = motion_components(next);
+        let MotionValues {
+            position,
+            velocity,
+            on_ground,
+            fall_distance,
+            contacts,
+        } = motion_components(next);
         if self.transform.translation.to_array().map(f64::to_bits)
             != position.to_array().map(f64::to_bits)
         {
@@ -193,7 +217,10 @@ impl KinematicsMutItem<'_, '_> {
         mut body: Mut<'_, BodyRotation>,
         next: &OrientationState,
     ) {
-        let (rotation, next_body) = orientation_components(next);
+        let OrientationComponents {
+            look: rotation,
+            body: next_body,
+        } = orientation_components(next);
         let look = self.transform.rotation;
         if [look.yaw(), look.pitch()].map(f32::to_bits) != [next.yaw, next.pitch].map(f32::to_bits)
         {
@@ -282,17 +309,23 @@ pub fn spawn_server_entity(
     entity_type: EntityType,
     start: BodyStart,
 ) {
-    spawn_motion(entity.reborrow(), entity_type, start);
+    insert_motion(entity.reborrow(), entity_type, start);
     entity.insert((key, entity_type));
     insert_kind(entity, entity_type);
 }
 
-pub fn spawn_motion(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
+pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
     let living = moves_as_living(entity_type);
-    let (look, body_rotation) = orientation_components(&start.orientation);
+    let OrientationComponents { look, body } = orientation_components(&start.orientation);
     let rotation = if living { look } else { Rotation::default() };
-    let (position, velocity, on_ground, fall_distance, contacts) = motion_components(&start.body);
-    entity.insert_if_new((
+    let MotionValues {
+        position,
+        velocity,
+        on_ground,
+        fall_distance,
+        contacts,
+    } = motion_components(&start.body);
+    entity.insert((
         Transform {
             translation: position,
             rotation,
@@ -301,8 +334,6 @@ pub fn spawn_motion(mut entity: EntityCommands, entity_type: EntityType, start: 
         on_ground,
         fall_distance,
         contacts,
-    ));
-    entity.insert_if_new((
         NoGravity(start.no_gravity),
         Travel {
             state: start.travel,
@@ -316,22 +347,24 @@ pub fn spawn_motion(mut entity: EntityCommands, entity_type: EntityType, start: 
         },
     ));
     if living {
-        entity.insert_if_new((body_rotation, Gait { state: start.gait }));
+        entity.insert((body, Gait { state: start.gait }));
     }
 }
 
-pub fn remove_motion(mut entity: EntityCommands) {
-    entity.try_remove::<(
-        Transform,
-        Velocity,
-        OnGround,
-        FallDistance,
-        Contacts,
-        NoGravity,
-        Travel,
-        Rest,
-        StepOutcome,
-        BodyRotation,
-        Gait,
-    )>();
+type MotionAndTransform = (
+    Transform,
+    Velocity,
+    OnGround,
+    FallDistance,
+    Contacts,
+    NoGravity,
+    Travel,
+    Rest,
+    StepOutcome,
+    BodyRotation,
+    Gait,
+);
+
+pub fn remove_transform_and_motion(mut entity: EntityCommands) {
+    entity.try_remove::<MotionAndTransform>();
 }

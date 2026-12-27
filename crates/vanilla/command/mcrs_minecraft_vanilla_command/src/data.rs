@@ -129,7 +129,7 @@ fn get_entity(
             EntityView::Player(player) => {
                 player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
             }
-            EntityView::Snapshot { view, .. } => snapshot_data(view),
+            EntityView::NonPlayer { view, .. } => snapshot_data(view),
         };
         Ok::<_, CommandFailure>((target.display_name(), data))
     })?;

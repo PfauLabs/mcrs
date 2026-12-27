@@ -4,7 +4,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_entity_motion::remove_motion;
+use mcrs_minecraft_engine_entity_motion::remove_transform_and_motion;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -28,7 +28,7 @@ pub(crate) fn release_motion(
     {
         released.0.push(Release { id: id.0, tile });
     }
-    remove_motion(commands.entity(replaced.entity));
+    remove_transform_and_motion(commands.entity(replaced.entity));
     commands
         .entity(replaced.entity)
         .try_remove::<(EntityUuid, Appearance)>();

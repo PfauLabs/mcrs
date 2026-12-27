@@ -14,6 +14,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
+use mcrs_minecraft_engine_entity::Rotation;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
@@ -40,6 +41,7 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
+use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::{BlockStateId, SectionPos};
@@ -333,6 +335,13 @@ fn falling_block_spawn_shows_start_then_first_step_as_move() {
 }
 
 fn moves(app: &mut App) -> Vec<DVec3> {
+    move_states(app)
+        .into_iter()
+        .map(|state| state.position)
+        .collect()
+}
+
+fn move_states(app: &mut App) -> Vec<MobState> {
     app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
     let deltas = app.world_mut().resource_mut::<TileEvents>().take();
@@ -341,10 +350,29 @@ fn moves(app: &mut App) -> Vec<DVec3> {
         .iter()
         .flat_map(|delta| &delta.events)
         .filter_map(|event| match &event.event {
-            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(state.position),
+            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(*state),
             _ => None,
         })
         .collect()
+}
+
+#[test]
+fn the_turn_of_an_entity_that_is_not_living_reaches_the_viewers() {
+    let mut app = app(|blocks| blocks.stone);
+    let item = spawn(app.world_mut(), EntityType::Item, DVec3::new(0.5, 3.0, 0.5));
+    app.world_mut().entity_mut(item).insert(NoGravity(true));
+    for _ in 0..5 {
+        tick(&mut app);
+    }
+
+    let mut transform = (app.world_mut().get_mut::<Transform>(item)).expect("a moving entity");
+    transform.rotation = Rotation::new(90.0, 30.0);
+
+    let turns: Vec<_> = move_states(&mut app)
+        .iter()
+        .map(|state| Rotation::new(state.yaw, state.pitch))
+        .collect();
+    assert_eq!(turns, [Rotation::new(90.0, 30.0)]);
 }
 
 #[test]

@@ -47,7 +47,6 @@ pub(crate) struct Senses {
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
     kinematics: Option<Kinematics>,
-    body_rotation: Option<&'static BodyRotation>,
     travel: Option<&'static Travel>,
     head_limits: Option<&'static HeadLimits>,
     pub(crate) attributes: Option<&'static Attributes>,
@@ -86,7 +85,9 @@ impl SensesItem<'_, '_> {
             size: part(entity_dimensions(*part(self.kind)?, self.attributes))?,
             head_limits: self.head_limits.copied().unwrap_or_default(),
             state: kinematics.state(),
-            orientation: kinematics.orientation(part(self.body_rotation)?),
+            orientation: kinematics
+                .orientation()
+                .ok_or(MissingPart(type_name::<BodyRotation>()))?,
             malus: self.malus,
             step_height: attribute_value(self.attributes, Attribute::StepHeight) as f32,
             movement_speed: attribute_value(self.attributes, Attribute::MovementSpeed),

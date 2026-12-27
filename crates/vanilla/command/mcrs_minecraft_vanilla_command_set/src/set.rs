@@ -3,6 +3,7 @@ use crate::loot_check::LootChecker;
 use bevy_ecs::{
     entity::Entity,
     prelude::{Has, Query, Res, With},
+    query::QueryData,
     system::SystemParam,
 };
 use mcrs_minecraft_block::{block_schema::BlockProperty, definition::Blocks};
@@ -16,7 +17,7 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
-use mcrs_minecraft_engine_entity::{BodyRotation, Transform};
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -87,20 +88,22 @@ pub struct VanillaWorld<'w, 's> {
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     snapshots: Query<'w, 's, SnapshotItem>,
     index: Res<'w, EntityIndex>,
-    placed: Query<'w, 's, (&'static Transform, Option<&'static OnGround>)>,
+    placed: Query<'w, 's, Placed>,
     weather: Option<Res<'w, Weather>>,
     weather_dimensions: Query<'w, 's, (), (With<Dimension>, With<HasWeather>)>,
     clocks: Option<Res<'w, WorldClocks>>,
 }
 
+#[derive(QueryData)]
+pub(crate) struct Placed {
+    pub(crate) transform: &'static Transform,
+    pub(crate) on_ground: Option<&'static OnGround>,
+}
+
 type SnapshotItem = (
     Entity,
     &'static MotionId,
-    (
-        &'static EntityUuid,
-        Kinematics,
-        Option<&'static BodyRotation>,
-    ),
+    (&'static EntityUuid, Kinematics),
     Option<&'static Health>,
     Has<Dying>,
     (Option<&'static CustomName>, Option<&'static Mob>),
@@ -111,7 +114,7 @@ fn entity_snapshot<'a>(
     (
         entity,
         id,
-        (key, kinematics, body_rotation),
+        (key, kinematics),
         health,
         dying,
         (custom_name, mob),
@@ -119,11 +122,7 @@ fn entity_snapshot<'a>(
     ): (
         Entity,
         &MotionId,
-        (
-            &'a EntityUuid,
-            KinematicsItem<'a, 'a>,
-            Option<&'a BodyRotation>,
-        ),
+        (&'a EntityUuid, KinematicsItem<'a, 'a>),
         Option<&'a Health>,
         bool,
         (Option<&'a CustomName>, Option<&'a Mob>),
@@ -135,7 +134,7 @@ fn entity_snapshot<'a>(
         id: id.0,
         key: *key,
         state: kinematics.state(),
-        orientation: body_rotation.map(|rotation| kinematics.orientation(rotation)),
+        orientation: kinematics.orientation(),
         health: health.map(Health::state),
         dying,
         entity_type,
@@ -176,7 +175,7 @@ impl VanillaWorld<'_, '_> {
         players.any(|player| player.entity == Some(entity))
     }
 
-    pub(crate) fn placed(&self, entity: Entity) -> Option<(&Transform, Option<&OnGround>)> {
+    pub(crate) fn placed(&self, entity: Entity) -> Option<PlacedItem<'_, '_>> {
         self.placed.get(entity).ok()
     }
 

@@ -338,7 +338,7 @@ fn spawns(criterion: &mut Criterion) {
         world.register_component::<EntityType>();
         world
     };
-    group.bench_function("components spawn_motion", |bencher| {
+    group.bench_function("components insert_motion", |bencher| {
         bencher.iter_batched(
             fresh,
             |mut world| {

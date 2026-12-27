@@ -55,12 +55,12 @@ impl EntityView for CommandLootHost<'_, '_, '_> {
     }
 
     fn position(&self, entity: Entity) -> Option<DVec3> {
-        let (transform, _) = self.world.placed(entity)?;
+        let transform = self.world.placed(entity)?.transform;
         Some(transform.translation)
     }
 
     fn is_on_ground(&self, entity: Entity) -> Option<bool> {
-        let (_, on_ground) = self.world.placed(entity)?;
+        let on_ground = self.world.placed(entity)?.on_ground;
         Some(on_ground.is_some_and(|ground| ground.0))
     }
 }

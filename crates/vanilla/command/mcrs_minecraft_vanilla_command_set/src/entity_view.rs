@@ -18,7 +18,7 @@ use mcrs_minecraft_text_flatten::{NoHost, plain_text};
 #[derive(Clone, Copy, Debug)]
 pub enum EntityView<'c> {
     Player(&'c PlayerEntry),
-    Snapshot {
+    NonPlayer {
         view: EntitySnapshot<'c>,
         dimension: usize,
     },
@@ -28,14 +28,14 @@ impl EntityView<'_> {
     pub fn entity(&self) -> Option<Entity> {
         match self {
             Self::Player(player) => player.entity,
-            Self::Snapshot { view, .. } => Some(view.entity),
+            Self::NonPlayer { view, .. } => Some(view.entity),
         }
     }
 
     pub fn position(&self) -> DVec3 {
         match self {
             Self::Player(player) => player.transform.translation,
-            Self::Snapshot { view, .. } => view.position(),
+            Self::NonPlayer { view, .. } => view.position(),
         }
     }
 
@@ -50,14 +50,14 @@ impl EntityView<'_> {
     pub fn eye_height(&self) -> f64 {
         match self {
             Self::Player(player) => f64::from(player.dimensions.eye_height),
-            Self::Snapshot { view, .. } => f64::from(view.size.eye_height),
+            Self::NonPlayer { view, .. } => f64::from(view.size.eye_height),
         }
     }
 
     pub fn look(&self) -> Look {
         match self {
             Self::Player(player) => player.transform.rotation.into(),
-            Self::Snapshot { view, .. } => view.look(),
+            Self::NonPlayer { view, .. } => view.look(),
         }
     }
 
@@ -67,14 +67,14 @@ impl EntityView<'_> {
                 .dimensions
                 .get(player.dimension)
                 .map_or(here, |entry| entry.label),
-            Self::Snapshot { .. } => here,
+            Self::NonPlayer { .. } => here,
         }
     }
 
     pub fn run_as(&self, state: &SourceState) -> SourceState {
         let (player, mob) = match self {
             Self::Player(player) => (Some(player.session), None),
-            Self::Snapshot { view, .. } => (None, Some(view.source())),
+            Self::NonPlayer { view, .. } => (None, Some(view.source())),
         };
         SourceState {
             player,
@@ -86,7 +86,7 @@ impl EntityView<'_> {
     pub fn display_name(&self) -> Text {
         match self {
             Self::Player(player) => player.display_name(),
-            Self::Snapshot { view, .. } => view.display_name(),
+            Self::NonPlayer { view, .. } => view.display_name(),
         }
     }
 }
@@ -95,14 +95,14 @@ impl Candidate for EntityView<'_> {
     fn uuid(&self) -> Uuid {
         match self {
             Self::Player(player) => player.uuid,
-            Self::Snapshot { view, .. } => view.uuid(),
+            Self::NonPlayer { view, .. } => view.uuid(),
         }
     }
 
     fn name(&self) -> Cow<'_, str> {
         match self {
             Self::Player(player) => Cow::Borrowed(&player.name),
-            Self::Snapshot { view, .. } => view.custom_name().map_or(Cow::Borrowed(""), |name| {
+            Self::NonPlayer { view, .. } => view.custom_name().map_or(Cow::Borrowed(""), |name| {
                 Cow::Owned(plain_text(&NoHost, name))
             }),
         }
@@ -111,7 +111,7 @@ impl Candidate for EntityView<'_> {
     fn entity_type(&self) -> EntityType {
         match self {
             Self::Player(_) => EntityType::Player,
-            Self::Snapshot { view, .. } => view.entity_type,
+            Self::NonPlayer { view, .. } => view.entity_type,
         }
     }
 
@@ -125,7 +125,7 @@ impl Candidate for EntityView<'_> {
                 f64::from(player.dimensions.width),
                 f64::from(player.dimensions.height),
             ),
-            Self::Snapshot { view, .. } => {
+            Self::NonPlayer { view, .. } => {
                 (f64::from(view.size.width), f64::from(view.size.height))
             }
         };
@@ -148,35 +148,35 @@ impl Candidate for EntityView<'_> {
     fn game_mode(&self) -> Option<GameMode> {
         match self {
             Self::Player(player) => Some(player.mode),
-            Self::Snapshot { .. } => None,
+            Self::NonPlayer { .. } => None,
         }
     }
 
     fn experience_level(&self) -> Option<i32> {
         match self {
             Self::Player(_) => Some(0),
-            Self::Snapshot { .. } => None,
+            Self::NonPlayer { .. } => None,
         }
     }
 
     fn alive(&self) -> bool {
         match self {
             Self::Player(player) => player.has_health,
-            Self::Snapshot { view, .. } => view.alive(),
+            Self::NonPlayer { view, .. } => view.alive(),
         }
     }
 
     fn has_tag(&self, tag: &str) -> bool {
         match self {
             Self::Player(_) => false,
-            Self::Snapshot { view, .. } => view.tags().iter().any(|held| held == tag),
+            Self::NonPlayer { view, .. } => view.tags().iter().any(|held| held == tag),
         }
     }
 
     fn has_any_tag(&self) -> bool {
         match self {
             Self::Player(_) => false,
-            Self::Snapshot { view, .. } => !view.tags().is_empty(),
+            Self::NonPlayer { view, .. } => !view.tags().is_empty(),
         }
     }
 
@@ -187,7 +187,7 @@ impl Candidate for EntityView<'_> {
     fn dimension(&self) -> usize {
         match self {
             Self::Player(player) => player.dimension,
-            Self::Snapshot { dimension, .. } => *dimension,
+            Self::NonPlayer { dimension, .. } => *dimension,
         }
     }
 }

@@ -4,7 +4,6 @@ use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
@@ -35,7 +34,6 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             Entity,
             &EntityUuid,
             Kinematics,
-            Option<&BodyRotation>,
             &NoGravity,
             &Travel,
             Option<&Gait>,
@@ -46,23 +44,10 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
         let mut found: Vec<_> = query
             .iter(world)
             .map(
-                |(
-                    entity,
-                    key,
-                    kinematics,
-                    rotation,
-                    no_gravity,
-                    travel,
-                    gait,
-                    kind,
-                    id,
-                    steering,
-                )| {
+                |(entity, key, kinematics, no_gravity, travel, gait, kind, id, steering)| {
                     let start = BodyStart {
                         body: kinematics.state(),
-                        orientation: rotation
-                            .map(|it| kinematics.orientation(it))
-                            .unwrap_or_default(),
+                        orientation: kinematics.orientation().unwrap_or_default(),
                         travel: travel.state(),
                         gait: gait.map(|it| *it.state()).unwrap_or_default(),
                         no_gravity: no_gravity.0,

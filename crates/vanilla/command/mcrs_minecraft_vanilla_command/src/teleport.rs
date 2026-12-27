@@ -16,12 +16,14 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_entity::{BodyRotation, EntityTeleported, Rotation, Transform, Velocity};
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_entity_kind::EntitySize;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::{OnGround, OrientationState};
 use mcrs_minecraft_player_motion_state::{
@@ -266,7 +268,7 @@ fn destination(
                     player: player.session,
                     at: anchor,
                 },
-                EntityView::Snapshot { view, .. } => Facing::Entity {
+                EntityView::NonPlayer { view, .. } => Facing::Entity {
                     entity: view.entity,
                     id: view.id,
                     at: anchor,
@@ -357,7 +359,7 @@ fn teleport_victims(
                         to: destination.to,
                     },
                 ),
-                EntityView::Snapshot { view, .. } => output.effect(
+                EntityView::NonPlayer { view, .. } => output.effect(
                     &mut entity_teleports,
                     TeleportEntity {
                         entity: view.entity,
@@ -447,7 +449,9 @@ fn facing(
             } else {
                 held
             };
-            let eye_height = target.get::<EntitySize>()?.eye_height;
+            let eye_height =
+                entity_dimensions(*target.get::<EntityType>()?, target.get::<Attributes>())?
+                    .eye_height;
             (part, position, eye_height, wire_id(id))
         }
     };
@@ -534,11 +538,12 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
     let held = world.get_entity_mut(entity).ok().and_then(|victim| {
         let current = *victim.get::<Transform>()?;
         let velocity = victim.get::<Velocity>()?.0;
-        let eye_height = victim.get::<EntitySize>()?.eye_height;
+        let eye_height =
+            entity_dimensions(*victim.get::<EntityType>()?, victim.get::<Attributes>())?.eye_height;
         Some((victim, current, velocity, eye_height))
     });
     let Some((mut victim, current, velocity, eye_height)) = held else {
-        tracing::error!(?entity, "a teleport names no entity with a body");
+        tracing::error!(?entity, "a teleport names no entity with motion");
         return;
     };
     let step = step_of(current, &to, DimensionChange::Stays);

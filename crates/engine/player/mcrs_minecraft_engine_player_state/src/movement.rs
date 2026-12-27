@@ -216,7 +216,7 @@ type MovingPlayer = (
     &'static mut Transform,
     &'static mut OnGround,
     Option<&'static mut LastMove>,
-    Option<&'static mut FallDistance>,
+    &'static mut FallDistance,
     Option<&'static PlayerFlying>,
 );
 
@@ -256,7 +256,7 @@ impl MovingPlayers<'_, '_> {
         if self.answer_pending_teleport(player, movement.look) {
             return;
         }
-        let Ok((_, mut state, mut transform, mut on_ground, last_move, fall_distance, flying)) =
+        let Ok((_, mut state, mut transform, mut on_ground, last_move, mut fall_distance, flying)) =
             self.players.get_mut(player)
         else {
             return;
@@ -274,15 +274,13 @@ impl MovingPlayers<'_, '_> {
             transform.set_if_neq(transform.with_rotation(look));
         }
         on_ground.set_if_neq(movement.on_ground);
-        if let Some(mut fall_distance) = fall_distance {
-            let stops_fall = on_ground.0 || delta.y > 0.0 || flying.is_some_and(|flying| flying.0);
-            let next = if stops_fall {
-                0.0
-            } else {
-                fall_distance.0 - delta.y
-            };
-            fall_distance.set_if_neq(FallDistance(next));
-        }
+        let stops_fall = on_ground.0 || delta.y > 0.0 || flying.is_some_and(|flying| flying.0);
+        let next = if stops_fall {
+            0.0
+        } else {
+            fall_distance.0 - delta.y
+        };
+        fall_distance.set_if_neq(FallDistance(next));
         state.client_moved_to(*transform);
     }
 }
@@ -491,6 +489,7 @@ mod tests {
                     destination,
                     state,
                     OnGround::default(),
+                    FallDistance::default(),
                 ))
                 .id();
             let look = Rotation::new(90.0, -30.0);
@@ -525,6 +524,7 @@ mod tests {
                 Transform::default(),
                 unconfirmed,
                 OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
         let confirmed = world
@@ -533,6 +533,7 @@ mod tests {
                 Transform::default(),
                 TeleportSync::default(),
                 OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
         let to = DVec3::new(5.0, 64.0, 5.0);
@@ -727,6 +728,7 @@ mod tests {
                 destination,
                 state,
                 OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
         let mut body = Vec::new();
@@ -796,6 +798,7 @@ mod tests {
                 Transform::default(),
                 TeleportSync::default(),
                 OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
 

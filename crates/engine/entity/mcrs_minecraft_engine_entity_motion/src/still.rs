@@ -6,7 +6,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_motion_state::OrientationState;
 
 use crate::Contacts;
-use crate::entity_motion::orientation_components;
+use crate::entity_motion::{OrientationComponents, orientation_components};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Still;
@@ -17,7 +17,10 @@ pub fn still_entity(
     position: DVec3,
     orientation: OrientationState,
 ) -> impl Bundle {
-    let (rotation, body_rotation) = orientation_components(&orientation);
+    let OrientationComponents {
+        look: rotation,
+        body: body_rotation,
+    } = orientation_components(&orientation);
     let transform = Transform {
         translation: position,
         rotation,

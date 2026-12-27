@@ -8,8 +8,8 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity::BodyRotation;
-use mcrs_minecraft_engine_entity_motion::Kinematics;
+use mcrs_minecraft_engine_entity::Rotation;
+use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem};
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
@@ -20,7 +20,7 @@ use mcrs_minecraft_entity_kind::{
 };
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobSpawn;
@@ -43,11 +43,7 @@ type Entities<'world, 'state> = Query<
     'world,
     'state,
     (
-        (
-            &'static EntityUuid,
-            Kinematics,
-            Option<&'static BodyRotation>,
-        ),
+        (&'static EntityUuid, Kinematics),
         Option<&'static StepOutcome>,
         Option<&'static Appearance>,
         Option<&'static Health>,
@@ -126,7 +122,7 @@ pub(crate) fn publish_motion(
     moved.sort_unstable();
     moved.dedup();
     for &subject in &moved {
-        let Ok(((_, kinematics, rotation), outcome, _, health, dying, mut published)) =
+        let Ok(((_, kinematics), outcome, _, health, dying, mut published)) =
             entities.get_mut(subject.entity)
         else {
             continue;
@@ -148,9 +144,8 @@ pub(crate) fn publish_motion(
             subject.id,
             viewed(
                 &state,
-                rotation
-                    .map(|rotation| kinematics.orientation(rotation))
-                    .as_ref(),
+                kinematics.look(),
+                head_yaw(&kinematics),
                 health.map(Health::state),
                 dying,
                 &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
@@ -168,15 +163,14 @@ pub(crate) fn publish_motion(
             continue;
         }
         push_strikes(strikes, &mut events);
-        if let Ok(((_, kinematics, rotation), _, _, health, dying, published)) =
+        if let Ok(((_, kinematics), _, _, health, dying, published)) =
             entities.get(first.subject.entity)
             && let Some(tile) = published.tile()
         {
             let view = viewed(
                 &kinematics.state(),
-                rotation
-                    .map(|rotation| kinematics.orientation(rotation))
-                    .as_ref(),
+                kinematics.look(),
+                head_yaw(&kinematics),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -236,7 +230,8 @@ fn publish_releases(
             key.0,
             viewed(
                 &release.state,
-                release.orientation.as_ref(),
+                release.look,
+                release.head_yaw,
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -265,8 +260,7 @@ fn publish_mob_spawns(
         let Ok((mob, kind, id)) = mobs.get(entity) else {
             continue;
         };
-        let Ok(((key, kinematics, rotation), _, _, health, dying, mut published)) =
-            entities.get_mut(entity)
+        let Ok(((key, kinematics), _, _, health, dying, mut published)) = entities.get_mut(entity)
         else {
             continue;
         };
@@ -277,9 +271,8 @@ fn publish_mob_spawns(
             key.0,
             viewed(
                 &state,
-                rotation
-                    .map(|rotation| kinematics.orientation(rotation))
-                    .as_ref(),
+                kinematics.look(),
+                head_yaw(&kinematics),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -315,9 +308,16 @@ fn push_move(events: &mut TileEvents, tile: TileKey, id: EntityId, state: MobSta
     events.push(tile, id, EntityEvent::Move(MobReport::Move(state).into()));
 }
 
+fn head_yaw(kinematics: &KinematicsItem) -> Option<f32> {
+    kinematics
+        .orientation()
+        .map(|orientation| orientation.head_yaw)
+}
+
 fn viewed(
     state: &BodyState,
-    orientation: Option<&OrientationState>,
+    look: Rotation,
+    head_yaw: Option<f32>,
     health: Option<&HealthState>,
     dying: Option<&Dying>,
     outcome: &TickOutcome,
@@ -329,12 +329,12 @@ fn viewed(
         horizontal_collision: state.flags.horizontal_collision,
         vertical_collision: state.flags.vertical_collision,
         bounced: outcome.bounced,
+        yaw: look.yaw(),
+        pitch: look.pitch(),
         ..MobState::default()
     };
-    if let Some(orientation) = orientation {
-        view.yaw = orientation.yaw;
-        view.pitch = orientation.pitch;
-        view.head_yaw = orientation.head_yaw;
+    if let Some(head_yaw) = head_yaw {
+        view.head_yaw = head_yaw;
         if let Some(health) = health {
             view.health = health.health;
             view.dying = dying.is_some_and(Dying::died);

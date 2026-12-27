@@ -365,7 +365,7 @@ fn dying_mobs_do_not_step_at_the_twentieth_tick_and_expire_in_key_order() {
     let before = states(&app);
     assert!(
         before.iter().all(|state| state.position.y < 64.0),
-        "a dying body falls: {before:?}"
+        "a dying entity falls: {before:?}"
     );
     tick(&mut app);
     assert_eq!(states(&app), before, "no step at a death time of 20");
@@ -460,7 +460,7 @@ fn crowd_candidates_come_out_in_uuid_order_and_list_only_lower_keys_alive_at_the
                 } else {
                     assert!(
                         !lowest,
-                        "a body that is dying at the start of the tick is no candidate"
+                        "an entity that is dying at the start of the tick is no candidate"
                     );
                     listed_after += 1;
                 }

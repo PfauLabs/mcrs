@@ -7,7 +7,6 @@ use mcrs_minecraft_damage::HurtTimersState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_damage::HurtTimers;
-use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
@@ -66,7 +65,6 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
         (
             &EntityUuid,
             Kinematics,
-            Option<&BodyRotation>,
             Option<&Gait>,
             &Travel,
             &NoGravity,
@@ -79,12 +77,11 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let mut states: Vec<Hashed> = query
         .iter(world)
         .map(|(parts, steering, health, dying)| {
-            let (key, kinematics, rotation, gait, travel, no_gravity, age) = parts;
+            let (key, kinematics, gait, travel, no_gravity, age) = parts;
             Hashed {
                 key: *key,
                 state: kinematics.state(),
-                orientation: (rotation.map(|rotation| kinematics.orientation(rotation)))
-                    .unwrap_or_default(),
+                orientation: kinematics.orientation().unwrap_or_default(),
                 gait: gait.map(|gait| *gait.state()),
                 travel: travel.state(),
                 no_gravity: no_gravity.0,

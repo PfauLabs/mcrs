@@ -41,7 +41,7 @@ use crate::passengers::{on_set_passengers, remember_carried_player};
 use crate::receive_movement;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::velocity_approach::VelocityApproach;
-use mcrs_minecraft_engine_entity_motion::{BodyStart, NoGravity, OrbTarget, spawn_motion};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, NoGravity, OrbTarget, insert_motion};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -115,7 +115,7 @@ fn on_add_entity(
             velocity,
             ..BodyState::default()
         });
-        spawn_motion(spawned.reborrow(), client.kind, start);
+        insert_motion(spawned.reborrow(), client.kind, start);
         match client.kind {
             EntityType::ExperienceOrb => {
                 spawned.insert((OrbTarget::default(), OrbTurn::default()));

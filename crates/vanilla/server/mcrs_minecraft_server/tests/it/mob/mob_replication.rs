@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
 use mcrs_minecraft_engine_entity::{Player, Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::Kinematics;
+use mcrs_minecraft_engine_entity_motion::{Kinematics, entity_dimensions};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
@@ -755,17 +755,46 @@ fn teleport_goes_to_a_mob_and_moves_it() {
     let x = operator_x.expect("the operator has a place").translation.x;
     let world = server.world();
     assert_eq!(
-        (
-            world.get::<Transform>(pig).map(|at| at.translation),
-            world.get::<Velocity>(pig),
-            world.get::<OnGround>(pig),
-        ),
-        (
-            Some(DVec3::new(x, 70.0, 8.5)),
-            Some(&Velocity(DVec3::new(0.5, 0.0, 0.0))),
-            Some(&OnGround(true)),
-        )
+        Moved {
+            position: world.get::<Transform>(pig).map(|at| at.translation),
+            velocity: world.get::<Velocity>(pig).copied(),
+            on_ground: world.get::<OnGround>(pig).copied(),
+        },
+        Moved {
+            position: Some(DVec3::new(x, 70.0, 8.5)),
+            velocity: Some(Velocity(DVec3::new(0.5, 0.0, 0.0))),
+            on_ground: Some(OnGround(true)),
+        }
     );
+
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        "attribute @e[type=minecraft:pig,limit=1] minecraft:scale base set 2",
+    );
+    assert_eq!(key, "commands.attribute.base_value.set.success");
+    let pig_type = entity_dimensions(EntityType::Pig, None).expect("a pig has a size");
+    let eyes = 70.0 + 2.0 * f64::from(pig_type.eye_height);
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        &format!(
+            "execute anchored eyes run tp @e[type=minecraft:pig] 8.5 70 8.5 facing 8.5 {eyes} 18.5"
+        ),
+    );
+    assert_eq!(key, "commands.teleport.success.location.single");
+    let turned = server.world().get::<Transform>(pig);
+    let pitch = turned.expect("the pig has a place").rotation.pitch();
+    assert!(pitch.abs() < 1e-3, "the scaled eyes look level: {pitch}");
+}
+
+#[derive(Debug, PartialEq)]
+struct Moved {
+    position: Option<DVec3>,
+    velocity: Option<Velocity>,
+    on_ground: Option<OnGround>,
 }
 
 #[test]

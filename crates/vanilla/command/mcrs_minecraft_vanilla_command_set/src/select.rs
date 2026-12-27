@@ -57,14 +57,14 @@ impl<'c> Selection<'c> {
     pub fn players(&self) -> impl Iterator<Item = &'c PlayerEntry> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(player) => Some(*player),
-            EntityView::Snapshot { .. } => None,
+            EntityView::NonPlayer { .. } => None,
         })
     }
 
     pub fn snapshots(&self) -> impl Iterator<Item = EntitySnapshot<'c>> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(_) => None,
-            EntityView::Snapshot { view, .. } => Some(*view),
+            EntityView::NonPlayer { view, .. } => Some(*view),
         })
     }
 }
@@ -102,7 +102,7 @@ pub fn select<'c>(
         (None, Some(mob)) => context
             .lookup()
             .snapshot(mob)
-            .map(|view| EntityView::Snapshot { view, dimension }),
+            .map(|view| EntityView::NonPlayer { view, dimension }),
         (None, None) => None,
     }
     .filter(|me| dead.admits(me));
@@ -116,7 +116,7 @@ pub fn select<'c>(
                 context
                     .lookup()
                     .snapshot_by_uuid(uuid.as_u128())
-                    .map(|view| EntityView::Snapshot { view, dimension }),
+                    .map(|view| EntityView::NonPlayer { view, dimension }),
             );
         }
         Target::Name(_) => {
@@ -129,7 +129,7 @@ pub fn select<'c>(
                     context
                         .lookup()
                         .snapshots()
-                        .map(|view| EntityView::Snapshot { view, dimension }),
+                        .map(|view| EntityView::NonPlayer { view, dimension }),
                 );
             }
         }
@@ -216,7 +216,7 @@ pub fn targets_or_self<'c>(
                 .dimensions
                 .index_of(state.dimension)
                 .unwrap_or_default();
-            out.found.push(EntityView::Snapshot { view, dimension });
+            out.found.push(EntityView::NonPlayer { view, dimension });
             return Ok(());
         }
         needs.require(session, player)?;
