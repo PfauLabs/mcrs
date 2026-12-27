@@ -3,6 +3,7 @@ use mcrs_minecraft_block_entity::{
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_test_alloc::allocations;
 
 fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     let mut compound = NbtCompound::new();
@@ -125,7 +126,7 @@ fn case(
 fn check(cases: Vec<Case>) {
     for mut case in cases {
         apply_load_defaults(case.kind, &mut case.input, case.front);
-        let sent = sorted(client_data(case.kind, case.input, case.phase));
+        let sent = sorted(client_data(case.kind, &case.input, case.phase));
         assert_eq!(sent, case.want, "{}", case.name);
     }
 }
@@ -420,4 +421,17 @@ fn a_game_master_gets_the_command_block_values() {
     for (name, input, want) in cases {
         assert_eq!(sorted(command_block_edit_data(input)), want, "{name}");
     }
+}
+
+#[test]
+fn a_full_chest_costs_the_chunk_packet_no_allocation() {
+    let mut item = NbtCompound::new();
+    item.put_string("id", "minecraft:bread".to_owned());
+    let mut chest = NbtCompound::new();
+    chest.put_string("id", "minecraft:chest".to_owned());
+    chest.put_list("Items", vec![NbtTag::Compound(item); 27]);
+    let before = allocations();
+    let sent = client_data(BlockEntityType::Chest, &chest, TrialSpawnerPhase::Other);
+    assert_eq!(allocations() - before, 0);
+    assert_eq!(sent, NbtCompound::new());
 }
