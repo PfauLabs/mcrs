@@ -13,6 +13,7 @@ pub struct Candidate {
     pub eye_height: f32,
     pub flags: CandidateFlags,
     pub visibility: f32,
+    pub attack_target: Option<EntityUuid>,
 }
 
 impl Candidate {
@@ -40,6 +41,7 @@ impl From<PlayerRow> for Candidate {
             eye_height: row.eye_height,
             flags,
             visibility: row.visibility,
+            attack_target: None,
         }
     }
 }
@@ -52,12 +54,9 @@ impl CandidateFlags {
     pub const ALIVE: Self = Self(1);
     pub const SPECTATOR: Self = Self(1 << 1);
     pub const INVULNERABLE: Self = Self(1 << 2);
-    pub const BABY: Self = Self(1 << 3);
-    pub const IN_WATER: Self = Self(1 << 4);
-    pub const HAS_ATTACK_TARGET: Self = Self(1 << 5);
 
     #[must_use]
-    pub const fn union(self, other: Self) -> Self {
+    pub(crate) const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
 

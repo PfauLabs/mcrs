@@ -1,7 +1,11 @@
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
@@ -61,6 +65,15 @@ fn decide(
         view,
         players,
         world: ground,
+        combat: CombatFacts {
+            kind: EntityType::Pig,
+            bounds: Aabb::of_body(view.position, 0.9, 0.9),
+            follow_range: 16.0,
+            difficulty: Difficulty::Normal,
+            attack_target: None,
+            hurt_by: None,
+            anger: None,
+        },
     };
     let mut intents = Intents::default();
     let mut mind = FarmAnimalGoals::new(animal);

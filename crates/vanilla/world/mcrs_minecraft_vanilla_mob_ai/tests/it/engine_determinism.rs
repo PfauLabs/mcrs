@@ -44,6 +44,7 @@ use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
@@ -66,7 +67,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 431_927_346_050_227_913;
+const SHORT_GOLDEN: u64 = 9_351_244_367_200_494_313;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -95,7 +96,7 @@ impl MobAi for Watched {
 
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         self.goals.evaluate(turn, goals, intents);
@@ -345,7 +346,7 @@ impl MobAi for SecondAi {
 
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         self.0.evaluate(turn, goals, intents);

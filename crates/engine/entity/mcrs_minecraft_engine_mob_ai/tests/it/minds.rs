@@ -30,6 +30,7 @@ use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -54,7 +55,7 @@ impl<const X: i32> MobAi for Walk<X> {
 
     fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
     where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         intents.path = Some(PathIntent::Go(PathOrder::to(Errands::to([X, 0, 0]))));
@@ -197,7 +198,7 @@ impl MobAi for Stare {
 
     fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
     where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         intents.look = Some(LookIntent::Around {

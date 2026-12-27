@@ -5,6 +5,7 @@ use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 
@@ -21,7 +22,7 @@ impl MobAi for StillAi {
 
     fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
     where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
     }

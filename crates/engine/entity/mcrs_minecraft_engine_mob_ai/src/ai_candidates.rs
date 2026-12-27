@@ -17,10 +17,14 @@ use mcrs_minecraft_mob_ai::Candidate;
 use mcrs_minecraft_mob_ai::CandidateFlags;
 use mcrs_minecraft_mob_ai::TargetCandidates;
 
+use crate::ai_players::AiPlayers;
+use crate::ai_players::Players;
+
 #[derive(SystemParam)]
 pub(crate) struct AiCandidates<'w, 's> {
     grid: Option<Res<'w, BodyGrid>>,
     index: Res<'w, EntityIndex>,
+    players: Players<'w, 's>,
     bodies: Query<
         'w,
         's,
@@ -38,29 +42,31 @@ impl AiCandidates<'_, '_> {
     pub(crate) fn entity(&self, key: EntityUuid) -> Option<Entity> {
         self.index.get(key)
     }
-}
 
-impl TargetCandidates for AiCandidates<'_, '_> {
-    fn candidate(&self, key: EntityUuid) -> Option<Candidate> {
+    fn mob(&self, key: EntityUuid) -> Option<Candidate> {
         let (&kind, body, attributes, target, dying) = self.bodies.get(self.entity(key)?).ok()?;
-        let marks = [
-            (!dying, CandidateFlags::ALIVE),
-            (
-                target.is_some_and(|target| target.get().is_some()),
-                CandidateFlags::HAS_ATTACK_TARGET,
-            ),
-        ];
         Some(Candidate {
             key,
             kind,
             position: body.state().position,
             eye_height: body_dimensions(kind, attributes)?.eye_height,
-            flags: marks
-                .into_iter()
-                .filter(|(set, _)| *set)
-                .fold(CandidateFlags::NONE, |flags, (_, flag)| flags.union(flag)),
+            flags: if dying {
+                CandidateFlags::NONE
+            } else {
+                CandidateFlags::ALIVE
+            },
             visibility: 1.0,
+            attack_target: target.and_then(|target| target.get()),
         })
+    }
+}
+
+impl TargetCandidates for AiCandidates<'_, '_> {
+    fn candidate(&self, key: EntityUuid) -> Option<Candidate> {
+        AiPlayers(&self.players)
+            .player(key)
+            .map(Candidate::from)
+            .or_else(|| self.mob(key))
     }
 
     fn each_of_types(&self, bounds: Aabb, types: &[EntityType], mut each: impl FnMut(Candidate)) {
@@ -68,7 +74,7 @@ impl TargetCandidates for AiCandidates<'_, '_> {
             return;
         };
         grid.rows_in(bounds, |row| {
-            if let Some(candidate) = self.candidate(row.key)
+            if let Some(candidate) = self.mob(row.key)
                 && types.contains(&candidate.kind)
             {
                 each(candidate);

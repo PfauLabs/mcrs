@@ -235,7 +235,13 @@ impl HitApply<'_, '_> {
                 next_record.strike();
                 if report.outcome != HitOutcome::Rejected {
                     next_record.accept(tick, request.hit.source.damage_type);
-                    parts.note_attacker(&request.hit.source, tick);
+                    let source = &request.hit.source;
+                    if !types
+                        .tags(source.damage_type)
+                        .contains(DamageTags::NO_ANGER)
+                    {
+                        parts.note_attacker(source, tick);
+                    }
                 }
             }
             parts.store(&HealthSnapshot {

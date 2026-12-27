@@ -6,6 +6,7 @@ use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -96,7 +97,7 @@ impl MobAi for FarmAnimalGoals {
 
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         let mut mind = PigTurn {

@@ -76,6 +76,24 @@ has an empty mind, so its plugin goals run.
 A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a
 single walk. A plugin that steers a mob for longer adds a goal with `move`.
 
+### The attack target is a component, not a part of the mind
+
+The attack target of a mob is the component `AttackTarget`. A mob whose mind can choose a target gets
+the component with the mind. A neutral mob also gets the anger state. The target is outside the mind
+because other code reads it and writes it: an attack goal, the navigation, a plugin, an alert of
+another mob. A mind that does not use the selector has the same target.
+
+The component has one writer. A goal, an alert, the anger state and a plugin each send an
+`AttackTargetRequest`. One system applies the requests after the minds, in the order of the mob UUIDs.
+Each change triggers the event `AttackTargetChange`, and an observer can cancel it.
+
+A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
+the two differ, the goal stops: a plugin refused the change, or another writer changed the target.
+The goal does not set the target again, so a refused change does not repeat in each evaluation.
+
+The target goals are in a crate of their own, `mcrs_minecraft_mob_combat`. A passive mob does not take
+them.
+
 ## Costs
 
 - A goal of a plugin starts at the next full evaluation, 1 or 2 ticks after its wish.

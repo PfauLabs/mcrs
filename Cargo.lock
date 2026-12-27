@@ -7391,14 +7391,19 @@ dependencies = [
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_goals",
+ "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_combat",
  "mcrs_minecraft_mob_control",
+ "mcrs_minecraft_mob_effect",
+ "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_pathfind",
@@ -10513,6 +10518,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_mob_combat"
+version = "0.6.0"
+dependencies = [
+ "glam",
+ "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_goals",
+ "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_random",
+ "mcrs_voxel",
+]
+
+[[package]]
 name = "mcrs_minecraft_mob_control"
 version = "0.6.0"
 dependencies = [
@@ -13354,6 +13375,7 @@ dependencies = [
  "libm",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_debug_value",
  "mcrs_minecraft_engine_bus",
@@ -13380,8 +13402,10 @@ dependencies = [
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_game_mode",
  "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_combat",
  "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_fixtures",
  "mcrs_minecraft_mob_view",

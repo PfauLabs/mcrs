@@ -4,11 +4,14 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
+use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::Temperament;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::LookIntent;
@@ -105,6 +108,15 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
         release(mob);
     }
     mob.insert_if_new(MobGoals::default());
+    match mind.temperament() {
+        Temperament::Passive => {}
+        Temperament::Hostile => {
+            mob.insert_if_new(AttackTarget::default());
+        }
+        Temperament::Neutral => {
+            mob.insert_if_new((AttackTarget::default(), Anger::default()));
+        }
+    }
     if let Ok((mut goals, navigation)) =
         mob.get_components_mut::<(&mut MobGoals, Option<&mut Navigation>)>()
     {

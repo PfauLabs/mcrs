@@ -7,8 +7,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::FarmAnimal;
 use crate::FarmAnimalGoals;
+use crate::WolfGoals;
 use crate::path_costs::PathCostsPlugin;
-use crate::wolf_plugin::WildWolfPlugin;
 
 pub struct VanillaMobAiPlugin;
 
@@ -16,7 +16,7 @@ impl Plugin for VanillaMobAiPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(PathCostsPlugin);
         app.add_dimension_plugin(MobAiPlugin::new(vanilla_ai, PANIC_CAUSES));
-        app.add_dimension_plugin(WildWolfPlugin);
+        app.add_dimension_plugin(MobAiPlugin::new(wild_wolf_ai, PANIC_CAUSES));
     }
 }
 
@@ -29,4 +29,8 @@ fn vanilla_ai(entity_type: EntityType) -> Option<FarmAnimalGoals> {
         _ => return None,
     };
     Some(FarmAnimalGoals::new(animal))
+}
+
+fn wild_wolf_ai(entity_type: EntityType) -> Option<WolfGoals> {
+    (entity_type == EntityType::Wolf).then(WolfGoals::default)
 }

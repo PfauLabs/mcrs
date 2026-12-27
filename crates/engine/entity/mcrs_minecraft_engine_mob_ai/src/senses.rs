@@ -1,6 +1,7 @@
 use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_damage::Dying;
@@ -49,6 +50,7 @@ pub(crate) struct Sensed<'a> {
 #[derive(Clone, Copy)]
 pub(crate) struct CombatSenses {
     pub(crate) kind: EntityType,
+    pub(crate) bounds: Aabb,
     pub(crate) follow_range: f64,
     pub(crate) attack_target: Option<EntityUuid>,
     pub(crate) hurt_by: Option<HurtBy>,
@@ -57,9 +59,10 @@ pub(crate) struct CombatSenses {
 
 impl SensesItem<'_, '_> {
     pub(crate) fn sensed(&self) -> Option<Sensed<'_>> {
+        let size = body_dimensions(*self.kind, self.attributes)?;
         Some(Sensed {
             key: *self.key,
-            eye_height: body_dimensions(*self.kind, self.attributes)?.eye_height,
+            eye_height: size.eye_height,
             body: self.body.state(),
             alive: !self.dying,
             held: self.held
@@ -70,6 +73,7 @@ impl SensesItem<'_, '_> {
             malus: self.malus,
             combat: CombatSenses {
                 kind: *self.kind,
+                bounds: Aabb::of_body(self.body.state().position, size.width, size.height),
                 follow_range: self.attributes.map_or(
                     Attribute::FollowRange.definition().default,
                     |attributes| {

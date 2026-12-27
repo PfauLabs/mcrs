@@ -29,7 +29,7 @@ use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::Combat;
+use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
@@ -37,6 +37,8 @@ use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_random::WorldSeed;
+
+const HURT_BY_TICKS: u64 = 100;
 
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -174,6 +176,7 @@ where
             return;
         }
         let world = BlockGoalWorld {
+            candidates: self.candidates,
             blocks: self.blocks,
             malus: sensed.malus,
         };
@@ -184,22 +187,23 @@ where
             view: &view,
             players: &self.players,
             world: &world,
+            combat: CombatFacts {
+                kind: sensed.combat.kind,
+                bounds: sensed.combat.bounds,
+                follow_range: sensed.combat.follow_range,
+                difficulty: self.difficulty,
+                attack_target: sensed.combat.attack_target,
+                hurt_by: sensed
+                    .combat
+                    .hurt_by
+                    .filter(|hurt_by| self.tick.saturating_sub(hurt_by.tick) <= HURT_BY_TICKS),
+                anger: sensed.combat.anger,
+            },
         };
         let mut intents = Intents::default();
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
-        let combat = Combat {
-            candidates: self.candidates,
-            kind: sensed.combat.kind,
-            follow_range: sensed.combat.follow_range,
-            difficulty: self.difficulty,
-            attack_target: sensed.combat.attack_target,
-            hurt_by: sensed.combat.hurt_by,
-            anger: sensed.combat.anger,
-        };
-        mob_ai
-            .0
-            .evaluate_combat(&turn, &combat, &mut outbox.scratch, goals, &mut intents);
+        mob_ai.0.evaluate(&turn, goals, &mut intents);
         outbox.post(entity, &intents);
         goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(look) = &intents.look {

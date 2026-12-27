@@ -3,10 +3,12 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::lifecycle::Add;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
@@ -18,9 +20,13 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::BodyGridRequest;
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
+use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetPlugin;
 use mcrs_minecraft_engine_mob::AttackTargetSet;
 use mcrs_minecraft_engine_mob::Mob;
@@ -112,10 +118,15 @@ where
                         .run_if(on_message::<TargetAlert>)
                         .after(MobSet::Think)
                         .before(AttackTargetSet),
+                    request_body_grid
+                        .run_if(any_with_component::<AttackTarget>)
+                        .in_set(TickSet::Simulate)
+                        .before(MotionPass),
                     update_anger
-                        .run_if(any_with_component::<Anger>)
-                        .run_if(resource_exists::<GameTime>)
+                        .run_if(any_with_component::<Anger>.and_then(resource_exists::<GameTime>))
                         .after(MotionPass)
+                        .after(DamageSet::Requests)
+                        .after(BodySet::Requests)
                         .in_set(TickSet::WorldWrite),
                 ),
             );
@@ -137,6 +148,10 @@ where
             app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
         }
     }
+}
+
+fn request_body_grid(mut requests: MessageWriter<BodyGridRequest>) {
+    requests.write(BodyGridRequest);
 }
 
 fn admit_ai<A>(

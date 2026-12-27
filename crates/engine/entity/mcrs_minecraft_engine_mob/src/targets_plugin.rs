@@ -58,7 +58,7 @@ fn change_target(world: &mut World, request: AttackTargetRequest) {
         .copied()
         .unwrap_or_default()
         .get();
-    let taken = cause == TargetCause::Alert && from.is_some();
+    let taken = cause == TargetCause::Alert && from.is_some() && target.is_some();
     if from == target || taken {
         return;
     }

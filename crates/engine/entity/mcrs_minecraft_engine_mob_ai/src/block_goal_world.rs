@@ -1,20 +1,28 @@
 use core::ops::RangeInclusive;
 
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Candidate;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::block_path_type;
 use mcrs_voxel::BlockPos;
+
+use crate::ai_candidates::AiCandidates;
 
 const GRASS_WALK_VALUE: f32 = 10.0;
 const OTHER_WALK_VALUE: f32 = 0.5;
 const SIGHT_RANGE: f64 = 128.0;
 
 pub(crate) struct BlockGoalWorld<'a> {
+    pub(crate) candidates: &'a AiCandidates<'a, 'a>,
     pub(crate) blocks: MobBlocks<'a>,
     pub(crate) malus: Option<&'a MalusTable>,
 }
@@ -25,6 +33,16 @@ impl BlockGoalWorld<'_> {
         let kind = block_path_type(at, lowest_y, |at| self.blocks.state(at).path);
         self.malus
             .map_or_else(|| kind.default_malus(), |malus| malus.get(kind))
+    }
+}
+
+impl TargetCandidates for BlockGoalWorld<'_> {
+    fn candidate(&self, key: EntityUuid) -> Option<Candidate> {
+        self.candidates.candidate(key)
+    }
+
+    fn each_of_types(&self, bounds: Aabb, types: &[EntityType], each: impl FnMut(Candidate)) {
+        self.candidates.each_of_types(bounds, types, each);
     }
 }
 

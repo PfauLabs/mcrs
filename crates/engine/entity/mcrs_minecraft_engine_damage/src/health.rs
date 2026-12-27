@@ -210,13 +210,13 @@ impl HealthPartsItem<'_, '_> {
     }
 
     pub(crate) fn note_attacker(&mut self, source: &DamageSource, tick: u64) {
-        let hurt_by = source
-            .cause
-            .causing
-            .map(|attacker| HurtBy { attacker, tick });
-        if hurt_by.is_some() {
-            let _ = (hurt_by, &mut self.record);
-        }
+        let Some(attacker) = source.cause.causing else {
+            return;
+        };
+        self.record
+            .reborrow()
+            .map_unchanged(|record| &mut record.hurt_by)
+            .set_if_neq(Some(HurtBy { attacker, tick }));
     }
 
     pub(crate) fn store(&mut self, next: &HealthSnapshot) {

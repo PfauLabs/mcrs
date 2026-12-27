@@ -1,4 +1,4 @@
-use crate::{Combat, GoalWorld, PlayerRows, TargetCandidates, TargetScratch};
+use crate::{CombatFacts, GoalWorld, PlayerRows, TargetCandidates};
 use mcrs_minecraft_goals::{KeyedGoal, KeyedRandom, MobGoals, Part};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
@@ -10,20 +10,8 @@ pub trait MobAi {
         &[]
     }
 
-    fn evaluate_combat<W, P, C>(
-        &mut self,
-        turn: &Turn<'_, W, P>,
-        combat: &Combat<'_, C>,
-        scratch: &mut TargetScratch,
-        goals: &mut MobGoals,
-        intents: &mut Intents,
-    ) where
-        W: GoalWorld + ?Sized,
-        P: PlayerRows + ?Sized,
-        C: TargetCandidates + ?Sized,
-    {
-        let _ = (combat, scratch);
-        self.evaluate(turn, goals, intents);
+    fn temperament(&self) -> Temperament {
+        Temperament::Passive
     }
 
     fn evaluate<W, P>(
@@ -32,8 +20,15 @@ pub trait MobAi {
         goals: &mut MobGoals,
         intents: &mut Intents,
     ) where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Temperament {
+    Passive,
+    Hostile,
+    Neutral,
 }
 
 #[derive(Debug)]
@@ -44,6 +39,7 @@ pub struct Turn<'a, W: ?Sized, P: ?Sized> {
     pub view: &'a MobView,
     pub players: &'a P,
     pub world: &'a W,
+    pub combat: CombatFacts,
 }
 
 impl<W: ?Sized, P: ?Sized> Turn<'_, W, P> {

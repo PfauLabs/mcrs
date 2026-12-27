@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_mob_combat"
+description = "How a mob chooses its attack target without Bevy: the combat test, the visibility factor, the nearest attackable target goal, the hurt-by target goal and the alert of others"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["nostd-libm"] }
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_goals.workspace = true
+mcrs_minecraft_mob_ai.workspace = true
+mcrs_minecraft_mob_view.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_random.workspace = true
+mcrs_voxel.workspace = true
