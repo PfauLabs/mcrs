@@ -18,6 +18,8 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -37,11 +39,16 @@ use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
 use crate::configuration::HOVERS;
+use crate::configuration::saved;
 
 const TOOLTIP_DISPLAY: ComponentType =
     ComponentType(DataComponentType::TooltipDisplay.id().number());
 const CONSUMABLE: ComponentType = ComponentType(DataComponentType::Consumable.id().number());
 const EQUIPPABLE: ComponentType = ComponentType(DataComponentType::Equippable.id().number());
+const ENTITY_DATA: ComponentType = ComponentType(DataComponentType::EntityData.id().number());
+const BLOCK_ENTITY_DATA: ComponentType =
+    ComponentType(DataComponentType::BlockEntityData.id().number());
+const BEES: ComponentType = ComponentType(DataComponentType::Bees.id().number());
 
 pub(crate) static RULES: StackRules = StackRules {
     patch,
@@ -72,6 +79,15 @@ fn patch<'a>(
 ) -> Result<(), ShapeError> {
     let shapes = &core.remaps().from.stacks;
     shapes.patch(input, level, &mut Splice::new(core))
+}
+
+fn map_saved(compound: &mut NbtCompound) -> u64 {
+    let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
+    let lost = saved(&mut tag);
+    if let NbtTag::Compound(mapped) = tag {
+        *compound = mapped;
+    }
+    lost
 }
 
 struct Splice<'s, 'c, 'a, 'e> {
@@ -243,7 +259,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     fn takes(&self, component: ComponentType) -> bool {
         matches!(
             self.native(component),
-            Some(TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE)
+            Some(
+                TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE | ENTITY_DATA | BLOCK_ENTITY_DATA | BEES
+            )
         ) || self.core.filters_debug_stick(component)
     }
 
@@ -261,6 +279,12 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.native(component) {
             Some(TOOLTIP_DISPLAY) => self.tooltip(walk, root, input, level),
             Some(CONSUMABLE | EQUIPPABLE) => self.sounds(walk, root, input, level),
+            Some(ENTITY_DATA | BLOCK_ENTITY_DATA) if self.hop == Direction::Down => {
+                self.core.rewrite_nbt(walk, root, input, level, map_saved)
+            }
+            Some(BEES) if self.hop == Direction::Down => {
+                self.core.bee_data(walk, root, input, level, map_saved)
+            }
             _ => walk.value(root, input, level, self),
         }
     }

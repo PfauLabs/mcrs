@@ -308,42 +308,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.remove(start, input)
     }
 
-    fn bees(
-        &mut self,
-        walk: WireCheck<'_>,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        let Some(Shape::List { item, .. }) = walk.node(root) else {
-            return Err(self.core.fail(TranslateError::Internal));
-        };
-        let Some(Shape::Record { fields, .. }) = walk.node(*item) else {
-            return Err(self.core.fail(TranslateError::Internal));
-        };
-        let Some((data, rest)) = fields.split_first() else {
-            return Err(self.core.fail(TranslateError::Internal));
-        };
-        let inner = level.saturating_add(1);
-        for _ in 0..self.read_count(input)? {
-            match self.hop {
-                Direction::Up => {
-                    self.core
-                        .rewrite_nbt(walk, data.shape, input, inner, |compound| {
-                            block_entity::up(compound);
-                            0
-                        })?;
-                }
-                Direction::Down => {
-                    self.core
-                        .rewrite_nbt(walk, data.shape, input, inner, block_entity::down)?;
-                }
-            }
-            walk.fields(rest, input, inner, self)?;
-        }
-        Ok(())
-    }
-
     fn trim(
         &mut self,
         walk: WireCheck<'_>,
@@ -664,7 +628,16 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 self.core
                     .rewrite_nbt(walk, root, input, level, block_entity::down)
             }
-            (Some(Special::Bees), _) => self.bees(walk, root, input, level),
+            (Some(Special::Bees), Direction::Up) => {
+                self.core.bee_data(walk, root, input, level, |compound| {
+                    block_entity::up(compound);
+                    0
+                })
+            }
+            (Some(Special::Bees), Direction::Down) => {
+                self.core
+                    .bee_data(walk, root, input, level, block_entity::down)
+            }
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
             (None, _) => walk.value(root, input, level, self),
         }

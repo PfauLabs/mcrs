@@ -816,6 +816,33 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         replaced.map_err(|error| self.fail(error))
     }
 
+    pub fn bee_data(
+        &mut self,
+        walk: WireCheck<'_>,
+        root: NodeId,
+        input: &mut &'a [u8],
+        level: u32,
+        mut rewrite: impl FnMut(&mut NbtCompound) -> u64,
+    ) -> Result<(), ShapeError> {
+        let Some(Shape::List { item, .. }) = walk.node(root) else {
+            return Err(self.fail(TranslateError::Internal));
+        };
+        let Some(Shape::Record { fields, .. }) = walk.node(*item) else {
+            return Err(self.fail(TranslateError::Internal));
+        };
+        let Some((data, rest)) = fields.split_first() else {
+            return Err(self.fail(TranslateError::Internal));
+        };
+        let inner = level.saturating_add(1);
+        let count = VarInt::decode(input).map_err(|_| self.fail(MALFORMED))?.0;
+        let count = u32::try_from(count).map_err(|_| self.fail(malformed()))?;
+        for _ in 0..count {
+            self.rewrite_nbt(walk, data.shape, input, inner, &mut rewrite)?;
+            walk.fields(rest, input, inner, &mut CheckOnly)?;
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn filters_debug_stick(&self, component: ComponentType) -> bool {
         let key = self.component_key(component);

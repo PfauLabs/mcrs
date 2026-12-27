@@ -232,6 +232,55 @@ fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
             )),
         ),
         (
+            "block names in the data of a block entity, an entity and a bee",
+            stack(
+                "apple",
+                &[
+                    vec![
+                        Component("block_entity_data"),
+                        Var(1),
+                        Nbt(r#"{"Items":[{"id":"minecraft:calcite_pillar"}]}"#),
+                    ],
+                    vec![
+                        Component("entity_data"),
+                        Var(0),
+                        Nbt(r#"{"Item":{"id":"minecraft:calcite_pillar"}}"#),
+                    ],
+                    vec![
+                        Component("bees"),
+                        Var(1),
+                        Var(0),
+                        Nbt(r#"{"Item":{"id":"minecraft:calcite_pillar"}}"#),
+                        Var(1),
+                        Var(2),
+                    ],
+                ],
+            ),
+            Ok(stack(
+                "apple",
+                &[
+                    vec![
+                        Component("block_entity_data"),
+                        Var(1),
+                        Nbt(r#"{"Items":[{"id":"minecraft:quartz_pillar"}]}"#),
+                    ],
+                    vec![
+                        Component("entity_data"),
+                        Var(0),
+                        Nbt(r#"{"Item":{"id":"minecraft:quartz_pillar"}}"#),
+                    ],
+                    vec![
+                        Component("bees"),
+                        Var(1),
+                        Var(0),
+                        Nbt(r#"{"Item":{"id":"minecraft:quartz_pillar"}}"#),
+                        Var(1),
+                        Var(2),
+                    ],
+                ],
+            )),
+        ),
+        (
             "source-only sound",
             stack(
                 "apple",
