@@ -17,6 +17,7 @@ use mcrs_engine_tile_delta::{
 };
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::{
     DimInputs, EncodedPacket, OutboundQueue, PendingConnections, QueuedPacket, bridge_inbound,
     bridge_outbound, dispatch_encode, run_pending_flush,
@@ -31,13 +32,14 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::AttributeSet;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
     FrameBuffers, FrameJobs, FrameMaker, Framing, Inbound, Peer, RawConnection, Recipients,
-    SharedAppend, SharedFrames,
+    SharedAppend, SharedFrames, TransformLoan,
 };
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -51,11 +53,13 @@ use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
+use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundLevelChunkWithLight, ClientboundSystemChatPacket,
+    ClientboundLevelChunkWithLight, ClientboundRespawn, ClientboundSystemChatPacket,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
@@ -63,6 +67,7 @@ use mcrs_minecraft_replication::{
     AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
@@ -1921,6 +1926,79 @@ fn a_finished_frame_visits_only_the_connection_that_waits_for_it() {
     drop(gate);
     flush_made_frame(&mut world);
     assert_eq!(received_frames(&mut second_frames).len(), 1);
+}
+
+fn enter_level_of_two_heights(world: &mut World, connection: Entity, heights: [i32; 2]) {
+    let mut types = Vec::new();
+    ("minecraft:dimension_type", VarInt(2))
+        .encode(&mut types)
+        .unwrap();
+    for height in heights {
+        ("minecraft:level", true).encode(&mut types).unwrap();
+        types.push(10);
+        for (key, value) in [("min_y", 0), ("height", height)] {
+            types.push(3);
+            types.put_u16(key.len() as u16);
+            types.put_slice(key.as_bytes());
+            types.put_i32(value);
+        }
+        types.push(0);
+    }
+    let mut connection = world.get_mut::<ServerSideConnection>(connection).unwrap();
+    let mut loan = TransformLoan::of(0);
+    connection.raw.lend_transform(&mut loan);
+    let Transform::Translated(_, session, _) = loan.transform() else {
+        unreachable!("an older client has a translated session");
+    };
+    session
+        .shared
+        .registries
+        .read_dimension_types(&types)
+        .unwrap();
+    session.shared.registries.biome_count = Some(1);
+    session.shared.level_min_y = Some(0);
+    session.shared.level_height = Some(heights[0]);
+    connection.raw.end_loan(&mut loan);
+}
+
+#[test]
+fn a_column_behind_a_respawn_is_framed_in_order_for_the_new_level() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut world = build_bridge_world();
+    let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
+    enter_level_of_two_heights(&mut world, connection, [256, 0]);
+    let PacketPayload::ChunkLoad { packet, .. } = chunk_load(&[]) else {
+        unreachable!("chunk_load makes a ChunkLoad");
+    };
+    let respawn = PacketPayload::Respawn(Box::new(ClientboundRespawn {
+        player_spawn_info: PlayerSpawnInfo::new(
+            Id::checked(1, 2).unwrap(),
+            OVERWORLD.into(),
+            GameMode::Survival,
+        ),
+        data_to_keep: KeptPlayerData::new(),
+    }));
+    push(&mut world, connection, QueuedPacket::Payload(respawn));
+    push(&mut world, connection, QueuedPacket::Column(packet));
+    push(&mut world, connection, long_chat());
+
+    run_dispatch(&mut world);
+
+    let telemetry = *world.resource::<BridgeTelemetry>();
+    assert_eq!(telemetry.framed_appends_total, 1);
+    world.despawn(connection);
+    let mut wire = Vec::new();
+    runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+    let bodies = bodies(&wire);
+    let [.., respawn, column, chat] = &bodies[..] else {
+        panic!("{} packets reached the client", bodies.len());
+    };
+    assert!(holds(respawn, b"minecraft:overworld"));
+    assert!(column.starts_with(&[0; 8]));
+    assert!(holds(chat, b"long long"));
 }
 
 #[test]

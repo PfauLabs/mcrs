@@ -1786,6 +1786,12 @@ impl<T: FrameTransform> RawConnection<T> {
         true
     }
 
+    #[must_use]
+    pub fn is_unplanned(&self, packet: &PackedPacket, frames: &SharedFrames<T>) -> bool {
+        self.frame_target(&packet.head())
+            .is_some_and(|target| frames.is_unplanned(packet.bytes(), &target))
+    }
+
     pub fn append_packed(
         &mut self,
         packet: &PackedPacket,
@@ -1804,6 +1810,9 @@ impl<T: FrameTransform> RawConnection<T> {
         let append = self.reuse(packet.bytes(), target, frames);
         if append != SharedAppend::Unframed {
             return Ok(append);
+        }
+        if self.is_unplanned(packet, frames) {
+            return Ok(SharedAppend::Unplanned);
         }
         let unpacked = packet
             .unpack(unpacker)

@@ -109,6 +109,10 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   translation for all recipients is not possible, the packet goes unframed to its connection, and
   the transform of that connection translates it.
 
+  A login or a respawn can change the form of the columns behind it. When the cache has no form for
+  such a column, the write phase stops the queue before the column. The dispatch then plans the
+  column for the new form and continues the queue.
+
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
   RFD 59, "A broadcast on translated connections", says which results connections share.

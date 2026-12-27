@@ -30,6 +30,7 @@ pub enum SharedAppend {
     Framed,
     FrameFailed,
     Making,
+    Unplanned,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -339,6 +340,10 @@ impl<T: FrameTransform> SharedFrames<T> {
         let mut forms = entry.forms.iter();
         let form = forms.find(|form| form.target == *target)?;
         Some(&form.state)
+    }
+
+    pub(crate) fn is_unplanned(&self, packet: &Bytes, target: &FrameTarget<T::SharedForm>) -> bool {
+        matches!(self.find(packet, target), None | Some(FormState::Unmade))
     }
 
     pub(crate) fn wanted(&self) -> impl Iterator<Item = WantedFrame<'_, T::SharedForm>> {
