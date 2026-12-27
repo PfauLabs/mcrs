@@ -124,25 +124,32 @@ the grid now, so the message is gone. A dimension with only players has no grid,
 
 CI checks the server library with all three features off.
 
-### 7. A column version is held as one compressed frame
+### 7. A column version is held as one frame
 
-The edge holds a column version as a `PackedPacket`, the compressed frame of the newest protocol. It
-does not hold the raw packet. A client of that protocol that uses compression gets this frame. For each
-other form, a frame job or the writer of the connection unpacks the frame. Each of them releases its
-unpack buffers at the end of the dispatch.
+The edge holds a column version as a `PackedPacket`, one frame of the newest protocol. The frame is
+compressed when the server uses compression. It is plain when the server does not. The edge holds
+only this copy. A client without compression thus gets the plain frame as it is.
 
-The dimension compresses a version once, when it encodes the column. A server without compression
-holds the packet as it is, because no client can use the frame. The 64 MiB limit of the held
-versions counts the bytes that the edge holds. The limit of a column batch counts the unpacked bytes.
+A client of that protocol gets the held frame when its compression threshold permits the frame. For
+each other form, a frame job or the writer of the connection unpacks the frame. Each of them
+releases its unpack buffers at the end of the dispatch.
+
+The 64 MiB limit of the held versions counts the bytes that the edge holds. The limit of a column
+batch counts the unpacked bytes.
 
 The address and the length of the frame are still the key of the frame cache. The cache entry holds
 the frame, so no other frame can have the same key while the entry exists.
 
 ### 8. A queue gives the room of a wave back
 
-The owner of a queue releases the spare room when the queue uses less than a quarter of its capacity.
-It keeps room for twice the last use, and at least for 64 elements. An equal load in the next tick
-thus does not allocate. `kept_capacity` of `mcrs_minecraft_numeric` is this rule.
+A container that holds its content releases the spare room when it uses less than a quarter of its
+capacity. It keeps room for twice the use, and at least for 64 elements. An equal load in the next
+tick thus does not allocate. `kept_capacity` of `mcrs_minecraft_numeric` is this rule.
+
+A scratch buffer holds the load of one tick. One quiet tick between two loaded ticks must not release
+all its room. When the use is below a quarter of the capacity, the buffer shrinks. It keeps the
+largest of half the capacity, twice the use and 64 elements. `clear_scratch` of the same crate is
+this rule.
 
 A message buffer of Bevy keeps the size of its peak, because Bevy has no function that releases it.
 
