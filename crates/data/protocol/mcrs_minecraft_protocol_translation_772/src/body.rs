@@ -35,7 +35,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     blocks: &BLOCK_RULES,
     renames: &[],
     key_renames: &KEY_RENAMES,
-    reads: |_, _| false,
 };
 
 static CONVERSIONS: [ValueRule; 5] = [

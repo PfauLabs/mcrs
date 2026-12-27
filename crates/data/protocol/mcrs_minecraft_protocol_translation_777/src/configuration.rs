@@ -2,7 +2,6 @@ use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
-use mcrs_minecraft_protocol::nbt::WireString;
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -25,8 +24,9 @@ use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, Ctx, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Outcome, Place,
-    Refused, RegistryEntry, SoundIdKey, SoundRule, ValueRule, child_mut, source_only_component,
+    CompoundWalk, Ctx, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent,
+    Outcome, Place, Refused, RegistryEntry, SoundIdKey, SoundRule, ValueRule, child_mut,
+    source_only_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
@@ -39,7 +39,10 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     texts: TextForm::Nbt,
     finish: None,
     conversions: &CONVERSIONS,
-    fields: &[],
+    fields: &[FieldRule {
+        holds: |key| key == FLUIDS,
+        convert: fluid_predicate,
+    }],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -48,7 +51,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     blocks: &crate::data::BLOCK_RULES,
     renames: &[],
     key_renames: &[],
-    reads: read_names,
 };
 
 static CONVERSIONS: [ValueRule; 6] = [
@@ -382,7 +384,6 @@ fn remove_source_only(compound: &mut NbtCompound, removed: &mut Removed) {
         *counter = counter.saturating_add(1);
         false
     });
-    fluid_predicate(compound);
 }
 
 pub(crate) fn transfer(
@@ -421,7 +422,14 @@ fn substitute(field: KeyField, key: &mut String) {
     }
 }
 
-fn fluid_predicate(compound: &mut NbtCompound) {
+fn fluid_predicate(hop: Direction, compound: &mut NbtCompound) -> u64 {
+    if hop == Direction::Down {
+        flowing_fluids(compound);
+    }
+    0
+}
+
+fn flowing_fluids(compound: &mut NbtCompound) {
     if compound.get(FLUIDS).is_none() {
         return;
     }
@@ -500,16 +508,4 @@ fn source_only_attribute(name: &str) -> bool {
         return false;
     };
     EnvironmentAttribute::read(name).is_some_and(|key| older.id(key).is_none())
-}
-
-fn read_names(hop: Direction, string: WireString<'_>) -> bool {
-    let WireString::Key(key) = string else {
-        return false;
-    };
-    hop == Direction::Down
-        && core::str::from_utf8(key).is_ok_and(|key| {
-            key == FLUIDS
-                || source_only_attribute(key)
-                || source_only_component(HOVERS.layouts, key.strip_prefix('!').unwrap_or(key))
-        })
 }

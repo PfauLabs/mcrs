@@ -44,7 +44,6 @@ const fn rules(fields: &'static [FieldRule]) -> NbtRules {
         blocks: &BLOCK_RULES,
         renames: &renames::COMPONENTS,
         key_renames: &[],
-        reads: |_, _| false,
     }
 }
 

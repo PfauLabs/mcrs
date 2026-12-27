@@ -4,7 +4,6 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
-use mcrs_minecraft_protocol::nbt::WireString;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -55,7 +54,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     blocks: &BLOCK_RULES,
     renames: &[],
     key_renames: &[],
-    reads: read_names,
 };
 
 static CONVERSIONS: [ValueRule; 4] = [
@@ -277,10 +275,4 @@ fn entity_predicate(compound: &mut NbtCompound) {
     if let Some((_, part)) = type_specific {
         compound.put(TYPE_SPECIFIC, part);
     }
-}
-
-fn read_names(hop: Direction, string: WireString<'_>) -> bool {
-    hop == Direction::Down
-        && matches!(string, WireString::Value(value) if core::str::from_utf8(value)
-            .is_ok_and(|value| source_only_in(HOVERS.layouts, KeyTable::BlockEntityType, value)))
 }

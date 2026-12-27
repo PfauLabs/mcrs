@@ -927,7 +927,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             }
             lost
         };
-        let needed = |span: &[u8]| rules.may_change(hop, span);
+        let needed = |span: &[u8]| rules.reacts(hop, span);
         match component.form {
             NbtForm::Compound => {
                 self.rewrite_nbt(walk, root, input, level, needed, rewrite)?;

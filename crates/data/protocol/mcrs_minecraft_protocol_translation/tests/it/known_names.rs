@@ -212,7 +212,7 @@ static LOCKED: LazyLock<Vec<Sampled>> = LazyLock::new(|| {
     all
 });
 
-fn client_shapes(protocol: i32) -> &'static ShapeTable<'static> {
+pub(crate) fn client_shapes(protocol: i32) -> &'static ShapeTable<'static> {
     match protocol {
         769 => &SHAPES_769,
         770 => &SHAPES_770,
@@ -226,7 +226,7 @@ fn client_shapes(protocol: i32) -> &'static ShapeTable<'static> {
     }
 }
 
-fn cursor_and_creative(protocol: i32) -> (i32, i32) {
+pub(crate) fn cursor_and_creative(protocol: i32) -> (i32, i32) {
     macro_rules! ids {
         ($version:ident) => {
             (

@@ -54,7 +54,6 @@ fn hovers(finish: fn(Direction, &mut NbtCompound) -> Result<u64, Refused>) -> Nb
         blocks: &[],
         renames: &[],
         key_renames: &[],
-        reads: |_, _| false,
     }
 }
 

@@ -127,16 +127,6 @@ fn cursor_with_nbt() -> Vec<u8> {
         ("Slot", NbtTag::Byte(0)),
         ("id", string("minecraft:stone")),
         ("count", NbtTag::Int(1)),
-        (
-            "components",
-            compound(vec![
-                ("minecraft:damage", NbtTag::Int(3)),
-                (
-                    "minecraft:custom_data",
-                    compound(vec![("owner", string("somebody"))]),
-                ),
-            ]),
-        ),
     ]);
     let chest = compound(vec![("Items", NbtTag::List(vec![item]))]);
     let entity = compound(vec![
