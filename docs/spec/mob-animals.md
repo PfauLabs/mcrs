@@ -776,8 +776,8 @@ enchantment `looting` of the attacker, at the level `L`, adds `round(L × u)` to
 item of ANIM-DROP-001 except the wool. `u` is a uniform value in `[0, 1)`, independent for each
 item.
 
-**ANIM-DROP-004** (`source_suggested_black_box_confirmed`, semantic, fidelity: exact for a
-guaranteed slot, distribution otherwise, confidence: high). The saddle of a pig drops at the death
+**ANIM-DROP-004** (`source_suggested`, semantic, fidelity: exact for a
+guaranteed slot, distribution otherwise, confidence: medium). The saddle of a pig drops at the death
 only when the pig is an adult and the game rule `mob_drops` is true. Then it drops in these cases:
 
 - The slot is guaranteed (ANIM-INT-007, or the save value of the drop chance is more than 1). The

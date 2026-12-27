@@ -17,15 +17,18 @@ pub(crate) fn death_loot_table(
     chosen: Option<&DeathLootTable>,
     name: &mut String,
 ) -> Option<Id<LootTable>> {
-    if let Some(DeathLootTable(key)) = chosen {
-        let table = tables.by_name(key.location().as_location());
-        if table.is_none() {
-            tracing::warn!("a mob drops nothing: there is no loot table {key}");
+    let location = match chosen {
+        Some(DeathLootTable(key)) => key.location().as_location(),
+        None => {
+            let kind = ResourceLocation::parse(entity_type.as_static_str())?;
+            name.clear();
+            write!(name, "{}:entities/{}", kind.namespace(), kind.path()).ok()?;
+            ResourceLocation::parse(name)?
         }
-        return table;
+    };
+    let table = tables.by_name(location);
+    if table.is_none() {
+        tracing::warn!("a mob drops nothing: there is no loot table {location}");
     }
-    let kind = ResourceLocation::parse(entity_type.as_static_str())?;
-    name.clear();
-    write!(name, "{}:entities/{}", kind.namespace(), kind.path()).ok()?;
-    tables.by_name(ResourceLocation::parse(name)?)
+    table
 }
