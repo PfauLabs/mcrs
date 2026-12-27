@@ -13,10 +13,7 @@ pub(crate) fn job_count(columns: usize, threads: usize) -> usize {
         .max((columns / MAX_COLUMNS_PER_JOB).saturating_add(1))
 }
 
-pub struct MeasuredPack {
-    pub(crate) packets: Vec<Result<PackedPacket, FrameError>>,
-    pub(crate) work: PoolWork,
-}
+pub(crate) type MeasuredPack = (Vec<Result<PackedPacket, FrameError>>, PoolWork);
 
 pub(crate) struct PackJob {
     packets: Vec<Bytes>,
@@ -47,9 +44,6 @@ impl PackJob {
             }
             packed.len()
         });
-        MeasuredPack {
-            packets: packed,
-            work,
-        }
+        (packed, work)
     }
 }

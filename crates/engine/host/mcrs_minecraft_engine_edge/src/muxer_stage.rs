@@ -3,7 +3,7 @@ use std::mem;
 
 use bevy_ecs::entity::Entity;
 use bevy_tasks::{AsyncComputeTaskPool, Task};
-use mcrs_engine_link::{InFlight, Placement, Stage, Step, TaskOutcome};
+use mcrs_engine_link::{InFlight, Link, Placement, Stage, Step, TaskOutcome};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::WorldOutput;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -17,6 +17,7 @@ use crate::column_views::{ColumnViews, DimColumns, DimRequests, Publication, Unp
 use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_connection::TickWake;
 
 pub enum MuxerCall {
     Dim {
@@ -75,7 +76,16 @@ pub struct MuxerStage {
 }
 
 impl MuxerStage {
-    pub(crate) fn new(threshold: CompressionThreshold, placement: Placement) -> Self {
+    pub(crate) fn link(
+        threshold: CompressionThreshold,
+        placement: Placement,
+        wake: &TickWake,
+    ) -> Link<Self> {
+        let stage = Self::new(threshold, placement);
+        Link::new_with_wake(stage, placement, wake.muxer_waker())
+    }
+
+    fn new(threshold: CompressionThreshold, placement: Placement) -> Self {
         Self {
             views: ColumnViews::default(),
             threshold,
@@ -102,9 +112,9 @@ impl MuxerStage {
     fn apply(&mut self, call: MuxerCall, step: &mut Step<'_, Self>) {
         match call {
             MuxerCall::Dim { dim, columns } => {
-                self.views.take_dim(dim, columns, &mut self.views_out);
+                let unpacked = self.views.take_dim(dim, columns, &mut self.views_out);
                 self.is_dim_applied = true;
-                self.pack(step);
+                self.pack(unpacked, step);
             }
             MuxerCall::Acknowledge {
                 session,
@@ -135,11 +145,11 @@ impl MuxerStage {
         }
     }
 
-    fn pack(&mut self, step: &mut Step<'_, Self>) {
+    fn pack(&mut self, unpacked: UnpackedColumns, step: &mut Step<'_, Self>) {
         let UnpackedColumns {
             publications,
             packets,
-        } = self.views.take_unpacked();
+        } = unpacked;
         if packets.is_empty() {
             return;
         }
@@ -167,9 +177,9 @@ impl MuxerStage {
         }
     }
 
-    fn take_packed(&mut self, publications: Vec<Publication>, packed: MeasuredPack) {
-        self.ended_packs.push(packed.work);
-        self.views.take_packed(publications, Some(packed.packets));
+    fn take_packed(&mut self, publications: Vec<Publication>, (packets, work): MeasuredPack) {
+        self.ended_packs.push(work);
+        self.views.take_packed(publications, packets);
     }
 
     fn end_changes(&mut self) {
@@ -279,7 +289,7 @@ impl Stage for MuxerStage {
                     columns = publications.len(),
                     "a pack of columns ended without its result"
                 );
-                self.views.take_packed(publications, None);
+                self.views.take_packed(publications, Vec::new());
             }
         }
     }
@@ -315,7 +325,7 @@ mod tests {
     use bevy_ecs::world::World as EcsWorld;
     use bevy_math::DVec3;
     use bevy_tasks::{TaskPoolBuilder, block_on};
-    use mcrs_engine_link::{InlineEnd, Link};
+    use mcrs_engine_link::InlineEnd;
     use mcrs_engine_muxer::View;
     use mcrs_engine_tile_delta::{
         EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, ViewerPart, WorldId,
@@ -354,34 +364,29 @@ mod tests {
         MuxerStage::new(CompressionThreshold::default(), Placement::Inline)
     }
 
+    fn test_link(placement: Placement) -> Link<MuxerStage> {
+        MuxerStage::link(
+            CompressionThreshold::default(),
+            placement,
+            &TickWake::default(),
+        )
+    }
+
     fn setup_muxer(placement: Placement) -> (Entity, ColumnPos, Link<MuxerStage>) {
         let mut world = EcsWorld::new();
         let dim = world.spawn_empty().id();
         let world_id = WorldId(0);
-        let observer_session = PlayerSession(2);
         let observer_viewer = ViewerId(2);
         let actor_viewer = ViewerId(1);
         let column = ColumnPos::new(0, 0);
-        let view = Some(ChunkTrackingView::new(ColumnPos::new(0, 0), 1, 1));
-        let mut link = Link::new(inline_stage(), placement);
+        let mut link = test_link(placement);
 
         link.send(MuxerCall::Entities(MuxerInput::Open {
             world: world_id,
             tile_width: NonZeroU32::new(16).expect("nonzero width"),
         }));
-        link.send(MuxerCall::Dim {
-            dim,
-            columns: DimColumns {
-                views: vec![PlayerView {
-                    session: observer_session,
-                    view,
-                }],
-                ..DimColumns::default()
-            },
-        });
-        link.send(MuxerCall::Send {
-            blocked: FxHashSet::default(),
-        });
+        link.send(look_at(dim, 0));
+        link.send(send());
         block_on(link.answered());
         let outputs: Vec<_> = link.outputs().collect();
         let subscription =
@@ -423,9 +428,7 @@ mod tests {
                 }],
             },
         }));
-        link.send(MuxerCall::Send {
-            blocked: FxHashSet::default(),
-        });
+        link.send(send());
         block_on(link.answered());
         let _: Vec<_> = link.outputs().collect();
         (dim, column, link)
@@ -673,9 +676,7 @@ mod tests {
             "outputs stay buffered until an explicit Send or Flush batch boundary"
         );
 
-        link.send(MuxerCall::Send {
-            blocked: FxHashSet::default(),
-        });
+        link.send(send());
         block_on(link.answered());
 
         let outputs: Vec<MuxerOutput> = link.outputs().collect();
@@ -821,8 +822,7 @@ mod tests {
     fn a_departure_is_answered_while_a_pack_is_open() {
         let dim = EcsWorld::new().spawn_empty().id();
         let column = ColumnPos::new(0, 0);
-        let stage = MuxerStage::new(CompressionThreshold::default(), Placement::Thread);
-        let mut link = Link::new(stage, Placement::Thread);
+        let mut link = test_link(Placement::Thread);
         link.send(look_at(dim, 0));
         link.send(send());
         block_on(link.answered());

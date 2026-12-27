@@ -68,7 +68,6 @@ pub(crate) struct UnpackedColumns {
 pub struct ColumnViews {
     players: FxHashMap<PlayerSession, PlayerColumns>,
     feeds: Feeds,
-    unpacked: UnpackedColumns,
     requests: FxHashMap<Entity, Vec<ColumnRequest>>,
     sessions: Vec<PlayerSession>,
     nearest: Vec<ColumnPos>,
@@ -689,7 +688,12 @@ impl ColumnViews {
         }
     }
 
-    fn take_version(&mut self, dim: Entity, version: ColumnVersion) {
+    fn take_version(
+        &mut self,
+        dim: Entity,
+        version: ColumnVersion,
+        unpacked: &mut UnpackedColumns,
+    ) {
         let at = DimColumn {
             dim,
             column: version.column,
@@ -697,21 +701,17 @@ impl ColumnViews {
         let unpacked_len = version.packet.len();
         let publication = self.feeds.begin(at, version.subscription, unpacked_len);
         if let Some(publication) = publication {
-            self.unpacked.publications.push(publication);
-            self.unpacked.packets.push(version.packet);
+            unpacked.publications.push(publication);
+            unpacked.packets.push(version.packet);
         }
-    }
-
-    pub(crate) fn take_unpacked(&mut self) -> UnpackedColumns {
-        mem::take(&mut self.unpacked)
     }
 
     pub(crate) fn take_packed(
         &mut self,
         publications: Vec<Publication>,
-        packed: Option<Vec<Result<PackedPacket, FrameError>>>,
+        packed: Vec<Result<PackedPacket, FrameError>>,
     ) {
-        let mut packed = packed.into_iter().flatten();
+        let mut packed = packed.into_iter();
         for Publication { at, serial, .. } in publications {
             let packet = packed.next().and_then(|packet| {
                 let DimColumn { column, .. } = at;
@@ -796,7 +796,7 @@ impl ColumnViews {
         dim: Entity,
         published: DimColumns,
         views_out: &mut Vec<OutboundPlayerPacket>,
-    ) {
+    ) -> UnpackedColumns {
         let DimColumns {
             views,
             versions,
@@ -813,13 +813,15 @@ impl ColumnViews {
                 player.position = Some(position);
             }
         }
+        let mut unpacked = UnpackedColumns::default();
         for version in versions {
-            self.take_version(dim, version);
+            self.take_version(dim, version, &mut unpacked);
         }
         for change in changes {
             self.take_change(dim, change);
         }
         self.acks.extend(acks);
+        unpacked
     }
 
     pub(crate) fn begin_ticks(&mut self, blocked: &FxHashSet<PlayerSession>, ticks: u32) {
@@ -1202,13 +1204,14 @@ pub(crate) mod tests {
     }
 
     fn land(views: &mut ColumnViews, dim: Entity, version: ColumnVersion) {
-        views.take_version(dim, version);
+        let mut unpacked = UnpackedColumns::default();
+        views.take_version(dim, version, &mut unpacked);
         let UnpackedColumns {
             publications,
             packets,
-        } = views.take_unpacked();
+        } = unpacked;
         let job = PackJob::new(packets, COMPRESSED);
-        views.take_packed(publications, Some(job.run().packets));
+        views.take_packed(publications, job.run().0);
     }
 
     fn block_change(column: ColumnPos) -> ColumnChange {

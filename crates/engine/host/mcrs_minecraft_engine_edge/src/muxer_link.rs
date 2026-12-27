@@ -58,9 +58,9 @@ impl FromWorld for MuxerLink {
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
         let threshold = compression_threshold(world);
-        let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
+        let wake = world.get_resource_or_init::<TickWake>();
         Self {
-            link: Link::new_with_wake(MuxerStage::new(threshold, placement), placement, wake),
+            link: MuxerStage::link(threshold, placement, &wake),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,
