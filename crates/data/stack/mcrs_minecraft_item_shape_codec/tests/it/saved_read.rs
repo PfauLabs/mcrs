@@ -281,6 +281,58 @@ fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
     }
 }
 
+fn show_dialog(dialog: &str) -> String {
+    format!(r#""click_event": {{"action": "show_dialog", "dialog": {dialog}}}"#)
+}
+
+fn inline_dialogs() -> [(String, bool); 15] {
+    let notice =
+        |fields: &str| show_dialog(&format!(r#"{{"type": "notice", "title": "y"{fields}}}"#));
+    let list = |dialogs: &str| {
+        show_dialog(&format!(
+            r#"{{"type": "dialog_list", "title": "y", "dialogs": {dialogs}}}"#
+        ))
+    };
+    let item_body =
+        |item: &str| notice(&format!(r#", "body": {{"type": "item", "item": {item}}}"#));
+    let width = |width: &str| {
+        notice(&format!(
+            r#", "body": {{"type": "plain_message", "contents": "y", "width": {width}}}"#
+        ))
+    };
+    let unknown_click = r#"{"type": "notice", "title": {"text": "y", "click_event": {"action": "show_dialog", "dialog": "minecraft:no_such_dialog"}}}"#;
+    [
+        (list(&format!("[{unknown_click}]")), false),
+        (list(r#"["minecraft:no_such_dialog"]"#), false),
+        (list(r##""#minecraft:no_such_tag""##), false),
+        (
+            notice(
+                r#", "external_title": {"text": "y", "hover_event": {"action": "show_item", "id": "minecraft:no_such_item"}}"#,
+            ),
+            false,
+        ),
+        (item_body(r#""minecraft:no_such_item""#), false),
+        (item_body(r#"{"id": "minecraft:air"}"#), false),
+        (
+            item_body(
+                r#"{"id": "minecraft:stone", "components": {"minecraft:no_such_component": {}}}"#,
+            ),
+            false,
+        ),
+        (item_body(r#""minecraft:stone""#), true),
+        (notice(r#", "unknown": 1, "body": [], "inputs": []"#), true),
+        (list("[]"), true),
+        (
+            list(r#"["minecraft:quick_actions", {"type": "notice", "title": "y"}]"#),
+            true,
+        ),
+        (width("4294967496"), true),
+        (width("4294967296"), false),
+        (width("1.5"), true),
+        (width("0.5"), false),
+    ]
+}
+
 #[test]
 fn txt_hov_001_a_text_of_a_stack_reads_only_with_events_that_a_client_reads() {
     let hovers = [
@@ -322,19 +374,17 @@ fn txt_hov_001_a_text_of_a_stack_reads_only_with_events_that_a_client_reads() {
         ),
     ]
     .map(|(hover, accepted)| (format!(r#""hover_event": {hover}"#), accepted));
-    let dialog =
-        |dialog: &str| format!(r#""click_event": {{"action": "show_dialog", "dialog": {dialog}}}"#);
     let clicks = [
-        (dialog(r#""minecraft:quick_actions""#), true),
-        (dialog(r#""minecraft:no_such_dialog""#), false),
+        (show_dialog(r#""minecraft:quick_actions""#), true),
+        (show_dialog(r#""minecraft:no_such_dialog""#), false),
         (
-            dialog(r#"{"type": "minecraft:notice", "title": "y"}"#),
+            show_dialog(r#"{"type": "minecraft:notice", "title": "y"}"#),
             true,
         ),
         (
             format!(
                 r#""hover_event": {{"action": "show_text", "value": {{"text": "y", {}}}}}"#,
-                dialog(r#""minecraft:no_such_dialog""#)
+                show_dialog(r#""minecraft:no_such_dialog""#)
             ),
             false,
         ),
@@ -342,6 +392,7 @@ fn txt_hov_001_a_text_of_a_stack_reads_only_with_events_that_a_client_reads() {
     let cases: Vec<_> = hovers
         .into_iter()
         .chain(clicks)
+        .chain(inline_dialogs())
         .map(|(event, accepted)| {
             let name = format!(r#"{{"minecraft:custom_name": {{"text": "x", {event}}}}}"#);
             (ENTITY_COMPONENTS_ROOT, name, accepted)

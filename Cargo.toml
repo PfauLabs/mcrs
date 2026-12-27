@@ -64,6 +64,7 @@ flate2 = { version = "1.1.5", default-features = false, features = ["zlib-rs"] }
 png = "0.18.1"
 snap = "1.1.1"
 thiserror = "2.0.17"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
 unicode_names2 = { version = "3.1.0", default-features = false }
 tracing = "0.1.41"
 ureq = "3.4"

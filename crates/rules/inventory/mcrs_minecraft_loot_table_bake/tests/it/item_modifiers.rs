@@ -24,6 +24,7 @@ use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{
     IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
@@ -644,12 +645,12 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     assert_eq!(random, expected);
     assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
 
-    let mut text = Vec::new();
-    TextTape::record(
-        &serde_json::json!({"text": "a", "hover_event": {"action": "show_item", "id": "minecraft:stick"}}),
-        &mut text,
+    let hover: NbtTag = serde_json::from_str(
+        r#"{"text": "a", "hover_event": {"action": "show_item", "id": "minecraft:stick"}}"#,
     )
-    .expect("a text records");
+    .expect("a text parses");
+    let mut text = Vec::new();
+    TextTape::record(&hover, &mut text).expect("a text records");
     let mut shown = modifiers[0];
     shown.display = ModifierDisplay::Override(TextTape::binary(&text));
     let written = sword

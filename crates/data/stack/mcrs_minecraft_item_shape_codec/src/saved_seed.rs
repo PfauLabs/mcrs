@@ -11,6 +11,7 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -53,7 +54,11 @@ use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
+use mcrs_minecraft_item_shape::shapes::ENTITY_COMPONENTS_ROOT;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
+use crate::Dialog;
+use crate::DialogPart;
 use crate::number_seed::NumberSeed;
 use crate::page_bound;
 use crate::page_bound::count_fits;
@@ -179,21 +184,17 @@ pub(crate) fn check_events<L: NameLookup>(
         names,
         entries: EntryMode::Name,
     };
-    text.try_for_each_style(&mut |style| {
-        if let Some(ClickEvent::ShowDialog {
-            dialog: DialogRef::Reference(id),
-        }) = &style.click_event
-        {
-            reader.entry_id(NameTable::Dialog, id.as_str())?;
-        }
-        match &style.hover_event {
-            Some(HoverEvent::ShowItem(item)) => reader.hover_stack(item),
-            Some(HoverEvent::ShowEntity { id, .. }) => reader
-                .entry_id(NameTable::EntityType, id.as_str())
-                .map(drop),
-            Some(HoverEvent::ShowText { .. }) | None => Ok(()),
-        }
-    })
+    reader.events(text)
+}
+
+pub fn check_dialog<L: NameLookup>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
+    let reader = SavedReader {
+        table: SHAPES,
+        root: ENTITY_COMPONENTS_ROOT,
+        names,
+        entries: EntryMode::Name,
+    };
+    reader.dialog(dialog)
 }
 
 struct HoverStack<'t, 'o, L> {
@@ -1582,6 +1583,54 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         TagDeserializer(tag)
             .deserialize_map(visitor)
             .map_err(|_| self.bad())
+    }
+
+    fn events(self, text: &Text) -> Result<(), ShapeError> {
+        text.try_for_each_style(&mut |style| {
+            if let Some(click) = &style.click_event {
+                self.click(click)?;
+            }
+            match &style.hover_event {
+                Some(HoverEvent::ShowItem(item)) => self.hover_stack(item),
+                Some(HoverEvent::ShowEntity { id, .. }) => {
+                    self.entry_id(NameTable::EntityType, id.as_str()).map(drop)
+                }
+                Some(HoverEvent::ShowText { .. }) | None => Ok(()),
+            }
+        })
+    }
+
+    fn click(self, click: &ClickEvent) -> Result<(), ShapeError> {
+        match click {
+            ClickEvent::ShowDialog { dialog } => self.dialog_ref(dialog),
+            _ => Ok(()),
+        }
+    }
+
+    fn dialog_ref(self, dialog: &DialogRef) -> Result<(), ShapeError> {
+        match dialog {
+            DialogRef::Reference(id) => self.entry_id(NameTable::Dialog, id.as_str()).map(drop),
+            DialogRef::Inline(inline) => self.dialog(inline),
+        }
+    }
+
+    fn dialog(self, inline: &NbtCompound) -> Result<(), ShapeError> {
+        let dialog: Dialog = from_tag(NbtTag::Compound(inline.clone())).map_err(|_| self.bad())?;
+        dialog.try_for_each_part(&mut |part| match part {
+            DialogPart::Text(text) => self.events(text),
+            DialogPart::Item(item) => self.hover_stack(item),
+            DialogPart::Click(click) => self.click(click),
+            DialogPart::Dialog(dialog) => self.dialog_ref(dialog),
+            DialogPart::Tag(tag) => {
+                let name = self.location(tag.as_str())?;
+                self.names
+                    .tag_id(NameTable::Dialog, name)
+                    .map(drop)
+                    .ok_or_else(|| {
+                        ShapeError::unknown_tag(self.root, NameTable::Dialog).naming(name)
+                    })
+            }
+        })
     }
 
     fn item_only(self, text: &str, out: &mut Vec<u8>) -> Result<(), ShapeError> {

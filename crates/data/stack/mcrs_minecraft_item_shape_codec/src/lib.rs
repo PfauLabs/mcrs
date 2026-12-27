@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod dialog;
 mod interned_names;
 mod number_seed;
 mod page_bound;
@@ -17,10 +18,17 @@ mod value_reader;
 mod wire_writer;
 mod written;
 
+pub use dialog::{
+    Action, ActionButton, AfterAction, BooleanInput, CommandTemplate, Confirmation, Description,
+    Dialog, DialogBody, DialogList, DialogPart, DialogSet, DynamicAction, Input, InputKey,
+    ItemBody, MultiAction, Multiline, Notice, NumberRangeInput, OptionEntry, PlainMessage,
+    ServerLinks, SingleOptionInput, TextInput,
+};
 pub use interned_names::InternedNames;
 pub use saved::Saved;
 pub use saved_place::SavedPlace;
 pub use saved_seed::SavedSeed;
+pub use saved_seed::check_dialog;
 pub use saved_walk::SavedSink;
 pub use saved_walk::TextPlace;
 pub use saved_walk::walk_components;

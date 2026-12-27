@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item::canonical_component;
-use mcrs_minecraft_item::dialog::Dialog;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
-use mcrs_minecraft_item_shape_codec::InternedNames;
+use mcrs_minecraft_item_shape_codec::{Dialog, InternedNames};
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
@@ -238,11 +238,13 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
     fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
         match dialog {
             DialogRef::Reference(id) => Ok(DialogRef::Reference(id.clone())),
-            DialogRef::Inline(held) => from_tag::<Dialog<Named>>(NbtTag::Compound(held.clone()))
-                .and_then(|dialog| to_nbt_compound(&dialog))
-                .map(DialogRef::Inline)
-                .ok()
-                .ok_or_else(|| ResolveError::new("not a dialog")),
+            DialogRef::Inline(held) => {
+                from_tag::<Dialog<ItemValue<Named>>>(NbtTag::Compound(held.clone()))
+                    .and_then(|dialog| to_nbt_compound(&dialog))
+                    .map(DialogRef::Inline)
+                    .ok()
+                    .ok_or_else(|| ResolveError::new("not a dialog"))
+            }
         }
     }
 }
