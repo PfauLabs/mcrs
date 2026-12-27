@@ -3,7 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+    BlockBehaviour, BlockFacts, FactFlags, StateFacts, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites,
 };
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_core::Baked;
@@ -34,52 +35,17 @@ impl Kinds for Bench {
     type Fluid = u16;
 }
 
-struct Facts;
-
-impl BlockFacts<Bench> for Facts {
-    fn block_of(&self, state: BlockStateId) -> u16 {
-        state.index() as u16
-    }
-
-    fn fluid_of(&self, _: BlockStateId) -> Option<u16> {
-        None
-    }
-
-    fn void_air(&self) -> BlockStateId {
-        BlockStateId::AIR
-    }
-
-    fn is_air(&self, state: BlockStateId) -> bool {
-        state == BlockStateId::AIR
-    }
-
-    fn is_rail(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn is_redstone_wire(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn wire_connects(&self, _: BlockStateId, _: mcrs_minecraft_core::Direction) -> bool {
-        false
-    }
-
-    fn is_comparator(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn is_redstone_conductor(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn has_analog_output(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn legacy_block_of_fluid(&self, state: BlockStateId) -> BlockStateId {
-        state
-    }
+fn facts(states: impl Iterator<Item = BlockStateId>) -> Option<BlockFacts<Bench>> {
+    let rows = states.map(|state| StateFacts {
+        flags: if state == BlockStateId::AIR {
+            FactFlags::AIR
+        } else {
+            FactFlags::empty()
+        },
+        block_of_fluid: state,
+        ..StateFacts::plain(state.number())
+    });
+    BlockFacts::from_rows(rows.collect(), Vec::new(), BlockStateId::AIR, 0)
 }
 
 #[derive(Default)]
@@ -171,8 +137,11 @@ fn world(stone: BlockStateId, grass: BlockStateId, table: &Baked<RandomTickTable
 }
 
 fn random_ticks(c: &mut Criterion) {
-    let (Some(stone), Some(grass)) = (BlockStateId::checked(1, 3), BlockStateId::checked(2, 3))
-    else {
+    let (Some(stone), Some(grass), Some(facts)) = (
+        BlockStateId::checked(1, 3),
+        BlockStateId::checked(2, 3),
+        facts((0..3).filter_map(|number| BlockStateId::checked(number, 3))),
+    ) else {
         return;
     };
     let table = Baked::new(RandomTickTable::new([grass], |_| RandomTicks::BLOCK));
@@ -181,7 +150,7 @@ fn random_ticks(c: &mut Criterion) {
     let config = KernelConfig::default();
     let env = Env {
         partition: ShardId(0),
-        facts: &Facts,
+        facts: &facts,
         behaviour: &behaviour,
         policy: &SemanticOrder,
         config: &config,

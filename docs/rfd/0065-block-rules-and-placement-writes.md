@@ -119,6 +119,12 @@ the facts, the behaviour, the order and the limits. `Env` has these methods:
 
 The update flags keep only the bits of the game.
 
+The facts are one dense table, `BlockFacts` of `mcrs_minecraft_block_behaviour`, with one row for
+each state: the block, the fluid, the flags, the wire sides, the block of the fluid and the collision
+boxes. Equal rows share one entry. The host bakes the table with the behaviour, in `BlockRules`, once
+for all dimensions. A trait for the facts had one production implementation, so the kernel has no type
+parameter for them. A test and a bench build the same table from their own rows.
+
 `Adapt { listed }` is a set without `strict` (CON-RUN-001). `listed` is a `PropertySet` of
 `mcrs_minecraft_block`: a bitset over the property indices of the block, so it names no wall side.
 Each listed property keeps the value of the command. The kernel calculates each other calculated

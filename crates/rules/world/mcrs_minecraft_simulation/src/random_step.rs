@@ -3,7 +3,7 @@ use core::mem;
 use crate::SimulationVolume;
 use crate::cx::Cx;
 use crate::tile_task::TileTask;
-use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
+use mcrs_minecraft_block_behaviour::BlockBehaviour;
 use mcrs_minecraft_random_tick::{RandomPicks, StreamKey, block_tile, precipitation_hits};
 use mcrs_minecraft_scheduled_tick::Kinds;
 
@@ -32,11 +32,10 @@ pub struct TileRun<'a, K: Kinds, S> {
     pub spread: &'a S,
 }
 
-pub(crate) fn precipitation_step<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, picks: RandomPicks<'_>)
+pub(crate) fn precipitation_step<K, V, B>(cx: &mut Cx<'_, K, V, B>, picks: RandomPicks<'_>)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     let mut hits = mem::take(&mut cx.shard.rain_hits);

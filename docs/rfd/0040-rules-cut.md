@@ -317,6 +317,10 @@ blocks gives, and neither names an item of the kernel. No crate gives the two to
 so this is a reason and not a witness. The count is not the reason: the line of `simulation`
 stays with each choice.
 
+**Superseded in part** by [RFD 65](0065-block-rules-and-placement-writes.md), section "A placement is
+an input of the kernel": `BlockFacts` is a baked table and not a trait, and `WorldFacts` does not
+exist. The table stays in `block_behaviour`.
+
 The drops are not part of the contract. `BlockSimulationPlugin` takes a behaviour `B` and a drop
 rule `D`. Since [RFD 6](0006-host-dimension-boundary.md), section "Baked tables",
 `BlockTablesPlugin` makes the two values, and `BlockSimulationPlugin` has only the two types.

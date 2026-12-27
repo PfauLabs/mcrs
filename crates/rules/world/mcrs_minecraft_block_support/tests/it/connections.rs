@@ -6,9 +6,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_behaviour::{
-    BlockFacts, KnownStates, PlaceRequest, WorldFacts, WorldKinds, WriteKind,
-};
+use mcrs_minecraft_block_behaviour::{BlockFacts, PlaceRequest, WorldKinds, WriteKind};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_support::{
@@ -52,7 +50,8 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
         )
     });
 
-static KNOWN: LazyLock<KnownStates> = LazyLock::new(|| KnownStates::of(RULES.0));
+static FACTS: LazyLock<BlockFacts<WorldKinds>> =
+    LazyLock::new(|| BlockFacts::bake(RULES.0).expect("the states fit the table"));
 
 struct Host(SparseVolume);
 
@@ -126,7 +125,6 @@ struct World {
     shard: BlockShard<WorldKinds>,
     block_ticks: TickQueue<Id<Block>>,
     fluid_ticks: TickQueue<Id<Fluid>>,
-    facts: WorldFacts<'static>,
     config: KernelConfig,
     now: i64,
     counter: u32,
@@ -139,7 +137,6 @@ impl Default for World {
             shard: BlockShard::new(),
             block_ticks: TickQueue::new(),
             fluid_ticks: TickQueue::new(),
-            facts: WorldFacts::new(RULES.0, &KNOWN),
             config: KernelConfig::default(),
             now: 1,
             counter: 0,
@@ -163,7 +160,7 @@ impl World {
     fn step(&mut self, phase: Phase, inbound: &[Message<WorldKinds>]) {
         let env = Env {
             partition: ShardId(0),
-            facts: &self.facts,
+            facts: &FACTS,
             behaviour: &RULES.1,
             policy: &SemanticOrder,
             config: &self.config,
@@ -211,7 +208,7 @@ impl World {
         });
         let follow_up = self.message(MessageBody::Update(UpdateRequest::Around {
             source: pos,
-            block: BlockFacts::<WorldKinds>::block_of(&self.facts, listed),
+            block: FACTS.of(listed).block,
             skip: None,
         }));
         self.step(Phase::Ingress, &[set, follow_up]);
@@ -244,7 +241,7 @@ impl World {
         };
         let env = Env {
             partition: ShardId(0),
-            facts: &self.facts,
+            facts: &FACTS,
             behaviour: &RULES.1,
             policy: &SemanticOrder,
             config: &self.config,

@@ -1,5 +1,5 @@
 use crate::probe::{
-    A, AIR, B, C, Host, NEEDS_SUPPORT, ProbeFacts, ProbeKinds, STACK, STATES, at, section,
+    A, AIR, B, C, FACTS, Host, NEEDS_SUPPORT, ProbeKinds, STACK, STATES, at, section,
 };
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
@@ -154,7 +154,7 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
     let config = KernelConfig::default();
     let env = Env {
         partition: ShardId(0),
-        facts: &ProbeFacts,
+        facts: &FACTS,
         behaviour: &rules,
         policy: &SemanticOrder,
         config: &config,

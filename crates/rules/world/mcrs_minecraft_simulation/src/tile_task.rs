@@ -7,7 +7,7 @@ use crate::output::{OutputMark, StepOutput};
 use crate::overlay::Overlay;
 use crate::region::colour;
 use crate::shard::BlockShard;
-use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
+use mcrs_minecraft_block_behaviour::BlockBehaviour;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,
@@ -67,15 +67,14 @@ impl<K: Kinds> TileTask<K> {
     }
 }
 
-pub(crate) fn random_hit<K, V, F, B>(
-    cx: &mut Cx<'_, K, V, F, B>,
+pub(crate) fn random_hit<K, V, B>(
+    cx: &mut Cx<'_, K, V, B>,
     index: usize,
     picks: RandomPicks<'_>,
     reruns: &mut Vec<usize>,
 ) where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     let Some(hit) = picks.hits.get(index) else {
@@ -93,11 +92,10 @@ pub(crate) fn random_hit<K, V, F, B>(
     }
 }
 
-fn undo<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, mark: OutputMark)
+fn undo<K, V, B>(cx: &mut Cx<'_, K, V, B>, mark: OutputMark)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     while cx.out.writes.len() > mark.writes
@@ -111,15 +109,14 @@ where
     cx.shard.chain.reset();
 }
 
-pub(crate) fn random_pick<K, V, F, B>(
-    cx: &mut Cx<'_, K, V, F, B>,
+pub(crate) fn random_pick<K, V, B>(
+    cx: &mut Cx<'_, K, V, B>,
     at: BlockPos,
     random: &mut LegacyRandom,
     table: &RandomTickTable,
 ) where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     let Ok(state) = cx.volume.block(at) else {
@@ -134,7 +131,7 @@ pub(crate) fn random_pick<K, V, F, B>(
         behaviour.random_tick(cx, at, state, random);
     }
     if kinds.contains(RandomTicks::FLUID)
-        && let Some(fluid) = cx.facts.fluid_of(state)
+        && let Some(fluid) = cx.facts.of(state).fluid
     {
         behaviour.fluid_random_tick(cx, at, state, fluid, random);
     }

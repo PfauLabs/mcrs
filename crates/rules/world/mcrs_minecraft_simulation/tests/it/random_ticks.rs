@@ -1,4 +1,4 @@
-use crate::probe::{A, AIR, B, C, Host, ProbeFacts, ProbeKinds, STATES, at, draw_hits, section};
+use crate::probe::{A, AIR, B, C, FACTS, Host, ProbeKinds, STATES, at, draw_hits, section};
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
@@ -68,7 +68,7 @@ fn run(
     let config = KernelConfig::default();
     let env = Env {
         partition: ShardId(0),
-        facts: &ProbeFacts,
+        facts: &FACTS,
         behaviour: rules,
         policy: &SemanticOrder,
         config: &config,
@@ -279,7 +279,7 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
         let config = KernelConfig::default();
         let env = Env {
             partition: ShardId(0),
-            facts: &ProbeFacts,
+            facts: &FACTS,
             behaviour: &rules,
             policy: &SemanticOrder,
             config: &config,

@@ -7,8 +7,8 @@ use crate::region::Region;
 use crate::shard::{BlockShard, BreakInput, KernelConfig, PlaceInput};
 use core::mem;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, Movement, StepBlocks, StepSchedule, StepUpdates, StepWrites,
-    WriteKind, WriteRefusal,
+    BlockBehaviour, BlockFacts, FactFlags, Movement, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites, WriteKind, WriteRefusal,
 };
 use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb as BodyBox;
@@ -57,13 +57,13 @@ fn due_after(now: GameTick, delay: i32) -> GameTick {
     GameTick(now.0.saturating_add(i64::from(delay)))
 }
 
-pub(crate) struct Cx<'a, K: Kinds, V, F, B> {
+pub(crate) struct Cx<'a, K: Kinds, V, B> {
     pub(crate) shard: &'a mut BlockShard<K>,
     pub(crate) block_ticks: &'a mut TickQueue<K::Block>,
     pub(crate) fluid_ticks: &'a mut TickQueue<K::Fluid>,
     pub(crate) volume: &'a mut V,
     pub(crate) out: &'a mut StepOutput<K>,
-    pub(crate) facts: &'a F,
+    pub(crate) facts: &'a BlockFacts<K>,
     pub(crate) behaviour: &'a B,
     pub(crate) config: &'a KernelConfig,
     pub(crate) now: GameTick,
@@ -79,11 +79,10 @@ pub(crate) struct TileCx<'a, K: Kinds> {
     pub(crate) overflowed: bool,
 }
 
-impl<K, V, F, B> Cx<'_, K, V, F, B>
+impl<K, V, B> Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
 {
     pub(crate) fn fits(&mut self, at: BlockPos, state: BlockStateId) -> bool {
         let Some(task) = &mut self.task else {
@@ -253,11 +252,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepBlocks for Cx<'_, K, V, F, B>
+impl<K, V, B> StepBlocks for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn state(&mut self, pos: BlockPos) -> Result<BlockStateId, Unavailable> {
@@ -265,11 +263,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepWrites for Cx<'_, K, V, F, B>
+impl<K, V, B> StepWrites for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn set(
@@ -283,11 +280,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepSchedule<K> for Cx<'_, K, V, F, B>
+impl<K, V, B> StepSchedule<K> for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn now(&self) -> GameTick {
@@ -327,11 +323,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepUpdates<K> for Cx<'_, K, V, F, B>
+impl<K, V, B> StepUpdates<K> for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn update_neighbours(&mut self, pos: BlockPos, source: K::Block, skip: Option<Direction>) {
@@ -365,11 +360,10 @@ where
     }
 }
 
-impl<K, V, F, B> Cx<'_, K, V, F, B>
+impl<K, V, B> Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     pub(crate) fn set(
@@ -478,9 +472,9 @@ where
             let Ok(state) = self.state(pos) else {
                 continue;
             };
-            let block = self.facts.block_of(state);
+            let block = self.facts.of(state).block;
             self.update_neighbours(pos, block, None);
-            if self.facts.has_analog_output(state) {
+            if self.facts.is(state, FactFlags::ANALOG_OUTPUT) {
                 self.update_comparators(pos, block);
             }
         }
@@ -527,10 +521,10 @@ where
     }
 
     fn broken_part(&self, pos: BlockPos, state: BlockStateId) -> BrokenPart {
-        let left = if self.facts.is_air(state) {
+        let left = if self.facts.is(state, FactFlags::AIR) {
             state
         } else {
-            self.facts.legacy_block_of_fluid(state)
+            self.facts.of(state).block_of_fluid
         };
         BrokenPart { pos, state, left }
     }
@@ -601,13 +595,13 @@ where
         section
             .palette(&mut self.shard.palette)
             .iter()
-            .all(|(state, _)| facts.is_air(state))
+            .all(|(state, _)| facts.is(state, FactFlags::AIR))
     }
 
     fn holds_block_of(&self, pos: BlockPos, state: BlockStateId) -> bool {
         self.volume
             .block(pos)
-            .is_ok_and(|now| self.facts.block_of(now) == self.facts.block_of(state))
+            .is_ok_and(|now| self.facts.of(now).block == self.facts.of(state).block)
     }
 
     fn write_block(
@@ -617,7 +611,7 @@ where
         flags: BlockUpdateFlags,
         limit: u16,
     ) -> bool {
-        if self.facts.is_air(state) && self.section_is_air(pos) {
+        if self.facts.is(state, FactFlags::AIR) && self.section_is_air(pos) {
             return false;
         }
         let Ok(old) = self.volume.set_block(pos, state) else {
@@ -634,10 +628,11 @@ where
         });
         let behaviour = self.behaviour;
         let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
-        let type_changed = self.facts.block_of(old) != self.facts.block_of(state);
+        let type_changed = self.facts.of(old).block != self.facts.of(state).block;
         let removal =
             flags.intersects(BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::MOVE_BY_PISTON);
-        if (type_changed || self.facts.is_rail(state)) && removal && self.fits(pos, old) {
+        if (type_changed || self.facts.is(state, FactFlags::RAIL)) && removal && self.fits(pos, old)
+        {
             behaviour.removed(self, pos, old, moved_by_piston);
         }
         if !self.holds_block_of(pos, state) {
@@ -648,9 +643,9 @@ where
         }
         if self.volume.block(pos).is_ok_and(|now| now == state) {
             if flags.contains(BlockUpdateFlags::NEIGHBORS) {
-                self.update_neighbours(pos, self.facts.block_of(old), None);
-                if self.facts.has_analog_output(state) {
-                    self.update_comparators(pos, self.facts.block_of(state));
+                self.update_neighbours(pos, self.facts.of(old).block, None);
+                if self.facts.is(state, FactFlags::ANALOG_OUTPUT) {
+                    self.update_comparators(pos, self.facts.of(state).block);
                 }
             }
             if !flags.contains(BlockUpdateFlags::KNOWN_SHAPE) {
@@ -666,7 +661,7 @@ where
         let Ok(old) = self.state(pos) else {
             return false;
         };
-        if self.facts.is_air(old) {
+        if self.facts.is(old, FactFlags::AIR) {
             return false;
         }
         self.out.destroyed.push(Destroyed {
@@ -674,7 +669,7 @@ where
             state: old,
             drops,
         });
-        let replacement = self.facts.legacy_block_of_fluid(old);
+        let replacement = self.facts.of(old).block_of_fluid;
         self.set(
             pos,
             replacement,
@@ -721,11 +716,11 @@ where
         let flags =
             flags.difference(BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::SUPPRESS_DROPS);
         let facts = self.facts;
-        if !facts.is_redstone_wire(state) {
+        if !facts.is(state, FactFlags::REDSTONE_WIRE) {
             return;
         }
         for direction in [North, East, South, West] {
-            if !facts.wire_connects(state, direction) {
+            if !facts.of(state).wire.contains(direction) {
                 continue;
             }
             let Some(adjacent) = neighbour(pos, direction) else {
@@ -733,7 +728,7 @@ where
             };
             if self
                 .state(adjacent)
-                .is_ok_and(|state| facts.is_redstone_wire(state))
+                .is_ok_and(|state| facts.is(state, FactFlags::REDSTONE_WIRE))
             {
                 continue;
             }
@@ -743,7 +738,7 @@ where
                 };
                 if !self
                     .state(target)
-                    .is_ok_and(|state| facts.is_redstone_wire(state))
+                    .is_ok_and(|state| facts.is(state, FactFlags::REDSTONE_WIRE))
                 {
                     continue;
                 }
@@ -779,11 +774,11 @@ where
             let Ok(state) = self.state(target) else {
                 continue;
             };
-            if facts.is_comparator(state) {
+            if facts.is(state, FactFlags::COMPARATOR) {
                 self.update_neighbour_with_state(target, state, source, Movement::InPlace);
                 continue;
             }
-            if !facts.is_redstone_conductor(state) {
+            if !facts.is(state, FactFlags::REDSTONE_CONDUCTOR) {
                 continue;
             }
             let Some(far) = neighbour(target, direction) else {
@@ -792,7 +787,7 @@ where
             let Ok(far_state) = self.state(far) else {
                 continue;
             };
-            if facts.is_comparator(far_state) {
+            if facts.is(far_state, FactFlags::COMPARATOR) {
                 self.update_neighbour_with_state(far, far_state, source, Movement::InPlace);
             }
         }
@@ -935,7 +930,7 @@ where
             return;
         };
         if flags.contains(BlockUpdateFlags::SKIP_SHAPE_UPDATE_ON_WIRE)
-            && self.facts.is_redstone_wire(current)
+            && self.facts.is(current, FactFlags::REDSTONE_WIRE)
         {
             return;
         }
@@ -950,7 +945,7 @@ where
         if next == current {
             return;
         }
-        if self.facts.is_air(next) {
+        if self.facts.is(next, FactFlags::AIR) {
             self.destroy(
                 target,
                 !flags.contains(BlockUpdateFlags::SUPPRESS_DROPS),

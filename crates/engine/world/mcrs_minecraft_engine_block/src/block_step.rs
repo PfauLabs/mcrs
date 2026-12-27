@@ -4,7 +4,7 @@ use bevy_ecs::prelude::{Query, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, If, Local, Res, ResMut, SystemParam};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_behaviour::{BlockBehaviour, KnownStates, WorldFacts, WorldKinds};
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
@@ -41,17 +41,17 @@ use crate::cell_volume::CellVolume;
 pub struct BlockRules<B> {
     behaviour: B,
     pub(crate) footprints: Footprints,
-    known: KnownStates,
+    facts: BlockFacts<WorldKinds>,
 }
 
 impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
-    pub(crate) fn new(behaviour: B, definitions: &Blocks) -> Self {
+    pub(crate) fn new(behaviour: B, definitions: &Blocks) -> Option<Self> {
         let states = || definitions.states();
-        Self {
+        Some(Self {
             footprints: Footprints::new(states(), |state| behaviour.reach(state)),
-            known: KnownStates::of(definitions),
+            facts: BlockFacts::bake(definitions)?,
             behaviour,
-        }
+        })
     }
 }
 
@@ -154,8 +154,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
     }
 
     pub(crate) fn phase(&mut self, at: StepAt) {
-        let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let done = env(&facts, self.rules, &self.config).step(
+        let done = env(self.rules, &self.config).step(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -170,8 +169,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
     }
 
     pub(crate) fn write(&mut self, now: GameTick, cells: &[CellWrite]) {
-        let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let done = env(&facts, self.rules, &self.config).write_cells(
+        let done = env(self.rules, &self.config).write_cells(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -186,8 +184,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
     }
 
     pub(crate) fn place(&mut self, now: GameTick, write: &PlaceWrite, bodies: &LiveBodies) {
-        let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let done = env(&facts, self.rules, &self.config).place(
+        let done = env(self.rules, &self.config).place(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -202,8 +199,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
     }
 
     pub(crate) fn break_block(&mut self, now: GameTick, hit: &BlockBreak) {
-        let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let done = env(&facts, self.rules, &self.config).break_block(
+        let done = env(self.rules, &self.config).break_block(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -233,8 +229,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         picks: RandomPicks,
         run: TileRun<WorldKinds, S>,
     ) {
-        let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        env(&facts, self.rules, &self.config).random_step(
+        env(self.rules, &self.config).random_step(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -311,13 +306,12 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
 }
 
 fn env<'a, B>(
-    facts: &'a WorldFacts<'a>,
     rules: &'a BlockRules<B>,
     config: &'a KernelConfig,
-) -> Env<'a, WorldFacts<'a>, B, VanillaOrder> {
+) -> Env<'a, WorldKinds, B, VanillaOrder> {
     Env {
         partition: ShardId(0),
-        facts,
+        facts: &rules.facts,
         behaviour: &rules.behaviour,
         policy: &VanillaOrder,
         config,

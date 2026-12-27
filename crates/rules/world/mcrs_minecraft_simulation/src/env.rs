@@ -17,22 +17,22 @@ use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::{OrderingPolicy, TickQueue};
 use mcrs_voxel::SectionPos;
 
-pub struct Env<'a, F, B, P> {
+pub struct Env<'a, K: Kinds, B, P> {
     pub partition: ShardId,
-    pub facts: &'a F,
+    pub facts: &'a BlockFacts<K>,
     pub behaviour: &'a B,
     pub policy: &'a P,
     pub config: &'a KernelConfig,
 }
 
-impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
-    fn turn<'a, K: Kinds, V>(
+impl<'e, K: Kinds, B, P: OrderingPolicy> Env<'e, K, B, P> {
+    fn turn<'a, V>(
         &self,
         state: StepState<'a, K>,
         volume: &'a mut V,
         out: &'a mut StepOutput<K>,
         now: GameTick,
-    ) -> Cx<'a, K, V, F, B>
+    ) -> Cx<'a, K, V, B>
     where
         'e: 'a,
     {
@@ -57,7 +57,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         }
     }
 
-    pub fn step<K, V>(
+    pub fn step<V>(
         &self,
         state: StepState<'_, K>,
         at: StepAt,
@@ -66,9 +66,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         out: &mut StepOutput<K>,
     ) -> Result<(), StepError>
     where
-        K: Kinds,
         V: SimulationVolume,
-        F: BlockFacts<K>,
         B: BlockBehaviour<K>,
     {
         validate(&*volume, inbound)?;
@@ -83,7 +81,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         Ok(())
     }
 
-    pub fn write_cells<K, V>(
+    pub fn write_cells<V>(
         &self,
         state: StepState<'_, K>,
         now: GameTick,
@@ -92,9 +90,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         out: &mut StepOutput<K>,
     ) -> Result<(), StepError>
     where
-        K: Kinds,
         V: SimulationVolume,
-        F: BlockFacts<K>,
         B: BlockBehaviour<K>,
     {
         for cell in cells {
@@ -104,7 +100,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         Ok(())
     }
 
-    pub fn place<K, V, O>(
+    pub fn place<V, O>(
         &self,
         state: StepState<'_, K>,
         now: GameTick,
@@ -113,9 +109,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         out: &mut StepOutput<K>,
     ) -> Result<(), StepError>
     where
-        K: Kinds,
         V: SimulationVolume,
-        F: BlockFacts<K>,
         B: BlockBehaviour<K>,
         O: Occupants,
     {
@@ -124,7 +118,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         Ok(())
     }
 
-    pub fn break_block<K, V>(
+    pub fn break_block<V>(
         &self,
         state: StepState<'_, K>,
         now: GameTick,
@@ -133,9 +127,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         out: &mut StepOutput<K>,
     ) -> Result<(), StepError>
     where
-        K: Kinds,
         V: SimulationVolume,
-        F: BlockFacts<K>,
         B: BlockBehaviour<K>,
     {
         check_owned(&*volume, SectionPos::from(input.pos))?;
@@ -143,7 +135,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         Ok(())
     }
 
-    pub fn random_step<K, V, S>(
+    pub fn random_step<V, S>(
         &self,
         mut state: StepState<'_, K>,
         now: GameTick,
@@ -152,9 +144,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         out: &mut StepOutput<K>,
         tiles: TileRun<'_, K, S>,
     ) where
-        K: Kinds,
         V: SimulationVolume + Sync,
-        F: BlockFacts<K> + Sync,
         B: BlockBehaviour<K>,
         S: Spread,
     {
@@ -186,7 +176,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         reruns.clear();
     }
 
-    fn run_tile<K, V>(
+    fn run_tile<V>(
         &self,
         task: &mut TileTask<K>,
         world: &V,
@@ -195,9 +185,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         picks: RandomPicks<'_>,
         now: GameTick,
     ) where
-        K: Kinds,
         V: SimulationVolume,
-        F: BlockFacts<K>,
         B: BlockBehaviour<K>,
     {
         let region = Region::of(task.tile);
@@ -225,7 +213,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         }
     }
 
-    fn commit_tile<K, V>(
+    fn commit_tile<V>(
         &self,
         task: &mut TileTask<K>,
         state: StepState<'_, K>,
@@ -234,9 +222,7 @@ impl<'e, F, B, P: OrderingPolicy> Env<'e, F, B, P> {
         now: GameTick,
         reruns: &mut Vec<usize>,
     ) where
-        K: Kinds,
         V: SimulationVolume,
-        F: BlockFacts<K>,
         B: BlockBehaviour<K>,
     {
         for write in &task.out.writes {

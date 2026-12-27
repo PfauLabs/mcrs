@@ -1,12 +1,12 @@
 use glam::Vec3;
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, Movement, PlaceRequest, Placement, StepBlocks, StepSchedule,
-    StepUpdates, StepWrites, WriteKind, WriteRefusal,
+    BlockBehaviour, BlockFacts, FactFlags, Movement, PlaceRequest, Placement, StateFacts,
+    StepBlocks, StepSchedule, StepUpdates, StepWrites, WriteKind, WriteRefusal,
 };
 use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb as BodyBox;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, DirectionSet};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, GameTick, RandomHit, RandomTickTable, SectionStreams, ShardId, StreamSeed,
@@ -25,8 +25,8 @@ use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, Sparse
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{LazyLock, Mutex};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbeBlock(pub u16);
@@ -86,63 +86,50 @@ const BLOCKS: [u16; STATES] = [
     0, 1, 10, 10, 11, 12, 13, 20, 21, 30, 30, 40, 41, 42, 42, 44, 50, 51, 52, 44, 44, 44,
 ];
 
-pub struct ProbeFacts;
+pub static FACTS: LazyLock<BlockFacts<ProbeKinds>> = LazyLock::new(|| {
+    let rows = (0..STATES).map(|number| facts_of(state(number as u16)));
+    BlockFacts::from_rows(rows.collect(), FULL_CUBE.to_vec(), VOID_AIR, ProbeBlock(0))
+        .expect("the probe rows fit the table")
+});
 
-impl BlockFacts<ProbeKinds> for ProbeFacts {
-    fn block_of(&self, state: BlockStateId) -> ProbeBlock {
-        ProbeBlock(BLOCKS.get(state.index()).copied().unwrap_or(0))
+pub fn is_air(state: BlockStateId) -> bool {
+    FACTS.is(state, FactFlags::AIR)
+}
+
+fn facts_of(state: BlockStateId) -> StateFacts<ProbeKinds> {
+    let block = ProbeBlock(BLOCKS[state.index()]);
+    let wet = matches!(state, FLOWING | SOURCE | NEEDS_SUPPORT_WET);
+    let flags = match (state, block) {
+        (AIR | VOID_AIR, _) => FactFlags::AIR,
+        (_, ProbeBlock(30)) => FactFlags::RAIL,
+        (_, ProbeBlock(44)) => FactFlags::REDSTONE_WIRE,
+        (_, BLOCK_COMPARATOR) => FactFlags::COMPARATOR,
+        (_, BLOCK_CONDUCTOR) => FactFlags::REDSTONE_CONDUCTOR,
+        (_, BLOCK_CONTAINER) => FactFlags::ANALOG_OUTPUT,
+        _ => FactFlags::empty(),
+    };
+    let sides: &[Direction] = match state {
+        WIRE_NS => &[Direction::North, Direction::South],
+        WIRE_EW => &[Direction::East, Direction::West],
+        WIRE_ALL => &[
+            Direction::North,
+            Direction::East,
+            Direction::South,
+            Direction::West,
+        ],
+        _ => &[],
+    };
+    let mut wire = DirectionSet::default();
+    for side in sides {
+        wire.insert(*side);
     }
-
-    fn fluid_of(&self, state: BlockStateId) -> Option<ProbeFluid> {
-        (state == FLOWING || state == SOURCE || state == NEEDS_SUPPORT_WET).then_some(WATER)
-    }
-
-    fn void_air(&self) -> BlockStateId {
-        VOID_AIR
-    }
-
-    fn is_air(&self, state: BlockStateId) -> bool {
-        state == AIR || state == VOID_AIR
-    }
-
-    fn is_rail(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == ProbeBlock(30)
-    }
-
-    fn is_redstone_wire(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == ProbeBlock(44)
-    }
-
-    fn wire_connects(&self, state: BlockStateId, direction: Direction) -> bool {
-        match state {
-            WIRE_NS => matches!(direction, Direction::North | Direction::South),
-            WIRE_EW => matches!(direction, Direction::East | Direction::West),
-            WIRE_ALL => matches!(
-                direction,
-                Direction::North | Direction::East | Direction::South | Direction::West
-            ),
-            _ => false,
-        }
-    }
-
-    fn is_comparator(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == BLOCK_COMPARATOR
-    }
-
-    fn is_redstone_conductor(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == BLOCK_CONDUCTOR
-    }
-
-    fn has_analog_output(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == BLOCK_CONTAINER
-    }
-
-    fn legacy_block_of_fluid(&self, state: BlockStateId) -> BlockStateId {
-        self.fluid_of(state).map_or(AIR, |_| SOURCE)
-    }
-
-    fn collision_boxes(&self, state: BlockStateId) -> &[ShapeBox] {
-        if state == A { &FULL_CUBE } else { &[] }
+    StateFacts {
+        fluid: wet.then_some(WATER),
+        flags,
+        wire,
+        block_of_fluid: if wet { SOURCE } else { AIR },
+        collision_boxes: if state == A { 0..1 } else { 0..0 },
+        ..StateFacts::plain(block)
     }
 }
 
@@ -571,12 +558,12 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Result<Placement, WriteRefusal> {
         let unloaded = |_| WriteRefusal::Unloaded;
-        let target = if ProbeFacts.is_air(read(request.clicked).map_err(unloaded)?) {
+        let target = if is_air(read(request.clicked).map_err(unloaded)?) {
             request.clicked
         } else {
             offset(request.clicked, request.face)
         };
-        if !ProbeFacts.is_air(read(target).map_err(unloaded)?) {
+        if !is_air(read(target).map_err(unloaded)?) {
             return Err(WriteRefusal::NotPlaceable);
         }
         let east = read(offset(target, Direction::East)).map_err(unloaded)?;
@@ -587,7 +574,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             other => other,
         };
         let stays = state != NEEDS_SUPPORT
-            || !ProbeFacts.is_air(read(offset(target, Direction::Down)).map_err(unloaded)?);
+            || !is_air(read(offset(target, Direction::Down)).map_err(unloaded)?);
         if stays {
             Ok(Placement { target, state })
         } else {
@@ -625,7 +612,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             neighbour,
             neighbour_state,
         });
-        let supported = from != Direction::Down || !ProbeFacts.is_air(neighbour_state);
+        let supported = from != Direction::Down || !is_air(neighbour_state);
         match state {
             STACK if from == Direction::Down => STACK_CHANGED,
             NEEDS_SUPPORT | NEEDS_SUPPORT_WET if !supported => AIR,
@@ -775,7 +762,6 @@ pub struct Runner {
     pub block_ticks: TickQueue<ProbeBlock>,
     pub fluid_ticks: TickQueue<ProbeFluid>,
     pub host: Host,
-    pub facts: ProbeFacts,
     pub behaviour: ProbeBehaviour,
     pub config: KernelConfig,
     pub partition: ShardId,
@@ -789,7 +775,6 @@ impl Runner {
             block_ticks: TickQueue::new(),
             fluid_ticks: TickQueue::new(),
             host,
-            facts: ProbeFacts,
             behaviour: ProbeBehaviour::new(rules),
             config: KernelConfig::default(),
             partition: ShardId(0),
@@ -817,7 +802,7 @@ impl Runner {
     ) -> Result<(), StepError> {
         let env = Env {
             partition: self.partition,
-            facts: &self.facts,
+            facts: &FACTS,
             behaviour: &self.behaviour,
             policy,
             config: &self.config,
@@ -842,7 +827,7 @@ impl Runner {
     pub fn place(&mut self, now: i64, write: &PlaceWrite) -> StepOutput<ProbeKinds> {
         let env = Env {
             partition: self.partition,
-            facts: &self.facts,
+            facts: &FACTS,
             behaviour: &self.behaviour,
             policy: &SemanticOrder,
             config: &self.config,

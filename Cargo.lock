@@ -4602,6 +4602,7 @@ dependencies = [
 name = "mcrs_minecraft_block_behaviour"
 version = "0.6.0"
 dependencies = [
+ "bitflags 2.10.0",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",

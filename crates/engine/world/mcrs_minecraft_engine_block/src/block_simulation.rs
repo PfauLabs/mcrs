@@ -136,7 +136,7 @@ where
         let rules = (self.bake.rules)(blocks, registries);
         let drops = (self.bake.drops)(blocks, registries, items);
         let random_ticks = RandomTickTable::new(blocks.states(), |state| rules.random_ticks(state));
-        let rules = BlockRules::new(rules, blocks);
+        let rules = BlockRules::new(rules, blocks).ok_or("a number for each distinct state")?;
         world.insert_resource(Baked::new(random_ticks));
         world.insert_resource(Baked::new(rules));
         world.insert_resource(Baked::new(drops.loot));
