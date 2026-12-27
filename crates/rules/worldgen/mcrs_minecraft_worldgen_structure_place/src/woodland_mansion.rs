@@ -88,6 +88,7 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
 ) {
     let posed = PosedTemplate {
         template,
+        jigsaws: &manifest.jigsaws,
         position: piece.position,
         rotation: piece.rotation,
         mirror: piece.mirror,

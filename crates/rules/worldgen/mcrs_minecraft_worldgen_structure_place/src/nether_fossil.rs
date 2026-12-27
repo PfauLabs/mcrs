@@ -6,7 +6,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
-use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
+use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
@@ -41,6 +41,7 @@ impl NetherFossilBlocks {
 pub fn paint_nether_fossil<W: WorldGenVolume>(
     b: &NetherFossilBlocks,
     template: &FrozenTemplate,
+    manifest: &TemplateManifest,
     piece: &NetherFossilPiece,
     target: &mut PieceTarget<'_, W>,
 ) {
@@ -56,6 +57,7 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
     place_positional(
         PosedTemplate {
             template,
+            jigsaws: &manifest.jigsaws,
             position: piece.position,
             rotation: piece.rotation,
             mirror: Mirror::None,

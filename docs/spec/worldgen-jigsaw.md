@@ -42,7 +42,7 @@ section "Semantics, not accidents".
 |--------|---------|
 | `JIG-FREE` | the free space of an assembly |
 | `JIG-CNR` | the corner constraint of a pool element |
-| `JIG-GEN` | the jigsaw block that generates a structure |
+| `JIG-GEN` | the jigsaw block that generates a structure, and a jigsaw block in a generated structure |
 
 ---
 
@@ -179,6 +179,20 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   server generates nothing and logs an error. The world does not change.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+### JIG-GEN-002: A jigsaw block in a structure that names its templates
+
+- **Observer:** a player. The block is in the generated world.
+- **Behavior:** a fixed type is a structure type that names its templates itself, not through a
+  template pool. One example is `minecraft:ruined_portal`. A fixed type places all blocks of a
+  piece. Then each jigsaw block of the template that has a compound becomes the block state of its
+  `final_state`. The processors of the structure do not change this block state.
+- When `final_state` is absent or is not a String, the block becomes `minecraft:air`.
+- When `final_state` is `minecraft:structure_void`, the block becomes `minecraft:structure_void`.
+
+Provenance: `black_box_confirmed`, from an experiment on the vanilla server 26.4. The record of the
+experiment is not in this repository. Kind: semantic. Confidence: high. The `minecraft:structure_void` case is `source_suggested`,
+confidence medium.
 
 ---
 
