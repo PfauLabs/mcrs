@@ -1,7 +1,6 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res};
@@ -11,10 +10,9 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
-use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_item_entity::{Cause, ItemEntity};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
@@ -23,10 +21,9 @@ use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch, LootSource};
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
 
 use crate::death_loot_table::{DeathLootTable, death_loot_table};
-use crate::mob_death_drops::MobDeathDrops;
+use crate::mob_death_drops::{MobDeathDrops, ReleaseDrops};
 use crate::mob_loot_world::{MobLootWorld, Subject};
 
 pub(crate) fn drop_mob_loot(
@@ -42,7 +39,6 @@ pub(crate) fn drop_mob_loot(
     mut scratch: Local<LootScratch>,
     mut rolled: Local<Vec<Option<ItemStack>>>,
     mut name: Local<String>,
-    mut spawned: Local<Vec<Entity>>,
     mut commands: Commands,
 ) {
     if !rules.is_on(GameRule::MobDrops) {
@@ -104,27 +100,18 @@ pub(crate) fn drop_mob_loot(
                 rolled.clear();
             }
         }
-        spawned.extend(
-            rolled
-                .drain(..)
-                .flatten()
-                .map(|value| commands.spawn_stack(value).id()),
-        );
-        commands.trigger(MobDeathDrops {
+        let stacks = rolled
+            .drain(..)
+            .flatten()
+            .map(|value| commands.spawn_stack(value).id())
+            .collect();
+        commands.queue(ReleaseDrops(MobDeathDrops {
             mob: death.target,
             uuid,
             entity_type,
             position: death.position,
             source: death.source,
-            stacks: spawned.clone(),
-        });
-        let launch = Launch {
-            source: BirthSource::Entity(uuid),
-            form: Form::Default(death.position),
-            values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
-        };
-        for stack in spawned.drain(..) {
-            commands.entity(stack).launch_if_unplaced(launch);
-        }
+            stacks,
+        }));
     }
 }

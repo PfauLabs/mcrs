@@ -16,8 +16,7 @@ use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_slots::{InSlot, Slots};
 use mcrs_minecraft_engine_tick::PauseWish;
-use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
-use mcrs_minecraft_item_entity::{Cause, ItemEntity};
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -30,7 +29,6 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
 use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, MobDeathDrops};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
@@ -129,6 +127,7 @@ enum Observing {
     Nothing,
     Cancel,
     AddStone,
+    Replace,
     Hold,
 }
 
@@ -142,6 +141,9 @@ impl Plugin for Observing {
             Self::AddStone => {
                 app.add_observer(add_stone);
             }
+            Self::Replace => {
+                app.add_observer(replace);
+            }
             Self::Hold => {
                 app.add_observer(hold);
             }
@@ -149,20 +151,19 @@ impl Plugin for Observing {
     }
 }
 
-fn cancel(drops: On<MobDeathDrops>, mut commands: Commands) {
-    for &stack in &drops.stacks {
-        commands.entity(stack).despawn();
-    }
+fn cancel(mut drops: On<MobDeathDrops>) {
+    drops.stacks.clear();
 }
 
-fn add_stone(drops: On<MobDeathDrops>, mut commands: Commands) {
-    commands
-        .spawn_item(Kind(Item::Stone.id().number()))
-        .launch(Launch {
-            source: BirthSource::Entity(drops.uuid),
-            form: Form::Default(drops.position),
-            values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
-        });
+fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
+    let stone = commands.spawn_item(Kind(Item::Stone.id().number())).id();
+    drops.stacks.push(stone);
+}
+
+fn replace(mut drops: On<MobDeathDrops>, mut commands: Commands) {
+    let stone = commands.spawn_item(Kind(Item::Stone.id().number())).id();
+    drops.stacks.clear();
+    drops.stacks.push(stone);
 }
 
 fn hold(drops: On<MobDeathDrops>, mut commands: Commands) {
@@ -273,6 +274,16 @@ fn an_observer_and_a_game_rule_decide_what_a_death_drops() {
             observing: Observing::AddStone,
             setup: "gamerule mob_drops true",
             table: Some("minecraft:entities/bat"),
+            drops: &[StackValue {
+                item: Item::Stone,
+                count: 1,
+            }],
+            held: &[],
+        },
+        Decision {
+            observing: Observing::Replace,
+            setup: "gamerule mob_drops true",
+            table: Some("minecraft:entities/pig"),
             drops: &[StackValue {
                 item: Item::Stone,
                 count: 1,
