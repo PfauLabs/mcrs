@@ -16,8 +16,16 @@ pub struct PendingConnections {
     pub(crate) connections: Vec<Entity>,
     pub(crate) visiting: EntityIndexSet,
     pub(crate) leaving: EntityIndexSet,
+    pub(crate) waiting: EntityIndexSet,
+    pub(crate) open_frames: Vec<OpenFrames>,
+    pub(crate) rows: RowForms,
     pub scenery: Vec<(PlayerSession, SceneryReport)>,
     pub batches: CrowdBatches,
+}
+
+pub(crate) struct OpenFrames {
+    pub(crate) source: Bytes,
+    pub(crate) task: WakingTask<MadeFrames<Transform>>,
 }
 
 impl PendingConnections {
@@ -86,9 +94,9 @@ pub fn run_outbound_flush(world: &mut World) {
 }
 
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, WakingTask};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_network::SharedFrames;
+use mcrs_minecraft_network::{MadeFrames, SharedFrames};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, write_raw_record, write_record};
@@ -99,7 +107,7 @@ use std::slice;
 use tracing::{debug, warn};
 
 use crate::bridge_queue::OutboundQueue;
-use crate::crowd_batches::CrowdBatches;
+use crate::crowd_batches::{CrowdBatches, RowForms};
 use crate::equal_packets::{EqualPackets, KeptRuns};
 use crate::held_scenery::{SceneryKind, SceneryRelease, SceneryReport};
 use crate::payload_text::{Encoding, PacketBuffer, Texts};
@@ -453,11 +461,11 @@ fn push_to_connection(
             .saturating_add(packet.count() as u64);
         return;
     };
-    if let Some(place) = kind.and_then(|kind| queue.scenery.place_of(kind)) {
+    if let Some(place) = kind.and_then(|kind| queue.place_of(kind)) {
         let bytes = packet.byte_len();
         pending.report(session, SceneryReport::Held { place, bytes });
-        queue.scenery.hold(place, packet);
-        if queue.scenery.is_full() {
+        queue.hold_scenery(place, packet);
+        if queue.is_scenery_full() {
             if queue.is_empty() {
                 pending.connections.push(connection);
             }
@@ -473,8 +481,7 @@ fn push_to_connection(
     }
     if let QueuedPacket::Payload(PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_)) = packet
     {
-        queue.release_all();
-        let join = queue.scenery.begin();
+        let join = queue.begin_join();
         pending.report(session, SceneryReport::Joined { join });
     }
     queue.push_queued(packet);

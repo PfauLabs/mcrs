@@ -1,3 +1,4 @@
+use crate::frame_jobs::{FrameJob, FrameMaker};
 use crate::frame_output::packet_id;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
@@ -13,7 +14,8 @@ use crate::outbound::{
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{
-    FrameTarget, MadeForm, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedShape,
+    FormState, FrameTarget, MadeForm, Recipients, SharedAppend, SharedBlocks, SharedFrames,
+    SharedShape,
 };
 use crate::traffic::{LinkState, count};
 #[cfg(not(target_family = "wasm"))]
@@ -1712,6 +1714,16 @@ impl<T: FrameTransform> RawConnection<T> {
         self.queue.clone_transform()
     }
 
+    pub fn make_frame(&mut self, job: &mut FrameJob<T>, maker: &mut FrameMaker<T>)
+    where
+        T: Default,
+    {
+        let mut loan = TransformLoan::of(job.lender());
+        self.lend_transform(&mut loan);
+        job.make_at_once(loan.transform(), maker);
+        self.end_loan(&mut loan);
+    }
+
     fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
         Some(FrameTarget {
             form: self.queue.shared_form(packet)?,
@@ -1735,21 +1747,21 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn append_shared(
         &mut self,
-        packet: Bytes,
+        packet: &Bytes,
         frames: &SharedFrames<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let target = self.frame_target(&packet);
-        let append = self.reuse(&packet, target, frames);
-        if append == SharedAppend::Framed {
+        let target = self.frame_target(packet);
+        let append = self.reuse(packet, target, frames);
+        if matches!(append, SharedAppend::Framed | SharedAppend::Making) {
             return Ok(append);
         }
-        let translation = self.queue.translate_shared(&packet, buffers);
+        let translation = self.queue.translate_shared(packet, buffers);
         self.forward_inbound_fact();
         let (translated, output) = translation.map_err(|fault| self.end_by_transform(fault))?;
         match translated {
-            Translated::Unchanged => self.queue.append_shared(packet),
+            Translated::Unchanged => self.queue.append_shared(packet.clone()),
             Translated::Written => self.queue.append_translated(output),
         }
         Ok(append)
@@ -1769,7 +1781,6 @@ impl<T: FrameTransform> RawConnection<T> {
         };
         if !Self::sends_packed(&target, packet) {
             let shape = SharedShape::Packed {
-                unpacked_len: packet.unpacked_len(),
                 packed_at: packet.packed_at(),
             };
             recipients.add(packet.bytes(), shape, PacketLife::Held, target);
@@ -1795,7 +1806,7 @@ impl<T: FrameTransform> RawConnection<T> {
             return Ok(SharedAppend::Framed);
         }
         let append = self.reuse(packet.bytes(), target, frames);
-        if append != SharedAppend::Framed {
+        if !matches!(append, SharedAppend::Framed | SharedAppend::Making) {
             let unpacked = packet
                 .unpack(unpacker)
                 .map_err(|error| self.end_by(EndReason::Frame(error)))?;
@@ -1813,9 +1824,10 @@ impl<T: FrameTransform> RawConnection<T> {
         frames: &SharedFrames<T>,
     ) -> SharedAppend {
         let found = match target.and_then(|target| frames.find(source, &target)) {
-            Some(Ok(MadeForm::Frames(found))) => found,
-            Some(Err(_)) => return SharedAppend::FrameFailed,
-            Some(Ok(MadeForm::Body(_))) | None => return SharedAppend::Unframed,
+            Some(FormState::Ready(MadeForm::Frames(found))) => found,
+            Some(FormState::Making) => return SharedAppend::Making,
+            Some(FormState::Failed) => return SharedAppend::FrameFailed,
+            _ => return SharedAppend::Unframed,
         };
         self.queue.add_tally(&found.change);
         self.forward_inbound_fact();
@@ -1847,18 +1859,18 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn append_run(
         &mut self,
-        run: Bytes,
+        run: &Bytes,
         subjects: Subjects,
         frames: &SharedFrames<T>,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let target = self.run_target(&run, subjects);
-        let append = self.reuse(&run, target, frames);
-        if append == SharedAppend::Framed {
+        let target = self.run_target(run, subjects);
+        let append = self.reuse(run, target, frames);
+        if matches!(append, SharedAppend::Framed | SharedAppend::Making) {
             return Ok(append);
         }
-        let translation = self.queue.translate(run, subjects, buffers);
+        let translation = self.queue.translate(run.clone(), subjects, buffers);
         self.forward_inbound_fact();
         let records = translation.map_err(|fault| self.end_by_transform(fault))?;
         self.queue.append_translated_records(records);
@@ -1895,12 +1907,13 @@ impl<T: FrameTransform> RawConnection<T> {
             None
         };
         let append = match target.and_then(|target| frames.find(body, &target)) {
-            Some(Ok(MadeForm::Body(found))) => {
+            Some(FormState::Ready(MadeForm::Body(found))) => {
                 self.queue.append_shared_body(head, found.clone());
                 return Ok(SharedAppend::Framed);
             }
-            Some(Err(_)) => SharedAppend::FrameFailed,
-            Some(Ok(MadeForm::Frames(_))) | None => SharedAppend::Unframed,
+            Some(FormState::Making) => return Ok(SharedAppend::Making),
+            Some(FormState::Failed) => SharedAppend::FrameFailed,
+            _ => SharedAppend::Unframed,
         };
         let written = self.queue.write_headed(&head, body, buffers);
         self.forward_inbound_fact();
@@ -1977,7 +1990,7 @@ impl<T: FrameTransform> WritePacket for ConnectionWriter<'_, T> {
 mod tests {
     use super::*;
     use crate::DisconnectBodies;
-    use crate::frame_jobs::{FrameJobs, FrameLane};
+    use crate::frame_jobs::FrameJobs;
     use crate::{CompressedFrame, FrameBody, FrameHook};
     use mcrs_minecraft_protocol::configuration;
     use mcrs_minecraft_protocol::frame::{
@@ -2046,14 +2059,19 @@ mod tests {
 
     fn untranslated_frames<T: FrameTransform + Default>(
         recipients: &mut Recipients<T>,
+        lender: &mut RawConnection<T>,
     ) -> SharedFrames<T> {
         let mut frames = SharedFrames::default();
         frames.count(recipients);
-        let mut lanes = [FrameLane::default()];
-        FrameJobs::default().plan(&frames, &mut lanes);
-        let [lane] = &mut lanes;
-        lane.run();
-        lane.finish(&mut frames);
+        let mut jobs = FrameJobs::default();
+        jobs.plan(&mut frames);
+        for job in jobs.at_once() {
+            lender.make_frame(job, &mut FrameMaker::default());
+        }
+        jobs.settle(&mut frames);
+        for task in jobs.tasks() {
+            task.run().settle(&mut frames);
+        }
         frames
     }
 
@@ -2063,8 +2081,8 @@ mod tests {
         let mut recipients = Recipients::<T>::default();
         raw.add_shared_recipient(&packet, PacketLife::Dispatch, &mut recipients);
         raw.add_shared_recipient(&packet, PacketLife::Dispatch, &mut recipients);
-        let frames = untranslated_frames(&mut recipients);
-        raw.append_shared(packet, &frames, &mut FrameBuffers::default())
+        let frames = untranslated_frames(&mut recipients, &mut raw);
+        raw.append_shared(&packet, &frames, &mut FrameBuffers::default())
             .unwrap()
     }
 
@@ -2119,7 +2137,7 @@ mod tests {
                 }
             }
         }
-        let frames = untranslated_frames(&mut recipients);
+        let frames = untranslated_frames(&mut recipients, &mut connections[0].0);
         let mut appends = Vec::new();
         let mut sent = Sent {
             wire: Vec::new(),
@@ -2127,11 +2145,11 @@ mod tests {
         };
         for (connection, peer) in &mut connections {
             if let Some(subjects) = as_run {
-                let append = connection.append_run(run.clone(), subjects, &frames, &mut buffers);
+                let append = connection.append_run(&run, subjects, &frames, &mut buffers);
                 appends.push(append.unwrap());
             } else {
                 for packet in packets {
-                    let append = connection.append_shared(packet.clone(), &frames, &mut buffers);
+                    let append = connection.append_shared(packet, &frames, &mut buffers);
                     appends.push(append.unwrap());
                 }
             }

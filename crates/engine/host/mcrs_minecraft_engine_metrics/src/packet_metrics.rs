@@ -5,7 +5,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_metrics::{Histogram, Page};
-use mcrs_minecraft_engine_bridge::{BridgeFrames, OutboundQueue};
+use mcrs_minecraft_engine_bridge::{BridgeFrames, FrameWork, OutboundQueue};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_edge::{ColumnPack, EdgeStats, MuxerLink};
 
@@ -17,11 +17,15 @@ impl Plugin for PacketMetricsPlugin {
     fn build(&self, app: &mut App) {
         add_page(app);
         app.add_message::<ColumnPack>();
+        app.add_message::<FrameWork>();
         app.init_resource::<PackTimes>();
+        app.init_resource::<FrameTimes>();
         app.add_systems(
             Last,
-            record_packs
-                .run_if(on_message::<ColumnPack>)
+            (
+                record_packs.run_if(on_message::<ColumnPack>),
+                record_frames.run_if(on_message::<FrameWork>),
+            )
                 .before(CollectMetrics),
         );
         app.add_systems(
@@ -32,6 +36,7 @@ impl Plugin for PacketMetricsPlugin {
                 write_queues,
                 write_columns,
                 write_packs,
+                write_frames,
             )
                 .in_set(CollectMetrics),
         );
@@ -94,6 +99,56 @@ fn write_packs(times: Res<PackTimes>, mut page: ResMut<Page>) {
     .buckets(&[], &times.wait);
 }
 
+#[derive(Resource)]
+struct FrameTimes {
+    frames: u64,
+    run: PackSeconds,
+    wait: PackSeconds,
+}
+
+impl Default for FrameTimes {
+    fn default() -> Self {
+        Self {
+            frames: 0,
+            run: PACK_SECONDS,
+            wait: PACK_SECONDS,
+        }
+    }
+}
+
+impl FrameTimes {
+    fn observe(&mut self, work: FrameWork) {
+        let FrameWork { frames, run, wait } = work;
+        self.frames = self.frames.saturating_add(frames as u64);
+        self.run.observe(run.as_secs_f64());
+        self.wait.observe(wait.as_secs_f64());
+    }
+}
+
+fn record_frames(mut works: MessageReader<FrameWork>, mut times: ResMut<FrameTimes>) {
+    for &work in works.read() {
+        times.observe(work);
+    }
+}
+
+fn write_frames(times: Res<FrameTimes>, mut page: ResMut<Page>) {
+    page.counter(
+        "mcrs_background_frames_total",
+        "Frames that a task of the background pool made.",
+    )
+    .value(times.frames);
+    page.histogram(
+        "mcrs_background_frame_seconds",
+        "Time to make the frames of one packet in a background task.",
+    )
+    .buckets(&[], &times.run);
+    page.histogram(
+        "mcrs_background_frame_wait_seconds",
+        "Time that a frame task waits for a thread of the background pool.",
+    )
+    .buckets(&[], &times.wait);
+}
+
 fn write_telemetry(telemetry: Option<Res<BridgeTelemetry>>, mut page: ResMut<Page>) {
     let Some(telemetry) = telemetry else {
         return;
@@ -143,6 +198,11 @@ fn write_telemetry(telemetry: Option<Res<BridgeTelemetry>>, mut page: ResMut<Pag
             "mcrs_shared_frame_failures_total",
             "Shared packets that did not make a frame.",
             telemetry.shared_frame_failures_total,
+        ),
+        (
+            "mcrs_frame_waits_total",
+            "Times that the queue of a connection stopped for a frame that a background task makes.",
+            telemetry.frame_waits_total,
         ),
         (
             "mcrs_replication_bytes_total",

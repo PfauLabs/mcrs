@@ -23,7 +23,7 @@ pub use std::time::Instant;
 pub use web_time::Instant;
 
 pub use crate::certificate_hash_error::CertificateHashError;
-pub use crate::frame_jobs::{FrameJobs, FrameLane};
+pub use crate::frame_jobs::{FrameJob, FrameJobs, FrameMaker, FrameTask, MadeFrames};
 pub use crate::frame_output::{CompressedFrame, FrameBody, FrameHook};
 pub use crate::join_error::JoinError;
 pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;

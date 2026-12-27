@@ -35,7 +35,7 @@ pub struct OutboundPlayerPacket {
     pub data: PacketPayload,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BatchNumber(pub u64);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
