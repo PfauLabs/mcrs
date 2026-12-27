@@ -1228,7 +1228,8 @@ Provenance: `black_box_confirmed` (component sweep, version tables) for the form
 - **Nested stack:** a stack in `container`, `bundle_contents`, `charged_projectiles` or
   `use_remainder` maps by this rule.
 - **Up hop:** the up hop applies the inverse map. Only the compound of `lock` and the hovers of the
-  texts of a creative stack need it. An absent `s` is true.
+  texts of a creative stack need it. An absent `s` is true. The up hop adds no `shearing_sound`, and
+  TR770-SB-003, item "Shearing sound", states the result.
 - **Undecodable component:** the client closes the session on a component that it cannot decode.
   The hop removes a component whose value has not one of the 1.21.5 forms, by `translation-nbt.md`,
   TRN-NBT-004.
@@ -1359,7 +1360,8 @@ Provenance: `black_box_confirmed` (base capture, version tables) for the types a
 - **Substitute:** the up hop keeps a substitute. The server then holds the substitute, and not the
   source-only item.
 - **Lost values:** the client never got the values that the down hop removed. The server thus loses
-  them when a creative player moves the stack.
+  them when a creative player moves the stack. The shearing sound of an `equippable` becomes
+  `minecraft:item.shears.snip`, in the network form and in NBT (TR770-SB-003).
 - **Counter:** each component that the up hop removes, and that TR769-ITEM-004 does not name, adds
   1 to `pruned`.
 - **Experiment, click run:** the 1.21.5 server accepts a stack with the length. It closes the

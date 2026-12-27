@@ -308,6 +308,8 @@ clients of 770 to 774, where no run gives each row. Kind: semantic. Confidence: 
 
 - **Bucket:** `minecraft:bucket_entity_data` stays in each hop. It names no registry that the client
   reads (TRN-CLS-002).
+- **Up hop:** the persistent form of a stack from the client changes back in the same places. The
+  rules are TR777-SB-005, TR776-SB-005, TR772-ITEM-003, TR770-ITEM-006 and TR769-ITEM-006.
 - **"Stays":** the hop does not map the compound. The client does not close the session for a name in
   it. The clients of the hops 773 to 777 check the `id` of the compound, so the `id` maps in these
   hops.

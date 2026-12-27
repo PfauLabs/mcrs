@@ -101,6 +101,22 @@ an experiment by its name.
   outline are equal to the box of an icicle thickness.
 - **Offset:** run the golden `block_facts` of `older-release/` for 26.3 on `offset-26.3.txt`.
   Compare each box with the `base` box of the icicle.
+- **Saved sounds:** run `tools/vanilla-oracle/no-registry/run.sh` for each of the ten releases of
+  `item-stack.md`, experiment E47. Use the program
+  `tools/vanilla-oracle/absent-fields/AbsentFields.java`. Give it these values in the saved form:
+  1. a `minecraft:consumable` with no `sound`, with `minecraft:entity.generic.eat`, with
+     `minecraft:intentionally_empty`, and with `{sound_id: "minecraft:intentionally_empty"}`;
+  2. a `minecraft:equippable` with no sound, with each default sound of TR777-SB-005, and with the
+     two default sounds. Also one with `minecraft:intentionally_empty` in the two fields, and one
+     with the compound of the direct form in `equip_sound`;
+  3. each of these values in the exact `components` of a `minecraft:lock`, and each
+     `minecraft:consumable` in a stack of a `minecraft:container`;
+  4. a `minecraft:lock` whose exact `components` have a `minecraft:bees` with one occupant. The
+     occupant has no `entity_data`, or it has `entity_data` = `{}`.
+
+  Compare the values that each release reads, and the NBT that it writes. Then run the default
+  program of `run.sh` for 26.4 on the `minecraft:break_sound` `minecraft:intentionally_empty`, alone
+  and in a lock.
 
 ### 0.4 ID prefixes
 
@@ -887,7 +903,7 @@ Confidence: medium.
     the default of 26.4, and the up hop writes it for each 26.3 stack (TR777-SB-002).
 
   Items 3 to 7 add to no loss counter. An absent sound and `minecraft:intentionally_empty` have the
-  same meaning.
+  same meaning. TR777-SB-005 states the inverse of items 3 and 4 in NBT.
 - **Behavior:** the ids of the components map by a join by key.
 - **Behavior:** the other components have the same form in both versions.
 
@@ -1549,7 +1565,9 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 - **Components:**
   - `minecraft:tooltip_display` gets `split_lines` = `true` as its first Boolean;
   - in `minecraft:consumable` and `minecraft:equippable`, `minecraft:intentionally_empty` becomes
-    an absent sound.
+    an absent sound. The network form of 26.3 always has each sound, so the up hop adds no default
+    sound to it. A direct form stays, also with the key `minecraft:intentionally_empty`.
+- **NBT in a stack:** a component in NBT changes by TR777-SB-005.
 - **Sound of 26.3 only:** `minecraft:intentionally_empty` has no key in 26.4. A stack can name it
   in other sound fields, for example a break sound, the sounds of a weapon or of blocks attacks,
   a sound consume effect, or the body of a direct instrument or jukebox song. In each such field,
@@ -1618,6 +1636,66 @@ with an unsafe type can give a false match. Kind: semantic. Confidence: medium.
   sends it. The server must not need it for a 26.3 client.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+### TR777-SB-005: Components in NBT in a stack from the client
+
+- **Observer:** a player in creative mode, and a player who opens a container with a lock.
+- **Meaning of an absent sound:** in the saved form of 26.3, an absent sound of these fields is the
+  default sound of the table. In the saved form of 26.4, it is no sound. 26.3 does not write a sound
+  that is equal to its default. 26.4 writes it.
+
+| Component | Field | Default sound of 26.3 |
+|-----------|-------|-----------------------|
+| `minecraft:consumable` | `sound` | `minecraft:entity.generic.eat` |
+| `minecraft:equippable` | `equip_sound` | `minecraft:item.armor.equip_generic` |
+| `minecraft:equippable` | `shearing_sound` | `minecraft:item.shears.snip` |
+
+- **Behavior:** the up hop changes each of these fields in each component compound:
+  1. When the field is absent, the hop writes it with the default sound of the table, as a String.
+  2. When the field is the String `minecraft:intentionally_empty`, the hop removes the field. The
+     hop reads the String as a resource location. Thus `intentionally_empty` is the same key.
+  3. Each other value stays. This includes the compound of the direct form, also when its `sound_id`
+     is `minecraft:intentionally_empty`.
+- **Other sound fields:** in each other sound field of a component, the String
+  `minecraft:intentionally_empty` becomes the compound
+  `{sound_id: "minecraft:intentionally_empty"}`. This is the direct form of TR777-SB-002, item
+  "Sound of 26.3 only". 26.4 rejects a component with the String. An example is
+  `minecraft:break_sound`.
+- **Places:** the rule applies to each component compound in a stack from the client, at each depth:
+  1. the exact components of a predicate, for example of `minecraft:lock`, of a block predicate and
+     of a partial predicate `minecraft:container`;
+  2. the item of a hover, in each text of the stack. The text is in the network form of a component
+     or in NBT;
+  3. each stack, lock and text in the NBT of `minecraft:block_entity_data`, `minecraft:entity_data`
+     and `minecraft:bees`. The down hop changes this NBT (TR777-SUB-009, item 7), and the 26.3
+     client sends it back with no change;
+  4. each nested stack in a component of places 1 to 3.
+- **Removed type:** a key with the prefix `!` has no sound field. It does not change.
+- **Same result as the network form:** a sound in the network form gives the same 26.4 value by
+  TR777-SB-002. Thus a component and the exact component of a lock that are equal in 26.3 stay
+  equal in 26.4.
+- **Round trip:** an absent sound and a default sound of the server come back with no change. This
+  is also true for each older client. TR770-SB-003 states the one exception, which is the
+  shearing sound for a client of 769 or 770.
+- **Count:** the changes add to no counter (TR777-GEN-004, step 7). No value loses its meaning.
+- **Older clients:** an absent sound has the same meaning from 769 to 777. For
+  `shearing_sound`, this is from 771 to 777. Thus only this hop writes a default sound, and each
+  lower hop keeps the field absent.
+
+- **Experiment, saved sounds:** in each release from 1.21.4 to 26.3, a value with the default sound
+  is equal to the value with no sound, and the release writes no sound for it. This is the same in a
+  lock and in a nested stack. These releases write `minecraft:intentionally_empty` as a String, and
+  they keep the compound of the direct form. In 26.4, the two values are different, and the
+  default sound is written. 26.4 rejects the String `minecraft:intentionally_empty` in a component,
+  in a lock and in a nested stack, also as a `minecraft:break_sound`. It accepts the compound of the
+  direct form.
+
+Provenance: `black_box_confirmed` (saved sounds,
+`docs/spec/fixtures/item-component-absent-fields.json` for each meaning, and `registries.json` and
+`item_defaults.json` of `assets/mcrs/protocol_translation/777/` and
+`assets/mcrs/protocol_translation/778/` for the keys) for the forms and the default sounds,
+`design` for the map. Reason: the 26.4 server must hold the value that the 26.3 client has. Kind:
+wire. Confidence: high.
 
 ---
 

@@ -1632,6 +1632,11 @@ Confidence: high.
   occupant, and the error of the up hop applies to it.
 - **Saved form:** the saved form of the two components, and of the entity data of an occupant, is
   the 772 form in both versions. The hash of a claim (TR772-SB-004) is thus the same.
+- **Bee with no id in NBT:** an occupant in the saved form can have no `entity_data`. In 772, this is
+  an empty Compound. 773 rejects it, and it rejects the whole component, lock or stack around it.
+  Thus the error of the up hop applies also to each occupant in NBT, for example in
+  `minecraft:lock`. The hop removes an occupant with no `entity_data` or with no String `id`, and
+  each one adds 1 to `pruned`. The places are those of TR777-SB-005.
 - **Other components:** `minecraft:bucket_entity_data` and `minecraft:custom_data` have the 772
   form in both versions. The hop does not change them.
 - **Experiment, server capture:** in 1.21.10, the entity data of the spawn egg is the VarInt 29,
@@ -1643,6 +1648,9 @@ Confidence: high.
   then the Compound with no key `id`, then the same two VarInts. `data get` shows the key `id` in
   both versions. A bee with no key `id` gives a stack in 1.21.8. In 1.21.10, `give` fails with a
   malformed `minecraft:bees` component that has no element `id`.
+- **Experiment, saved sounds (`translation-777.md`, section 0.3):** 1.21.4, 1.21.5, 1.21.6 and 1.21.8
+  read a lock with an occupant that has no `entity_data`, and one with `entity_data` = `{}`. 1.21.10
+  and each later release reject both locks.
 
 Provenance: `black_box_confirmed` (`tools/vanilla-server/experiments/entity-data-forms/run.sh`
 with `VANILLA_RELEASE` 1.21.8 and 1.21.10, a stack from `give` of each component, server capture,

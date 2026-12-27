@@ -1290,6 +1290,9 @@ the rest. Kind: wire. Confidence: high.
   4. `minecraft:debug_stick_state` changes by TR770-ITEM-005, not by item 2.
 - **Kept keys:** the keys `display` of a modifier, and `can_be_sheared` and `shearing_sound` of
   `minecraft:equippable` stay. The client of 770 ignores them. They add to no counter.
+- **Up hop:** the client of 770 sends none of these keys back. The up hop adds none of them. In 771,
+  the absent keys have the values of the persistent form in TR770-ITEM-002 and TR770-ITEM-003.
+  Thus the network form and the NBT get the same value.
 - **NBT predicate:** the rule applies also to the exact components and to the partial predicates of
   an item predicate. The item keys `items` of the predicate map by TR770-SUB-002.
 - **Source-only attribute in a partial predicate:** the down hop removes the whole partial predicate
@@ -1458,8 +1461,17 @@ does not send. Kind: wire. Confidence: high.
   red harness puts a leather horse armour with a red colour on the server.
 - **Lost values:** the server stack loses the values that the down hop removed. Examples are the
   display of a modifier and a shearing sound.
+- **Shearing sound:** each `minecraft:equippable` that comes back has the shearing sound
+  `minecraft:item.shears.snip`, in the network form and in NBT. This includes an equippable that the
+  server had with no shearing sound or with another one. The hop does not keep the first value. It adds to no counter: the value is a field of the server (TR777-GEN-004, item "Same
+  meaning", case 3), and the up hop removes nothing.
+- **Result for a lock:** a lock can have a `minecraft:equippable` as an exact component. After a
+  creative player moves the stack with the lock, only a key item with the shearing sound
+  `minecraft:item.shears.snip` opens it. A key item that made the same round trip has this sound.
+  A key item that kept another shearing sound does not open it.
 
-Provenance: `black_box_confirmed` (`registries.json` of both folders) for the keys, `design` for
+Provenance: `black_box_confirmed` (`registries.json` of both folders for the keys,
+`docs/spec/fixtures/item-component-absent-fields.json` for the absent shearing sound), `design` for
 the map. Reason: the up hop cannot know the source of a stack, because a player can make the same
 stack. Kind: wire. Confidence: high.
 
@@ -1537,6 +1549,7 @@ Each row is a result that a 1.21.5 player sees, and the rule that states it.
 | an inline dialog in a command shows as an error, and the command runs | TR770-CMD-001 |
 | a click on some stacks makes the server send the slot again | TR770-SB-004 |
 | a creative player who moves a substitute puts the substitute on the server | TR770-SB-003 |
+| a creative player who moves an equippable item sets its shearing sound to that of the shears | TR770-SB-003 |
 
 ---
 
