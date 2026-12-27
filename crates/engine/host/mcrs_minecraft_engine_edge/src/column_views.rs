@@ -856,11 +856,9 @@ impl ColumnViews {
         self.release_scenery(Turn::Far, blocked);
         self.release_scenery(Turn::FarMaps, blocked);
         self.end_joins(blocked);
-        let used = sessions.len();
-        clear_scratch(&mut sessions, used);
+        clear_scratch(&mut sessions);
         for lane in [&mut picks.near, &mut picks.late, &mut picks.far] {
-            let used = lane.len();
-            clear_scratch(lane, used);
+            clear_scratch(lane);
         }
         self.sessions = sessions;
         self.nearest = nearest;

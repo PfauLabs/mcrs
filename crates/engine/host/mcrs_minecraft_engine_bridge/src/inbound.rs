@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacem
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
-use mcrs_minecraft_numeric::clear_scratch;
+use mcrs_minecraft_numeric::clear_scratch_to_peak;
 use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 use mcrs_minecraft_text::Text;
 
@@ -137,7 +137,7 @@ pub fn bridge_inbound(
         }
     });
     for InboundLane { outcomes, peak } in &mut lanes {
-        clear_scratch(outcomes, mem::take(peak));
+        clear_scratch_to_peak(outcomes, mem::take(peak));
     }
 }
 
