@@ -539,3 +539,52 @@ fn a_lock_takes_the_1_21_10_keys_in_each_packet_of_a_stack() {
         assert_eq!(session.counters(), counted(0, 0), "{source_id}");
     }
 }
+
+#[test]
+fn an_animation_in_nbt_of_a_creative_stack_goes_up_as_the_trident() {
+    let named = |animation: &str| {
+        let text = format!(
+            r#"{{text:"t",hover_event:{{action:"show_item",id:"minecraft:apple",
+                components:{{"minecraft:consumable":{{animation:"{animation}"}}}}}}}}"#
+        );
+        encoded(&parse_tag(&text).unwrap())
+    };
+    let carried = |protocol: i32, animation: &str| {
+        let data = format!(
+            r#"{{Item:{{id:"minecraft:apple",
+                components:{{"minecraft:consumable":{{animation:"{animation}"}}}}}}}}"#
+        );
+        let pig = var_int(id(protocol, "minecraft:entity_type", "minecraft:pig"));
+        [pig, encoded(&parse_tag(&data).unwrap())].concat()
+    };
+    let creative = |protocol: i32, key: &str, value: Vec<u8>| {
+        let held = stack(protocol, "minecraft:apple", &[(key, value)]);
+        [36i16.to_be_bytes().to_vec(), held].concat()
+    };
+    let table = [
+        (
+            "a hover in a text",
+            "minecraft:custom_name",
+            named("spear"),
+            named("trident"),
+        ),
+        (
+            "a stack in entity data",
+            "minecraft:entity_data",
+            carried(773, "spear"),
+            carried(774, "trident"),
+        ),
+    ];
+    for (case, key, source, target) in table {
+        let got = Session::new().up(
+            Phase::Game,
+            older::SET_CREATIVE_MODE_SLOT,
+            &creative(773, key, source),
+        );
+        assert_eq!(
+            got,
+            [(newer::SET_CREATIVE_MODE_SLOT, creative(774, key, target))],
+            "{case}"
+        );
+    }
+}

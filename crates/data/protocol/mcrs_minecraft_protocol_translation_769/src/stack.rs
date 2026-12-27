@@ -327,7 +327,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn text_token(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         if self.down() {
-            return self.core.text(token);
+            return self.core.text(&HOVERS, token);
         }
         let mut text = self.core.saved_tag(token)?;
         let pruned = text_up(&mut text);

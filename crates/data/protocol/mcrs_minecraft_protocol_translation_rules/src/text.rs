@@ -122,6 +122,7 @@ pub enum Side {
 pub enum Place {
     Component(DataComponentType),
     Predicate(DataComponentPredicateType),
+    Sound,
 }
 
 pub struct NbtConversion {
@@ -597,6 +598,21 @@ impl NbtRules {
         true
     }
 
+    pub fn up_step(&self, tag: &mut NbtTag) -> Step {
+        let mut lost = 0;
+        if self.up_forms(tag, &mut lost) {
+            Step::Changed { lost }
+        } else {
+            Step::Kept
+        }
+    }
+
+    pub(crate) fn up_text(&self, span: &[u8]) -> bool {
+        let holds = |key: &str| span.windows(key.len()).any(|bytes| bytes == key.as_bytes());
+        !(self.conversions.is_empty() && self.key_renames.is_empty())
+            && (holds(COMPONENTS) || holds(LOCK))
+    }
+
     pub fn up_forms(&self, tag: &mut NbtTag, lost: &mut u64) -> bool {
         let mut changed = false;
         match tag {
@@ -846,6 +862,12 @@ impl SavedSink for Walker<'_> {
                 self.mapped.changed |= change != EntryChange::Kept;
             }
             Direction::Up => {
+                if table == NameTable::SoundEvent
+                    && self.rules.convert(Direction::Up, Some(Place::Sound), name) != Step::Kept
+                {
+                    self.mapped.changed = true;
+                    return Ok(());
+                }
                 let NbtTag::String(key) = name else {
                     return Ok(());
                 };

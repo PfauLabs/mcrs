@@ -1070,13 +1070,27 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         }
     }
 
-    pub fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
+    pub fn text(&mut self, rules: &NbtRules, token: Token<'a>) -> Result<(), ShapeError> {
         if self.direction() == Direction::Up {
-            return Ok(());
+            return self.text_up(rules, token);
         }
         let field = self.field(token.at, token.rest)?;
         let dropped = (self.rules.text)(self.editor, &field).map_err(|error| self.fail(error))?;
         self.count(dropped);
+        Ok(())
+    }
+
+    fn text_up(&mut self, rules: &NbtRules, text: Token<'a>) -> Result<(), ShapeError> {
+        let len = text.at.len().saturating_sub(text.rest.len());
+        if !rules.up_text(text.at.get(..len).unwrap_or_default()) {
+            return Ok(());
+        }
+        let mut tag = self.saved_tag(text)?;
+        let mut lost = 0;
+        if rules.up_forms(&mut tag, &mut lost) {
+            self.count(lost);
+            self.replace_changed(text.at, text.rest, &tag)?;
+        }
         Ok(())
     }
 

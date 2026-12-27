@@ -393,3 +393,79 @@ fn the_up_hop_maps_the_ids_of_a_hashed_stack() {
         assert_eq!(click_result(&carried), expected, "{carried:?}");
     }
 }
+
+fn named(components: &'static str) -> Vec<Part> {
+    let json = format!(
+        r#"{{"text":"t","hover_event":{{
+            "action":"show_item","id":"minecraft:apple","components":{components}
+        }}}}"#
+    );
+    vec![Component("custom_name"), Nbt(json.leak())]
+}
+
+fn lock(components: &'static str) -> Vec<Part> {
+    let json = format!(r#"{{"components":{components}}}"#);
+    vec![Component("lock"), Nbt(json.leak())]
+}
+
+fn entity_data(components: &'static str) -> Vec<Part> {
+    let json = format!(r#"{{"Item":{{"id":"minecraft:apple","components":{components}}}}}"#);
+    vec![Component("entity_data"), Var(0), Nbt(json.leak())]
+}
+
+fn block_entity_data(components: &'static str) -> Vec<Part> {
+    let json = format!(r#"{{"Items":[{{"id":"minecraft:apple","components":{components}}}]}}"#);
+    vec![Component("block_entity_data"), Var(1), Nbt(json.leak())]
+}
+
+fn bees(components: &'static str) -> Vec<Part> {
+    let json = format!(r#"{{"Item":{{"id":"minecraft:apple","components":{components}}}}}"#);
+    vec![
+        Component("bees"),
+        Var(1),
+        Var(0),
+        Nbt(json.leak()),
+        Var(1),
+        Var(2),
+    ]
+}
+
+#[test]
+fn the_up_hop_gives_each_sound_in_nbt_its_26_3_meaning() {
+    let cases: [(&str, fn(&'static str) -> Vec<Part>); 5] = [
+        ("hover in a text", named),
+        ("lock", lock),
+        ("entity data", entity_data),
+        ("block entity data", block_entity_data),
+        ("bees", bees),
+    ];
+    let sounds = [
+        (
+            r#"{"minecraft:consumable":{},"minecraft:equippable":{"slot":"head"}}"#,
+            r#"{"minecraft:consumable":{"sound":"minecraft:entity.generic.eat"},
+                "minecraft:equippable":{"slot":"head",
+                    "equip_sound":"minecraft:item.armor.equip_generic",
+                    "shearing_sound":"minecraft:item.shears.snip"}}"#,
+        ),
+        (
+            r#"{"minecraft:consumable":{"sound":"intentionally_empty"},
+                "minecraft:break_sound":"minecraft:intentionally_empty"}"#,
+            r#"{"minecraft:consumable":{},
+                "minecraft:break_sound":{"sound_id":"minecraft:intentionally_empty"}}"#,
+        ),
+        (
+            r#"{"minecraft:consumable":{"sound":{"sound_id":"minecraft:intentionally_empty"}}}"#,
+            r#"{"minecraft:consumable":{"sound":{"sound_id":"minecraft:intentionally_empty"}}}"#,
+        ),
+    ];
+    for (place, carrier) in cases {
+        for (source, target) in sounds {
+            let sent = bytes(777, &stack("apple", &[carrier(source)]));
+            assert_eq!(
+                up(&sent),
+                Ok(bytes(778, &stack("apple", &[carrier(target)]))),
+                "{place}: {source}"
+            );
+        }
+    }
+}

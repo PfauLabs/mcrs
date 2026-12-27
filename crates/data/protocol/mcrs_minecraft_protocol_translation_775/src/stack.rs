@@ -22,8 +22,8 @@ use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Component, Count, MissingComponent, NbtComponent, RecipeRules, RemovalCut,
-    StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
+    AdvancementPosition, Component, Count, MissingComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::body;
@@ -98,13 +98,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             ) => Some(Special::Holder),
             _ => None,
         }
-    }
-
-    fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
-        let down = self.hop() == Direction::Down;
-        self.core
-            .nbt_component(&body::HOVERS, component)
-            .filter(|_| down)
     }
 
     fn attributes(
@@ -213,7 +206,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn takes(&self, component: ComponentType) -> bool {
         self.special(component).is_some()
-            || self.nbt_component(component).is_some()
+            || self.core.nbt_component(&body::HOVERS, component).is_some()
             || self.core.filters_debug_stick(component)
     }
 
@@ -234,7 +227,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Some(Special::Attributes) => self.attributes(walk, root, input, level),
             Some(Special::BlockEntity) => self.block_entity(walk, root, input, level),
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            None => match self.nbt_component(component) {
+            None => match self.core.nbt_component(&body::HOVERS, component) {
                 Some(nbt) => self
                     .core
                     .convert_nbt(&body::HOVERS, nbt, walk, root, input, level),
@@ -267,6 +260,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+        self.core.text(&body::HOVERS, token)
     }
 }

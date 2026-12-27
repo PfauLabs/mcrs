@@ -25,7 +25,6 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
 use mcrs_minecraft_protocol_translation_rules::Count;
 use mcrs_minecraft_protocol_translation_rules::MissingComponent;
-use mcrs_minecraft_protocol_translation_rules::NbtComponent;
 use mcrs_minecraft_protocol_translation_rules::RecipeRules;
 use mcrs_minecraft_protocol_translation_rules::RemovalCut;
 use mcrs_minecraft_protocol_translation_rules::StackForm;
@@ -94,11 +93,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             core,
             hop,
         }
-    }
-
-    fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
-        let down = self.hop == Direction::Down;
-        self.core.nbt_component(&HOVERS, component).filter(|_| down)
     }
 
     fn insert(&mut self, at: &'a [u8], value: &impl Encode) -> Result<(), ShapeError> {
@@ -250,7 +244,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         matches!(
             self.native(component),
             Some(TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE)
-        ) || self.nbt_component(component).is_some()
+        ) || self.core.nbt_component(&HOVERS, component).is_some()
             || self.core.filters_debug_stick(component)
     }
 
@@ -268,7 +262,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.native(component) {
             Some(TOOLTIP_DISPLAY) => self.tooltip(walk, root, input, level),
             Some(CONSUMABLE | EQUIPPABLE) => self.sounds(walk, root, input, level),
-            _ => match self.nbt_component(component) {
+            _ => match self.core.nbt_component(&HOVERS, component) {
                 Some(nbt) => self
                     .core
                     .convert_nbt(&HOVERS, nbt, walk, root, input, level),
@@ -298,6 +292,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+        self.core.text(&HOVERS, token)
     }
 }

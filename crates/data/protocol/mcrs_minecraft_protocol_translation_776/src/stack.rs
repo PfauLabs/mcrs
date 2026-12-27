@@ -44,9 +44,7 @@ use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
-use mcrs_minecraft_text::field_name::COMPONENTS;
 
-const LOCK_FIELD: &str = "lock";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 
 fn component(remaps: &Remaps, source: u32) -> Option<u32> {
@@ -519,22 +517,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.remove(at, input)
     }
 
-    fn text_up(&mut self, text: Token<'a>) -> Result<(), ShapeError> {
-        let len = text.at.len().saturating_sub(text.rest.len());
-        let span = text.at.get(..len).unwrap_or_default();
-        let holds = |key: &str| span.windows(key.len()).any(|w| w == key.as_bytes());
-        if !holds(COMPONENTS) && !holds(LOCK_FIELD) {
-            return Ok(());
-        }
-        let mut tag = self.core.saved_tag(text)?;
-        let mut lost = 0;
-        if body::HOVERS.up_forms(&mut tag, &mut lost) {
-            self.core.count(lost);
-            self.core.replace_changed(text.at, text.rest, &tag)?;
-        }
-        Ok(())
-    }
-
     fn floor_use_duration(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
         let at = *input;
         let (bytes, rest) = input
@@ -647,9 +629,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        match self.hop {
-            Direction::Up => self.text_up(token),
-            Direction::Down => self.core.text(token),
-        }
+        self.core.text(&body::HOVERS, token)
     }
 }

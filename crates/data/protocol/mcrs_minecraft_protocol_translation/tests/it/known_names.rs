@@ -21,8 +21,8 @@ use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
 use serde::de::DeserializeSeed;
 
 use crate::unknown_names::{
-    CARRIERS, Carrier, Case, Client, FIXTURE, NATIVE, Stack, component_type, compound, named,
-    nbt_of, predicates_of, registry, sent,
+    CARRIERS, Carrier, Case, Client, FIXTURE, NATIVE, Stack, component_type, compound, hover_text,
+    named, nbt_of, predicates_of, registry, sent,
 };
 
 const COMPONENT_TYPES: &str = "minecraft:data_component_type";
@@ -280,6 +280,44 @@ fn returned(client: &mut Client, protocol: i32, sent: &[u8]) -> Result<Option<Ve
     Ok(Some(native))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    Carried(Carrier),
+    Hovered,
+    InBlockEntity,
+}
+
+const WAYS: [Way; 5] = [
+    Way::Carried(Carrier::Wire),
+    Way::Carried(Carrier::Container),
+    Way::Carried(Carrier::Lock),
+    Way::Hovered,
+    Way::InBlockEntity,
+];
+
+fn wrapped(way: Way, case: &Case) -> Option<Case> {
+    let stack = match way {
+        Way::Carried(_) => return None,
+        Way::Hovered => Stack::of("minecraft:custom_name", hover_text(&case.stack)),
+        Way::InBlockEntity => {
+            let items = NbtTag::List(vec![case.stack.nbt(Some(0))]);
+            let chest = compound(vec![
+                ("id", NbtTag::String("minecraft:chest".to_owned())),
+                ("Items", items),
+            ]);
+            Stack::of("minecraft:block_entity_data", chest)
+        }
+    };
+    Some(Case {
+        component: case.component.clone(),
+        name: case.name.clone(),
+        table: case.table,
+        path: case.path.clone(),
+        stack,
+        predicates: None,
+    })
+}
+
 fn round_trips<'s>(cases: impl Iterator<Item = &'s Sampled>, clients: &[i32]) -> Vec<String> {
     let cases: Vec<&Sampled> = cases.collect();
     let mut wrong = Vec::new();
@@ -290,13 +328,18 @@ fn round_trips<'s>(cases: impl Iterator<Item = &'s Sampled>, clients: &[i32]) ->
                 continue;
             }
             let mut found = BTreeSet::new();
-            for carrier in [Carrier::Wire, Carrier::Container, Carrier::Lock] {
-                if (sampled.case.predicates.is_some() && carrier != Carrier::Lock)
+            for way in WAYS {
+                let carrier = match way {
+                    Way::Carried(carrier) => carrier,
+                    Way::Hovered | Way::InBlockEntity => Carrier::Wire,
+                };
+                if (sampled.case.predicates.is_some() && way != Way::Carried(Carrier::Lock))
                     || (carrier == Carrier::Lock && sampled.case.component == LOCK)
                 {
                     continue;
                 }
-                let Some(sent) = sent(carrier, &sampled.case) else {
+                let wrapped = wrapped(way, &sampled.case);
+                let Some(sent) = sent(carrier, wrapped.as_ref().unwrap_or(&sampled.case)) else {
                     continue;
                 };
                 let mut original = sent.body.as_slice();
@@ -306,11 +349,11 @@ fn round_trips<'s>(cases: impl Iterator<Item = &'s Sampled>, clients: &[i32]) ->
                         wrong.push(format!("{protocol} {} the lock is gone", sampled.path));
                         false
                     }
-                    Ok(Some(native)) if !same_stack(carrier, &native, original) => {
-                        found.insert(format!("{carrier:?} {} != {}", hex(&native), hex(original)))
+                    Ok(Some(native)) if !same_stack(way, &native, original) => {
+                        found.insert(format!("{way:?} {} != {}", hex(&native), hex(original)))
                     }
                     Ok(_) => false,
-                    Err(problem) => found.insert(format!("{carrier:?} {problem}")),
+                    Err(problem) => found.insert(format!("{way:?} {problem}")),
                 };
             }
             if stated(&STATED_CHANGES, &sampled.path, protocol) == found.is_empty() {
@@ -321,9 +364,9 @@ fn round_trips<'s>(cases: impl Iterator<Item = &'s Sampled>, clients: &[i32]) ->
     wrong
 }
 
-fn same_stack(carrier: Carrier, left: &[u8], right: &[u8]) -> bool {
-    match carrier {
-        Carrier::Lock => locked(left) == locked(right),
+fn same_stack(way: Way, left: &[u8], right: &[u8]) -> bool {
+    match way {
+        Way::Carried(Carrier::Lock) | Way::Hovered => locked(left) == locked(right),
         _ => left == right,
     }
 }

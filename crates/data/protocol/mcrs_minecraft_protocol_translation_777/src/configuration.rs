@@ -46,7 +46,11 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     key_renames: &[],
 };
 
-static CONVERSIONS: [NbtConversion; 5] = [
+static CONVERSIONS: [NbtConversion; 6] = [
+    NbtConversion {
+        place: Place::Sound,
+        convert: empty_sound,
+    },
     NbtConversion {
         place: Place::Component(DataComponentType::EntityData),
         convert: by_value,
@@ -110,10 +114,23 @@ fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Step
 
 fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
-        Direction::Up => Step::Kept,
+        Direction::Up => HOVERS.up_step(value),
         Direction::Down => Step::Changed { lost: saved(value) },
     }
 }
+
+fn empty_sound(hop: Direction, value: &mut NbtTag) -> Step {
+    let empty = matches!(value, NbtTag::String(sound) if same_key(EMPTY_SOUND, sound));
+    if hop == Direction::Down || !empty {
+        return Step::Kept;
+    }
+    let mut direct = NbtCompound::new();
+    direct.put_string(SOUND_ID, EMPTY_SOUND.to_string());
+    *value = NbtTag::Compound(direct);
+    Step::Changed { lost: 0 }
+}
+
+const SOUND_ID: &str = "sound_id";
 
 const TYPE: &str = "type";
 

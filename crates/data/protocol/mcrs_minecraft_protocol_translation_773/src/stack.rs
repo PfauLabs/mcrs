@@ -19,8 +19,8 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, NbtComponent, RecipeRules, RemovalCut, StackForm,
-    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
+    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::saved;
@@ -108,13 +108,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn special(&self, component: ComponentType) -> Option<Special> {
         special(self.hop(), self.core.component_key(component)?)
-    }
-
-    fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
-        let down = self.hop() == Direction::Down;
-        self.core
-            .nbt_component(&saved::HOVERS, component)
-            .filter(|_| down)
     }
 
     fn record(&self, walk: WireCheck<'_>, node: NodeId) -> Result<&'static [Field], ShapeError> {
@@ -217,7 +210,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn takes(&self, component: ComponentType) -> bool {
         self.special(component).is_some()
-            || self.nbt_component(component).is_some()
+            || self.core.nbt_component(&saved::HOVERS, component).is_some()
             || self.core.filters_debug_stick(component)
     }
 
@@ -237,7 +230,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.special(component) {
             Some(Special::BlockPredicates) => self.block_predicates(walk, root, input, level),
             Some(Special::Consumable) => self.consumable(walk, root, input, level),
-            None => match self.nbt_component(component) {
+            None => match self.core.nbt_component(&saved::HOVERS, component) {
                 Some(nbt) => self
                     .core
                     .convert_nbt(&saved::HOVERS, nbt, walk, root, input, level),
@@ -267,6 +260,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+        self.core.text(&saved::HOVERS, token)
     }
 }

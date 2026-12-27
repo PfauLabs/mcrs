@@ -144,7 +144,7 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
-        Direction::Up => Step::Kept,
+        Direction::Up => HOVERS.up_step(value),
         Direction::Down => Step::Changed { lost: keys(value) },
     }
 }

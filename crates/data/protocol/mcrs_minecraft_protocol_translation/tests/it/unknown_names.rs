@@ -613,7 +613,7 @@ pub(crate) fn lock_of(case: &Case) -> NbtTag {
     NbtTag::Compound(lock)
 }
 
-fn hover_text(stack: &Stack) -> NbtTag {
+pub(crate) fn hover_text(stack: &Stack) -> NbtTag {
     let mut hover = stack.nbt(None);
     if let NbtTag::Compound(entries) = &mut hover {
         entries.put("action", string("show_item"));

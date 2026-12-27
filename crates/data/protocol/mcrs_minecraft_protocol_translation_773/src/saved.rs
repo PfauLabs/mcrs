@@ -60,7 +60,7 @@ fn consumable(hop: Direction, value: &mut NbtTag) -> Step {
 
 fn named(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
-        Direction::Up => Step::Kept,
+        Direction::Up => HOVERS.up_step(value),
         Direction::Down => Step::Changed {
             lost: keys(&HOVERS, value),
         },
