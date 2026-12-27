@@ -4,7 +4,7 @@ use flate2::Decompress;
 use crate::CompressionThreshold;
 use crate::Decode;
 use crate::VarInt;
-use crate::frame::{FrameError, PacketFrame, decompress, split_frame};
+use crate::frame::{FrameError, PacketFrame, decompress, inflate, split_frame};
 
 #[derive(Default)]
 pub struct PacketDecoder {
@@ -51,6 +51,30 @@ impl PacketDecoder {
 
     pub fn into_unread(self) -> BytesMut {
         self.buf
+    }
+}
+
+#[derive(Default)]
+pub struct PacketUnpacker {
+    inflater: Option<Decompress>,
+    packet: Vec<u8>,
+}
+
+impl PacketUnpacker {
+    pub fn unpack(&mut self, frame: &[u8]) -> Result<&[u8], FrameError> {
+        let mut stream = frame;
+        VarInt::decode(&mut stream).map_err(|_| FrameError::MalformedLength)?;
+        let len = VarInt::decode(&mut stream).map_err(|_| FrameError::MalformedDataLength)?;
+        let len = usize::try_from(len.0).map_err(|_| FrameError::MalformedDataLength)?;
+        let inflater = self.inflater.get_or_insert_with(|| Decompress::new(true));
+        self.packet.clear();
+        inflate(stream, len, inflater, &mut self.packet)?;
+        Ok(&self.packet)
+    }
+
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        self.packet.capacity()
     }
 }
 

@@ -11,7 +11,7 @@ use crate::frame::{
     DeflatedBody, FaultKind, FrameError, PacketHead, TransformFault, Translated, append_frame,
     append_headed_frame,
 };
-use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
+use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, VarInt};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -224,6 +224,73 @@ pub fn record_packets(records: &[u8]) -> impl Iterator<Item = Result<&[u8], Trun
         rest = tail.unwrap_or_default();
         Some(packet.ok_or(TruncatedRecord))
     })
+}
+
+const PACKED: CompressionThreshold = CompressionThreshold(0);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+pub enum PackedForm {
+    #[default]
+    Frame,
+    Packet,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackedPacket {
+    bytes: Bytes,
+    form: PackedForm,
+    unpacked_len: usize,
+    head: [u8; VarInt::MAX_SIZE],
+}
+
+impl PackedPacket {
+    pub fn pack(
+        packet: &[u8],
+        form: PackedForm,
+        encoder: &mut PacketEncoder,
+    ) -> Result<Self, FrameError> {
+        let bytes = match form {
+            PackedForm::Frame => {
+                encoder.clear();
+                encoder.append_encoded(packet, PACKED)?;
+                let frame = Bytes::copy_from_slice(encoder.framed());
+                encoder.clear();
+                frame
+            }
+            PackedForm::Packet => Bytes::copy_from_slice(packet),
+        };
+        let mut head = [0; VarInt::MAX_SIZE];
+        for (head, &byte) in head.iter_mut().zip(packet) {
+            *head = byte;
+        }
+        Ok(Self {
+            bytes,
+            form,
+            unpacked_len: packet.len(),
+            head,
+        })
+    }
+
+    #[must_use]
+    pub fn head(&self) -> [u8; VarInt::MAX_SIZE] {
+        self.head
+    }
+
+    #[must_use]
+    pub fn bytes(&self) -> &Bytes {
+        &self.bytes
+    }
+
+    #[must_use]
+    pub fn form(&self) -> PackedForm {
+        self.form
+    }
+
+    #[must_use]
+    pub fn unpacked_len(&self) -> usize {
+        self.unpacked_len
+    }
 }
 
 #[cfg(test)]
