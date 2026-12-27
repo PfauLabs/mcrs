@@ -104,4 +104,5 @@ def main():
             print("UPDATE", pos, names[ty], json.dumps(value))
 
 
-main()
+if __name__ == "__main__":
+    main()

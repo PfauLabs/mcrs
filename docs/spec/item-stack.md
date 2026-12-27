@@ -517,6 +517,12 @@ In `minecraft:enchantments` and `minecraft:stored_enchantments`, a reader of a w
 the entry with the unknown enchantment. It keeps the other entries of the component. A stack whose
 `id` names no item has no partial result.
 
+In `minecraft:sign_text_front` and `minecraft:sign_text_back`, a reader of a world file repairs the
+value by the table of BES-KEY-005 (`block-entity-sync.md`). For example, a value with an unknown
+`color` keeps its lines and gets the colour `black`. When that table gives the default side text, the
+reader drops the entry of the component. The stack then has the value of the prototype. Experiment
+E5 of `block-entity-sync.md` shows this paragraph for a sign stack in a chest.
+
 The experiment read a chest and an entity from a save. It used no player file and no
 `minecraft:stored_enchantments`. These two have the provenance `source_suggested`. Deviation D23
 states what the server does with a world file.
@@ -3360,6 +3366,10 @@ filtered lines are different, each writer writes them. Experiment E35 shows it: 
 form always writes `messages`, because it is necessary. The shape file gives `color` and
 `has_glowing_text` `write: always`, so the writer of the saved form always writes them too.
 
+An invalid `filtered_messages` in the saved form is not an error for any reader. The value then has
+filtered lines that are equal to `messages`. Experiment E5 of `block-entity-sync.md` shows it for a
+command argument and for a world file.
+
 For example, `{"messages":["a","b","",""]}` has the wire form
 `08 0001 61 08 0001 62 08 0000 08 0000 00 0F 00`. Each line is a String tag of network NBT. Limits:
 4 lines in each list. Equality: each field is equal. Thus the wire forms with `00` and with `01`
@@ -4173,7 +4183,8 @@ row is `source_suggested`.
 
 - **Rule**: STK-SAV-006.
 - **Reference**: a reader of a world file drops the patch entry that it cannot read and keeps the
-  stack. It drops a stack with an unknown item. The next save writes the file without them.
+  stack. It repairs an invalid side text of a sign (STK-SAV-006). It drops a stack with an unknown
+  item. The next save writes the file without the values that it dropped or repaired.
 - **mcrs**: the reader refuses the stack. An unreadable stack makes the player file unreadable
   (SAVE-PLAYER-001), and no later save writes over that file. A block entity keeps the compound of
   its stack as it is written. Reason: a load must not lose an item of a player with only a line in
