@@ -225,6 +225,29 @@ mod tests {
             &[("filtered_messages", Some(r#"["w",5,"y","z"]"#))],
             UNFILTERED,
         ),
+        (
+            "glowing flag as an Int of 256",
+            &[("has_glowing_text", Some("256"))],
+            &[],
+        ),
+        (
+            "glowing flag as a Double",
+            &[("has_glowing_text", Some("0.5d"))],
+            &[],
+        ),
+        (
+            "5 filtered messages",
+            &[("filtered_messages", Some(r#"["w","x","y","z","v"]"#))],
+            UNFILTERED,
+        ),
+        (
+            "filtered message with an invalid style field",
+            &[(
+                "filtered_messages",
+                Some(r#"[{text:"w",color:"nope"},"x","y","z"]"#),
+            )],
+            UNFILTERED,
+        ),
         ("no messages", &[("messages", None)], DEFAULT),
         (
             "3 messages",

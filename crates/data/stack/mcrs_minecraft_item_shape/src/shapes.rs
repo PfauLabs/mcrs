@@ -366,7 +366,7 @@ static NODES: [Shape; 310] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
