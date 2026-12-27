@@ -91,13 +91,13 @@ deterministic. Each request of a mind changes only its own mob, so the server do
 requests of all types together. A request can state the target that it replaces. The command does
 nothing when the component has a different value. An alert uses this.
 One system asks for no target when the stored target of a mob fails the valid target test: the
-entity does not exist, is dead, or the mob cannot attack it. It runs directly after the anger update,
-which reads the anger state and keeps it. It states the target that it replaces. Thus an invalid
-target normally stays for at most the tick in which it became invalid.
+entity does not exist, is dead, or the mob cannot attack it. It states the target that it replaces.
+It runs directly after the anger update. Thus an invalid target normally stays for at most the tick in
+which it became invalid. The clear of a lost target leaves the anger state unchanged.
 Each change triggers the event `AttackTargetChange`, and an observer can cancel it. An observer that
 cancels the change of an invalid target keeps that target in the component. Thus a goal tests the
-target with the same rule in each evaluation, and another reader that needs a valid target does the
-same.
+target with the same rule in each evaluation. The path search does not test the target. It reads only
+that a target is present, and then it selects the fall limit.
 
 A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
 the two differ, the goal stops: a plugin refused the change, or another writer changed the target.
