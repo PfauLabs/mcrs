@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::{
     NetworkSet, PreGamePass, ServerSideConnection, add_pre_game_pass,
 };
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_host::{WorldStateSources, WorldStateWriter};
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_text::Text;
@@ -26,6 +27,7 @@ impl Plugin for ShutdownPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<ShutdownRequest>();
         app.init_resource::<WorldStateWriter>();
+        app.init_resource::<GameRules>();
         app.add_systems(PostUpdate, shutdown_system.run_if(shutdown_requested));
         add_pre_game_pass(app);
         app.configure_sets(
