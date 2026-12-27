@@ -7,6 +7,31 @@ pub struct Intents {
     pub path: Option<PathIntent>,
     pub look: Option<LookIntent>,
     pub panic: Option<Panic>,
+    pub target: Option<TargetIntent>,
+    pub alert: Option<AlertIntent>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetIntent {
+    Set(EntityUuid),
+    Replace(EntityUuid),
+    Clear,
+}
+
+impl TargetIntent {
+    #[must_use]
+    pub const fn target(self) -> Option<EntityUuid> {
+        match self {
+            Self::Set(target) | Self::Replace(target) => Some(target),
+            Self::Clear => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AlertIntent {
+    pub attacker: EntityUuid,
+    pub range: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

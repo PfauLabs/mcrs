@@ -1,7 +1,13 @@
-use crate::{GoalWorld, PlayerRows};
+use crate::{AngerDuration, Candidate, CombatFacts, GoalWorld, PlayerRows, TargetCandidates};
+use alloc::vec::Vec;
 use mcrs_minecraft_goals::{KeyedGoal, KeyedRandom, MobGoals, Part};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
+
+#[derive(Debug, Default)]
+pub struct AiScratch {
+    pub(crate) targets: Vec<(f64, Candidate)>,
+}
 
 pub trait MobAi {
     fn rules(&self) -> &'static AiRules;
@@ -10,14 +16,25 @@ pub trait MobAi {
         &[]
     }
 
+    fn temperament(&self) -> Temperament {
+        Temperament::Passive
+    }
+
     fn evaluate<W, P>(
         &mut self,
         turn: &Turn<'_, W, P>,
         goals: &mut MobGoals,
         intents: &mut Intents,
+        scratch: &mut AiScratch,
     ) where
-        W: GoalWorld + ?Sized,
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Temperament {
+    Passive,
+    Neutral(AngerDuration),
 }
 
 #[derive(Debug)]
@@ -28,6 +45,7 @@ pub struct Turn<'a, W: ?Sized, P: ?Sized> {
     pub view: &'a MobView,
     pub players: &'a P,
     pub world: &'a W,
+    pub combat: CombatFacts,
 }
 
 impl<W: ?Sized, P: ?Sized> Turn<'_, W, P> {

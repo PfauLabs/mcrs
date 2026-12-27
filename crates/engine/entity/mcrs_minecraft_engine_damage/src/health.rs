@@ -6,8 +6,12 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
-use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
+use mcrs_minecraft_damage::{
+    DamageTypeRules, DyingState, HealthState, HitRecordState, HurtBy, HurtTimersState,
+};
 use mcrs_minecraft_engine_entity::Player;
+
+use crate::DamageRequest;
 
 #[derive(Component, Debug, PartialEq)]
 #[require(
@@ -101,6 +105,18 @@ impl HitRecord {
     #[must_use]
     pub const fn state(&self) -> &HitRecordState {
         &self.state
+    }
+}
+
+pub(crate) fn note_attacker(
+    mut commands: Commands,
+    request: &DamageRequest,
+    types: &DamageTypeRules,
+    tick: u64,
+) {
+    let source = &request.hit.source;
+    if let Some(hurt_by) = HurtBy::of(source, types.tags(source.damage_type), tick) {
+        commands.entity(request.target.entity).insert(hurt_by);
     }
 }
 

@@ -76,6 +76,36 @@ has an empty mind, so its plugin goals run.
 A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a
 single walk. A plugin that steers a mob for longer adds a goal with `move`.
 
+### The attack target is a component, not a part of the mind
+
+The attack target of a mob is the component `AttackTarget`. Each mob has the component, because
+`Mob` requires it. A neutral mob gets the anger state with its mind.
+A new mind removes the anger state of the old mind and asks for no target. The first mind keeps both. The target is outside the mind
+because other code reads it and writes it: an attack goal, the navigation, a plugin, an alert of
+another mob. A mind that does not use the selector has the same target.
+
+The component has one writer, the command `AttackTargetRequest`. A goal, an alert, the anger state
+and a plugin each queue it. The minds of one type queue their requests in the order of the mob UUIDs.
+The mind types run in the order of their registration. Thus the order of the requests is
+deterministic. Each request of a mind changes only its own mob, so the server does not sort the
+requests of all types together. A request can state the target that it replaces. The command does
+nothing when the component has a different value. An alert uses this.
+One system asks for no target when the stored target of a mob fails the valid target test: the
+entity does not exist, is dead, or the mob cannot attack it. It runs directly after the anger update,
+which reads the anger state and keeps it. It states the target that it replaces. Thus an invalid
+target normally stays for at most the tick in which it became invalid.
+Each change triggers the event `AttackTargetChange`, and an observer can cancel it. An observer that
+cancels the change of an invalid target keeps that target in the component. Thus a goal tests the
+target with the same rule in each evaluation, and another reader that needs a valid target does the
+same.
+
+A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
+the two differ, the goal stops: a plugin refused the change, or another writer changed the target.
+The goal does not keep a refused target. A nearest target goal can ask for it again when its interval
+draw next passes.
+
+The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take them.
+
 ## Costs
 
 - A goal of a plugin starts at the next full evaluation, 1 or 2 ticks after its wish.

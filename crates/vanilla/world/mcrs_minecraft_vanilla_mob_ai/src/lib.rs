@@ -1,5 +1,6 @@
 mod farm_animal_goals;
 mod goal_names;
+mod idle_goals;
 mod look_around;
 mod look_at_player;
 mod panic;
@@ -8,6 +9,7 @@ mod path_costs;
 mod random_position;
 mod stroll;
 mod vanilla_mob_ai_plugin;
+mod wolf_goals;
 
 pub use farm_animal_goals::FarmAnimal;
 pub use farm_animal_goals::FarmAnimalGoals;
@@ -16,3 +18,4 @@ pub use goal_names::LOOK_AT_PLAYER;
 pub use goal_names::PANIC;
 pub use goal_names::STROLL;
 pub use vanilla_mob_ai_plugin::VanillaMobAiPlugin;
+pub use wolf_goals::WolfGoals;

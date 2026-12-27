@@ -3,6 +3,7 @@ mod mob_messages;
 mod mob_plugin;
 mod mob_spawn_request;
 mod mobs;
+mod targets;
 
 pub use entity_index::EntityIndex;
 pub use mob_messages::MobSpawned;
@@ -14,3 +15,8 @@ pub use mob_spawn_request::MobSpawnRequest;
 pub use mob_spawn_request::SpawnSetup;
 pub use mobs::Mob;
 pub use mobs::MobSwing;
+pub use targets::AttackTarget;
+pub use targets::AttackTargetChange;
+pub use targets::AttackTargetRequest;
+pub use targets::ExpectedTarget;
+pub use targets::TargetCause;
