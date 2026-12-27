@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_shape_codec"
-description = "The saved and the wire codecs of an item component value, read and written by its shape"
+description = "The saved and the wire codecs of an item component value, read and written by its shape, and the walk that rewrites a saved value in place"
 version.workspace = true
 edition.workspace = true
 
