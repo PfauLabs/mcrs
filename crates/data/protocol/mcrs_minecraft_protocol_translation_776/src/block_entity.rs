@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use crate::body::{HOVERS, Way, down_tag, walk_compound};
+use crate::body::{HOVERS, down_tag, up_tag};
 
 pub(crate) fn down(root: &mut NbtCompound) -> u64 {
     let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
@@ -12,9 +12,8 @@ pub(crate) fn down(root: &mut NbtCompound) -> u64 {
 }
 
 pub(crate) fn up(root: &mut NbtCompound) {
-    walk_compound(root, Way::Up);
     let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
-    HOVERS.up_forms(&mut tag);
+    up_tag(&HOVERS, &mut tag);
     if let NbtTag::Compound(compound) = tag {
         *root = compound;
     }

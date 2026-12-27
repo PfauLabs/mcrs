@@ -1,6 +1,6 @@
 use crate::chunk::BlockRule;
 use crate::chunk::{apply_block_rules, child_mut, retain_counted};
-use crate::item_rules::{components_down, keeps_member, same_key};
+use crate::item_rules::{components_down, drop_attribute_modifiers, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_item::dialog_field::{
@@ -500,7 +500,7 @@ impl NbtRules {
     }
 
     #[must_use]
-    pub fn components(&self, item: &str, components: &mut NbtCompound) -> u64 {
+    pub(crate) fn components(&self, item: &str, components: &mut NbtCompound) -> u64 {
         let Some(mut walker) = Walker::new(self, Direction::Down) else {
             return 0;
         };
@@ -612,9 +612,11 @@ impl NbtRules {
         let Some(renamed) = renamed else {
             return false;
         };
-        let marked = key.len().saturating_sub(name.len());
-        key.truncate(marked);
-        key.push_str(renamed);
+        *key = key
+            .chars()
+            .take_while(|&mark| mark == '!')
+            .chain(renamed.chars())
+            .collect();
         true
     }
 
@@ -654,9 +656,11 @@ impl NbtRules {
         SavedSink::stack(&mut walker, item, components);
         for entry in core::mem::take(&mut components.child_tags) {
             let mut one = NbtCompound::new();
-            one.child_tags.push(entry);
-            let _ = walk_components(source.stacks, &mut one, source, &mut walker);
-            components.child_tags.append(&mut one.child_tags);
+            one.child_tags.push(entry.clone());
+            match walk_components(source.stacks, &mut one, source, &mut walker) {
+                Ok(()) => components.child_tags.append(&mut one.child_tags),
+                Err(_) => components.child_tags.push(entry),
+            }
         }
     }
 
@@ -991,6 +995,21 @@ impl SavedSink for Walker<'_> {
     }
 }
 
+#[must_use]
+pub fn attribute_modifiers_step(
+    layouts: Option<LayoutPair>,
+    hop: Direction,
+    modifiers: &mut NbtTag,
+) -> Step {
+    if hop == Direction::Up {
+        return Step::Kept;
+    }
+    match drop_attribute_modifiers(layouts, modifiers) {
+        0 => Step::Kept,
+        lost => Step::Changed { lost },
+    }
+}
+
 fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
     match tag {
         NbtTag::Compound(compound) => visit(compound),
@@ -1131,7 +1150,7 @@ impl<H: Copy> KeyWalk<H> {
             .is_some_and(|rule| source_only_sound(rule.older, key))
     }
 
-    pub fn tag(
+    pub(crate) fn tag(
         &self,
         tag: &mut NbtTag,
         hint: H,
@@ -1253,7 +1272,7 @@ impl<H: Copy, C> CompoundWalk<H, C> {
         })
     }
 
-    pub fn compound_in(
+    pub(crate) fn compound_in(
         &self,
         rules: &NbtRules,
         compound: &mut NbtCompound,

@@ -15,7 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     same_key,
 };
 
-use crate::block_entity;
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use crate::renames;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
@@ -368,6 +367,11 @@ pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
     walk(tag, Way::Down).saturating_add(keys(hovers, tag, Preferred::Item))
 }
 
+pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag) {
+    walk(tag, Way::Up);
+    hovers.up_forms(tag);
+}
+
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
     WALK.tag(hovers, tag, hint)
 }
@@ -536,19 +540,10 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Step {
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
     Step::compared(value, |value| match (hop, value) {
         (Direction::Down, value) => down_tag(&HOVERS, value),
-        (Direction::Up, NbtTag::Compound(root)) => {
-            block_entity::up(root);
+        (Direction::Up, value) => {
+            up_tag(&HOVERS, value);
             0
         }
-        (Direction::Up, NbtTag::List(list)) => {
-            for value in list {
-                if let NbtTag::Compound(root) = value {
-                    block_entity::up(root);
-                }
-            }
-            0
-        }
-        (Direction::Up, _) => 0,
     })
 }
 
@@ -667,7 +662,7 @@ fn walk(tag: &mut NbtTag, way: Way) -> u64 {
     }
 }
 
-pub(crate) fn walk_compound(compound: &mut NbtCompound, way: Way) -> u64 {
+fn walk_compound(compound: &mut NbtCompound, way: Way) -> u64 {
     let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
         if never_changes(name) {
