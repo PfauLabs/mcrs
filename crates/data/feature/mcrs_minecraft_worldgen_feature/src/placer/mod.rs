@@ -14,7 +14,7 @@ use mcrs_minecraft_volume::{
     BlockEntityVolumeMut, BlockVolumeMut, Denied, HeightVolume, Unavailable,
 };
 
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 
 #[cfg(any(test, feature = "test-support"))]
 mod box_region;
@@ -53,7 +53,7 @@ pub trait WorldGenVolume:
     BlockVolumeMut
     + HeightVolume
     + ScheduleTicks<GenerationKinds>
-    + BlockEntityVolumeMut<BlockEntity = TypedBlockEntity>
+    + BlockEntityVolumeMut<BlockEntity = SavedBlockEntity>
 {
     fn reach(&self, p: BlockPos) -> Reach {
         Reach::of(self.bounds(), p)
@@ -222,11 +222,11 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
 }
 
 pub fn set_held(
-    held: &mut Vec<TypedBlockEntity>,
+    held: &mut Vec<SavedBlockEntity>,
     at: BlockPos,
-    entity: TypedBlockEntity,
-) -> Option<TypedBlockEntity> {
-    if let Some(slot) = held.iter_mut().find(|held| held.position() == at) {
+    entity: SavedBlockEntity,
+) -> Option<SavedBlockEntity> {
+    if let Some(slot) = held.iter_mut().find(|held| held.position() == Some(at)) {
         Some(std::mem::replace(slot, entity))
     } else {
         held.push(entity);

@@ -93,13 +93,7 @@ impl StepBlockEntities<'_> {
         if replaced {
             return None;
         }
-        match block_entity_update(block_entity, state, self.blocks) {
-            Ok(update) => update.map(PacketPayload::BlockEntityData),
-            Err(error) => {
-                tracing::warn!(%error, %pos, "encoding a block entity update");
-                None
-            }
-        }
+        block_entity_update(block_entity, state, self.blocks).map(PacketPayload::BlockEntityData)
     }
 }
 

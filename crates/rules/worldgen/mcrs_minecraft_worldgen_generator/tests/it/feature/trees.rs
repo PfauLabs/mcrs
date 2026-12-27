@@ -81,7 +81,8 @@ fn a_generated_bee_nest_carries_its_occupants() -> Checked {
     )?;
     let nests: Vec<TypedBlockEntity> = region
         .values()
-        .flat_map(|merged| merged.block_entities.iter().cloned())
+        .flat_map(|merged| merged.block_entities.iter())
+        .map(|entity| entity.typed().unwrap().clone())
         .collect();
     assert!(
         !nests.is_empty(),

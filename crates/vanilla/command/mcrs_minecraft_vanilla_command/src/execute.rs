@@ -1,4 +1,3 @@
-use crate::data::saved_data;
 use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
@@ -325,7 +324,7 @@ impl ExecuteView<'_, '_> {
                     && predicate.test(entry, state)
                     && predicate.test_data(|| {
                         let entry = self.dimension.block_entity(pos)?;
-                        saved_data(entry).ok()
+                        Some(entry.saved_with_components())
                     });
                 Ok(Outcome::Boolean(passes))
             }

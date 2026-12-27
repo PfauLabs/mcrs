@@ -689,7 +689,10 @@ mod exhaustive {
                     liquid,
                 )?;
                 let spawns = run.spawns;
-                let block_entities = std::mem::take(&mut region.block_entities);
+                let block_entities = std::mem::take(&mut region.block_entities)
+                    .iter()
+                    .map(|entity| entity.typed().unwrap().clone())
+                    .collect::<Vec<_>>();
                 faults.extend(compare_chunk(
                     &format!("{label} chunk {:?}", chunk.chunk),
                     chunk,

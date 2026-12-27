@@ -12,7 +12,8 @@ use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
     BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, JigsawFront,
-    Joint, SavedItem, SignText, Text, TypedBlockEntity, Uuid, VaultConfig,
+    Joint, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid, VaultConfig,
+    apply_load_defaults,
 };
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
@@ -291,6 +292,21 @@ fn one_of_each() -> Vec<TypedBlockEntity> {
     ]
 }
 
+fn at_pos(compound: &NbtCompound) -> NbtCompound {
+    let mut placed = compound.clone();
+    for (axis, value) in ["x", "y", "z"].into_iter().zip([POS.x, POS.y, POS.z]) {
+        placed.put_int(axis, value);
+    }
+    placed
+}
+
+fn decoded(compound: NbtCompound) -> Option<TypedBlockEntity> {
+    SavedBlockEntity::read(compound, JigsawFront::default())
+        .ok()?
+        .typed()
+        .cloned()
+}
+
 #[test]
 fn every_kind_round_trips_and_is_named_by_its_id() {
     let all = one_of_each();
@@ -364,38 +380,6 @@ fn template_chest(with_table: bool) -> NbtCompound {
     }
     nbt.put_list("Items", Vec::new());
     nbt
-}
-
-#[test]
-fn a_template_chest_takes_the_placement_seed_only_beside_a_table() {
-    let seeded = TypedBlockEntity::from_template(
-        &template_chest(true),
-        POS,
-        Some(77),
-        JigsawFront::default(),
-    )
-    .unwrap()
-    .unwrap();
-    assert_eq!(
-        seeded,
-        TypedBlockEntity::chest(
-            POS,
-            "minecraft:chests/village/village_armorer".to_owned(),
-            77
-        )
-    );
-    let unseeded = TypedBlockEntity::from_template(
-        &template_chest(false),
-        POS,
-        Some(77),
-        JigsawFront::default(),
-    )
-    .unwrap()
-    .unwrap();
-    let compound = to_nbt_compound(&unseeded).unwrap();
-    assert!(compound.get("LootTableSeed").is_none());
-    assert_eq!(compound.get("Items"), Some(&NbtTag::List(Vec::new())));
-    assert_eq!(compound.get_int("x"), Some(1));
 }
 
 #[test]
@@ -493,9 +477,10 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
 fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:structure_block".to_owned());
-    assert_eq!(
-        TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default()).unwrap(),
-        None
+    assert!(
+        SavedBlockEntity::read(nbt.clone(), JigsawFront::default())
+            .unwrap()
+            .is_opaque()
     );
     assert!(TypedBlockEntity::wants_loot_seed(&template_chest(true)));
     let mut brushable = NbtCompound::new();
@@ -510,9 +495,7 @@ fn short_timers_load_as_ints_and_save_as_ints() {
     nbt.put_string("id", "minecraft:furnace".to_owned());
     nbt.put_short("cooking_time_spent", 12);
     nbt.put_byte("lit_total_time", 3);
-    let entity = TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
-        .unwrap()
-        .unwrap();
+    let entity = decoded(at_pos(&nbt)).unwrap();
     let TypedBlockEntity::Furnace(data) = &entity else {
         panic!("a furnace");
     };
@@ -535,9 +518,7 @@ fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:banner".to_owned());
     nbt.put_component("CustomName", literal);
-    let banner = TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
-        .unwrap()
-        .unwrap();
+    let banner = decoded(at_pos(&nbt)).unwrap();
     let TypedBlockEntity::Banner { custom_name, .. } = &banner else {
         panic!("a banner");
     };
@@ -545,9 +526,7 @@ fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:banner".to_owned());
     nbt.put_component("CustomName", styled.clone());
-    let banner = TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
-        .unwrap()
-        .unwrap();
+    let banner = decoded(at_pos(&nbt)).unwrap();
     let TypedBlockEntity::Banner { custom_name, .. } = &banner else {
         panic!("a banner");
     };
@@ -566,9 +545,7 @@ fn defaults_fill_what_a_template_omits() {
     let load = |id: &str| {
         let mut nbt = NbtCompound::new();
         nbt.put_string("id", id.to_owned());
-        TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
-            .unwrap()
-            .unwrap()
+        decoded(at_pos(&nbt)).unwrap()
     };
     let TypedBlockEntity::BrewingStand {
         total_brew_time,
@@ -647,9 +624,7 @@ fn a_sign_drops_filtered_messages_equal_to_its_messages() {
         front_text,
         back_text,
         ..
-    } = TypedBlockEntity::from_template(&compound, POS, None, JigsawFront::default())
-        .unwrap()
-        .unwrap()
+    } = decoded(at_pos(&compound)).unwrap()
     else {
         panic!("a sign");
     };
@@ -692,4 +667,93 @@ fn a_saved_item_list_is_kept_as_written() {
         only_items(Some(&items)),
         "the reader keeps the slot first, the unknown key and the count 100"
     );
+}
+
+fn with_unknown_keys(tag: &mut NbtTag) {
+    match tag {
+        NbtTag::Compound(compound) => with_unknown_keys_in(compound),
+        NbtTag::List(entries) => entries.iter_mut().for_each(with_unknown_keys),
+        _ => {}
+    }
+}
+
+fn with_unknown_keys_in(compound: &mut NbtCompound) {
+    for (_, child) in &mut compound.child_tags {
+        with_unknown_keys(child);
+    }
+    compound.put_int("unmodelled", 7);
+}
+
+fn sorted(tag: &NbtTag) -> NbtTag {
+    match tag {
+        NbtTag::Compound(compound) => {
+            let mut children: Vec<_> = compound
+                .child_tags
+                .iter()
+                .map(|(key, child)| (key.clone(), sorted(child)))
+                .collect();
+            children.sort_by(|a, b| a.0.cmp(&b.0));
+            let mut compound = NbtCompound::new();
+            compound.child_tags = children;
+            NbtTag::Compound(compound)
+        }
+        NbtTag::List(entries) => NbtTag::List(entries.iter().map(sorted).collect()),
+        other => other.clone(),
+    }
+}
+
+fn assert_same(actual: &NbtCompound, expected: &NbtCompound, id: &str) {
+    assert_eq!(
+        sorted(&NbtTag::Compound(actual.clone())),
+        sorted(&NbtTag::Compound(expected.clone())),
+        "{id}"
+    );
+}
+
+#[test]
+fn unknown_keys_of_every_typed_kind_survive_load_save_and_change() {
+    for entity in one_of_each() {
+        let mut stored = to_nbt_compound(&entity).unwrap();
+        apply_load_defaults(entity.kind(), &mut stored, JigsawFront::default());
+        let mut input = stored;
+        with_unknown_keys_in(&mut input);
+        let id = input.get_string("id").unwrap().to_owned();
+        let mut saved = SavedBlockEntity::read(input.clone(), JigsawFront::default()).unwrap();
+        assert!(saved.typed().is_some(), "{id}");
+        assert_same(saved.saved(), &input, &id);
+
+        saved
+            .change(|typed| typed.set_position(BlockPos::new(POS.x + 1, POS.y, POS.z)))
+            .unwrap();
+        let mut moved = input;
+        moved
+            .child_tags
+            .iter_mut()
+            .find(|(key, _)| key == "x")
+            .unwrap()
+            .1 = NbtTag::Int(POS.x + 1);
+        assert_same(saved.saved(), &moved, &id);
+    }
+}
+
+#[test]
+fn a_change_inside_a_sign_side_keeps_the_unknown_keys_of_the_side() {
+    let mut front = NbtCompound::new();
+    front.put_int("unmodelled", 7);
+    let line = NbtTag::String("a".to_owned());
+    front.put_list("messages", vec![line; 4]);
+    let mut input = NbtCompound::new();
+    input.put_string("id", "minecraft:sign".to_owned());
+    input.put_component("front_text", front);
+    let mut saved = SavedBlockEntity::read(at_pos(&input), JigsawFront::default()).unwrap();
+    saved
+        .change(|typed| {
+            if let TypedBlockEntity::Sign { front_text, .. } = typed {
+                front_text.has_glowing_text = true;
+            }
+        })
+        .unwrap();
+    let side = saved.saved().get_compound("front_text").unwrap();
+    assert_eq!(side.get_int("unmodelled"), Some(7));
+    assert_eq!(side.get("has_glowing_text"), Some(&NbtTag::Byte(1)));
 }

@@ -147,10 +147,12 @@ fn chest() -> TypedBlockEntity {
 
 fn chest_is_there(world: &mut World) -> bool {
     let chest = chest();
-    world
-        .query::<&BlockEntity>()
-        .iter(world)
-        .any(|entity| entity.0 == chest)
+    world.query::<&BlockEntity>().iter(world).any(|entity| {
+        TypedBlockEntity::from_compound(entity.0.saved())
+            .ok()
+            .as_ref()
+            == Some(&chest)
+    })
 }
 
 #[test]

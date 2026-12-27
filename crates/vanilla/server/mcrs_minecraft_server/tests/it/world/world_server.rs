@@ -9,7 +9,7 @@ use bevy_math::DVec3;
 use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
@@ -145,6 +145,7 @@ pub fn dimension_of(world: &mut World) -> Entity {
 
 pub fn place_block_entity(world: &mut World, entry: TypedBlockEntity) {
     let pos = entry.position();
+    let entry = SavedBlockEntity::from_typed(entry).expect("serialises");
     let dimension = dimension_of(world);
     let section = world
         .get::<SectionIndex>(dimension)

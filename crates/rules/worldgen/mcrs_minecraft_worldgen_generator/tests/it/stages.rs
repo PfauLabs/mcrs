@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
 use mcrs_minecraft_volume::ColumnLayout;
@@ -273,18 +273,22 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
     Ok(())
 }
 
+fn saved(typed: TypedBlockEntity) -> Checked<SavedBlockEntity> {
+    Ok(SavedBlockEntity::from_typed(typed)?)
+}
+
 #[test]
 fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let layout = ColumnLayout::new(0, 1).expect("a column extent");
     let col = ColumnPos::new(1, -1);
     let mut snapshot = flat_snapshot(col, layout, VoxelId(1));
     let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([1u16]);
-    snapshot.block_entities = vec![TypedBlockEntity::Beehive {
+    snapshot.block_entities = vec![saved(TypedBlockEntity::Beehive {
         x: 20,
         y: 7,
         z: -10,
         bees: Vec::new(),
-    }];
+    })?];
 
     let merged = merge_column(snapshot.clone(), &[], &predicates()?, &has_block_entity);
     assert_eq!(
@@ -295,11 +299,11 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let delta = Arc::new(ColumnDelta {
         source_rank: rank(col),
         writes: Vec::new(),
-        block_entities: vec![TypedBlockEntity::chest(
+        block_entities: vec![saved(TypedBlockEntity::chest(
             BlockPos::new(21, 8, -11),
             "minecraft:chests/simple_dungeon".to_owned(),
             0,
-        )],
+        ))?],
         entities: Vec::new(),
         ticks: Vec::new(),
     });
@@ -420,12 +424,17 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     let snapshot = flat_snapshot(col, layout, stone);
     let at = BlockPos::new(3, 70, 5);
     let cell = cell_index(0, LocalPos::from(at));
-    let entity =
-        |seed| TypedBlockEntity::chest(at, "minecraft:chests/simple_dungeon".to_owned(), seed);
+    let entity = |seed| {
+        saved(TypedBlockEntity::chest(
+            at,
+            "minecraft:chests/simple_dungeon".to_owned(),
+            seed,
+        ))
+    };
     let placed = Arc::new(ColumnDelta {
         source_rank: 2,
         writes: vec![(cell, chest)],
-        block_entities: vec![entity(1)],
+        block_entities: vec![entity(1)?],
         entities: Vec::new(),
         ticks: Vec::new(),
     });
@@ -437,12 +446,12 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         &predicates()?,
         &has_block_entity,
     );
-    assert_eq!(merged.block_entities, vec![entity(1)], "the chest stands");
+    assert_eq!(merged.block_entities, vec![entity(1)?], "the chest stands");
 
     let replaced = Arc::new(ColumnDelta {
         source_rank: 5,
         writes: vec![(cell, chest)],
-        block_entities: vec![entity(2)],
+        block_entities: vec![entity(2)?],
         entities: Vec::new(),
         ticks: Vec::new(),
     });
@@ -454,7 +463,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     );
     assert_eq!(
         merged.block_entities,
-        vec![entity(2)],
+        vec![entity(2)?],
         "the last entity written at a position stands alone"
     );
 
