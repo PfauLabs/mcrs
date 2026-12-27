@@ -20,12 +20,11 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{LootContext, LootInputs};
-use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
+use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch, LootSource};
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
-use mcrs_voxel::BlockPos;
 
 use crate::death_loot_table::{DeathLootTable, death_loot_table};
 use crate::mob_death_drops::MobDeathDrops;
@@ -76,13 +75,11 @@ pub(crate) fn drop_mob_loot(
                 causing_entity: causing,
                 direct_entity: direct,
             });
-            let (high, low) = uuid.0.as_u64_pair();
             let random = loot.tables.keyed_stream(KeyedSeed {
                 world: seed.0,
                 table,
-                origin: BlockPos::from(death.position),
                 tick: time.0.cast_unsigned(),
-                cause: high ^ low,
+                source: LootSource::Entity(uuid),
             });
             let outcome = random.and_then(|mut random| {
                 loot.tables.roll(

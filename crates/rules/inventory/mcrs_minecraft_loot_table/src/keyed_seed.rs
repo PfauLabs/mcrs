@@ -1,3 +1,4 @@
+use mcrs_minecraft_entity_key::{EntityUuid, mix};
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_random::fnv1a;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -8,9 +9,20 @@ use mcrs_voxel::BlockPos;
 pub struct KeyedSeed {
     pub world: u64,
     pub table: Id<LootTable>,
-    pub origin: BlockPos,
     pub tick: u64,
-    pub cause: u64,
+    pub source: LootSource,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LootSource {
+    Entity(EntityUuid),
+    Block { at: BlockPos, cause: BlockLootCause },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockLootCause {
+    Break,
+    Removal,
 }
 
 pub fn name_key(name: &str) -> u64 {
@@ -18,21 +30,25 @@ pub fn name_key(name: &str) -> u64 {
 }
 
 pub(crate) fn stream(seed: KeyedSeed, name_key: u64) -> XoroshiroRandom {
-    let key = [
-        name_key,
-        u64::from(seed.origin.x.cast_unsigned()),
-        u64::from(seed.origin.y.cast_unsigned()),
-        u64::from(seed.origin.z.cast_unsigned()),
-        seed.tick,
-        seed.cause,
-    ]
-    .into_iter()
-    .fold(mix(seed.world), |state, word| mix(state ^ word));
+    let state = [name_key, seed.tick]
+        .into_iter()
+        .fold(mix(seed.world), |state, word| mix(state ^ word));
+    let key = match seed.source {
+        LootSource::Entity(uuid) => uuid
+            .words()
+            .into_iter()
+            .fold(state, |state, word| mix(state ^ word)),
+        LootSource::Block { at, cause } => [
+            u64::from(at.x.cast_unsigned()),
+            u64::from(at.y.cast_unsigned()),
+            u64::from(at.z.cast_unsigned()),
+            match cause {
+                BlockLootCause::Break => 1,
+                BlockLootCause::Removal => 2,
+            },
+        ]
+        .into_iter()
+        .fold(state, |state, word| mix(state ^ word)),
+    };
     XoroshiroRandom::new(key)
-}
-
-fn mix(value: u64) -> u64 {
-    let value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    let value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    value ^ (value >> 31)
 }

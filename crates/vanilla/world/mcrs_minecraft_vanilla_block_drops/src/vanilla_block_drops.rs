@@ -7,12 +7,9 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, LootInputs, Tool};
-use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
+use mcrs_minecraft_loot_table::{BakedLoot, BlockLootCause, KeyedSeed, LootScratch, LootSource};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
-
-const BREAK: u64 = 1;
-const REMOVAL: u64 = 2;
 
 #[derive(Clone, Debug)]
 pub struct VanillaBlockDrops {
@@ -59,11 +56,13 @@ impl BlockDrops for VanillaBlockDrops {
         let random = loot.tables.keyed_stream(KeyedSeed {
             world: block.world_seed,
             table,
-            origin: block.at,
             tick: block.tick,
-            cause: match block.breaker {
-                Some(_) => BREAK,
-                None => REMOVAL,
+            source: LootSource::Block {
+                at: block.at,
+                cause: match block.breaker {
+                    Some(_) => BlockLootCause::Break,
+                    None => BlockLootCause::Removal,
+                },
             },
         });
         let mut stacks = Vec::new();
