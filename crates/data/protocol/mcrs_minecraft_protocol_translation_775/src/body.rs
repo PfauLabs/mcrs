@@ -44,7 +44,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
         holds: |key| part_index(key).is_some(),
         convert: reshape_entity_predicate,
     }],
-    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],

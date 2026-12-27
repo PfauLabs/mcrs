@@ -35,7 +35,6 @@ const fn rules(fields: &'static [FieldRule]) -> NbtRules {
         texts: TextForm::Nbt,
         stack: None,
         conversions: &CONVERSIONS,
-        uuid: None,
         atlases: &[],
         objects: ObjectContent::Keep,
         removed_clicks: &[],

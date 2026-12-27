@@ -10,7 +10,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
 
-use crate::saved_walk::{SavedSink, walk_saved};
+use crate::saved_walk::{SavedSink, TextPlace, walk_saved};
 use crate::stack_key::TAG_MARKER;
 
 const TAG: u8 = b'#';
@@ -183,7 +183,7 @@ impl<L: NameLookup> SavedSink for Listing<'_, L> {
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         self.replaced |= walk_tag(text, self.names);
         Ok(())
     }

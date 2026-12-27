@@ -40,7 +40,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     stack: Some(component_form::tooltip),
     conversions: &component_form::CONVERSIONS,
     fields: &[],
-    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],

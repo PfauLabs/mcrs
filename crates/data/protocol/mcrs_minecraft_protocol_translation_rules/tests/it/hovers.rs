@@ -39,7 +39,6 @@ fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRul
         stack: Some(stack),
         conversions: &[],
         fields: &[],
-        uuid: None,
         atlases: &[AtlasSubstitute {
             atlas: "minecraft:new_atlas",
             substitute: "minecraft:old_atlas",

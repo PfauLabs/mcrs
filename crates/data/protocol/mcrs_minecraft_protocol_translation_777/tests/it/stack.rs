@@ -505,6 +505,7 @@ fn a_hover_with_no_valid_id_or_count_or_uuid_leaves_its_text_going_up() {
         r#"{"action":"show_entity","id":5,"uuid":"00000000-0000-0000-0000-000000000001"}"#,
         r#"{"action":"show_entity","id":"minecraft:pig"}"#,
         r#"{"action":"show_entity","id":"minecraft:pig","uuid":"x"}"#,
+        r#"{"action":"show_entity","id":"Not An Id","uuid":"00000000-0000-0000-0000-000000000001"}"#,
     ];
     for hover in refused {
         assert_eq!(up(&sent(777, hover)), Ok(kept(778)), "{hover}");

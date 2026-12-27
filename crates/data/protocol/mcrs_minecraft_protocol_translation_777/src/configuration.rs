@@ -42,7 +42,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
         holds: |key| key == FLUIDS,
         convert: fluid_predicate,
     }],
-    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],

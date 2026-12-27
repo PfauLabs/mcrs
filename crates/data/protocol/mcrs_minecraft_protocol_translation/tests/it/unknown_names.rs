@@ -13,7 +13,8 @@ use mcrs_minecraft_item_shape::{
     ShapeError, ShapeTable, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
-    Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack, write_wire,
+    Saved, SavedPlace, SavedSeed, SavedSink, TextPlace, read_wire, walk_saved, walk_stack,
+    write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::BinaryReadGuard;
@@ -147,7 +148,7 @@ impl SavedSink for Entries {
         Ok(())
     }
 
-    fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, _: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         Ok(())
     }
 
@@ -1152,7 +1153,7 @@ impl SavedSink for Sink<'_, '_> {
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         self.0.hovers(text);
         Ok(())
     }

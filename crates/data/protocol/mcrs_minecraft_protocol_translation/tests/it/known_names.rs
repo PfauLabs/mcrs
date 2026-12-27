@@ -524,6 +524,7 @@ struct Refusal {
     key: &'static str,
     bad: &'static str,
     drops: bool,
+    lost: u64,
 }
 
 const REFUSALS: [Refusal; 6] = [
@@ -535,6 +536,7 @@ const REFUSALS: [Refusal; 6] = [
         key: "minecraft:damage",
         bad: r#""x""#,
         drops: false,
+        lost: 1,
     },
     Refusal {
         name: "predicates key",
@@ -544,6 +546,7 @@ const REFUSALS: [Refusal; 6] = [
         key: "minecraft:damage",
         bad: r#""x""#,
         drops: false,
+        lost: 1,
     },
     Refusal {
         name: "lock entry",
@@ -553,6 +556,7 @@ const REFUSALS: [Refusal; 6] = [
         key: "items",
         bad: "5",
         drops: true,
+        lost: 1,
     },
     Refusal {
         name: "stack in block entity data",
@@ -562,6 +566,7 @@ const REFUSALS: [Refusal; 6] = [
         key: "minecraft:damage",
         bad: r#""x""#,
         drops: false,
+        lost: 1,
     },
     Refusal {
         name: "lenient range of a sound",
@@ -571,6 +576,7 @@ const REFUSALS: [Refusal; 6] = [
         key: "range",
         bad: r#""far""#,
         drops: false,
+        lost: 0,
     },
     Refusal {
         name: "lenient duration of a stew effect",
@@ -580,6 +586,7 @@ const REFUSALS: [Refusal; 6] = [
         key: "duration",
         bad: r#""long""#,
         drops: false,
+        lost: 0,
     },
 ];
 
@@ -665,7 +672,7 @@ fn a_refused_value_goes_with_its_smallest_holder() {
             let before = client.counters();
             let got = cursor_stack(&mut client, protocol, &bad);
             let lost = client.counters().since(&before);
-            if (&got, lost.degraded, lost.pruned) != (&want, 1, 0) {
+            if (&got, lost.degraded, lost.pruned) != (&want, refusal.lost, 0) {
                 wrong.push(format!(
                     "{protocol} down {name}: same {}, degraded {}, pruned {}",
                     got == want,
@@ -678,7 +685,7 @@ fn a_refused_value_goes_with_its_smallest_holder() {
             let before = client.counters();
             let got = created(&mut client, protocol, &spoiled_stack(&carried, refusal));
             let lost = client.counters().since(&before);
-            if (&got, lost.degraded, lost.pruned) != (&want, 0, 1) {
+            if (&got, lost.degraded, lost.pruned) != (&want, 0, refusal.lost) {
                 wrong.push(format!(
                     "{protocol} up {name}: same {}, degraded {}, pruned {}",
                     got == want,

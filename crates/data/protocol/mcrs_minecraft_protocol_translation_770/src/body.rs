@@ -45,7 +45,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     stack: None,
     conversions: &CONVERSIONS,
     fields: &[],
-    uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &["show_dialog", "custom"],

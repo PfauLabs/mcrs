@@ -15,7 +15,9 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
-use mcrs_minecraft_item_shape_codec::{SavedSink, walk_components, walk_saved, walk_stack};
+use mcrs_minecraft_item_shape_codec::{
+    SavedSink, TextPlace, walk_components, walk_saved, walk_stack,
+};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -142,7 +144,6 @@ pub struct NbtRules {
     pub stack: Option<fn(Direction, Option<&str>, &mut NbtCompound) -> u64>,
     pub conversions: &'static [ValueRule],
     pub fields: &'static [FieldRule],
-    pub uuid: Option<fn(Option<&NbtTag>) -> bool>,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
@@ -181,20 +182,24 @@ impl NbtRules {
         if !marked {
             return Ok(0);
         }
-        let (mapped, lost) = self.map_nbt(text.bytes(), Self::walk)?;
+        let (mapped, lost) = self.map_nbt(text.bytes(), |hovers, tag, lost| {
+            hovers.walk(tag, TextPlace::Other, lost);
+        })?;
         e.replace_changed(text, &mapped)?;
         Ok(lost)
     }
 
     pub fn tree(&self, hop: Direction, text: &mut NbtTag) -> u64 {
         match hop {
-            Direction::Down => {
-                let mut lost = 0;
-                self.walk(text, &mut lost);
-                lost
-            }
+            Direction::Down => self.down(text, TextPlace::Other),
             Direction::Up => self.up_forms(text),
         }
+    }
+
+    fn down(&self, text: &mut NbtTag, place: TextPlace) -> u64 {
+        let mut lost = 0;
+        self.walk(text, place, &mut lost);
+        lost
     }
 
     pub(crate) fn optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
@@ -243,8 +248,7 @@ impl NbtRules {
             to_nbt_tag(&text).map_err(|_| TranslateError::Internal)?
         };
         let read = tag.clone();
-        let mut lost = 0;
-        self.walk(&mut tag, &mut lost);
+        let lost = self.down(&mut tag, TextPlace::Other);
         if tag == read {
             return Ok(0);
         }
@@ -318,9 +322,11 @@ impl NbtRules {
             .saturating_add(self.optional_text(e)?))
     }
 
-    fn walk(&self, tag: &mut NbtTag, lost: &mut u64) {
+    fn walk(&self, tag: &mut NbtTag, place: TextPlace, lost: &mut u64) {
         match tag {
-            NbtTag::List(texts) => texts.iter_mut().for_each(|text| self.walk(text, lost)),
+            NbtTag::List(texts) => texts
+                .iter_mut()
+                .for_each(|text| self.walk(text, place, lost)),
             NbtTag::Compound(text) => {
                 if self.objects == ObjectContent::Literal && literal_object(text) {
                     *lost = lost.saturating_add(1);
@@ -329,9 +335,9 @@ impl NbtRules {
                 let mut silenced = false;
                 for (name, child) in &mut text.child_tags {
                     match (name.as_str(), child) {
-                        (EXTRA | WITH | SEPARATOR, child) => self.walk(child, lost),
+                        (EXTRA | WITH | SEPARATOR, child) => self.walk(child, place, lost),
                         (HOVER_EVENT, NbtTag::Compound(hover)) => {
-                            removed |= self.hover(hover, lost).is_err();
+                            removed |= self.hover(hover, place, lost).is_err();
                         }
                         (CLICK_EVENT, NbtTag::Compound(click)) => {
                             if self.removes_click(click) {
@@ -388,7 +394,6 @@ impl NbtRules {
             }
             WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
             WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
-            WireString::Value(value) if value == SHOW_ENTITY.as_bytes() => self.uuid.is_some(),
             WireString::Value(value) => match value.strip_prefix(NAMESPACE.as_bytes()) {
                 Some(bare) => bare == SHOW_DIALOG.as_bytes() || self.substitutes_entity(value),
                 None => value == SHOW_DIALOG.as_bytes(),
@@ -405,7 +410,12 @@ impl NbtRules {
             })
     }
 
-    fn hover(&self, hover: &mut NbtCompound, lost: &mut u64) -> Result<(), Refused> {
+    fn hover(
+        &self,
+        hover: &mut NbtCompound,
+        place: TextPlace,
+        lost: &mut u64,
+    ) -> Result<(), Refused> {
         let action = match hover.get_string(ACTION) {
             Some(SHOW_ITEM) => Action::Item,
             Some(SHOW_ENTITY) => Action::Entity,
@@ -415,14 +425,14 @@ impl NbtRules {
         if action == Action::Item {
             return self.item(hover, lost);
         }
-        if action == Action::Entity && self.uuid.is_some_and(|accepts| !accepts(hover.get(UUID))) {
+        if action == Action::Entity && place != TextPlace::Other && !names_entity(hover) {
             return Err(Refused);
         }
         for (name, child) in &mut hover.child_tags {
             match (action, name.as_str(), child) {
                 (Action::Entity, ID, NbtTag::String(key)) => self.key(ENTITY_TYPE, key),
                 (Action::Entity, NAME, text) | (Action::Text, VALUE, text) => {
-                    self.walk(text, lost);
+                    self.walk(text, place, lost);
                 }
                 _ => {}
             }
@@ -452,8 +462,12 @@ impl NbtRules {
 
     #[must_use]
     pub fn json(&self, text: &mut NbtTag) -> Option<u64> {
+        self.json_at(text, TextPlace::Other)
+    }
+
+    fn json_at(&self, text: &mut NbtTag, place: TextPlace) -> Option<u64> {
         remove_hovers(text, HOVER_EVENT);
-        let lost = self.tree(Direction::Down, text);
+        let lost = self.down(text, place);
         *text = NbtTag::String(text_to_json(text).ok()?);
         Some(lost)
     }
@@ -668,9 +682,7 @@ impl NbtRules {
                     *lost = lost.saturating_add(dropped);
                     return true;
                 }
-                Some(SHOW_ENTITY)
-                    if hover.get_string(ID).is_none() || !valid_uuid(hover.get(UUID)) =>
-                {
+                Some(SHOW_ENTITY) if !names_entity(hover) => {
                     *lost = lost.saturating_add(1);
                     return false;
                 }
@@ -722,7 +734,7 @@ impl NbtRules {
     fn dialog(&self, dialog: &mut NbtCompound, lost: &mut u64) {
         dialog.child_tags.retain_mut(|(name, child)| {
             match name.as_str() {
-                TITLE | EXTERNAL_TITLE => self.walk(child, lost),
+                TITLE | EXTERNAL_TITLE => self.walk(child, TextPlace::Dialog, lost),
                 BODY => return self.body(child, lost),
                 INPUTS => each(child, |input| self.input(input, lost)),
                 ACTION | YES | NO | EXIT_ACTION | ACTIONS => {
@@ -750,7 +762,7 @@ impl NbtRules {
         let dropped = *lost;
         for (name, child) in &mut element.child_tags {
             match (name.as_str(), child) {
-                (CONTENTS, text) => self.walk(text, lost),
+                (CONTENTS, text) => self.walk(text, TextPlace::Dialog, lost),
                 (mcrs_minecraft_item::dialog_field::ITEM, NbtTag::Compound(item)) => {
                     if self.item(item, lost).is_err() {
                         *lost = dropped.saturating_add(1);
@@ -760,7 +772,7 @@ impl NbtRules {
                 (DESCRIPTION, NbtTag::Compound(message)) if message.get(CONTENTS).is_some() => {
                     self.element(message, lost);
                 }
-                (DESCRIPTION, text) => self.walk(text, lost),
+                (DESCRIPTION, text) => self.walk(text, TextPlace::Dialog, lost),
                 _ => {}
             }
         }
@@ -770,11 +782,11 @@ impl NbtRules {
     fn input(&self, input: &mut NbtCompound, lost: &mut u64) {
         for (name, child) in &mut input.child_tags {
             match name.as_str() {
-                LABEL => self.walk(child, lost),
+                LABEL => self.walk(child, TextPlace::Dialog, lost),
                 OPTIONS => each(child, |option| {
                     for (name, display) in &mut option.child_tags {
                         if name == DISPLAY {
-                            self.walk(display, lost);
+                            self.walk(display, TextPlace::Dialog, lost);
                         }
                     }
                 }),
@@ -786,7 +798,7 @@ impl NbtRules {
     fn button(&self, button: &mut NbtCompound, lost: &mut u64) {
         for (name, child) in &mut button.child_tags {
             match (name.as_str(), child) {
-                (LABEL | TOOLTIP, text) => self.walk(text, lost),
+                (LABEL | TOOLTIP, text) => self.walk(text, TextPlace::Dialog, lost),
                 (ACTION, NbtTag::Compound(action)) => self.click(action, TYPE, lost),
                 _ => {}
             }
@@ -894,13 +906,16 @@ impl SavedSink for Walker<'_> {
         kept
     }
 
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut NbtTag, place: TextPlace) -> Result<(), ShapeError> {
         match (self.hop, self.rules.texts) {
             (Direction::Down, TextForm::Json { .. }) if self.json => {
-                let lost = self.rules.json(text).ok_or(ShapeError::Malformed)?;
+                let lost = self
+                    .rules
+                    .json_at(text, place)
+                    .ok_or(ShapeError::Malformed)?;
                 self.lose(lost);
             }
-            (Direction::Down, _) => self.rules.walk(text, &mut self.lost),
+            (Direction::Down, _) => self.rules.walk(text, place, &mut self.lost),
             (Direction::Up, TextForm::Json { read_json, .. }) if self.json => {
                 let lost = read_json(text);
                 self.lose(lost);
@@ -1022,7 +1037,14 @@ fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
     }
 }
 
-pub fn valid_uuid(value: Option<&NbtTag>) -> bool {
+fn names_entity(hover: &NbtCompound) -> bool {
+    hover
+        .get_string(ID)
+        .is_some_and(|id| ResourceLocation::parse(id).is_some())
+        && valid_uuid(hover.get(UUID))
+}
+
+fn valid_uuid(value: Option<&NbtTag>) -> bool {
     match value {
         Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
         Some(NbtTag::List(ints)) => {

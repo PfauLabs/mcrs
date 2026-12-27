@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey,
-    SoundRule, TextForm, ValueRule, full_key, substitute_key, valid_uuid,
+    SoundRule, TextForm, ValueRule, full_key, substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
@@ -24,7 +24,6 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     stack: None,
     conversions: &CONVERSIONS,
     fields: &[],
-    uuid: Some(valid_uuid),
     atlases: &[],
     objects: ObjectContent::Literal,
     removed_clicks: &[],

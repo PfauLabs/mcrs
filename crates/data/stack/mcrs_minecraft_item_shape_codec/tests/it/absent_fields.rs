@@ -8,7 +8,7 @@ use mcrs_minecraft_item_shape::{
     SHAPES_771, SHAPES_772, SHAPES_773, SHAPES_774, SHAPES_775, SHAPES_776, SHAPES_777, Shape,
     ShapeError, ShapeTable, Tag,
 };
-use mcrs_minecraft_item_shape_codec::{SavedSink, walk_components, walk_saved};
+use mcrs_minecraft_item_shape_codec::{SavedSink, TextPlace, walk_components, walk_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
@@ -116,7 +116,7 @@ impl SavedSink for Strict {
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         match text {
             NbtTag::Compound(map)
                 if map.get("text").is_none() && map.get("translate").is_none() =>
