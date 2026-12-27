@@ -9836,6 +9836,7 @@ dependencies = [
 name = "mcrs_minecraft_item_shape_codec"
 version = "0.6.0"
 dependencies = [
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",

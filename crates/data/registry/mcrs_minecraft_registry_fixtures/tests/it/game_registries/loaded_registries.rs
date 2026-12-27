@@ -13,9 +13,12 @@ use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
 use mcrs_minecraft_instrument::InstrumentValue;
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item::PaintingVariantValue;
-use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
+use mcrs_minecraft_item::dialog::ResolvedDialog;
+use mcrs_minecraft_item_shape_codec::{Action, DialogBody, Input};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{
     ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
 };
@@ -357,7 +360,7 @@ fn an_unknown_field_of_a_synced_value_is_ignored() {
         r#"{"sound_event":"minecraft:item.goat_horn.sound.0","use_duration":7.0,"range":256.0,
             "description":"d","volume":1.0}"#,
     );
-    ignores::<Dialog>(
+    ignores::<ResolvedDialog>(
         r#"{"type":"minecraft:notice","title":"t",
             "inputs":[{"key":"k","label":"L","type":"minecraft:boolean"}],
             "action":{"label":"x","action":{"type":"minecraft:run_command","command":"x"}}}"#,
@@ -480,6 +483,14 @@ where
 {
     let value: T = read_named(test_registries(), json).unwrap_or_else(|e| panic!("{json}: {e}"));
     let text = serde_json::to_string(&write_named(test_registries(), &value)).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+fn round_trip_read<T: serde::de::DeserializeOwned + serde::Serialize>(
+    json: &str,
+) -> serde_json::Value {
+    let value: T = serde_json::from_str(json).unwrap_or_else(|e| panic!("{json}: {e}"));
+    let text = serde_json::to_string(&value).unwrap();
     serde_json::from_str(&text).unwrap()
 }
 
@@ -628,26 +639,26 @@ const ACTION_SAMPLES: &[(&str, &str)] = &[
 fn every_dialog_type_round_trips() {
     assert_samples_round_trip(
         "minecraft:dialog_type",
-        round_trip_named::<Dialog>,
+        round_trip_named::<ResolvedDialog>,
         DIALOG_SAMPLES,
     );
     assert_samples_round_trip(
         "minecraft:dialog_body_type",
-        round_trip_named::<DialogBody>,
+        round_trip_read::<DialogBody<ItemValue<Named>>>,
         BODY_SAMPLES,
     );
     assert_samples_round_trip(
         "minecraft:input_control_type",
-        round_trip_named::<Input>,
+        round_trip_read::<Input<ItemValue<Named>>>,
         INPUT_SAMPLES,
     );
     assert_samples_round_trip(
         "minecraft:dialog_action_type",
-        round_trip_named::<Action>,
+        round_trip_read::<Action<ItemValue<Named>>>,
         ACTION_SAMPLES,
     );
 
-    let read = |json: &str| round_trip_named::<Dialog>(json);
+    let read = |json: &str| round_trip_named::<ResolvedDialog>(json);
     assert_eq!(
         read(
             r#"{"type":"minecraft:notice","title":"t",
@@ -795,7 +806,7 @@ fn a_dialog_value_outside_its_range_fails() {
 
 #[test]
 fn dialog_values_are_synced_with_the_tags_the_game_writes() {
-    let dialog = synced_named::<Dialog>(
+    let dialog = synced_named::<ResolvedDialog>(
         r#"{"type":"minecraft:multi_action","title":"Pick",
             "actions":[{"label":"A","width":100,
                 "action":{"type":"minecraft:change_page","page":2}}],
