@@ -1070,9 +1070,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
             } else {
                 Some(frames.time_out())
             };
-            let ended = end.send_stop(stop);
-            let written = writer.write(&mut frames).await;
-            ended.and(written)?;
+            writer.write(&mut frames, end.send_stop(stop)).await?;
             writer.flush().await?;
         }
         let next = batches.next();
@@ -1083,9 +1081,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 frames = framed.writer;
                 let stop = framed.stop;
                 let stops = stop.is_some();
-                let ended = end.send_stop(stop);
-                let written = writer.write(&mut frames).await;
-                ended.and(written)?;
+                writer.write(&mut frames, end.send_stop(stop)).await?;
                 if stops {
                     return Ok(());
                 }
@@ -1126,6 +1122,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
     async fn write<T: FrameTransform>(
         &mut self,
         frames: &mut FrameWriter<T>,
+        ended: Result<(), EndReason>,
     ) -> Result<(), EndReason> {
         let made = frames.take_frames();
         count(&self.link, |traffic| {
@@ -1137,7 +1134,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
             });
         };
         let step = pin!(frames.write_to(&mut self.sink, count_sent));
-        in_time(self.stall, step).await
+        ended.and(in_time(self.stall, step).await)
     }
 
     async fn frame<T: FrameTransform>(
