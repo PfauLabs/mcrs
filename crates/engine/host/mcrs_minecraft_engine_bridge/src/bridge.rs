@@ -1,8 +1,7 @@
 use bevy_ecs::schedule::ScheduleLabel;
 
-use bevy_ecs::entity::{Entity, EntityIndexSet};
+use bevy_ecs::entity::{Entity, EntityIndexMap, EntityIndexSet};
 use bevy_ecs::message::Messages;
-use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Local, Query, Res, ResMut};
 use bevy_ecs::world::World;
@@ -10,19 +9,49 @@ use bevy_ecs::world::World;
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct OutboundFlush;
 
-pub type BridgeFrames = SharedFrames<Transform>;
+#[derive(Resource, Default)]
+pub struct BridgeFrames {
+    pub(crate) shared: SharedFrames<Transform>,
+    pub(crate) open: Vec<OpenFrames>,
+}
+
+impl BridgeFrames {
+    #[must_use]
+    pub fn size(&self) -> SharedFramesSize {
+        self.shared.size()
+    }
+}
 
 #[derive(Resource, Default)]
 pub struct PendingConnections {
     pub(crate) connections: Vec<Entity>,
     pub(crate) visiting: EntityIndexSet,
     pub(crate) leaving: EntityIndexSet,
-    pub(crate) scenery: Vec<(Entity, SceneryReport)>,
+    pub(crate) waiting: EntityIndexMap<PacketKey>,
+    pub(crate) ended_sources: Vec<PacketKey>,
+    pub(crate) rows: RowForms,
+    pub(crate) scratch: DispatchScratch,
+    pub(crate) scenery: Vec<(PlayerSession, SceneryReport)>,
     pub batches: CrowdBatches,
 }
 
+pub(crate) struct OpenFrames {
+    pub(crate) forms: PlannedForms<Transform>,
+    pub(crate) task: WakingTask<MadeFrames<Transform>>,
+}
+
 impl PendingConnections {
-    fn report(&mut self, connection: Entity, report: SceneryReport) {
+    pub fn take_scenery(&mut self) -> Option<Vec<(PlayerSession, SceneryReport)>> {
+        (!self.scenery.is_empty()).then(|| mem::take(&mut self.scenery))
+    }
+
+    fn list(&mut self, connection: Entity, queue: &OutboundQueue) {
+        if !queue.has_unplanned() {
+            self.connections.push(connection);
+        }
+    }
+
+    fn report(&mut self, session: PlayerSession, report: SceneryReport) {
         if let SceneryReport::Held { place, bytes } = report
             && let Some((
                 last,
@@ -31,11 +60,11 @@ impl PendingConnections {
                     bytes: sum,
                 },
             )) = self.scenery.last_mut()
-            && (*last, *held) == (connection, place)
+            && (*last, *held) == (session, place)
         {
             *sum = sum.saturating_add(bytes);
         } else {
-            self.scenery.push((connection, report));
+            self.scenery.push((session, report));
         }
     }
 }
@@ -60,29 +89,9 @@ pub(crate) fn release_scenery(
         if let Some(connection) = connection
             && let Ok(mut queue) = queues.get_mut(connection)
         {
-            if queue.is_empty() {
-                pending.connections.push(connection);
-            }
+            pending.list(connection, &queue);
             queue.release(join, part);
         }
-    }
-}
-
-pub fn report_scenery(world: &mut World, send: impl Fn(&mut World, PlayerSession, SceneryReport)) {
-    let Some(mut pending) = world.get_resource_mut::<PendingConnections>() else {
-        return;
-    };
-    let mut reports = mem::take(&mut pending.scenery);
-    for (connection, report) in reports.drain(..) {
-        let session = world
-            .get::<HostAnchorRef>(connection)
-            .and_then(|anchor| world.get::<Session>(anchor.0));
-        if let Some(&Session(session)) = session {
-            send(world, session, report);
-        }
-    }
-    if let Some(mut pending) = world.get_resource_mut::<PendingConnections>() {
-        pending.scenery = reports;
     }
 }
 
@@ -105,9 +114,9 @@ pub fn run_outbound_flush(world: &mut World) {
 }
 
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, WakingTask};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_network::SharedFrames;
+use mcrs_minecraft_network::{MadeFrames, PacketKey, PlannedForms, SharedFrames, SharedFramesSize};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, write_raw_record, write_record};
@@ -118,12 +127,13 @@ use std::slice;
 use tracing::{debug, warn};
 
 use crate::bridge_queue::OutboundQueue;
-use crate::crowd_batches::CrowdBatches;
+use crate::crowd_batches::{CrowdBatches, RowForms};
+use crate::dispatch::DispatchScratch;
 use crate::equal_packets::{EqualPackets, KeptRuns};
 use crate::held_scenery::{SceneryKind, SceneryRelease, SceneryReport};
 use crate::payload_text::{Encoding, PacketBuffer, Texts};
 use crate::queued_packet::{PacketRun, QueuedPacket, encode_once, payload_kind};
-use crate::session::{HostAnchorRef, SessionConnection};
+use crate::session::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
@@ -133,7 +143,7 @@ const MAX_RUN_BYTES: usize = 64 * 1024;
 
 #[derive(Default)]
 pub struct OutboundScratch {
-    recipients: Vec<Entity>,
+    recipients: Vec<Recipient>,
     buffer: PacketBuffer,
     run: RunBuffer,
     equal: EqualPackets,
@@ -141,14 +151,16 @@ pub struct OutboundScratch {
     text: [Vec<u8>; 3],
 }
 
+type Recipient = (PlayerSession, Entity);
+
 type PlacedSessions<'w, 's> = Query<
     'w,
     's,
     (
+        &'static Session,
         &'static mut SessionPlacement,
         Option<&'static SessionConnection>,
     ),
-    With<Session>,
 >;
 
 pub fn bridge_outbound(
@@ -236,12 +248,12 @@ pub fn bridge_outbound(
                 continue;
             }
         };
-        for &connection in rest {
+        for &recipient in rest {
             push_to_connection(
                 queues.reborrow(),
                 &mut telemetry,
                 &mut pending,
-                connection,
+                recipient,
                 packet.clone(),
                 kind,
             );
@@ -264,14 +276,16 @@ fn resolve_recipients(
     anchors: &SessionAnchors,
     mut sessions: PlacedSessions,
     states: &Query<&ConnectionState>,
-    recipients: &mut Vec<Entity>,
+    recipients: &mut Vec<Recipient>,
 ) -> u64 {
     let disconnects = matches!(msg.data, PacketPayload::Disconnect { .. });
-    let reached = |placement: &SessionPlacement, connection: Option<&SessionConnection>| {
+    let reached = |session: PlayerSession,
+                   placement: &SessionPlacement,
+                   connection: Option<&SessionConnection>| {
         let connection = connection?.entity();
         let in_play = placement.place().attached().is_some()
             && states.get(connection).ok() == Some(&ConnectionState::Game);
-        (disconnects || in_play).then_some(connection)
+        (disconnects || in_play).then_some((session, connection))
     };
     let named = match &msg.target {
         PacketTarget::SinglePlayer(session) => slice::from_ref(session),
@@ -280,20 +294,22 @@ fn resolve_recipients(
             recipients.extend(
                 sessions
                     .iter()
-                    .filter(|(placement, _)| {
+                    .filter(|(_, placement, _)| {
                         let place = placement.place();
                         place.in_world() && place.dim() == Some(*dim)
                     })
-                    .filter_map(|(placement, connection)| reached(placement, connection)),
+                    .filter_map(|(&Session(session), placement, connection)| {
+                        reached(session, placement, connection)
+                    }),
             );
             return 0;
         }
         PacketTarget::AllPlayers => {
-            recipients.extend(
-                sessions
-                    .iter()
-                    .filter_map(|(placement, connection)| reached(placement, connection)),
-            );
+            recipients.extend(sessions.iter().filter_map(
+                |(&Session(session), placement, connection)| {
+                    reached(session, placement, connection)
+                },
+            ));
             return 0;
         }
     };
@@ -304,15 +320,15 @@ fn resolve_recipients(
         }
         let mut place = None;
         if let Some(anchor) = anchors.get(session)
-            && let Ok((mut placement, connection)) = sessions.get_mut(anchor)
+            && let Ok((_, mut placement, connection)) = sessions.get_mut(anchor)
         {
             if let (PacketPayload::PlayerLogin(_), Place::Joining(dim)) =
                 (&msg.data, placement.place())
             {
                 placement.set(Place::InDim(dim));
             }
-            if let Some(connection) = reached(&placement, connection) {
-                recipients.push(connection);
+            if let Some(recipient) = reached(session, &placement, connection) {
+                recipients.push(recipient);
                 continue;
             }
             place = Some(placement.place());
@@ -456,7 +472,7 @@ fn push_to_connection(
     mut queues: Query<'_, '_, &mut OutboundQueue>,
     telemetry: &mut BridgeTelemetry,
     pending: &mut PendingConnections,
-    connection: Entity,
+    (session, connection): Recipient,
     packet: QueuedPacket,
     kind: Option<SceneryKind>,
 ) {
@@ -466,29 +482,23 @@ fn push_to_connection(
             .saturating_add(packet.count() as u64);
         return;
     };
-    if let Some(place) = kind.and_then(|kind| queue.scenery.place_of(kind)) {
-        let bytes = packet.byte_len();
-        pending.report(connection, SceneryReport::Held { place, bytes });
-        queue.scenery.hold(place, packet);
-        if queue.scenery.is_full() {
-            if queue.is_empty() {
-                pending.connections.push(connection);
-            }
+    if let Some(place) = kind.and_then(|kind| queue.place_of(kind)) {
+        let bytes = packet.byte_len(&pending.batches);
+        pending.report(session, SceneryReport::Held { place, bytes });
+        queue.hold_scenery(place, packet, bytes);
+        if queue.is_scenery_full() {
+            pending.list(connection, &queue);
             queue.release_all();
         }
         return;
     }
-    if queue.is_empty() {
-        pending.connections.push(connection);
-    }
+    pending.list(connection, &queue);
     if matches!(packet, QueuedPacket::Disconnect { .. }) {
         pending.leaving.insert(connection);
     }
-    if let QueuedPacket::Payload(PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_)) = packet
-    {
-        queue.release_all();
-        let join = queue.scenery.begin();
-        pending.report(connection, SceneryReport::Joined { join });
+    if packet.begins_level() {
+        let join = queue.begin_join();
+        pending.report(session, SceneryReport::Joined { join });
     }
     queue.push_queued(packet);
 }

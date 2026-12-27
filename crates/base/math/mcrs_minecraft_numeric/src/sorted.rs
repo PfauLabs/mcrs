@@ -7,6 +7,8 @@ use core::mem;
 use core::ops::Deref;
 use core::slice;
 
+use crate::capacity::kept_capacity;
+
 pub trait SortKey<'a, T> {
     type Key: Ord;
 
@@ -135,6 +137,11 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
 
     pub fn clear(&mut self) {
         self.items.clear();
+    }
+
+    pub fn release_spare(&mut self) {
+        let kept = kept_capacity(self.items.len(), self.items.capacity());
+        self.items.shrink_to(kept);
     }
 
     pub fn value_mut(&mut self, at: usize) -> Option<&mut K::Value>

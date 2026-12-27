@@ -613,15 +613,3 @@ fn a_warm_inbound_packet_translates_without_allocating() {
         assert_eq!(ids, [target], "{name}");
     }
 }
-
-#[test]
-fn the_buffers_state_the_memory_that_a_chunk_takes() {
-    assert_eq!(TranslationBuffers::default().capacity(), 0);
-    let session = Selector::default().session(Hop::V777).unwrap();
-    let mut pipeline = Pipeline::configured(session, &level_configuration());
-    pipeline.pump(&mixed_biome_chunk());
-    let [(_, chunk)] = &pipeline.sent()[..] else {
-        panic!("one chunk");
-    };
-    assert!(pipeline.buffers.capacity() >= chunk.len());
-}

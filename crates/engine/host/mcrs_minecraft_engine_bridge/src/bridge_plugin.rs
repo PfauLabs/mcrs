@@ -5,8 +5,7 @@ use bevy_ecs::schedule::common_conditions::{any_match_filter, not};
 use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, SystemCondition};
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
-use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection, TickWake};
 use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::bridge_queue::OutboundQueue;
@@ -22,7 +21,7 @@ fn output_held(
     frames: Res<bridge::BridgeFrames>,
     pending: Res<bridge::PendingConnections>,
 ) -> bool {
-    !frames.is_empty() || !pending.batches.is_empty()
+    !frames.shared.is_empty() || !pending.batches.is_empty()
 }
 
 type Connected = (With<OutboundQueue>, With<ServerSideConnection>);
@@ -32,6 +31,7 @@ pub struct BridgePlugin;
 impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
+        app.init_resource::<TickWake>();
         app.add_message::<OutboundPlayerPacket>();
         app.add_message::<SceneryRelease>();
         if let Err(error) =

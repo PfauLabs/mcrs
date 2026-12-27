@@ -1,140 +1,122 @@
+use std::vec;
+
 use bytes::{BufMut, Bytes, BytesMut};
-use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Subjects};
-use mcrs_minecraft_protocol::{Encode, PacketEncoder, VarInt};
-use mcrs_minecraft_protocol::{record_packets, write_raw_record};
+use mcrs_minecraft_protocol::frame::{Budget, FrameTransform, Subjects};
+use mcrs_minecraft_protocol::{Encode, PacketEncoder, PacketUnpacker, VarInt, write_raw_record};
 
-use crate::frame_output::{FrameIds, packet_id};
-use crate::outbound::{FrameBuffers, TransformLoan, only_packet};
+use crate::Instant;
+use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
+use crate::outbound::{FrameBuffers, WriterQueue};
+use crate::session_end::EndReason;
 use crate::shared_frames::{
-    FoundFrame, FrameTarget, LoneBudget, MadeForm, Packets, SharedFrames, SharedShape, WantedFrame,
-    common_id,
+    FormEnd, FoundFrame, FrameTarget, MadeForm, NoFrame, PacketKey, Packets, SharedFrames,
+    SharedRecords, SharedShape, WantedFrame, common_id,
 };
-
-const MIN_PARALLEL_COST: usize = 32 * 1024;
-
-const FIXED_JOB_COST: usize = 64;
+use crate::traffic::{PoolWork, PoolWorkKind};
 
 struct FrameJob<T: FrameTransform> {
-    source: Bytes,
-    target: FrameTarget<T::SharedForm>,
-    shape: SharedShape,
-    lender: Option<u64>,
-    made: Option<Result<MadeForm<T::Tally>, FrameError>>,
+    wanted: WantedFrame<T::SharedForm>,
+    content: Content<T::Tally>,
+}
+
+enum Content<Tally> {
+    Source,
+    Untranslated,
+    Translated(SharedRecords<Tally>),
+    Unusable(NoFrame),
 }
 
 impl<T: FrameTransform> FrameJob<T> {
-    fn of(wanted: &WantedFrame<'_, T::SharedForm>) -> Self {
-        let translates = T::translates(&wanted.target.form);
-        Self {
-            source: wanted.source.clone(),
-            target: wanted.target.clone(),
-            shape: wanted.shape,
-            lender: translates.then_some(wanted.lender),
-            made: None,
+    fn new(wanted: WantedFrame<T::SharedForm>) -> Self {
+        let content = if T::translates(&wanted.target.form) {
+            Content::Untranslated
+        } else {
+            Content::Source
+        };
+        Self { wanted, content }
+    }
+
+    fn key(&self) -> PacketKey {
+        PacketKey::of(&self.wanted.source)
+    }
+
+    fn has_source_of(&self, other: &Self) -> bool {
+        self.key() == other.key()
+    }
+
+    fn is_untranslated(&self) -> bool {
+        matches!(self.content, Content::Untranslated)
+    }
+
+    fn fits_tick(&self) -> bool {
+        match &self.content {
+            Content::Source | Content::Unusable(_) => true,
+            Content::Untranslated => false,
+            Content::Translated(SharedRecords { records, .. }) => {
+                !Packets::Records(records).compress(self.wanted.target.compression)
+            }
         }
     }
 
-    fn cost(&self) -> usize {
-        self.source.len().saturating_add(FIXED_JOB_COST)
+    fn translate(&mut self, unpacked: &[u8], transform: &mut T, buffers: &mut FrameBuffers<T>) {
+        let WantedFrame { source, shape, .. } = &self.wanted;
+        let translated = buffers.translate_form(transform, unpacked, source, *shape);
+        self.set_translated(translated);
     }
 
-    fn packets(&self) -> u64 {
-        match self.shape {
-            SharedShape::Packet | SharedShape::Body => 1,
-            SharedShape::Run(_) => record_packets(&self.source).count() as u64,
-        }
+    fn set_translated(&mut self, translated: Result<SharedRecords<T::Tally>, NoFrame>) {
+        self.content = match translated {
+            Ok(records) => Content::Translated(records),
+            Err(unusable) => Content::Unusable(unusable),
+        };
     }
 
-    fn run(&mut self, encoder: &mut PacketEncoder) {
-        let packets = match self.shape {
-            SharedShape::Packet => Packets::One(&self.source),
-            SharedShape::Run(_) => Packets::Records(&self.source),
-            SharedShape::Body => {
-                self.made = Some(encoder.deflate_body(&self.source).map(MadeForm::Body));
-                return;
+    fn frame(&self, unpacked: &[u8], encoder: &mut PacketEncoder) -> FormEnd<T::Tally> {
+        let WantedFrame { shape, target, .. } = &self.wanted;
+        let budget = |error| NoFrame::Failed(EndReason::Budget(Budget::Output(error)));
+        let (packets, change) = match &self.content {
+            Content::Translated(SharedRecords { records, change }) => {
+                (Packets::Records(records), *change)
+            }
+            Content::Untranslated => return Err(NoFrame::Refused),
+            &Content::Unusable(unusable) => return Err(unusable),
+            Content::Source => {
+                let packets = match shape {
+                    SharedShape::Packet | SharedShape::Packed { .. } => Packets::One(unpacked),
+                    SharedShape::Run(_) => Packets::Records(unpacked),
+                    SharedShape::Body => {
+                        let body = encoder.deflate_body(unpacked).map(MadeForm::Body);
+                        return body.map_err(budget);
+                    }
+                };
+                (packets, T::Tally::default())
             }
         };
-        self.made = self.frame(encoder, packets, T::Tally::default());
-    }
-
-    fn run_translated(
-        &mut self,
-        transform: &mut T,
-        buffers: &mut FrameBuffers<T>,
-        encoder: &mut PacketEncoder,
-    ) {
-        let form = match self.shape {
-            SharedShape::Packet | SharedShape::Body => transform.shared_form(&self.source),
-            SharedShape::Run(subjects) => transform.run_form(&self.source, subjects),
+        let ids = match shape {
+            SharedShape::Run(Subjects::Introduced) => ids_of_each(packets),
+            _ => common_id(packets.iter()).map(FrameIds::Same),
         };
-        if form.as_ref() != Some(&self.target.form) {
-            return;
-        }
-        let before = transform.tally();
-        self.made = self.translate(transform, &before, buffers, encoder);
-        transform.set_tally(&before);
-    }
-
-    fn translate(
-        &self,
-        transform: &mut T,
-        before: &T::Tally,
-        buffers: &mut FrameBuffers<T>,
-        encoder: &mut PacketEncoder,
-    ) -> Option<Result<MadeForm<T::Tally>, FrameError>> {
-        let records;
-        let packets = match self.shape {
-            SharedShape::Packet => {
-                let (translated, output) = buffers
-                    .translate_packet(transform, &self.source, Subjects::Any)
-                    .ok()?;
-                Packets::One(only_packet(translated, output)?)
-            }
-            SharedShape::Run(subjects) => {
-                if subjects == Subjects::Any {
-                    common_id(Packets::Records(&self.source).iter())?;
-                }
-                records = buffers
-                    .translate_records(transform, self.source.clone(), subjects)
-                    .ok()?;
-                Packets::Records(&records)
-            }
-            SharedShape::Body => return None,
-        };
-        self.frame(encoder, packets, transform.tally_since(before))
-    }
-
-    fn frame(
-        &self,
-        encoder: &mut PacketEncoder,
-        packets: Packets<'_>,
-        change: T::Tally,
-    ) -> Option<Result<MadeForm<T::Tally>, FrameError>> {
-        let ids = match self.shape {
-            SharedShape::Run(Subjects::Introduced) => ids_of_each(packets)?,
-            _ => FrameIds::Same(common_id(packets.iter())?),
-        };
+        let ids = ids.ok_or(NoFrame::Refused)?;
         let is_fact = |packet: &&[u8]| packet_id(packet).is_some_and(|id| id < 0);
         let mut facts = BytesMut::new();
         for fact in packets.iter().filter(is_fact) {
-            write_raw_record(&mut facts, fact).ok()?;
+            write_raw_record(&mut facts, fact).map_err(|_| NoFrame::Refused)?;
         }
         let mut count = 0u32;
         let mut wire = packets.iter().filter(|packet| !is_fact(packet));
         let encoded = wire.try_for_each(|packet| {
             count = count.saturating_add(1);
-            encoder.append_encoded(packet, self.target.compression)
+            encoder.append_encoded(packet, target.compression)
         });
         let frames = Bytes::copy_from_slice(encoder.framed());
         encoder.clear();
-        Some(encoded.map(|()| {
-            MadeForm::Frames(FoundFrame {
-                facts: facts.freeze(),
-                frames,
-                ids,
-                count,
-                change,
-            })
+        encoded.map_err(budget)?;
+        Ok(MadeForm::Frames(FoundFrame {
+            facts: facts.freeze(),
+            frames,
+            ids,
+            count,
+            change,
         }))
     }
 }
@@ -147,187 +129,266 @@ fn ids_of_each(packets: Packets<'_>) -> Option<FrameIds> {
     Some(FrameIds::Each(ids.freeze()))
 }
 
-pub struct FrameLane<T: FrameTransform> {
+pub struct TransformRequest<'a, T: FrameTransform>(Request<'a, T>);
+
+enum Request<'a, T: FrameTransform> {
+    Translate(&'a mut FrameJob<T>, &'a mut FrameBuffers<T>),
+    Clone(&'a mut Vec<LentTransform<T>>, &'a T::SharedForm),
+}
+
+struct LentTransform<T: FrameTransform> {
+    form: T::SharedForm,
+    transform: T,
+}
+
+impl<T: FrameTransform> TransformRequest<'_, T> {
+    pub(crate) fn serve(self, queue: &mut WriterQueue<T>) {
+        match self.0 {
+            Request::Translate(job, buffers) => {
+                let WantedFrame { source, shape, .. } = &job.wanted;
+                let translated = queue.translate_form(source, *shape, buffers);
+                job.set_translated(translated);
+            }
+            Request::Clone(lent, form) => {
+                let mut transform = queue.transform_for_frames();
+                transform.set_tally(&T::Tally::default());
+                lent.push(LentTransform {
+                    form: form.clone(),
+                    transform,
+                });
+            }
+        }
+    }
+}
+
+#[must_use = "the forms of a task wait until they end"]
+pub struct PlannedForms<T: FrameTransform>(Vec<PlannedForm<T::SharedForm>>);
+
+struct PlannedForm<Form> {
+    key: PacketKey,
+    target: FrameTarget<Form>,
+}
+
+impl<T: FrameTransform> PlannedForms<T> {
+    pub fn sources(&self) -> impl Iterator<Item = PacketKey> {
+        self.0.iter().map(|form| form.key)
+    }
+
+    pub fn end(&self, made: Option<MadeFrames<T>>, frames: &mut SharedFrames<T>) {
+        let mut ends = made.into_iter().flat_map(|made| made.ends);
+        for PlannedForm { key, target } in &self.0 {
+            let failed = Err(NoFrame::Failed(EndReason::Internal));
+            frames.end(*key, target, ends.next().unwrap_or(failed));
+        }
+    }
+}
+
+#[must_use = "the forms of a task wait until the task ends"]
+pub struct FrameTask<T: FrameTransform> {
     jobs: Vec<FrameJob<T>>,
-    loans: Vec<TransformLoan<T>>,
-    cost: usize,
+    lent: Vec<LentTransform<T>>,
+    planned: Instant,
+}
+
+impl<T: FrameTransform> FrameTask<T> {
+    fn new() -> Self {
+        Self {
+            jobs: Vec::new(),
+            lent: Vec::new(),
+            planned: Instant::now(),
+        }
+    }
+
+    fn borrow_transforms(&mut self, lend: &mut impl FnMut(u64, TransformRequest<'_, T>)) {
+        for job in self.jobs.iter().filter(|job| job.is_untranslated()) {
+            let form = &job.wanted.target.form;
+            if self.lent.iter().all(|lent| lent.form != *form) {
+                let request = Request::Clone(&mut self.lent, form);
+                lend(job.wanted.lender, TransformRequest(request));
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn run(self) -> MadeFrames<T> {
+        let Self {
+            jobs,
+            lent,
+            planned,
+        } = self;
+        let mut run = TaskRun {
+            lent,
+            buffers: FrameBuffers::default(),
+            encoder: PacketEncoder::default(),
+            ends: Vec::new(),
+        };
+        let work = PoolWork::measure(PoolWorkKind::Frames, planned, || {
+            run.make(jobs);
+            run.ends.len()
+        });
+        MadeFrames {
+            ends: run.ends,
+            work,
+        }
+    }
+}
+
+struct TaskRun<T: FrameTransform> {
+    lent: Vec<LentTransform<T>>,
+    buffers: FrameBuffers<T>,
+    encoder: PacketEncoder,
+    ends: Vec<FormEnd<T::Tally>>,
+}
+
+impl<T: FrameTransform> TaskRun<T> {
+    fn make(&mut self, jobs: Vec<FrameJob<T>>) {
+        let mut unpacker = PacketUnpacker::default();
+        let mut jobs = jobs.into_iter().peekable();
+        while let Some(first) = jobs.next() {
+            let WantedFrame { source, shape, .. } = &first.wanted;
+            let source = source.clone();
+            let unpacked = match *shape {
+                SharedShape::Packed { packed_at } => unpacker.unpack(&source, packed_at),
+                SharedShape::Packet | SharedShape::Run(_) | SharedShape::Body => Ok(&source[..]),
+            };
+            let mut next = Some(first);
+            while let Some(job) = next {
+                let end = match unpacked {
+                    Ok(unpacked) => self.end_of(job, unpacked),
+                    Err(error) => Err(NoFrame::Failed(EndReason::Frame(error))),
+                };
+                self.ends.push(end);
+                next = jobs.next_if(|next| next.key() == PacketKey::of(&source));
+            }
+        }
+    }
+
+    fn end_of(&mut self, mut job: FrameJob<T>, unpacked: &[u8]) -> FormEnd<T::Tally> {
+        let form = &job.wanted.target.form;
+        let lent = self.lent.iter_mut().find(|lent| lent.form == *form);
+        if let Some(lent) = lent.filter(|_| job.is_untranslated()) {
+            job.translate(unpacked, &mut lent.transform, &mut self.buffers);
+        }
+        job.frame(unpacked, &mut self.encoder)
+    }
+}
+
+pub struct MadeFrames<T: FrameTransform> {
+    ends: Vec<FormEnd<T::Tally>>,
+    pub work: PoolWork,
+}
+
+type PlannedTask<T> = (PlannedForms<T>, FrameTask<T>);
+
+pub struct FrameJobs<T: FrameTransform> {
+    at_once: Vec<FrameJob<T>>,
+    pooled: Vec<FrameJob<T>>,
+    tasks: Vec<PlannedTask<T>>,
     buffers: FrameBuffers<T>,
     encoder: PacketEncoder,
 }
 
-impl<T: FrameTransform> Default for FrameLane<T> {
+impl<T: FrameTransform> Default for FrameJobs<T> {
     fn default() -> Self {
         Self {
-            jobs: Vec::new(),
-            loans: Vec::new(),
-            cost: 0,
+            at_once: Vec::new(),
+            pooled: Vec::new(),
+            tasks: Vec::new(),
             buffers: FrameBuffers::default(),
             encoder: PacketEncoder::default(),
         }
     }
 }
 
-impl<T: FrameTransform + Default> FrameLane<T> {
-    #[must_use]
-    pub fn has_jobs(&self) -> bool {
-        !self.jobs.is_empty()
+impl<T: FrameTransform> FrameJobs<T> {
+    pub fn release_spare(&mut self, kept: impl Fn(usize, usize) -> usize) {
+        self.buffers.release_spare(kept);
     }
 
-    pub fn loans(&mut self) -> impl Iterator<Item = &mut TransformLoan<T>> {
-        self.loans.iter_mut()
-    }
-
-    fn push(&mut self, job: FrameJob<T>) {
-        self.cost = self.cost.saturating_add(job.cost());
-        if let Some(lender) = job.lender {
-            match self.loans.last_mut() {
-                Some(loan) if loan.lender == lender => loan.jobs = loan.jobs.saturating_add(1),
-                _ => self.loans.push(TransformLoan::of(lender)),
-            }
-        }
-        self.jobs.push(job);
-    }
-
-    pub fn run(&mut self) {
-        let Self {
-            jobs,
-            loans,
-            buffers,
-            encoder,
-            ..
-        } = self;
-        let untranslated = jobs.partition_point(|job| job.lender.is_none());
-        let mut jobs = jobs.iter_mut();
-        for job in jobs.by_ref().take(untranslated) {
-            job.run(encoder);
-        }
-        for loan in loans {
-            for job in jobs.by_ref().take(loan.jobs) {
-                job.run_translated(&mut loan.transform, buffers, encoder);
-            }
-        }
-    }
-
-    pub fn finish(&mut self, frames: &mut SharedFrames<T>) -> u64 {
-        self.cost = 0;
-        self.loans.clear();
-        let mut packets = 0u64;
-        for mut job in self.jobs.drain(..) {
-            let Some(made) = job.made.take() else {
-                continue;
+    pub fn start(
+        &mut self,
+        frames: &mut SharedFrames<T>,
+        threads: usize,
+        mut lend: impl FnMut(u64, TransformRequest<'_, T>),
+    ) -> vec::Drain<'_, (PlannedForms<T>, FrameTask<T>)> {
+        for wanted in frames.wanted() {
+            let jobs = if wanted.is_large() {
+                &mut self.pooled
+            } else {
+                &mut self.at_once
             };
-            if made.is_ok() {
-                packets = packets.saturating_add(job.packets());
+            jobs.push(FrameJob::new(wanted));
+        }
+        self.make_at_once(frames, &mut lend);
+        self.group(threads);
+        for (forms, task) in &mut self.tasks {
+            for form in &forms.0 {
+                frames.begin(form.key, &form.target);
             }
-            frames.hold(&job.source, &job.target, made);
+            task.borrow_transforms(&mut lend);
         }
-        packets
+        self.tasks.drain(..)
     }
-}
 
-pub struct FrameJobs<T: FrameTransform> {
-    waiting: Vec<FrameJob<T>>,
-}
-
-impl<T: FrameTransform> Default for FrameJobs<T> {
-    fn default() -> Self {
-        Self {
-            waiting: Vec::new(),
-        }
-    }
-}
-
-impl<T: FrameTransform + Default> FrameJobs<T> {
-    pub fn plan(&mut self, frames: &SharedFrames<T>, lanes: &mut [FrameLane<T>]) {
-        let mut lone = LoneBudget::default();
-        self.waiting.extend(frames.wanted().filter_map(|wanted| {
-            let job = FrameJob::of(&wanted);
-            let is_shared = job.lender.is_none() && wanted.recipients >= 2;
-            (matches!(wanted.shape, SharedShape::Body)
-                || is_shared
-                || lone.admits(wanted.source, wanted.recipients))
-            .then_some(job)
-        }));
-        let cost = self
-            .waiting
-            .iter()
-            .fold(0usize, |cost, job| cost.saturating_add(job.cost()));
-        let is_small = self.waiting.len() < 2 || cost < MIN_PARALLEL_COST;
-        let used = if is_small { 1 } else { lanes.len() };
-        self.waiting.sort_unstable_by_key(|job| job.lender);
-        let mut last = None;
-        for job in self.waiting.drain(..) {
-            let borrowed = job
-                .lender
-                .and(last)
-                .filter(|&(lender, _)| lender == job.lender);
-            let index = match borrowed {
-                Some((_, index)) => Some(index),
-                None => lightest(lanes, used),
-            };
-            let Some(index) = index else {
-                return;
-            };
-            last = Some((job.lender, index));
-            if let Some(lane) = lanes.get_mut(index) {
-                lane.push(job);
-            }
-        }
-    }
-}
-
-fn lightest<T: FrameTransform>(lanes: &[FrameLane<T>], used: usize) -> Option<usize> {
-    let lanes = lanes.iter().take(used).enumerate();
-    lanes
-        .min_by_key(|(_, lane)| lane.cost)
-        .map(|(index, _)| index)
-}
-
-#[cfg(test)]
-mod tests {
-    use mcrs_minecraft_protocol::CompressionThreshold;
-    use mcrs_minecraft_protocol::frame::{Identity, PacketLife};
-
-    use super::*;
-    use crate::shared_frames::Recipients;
-
-    #[test]
-    fn a_plan_over_the_threshold_makes_the_frames_on_two_lanes() {
-        let target = FrameTarget {
-            form: (),
-            compression: CompressionThreshold(256),
-        };
-        let half = MIN_PARALLEL_COST / 2 - FIXED_JOB_COST;
-        for (packets, len, lanes_used) in [
-            (2, half, [true, true]),
-            (2, half - 1, [true, false]),
-            (1, MIN_PARALLEL_COST, [true, false]),
-        ] {
-            let packets: Vec<Bytes> = (0..packets).map(|id| vec![id; len].into()).collect();
-            let mut frames = SharedFrames::<Identity>::default();
-            let mut recipients = Recipients::default();
-            for packet in packets.iter().chain(&packets) {
-                recipients.add(
-                    packet,
-                    SharedShape::Packet,
-                    PacketLife::Dispatch,
-                    target.clone(),
+    fn make_at_once(
+        &mut self,
+        frames: &mut SharedFrames<T>,
+        lend: &mut impl FnMut(u64, TransformRequest<'_, T>),
+    ) {
+        for mut job in self.at_once.drain(..) {
+            if job.is_untranslated() {
+                let lender = job.wanted.lender;
+                lend(
+                    lender,
+                    TransformRequest(Request::Translate(&mut job, &mut self.buffers)),
                 );
             }
-            frames.count(&mut recipients);
-
-            let mut lanes = [FrameLane::default(), FrameLane::default()];
-            FrameJobs::default().plan(&frames, &mut lanes);
-            assert_eq!(
-                lanes.each_ref().map(FrameLane::has_jobs),
-                lanes_used,
-                "{len}"
-            );
-            lanes.iter_mut().for_each(FrameLane::run);
-            let made: u64 = lanes.iter_mut().map(|lane| lane.finish(&mut frames)).sum();
-
-            assert_eq!(made, packets.len() as u64, "{len}");
-            assert_eq!(frames.size().frames, packets.len(), "{len}");
+            if job.fits_tick() {
+                let end = job.frame(&job.wanted.source, &mut self.encoder);
+                frames.end(job.key(), &job.wanted.target, end);
+            } else {
+                self.pooled.push(job);
+            }
         }
     }
+
+    fn group(&mut self, threads: usize) {
+        let sources = self.pooled.chunk_by(FrameJob::has_source_of).count();
+        let mut taken = 0usize;
+        let mut bytes = 0usize;
+        let has_room = |taken: usize, bytes: usize| {
+            taken.saturating_mul(threads) < sources || bytes < POOLED_SOURCE_BYTES
+        };
+        for job in self.pooled.drain(..) {
+            let source_bytes = job.wanted.source.len();
+            let last = self.tasks.last_mut();
+            let is_same = last
+                .as_ref()
+                .and_then(|(_, task)| task.jobs.last())
+                .is_some_and(|last| last.has_source_of(&job));
+            match last {
+                Some(task) if is_same => add_job(task, job),
+                Some(task) if has_room(taken, bytes) => {
+                    taken = taken.saturating_add(1);
+                    bytes = bytes.saturating_add(source_bytes);
+                    add_job(task, job);
+                }
+                _ => {
+                    taken = 1;
+                    bytes = source_bytes;
+                    let mut task = (PlannedForms(Vec::new()), FrameTask::new());
+                    add_job(&mut task, job);
+                    self.tasks.push(task);
+                }
+            }
+        }
+    }
+}
+
+fn add_job<T: FrameTransform>((forms, task): &mut PlannedTask<T>, job: FrameJob<T>) {
+    forms.0.push(PlannedForm {
+        key: job.key(),
+        target: job.wanted.target.clone(),
+    });
+    task.jobs.push(job);
 }

@@ -7,6 +7,7 @@ use mcrs_engine_tile_delta::{RowBatch, RowTable};
 use mcrs_minecraft_engine_bus::BatchNumber;
 use mcrs_minecraft_engine_connection::ConnectionBuffers;
 use mcrs_minecraft_network::TransformLoan;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformFault};
 use mcrs_minecraft_protocol_translation::{SharedForm, Transform};
 
@@ -21,22 +22,49 @@ const MIN_PART_ROWS: usize = 64;
 #[derive(Debug, Default)]
 pub struct CrowdBatches {
     next: u64,
-    held: Vec<(BatchNumber, RowBatch)>,
+    held: Vec<HeldBatch>,
+}
+
+#[derive(Debug)]
+struct HeldBatch {
+    number: BatchNumber,
+    batch: RowBatch,
+    is_named: bool,
 }
 
 impl CrowdBatches {
     pub fn hold(&mut self, batch: RowBatch) -> BatchNumber {
         let number = BatchNumber(self.next);
         self.next = self.next.wrapping_add(1);
-        self.held.push((number, batch));
+        self.held.push(HeldBatch {
+            number,
+            batch,
+            is_named: false,
+        });
         number
     }
 
     #[must_use]
     pub fn get(&self, number: BatchNumber) -> Option<&RowBatch> {
-        let mut held = self.held.iter();
-        held.find(|(held, _)| *held == number)
-            .map(|(_, batch)| batch)
+        let place = self.place(number)?;
+        self.held.get(place).map(|held| &held.batch)
+    }
+
+    fn place(&self, number: BatchNumber) -> Option<usize> {
+        self.held
+            .binary_search_by_key(&number, |held| held.number)
+            .ok()
+    }
+
+    pub(crate) fn name(&mut self, number: BatchNumber) {
+        let place = self.place(number);
+        if let Some(held) = place.and_then(|place| self.held.get_mut(place)) {
+            held.is_named = true;
+        }
+    }
+
+    pub(crate) fn release_unnamed(&mut self) {
+        self.held.retain_mut(|held| mem::take(&mut held.is_named));
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -111,13 +139,16 @@ impl RowForms {
     }
 
     pub(crate) fn plan(&mut self, batches: &CrowdBatches, lanes: usize) -> usize {
-        self.forms.iter_mut().for_each(RowForm::clear);
+        for form in &mut self.forms {
+            form.end_dispatch(batches);
+        }
         let mut wanted_rows = 0usize;
-        for demand in self.demands.0.drain(..) {
+        let mut demands = mem::take(&mut self.demands);
+        for demand in demands.0.drain(..) {
             let rows = batches
                 .get(demand.batch)
                 .map_or(0, |batch| batch.table.rows().len());
-            if rows == 0 || demand.picks < rows {
+            if rows == 0 || demand.picks < rows || self.find(&demand.form, demand.batch).is_some() {
                 continue;
             }
             let known = self.forms.iter().position(|form| form.form == demand.form);
@@ -130,12 +161,19 @@ impl RowForms {
                 wanted_rows = wanted_rows.saturating_add(rows);
             }
         }
+        self.demands = demands;
         let used = (wanted_rows / MIN_PART_ROWS).clamp(1, lanes.max(1));
         let rows_of_part = (wanted_rows / used).saturating_add(1);
         for form in &mut self.forms {
             form.cut(rows_of_part);
         }
         used
+    }
+
+    pub(crate) fn release_spare(&mut self) {
+        for part in self.forms.iter_mut().flat_map(|form| &mut form.parts) {
+            part.buffers.release_spare(scratch_capacity);
+        }
     }
 
     pub(crate) fn loans(&mut self) -> impl Iterator<Item = &mut TransformLoan<Transform>> {
@@ -153,7 +191,8 @@ impl RowForms {
 
     pub(crate) fn find(&self, form: &SharedForm, batch: BatchNumber) -> Option<&MadeRows> {
         let form = self.forms.iter().find(|made| made.form == *form)?;
-        form.made.iter().find(|made| made.batch == Some(batch))
+        let mut made = form.made.iter().chain(&form.kept);
+        made.find(|made| made.batch == Some(batch))
     }
 }
 
@@ -162,6 +201,7 @@ pub(crate) struct RowForm {
     rows: usize,
     lenders: Lenders,
     made: Vec<MadeRows>,
+    kept: Vec<MadeRows>,
     parts: Vec<RowPart>,
 }
 
@@ -172,14 +212,23 @@ impl RowForm {
             rows: 0,
             lenders: Lenders::default(),
             made: Vec::new(),
+            kept: Vec::new(),
             parts: Vec::new(),
         }
     }
 
-    fn clear(&mut self) {
+    fn end_dispatch(&mut self, batches: &CrowdBatches) {
         self.rows = 0;
         self.lenders = Lenders::default();
-        self.made.iter_mut().for_each(MadeRows::clear);
+        let is_held =
+            |made: &MadeRows| made.batch.is_some_and(|batch| batches.get(batch).is_some());
+        self.kept.retain(is_held);
+        for made in &mut self.made {
+            if is_held(made) {
+                self.kept.push(mem::take(made));
+            }
+            made.clear();
+        }
         for part in &mut self.parts {
             part.loan = None;
         }
@@ -349,6 +398,15 @@ impl MadeRows {
             self.changes.push(change);
         }
         u8::try_from(index).ok()
+    }
+
+    pub(crate) fn picked_bytes(&self, source: &RowTable, picks: &[u32]) -> usize {
+        let ranges = picks.iter().filter_map(|&pick| {
+            let is_marked = self.marks.get(pick as usize).copied().flatten().is_some();
+            let table = if is_marked { &self.table } else { source };
+            table.range(pick)
+        });
+        ranges.map(|range| range.len()).sum()
     }
 
     fn write_picks(

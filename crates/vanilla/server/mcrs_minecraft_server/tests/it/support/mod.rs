@@ -52,6 +52,7 @@ use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -512,4 +513,13 @@ pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_m
         can_break_text("\"#minecraft:sand\""),
         can_break_text(&format!("[\"{members}\"]")),
     )
+}
+
+pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
+    PackedPacket::pack(
+        packet,
+        CompressionThreshold(0),
+        &mut PacketEncoder::default(),
+    )
+    .expect("the packet packs")
 }

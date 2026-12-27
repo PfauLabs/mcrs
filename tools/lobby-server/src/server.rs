@@ -13,11 +13,12 @@ use mcrs_minecraft_engine_cells::DimensionStats;
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_connection::PacketKind;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_login::login::{JoinLimits, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_login::login::JoinLimits;
 use mcrs_minecraft_engine_server::{BoundAddress, ServerNetworkPlugin, WorldFolder, runner};
 use mcrs_minecraft_engine_tick::LoopStats;
 use mcrs_minecraft_engine_world::run_server_loop;
 use mcrs_minecraft_network_server::Upstream;
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_chat::JoinAnnouncerPlugin;
 use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
@@ -100,7 +101,7 @@ fn build(args: &ServerArgs) -> App {
     plugins.network = ServerNetworkPlugin {
         bind_address: args.bind,
         announce_on_lan: false,
-        compression_threshold: NetworkCompressionThreshold(setup.compression_threshold),
+        compression_threshold: CompressionThreshold(setup.compression_threshold),
         upstreams: args.proxies.iter().copied().map(Upstream::new).collect(),
         ..ServerNetworkPlugin::embedded()
     };

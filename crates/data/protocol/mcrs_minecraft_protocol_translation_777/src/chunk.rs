@@ -70,7 +70,7 @@ struct BiomeContext {
 impl BiomeContext {
     fn of(session: &SessionState) -> Result<Self, TranslateError> {
         Ok(Self {
-            seed: session.hashed_seed,
+            seed: session.settings.hashed_seed,
             min_y: session.level_min_y.ok_or(TranslateError::Internal)?,
             biome_count: session.registries.biome_count,
         })

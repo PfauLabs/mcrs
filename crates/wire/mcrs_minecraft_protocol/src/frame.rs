@@ -34,9 +34,12 @@ const HEADED_OVERHEAD_BYTES: usize = MAX_DATA_LENGTH_BYTES
 const ADLER_MODULUS: u64 = 65_521;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct CompressionThreshold(pub i32);
 
 impl CompressionThreshold {
+    pub const SERVER_DEFAULT: Self = Self(256);
+
     #[must_use]
     pub fn is_on(self) -> bool {
         self.0 >= 0
@@ -375,8 +378,7 @@ pub fn decompress(
     };
 
     let mut rest = &frame[..];
-    let declared = VarInt::decode(&mut rest).map_err(|_| FrameError::MalformedDataLength)?;
-    let declared = usize::try_from(declared.0).map_err(|_| FrameError::MalformedDataLength)?;
+    let declared = read_data_length(&mut rest)?;
     let width = frame.len() - rest.len();
 
     if declared == 0 {
@@ -398,7 +400,12 @@ pub fn decompress(
     Ok(Bytes::from(out))
 }
 
-fn inflate(
+pub(crate) fn read_data_length(rest: &mut &[u8]) -> Result<usize, FrameError> {
+    let declared = VarInt::decode(rest).map_err(|_| FrameError::MalformedDataLength)?;
+    usize::try_from(declared.0).map_err(|_| FrameError::MalformedDataLength)
+}
+
+pub(crate) fn inflate(
     input: &[u8],
     declared: usize,
     inflater: &mut Decompress,
@@ -564,8 +571,6 @@ pub trait FrameTransform: Clone + 'static {
 
     type InboundFact: Send + 'static;
 
-    fn capacity(buffers: &Self::Buffers) -> usize;
-
     fn inbound(
         &mut self,
         frame: &PacketFrame,
@@ -600,12 +605,18 @@ pub trait FrameTransform: Clone + 'static {
         false
     }
 
-    fn shared_form(&self, _packet: &[u8]) -> Option<Self::SharedForm> {
+    fn shared_form(&self, _id: i32) -> Option<Self::SharedForm> {
         None
     }
 
     fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<Self::SharedForm> {
         None
+    }
+
+    fn release_spare(_buffers: &mut Self::Buffers, _kept: impl Fn(usize) -> usize) {}
+
+    fn clone_for_frames(&mut self) -> Self {
+        self.clone()
     }
 
     fn translates(_form: &Self::SharedForm) -> bool {
@@ -659,11 +670,6 @@ impl FrameTransform for Identity {
     type InboundFact = ();
 
     #[inline]
-    fn capacity((): &()) -> usize {
-        0
-    }
-
-    #[inline]
     fn inbound(
         &mut self,
         _frame: &PacketFrame,
@@ -695,7 +701,7 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
-    fn shared_form(&self, _packet: &[u8]) -> Option<()> {
+    fn shared_form(&self, _id: i32) -> Option<()> {
         Some(())
     }
 

@@ -23,22 +23,22 @@ pub use std::time::Instant;
 pub use web_time::Instant;
 
 pub use crate::certificate_hash_error::CertificateHashError;
-pub use crate::frame_jobs::{FrameJobs, FrameLane};
+pub use crate::frame_jobs::{FrameJobs, FrameTask, MadeFrames, PlannedForms, TransformRequest};
 pub use crate::frame_output::{CompressedFrame, FrameBody, FrameHook};
 pub use crate::join_error::JoinError;
 pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
 #[cfg(not(target_family = "wasm"))]
 pub use crate::outbound::OutboundReceiver;
-pub use crate::outbound::{FrameBuffers, TransformLoan};
+pub use crate::outbound::{FrameBuffers, Framing, FramingJob, StartFraming, TransformLoan};
 pub use crate::packet_io::{ConnectionWriter, Inbound, Peer, RawConnection};
 pub use crate::packet_io_error::PacketIoError;
 pub use crate::session_end::{
     ConnectionPackets, DisconnectBodies, EndReason, KeepAliveSource, SendError,
 };
 pub use crate::shared_frames::{
-    Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedFramesSize,
+    FrameUse, PacketKey, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedFramesSize,
 };
-pub use crate::traffic::{Traffic, TrafficMeter};
+pub use crate::traffic::{PoolTime, PoolWork, PoolWorkKind, Traffic, TrafficMeter};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
 

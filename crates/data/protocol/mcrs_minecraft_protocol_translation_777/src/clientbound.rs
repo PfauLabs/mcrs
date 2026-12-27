@@ -60,7 +60,7 @@ pub(crate) fn respawn(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let seed = session.hashed_seed.unwrap_or(0);
+    let seed = session.settings.hashed_seed.unwrap_or(0);
     out.edit(target::RESPAWN, body, |e| spawn_info(seed, e))
         .map(|()| Handled::Done)
 }
@@ -84,7 +84,7 @@ pub(crate) fn login(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let seed = session.hashed_seed.unwrap_or(0);
+    let seed = session.settings.hashed_seed.unwrap_or(0);
     let LoginParts { head, .. } = split_login(body)?;
     out.edit(target::LOGIN, body, |e| {
         e.bytes(head.len())?;

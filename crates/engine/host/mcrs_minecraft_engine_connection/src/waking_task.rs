@@ -5,9 +5,7 @@ use flume::Sender;
 use tokio::sync::oneshot;
 use tokio::sync::oneshot::error::TryRecvError;
 
-use crate::tick_wake::TickWake;
-
-pub struct PreGameTask<T> {
+pub struct WakingTask<T> {
     outcome: oneshot::Receiver<T>,
     _task: Task<()>,
 }
@@ -20,12 +18,12 @@ impl Drop for WakeOnDrop {
     }
 }
 
-impl<T: Send + 'static> PreGameTask<T> {
-    pub fn spawn<W: FnOnce() -> T + Send + 'static>(wake: &TickWake, work: W) -> Result<Self, W> {
+impl<T: Send + 'static> WakingTask<T> {
+    pub fn spawn<W: FnOnce() -> T + Send + 'static>(wake: Sender<()>, work: W) -> Result<Self, W> {
         let Some(pool) = AsyncComputeTaskPool::try_get() else {
             return Err(work);
         };
-        let wake = WakeOnDrop(wake.pre_game_waker());
+        let wake = WakeOnDrop(wake);
         let (sender, outcome) = oneshot::channel();
         let task = pool.spawn(async move {
             let _wake = wake;

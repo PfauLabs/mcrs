@@ -1127,6 +1127,7 @@ fn bridge_packets(app: &mut bevy_app::App) {
     app.init_resource::<BridgeTelemetry>();
     app.init_resource::<PendingConnections>();
     app.init_resource::<BridgeFrames>();
+    app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     app.init_resource::<SessionAnchors>();
     app.add_systems(OutboundFlush, bridge_outbound);
 }

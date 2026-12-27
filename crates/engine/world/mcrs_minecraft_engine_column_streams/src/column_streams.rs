@@ -9,7 +9,6 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
-use bytes::Bytes;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
@@ -26,9 +25,10 @@ use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
-use mcrs_minecraft_item_registries::registry_names::{ListedNames, RegistryNames};
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::chunk::{LightData, SectionDirectBits};
+use mcrs_minecraft_protocol::bytes::Bytes;
+use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
@@ -36,7 +36,9 @@ use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
 use tracing::warn;
 
-use crate::column_packet::{StoredLight, encode_stored_column, section_direct_bits};
+use crate::column_packet::{
+    ColumnWire, SECTION_DATA_BYTES, StoredLight, encode_stored_column, section_direct_bits,
+};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
@@ -359,7 +361,7 @@ fn light_change(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the section data buffer, the block entity, heightmap and light vectors and the packet buffer of the column encoder, and the encoded packet moves into the outbound column message"
+        reason = "allocates only for a column that is ready or relit in this tick: the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
@@ -410,10 +412,12 @@ pub(crate) fn land_viewed_columns(
     }
     encode_ready(
         &mut taken,
-        direct_bits,
-        &blocks,
-        light,
-        listed.get().as_ref(),
+        ColumnWire {
+            direct_bits,
+            blocks: &blocks,
+            light,
+            names: listed.get().as_ref(),
+        },
         &mut streams,
         &mut versions,
     );
@@ -623,23 +627,15 @@ const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 
 fn encode_ready(
     ready: &mut Vec<ReadyColumn>,
-    direct_bits: SectionDirectBits,
-    blocks: &Blocks,
-    light: StoredLight,
-    names: Option<&RegistryNames<'_>>,
+    wire: ColumnWire<'_>,
     streams: &mut ColumnStreams,
     versions: &mut MessageWriter<ColumnVersion>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
+        let mut sections = Vec::with_capacity(SECTION_DATA_BYTES);
         for column in ready {
-            column.packet = encode_stored_column(
-                column.column,
-                &column.stored,
-                direct_bits,
-                blocks,
-                light,
-                names,
-            );
+            column.packet =
+                encode_stored_column(column.column, &column.stored, wire, &mut sections);
         }
     };
     let pool = ComputeTaskPool::try_get();
@@ -681,7 +677,7 @@ fn encode_ready(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the section data buffer, the block entity, heightmap and light vectors and the packet buffer of the column encoder, and the encoded packet moves into the outbound column message"
+        reason = "allocates only for a column that is ready in this tick: the column snapshot, the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
@@ -721,10 +717,12 @@ fn publish_ready_columns(
         }
         encode_ready(
             &mut taken,
-            direct_bits,
-            &blocks,
-            light,
-            listed.get().as_ref(),
+            ColumnWire {
+                direct_bits,
+                blocks: &blocks,
+                light,
+                names: listed.get().as_ref(),
+            },
             &mut streams,
             &mut versions,
         );

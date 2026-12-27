@@ -208,7 +208,7 @@ impl ServerSettings {
             debug_views: reader.flag("DEBUG_VIEWS", defaults.debug_views),
             lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
             compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
-                raw.parse().ok()
+                raw.parse().ok().map(|threshold: i32| threshold.max(-1))
             }),
             accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
             enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),

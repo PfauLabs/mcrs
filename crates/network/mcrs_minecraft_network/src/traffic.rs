@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
+use crate::Instant;
 use crate::keep_alive::{Answer, Challenge};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -11,6 +12,10 @@ pub struct Traffic {
     pub sent_bytes: u64,
     pub sent_frames: u64,
     pub framing: Duration,
+    pub pooled_batches: u64,
+    pub pooled_bytes: u64,
+    pub pool_wait: Duration,
+    pub writer_bytes: u64,
 }
 
 impl Traffic {
@@ -20,6 +25,49 @@ impl Traffic {
         self.sent_bytes = self.sent_bytes.saturating_add(other.sent_bytes);
         self.sent_frames = self.sent_frames.saturating_add(other.sent_frames);
         self.framing = self.framing.saturating_add(other.framing);
+        self.pooled_batches = self.pooled_batches.saturating_add(other.pooled_batches);
+        self.pooled_bytes = self.pooled_bytes.saturating_add(other.pooled_bytes);
+        self.pool_wait = self.pool_wait.saturating_add(other.pool_wait);
+        self.writer_bytes = self.writer_bytes.saturating_add(other.writer_bytes);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::message::Message))]
+pub struct PoolWork {
+    pub kind: PoolWorkKind,
+    pub count: usize,
+    pub time: PoolTime,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PoolTime {
+    pub run: Duration,
+    pub wait: Duration,
+}
+
+impl PoolTime {
+    pub(crate) fn measure<R>(planned: Instant, work: impl FnOnce() -> R) -> (R, Self) {
+        let started = Instant::now();
+        let done = work();
+        let time = Self {
+            run: started.elapsed(),
+            wait: started.saturating_duration_since(planned),
+        };
+        (done, time)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PoolWorkKind {
+    Columns,
+    Frames,
+}
+
+impl PoolWork {
+    pub fn measure(kind: PoolWorkKind, planned: Instant, work: impl FnOnce() -> usize) -> Self {
+        let (count, time) = PoolTime::measure(planned, work);
+        Self { kind, count, time }
     }
 }
 
