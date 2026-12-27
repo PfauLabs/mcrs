@@ -364,7 +364,8 @@ The rule sets no limit on the length.
 **TXT-CLK-004** (`source_suggested_black_box_confirmed`, wire). The `dialog` is a string or a map.
 The string is the identifier of an entry of the registry `minecraft:dialog`. An identifier that
 names no entry is an error. The map is one dialog that the text holds. `dialog.md`, sections 1 to 4,
-states the fields of a dialog. A writer writes the form that the reader read.
+states the fields of a dialog. DLG-WIRE-007 of `dialog.md` states the checks for a text of an item
+stack. A writer writes the form that the reader read.
 
 **TXT-CLK-005** (`source_suggested_black_box_confirmed`, wire). The `payload` is free NBT, as
 `item-stack.md`, STK-TYP-004, uses the term. Each tag kind is valid, also a string, a number, a

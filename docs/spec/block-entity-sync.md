@@ -190,6 +190,32 @@ Kind: wire. Confidence: high. Experiment E2 agrees for each type that it places.
 "no" are `minecraft:barrel`, `minecraft:command_block`, `minecraft:furnace` and
 `minecraft:potent_sulfur`. E2 does not place `minecraft:piston`.
 
+### BES-NET-006: Value that does not decode in the client data
+
+- **Observer:** a player, through the session, the text of a sign and the items that a block shows.
+- **Input:** a chunk entry or a `block_entity_data` packet whose NBT is valid by BES-NET-002 or
+  BES-NET-004. The value of one key does not decode. An example is a `CustomName` with a hover event
+  of an unknown item.
+- **Behavior:** the packet decodes, because the packet holds the entry data as NBT. The client reads
+  the keys later, when it loads the block entity. The session stays, for the two packets.
+- **Value:** the client keeps the readable part of the value, and drops the part that is not valid:
+  - a text with an invalid optional field keeps its content and its other fields. Thus the
+    `CustomName` of the example stays, with no hover event;
+  - a stack with a component that is not valid loses only that component. A stack of an unknown item
+    is lost, and the other stacks of its list stay;
+  - a value with no readable part is lost. The block entity then acts as if the key is absent.
+- **Sign:** BES-KEY-005 states the result for `front_text` and `back_text`, with the same readable
+  text. One unreadable line gives the default side text.
+- **Other data:** the other keys of the block entity stay. The other block entities and the blocks
+  of the chunk also stay.
+- **Server:** this rule does not permit the server to send such a value. BES-KEY-006 applies.
+- **NBT that is not valid:** an error of the NBT itself is a decode error of the packet, and the
+  client closes the session. BES-NET-002 and BES-NET-004 list these errors.
+
+Provenance: `source_suggested`. TRN-CLS-001 of `translation-nbt.md` gives a run with an unknown item
+in a `minecraft:decorated_pot`, where the session stays. Kind: semantic. Confidence: high.
+Experiment E7.
+
 ---
 
 ## 3. The client data
@@ -622,6 +648,7 @@ For E5 and E6, the script starts the server and a scripted client.
 | E4 | Run `make_commands.py` of `tools/vanilla-server/experiments/block-entity-client-data/` on `defaults.txt` in the same directory. Send the commands to the console of the vanilla server. No client is necessary. Read the output of each `data get block` in the server log. Result: each key of the table of BES-KEY-003 has its default value. A `minecraft:beacon` placed with `Levels:3` has `Levels:0`. A structure block placed with `posX:100,sizeY:-5` has `posX:48` and `sizeY:0`. A jigsaw that faces up has `joint:"rollable"`, and a jigsaw with a horizontal front has `joint:"aligned"`. A jigsaw placed with no NBT has `joint:"rollable"`. The `Age` of the end gateway is more than 0. A spawner placed with `Delay:"x",SpawnCount:7b` has `Delay:20s` and `SpawnCount:7s`. A structure block placed with `name:"foo",rotation:"bogus",mode:"bogus"` has `name:"minecraft:foo"`, `rotation:"NONE"` and `mode:"DATA"`. A structure block placed with `name:"Not A Name"` has `name:""`. The structure blocks with `mode` `"SAVE"`, `"LOAD"` and `"CORNER"` keep the mode, and `mode:"save"` gives `mode:"DATA"`. Each name of `rotation` and `mirror` stays. `posX:47.9f,sizeX:-0.5f,integrity:1,seed:5` gives `posX:47`, `sizeX:0`, `integrity:1.0f` and `seed:5L`. `posY:3.0d,seed:2.5f` gives `posY:3` and `seed:2L`. A spawner placed with `Delay:70000,MinSpawnDelay:40000.7f,MaxSpawnDelay:70000L,SpawnCount:3.9f,SpawnRange:-2.5f` has `Delay:4464s`, `MinSpawnDelay:-25536s`, `MaxSpawnDelay:4464s`, `SpawnCount:3s` and `SpawnRange:-3s`. A sign with `is_waxed:256` has `is_waxed:0b`, and a sign with `is_waxed:2.5f` has `is_waxed:1b`. A jigsaw with `placement_priority:3.9f,selection_priority:5000000000L` has `placement_priority:3` and `selection_priority:705032704`. | BES-KEY-003 |
 | E5 | Run `tools/vanilla-server/experiments/sign-invalid-side/run.py` with the path of an output file. It places signs with an invalid front text with `setblock` and from a structure template. It places chests that hold a sign stack with the same value in `minecraft:sign_text_front`. Then it stops the server, changes a colour to an unknown name in the region file and starts the server again. A row of the output holds the client data from the chunk packet and the data from the next save. Result: `record.jsonl` in the same directory. Each side text has the value of BES-KEY-005. The client data and the save are equal. The back text and `is_waxed` do not change. | BES-KEY-005 |
 | E6 | Run `tools/vanilla-server/experiments/block-entity-nested-keys/nested.py` with the path of an output file. It places one block entity of each type of BES-KEY-006 with an unknown key at each depth, and block entities with an invalid value. It also places a sign with an inline dialog, and command blocks with and without data. A piston moves one block, and `tick freeze` keeps the two moving blocks. Then the script stops the server, renames known keys in the region file to unknown keys and starts the server again. A row of the output holds the client data, the data of the next save and the paths of the unknown keys in each of them. Result: `record.jsonl` in the same directory. The client data and the next save have an unknown key only in a free compound. The unknown keys of the first level are also absent from the next save. | BES-KEY-006, BES-KEY-001, BES-KEY-002, BES-KEY-003 |
+| E7 | Put a relay between the vanilla server and the vanilla client. In a chunk entry and in a `block_entity_data` packet, replace the `CustomName` of a `minecraft:banner`, one line of a sign and one of two stacks of a campfire. For each text, use a text with a hover event of an unknown item, and then the map `{bold:1b}`. For the stack, use an unknown item. Expected: the session stays in each case. The sign shows each line for the first text, and four empty lines for the second value. The campfire shows the other stack. | BES-NET-006 |
 
 ## 5. Intentional deviations
 

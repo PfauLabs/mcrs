@@ -313,7 +313,8 @@ must then change too, or the packet does not name its stack. A component has one
 | NBT of an entity in a stack | only its `id`, with the packet | TRN-CLS-002 |
 
 - **Block entity data:** the client writes an error to its log and loses the value. The other fields
-  of the block entity stay. In a list of stacks, the other stacks stay.
+  of the block entity stay. In a list of stacks, the other stacks stay. `block-entity-sync.md`,
+  BES-NET-006, states the part of a value that stays.
 
 Provenance: `black_box_confirmed` (TR775-SUB-015 and TR775-SUB-016, hover injection and carrier
 injection; TR776-SUB-013; TR777-SUB-011; `translation-772.md`, TR772-ITEM-005, lock injection) for

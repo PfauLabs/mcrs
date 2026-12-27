@@ -80,6 +80,7 @@ and 5 east.
 effect in each tested case. The tested cases are stone on stone, with each pair of values.
 
 **PLC-REQ-004** (`black_box_confirmed`, semantic). A packet that does not decode closes the connection.
+This is the general rule for each packet. `compression.md`, FRAME-009, states it.
 
 The reference implementation also accepts hand and face values that the vanilla client does not send.
 This document leaves their meaning unspecified.
