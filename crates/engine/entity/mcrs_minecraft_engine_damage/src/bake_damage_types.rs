@@ -153,7 +153,7 @@ impl ImmunityTable {
     #[must_use]
     pub fn immune(&self, entity_type: EntityType) -> DamageTags {
         self.rows
-            .get(entity_type.id().number() as usize)
+            .get(entity_type.id().index())
             .copied()
             .unwrap_or_default()
     }
@@ -161,7 +161,7 @@ impl ImmunityTable {
     fn baked(registries: Option<&CurrentRegistries>) -> Self {
         let mut rows = vec![DamageTags::empty(); EntityType::ALL.len()];
         for &entity_type in EntityType::ALL {
-            let Some(row) = rows.get_mut(entity_type.id().number() as usize) else {
+            let Some(row) = rows.get_mut(entity_type.id().index()) else {
                 continue;
             };
             if FireImmune::of(entity_type).0 {
