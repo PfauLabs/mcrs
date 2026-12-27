@@ -98,6 +98,8 @@ impl Plugin for DimensionPetsPlugin {
 struct Pet {
     walk: Option<OrderId>,
     rest: u8,
+    // The attack target that the watch goal took. Another writer can own the stored target.
+    quarry: Option<EntityUuid>,
 }
 
 #[derive(Resource)]
@@ -194,33 +196,46 @@ fn follow_player(
 // pigs. A pig has no attack, so the debug screens show the result.
 fn watch_zombies(
     mut targets: MobTargets,
-    mut pets: Query<(Entity, &AttackTarget, &mut MobGoals), With<Pet>>,
+    mut pets: Query<(Entity, &mut Pet, &AttackTarget, &mut MobGoals)>,
     mut alerts: MessageWriter<TargetAlert>,
     mut commands: Commands,
 ) {
-    for (pet, target, mut goals) in &mut pets {
+    for (mob, mut pet, target, mut goals) in &mut pets {
+        let current = *pet;
         // The condition of the plugin comes on top of the rules of a vanilla target: the pet
         // ignores a zombie that already hunts.
-        let zombie = targets.nearest(pet, &[EntityType::Zombie], WATCH_BLOCKS, |zombie| {
+        let zombie = targets.nearest(mob, &[EntityType::Zombie], WATCH_BLOCKS, |zombie| {
             zombie.attack_target.is_none()
         });
         goals.want(WATCH_ZOMBIES, zombie.is_some());
         let Some(zombie) = zombie else {
-            if target.get().is_some() {
-                commands.entity(pet).calm();
+            if let Some(quarry) = current.quarry {
+                // The command does nothing when another writer has replaced the target.
+                commands.queue(AttackTargetRequest {
+                    mob,
+                    target: None,
+                    expected: ExpectedTarget::Stored(Some(quarry)),
+                    cause: TargetCause::Plugin,
+                });
+                pet.set_if_neq(Pet {
+                    quarry: None,
+                    ..current
+                });
             }
             continue;
         };
         if goals.is_running(WATCH_ZOMBIES) && target.get() != Some(zombie) {
             commands.queue(AttackTargetRequest {
-                mob: pet,
+                mob,
                 target: Some(zombie),
                 expected: ExpectedTarget::Any,
                 cause: TargetCause::Plugin,
             });
+            let quarry = Some(zombie);
+            pet.set_if_neq(Pet { quarry, ..current });
             // The alert goes out in the next tick, when the pet holds the target.
             alerts.write(TargetAlert {
-                mob: pet,
+                mob,
                 attacker: zombie,
                 range: WATCH_BLOCKS,
             });

@@ -117,11 +117,14 @@ The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take the
 
 A plugin calms a mob with the command `calm`. The command removes the anger and the hurt-by
 record. It asks for no attack target with the cause of a plugin. An observer can cancel this
-change. The anger update then makes the mob angry at the target again. The anger update and the
-universal anger use the same command code, with the cause of the anger state.
+change. The mob then keeps its target. When its mind states an anger duration (`MobAi::anger`), the
+anger update makes the mob angry at that target again. A mind states no duration by default, and
+its mob has no anger. The anger update and the universal anger use the same command code, with the
+cause of the anger state.
 
-A plugin makes a mob angry at an entity with one `AttackTargetRequest` for that entity. The anger
-update reads the target and starts the anger. No second command is necessary.
+A plugin makes a mob angry at an entity with one `AttackTargetRequest` for that entity, when the
+mind of the mob states an anger duration. The anger update reads the target and starts the anger.
+No second command is necessary.
 
 A death of a player ends the anger of the mobs near the death. This notice has its own area. The
 area of an alert has a different meaning, although the two areas have the same height.
@@ -129,9 +132,10 @@ area of an alert has a different meaning, although the two areas have the same h
 A plugin can also hold a target. It registers a goal of the target list with the control `target`, and
 writes the wish of that goal. While the goal runs, the plugin queues `AttackTargetRequest` with the
 cause of a plugin. A goal of the mind with the same or a larger priority number then cannot take the
-target. The server does not clear the target when the goal stops. The plugin clears it with `calm`.
-`calm` also removes the anger and the hurt-by record. A plugin that must keep them queues
-`AttackTargetRequest` with no target, and states the target that it replaces.
+target. The server does not clear the target when the goal stops. The plugin queues
+`AttackTargetRequest` with no target, and states the target that its goal took. The command then
+keeps a target that another writer set. A plugin that also wants to remove the anger and the hurt-by
+record uses `calm`, which removes each attack target.
 
 A plugin searches for a target with `MobTargets`. The search applies the rules of the nearest
 target goal: the entity types, a condition of the caller, the range, the visibility and the line of

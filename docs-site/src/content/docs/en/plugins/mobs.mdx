@@ -114,9 +114,9 @@ The vanilla animals stroll, look at a player and look around. A mind of a plugin
 
 The attack target of a mob is the component `AttackTarget`. Queue `AttackTargetRequest` to change it. An observer of `AttackTargetChange` can refuse the change.
 
-`MobTargets` is a system parameter of the dimension world. `nearest(mob, types, range, accepts)` gives the nearest entity that the vanilla target goals would take: it can be attacked, and the mob sees it within the range. Your condition `accepts` sees only such entities.
+`MobTargets` is a system parameter of the dimension world. `nearest(mob, types, range, accepts)` gives the nearest entity that the vanilla target goals would take: it can be attacked, and the mob sees it within the range. Your condition `accepts` gets each entity that can be attacked within the range, also one that the mob does not see. The search tests the line of sight after your condition. Thus only the returned entity is sure to be visible.
 
-To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and queue the request while that goal runs.
+To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and queue the request while that goal runs. The server keeps the target when the goal stops. To clear it, queue a request with no target, and state the target that you took in `expected`. Then the request does not clear a target that another writer set.
 
 <Example file="examples/pets/src/pets_plugin.rs" from="fn watch_zombies(" title="A pet watches for zombies" />
 
@@ -124,11 +124,11 @@ To keep a target against the goals of the mind, register a goal of the target li
 
 The message `TargetAlert { mob, attacker, range }` tells the mobs of the same type near `mob` about `attacker`. Each of them that has no valid target takes the attacker. The alert reaches `range` blocks to each side and 10 blocks up and down. It has an effect only while `mob` holds `attacker` as its target.
 
-An alert applies in `MobSet::Alert`. Written before that set, it takes effect in the same tick, else in the next one.
+An alert applies in `MobSet::Alert`. While the ticks run, an alert that you write before that set takes effect in the same tick. A later alert takes effect in the next tick. The set does not run while the ticks are frozen or the game is paused. An alert that you write then can be lost.
 
 ## Calm a mob
 
-`commands.entity(mob).calm()` removes the anger and the memory of the last attacker, and asks for no attack target. The cause of the change is `TargetCause::Plugin`. An observer can refuse this change, and then the mob gets angry again.
+`commands.entity(mob).calm()` removes the anger and the memory of the last attacker, and asks for no attack target. The cause of the change is `TargetCause::Plugin`. An observer can refuse this change. Then a mob whose mind states an anger duration (`MobAi::anger`) gets angry again. A mob of another mind has no anger, and only keeps its target.
 
 ## Universal anger
 
