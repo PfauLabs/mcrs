@@ -836,7 +836,7 @@ impl ColumnViews {
         self.nearest = nearest;
     }
 
-    pub fn send(
+    pub(crate) fn send(
         &mut self,
         blocked: &FxHashSet<PlayerSession>,
         ticks: u32,
