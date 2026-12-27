@@ -14,31 +14,9 @@ pub struct TranslationBuffers {
     pub(crate) hop_output: [Vec<u8>; 2],
     pub(crate) edits: Edits,
     pub(crate) rebuilt: Vec<u8>,
+    #[cfg(feature = "oldest-777")]
     pub(crate) biomes: Vec<u8>,
     pub(crate) inbound_bodies: BytesMut,
-}
-
-impl TranslationBuffers {
-    #[must_use]
-    pub fn capacity(&self) -> usize {
-        let Self {
-            hop_output: [first, second],
-            edits,
-            rebuilt,
-            biomes,
-            inbound_bodies,
-        } = self;
-        [
-            first.capacity(),
-            second.capacity(),
-            edits.capacity(),
-            rebuilt.capacity(),
-            biomes.capacity(),
-            inbound_bodies.capacity(),
-        ]
-        .into_iter()
-        .fold(0, usize::saturating_add)
-    }
 }
 
 #[derive(Clone, Debug)]

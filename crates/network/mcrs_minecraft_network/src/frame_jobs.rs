@@ -1,6 +1,6 @@
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{FrameError, FrameTransform, Subjects};
-use mcrs_minecraft_protocol::{Encode, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{Encode, PacketEncoder, PacketUnpacker, VarInt};
 use mcrs_minecraft_protocol::{record_packets, write_raw_record};
 
 use crate::frame_output::{FrameIds, packet_id};
@@ -52,11 +52,11 @@ impl<T: FrameTransform> FrameJob<T> {
         }
     }
 
-    fn run(&mut self, buffers: &mut FrameBuffers<T>, encoder: &mut PacketEncoder) {
+    fn run(&mut self, unpacker: &mut PacketUnpacker, encoder: &mut PacketEncoder) {
         let packets = match self.shape {
             SharedShape::Packet => Packets::One(&self.source),
             SharedShape::Packed { packed_at, .. } => {
-                match buffers.unpack(&self.source, packed_at) {
+                match unpacker.unpack(&self.source, packed_at) {
                     Ok(packet) => Packets::One(packet),
                     Err(error) => {
                         self.made = Some(Err(error));
@@ -77,6 +77,7 @@ impl<T: FrameTransform> FrameJob<T> {
         &mut self,
         transform: &mut T,
         buffers: &mut FrameBuffers<T>,
+        unpacker: &mut PacketUnpacker,
         encoder: &mut PacketEncoder,
     ) {
         let form = match &self.shape {
@@ -88,7 +89,7 @@ impl<T: FrameTransform> FrameJob<T> {
             return;
         }
         let before = transform.tally();
-        self.made = self.translate(transform, &before, buffers, encoder);
+        self.made = self.translate(transform, &before, buffers, unpacker, encoder);
         transform.set_tally(&before);
     }
 
@@ -97,6 +98,7 @@ impl<T: FrameTransform> FrameJob<T> {
         transform: &mut T,
         before: &T::Tally,
         buffers: &mut FrameBuffers<T>,
+        unpacker: &mut PacketUnpacker,
         encoder: &mut PacketEncoder,
     ) -> Option<Result<MadeForm<T::Tally>, FrameError>> {
         let records;
@@ -108,8 +110,9 @@ impl<T: FrameTransform> FrameJob<T> {
                 Packets::One(only_packet(translated, output)?)
             }
             SharedShape::Packed { packed_at, .. } => {
+                let packet = unpacker.unpack(&self.source, packed_at).ok()?;
                 let (translated, output) = buffers
-                    .translate_packed(transform, &self.source, packed_at)
+                    .translate_packet(transform, packet, Subjects::Any)
                     .ok()?;
                 Packets::One(only_packet(translated, output)?)
             }
@@ -219,17 +222,17 @@ impl<T: FrameTransform + Default> FrameLane<T> {
             encoder,
             ..
         } = self;
+        let mut unpacker = PacketUnpacker::default();
         let untranslated = jobs.partition_point(|job| job.lender.is_none());
         let mut jobs = jobs.iter_mut();
         for job in jobs.by_ref().take(untranslated) {
-            job.run(buffers, encoder);
+            job.run(&mut unpacker, encoder);
         }
         for loan in loans {
             for job in jobs.by_ref().take(loan.jobs) {
-                job.run_translated(&mut loan.transform, buffers, encoder);
+                job.run_translated(&mut loan.transform, buffers, &mut unpacker, encoder);
             }
         }
-        buffers.release_unpacker();
     }
 
     pub fn finish(&mut self, frames: &mut SharedFrames<T>) -> u64 {

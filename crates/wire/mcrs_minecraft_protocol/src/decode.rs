@@ -80,11 +80,6 @@ impl PacketUnpacker {
         inflate(stream, len, inflater, &mut self.packet)?;
         Ok(&self.packet)
     }
-
-    #[must_use]
-    pub fn capacity(&self) -> usize {
-        self.packet.capacity()
-    }
 }
 
 #[cfg(test)]

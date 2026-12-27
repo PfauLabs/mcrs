@@ -87,10 +87,6 @@ impl PacketEncoder {
         self.framed.reserve(additional);
     }
 
-    pub fn capacity(&self) -> usize {
-        self.framed.capacity()
-    }
-
     pub fn take(&mut self) -> Vec<u8> {
         self.sealed = 0;
         mem::take(&mut self.framed)

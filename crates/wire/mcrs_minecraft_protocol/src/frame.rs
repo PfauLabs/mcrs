@@ -569,8 +569,6 @@ pub trait FrameTransform: Clone + 'static {
 
     type InboundFact: Send + 'static;
 
-    fn capacity(buffers: &Self::Buffers) -> usize;
-
     fn inbound(
         &mut self,
         frame: &PacketFrame,
@@ -662,11 +660,6 @@ impl FrameTransform for Identity {
     type Tally = ();
 
     type InboundFact = ();
-
-    #[inline]
-    fn capacity((): &()) -> usize {
-        0
-    }
 
     #[inline]
     fn inbound(

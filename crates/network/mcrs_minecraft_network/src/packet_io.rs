@@ -36,7 +36,7 @@ use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Context as _, Decode, Encode, PackedPacket, Packet,
-    PacketDecoder, PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
+    PacketDecoder, PacketEncoder, PacketError, PacketSide, PacketUnpacker, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use std::collections::VecDeque;
@@ -1518,8 +1518,12 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     fn end_by_transform(&mut self, fault: TransformFault) -> SendError {
-        warn!("the queue ends the session: {fault}");
-        let reason = *self.end.get_or_insert(EndReason::Transform(fault));
+        self.end_by(EndReason::Transform(fault))
+    }
+
+    fn end_by(&mut self, reason: EndReason) -> SendError {
+        warn!("the queue ends the session: {reason}");
+        let reason = *self.end.get_or_insert(reason);
         self.close(CloseClass::Internal);
         SendError::Ended(reason)
     }
@@ -1715,6 +1719,7 @@ impl<T: FrameTransform> RawConnection<T> {
         packet: &PackedPacket,
         frames: &SharedFrames<T>,
         buffers: &mut FrameBuffers<T>,
+        unpacker: &mut PacketUnpacker,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let target = self.frame_target(&packet.head());
@@ -1728,7 +1733,10 @@ impl<T: FrameTransform> RawConnection<T> {
         }
         let append = self.reuse(packet.bytes(), target, frames);
         if append != SharedAppend::Framed {
-            let appended = self.queue.append_packed(packet, buffers);
+            let unpacked = packet
+                .unpack(unpacker)
+                .map_err(|error| self.end_by(EndReason::Frame(error)))?;
+            let appended = self.queue.append_packed(unpacked, buffers);
             self.forward_inbound_fact();
             appended.map_err(|error| self.refuse_append(error))?;
         }
@@ -1934,10 +1942,6 @@ mod tests {
         type Tally = ();
 
         type InboundFact = ();
-
-        fn capacity((): &()) -> usize {
-            0
-        }
 
         fn inbound(
             &mut self,
@@ -2650,10 +2654,6 @@ mod tests {
         type Tally = ();
 
         type InboundFact = ();
-
-        fn capacity((): &()) -> usize {
-            0
-        }
 
         fn inbound(
             &mut self,

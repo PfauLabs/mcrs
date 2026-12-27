@@ -17,7 +17,8 @@ use mcrs_minecraft_network::{
 };
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketLife};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Decode, EndpointProfile, PackedPacket, RECORD_LENGTH_BYTES, record_packets,
+    ConnectionState, Decode, EndpointProfile, PackedPacket, PacketUnpacker, RECORD_LENGTH_BYTES,
+    record_packets,
 };
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::RawText;
@@ -218,6 +219,7 @@ pub struct DispatchBuffers {
 
 struct DispatchLane {
     buffers: ConnectionBuffers,
+    unpacker: PacketUnpacker,
     recipients: Recipients<Transform>,
     blocks: SharedBlocks<Transform>,
     demands: RowDemands,
@@ -230,6 +232,7 @@ impl Default for DispatchLane {
     fn default() -> Self {
         Self {
             buffers: ConnectionBuffers::default(),
+            unpacker: PacketUnpacker::default(),
             recipients: Recipients::default(),
             blocks: SharedBlocks::default(),
             demands: RowDemands::default(),
@@ -338,7 +341,7 @@ fn dispatch_listed(
     );
     for lane in lanes {
         lane.blocks.clear();
-        lane.buffers.release_unpacker();
+        lane.unpacker = PacketUnpacker::default();
         wakes.absorb(&mut lane.wakes);
         add_telemetry(telemetry, mem::take(&mut lane.telemetry));
     }
@@ -767,6 +770,7 @@ fn write_queue(
     let Shared { frames, .. } = shared;
     let DispatchLane {
         buffers,
+        unpacker,
         blocks,
         written,
         telemetry,
@@ -823,7 +827,7 @@ fn write_queue(
             }
             QueuedPacket::Column(packet) => {
                 telemetry.packets.count(PacketKind::Chunk);
-                append_column(entity, raw, &packet, telemetry, frames, buffers);
+                append_column(entity, raw, &packet, telemetry, frames, buffers, unpacker);
             }
             QueuedPacket::Run(run) => {
                 append_run(entity, raw, run, telemetry, frames, buffers);
@@ -905,9 +909,10 @@ fn append_column(
     telemetry: &mut BridgeTelemetry,
     frames: &BridgeFrames,
     buffers: &mut ConnectionBuffers,
+    unpacker: &mut PacketUnpacker,
 ) {
     let bytes = packet.unpacked_len() as u64;
-    let append = raw.append_packed(packet, frames, buffers);
+    let append = raw.append_packed(packet, frames, buffers, unpacker);
     count_shared(entity, append, bytes, telemetry);
 }
 

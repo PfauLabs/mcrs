@@ -115,11 +115,6 @@ impl FrameTransform for Transform {
     type InboundFact = ReaderFacts;
 
     #[inline]
-    fn capacity(buffers: &TranslationBuffers) -> usize {
-        buffers.capacity()
-    }
-
-    #[inline]
     fn inbound(
         &mut self,
         frame: &PacketFrame,

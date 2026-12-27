@@ -85,11 +85,6 @@ impl FrameBody {
         self.streams.push(self.own.len());
     }
 
-    fn capacity(&self) -> usize {
-        let streams = self.streams.capacity().saturating_mul(size_of::<usize>());
-        self.own.capacity().saturating_add(streams)
-    }
-
     fn lay_out(
         &mut self,
         hook: FrameHook,
@@ -208,10 +203,6 @@ impl Hooked {
         })
     }
 
-    pub(crate) fn capacity(&self) -> usize {
-        self.encoder.capacity().saturating_add(self.body.capacity())
-    }
-
     pub(crate) fn release_compressor(&mut self) {
         self.encoder.release_compressor();
     }
@@ -293,7 +284,7 @@ impl<S: FnMut(usize)> Buf for Unsent<'_, S> {
 }
 
 pub(crate) struct FrameChunks {
-    encoder: Option<Box<PacketEncoder>>,
+    pub(crate) encoder: Option<Box<PacketEncoder>>,
     cipher: Option<Box<StreamEncryptor>>,
     chunks: VecDeque<WireChunk>,
 }
@@ -355,10 +346,6 @@ impl FrameChunks {
         if let Some(encoder) = &mut self.encoder {
             encoder.clear();
         }
-    }
-
-    pub(crate) fn capacity(&self) -> usize {
-        self.encoder.as_deref().map_or(0, PacketEncoder::capacity)
     }
 
     pub(crate) fn release_buffers(&mut self) {

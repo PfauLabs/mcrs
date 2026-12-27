@@ -9,10 +9,9 @@ use mcrs_minecraft_protocol::frame::{
     PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Encode, EndpointProfile, PackedPacket, Packet,
-    PacketEncoder, PacketUnpacker, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login,
-    login_26_3, record_packets, translate_records, write_headed_record, write_raw_record,
-    write_record,
+    CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
+    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
+    translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
 #[cfg(not(target_family = "wasm"))]
@@ -87,7 +86,6 @@ pub(crate) enum AppendError {
 pub struct FrameBuffers<T: FrameTransform> {
     translated: BytesMut,
     translation: T::Buffers,
-    unpacker: PacketUnpacker,
 }
 
 impl<T: FrameTransform> Default for FrameBuffers<T> {
@@ -95,24 +93,11 @@ impl<T: FrameTransform> Default for FrameBuffers<T> {
         Self {
             translated: BytesMut::new(),
             translation: T::Buffers::default(),
-            unpacker: PacketUnpacker::default(),
         }
     }
 }
 
 impl<T: FrameTransform> FrameBuffers<T> {
-    fn capacity(&self) -> usize {
-        let Self {
-            translated,
-            translation,
-            unpacker,
-        } = self;
-        translated
-            .capacity()
-            .saturating_add(T::capacity(translation))
-            .saturating_add(unpacker.capacity())
-    }
-
     pub(crate) fn translate_packet<'a>(
         &'a mut self,
         transform: &mut T,
@@ -126,43 +111,6 @@ impl<T: FrameTransform> FrameBuffers<T> {
         } = self;
         translated.clear();
         let written = transform.outbound(packet, subjects, translated, translation)?;
-        Ok(match written {
-            Translated::Unchanged => (Translated::Unchanged, packet),
-            Translated::Written => (Translated::Written, translated),
-        })
-    }
-
-    pub(crate) fn unpack<'a>(
-        &'a mut self,
-        frame: &'a [u8],
-        packed_at: CompressionThreshold,
-    ) -> Result<&'a [u8], FrameError> {
-        self.unpacker.unpack(frame, packed_at)
-    }
-
-    pub fn release_unpacker(&mut self) {
-        self.unpacker = PacketUnpacker::default();
-    }
-
-    pub(crate) fn translate_packed<'a>(
-        &'a mut self,
-        transform: &mut T,
-        frame: &'a [u8],
-        packed_at: CompressionThreshold,
-    ) -> Result<(Translated, &'a [u8]), TransformFault> {
-        let Self {
-            translated,
-            translation,
-            unpacker,
-        } = self;
-        let packet = unpacker
-            .unpack(frame, packed_at)
-            .map_err(|_| TransformFault {
-                id: -1,
-                kind: FaultKind::Internal,
-            })?;
-        translated.clear();
-        let written = transform.outbound(packet, Subjects::Any, translated, translation)?;
         Ok(match written {
             Translated::Unchanged => (Translated::Unchanged, packet),
             Translated::Written => (Translated::Written, translated),
@@ -383,35 +331,35 @@ impl<T: FrameTransform> WriterQueue<T> {
         };
         self.close_records();
         for part in parts {
-            self.push(match part {
-                PreparedPart::Frame { frame, id } => OutboundPart::Framed {
-                    frames: frame,
-                    ids: FrameIds::Same(id),
-                    count: 1,
-                },
+            let part = match part {
+                PreparedPart::Frame { frame, id } => {
+                    self.append_frame(frame, id);
+                    continue;
+                }
                 PreparedPart::Records(records) => OutboundPart::Packets(records),
                 PreparedPart::Fact(fact) => OutboundPart::Fact(fact),
-            });
+            };
+            self.push(part);
         }
         Ok(true)
     }
 
     pub(crate) fn append_packed(
         &mut self,
-        packet: &PackedPacket,
+        packet: &[u8],
         buffers: &mut FrameBuffers<T>,
     ) -> Result<(), AppendError> {
-        let (translated, output) = buffers
-            .translate_packed(&mut self.transform, packet.bytes(), packet.packed_at())
+        let (translated, output) = self
+            .translate_shared(packet, buffers)
             .map_err(AppendError::Transform)?;
         match translated {
             Translated::Unchanged => {
                 write_raw_record(&mut self.records, output).map_err(AppendError::Encode)?;
+                self.push_fact();
+                self.bound_records();
             }
-            Translated::Written => self.records.extend_from_slice(output),
+            Translated::Written => self.append_translated(output),
         }
-        self.push_fact();
-        self.bound_records();
         Ok(())
     }
 
@@ -830,28 +778,18 @@ impl<T: FrameTransform> FrameWriter<T> {
         self.chunks.write_to(writer, sent).await
     }
 
-    fn capacity(&self) -> usize {
-        self.chunks
-            .capacity()
-            .saturating_add(self.hooked.as_ref().map_or(0, |hooked| hooked.capacity()))
-            .saturating_add(
-                self.buffers
-                    .as_ref()
-                    .map_or(0, |buffers| buffers.capacity()),
-            )
-    }
-
     pub(crate) fn release_idle_buffers(&mut self) {
-        if self.capacity() > 0 {
-            self.chunks.release_buffers();
-        }
+        self.chunks.release_buffers();
         self.hooked = None;
         self.buffers = None;
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
     }
 
     pub(crate) fn frame(&mut self, batch: OutboundBatch) -> Option<Stop> {
-        self.chunks.reserve(self.copied_len(&batch));
+        let copied = self.copied_len(&batch);
+        if copied > 0 {
+            self.chunks.reserve(copied);
+        }
         self.hook_up();
         let stop = self.frame_parts(batch);
         self.end_batch();
@@ -1148,10 +1086,6 @@ mod tests {
         type Tally = ();
 
         type InboundFact = ();
-
-        fn capacity((): &()) -> usize {
-            0
-        }
 
         fn inbound(
             &mut self,
@@ -1507,20 +1441,23 @@ mod tests {
 
     const LARGE_BODY: usize = 16 * 1024;
 
-    fn capacity_after_an_idle_writer<T: FrameTransform>(
+    fn release_after_a_batch<T: FrameTransform>(
+        name: &str,
         transform: T,
         compression: CompressionThreshold,
         body: &[u8],
-    ) -> (usize, usize) {
+    ) {
         let mut queue = WriterQueue::<Identity>::default();
         queue.append_shared(Bytes::copy_from_slice(body));
         queue.close();
         let mut writer = FrameWriter::new(PacketEncoder::new(), compression, transform);
         assert_eq!(writer.frame(queue.pop().unwrap()), None);
         writer.clear();
-        let busy = writer.capacity();
+        assert!(writer.buffers.is_some(), "{name}");
         writer.release_idle_buffers();
-        (busy, writer.capacity())
+        assert!(writer.chunks.encoder.is_none(), "{name}");
+        assert!(writer.hooked.is_none(), "{name}");
+        assert!(writer.buffers.is_none(), "{name}");
     }
 
     #[test]
@@ -1536,32 +1473,15 @@ mod tests {
                 noise.to_be_bytes()[0]
             })
             .collect();
-        let rows = [
-            (
-                "small",
-                capacity_after_an_idle_writer(Identity, off, &small),
-            ),
-            (
-                "small translated",
-                capacity_after_an_idle_writer(Twice, off, &small),
-            ),
-            (
-                "large",
-                capacity_after_an_idle_writer(Identity, off, &large),
-            ),
-            (
-                "large compressed",
-                capacity_after_an_idle_writer(Identity, CompressionThreshold(256), &incompressible),
-            ),
-            (
-                "large translated",
-                capacity_after_an_idle_writer(Twice, off, &large),
-            ),
-        ];
-        for (name, (busy, idle)) in rows {
-            assert!(busy > 0, "{name}");
-            assert_eq!(idle, 0, "{name}");
-            assert_eq!(busy > LARGE_BODY, name.starts_with("large"), "{name}");
-        }
+        release_after_a_batch("small", Identity, off, &small);
+        release_after_a_batch("small translated", Twice, off, &small);
+        release_after_a_batch("large", Identity, off, &large);
+        release_after_a_batch(
+            "large compressed",
+            Identity,
+            CompressionThreshold(256),
+            &incompressible,
+        );
+        release_after_a_batch("large translated", Twice, off, &large);
     }
 }
