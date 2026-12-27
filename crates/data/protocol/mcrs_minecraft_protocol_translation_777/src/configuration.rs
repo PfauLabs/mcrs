@@ -61,20 +61,26 @@ static CONVERSIONS: [NbtConversion; 5] = [
     },
     NbtConversion {
         place: Place::Component(DataComponentType::Consumable),
-        convert: |hop, value| sounds(hop, value, &["sound"]),
+        convert: |hop, value| sounds(hop, value, &[("sound", "minecraft:entity.generic.eat")]),
     },
     NbtConversion {
         place: Place::Component(DataComponentType::Equippable),
-        convert: |hop, value| sounds(hop, value, &["equip_sound", "shearing_sound"]),
+        convert: |hop, value| {
+            let defaults = [
+                ("equip_sound", "minecraft:item.armor.equip_generic"),
+                ("shearing_sound", "minecraft:item.shears.snip"),
+            ];
+            sounds(hop, value, &defaults)
+        },
     },
 ];
 
-fn sounds(hop: Direction, value: &mut NbtTag, fields: &[&str]) -> Step {
+fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Step {
     let NbtTag::Compound(compound) = value else {
         return Step::Kept;
     };
     let mut changed = false;
-    for &field in fields {
+    for &(field, default) in defaults {
         match hop {
             Direction::Down if compound.get(field).is_none() => {
                 compound.put_string(field, EMPTY_SOUND.to_string());
@@ -86,6 +92,10 @@ fn sounds(hop: Direction, value: &mut NbtTag, fields: &[&str]) -> Step {
                     .is_some_and(|sound| same_key(EMPTY_SOUND, sound)) =>
             {
                 compound.child_tags.retain(|(key, _)| key != field);
+                changed = true;
+            }
+            Direction::Up if compound.get(field).is_none() => {
+                compound.put_string(field, default.to_string());
                 changed = true;
             }
             Direction::Down | Direction::Up => {}

@@ -282,6 +282,31 @@ fn the_up_hop_restores_a_stack_that_both_versions_have() {
         assert_ne!(older, native);
         assert_eq!(up(&older), Ok(native));
     }
+    let lock = |components| stack("apple", &[vec![Component("lock"), Nbt(components)]]);
+    assert_eq!(
+        up(&bytes(
+            777,
+            &lock(
+                r#"{"components":{
+                    "minecraft:consumable":{},
+                    "minecraft:equippable":{"slot":"head"}
+                }}"#
+            )
+        )),
+        Ok(bytes(
+            778,
+            &lock(
+                r#"{"components":{
+                    "minecraft:consumable":{"sound":"minecraft:entity.generic.eat"},
+                    "minecraft:equippable":{
+                        "slot":"head",
+                        "equip_sound":"minecraft:item.armor.equip_generic",
+                        "shearing_sound":"minecraft:item.shears.snip"
+                    }
+                }}"#
+            )
+        ))
+    );
 }
 
 #[test]
