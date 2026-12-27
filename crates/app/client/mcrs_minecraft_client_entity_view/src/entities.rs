@@ -161,6 +161,7 @@ mod tests {
     use mcrs_minecraft_entity_view::EntityPasses;
     use mcrs_minecraft_registry_fixtures::{registries_declaring, test_registries};
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_molang::string_hash;
 
     use super::*;
 
@@ -184,12 +185,11 @@ mod tests {
             app.update();
         }
         let assets = app.world().resource::<EntityAssets>();
-        assert!(
-            assets
-                .library
-                .textures
-                .contains_key("minecraft:entity/pig/pig_cold"),
-            "the registries of the finished build have no pig variant"
+        let pig = assets.variant(EntityType::Pig, None);
+        assert_eq!(
+            pig.map(|variant| variant.adult.identifier),
+            Some(string_hash("minecraft:temperate")),
+            "the resource does not hold the pig variant of the last registries"
         );
         assert!(!app.world().contains_resource::<EntityAssetsBuild>());
     }

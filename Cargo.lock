@@ -5327,6 +5327,7 @@ dependencies = [
  "mcrs_minecraft_skin_textures",
  "mcrs_minecraft_text",
  "mcrs_minecraft_volume",
+ "mcrs_molang",
  "mcrs_voxel",
  "serde",
  "serde_json",

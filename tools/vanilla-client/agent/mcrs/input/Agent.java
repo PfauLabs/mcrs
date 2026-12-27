@@ -15,8 +15,6 @@ import java.security.ProtectionDomain;
 
 public final class Agent {
     private static final String CLIENT = "net/minecraft/client/Minecraft";
-    private static final String WINDOW = "com/mojang/blaze3d/platform/Window";
-    private static final boolean HIDDEN = Boolean.getBoolean("mcrs.hidden");
 
     static Path script;
 
@@ -24,39 +22,25 @@ public final class Agent {
 
     public static void premain(String argument, Instrumentation instrumentation) {
         script = Path.of(argument);
+        instrumentation.addTransformer(new Mute());
+        if (Boolean.getBoolean("mcrs.hidden")) {
+            instrumentation.addTransformer(new Hide());
+        }
         instrumentation.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> redefined,
                     ProtectionDomain domain, byte[] bytes) {
-                boolean window = HIDDEN && WINDOW.equals(name);
-                if (!CLIENT.equals(name) && !window) {
+                if (!CLIENT.equals(name)) {
                     return null;
                 }
                 try {
-                    return window ? neverShow(bytes) : hook(bytes);
+                    return hook(bytes);
                 } catch (RuntimeException exception) {
                     exception.printStackTrace();
                     throw exception;
                 }
             }
         });
-    }
-
-    private static byte[] neverShow(byte[] bytes) {
-        ClassFile file = ClassFile.of();
-        CodeTransform nothing = new CodeTransform() {
-            @Override
-            public void atStart(CodeBuilder builder) {
-                builder.return_();
-            }
-
-            @Override
-            public void accept(CodeBuilder builder, CodeElement element) {}
-        };
-        return file.transformClass(file.parse(bytes), ClassTransform.transformingMethodBodies(
-                method -> method.methodName().equalsString("show")
-                        && method.methodType().equalsString("()V"),
-                nothing));
     }
 
     private static byte[] hook(byte[] bytes) {

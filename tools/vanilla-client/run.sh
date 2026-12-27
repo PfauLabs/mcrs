@@ -58,7 +58,6 @@ done | xargs -P 16 -n 1 sh -c '
 
 mappings=
 if jq -e '.downloads.client_mappings' "$package" >/dev/null; then
-    [ "$hidden" = false ] || { echo "VANILLA_CLIENT_HIDDEN needs a release without client_mappings" >&2; exit 2; }
     mappings="$work/client_mappings.txt"
     fetch_verified "$mappings" \
         "$(jq -r '.downloads.client_mappings.url' "$package")" \
@@ -76,7 +75,7 @@ agent="$game/input-agent.jar"
 classes="$game/agent-classes"
 rm -rf "$classes"
 mkdir -p "$classes"
-javac --release 25 ${agent_classpath:+-cp "$agent_classpath"} -d "$classes" "$agent_source"/mcrs/input/*.java
+javac --release 25 ${agent_classpath:+-cp "$agent_classpath"} -d "$classes" "$agent_source"/mcrs/input/*.java "$here"/agent-common/mcrs/input/*.java
 printf 'Premain-Class: mcrs.input.Agent\n' >"$classes/manifest.txt"
 jar --create --file "$agent" --manifest "$classes/manifest.txt" -C "$classes" mcrs
 data_version=$(unzip -p "$work/client.jar" version.json | jq -r '.world_version')
