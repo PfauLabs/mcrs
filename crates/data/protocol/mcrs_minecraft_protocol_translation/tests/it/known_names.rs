@@ -522,7 +522,7 @@ struct Refusal {
     drops: bool,
 }
 
-const REFUSALS: [Refusal; 4] = [
+const REFUSALS: [Refusal; 6] = [
     Refusal {
         name: "component",
         component: LOCK,
@@ -557,6 +557,24 @@ const REFUSALS: [Refusal; 4] = [
         path: &["Items", "components"],
         key: "minecraft:damage",
         bad: r#""x""#,
+        drops: false,
+    },
+    Refusal {
+        name: "lenient range of a sound",
+        component: "minecraft:block_entity_data",
+        clean: r#"{"id":"minecraft:chest","Items":[{"Slot":0,"id":"minecraft:apple","count":1,"components":{"minecraft:consumable":{"sound":{"sound_id":"minecraft:entity.generic.eat"}}}}]}"#,
+        path: &["Items", "components", "minecraft:consumable", "sound"],
+        key: "range",
+        bad: r#""far""#,
+        drops: false,
+    },
+    Refusal {
+        name: "lenient duration of a stew effect",
+        component: "minecraft:block_entity_data",
+        clean: r#"{"id":"minecraft:chest","Items":[{"Slot":0,"id":"minecraft:apple","count":1,"components":{"minecraft:suspicious_stew_effects":[{"id":"minecraft:speed"}]}}]}"#,
+        path: &["Items", "components", "minecraft:suspicious_stew_effects"],
+        key: "duration",
+        bad: r#""long""#,
         drops: false,
     },
 ];

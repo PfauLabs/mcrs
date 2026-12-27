@@ -591,7 +591,13 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                         self.rewrite(field.shape, child, sink)?;
                         true
                     }
-                    Read::Lenient => false,
+                    Read::Lenient => {
+                        if S::REWRITES {
+                            map.child_tags.retain(|(name, _)| name != field.name);
+                            sink.set_losses(sink.losses().saturating_add(1));
+                        }
+                        false
+                    }
                 },
                 (Held::Yes | Held::No, _) => false,
             };
