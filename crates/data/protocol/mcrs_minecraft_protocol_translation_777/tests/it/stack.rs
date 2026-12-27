@@ -1,3 +1,5 @@
+use mcrs_minecraft_protocol::Encode;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
@@ -17,9 +19,10 @@ enum Part {
     Component(&'static str),
     Sound(&'static str),
     Key(&'static str),
+    Nbt(&'static str),
 }
 
-use Part::{Byte, Component, Item, Key, Sound, Var};
+use Part::{Byte, Component, Item, Key, Nbt, Sound, Var};
 
 fn bytes(protocol: i32, parts: &[Part]) -> Vec<u8> {
     let mut out = Vec::new();
@@ -30,6 +33,11 @@ fn bytes(protocol: i32, parts: &[Part]) -> Vec<u8> {
                 continue;
             }
             Var(value) => value,
+            Nbt(json) => {
+                let tag: NbtTag = serde_json::from_str(json).unwrap();
+                tag.encode(&mut out).unwrap();
+                continue;
+            }
             Key(key) => {
                 out.extend(string(key));
                 continue;
@@ -170,6 +178,57 @@ fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
             Ok(stack(
                 "apple",
                 &[consumable(&[Sound("entity.generic.eat")])],
+            )),
+        ),
+        (
+            "absent sounds in a lock",
+            stack(
+                "apple",
+                &[vec![
+                    Component("lock"),
+                    Nbt(r#"{"components":{
+                        "minecraft:consumable":{},
+                        "minecraft:equippable":{"slot":"head"}
+                    }}"#),
+                ]],
+            ),
+            Ok(stack(
+                "apple",
+                &[vec![
+                    Component("lock"),
+                    Nbt(r#"{"components":{
+                        "minecraft:consumable":{"sound":"minecraft:intentionally_empty"},
+                        "minecraft:equippable":{
+                            "slot":"head",
+                            "equip_sound":"minecraft:intentionally_empty",
+                            "shearing_sound":"minecraft:intentionally_empty"
+                        }
+                    }}"#),
+                ]],
+            )),
+        ),
+        (
+            "absent sound in a hover",
+            stack(
+                "apple",
+                &[vec![
+                    Component("custom_name"),
+                    Nbt(r#"{"text":"t","hover_event":{
+                        "action":"show_item","id":"minecraft:apple",
+                        "components":{"minecraft:consumable":{}}
+                    }}"#),
+                ]],
+            ),
+            Ok(stack(
+                "apple",
+                &[vec![
+                    Component("custom_name"),
+                    Nbt(r#"{"text":"t","hover_event":{
+                        "action":"show_item","id":"minecraft:apple",
+                        "components":{"minecraft:consumable":
+                            {"sound":"minecraft:intentionally_empty"}}
+                    }}"#),
+                ]],
             )),
         ),
         (

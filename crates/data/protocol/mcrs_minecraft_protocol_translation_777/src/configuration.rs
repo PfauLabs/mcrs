@@ -26,6 +26,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, Ctx, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent,
     Outcome, Place, RegistryEntry, SoundIdKey, SoundRule, Step, child_mut, source_only_component,
 };
+use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
@@ -45,7 +46,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     key_renames: &[],
 };
 
-static CONVERSIONS: [NbtConversion; 3] = [
+static CONVERSIONS: [NbtConversion; 5] = [
     NbtConversion {
         place: Place::Component(DataComponentType::EntityData),
         convert: by_value,
@@ -58,7 +59,44 @@ static CONVERSIONS: [NbtConversion; 3] = [
         place: Place::Component(DataComponentType::Bees),
         convert: by_value,
     },
+    NbtConversion {
+        place: Place::Component(DataComponentType::Consumable),
+        convert: |hop, value| sounds(hop, value, &["sound"]),
+    },
+    NbtConversion {
+        place: Place::Component(DataComponentType::Equippable),
+        convert: |hop, value| sounds(hop, value, &["equip_sound", "shearing_sound"]),
+    },
 ];
+
+fn sounds(hop: Direction, value: &mut NbtTag, fields: &[&str]) -> Step {
+    let NbtTag::Compound(compound) = value else {
+        return Step::Kept;
+    };
+    let mut changed = false;
+    for &field in fields {
+        match hop {
+            Direction::Down if compound.get(field).is_none() => {
+                compound.put_string(field, EMPTY_SOUND.to_string());
+                changed = true;
+            }
+            Direction::Up
+                if compound
+                    .get_string(field)
+                    .is_some_and(|sound| same_key(EMPTY_SOUND, sound)) =>
+            {
+                compound.child_tags.retain(|(key, _)| key != field);
+                changed = true;
+            }
+            Direction::Down | Direction::Up => {}
+        }
+    }
+    if changed {
+        Step::Changed { lost: 0 }
+    } else {
+        Step::Kept
+    }
+}
 
 fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
