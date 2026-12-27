@@ -29,4 +29,5 @@ mcrs_minecraft_value_provider.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+mcrs_test_alloc.workspace = true
 mcrs_minecraft_snbt.workspace = true

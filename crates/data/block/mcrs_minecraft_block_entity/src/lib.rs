@@ -22,7 +22,7 @@ pub use end_gateway_data::EndGatewayData;
 pub use furnace_data::FurnaceData;
 pub use hopper_data::HopperData;
 pub use jigsaw::{EMPTY_LABEL, Joint};
-pub use saved_block_entity::{SavedBlockEntity, Undecodable};
+pub use saved_block_entity::{NoLootTable, SavedBlockEntity, Undecodable};
 pub use saved_item::{SavedItem, one};
 pub use sign_text::{SignText, SignTexts, SignUpdate};
 pub use text::Text;

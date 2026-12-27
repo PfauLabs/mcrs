@@ -55,7 +55,7 @@ fn data_for_client(
         BlockEntityType::TrialSpawner => trial_spawner_phase(state, blocks),
         _ => TrialSpawnerPhase::Other,
     };
-    let mut data = client_data(kind, entry.saved().clone(), phase);
+    let mut data = client_data(kind, entry.saved(), phase);
     if let Some(names) = names {
         list_tag_members(&mut data, names);
     }

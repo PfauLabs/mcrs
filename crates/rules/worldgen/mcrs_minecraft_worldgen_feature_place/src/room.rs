@@ -298,7 +298,12 @@ mod tests {
         let spawner = volume
             .block_entities
             .iter()
-            .find(|entity| matches!(entity.typed(), Some(TypedBlockEntity::MobSpawner { .. })))
+            .find(|entity| {
+                matches!(
+                    TypedBlockEntity::from_compound(entity.saved()),
+                    Ok(TypedBlockEntity::MobSpawner { .. })
+                )
+            })
             .expect("a monster room always leaves a spawner");
         assert_eq!(spawner.position(), Some(ORIGIN));
         assert_eq!(

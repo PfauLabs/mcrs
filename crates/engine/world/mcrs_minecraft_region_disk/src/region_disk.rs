@@ -1000,10 +1000,9 @@ mod tests {
     }
 
     fn kept(compound: mcrs_minecraft_nbt::nbt_tag::NbtCompound) -> SavedBlockEntity {
-        SavedBlockEntity::read(
-            compound,
-            mcrs_minecraft_block_entity::JigsawFront::default(),
-        )
+        SavedBlockEntity::read(compound, |_| {
+            mcrs_minecraft_block_entity::JigsawFront::default()
+        })
         .unwrap_or_else(|undecodable| undecodable.kept)
     }
 
