@@ -329,6 +329,10 @@ impl<T: FrameTransform> Default for FrameJobs<T> {
 }
 
 impl<T: FrameTransform> FrameJobs<T> {
+    pub fn release_spare(&mut self, kept: impl Fn(usize, usize) -> usize) {
+        self.buffers.release_spare(kept);
+    }
+
     pub fn start(
         &mut self,
         frames: &mut SharedFrames<T>,

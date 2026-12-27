@@ -148,8 +148,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   a round. Thus the result does not depend on the number of threads. A round has 1024 connections.
   When the list is longer, a round has 8192 connections, because the main thread waits for the
   slowest lane of each round. The slots of a round are on the stack, and a slot has 64 bytes.
-  All steps of a dispatch use the same lanes. At the end of a tick, the lanes release spare room by
-  the scratch rule of RFD 84.
+  All steps of a dispatch use the same lanes. At the end of a tick, the lanes, the row
+  parts and the frame jobs release spare room by the scratch rule of RFD 84. The buffers of a
+  translation follow this rule too.
 
   A lane holds the translated blocks of the replication until the end of the dispatch. The key is
   the address of the buffer. The codec thus gives the same buffer to all viewers that gain one

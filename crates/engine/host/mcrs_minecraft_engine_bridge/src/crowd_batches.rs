@@ -7,6 +7,7 @@ use mcrs_engine_tile_delta::{RowBatch, RowTable};
 use mcrs_minecraft_engine_bus::BatchNumber;
 use mcrs_minecraft_engine_connection::ConnectionBuffers;
 use mcrs_minecraft_network::TransformLoan;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformFault};
 use mcrs_minecraft_protocol_translation::{SharedForm, Transform};
 
@@ -167,6 +168,12 @@ impl RowForms {
             form.cut(rows_of_part);
         }
         used
+    }
+
+    pub(crate) fn release_spare(&mut self) {
+        for part in self.forms.iter_mut().flat_map(|form| &mut form.parts) {
+            part.buffers.release_spare(scratch_capacity);
+        }
     }
 
     pub(crate) fn loans(&mut self) -> impl Iterator<Item = &mut TransformLoan<Transform>> {

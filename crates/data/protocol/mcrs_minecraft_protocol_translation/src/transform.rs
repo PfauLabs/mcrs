@@ -267,6 +267,10 @@ impl FrameTransform for Transform {
         *form != SharedForm::Native
     }
 
+    fn release_spare(buffers: &mut TranslationBuffers, kept: impl Fn(usize) -> usize) {
+        buffers.release_spare(kept);
+    }
+
     fn clone_for_frames(&mut self) -> Self {
         let Self::Translated(hop, session, role) = self else {
             return Self::Native;

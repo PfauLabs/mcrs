@@ -92,19 +92,55 @@ impl From<TransformFault> for AppendError {
 
 pub struct FrameBuffers<T: FrameTransform> {
     translated: BytesMut,
-    translation: T::Buffers,
+    translation: Translation<T>,
+}
+
+struct Translation<T: FrameTransform> {
+    buffers: T::Buffers,
+    longest: usize,
 }
 
 impl<T: FrameTransform> Default for FrameBuffers<T> {
     fn default() -> Self {
         Self {
             translated: BytesMut::new(),
-            translation: T::Buffers::default(),
+            translation: Translation {
+                buffers: T::Buffers::default(),
+                longest: 0,
+            },
         }
     }
 }
 
+impl<T: FrameTransform> Translation<T> {
+    fn outbound(
+        &mut self,
+        transform: &mut T,
+        packet: &[u8],
+        subjects: Subjects,
+        out: &mut BytesMut,
+    ) -> Result<Translated, TransformFault> {
+        let start = out.len();
+        let written = transform.outbound(packet, subjects, out, &mut self.buffers);
+        let output = out.len().saturating_sub(start);
+        self.longest = self.longest.max(packet.len()).max(output);
+        written
+    }
+}
+
 impl<T: FrameTransform> FrameBuffers<T> {
+    pub fn release_spare(&mut self, kept: impl Fn(usize, usize) -> usize) {
+        let longest = mem::take(&mut self.translation.longest);
+        let capacity = self.translated.capacity();
+        let room = kept(longest, capacity);
+        if room < capacity {
+            self.translated = BytesMut::with_capacity(room);
+        }
+        T::release_spare(&mut self.translation.buffers, |capacity| {
+            kept(longest, capacity)
+        });
+    }
+
     pub(crate) fn translate_packet<'a>(
         &'a mut self,
         transform: &mut T,
@@ -116,7 +152,7 @@ impl<T: FrameTransform> FrameBuffers<T> {
             translation,
         } = self;
         translated.clear();
-        let written = transform.outbound(packet, subjects, translated, translation)?;
+        let written = translation.outbound(transform, packet, subjects, translated)?;
         Ok(match written {
             Translated::Unchanged => (Translated::Unchanged, packet),
             Translated::Written => (Translated::Written, translated),
@@ -134,7 +170,7 @@ impl<T: FrameTransform> FrameBuffers<T> {
             translation,
         } = self;
         translate_records(records, translated, |packet, out| {
-            transform.outbound(packet, subjects, out, translation)
+            translation.outbound(transform, packet, subjects, out)
         })
     }
 
@@ -146,7 +182,7 @@ impl<T: FrameTransform> FrameBuffers<T> {
         out: &mut BytesMut,
     ) -> Result<(), AppendError> {
         let start = out.len();
-        let written = match transform.outbound(packet, subjects, out, &mut self.translation) {
+        let written = match self.translation.outbound(transform, packet, subjects, out) {
             Ok(Translated::Unchanged) => write_raw_record(out, packet).map_err(AppendError::Encode),
             Ok(Translated::Written) => Ok(()),
             Err(fault) => Err(AppendError::Transform(fault)),
@@ -257,9 +293,7 @@ impl<T: FrameTransform> WriterQueue<T> {
             .records
             .get(start + RECORD_LENGTH_BYTES..)
             .unwrap_or_default();
-        let written = self
-            .transform
-            .outbound(encoded, Subjects::Any, translated, translation);
+        let written = translation.outbound(&mut self.transform, encoded, Subjects::Any, translated);
         match written {
             Ok(Translated::Unchanged) => Ok(()),
             Ok(Translated::Written) => {
@@ -945,7 +979,9 @@ impl<T: FrameTransform> FrameWriter<T> {
             return None;
         }
         let native = record.get(RECORD_LENGTH_BYTES..).unwrap_or_default();
-        let packet = self.transform.connection_packet(state, native, translation);
+        let packet = self
+            .transform
+            .connection_packet(state, native, &mut translation.buffers);
         let appended = append_packet(&mut self.hooked, &mut self.chunks, packet, self.compression);
         let stop = self.framed(appended, None, 1);
         self.end_batch();
@@ -958,7 +994,10 @@ impl<T: FrameTransform> FrameWriter<T> {
             translation,
         } = &mut **self.buffers.get_or_insert_default();
         translated.clear();
-        match self.transform.frame(packet, translated, translation) {
+        match self
+            .transform
+            .frame(packet, translated, &mut translation.buffers)
+        {
             Ok(Translated::Unchanged) => self.encode(packet),
             Ok(Translated::Written) => {
                 let written = mem::take(translated);
@@ -1043,9 +1082,9 @@ impl<T: FrameTransform> FrameWriter<T> {
             return;
         };
         let buffers = self.buffers.get_or_insert_default();
-        let body = self
-            .transform
-            .connection_packet(state, native, &mut buffers.translation);
+        let body =
+            self.transform
+                .connection_packet(state, native, &mut buffers.translation.buffers);
         match self.chunks.append_uncompressed(body, self.compression) {
             Ok(()) => self.frames = self.frames.saturating_add(1),
             Err(error) => warn!("the disconnect could not be framed: {error:#}"),

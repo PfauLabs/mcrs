@@ -362,9 +362,14 @@ impl Dispatch<'_> {
     fn end_tick(&mut self, connections: &Connections<'_, '_>) {
         release_batches(connections, &mut self.pending);
         self.frames.shared.end_tick();
-        for lane in &mut self.pending.scratch.lanes {
-            lane.release_spare();
-        }
+        let PendingConnections {
+            rows,
+            scratch: DispatchScratch { lanes, jobs, .. },
+            ..
+        } = &mut *self.pending;
+        lanes.iter_mut().for_each(DispatchLane::release_spare);
+        jobs.release_spare(scratch_capacity);
+        rows.release_spare();
     }
 }
 
@@ -438,6 +443,7 @@ impl Default for DispatchLane {
 impl DispatchLane {
     fn release_spare(&mut self) {
         self.recipients.release_spare(scratch_capacity);
+        self.buffers.release_spare(scratch_capacity);
     }
 }
 

@@ -19,6 +19,20 @@ pub struct TranslationBuffers {
     pub(crate) inbound_bodies: BytesMut,
 }
 
+impl TranslationBuffers {
+    pub(crate) fn release_spare(&mut self, kept: impl Fn(usize) -> usize) {
+        let release = |buffer: &mut Vec<u8>| {
+            buffer.clear();
+            buffer.shrink_to(kept(buffer.capacity()));
+        };
+        self.hop_output.iter_mut().for_each(release);
+        release(&mut self.rebuilt);
+        #[cfg(feature = "oldest-777")]
+        release(&mut self.biomes);
+        self.edits.release_spare(kept);
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Session {
     pub shared: SessionState,

@@ -611,6 +611,8 @@ pub trait FrameTransform: Clone + 'static {
         None
     }
 
+    fn release_spare(_buffers: &mut Self::Buffers, _kept: impl Fn(usize) -> usize) {}
+
     fn clone_for_frames(&mut self) -> Self {
         self.clone()
     }
