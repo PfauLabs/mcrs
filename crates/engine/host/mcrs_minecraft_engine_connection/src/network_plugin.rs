@@ -149,9 +149,9 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     }
 
     let mut pending = Some((listening.accept, jobs));
-    let start_accept_loop = move || {
+    let start_accept_loop = move |runtime: Res<NetworkRuntime>| {
         if let Some((accept, jobs)) = pending.take() {
-            start_framers(&jobs);
+            start_framer(jobs, runtime.handle());
             accept.start();
         }
     };
@@ -166,20 +166,15 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     Ok(())
 }
 
-fn start_framers(jobs: &flume::Receiver<FramingJob<Transform>>) {
+fn start_framer(jobs: flume::Receiver<FramingJob<Transform>>, runtime: &Handle) {
     let Some(pool) = AsyncComputeTaskPool::try_get() else {
         return;
     };
-    for _ in 0..pool.thread_num() {
-        let jobs = jobs.clone();
-        pool.spawn(async move {
-            while let Ok(job) = jobs.recv_async().await {
-                job.run();
-                tokio::task::yield_now().await;
-            }
-        })
-        .detach();
-    }
+    runtime.spawn(async move {
+        while let Ok(job) = jobs.recv_async().await {
+            pool.spawn(async move { job.run() }).detach();
+        }
+    });
 }
 
 #[derive(Resource)]
