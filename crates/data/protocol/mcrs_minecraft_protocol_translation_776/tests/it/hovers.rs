@@ -150,6 +150,13 @@ fn play(source: i32, target: i32) -> (Phase, i32, i32) {
 
 type HoverRow = ((Phase, i32, i32), Vec<u8>, Vec<u8>, u64);
 
+fn effect_rows(system: (Phase, i32, i32)) -> [HoverRow; 2] {
+    [(Some(1), 0), (Some(0), 1)].map(|(flag, dropped)| {
+        let sent = chat(&teleporting(flag));
+        (system, sent, chat(&teleporting(None)), dropped)
+    })
+}
+
 fn dialog_rows() -> [HoverRow; 7] {
     let system = play(
         clientbound_v777::play_clientbound::SYSTEM_CHAT,
@@ -302,18 +309,6 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             0,
         ),
         (
-            system,
-            chat(&teleporting(Some(1))),
-            chat(&teleporting(None)),
-            0,
-        ),
-        (
-            system,
-            chat(&teleporting(Some(0))),
-            chat(&teleporting(None)),
-            1,
-        ),
-        (
             data,
             named(&item("minecraft:red_cushion")),
             named(&item("minecraft:red_carpet")),
@@ -332,8 +327,11 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             1,
         ),
     ];
-    for ((phase, source, target), body, expected, dropped) in table.into_iter().chain(dialog_rows())
-    {
+    let rows = table
+        .into_iter()
+        .chain(effect_rows(system))
+        .chain(dialog_rows());
+    for ((phase, source, target), body, expected, dropped) in rows {
         let (records, counted) = run_in(phase, source, &body);
         assert_eq!(records, vec![(target, expected)], "{source}");
         assert_eq!(counted.degraded, dropped, "{source}");
@@ -725,6 +723,15 @@ fn held_boat(id: &str, components: &[(&str, NbtTag)]) -> NbtTag {
     NbtTag::Compound(stack)
 }
 
+fn put_texts(block: &mut NbtCompound, text: &str) {
+    let text = NbtTag::from(text);
+    block.put("CustomName", text.clone());
+    let mut side = NbtCompound::new();
+    side.put("messages", NbtTag::List(vec![text.clone()]));
+    side.put("filtered_messages", NbtTag::List(vec![text]));
+    block.put("front_text", NbtTag::Compound(side));
+}
+
 #[test]
 fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
     let rare = || NbtTag::from("rare");
@@ -747,12 +754,7 @@ fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
     let chest = |stack: &NbtTag| {
         let mut compound = NbtCompound::new();
         compound.put("Items", NbtTag::List(vec![stack.clone()]));
-        let name = NbtTag::from("minecraft:poplar_boat");
-        compound.put("CustomName", name.clone());
-        let mut side = NbtCompound::new();
-        side.put("messages", NbtTag::List(vec![name.clone()]));
-        side.put("filtered_messages", NbtTag::List(vec![name]));
-        compound.put("front_text", NbtTag::Compound(side));
+        put_texts(&mut compound, "minecraft:poplar_boat");
         compound
     };
     let stand = |stack: &NbtTag| {

@@ -1022,27 +1022,16 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         };
         let mut tag = self.saved_tag(nbt)?;
         match rules.saved_nbt(hop, root, &mut tag, kind) {
-            Ok(Ok(lost)) => {
+            Ok(lost) => {
                 self.count(lost);
                 self.replace_changed(nbt.at, nbt.rest, &tag)?;
                 Ok(SavedNbt::Kept)
             }
-            Ok(Err(Refused)) => match place {
+            Err(Refused) => match place {
                 SavedPlace::Lock => self.remove_later(nbt.at).map(|()| SavedNbt::Kept),
-                SavedPlace::Predicate if self.edited(nbt)? => Ok(SavedNbt::Kept),
                 SavedPlace::Predicate => Ok(SavedNbt::Removed),
             },
-            Err(_) if hop == Direction::Up && place == SavedPlace::Lock => {
-                self.remove_later(nbt.at).map(|()| SavedNbt::Kept)
-            }
-            Err(error) => Err(self.fail(TranslateError::from(error))),
         }
-    }
-
-    fn edited(&mut self, nbt: Token<'a>) -> Result<bool, ShapeError> {
-        let field = self.field(nbt.at, nbt.rest)?;
-        let edited = self.editor.edited(&field);
-        edited.map_err(|error| self.fail(error))
     }
 
     pub fn remove_later(&mut self, start: &'a [u8]) -> Result<(), ShapeError> {

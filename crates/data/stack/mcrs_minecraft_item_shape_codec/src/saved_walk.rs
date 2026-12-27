@@ -42,15 +42,6 @@ use crate::stack_key::TAG_MARKER;
 
 const CHANNELS: usize = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rejected {
-    Value(ComponentType),
-    Removal,
-    Unknown,
-    Check(ComponentType),
-    Predicate,
-}
-
 pub trait SavedSink {
     const REWRITES: bool = true;
 
@@ -75,15 +66,11 @@ pub trait SavedSink {
     fn component(&mut self, component: ComponentType, value: &mut NbtTag)
     -> Result<(), ShapeError>;
 
-    fn rejected(&mut self, _key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
-        Err(error)
-    }
-
     fn losses(&self) -> u64 {
         0
     }
 
-    fn forget_losses(&mut self, _since: u64) {}
+    fn set_losses(&mut self, _losses: u64) {}
 }
 
 struct Probe;
@@ -150,7 +137,7 @@ pub fn walk_components<L: NameLookup, S: SavedSink>(
 
 enum Checked {
     Kept,
-    Failed { key: Rejected, error: ShapeError },
+    Failed { counted: bool, error: ShapeError },
 }
 
 struct Walk<'t, 'n, L> {
@@ -402,25 +389,27 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         if let Some(id) = self.names.id(NameTable::DataComponentPredicateType, name) {
             if !sink.predicate(id, child) {
                 return Ok(Checked::Failed {
-                    key: Rejected::Predicate,
+                    counted: true,
                     error: ShapeError::Malformed,
                 });
             }
             let root = self.table.predicate_root(id).ok_or(ShapeError::Malformed)?;
-            return self.value(root, child, sink).map(|()| Checked::Kept);
+            return Ok(self.value(root, child, sink).map_or_else(
+                |error| Checked::Failed {
+                    counted: true,
+                    error,
+                },
+                |()| Checked::Kept,
+            ));
         }
         let component = self.names.id(NameTable::DataComponentType, name);
         match (roots, component) {
             (Roots::Predicate, Some(_)) if sink.component_predicate(text, child) => {
                 Ok(Checked::Kept)
             }
-            (Roots::PredicateOnly, Some(component)) => Ok(Checked::Failed {
-                key: Rejected::Check(ComponentType(component)),
-                error: ShapeError::Malformed,
-            }),
             (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => {
                 Ok(Checked::Failed {
-                    key: Rejected::Predicate,
+                    counted: true,
                     error: ShapeError::Malformed,
                 })
             }
@@ -457,11 +446,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             .and_then(|component| Some((component, self.table.component_root(component)?)));
         let Some((component, root)) = resolved else {
             return Ok(Checked::Failed {
-                key: if removal {
-                    Rejected::Removal
-                } else {
-                    Rejected::Unknown
-                },
+                counted: !removal,
                 error: ShapeError::Malformed,
             });
         };
@@ -474,7 +459,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         Ok(match walked {
             Ok(()) => Checked::Kept,
             Err(error) => Checked::Failed {
-                key: Rejected::Value(component),
+                counted: true,
                 error,
             },
         })
@@ -701,15 +686,17 @@ fn retain_checked<S: SavedSink>(
             return true;
         }
         let losses = sink.losses();
-        let rejected = match check(name, child, sink) {
-            Ok(Checked::Kept) => return true,
-            Ok(Checked::Failed { key, error }) => {
-                sink.forget_losses(losses);
-                sink.rejected(key, error)
+        match check(name, child, sink) {
+            Ok(Checked::Kept) => true,
+            Ok(Checked::Failed { counted, .. }) if S::REWRITES => {
+                sink.set_losses(losses.saturating_add(u64::from(counted)));
+                false
             }
-            Err(error) => Err(error),
-        };
-        rejected.map_err(|error| failed = Some(error)).is_err()
+            Ok(Checked::Failed { error, .. }) | Err(error) => {
+                failed = Some(error);
+                true
+            }
+        }
     });
     failed.map_or(Ok(()), Err)
 }

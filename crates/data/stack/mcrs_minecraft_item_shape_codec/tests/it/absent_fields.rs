@@ -8,7 +8,7 @@ use mcrs_minecraft_item_shape::{
     SHAPES_771, SHAPES_772, SHAPES_773, SHAPES_774, SHAPES_775, SHAPES_776, SHAPES_777, Shape,
     ShapeError, ShapeTable, Tag,
 };
-use mcrs_minecraft_item_shape_codec::{Rejected, SavedSink, walk_components, walk_saved};
+use mcrs_minecraft_item_shape_codec::{SavedSink, walk_components, walk_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
@@ -89,8 +89,7 @@ impl NameLookup for Names {
     }
 }
 
-#[derive(Default)]
-struct Strict(Vec<Rejected>);
+struct Strict;
 
 impl SavedSink for Strict {
     fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
@@ -127,11 +126,6 @@ impl SavedSink for Strict {
             _ => Ok(()),
         }
     }
-
-    fn rejected(&mut self, key: Rejected, _: ShapeError) -> Result<(), ShapeError> {
-        self.0.push(key);
-        Ok(())
-    }
 }
 
 #[test]
@@ -151,8 +145,7 @@ fn the_default_components_of_every_item_pass_the_walk_of_their_release_unchanged
                 panic!("the components of {item} are a map");
             };
             let mut walked = components.clone();
-            let mut sink = Strict::default();
-            walk_components(table, &mut walked, &names, &mut sink).unwrap();
+            walk_components(table, &mut walked, &names, &mut Strict).unwrap();
             if walked != components {
                 let removed: Vec<&str> = components
                     .child_tags
@@ -385,8 +378,8 @@ impl Builder<'_> {
     }
 
     fn walks(&self, root: NodeId, mut value: NbtTag) -> bool {
-        let mut sink = Strict::default();
-        walk_saved(self.table, root, &mut value, self.names, &mut sink).is_ok() && sink.0.is_empty()
+        let sent = value.clone();
+        walk_saved(self.table, root, &mut value, self.names, &mut Strict).is_ok() && value == sent
     }
 }
 

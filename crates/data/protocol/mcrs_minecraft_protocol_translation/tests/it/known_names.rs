@@ -15,15 +15,15 @@ use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
 use serde::de::DeserializeSeed;
 use serde_json::value::RawValue;
 
 use crate::unknown_names::{
-    CARRIERS, Carrier, Case, Client, FIXTURE, NATIVE, Stack, component_type, compound, hover_text,
-    named, nbt_of, predicates_of, registry, sent,
+    CARRIERS, Carrier, Case, Client, FIXTURE, NATIVE, Stack, component_type, compound, cursor_item,
+    hover_text, named, nbt_of, predicates_of, registry, sent,
 };
 
 const COMPONENT_TYPES: &str = "minecraft:data_component_type";
@@ -509,4 +509,162 @@ mod exhaustive {
         let clients: Vec<i32> = (769..NATIVE).collect();
         assert_none(losses(SAMPLES.iter().chain(DEFAULTS.iter()), &clients));
     }
+}
+
+#[derive(Clone, Copy)]
+struct Refusal {
+    name: &'static str,
+    component: &'static str,
+    clean: &'static str,
+    path: &'static [&'static str],
+    key: &'static str,
+    bad: &'static str,
+    drops: bool,
+}
+
+const REFUSALS: [Refusal; 4] = [
+    Refusal {
+        name: "component",
+        component: LOCK,
+        clean: r#"{"components":{"minecraft:max_stack_size":16}}"#,
+        path: &["components"],
+        key: "minecraft:damage",
+        bad: r#""x""#,
+        drops: false,
+    },
+    Refusal {
+        name: "predicates key",
+        component: LOCK,
+        clean: r#"{"predicates":{"minecraft:custom_data":"{a:1}"}}"#,
+        path: &["predicates"],
+        key: "minecraft:damage",
+        bad: r#""x""#,
+        drops: false,
+    },
+    Refusal {
+        name: "lock entry",
+        component: LOCK,
+        clean: r#"{"components":{"minecraft:max_stack_size":16}}"#,
+        path: &[],
+        key: "items",
+        bad: "5",
+        drops: true,
+    },
+    Refusal {
+        name: "stack in block entity data",
+        component: "minecraft:block_entity_data",
+        clean: r#"{"id":"minecraft:chest","Items":[{"Slot":0,"id":"minecraft:apple","count":1,"components":{"minecraft:max_stack_size":16}}]}"#,
+        path: &["Items", "components"],
+        key: "minecraft:damage",
+        bad: r#""x""#,
+        drops: false,
+    },
+];
+
+fn json_tag(json: &str) -> NbtTag {
+    serde_json::from_str(json).unwrap()
+}
+
+fn spoiled(mut tag: NbtTag, refusal: Refusal) -> NbtTag {
+    let mut at = &mut tag;
+    for name in refusal.path {
+        let NbtTag::Compound(map) = at else {
+            panic!("{}: no compound above {name}", refusal.name);
+        };
+        at = &mut map
+            .child_tags
+            .iter_mut()
+            .find(|(key, _)| key == name)
+            .unwrap_or_else(|| panic!("{}: no {name}", refusal.name))
+            .1;
+        if let NbtTag::List(list) = at {
+            at = &mut list[0];
+        }
+    }
+    let NbtTag::Compound(map) = at else {
+        panic!("{}: no compound", refusal.name);
+    };
+    map.put(refusal.key, json_tag(refusal.bad));
+    tag
+}
+
+fn cursor_stack(client: &mut Client, protocol: i32, stack: &Stack) -> Vec<u8> {
+    let (cursor, _) = cursor_and_creative(protocol);
+    let written = client.translate(&cursor_item(stack)).unwrap();
+    written
+        .iter()
+        .find_map(|record| {
+            let mut body = &record[..];
+            (VarInt::decode(&mut body).unwrap().0 == cursor).then(|| body.to_vec())
+        })
+        .unwrap()
+}
+
+fn spoiled_stack(stack: &[u8], refusal: Refusal) -> Vec<u8> {
+    let (start, tag) = (0..stack.len())
+        .filter(|&start| stack[start] == 10)
+        .find_map(|start| {
+            let mut rest = &stack[start..];
+            let tag = NbtTag::decode(&mut rest).ok()?;
+            rest.is_empty().then_some((start, tag))
+        })
+        .unwrap();
+    let mut out = stack[..start].to_vec();
+    spoiled(tag, refusal).encode(&mut out).unwrap();
+    out
+}
+
+fn created(client: &mut Client, protocol: i32, stack: &[u8]) -> Vec<(i32, Vec<u8>)> {
+    let (_, creative) = cursor_and_creative(protocol);
+    let mut body = SLOT.to_be_bytes().to_vec();
+    match protocol {
+        769 => body.extend_from_slice(stack),
+        _ => add_lengths(client_shapes(protocol), stack, &mut body).unwrap(),
+    }
+    client.receive(creative, body).unwrap()
+}
+
+#[test]
+fn a_refused_value_goes_with_its_smallest_holder() {
+    let mut wrong = Vec::new();
+    for protocol in 769..NATIVE {
+        for refusal in REFUSALS {
+            let name = refusal.name;
+            let clean = json_tag(refusal.clean);
+            let sent = Stack::of(refusal.component, clean.clone());
+            let kept = if refusal.drops {
+                Stack::bare(&sent.id)
+            } else {
+                sent.clone()
+            };
+            let bad = Stack::of(refusal.component, spoiled(clean, refusal));
+            let mut client = Client::new(protocol);
+            let want = cursor_stack(&mut client, protocol, &kept);
+            let before = client.counters();
+            let got = cursor_stack(&mut client, protocol, &bad);
+            let lost = client.counters().since(&before);
+            if (&got, lost.degraded, lost.pruned) != (&want, 1, 0) {
+                wrong.push(format!(
+                    "{protocol} down {name}: same {}, degraded {}, pruned {}",
+                    got == want,
+                    lost.degraded,
+                    lost.pruned
+                ));
+            }
+            let carried = cursor_stack(&mut client, protocol, &sent);
+            let want = created(&mut client, protocol, &want);
+            let before = client.counters();
+            let got = created(&mut client, protocol, &spoiled_stack(&carried, refusal));
+            let lost = client.counters().since(&before);
+            if (&got, lost.degraded, lost.pruned) != (&want, 0, 1) {
+                wrong.push(format!(
+                    "{protocol} up {name}: same {}, degraded {}, pruned {}",
+                    got == want,
+                    lost.degraded,
+                    lost.pruned
+                ));
+            }
+        }
+    }
+    assert_none(wrong);
 }

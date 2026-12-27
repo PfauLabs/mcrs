@@ -13,8 +13,7 @@ use mcrs_minecraft_item_shape::{
     ShapeError, ShapeTable, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
-    Rejected, Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack,
-    write_wire,
+    Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack, write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::BinaryReadGuard;
@@ -1181,11 +1180,9 @@ impl SavedSink for Sink<'_, '_> {
         Ok(())
     }
 
-    fn rejected(&mut self, key: Rejected, _error: ShapeError) -> Result<(), ShapeError> {
-        self.0.unreadable(format!(
-            "sends a component map entry that does not read: {key:?}"
-        ));
-        Ok(())
+    fn set_losses(&mut self, _: u64) {
+        self.0
+            .unreadable("sends a component map entry that does not read".to_string());
     }
 }
 
@@ -1598,7 +1595,7 @@ fn predicated(kind: &str, value: NbtTag) -> [Stack; 3] {
     [can_break, container, Stack::of(LOCK, holder)]
 }
 
-fn cursor_item(stack: &Stack) -> Vec<u8> {
+pub(crate) fn cursor_item(stack: &Stack) -> Vec<u8> {
     let mut packet = Vec::new();
     VarInt(play_clientbound::SET_CURSOR_ITEM)
         .encode(&mut packet)

@@ -12,9 +12,7 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
-use mcrs_minecraft_item_shape_codec::{
-    Rejected, SavedSink, walk_components, walk_saved, walk_stack,
-};
+use mcrs_minecraft_item_shape_codec::{SavedSink, walk_components, walk_saved, walk_stack};
 use mcrs_minecraft_nbt::{
     BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ID, LIST_ID, LONG_ID, SHORT_ID,
     STRING_ID, split_wire_payload,
@@ -462,8 +460,13 @@ impl NbtRules {
     }
 
     #[must_use]
-    pub(crate) fn components(&self, item: &str, components: &mut NbtCompound) -> u64 {
-        let Some(mut walker) = Walker::new(self, Direction::Down) else {
+    pub(crate) fn components(
+        &self,
+        hop: Direction,
+        item: &str,
+        components: &mut NbtCompound,
+    ) -> u64 {
+        let Some(mut walker) = Walker::new(self, hop) else {
             return 0;
         };
         let source = walker.source;
@@ -482,25 +485,17 @@ impl NbtRules {
         root: NodeId,
         tag: &mut NbtTag,
         converted: Option<Place>,
-    ) -> Result<Result<u64, Refused>, ShapeError> {
+    ) -> Result<u64, Refused> {
         let Some(mut walker) = Walker::new(self, hop) else {
-            return Ok(Ok(0));
+            return Ok(0);
         };
         let source = walker.source;
-        match self.convert(hop, converted, tag) {
-            Ok(lost) => walker.lose(lost),
-            Err(refused) => return Ok(Err(refused)),
-        }
-        if let Err(error) = walk_saved(source.stacks, root, tag, source, &mut walker) {
-            return match hop {
-                Direction::Up => Err(error),
-                Direction::Down => Ok(Err(Refused)),
-            };
-        }
-        Ok(match tag {
+        walker.lose(self.convert(hop, converted, tag)?);
+        walk_saved(source.stacks, root, tag, source, &mut walker).map_err(|_| Refused)?;
+        match tag {
             NbtTag::Compound(value) => walker.finish(value),
             _ => Ok(walker.lost),
-        })
+        }
     }
 
     pub(crate) fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
@@ -606,47 +601,42 @@ impl NbtRules {
                     .and(compound.get_string(ID))
                     .map(ToString::to_string)
                     .unwrap_or_default();
-                for (name, child) in &mut compound.child_tags {
+                compound.child_tags.retain_mut(|(name, child)| {
                     if never_changes(name) {
-                        continue;
+                        return true;
                     }
-                    let dropped = if same_key(LOCK, name) {
-                        self.lock(Direction::Up, child).unwrap_or(1)
-                    } else if let NbtTag::Compound(components) = child
+                    if same_key(LOCK, name) {
+                        return self.keeps_lock(Direction::Up, child, &mut lost);
+                    }
+                    let dropped = if let NbtTag::Compound(components) = child
                         && name == COMPONENTS
                     {
-                        self.components_up(&item, components)
+                        self.components(Direction::Up, &item, components)
                     } else {
                         self.up_forms(child)
                     };
                     lost = lost.saturating_add(dropped);
-                }
+                    true
+                });
             }
             _ => {}
         }
         lost
     }
 
-    fn components_up(&self, item: &str, components: &mut NbtCompound) -> u64 {
-        let Some(mut walker) = Walker::new(self, Direction::Up) else {
-            return 0;
-        };
-        let source = walker.source;
-        SavedSink::stack(&mut walker, item, components);
-        for entry in core::mem::take(&mut components.child_tags) {
-            let mut one = NbtCompound::new();
-            one.child_tags.push(entry);
-            let _refused = walk_components(source.stacks, &mut one, source, &mut walker);
-            components.child_tags.append(&mut one.child_tags);
-        }
-        walker.lost
-    }
-
     pub fn lock(&self, hop: Direction, lock: &mut NbtTag) -> Result<u64, Refused> {
         let root = Walker::new(self, hop)
             .and_then(|walker| walker.source.stacks.root_node(ITEM_PREDICATE_ROOT));
-        root.and_then(|root| self.saved_nbt(hop, root, lock, None).ok())
-            .unwrap_or(Err(Refused))
+        self.saved_nbt(hop, root.ok_or(Refused)?, lock, None)
+    }
+
+    pub fn keeps_lock(&self, hop: Direction, lock: &mut NbtTag, lost: &mut u64) -> bool {
+        let Ok(more) = self.lock(hop, lock) else {
+            *lost = lost.saturating_add(1);
+            return false;
+        };
+        *lost = lost.saturating_add(more);
+        true
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, lost: &mut u64) {
@@ -911,7 +901,6 @@ struct Walker<'h> {
     source: &'static Layouts,
     older: &'static Layouts,
     json: bool,
-    older_only: bool,
     lost: u64,
 }
 
@@ -928,7 +917,6 @@ impl<'h> Walker<'h> {
             source,
             older: pair.older,
             json: false,
-            older_only: false,
             lost: 0,
         })
     }
@@ -942,6 +930,20 @@ impl<'h> Walker<'h> {
             self.lose(finish(self.hop, value)?);
         }
         Ok(self.lost)
+    }
+
+    fn drop_unheld_removals(&self, components: &mut NbtCompound) -> u64 {
+        let held = |layouts: &Layouts, key: &str| {
+            let names = layouts.data_component_types.names();
+            names.iter().any(|held| same_key(held, key))
+        };
+        retain_counted(&mut components.child_tags, |(name, _)| {
+            let mut renamed = name.clone();
+            self.rules.rename(self.hop, &mut renamed);
+            renamed
+                .strip_prefix('!')
+                .is_none_or(|key| !held(self.older, key) || held(self.source, key))
+        })
     }
 
     fn converts_predicate(
@@ -1023,12 +1025,6 @@ impl SavedSink for Walker<'_> {
 
     fn component_key(&mut self, name: &mut String) {
         self.rules.rename(self.hop, name);
-        let key = name.trim_start_matches('!');
-        let held = |layouts: &Layouts| {
-            let names = layouts.data_component_types.names();
-            names.iter().any(|held| same_key(held, key))
-        };
-        self.older_only = self.hop == Direction::Up && held(self.older) && !held(self.source);
     }
 
     fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
@@ -1045,6 +1041,8 @@ impl SavedSink for Walker<'_> {
 
     fn stack(&mut self, item: &str, components: &mut NbtCompound) {
         if self.hop == Direction::Up {
+            let lost = self.drop_unheld_removals(components);
+            self.lose(lost);
             return;
         }
         for (name, _) in &mut components.child_tags {
@@ -1079,21 +1077,12 @@ impl SavedSink for Walker<'_> {
         Ok(())
     }
 
-    fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
-        let older_only = self.older_only && !matches!(key, Rejected::Value(_));
-        if self.hop == Direction::Up && self.rules.finish.is_none() && !older_only {
-            return Err(error);
-        }
-        self.lose(u64::from(older_only || key != Rejected::Removal));
-        Ok(())
-    }
-
     fn losses(&self) -> u64 {
         self.lost
     }
 
-    fn forget_losses(&mut self, since: u64) {
-        self.lost = since;
+    fn set_losses(&mut self, losses: u64) {
+        self.lost = losses;
     }
 }
 
@@ -1418,14 +1407,13 @@ impl<H: Copy, C> CompoundWalk<H, C> {
         let mut dropped = u64::from(literal);
         compound.child_tags.retain_mut(|(name, child)| {
             if same_key(LOCK, name) {
-                let lost = rules.lock(Direction::Down, child);
-                dropped = dropped.saturating_add(lost.unwrap_or(1));
-                return lost.is_ok();
+                return rules.keeps_lock(Direction::Down, child, &mut dropped);
             }
             if let NbtTag::Compound(components) = child
                 && name == COMPONENTS
             {
-                dropped = dropped.saturating_add(rules.components(&item, components));
+                dropped =
+                    dropped.saturating_add(rules.components(Direction::Down, &item, components));
                 return true;
             }
             if let NbtTag::Compound(predicates) = child
