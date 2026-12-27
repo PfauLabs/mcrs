@@ -177,14 +177,14 @@ impl<P, C> ChunkStream<P, C> {
     }
 
     #[must_use]
-    pub fn begin(&mut self) -> bool {
+    pub fn begin(&mut self, unpacked_len: usize) -> bool {
         self.asked = Asked::No;
         let is_waited = self.is_waited();
         if is_waited {
             self.version = Version::Open(StreamVersion {
                 packet: (),
                 changes: Vec::new(),
-                held_len: 0,
+                held_len: unpacked_len,
                 logged_bytes: 0,
             });
         }
@@ -254,7 +254,7 @@ mod tests {
     fn a_version_with_too_many_changes_is_asked_for_again() {
         let mut stream: ChunkStream<&str, usize> = ChunkStream::default();
         let _ = stream.wait(ViewerId(1));
-        assert!(stream.begin());
+        assert!(stream.begin(1));
         stream.fill("v", 1);
         for change in 0..MAX_LOGGED_CHANGES {
             assert_eq!(stream.log(&change, 0), StreamNeed::Nothing);
@@ -270,7 +270,7 @@ mod tests {
         for (changes, kept) in cases {
             let mut stream: ChunkStream<&str, usize> = ChunkStream::default();
             let _ = stream.wait(ViewerId(1));
-            assert!(stream.begin());
+            assert!(stream.begin(1));
             stream.fill("v", 1);
             assert!(stream.hand_over(ViewerId(1), |_| {}));
             for change in 0..changes {

@@ -198,8 +198,15 @@ impl Feeds {
         Some(result)
     }
 
-    fn begin(&mut self, at: DimColumn, subscription: SubscriptionId) -> Option<Publication> {
-        if self.subscription(at) != Some(subscription) || !self.update(at, ChunkStream::begin)? {
+    fn begin(
+        &mut self,
+        at: DimColumn,
+        subscription: SubscriptionId,
+        unpacked_len: usize,
+    ) -> Option<Publication> {
+        if self.subscription(at) != Some(subscription)
+            || !self.update(at, |stream| stream.begin(unpacked_len))?
+        {
             return None;
         }
         self.serial = self.serial.wrapping_add(1);
@@ -674,7 +681,9 @@ impl ColumnViews {
             dim,
             column: version.column,
         };
-        if let Some(publication) = self.feeds.begin(at, version.subscription) {
+        let unpacked_len = version.packet.len();
+        let publication = self.feeds.begin(at, version.subscription, unpacked_len);
+        if let Some(publication) = publication {
             self.unpacked.publications.push(publication);
             self.unpacked.packets.push(version.packet);
         }
