@@ -3,6 +3,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::Command;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
@@ -11,7 +12,11 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity::Rotation;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::EntityTeleportRequest;
+use mcrs_minecraft_engine_entity_motion::TeleportBodyYaw;
+use mcrs_minecraft_engine_entity_motion::TeleportVelocity;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
@@ -569,6 +574,28 @@ fn ord_002_an_entity_that_misses_a_part_of_a_walk_keeps_no_order() {
         errands.step();
         assert_eq!(errands.progress(mob), None, "{case}");
     }
+}
+
+#[test]
+fn a_teleport_moves_a_walking_mob_and_drops_its_order() {
+    let mut errands = Errands::new(1);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.order(pig, Errands::to([7, 0, 0]), 0);
+    errands.steps(10);
+    let position = Errands::block([-3, 0, 2]).bottom_centre();
+    let outcome = EntityTeleportRequest {
+        entity: pig,
+        position,
+        rotation: Rotation::new(90.0, 0.0),
+        body_yaw: TeleportBodyYaw::FollowRotation,
+        velocity: TeleportVelocity::Set(DVec3::ZERO),
+    }
+    .apply(errands.scene.app.world_mut());
+    assert_eq!(outcome, Ok(()));
+    let order = errands.scene.app.world().get::<Navigation>(pig);
+    assert_eq!(order.and_then(Navigation::order), None);
+    errands.steps(20);
+    assert_eq!(errands.position(pig), Some(position));
 }
 
 fn pig_without<T: Component>(errands: &mut Errands) -> Entity {

@@ -12972,7 +12972,6 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
- "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_motion_state",

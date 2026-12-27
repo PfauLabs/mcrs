@@ -1,6 +1,6 @@
 use bevy_app::App;
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::Command;
 use bevy_math::{BVec3, DVec3};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
@@ -15,8 +15,10 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
-use mcrs_minecraft_engine_entity::{BodyRotation, EntityTeleported, Rotation, Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::entity_dimensions;
+use mcrs_minecraft_engine_entity::{Rotation, Transform, Velocity};
+use mcrs_minecraft_engine_entity_motion::{
+    EntityTeleportRequest, TeleportBodyYaw, TeleportVelocity, entity_dimensions,
+};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
@@ -24,8 +26,7 @@ use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_motion_state::{OnGround, OrientationState};
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };
@@ -535,14 +536,14 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
         .facing
         .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
     let world = worlds.world_mut();
-    let held = world.get_entity_mut(entity).ok().and_then(|victim| {
+    let held = world.get_entity(entity).ok().and_then(|victim| {
         let current = *victim.get::<Transform>()?;
         let velocity = victim.get::<Velocity>()?.0;
         let eye_height =
             entity_dimensions(*victim.get::<EntityType>()?, victim.get::<Attributes>())?.eye_height;
-        Some((victim, current, velocity, eye_height))
+        Some((current, velocity, eye_height))
     });
-    let Some((mut victim, current, velocity, eye_height)) = held else {
+    let Some((current, velocity, eye_height)) = held else {
         tracing::error!(?entity, "a teleport names no entity with motion");
         return;
     };
@@ -553,32 +554,24 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
         current.rotation.into(),
         &step,
     );
-    let mut transform = Transform {
-        translation: to.position,
-        rotation: Rotation::new(moved.look.yaw, moved.look.pitch),
-    };
+    let mut rotation = Rotation::new(moved.look.yaw, moved.look.pitch);
+    let mut body_yaw = TeleportBodyYaw::Keep;
     if let Some((target, _)) = facing {
-        transform.rotation = turned_to(transform, to.anchor, eye_height, target);
+        let from = Transform {
+            translation: to.position,
+            rotation,
+        };
+        rotation = turned_to(from, to.anchor, eye_height, target);
+        body_yaw = TeleportBodyYaw::FollowRotation;
     }
-    if let Some(mut held) = victim.get_mut::<Transform>() {
-        held.set_if_neq(transform);
+    let request = EntityTeleportRequest {
+        entity,
+        position: to.position,
+        rotation,
+        body_yaw,
+        velocity: TeleportVelocity::Set(moved.velocity.with_y(0.0)),
+    };
+    if let Err(refusal) = request.apply(world) {
+        tracing::error!(?entity, ?refusal, "a teleport did not move its victim");
     }
-    if let Some(mut held) = victim.get_mut::<Velocity>() {
-        held.set_if_neq(Velocity(moved.velocity.with_y(0.0)));
-    }
-    if let Some(mut held) = victim.get_mut::<OnGround>() {
-        held.set_if_neq(OnGround(true));
-    }
-    if let Some(mut held) = victim.get_mut::<BodyRotation>() {
-        let yaw = transform.rotation.yaw();
-        let body_yaw = if facing.is_some() { yaw } else { held.body_yaw };
-        held.set_if_neq(BodyRotation {
-            head_yaw: yaw,
-            body_yaw,
-        });
-    }
-    if let Some(mut navigation) = victim.get_mut::<Navigation>() {
-        navigation.stop();
-    }
-    world.write_message(EntityTeleported { entity });
 }

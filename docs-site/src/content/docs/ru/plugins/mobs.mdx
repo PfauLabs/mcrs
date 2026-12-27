@@ -107,6 +107,22 @@ import Status from '~/components/Status.astro';
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="impl Plugin for HaltPlugin" to="fn halt(" title="Плагин, который останавливает мобов других плагинов" />
 
+## Телепортировать сущность
+
+Чтобы переместить сущность, которая не является игроком, поставьте в очередь команду `EntityTeleportRequest` из `mcrs_minecraft_engine_entity_motion`. Не записывайте один только `Transform`: команда также задает скорость, признак опоры на землю и поворот головы, останавливает навигацию и сообщает зрителям.
+
+```rust
+commands.queue(EntityTeleportRequest {
+    entity: mob,
+    position: DVec3::new(8.5, 70.0, 8.5),
+    rotation: Rotation::new(90.0, 0.0),
+    body_yaw: TeleportBodyYaw::FollowRotation,
+    velocity: TeleportVelocity::Set(DVec3::ZERO),
+});
+```
+
+`TeleportVelocity::Keep` сохраняет скорость. Для игрока команда возвращает `Err(TeleportRefusal::Player)`, а для сущности без движения - `Err(TeleportRefusal::NoMotion)`. Команда из очереди записывает отказ в журнал как предупреждение.
+
 ## Выбрать разум одного моба
 
 `MobAiPlugin::new(ai_for, panic_causes)` назначает разум каждому мобу нужного типа. Если тип назвали несколько плагинов, действует тот, что зарегистрирован первым. Две команды из `MindCommandsExt` выбирают разум одного моба:

@@ -12,6 +12,7 @@ mod orb_target;
 mod pass_queue;
 mod still;
 mod stirred_tiles;
+mod teleport;
 
 pub use crowd_candidates::CrowdCandidate;
 pub use crowd_candidates::CrowdCandidates;
@@ -44,3 +45,7 @@ pub use orb_target::OrbTarget;
 pub use still::Still;
 pub use still::still_entity;
 pub use stirred_tiles::StirredTiles;
+pub use teleport::EntityTeleportRequest;
+pub use teleport::TeleportBodyYaw;
+pub use teleport::TeleportRefusal;
+pub use teleport::TeleportVelocity;
