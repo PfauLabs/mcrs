@@ -527,19 +527,30 @@ pub(crate) fn set_host(server: &mut PlayServer, wish: PauseWish) {
         .set_host(wish);
 }
 
-pub(crate) fn read(world: &World, stack: Entity) -> (Item, u8) {
-    let stack = world.entity(stack);
-    let kind = stack.get::<Kind>().unwrap();
-    let item = Item::from_protocol_id(kind.0).unwrap();
-    (item, stack.get::<Count>().unwrap().get())
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct StackValue {
+    pub(crate) item: Item,
+    pub(crate) count: u8,
 }
 
-pub(crate) fn dropped(world: &mut World) -> Vec<(Item, u8)> {
+pub(crate) fn read_stack_value(world: &World, stack: Entity) -> StackValue {
+    let stack = world.entity(stack);
+    let kind = stack.get::<Kind>().unwrap();
+    StackValue {
+        item: Item::from_protocol_id(kind.0).unwrap(),
+        count: stack.get::<Count>().unwrap().get(),
+    }
+}
+
+pub(crate) fn dropped(world: &mut World) -> Vec<StackValue> {
     let stacks: Vec<Entity> = world
         .query_filtered::<Entity, With<Dropped>>()
         .iter(world)
         .collect();
-    let mut dropped: Vec<(Item, u8)> = stacks.into_iter().map(|stack| read(world, stack)).collect();
+    let mut dropped: Vec<StackValue> = stacks
+        .into_iter()
+        .map(|stack| read_stack_value(world, stack))
+        .collect();
     dropped.sort_unstable();
     dropped
 }

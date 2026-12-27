@@ -21,8 +21,9 @@ use mcrs_minecraft_item_entity::{Cause, ItemEntity};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_item_table;
-use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaMobLootPlugin,
@@ -35,51 +36,91 @@ use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{dropped, replies, set_host};
+use crate::support::{StackValue, dropped, replies, set_host};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-
-const DAMAGE: Id<DamageType> = Id::checked(0, 1).expect("an id");
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
-type Stacked = (Item, u8, u8);
+struct CountRange {
+    item: Item,
+    least: u8,
+    most: u8,
+}
 
 struct Case {
     kind: &'static str,
     table: Option<&'static str>,
-    drops: &'static [Stacked],
+    drops: &'static [CountRange],
 }
 
 const CASES: [Case; 6] = [
     Case {
         kind: "minecraft:warden",
         table: Some("minecraft:entities/pig"),
-        drops: &[(Item::Porkchop, 1, 3)],
+        drops: &[CountRange {
+            item: Item::Porkchop,
+            least: 1,
+            most: 3,
+        }],
     },
     Case {
         kind: "minecraft:pig",
         table: None,
-        drops: &[(Item::Porkchop, 1, 3)],
+        drops: &[CountRange {
+            item: Item::Porkchop,
+            least: 1,
+            most: 3,
+        }],
     },
     Case {
         kind: "minecraft:cow",
         table: None,
-        drops: &[(Item::Leather, 0, 2), (Item::Beef, 1, 3)],
+        drops: &[
+            CountRange {
+                item: Item::Leather,
+                least: 0,
+                most: 2,
+            },
+            CountRange {
+                item: Item::Beef,
+                least: 1,
+                most: 3,
+            },
+        ],
     },
     Case {
         kind: "minecraft:sheep",
         table: None,
-        drops: &[(Item::Mutton, 1, 2)],
+        drops: &[CountRange {
+            item: Item::Mutton,
+            least: 1,
+            most: 2,
+        }],
     },
     Case {
         kind: "minecraft:chicken",
         table: None,
-        drops: &[(Item::Feather, 0, 2), (Item::Chicken, 1, 1)],
+        drops: &[
+            CountRange {
+                item: Item::Feather,
+                least: 0,
+                most: 2,
+            },
+            CountRange {
+                item: Item::Chicken,
+                least: 1,
+                most: 1,
+            },
+        ],
     },
     Case {
         kind: "minecraft:warden",
         table: None,
-        drops: &[(Item::SculkCatalyst, 1, 1)],
+        drops: &[CountRange {
+            item: Item::SculkCatalyst,
+            least: 1,
+            most: 1,
+        }],
     },
 ];
 
@@ -166,9 +207,13 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
             .query_filtered::<Entity, With<Mob>>()
             .single(world)
             .unwrap();
-        world
-            .entity_mut(mob)
-            .insert(DeathLootTable(table.parse().unwrap()));
+        let table = world
+            .resource::<CurrentRegistries>()
+            .entries()
+            .unwrap()
+            .by_name(ResourceLocation::parse(table).unwrap())
+            .unwrap();
+        world.entity_mut(mob).insert(DeathLootTable(table));
     }
     replies(
         server,
@@ -185,10 +230,10 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
         kill(&mut server, operator, case.kind, case.table);
         let dropped = dropped(server.world_in(server.dim));
         let mut matched = 0;
-        for &(item, least, most) in case.drops {
-            let counts = dropped.iter().filter(|&&(of, _)| of == item);
+        for &CountRange { item, least, most } in case.drops {
+            let counts = dropped.iter().filter(|stack| stack.item == item);
             matched += counts.clone().count();
-            let total: u8 = counts.map(|&(_, count)| count).sum();
+            let total: u8 = counts.map(|stack| stack.count).sum();
             assert!(
                 (least..=most).contains(&total),
                 "{}: {item:?} in {dropped:?}",
@@ -199,33 +244,57 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     }
 }
 
+struct Decision {
+    observing: Observing,
+    setup: &'static str,
+    table: Option<&'static str>,
+    drops: &'static [StackValue],
+    held: &'static [Item],
+}
+
 #[test]
 fn an_observer_and_a_game_rule_decide_what_a_death_drops() {
-    let cases: [(Observing, &str, Option<&str>, &[(Item, u8)], &[Item]); 4] = [
-        (Observing::Cancel, "gamerule mob_drops true", None, &[], &[]),
-        (
-            Observing::Nothing,
-            "gamerule mob_drops false",
-            None,
-            &[],
-            &[],
-        ),
-        (
-            Observing::AddStone,
-            "gamerule mob_drops true",
-            Some("minecraft:entities/bat"),
-            &[(Item::Stone, 1)],
-            &[],
-        ),
-        (
-            Observing::Hold,
-            "gamerule mob_drops true",
-            Some("minecraft:entities/pig"),
-            &[],
-            &[Item::Porkchop],
-        ),
+    let cases = [
+        Decision {
+            observing: Observing::Cancel,
+            setup: "gamerule mob_drops true",
+            table: None,
+            drops: &[],
+            held: &[],
+        },
+        Decision {
+            observing: Observing::Nothing,
+            setup: "gamerule mob_drops false",
+            table: None,
+            drops: &[],
+            held: &[],
+        },
+        Decision {
+            observing: Observing::AddStone,
+            setup: "gamerule mob_drops true",
+            table: Some("minecraft:entities/bat"),
+            drops: &[StackValue {
+                item: Item::Stone,
+                count: 1,
+            }],
+            held: &[],
+        },
+        Decision {
+            observing: Observing::Hold,
+            setup: "gamerule mob_drops true",
+            table: Some("minecraft:entities/pig"),
+            drops: &[],
+            held: &[Item::Porkchop],
+        },
     ];
-    for (observing, setup, table, drops, held) in cases {
+    for Decision {
+        observing,
+        setup,
+        table,
+        drops,
+        held,
+    } in cases
+    {
         let (mut server, operator) = start(observing);
         replies(&mut server, operator, setup);
         kill(&mut server, operator, "minecraft:chicken", table);
@@ -274,8 +343,14 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
         .query_filtered::<&EntityUuid, With<Player>>()
         .single(world)
         .unwrap();
+    let generic = world
+        .resource::<CurrentRegistries>()
+        .entries::<DamageType>()
+        .unwrap()
+        .by_name(rl!("minecraft:generic"))
+        .unwrap();
     for (causing, gold) in [(None, false), (Some(player), true)] {
-        let mut source = DamageSource::of(DAMAGE);
+        let mut source = DamageSource::of(generic);
         source.cause.causing = causing;
         let found = (0..400).any(|death| {
             let position = DVec3::new(
@@ -295,7 +370,7 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
             server.ticks(operator, 1);
             dropped(server.world_in(dim))
                 .iter()
-                .any(|&(item, _)| item == Item::GoldIngot)
+                .any(|stack| stack.item == Item::GoldIngot)
         });
         assert_eq!(found, gold, "{causing:?}");
     }

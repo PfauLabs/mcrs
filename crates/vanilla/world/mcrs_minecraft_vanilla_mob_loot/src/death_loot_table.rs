@@ -5,11 +5,11 @@ use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_registries::Entries;
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
-pub struct DeathLootTable(pub ResourceKeyBuf<LootTable>);
+pub struct DeathLootTable(pub Id<LootTable>);
 
 pub(crate) fn death_loot_table(
     tables: &Entries<'_, LootTable>,
@@ -17,14 +17,13 @@ pub(crate) fn death_loot_table(
     chosen: Option<&DeathLootTable>,
     name: &mut String,
 ) -> Option<Id<LootTable>> {
-    let location = if let Some(DeathLootTable(key)) = chosen {
-        key.location().as_location()
-    } else {
-        let kind = ResourceLocation::parse(entity_type.as_static_str())?;
-        name.clear();
-        write!(name, "{}:entities/{}", kind.namespace(), kind.path()).ok()?;
-        ResourceLocation::parse(name)?
-    };
+    if let Some(&DeathLootTable(table)) = chosen {
+        return Some(table);
+    }
+    let kind = entity_type.location();
+    name.clear();
+    write!(name, "{}:entities/{}", kind.namespace(), kind.path()).ok()?;
+    let location = ResourceLocation::parse(name)?;
     let table = tables.by_name(location);
     if table.is_none() {
         tracing::warn!("a mob drops nothing: there is no loot table {location}");
