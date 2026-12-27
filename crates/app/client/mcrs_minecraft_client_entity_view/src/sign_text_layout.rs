@@ -178,7 +178,7 @@ pub fn packed_light(block: u8, sky: u8) -> u32 {
     u32::from(block) * 16 + u32::from(sky) * 1_048_576
 }
 
-pub fn selected(side: &SignText, filtering: bool) -> &[StoredText] {
+pub fn selected(side: &SignText, filtering: bool) -> &[StoredText; 4] {
     match (&side.filtered_messages, filtering) {
         (Some(filtered), true) => filtered,
         _ => &side.messages,
@@ -214,17 +214,11 @@ pub fn lines(
     language: &ClientLanguage,
 ) -> Vec<Line> {
     let height = line_height(family);
-    let mut messages: Vec<Option<&StoredText>> =
-        selected(side, filtering).iter().map(Some).collect();
-    messages.resize(4, None);
-    messages
-        .into_iter()
-        .take(4)
+    selected(side, filtering)
+        .iter()
         .enumerate()
         .map(|(index, message)| {
-            let spans = message
-                .map(|message| text_spans(&component(message), language, color))
-                .unwrap_or_default();
+            let spans = text_spans(&component(message), language, color);
             let mut rows = Vec::new();
             wrap(
                 &spans,
@@ -591,8 +585,8 @@ mod tests {
                 continue;
             };
             let side = SignText {
-                messages: ["raw1", "raw2", "raw3", "raw4"].map(plain).to_vec(),
-                filtered_messages: Some(["cln1", "cln2", "cln3", "cln4"].map(plain).to_vec()),
+                messages: ["raw1", "raw2", "raw3", "raw4"].map(plain).into(),
+                filtered_messages: Some(["cln1", "cln2", "cln3", "cln4"].map(plain).into()),
                 ..SignText::default()
             };
             let shown: Vec<_> = selected(&side, filtering_enabled)
@@ -611,7 +605,7 @@ mod tests {
     #[test]
     fn a_side_with_no_filtered_messages_shows_its_messages_either_way() {
         let side = SignText {
-            messages: ["a", "b", "c", "d"].map(plain).to_vec(),
+            messages: ["a", "b", "c", "d"].map(plain).into(),
             ..SignText::default()
         };
         assert_eq!(selected(&side, true), selected(&side, false));
@@ -633,7 +627,7 @@ mod tests {
 
         fn side(messages: [&str; 4]) -> SignText {
             SignText {
-                messages: messages.map(plain).to_vec(),
+                messages: messages.map(plain).into(),
                 ..SignText::default()
             }
         }

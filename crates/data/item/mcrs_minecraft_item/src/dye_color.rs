@@ -1,4 +1,5 @@
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
+use serde::de::value::{Error, StrDeserializer};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
@@ -42,6 +43,11 @@ impl DyeColor {
         Self::Red,
         Self::Black,
     ];
+
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::deserialize(StrDeserializer::<Error>::new(name)).ok()
+    }
 }
 
 impl Encode for DyeColor {

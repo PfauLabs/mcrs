@@ -459,20 +459,7 @@ impl TypedBlockEntity {
             compound.put_long("LootTableSeed", seed);
         }
         apply_load_defaults(kind, &mut compound, front);
-        let mut entity = Self::from_compound(&compound)?;
-        if let TypedBlockEntity::Sign {
-            front_text,
-            back_text,
-            ..
-        } = &mut entity
-        {
-            for text in [front_text, back_text] {
-                if text.filtered_messages.as_ref() == Some(&text.messages) {
-                    text.filtered_messages = None;
-                }
-            }
-        }
-        Ok(Some(entity))
+        Self::from_compound(&compound).map(Some)
     }
 
     pub fn chest(pos: BlockPos, loot_table: String, loot_table_seed: i64) -> Self {
