@@ -1,3 +1,4 @@
+use crate::driver_store::Entry;
 use crate::metadata::{Kind, Workspace};
 use crate::scope::{self, Head, Scope};
 use crate::trigger::{Check, Trigger};
@@ -152,24 +153,46 @@ pub fn build_lint_driver(root: &Path) -> Outcome {
     let own_toolchain = |command: &mut Command| {
         command.env_remove("RUSTUP_TOOLCHAIN");
     };
-    let built = exec_in(
+    let installed = exec_in(
         root,
         &lints,
         "rustup",
         &["toolchain", "install"],
         own_toolchain,
-    )? && exec_in(
-        root,
-        &lints,
-        "cargo",
-        &["build", "--release", "--locked", "--target-dir", &target],
-        own_toolchain,
     )?;
+    let driver = lints.join("target/release/mcrs-lint-driver");
+    let mut stored = None;
+    if installed {
+        match Entry::of(&lints).and_then(|entry| Ok((entry.restore(&driver)?, entry))) {
+            Ok((true, _)) => return touch_wrapper(root),
+            Ok((false, entry)) => stored = Some(entry),
+            Err(problem) => println!("no shared lint driver: {problem}"),
+        }
+    }
+    let built = installed
+        && exec_in(
+            root,
+            &lints,
+            "cargo",
+            &["build", "--release", "--locked", "--target-dir", &target],
+            |command| {
+                own_toolchain(command);
+                command.env("RUSTFLAGS", "");
+                command.env_remove("CARGO_ENCODED_RUSTFLAGS");
+            },
+        )?;
     verdict(
         built,
         "the ECS lint driver does not build",
         "fix the errors above in lints/",
     )?;
+    if let Some(Err(problem)) = stored.map(|entry| entry.publish(&driver)) {
+        println!("the lint driver is not shared: {problem}");
+    }
+    touch_wrapper(root)
+}
+
+fn touch_wrapper(root: &Path) -> Outcome {
     let wrapper = root.join("scripts/rustc-wrapper");
     std::fs::File::options()
         .write(true)

@@ -68,11 +68,23 @@ cargo check (or build, test) with RUSTC_WRAPPER=chugun
   the modification time of `scripts/rustc-wrapper`, so cargo drops the failed probes of the
   compiler. It builds `xtask` without chugun, so it works before the driver exists. Under chugun,
   `cargo xtask` compiles `xtask` with the driver, and fails until the driver is built.
-- The checks of `xtask` that compile workspace crates build the driver first.
+- The command keeps each built driver in a store that all worktrees of the machine share:
+  `<user cache>/mcrs-lint/<key>/mcrs-lint-driver`. The user cache is `$XDG_CACHE_HOME`. Without
+  this variable, it is `~/Library/Caches` on macOS and `~/.cache` on other systems.
+- The key is a hash of the files of `lints/` (without `target` and `fixture`), the output of
+  `rustc -vV` and the sysroot. Uncommitted files count.
+- The command builds the driver with an empty `RUSTFLAGS` and without `CARGO_ENCODED_RUSTFLAGS`. Thus the compiler flags of the shell
+  and of the cargo configuration do not change the driver.
+- When the store has the key, the command copies the driver to `lints/target/release/` and does
+  not build. When not, it builds the driver and adds it to the store. When the store does not
+  work, the command prints one line and builds the driver.
+- The store does not delete old drivers. To remove the store, delete the `mcrs-lint` directory.
+  The next command builds the driver again.
+- The checks of `xtask` that compile workspace crates build or copy the driver first.
 - `cargo clippy` sets its own workspace wrapper, so clippy runs without these lints. CI runs
   `cargo check` and `cargo clippy`.
 - The `lint` trigger of `xtask` runs the check `ecs-lint` in CI. The `commit` and `push` triggers do
-  not run it. The `push` trigger rebuilds the driver, so local `cargo check` and build use the current lints.
+  not run it. The `push` trigger updates the driver, so local `cargo check` and build use the current lints.
 - The driver is linked with an rpath to the sysroot of its toolchain. It compares its build
   toolchain with `RUSTUP_TOOLCHAIN`. On a difference, it stops with an error, so a toolchain
   update never mixes two compilers.
