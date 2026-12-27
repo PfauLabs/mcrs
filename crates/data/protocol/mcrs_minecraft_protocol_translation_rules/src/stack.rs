@@ -954,6 +954,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        let at = *input;
         let mut rejected = false;
         self.rewrite_nbt(
             walk,
@@ -963,20 +964,16 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             |_| true,
             |compound| {
                 let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-                let lost = rules
-                    .debug_stick(Direction::Down, &mut tag)
-                    .unwrap_or_else(|Refused| {
-                        rejected = true;
-                        0
-                    });
+                let lost = rules.debug_stick(Direction::Down, &mut tag);
+                rejected = lost.is_err();
                 if let NbtTag::Compound(state) = tag {
                     *compound = state;
                 }
-                Some(lost)
+                lost.ok()
             },
         )?;
         if rejected {
-            return Err(self.fail(TranslateError::Internal));
+            self.remove_later(at)?;
         }
         Ok(())
     }
@@ -1015,9 +1012,10 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let (from, to) = (self.remaps.from, self.remaps.to);
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
-            let converted = rules.debug_stick(hop, &mut tag);
-            converted.map_err(|Refused| self.fail(TranslateError::Internal))?;
-            self.replace_changed(nbt.at, nbt.rest, &tag)?;
+            match rules.debug_stick(hop, &mut tag) {
+                Ok(_) => self.replace_changed(nbt.at, nbt.rest, &tag)?,
+                Err(Refused) => self.remove_later(nbt.at)?,
+            }
             return Ok(SavedNbt::Kept);
         }
         let Some((place, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
