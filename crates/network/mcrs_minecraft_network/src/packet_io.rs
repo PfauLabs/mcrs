@@ -1159,13 +1159,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         if let Some(refused) = refused {
             refused.into_inner().run();
         }
-        let framed = match self.stall {
-            Some(limit) => tokio::time::timeout(limit, answer)
-                .await
-                .map_err(|_| EndReason::Internal)?,
-            None => answer.await,
-        }
-        .map_err(|_| EndReason::Internal)?;
+        let framed = answer.await.map_err(|_| EndReason::Internal)?;
         if is_pooled {
             let wait = framed.started.saturating_duration_since(sent);
             self.count_framed_in_pool(framed.spent, deflated, wait);
