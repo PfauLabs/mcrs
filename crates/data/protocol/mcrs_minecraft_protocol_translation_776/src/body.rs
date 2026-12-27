@@ -623,6 +623,7 @@ pub(crate) fn sherds(tag: &mut NbtTag) -> u64 {
     let items: Vec<NbtTag> = SHERD_SIDES
         .iter()
         .map(|side| match stacks.get(side) {
+            Some(NbtTag::String(id)) => NbtTag::String(id.clone()),
             Some(NbtTag::Compound(stack)) => match stack.get("id") {
                 Some(NbtTag::String(id)) => NbtTag::String(id.clone()),
                 _ => NbtTag::String(BRICK.to_string()),

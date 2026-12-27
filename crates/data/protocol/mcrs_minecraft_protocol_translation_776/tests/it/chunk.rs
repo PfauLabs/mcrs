@@ -284,11 +284,12 @@ fn a_decorated_pot_gets_the_list_of_sherds() {
         NbtTag::Compound(compound(vec![
             ("back", stack("minecraft:angler_pottery_sherd")),
             ("front", stack("minecraft:arms_up_pottery_sherd")),
+            ("left", string("minecraft:blade_pottery_sherd")),
         ])),
     )]);
     let expected = NbtTag::List(vec![
         string("minecraft:angler_pottery_sherd"),
-        string("minecraft:brick"),
+        string("minecraft:blade_pottery_sherd"),
         string("minecraft:brick"),
         string("minecraft:arms_up_pottery_sherd"),
     ]);
