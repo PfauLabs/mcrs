@@ -79,7 +79,8 @@ single walk. A plugin that steers a mob for longer adds a goal with `move`.
 ### The attack target is a component, not a part of the mind
 
 The attack target of a mob is the component `AttackTarget`. Each mob has the component, because
-`Mob` requires it. A neutral mob gets the anger state with its mind. The target is outside the mind
+`Mob` requires it. A neutral mob gets the anger state with its mind.
+A new mind removes the anger state of the old mind and asks for no target. The first mind keeps both. The target is outside the mind
 because other code reads it and writes it: an attack goal, the navigation, a plugin, an alert of
 another mob. A mind that does not use the selector has the same target.
 
