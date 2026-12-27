@@ -1,19 +1,17 @@
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey,
     SoundRule, TEXT_FIELDS, TEXT_LISTS, TextForm, ValueRule, attribute_modifiers, child_mut,
-    drop_source_only_effects, holds_text, names_source_only_attribute, retain_counted, same_key,
-    substitute_key,
+    drop_source_only_effects, holds_text, names_source_only_attribute, same_key, substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
-const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const SHEARING_SOUND: &str = "shearing_sound";
 const KEPT: [&str; 5] = [
     "minecraft:custom_data",
@@ -35,7 +33,6 @@ static WALK: CompoundWalk<()> = CompoundWalk {
         ),
     ),
     field,
-    predicates: attribute_predicates,
 };
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
@@ -88,12 +85,6 @@ fn field(hovers: &NbtRules, name: &str, child: &mut NbtTag) -> Option<u64> {
         return Some(texts(hovers, child));
     }
     None
-}
-
-fn attribute_predicates(hovers: &NbtRules, predicates: &mut NbtCompound) -> u64 {
-    retain_counted(&mut predicates.child_tags, |(key, value)| {
-        !(same_key(ATTRIBUTE_MODIFIERS, key) && names_source_only_attribute(hovers.layouts, value))
-    })
 }
 
 fn texts(hovers: &NbtRules, list: &mut NbtTag) -> u64 {

@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
+use mcrs_minecraft_item_shape::{NameTable, Roots, Shape, ShapeTable};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 
@@ -32,7 +33,7 @@ fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
 }
 
 #[must_use]
-pub fn source_only_component(layouts: Option<LayoutPair>, key: &str) -> bool {
+pub(crate) fn source_only_component(layouts: Option<LayoutPair>, key: &str) -> bool {
     let Some(pair) = layouts else {
         return false;
     };
@@ -40,6 +41,44 @@ pub fn source_only_component(layouts: Option<LayoutPair>, key: &str) -> bool {
         return false;
     };
     pair.older.component_id(component).is_none() && pair.newer.component_id(component).is_some()
+}
+
+pub(crate) fn source_only_test(layouts: Option<LayoutPair>, key: &str) -> bool {
+    let Some(pair) = layouts else {
+        return false;
+    };
+    let named = |names: &[&str]| names.iter().any(|known| same_key(known, key));
+    if named(pair.older.data_component_predicate_types.names()) {
+        return false;
+    }
+    if named(pair.newer.data_component_predicate_types.names()) {
+        return true;
+    }
+    named(pair.newer.data_component_types.names())
+        && !(takes_component_tests(pair.older.stacks)
+            && named(pair.older.data_component_types.names()))
+}
+
+fn takes_component_tests(stacks: ShapeTable<'_>) -> bool {
+    let Some(Shape::Record { fields, .. }) = stacks
+        .root_node(ITEM_PREDICATE_ROOT)
+        .and_then(|root| stacks.node(root))
+    else {
+        return false;
+    };
+    fields.iter().any(|field| {
+        let shape = match stacks.node(field.shape) {
+            Some(Shape::Optional(item)) => stacks.node(*item),
+            shape => shape,
+        };
+        matches!(
+            shape,
+            Some(Shape::KeyedMap {
+                roots: Roots::Predicate,
+                ..
+            })
+        )
+    })
 }
 
 fn default_counted(layouts: Option<LayoutPair>, item: &str, key: &str) -> bool {

@@ -380,7 +380,6 @@ pub(crate) static WALK: CompoundWalk<Preferred> = CompoundWalk {
         ),
     },
     field: |_, _, _| None,
-    predicates: |_, _| 0,
 };
 
 fn preferred(field: &str) -> Preferred {

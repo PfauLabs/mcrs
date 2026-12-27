@@ -67,7 +67,6 @@ static WALK: CompoundWalk<()> = CompoundWalk {
         ),
     ),
     field: |_, _, _| None,
-    predicates: |_, _| 0,
 };
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {

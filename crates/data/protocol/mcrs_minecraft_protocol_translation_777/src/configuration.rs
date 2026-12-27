@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, Ctx, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent,
     Outcome, Place, Refused, RegistryEntry, SoundIdKey, SoundRule, ValueRule, child_mut,
-    retain_counted, source_only_component,
+    retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
@@ -351,11 +351,6 @@ static WALK: CompoundWalk<KeyField> = CompoundWalk {
         ),
     },
     field: |_, _, _| None,
-    predicates: |_, predicates| {
-        retain_counted(&mut predicates.child_tags, |(key, _)| {
-            !source_only_component(HOVERS.layouts, key)
-        })
-    },
 };
 
 fn drop_source_only_attributes(body: &mut NbtTag) -> u64 {

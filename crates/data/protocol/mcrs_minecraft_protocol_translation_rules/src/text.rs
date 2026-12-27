@@ -2,7 +2,7 @@ use crate::chunk::BlockRule;
 use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{
     components_down, drop_attribute_modifiers, keeps_member, same_key, source_only_component,
-    source_only_in,
+    source_only_in, source_only_test,
 };
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -720,6 +720,20 @@ impl NbtRules {
         true
     }
 
+    fn tests_down(&self, tests: &mut NbtCompound) -> u64 {
+        let mut converted = 0u64;
+        let removed = retain_counted(&mut tests.child_tags, |(key, value)| {
+            if source_only_test(self.layouts, key) {
+                return false;
+            }
+            let kind = DataComponentPredicateType::read(key).map(Place::Predicate);
+            let lost = self.convert(Direction::Down, kind, value);
+            lost.map(|lost| converted = converted.saturating_add(lost))
+                .is_ok()
+        });
+        removed.saturating_add(converted)
+    }
+
     fn click(&self, event: &mut NbtCompound, field: &str, lost: &mut u64) {
         if event.get_string(field).map(bare) != Some(SHOW_DIALOG) {
             return;
@@ -1288,7 +1302,6 @@ impl<H: Copy> KeyWalk<H> {
 pub struct CompoundWalk<H: Copy> {
     pub keys: KeyWalk<H>,
     pub field: fn(&NbtRules, &str, &mut NbtTag) -> Option<u64>,
-    pub predicates: fn(&NbtRules, &mut NbtCompound) -> u64,
 }
 
 impl<H: Copy> CompoundWalk<H> {
@@ -1325,7 +1338,7 @@ impl<H: Copy> CompoundWalk<H> {
             if let NbtTag::Compound(predicates) = child
                 && name == PREDICATES
             {
-                dropped = dropped.saturating_add((self.predicates)(rules, predicates));
+                dropped = dropped.saturating_add(rules.tests_down(predicates));
             }
             if let NbtTag::String(atlas) = child
                 && name == ATLAS
