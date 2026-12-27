@@ -213,20 +213,6 @@ impl Feeds {
         Some(publication)
     }
 
-    fn take_packed(&mut self, publication: Publication, packet: Option<PackedPacket>) {
-        let Publication { at, serial, .. } = publication;
-        if !self.is_published(at, serial) {
-            return;
-        }
-        self.update(at, |stream| match packet {
-            Some(packet) => {
-                let held_len = packet.bytes().len();
-                stream.fill(packet, held_len);
-            }
-            None => stream.fail(),
-        });
-    }
-
     fn hand_over(
         &mut self,
         at: DimColumn,
@@ -704,9 +690,9 @@ impl ColumnViews {
         packed: Vec<Result<PackedPacket, FrameError>>,
     ) {
         let mut packed = packed.into_iter();
-        for publication in publications {
+        for Publication { at, serial, .. } in publications {
             let packet = packed.next().and_then(|packet| {
-                let DimColumn { column, .. } = publication.at;
+                let DimColumn { column, .. } = at;
                 packet
                     .inspect_err(|err| {
                         warn!(
@@ -718,7 +704,17 @@ impl ColumnViews {
                     })
                     .ok()
             });
-            self.feeds.take_packed(publication, packet);
+            if !self.feeds.is_published(at, serial) {
+                continue;
+            }
+            self.change_stream(at, |stream| match packet {
+                Some(packet) => {
+                    let held_len = packet.bytes().len();
+                    stream.fill(packet, held_len);
+                    StreamNeed::Nothing
+                }
+                None => stream.fail(),
+            });
         }
     }
 
@@ -807,15 +803,9 @@ impl ColumnViews {
         self.acks.extend(acks);
     }
 
-    pub fn send(
-        &mut self,
-        blocked: &FxHashSet<PlayerSession>,
-        ticks: u32,
-        out: &mut Vec<OutboundPlayerPacket>,
-    ) {
+    pub(crate) fn begin_ticks(&mut self, blocked: &FxHashSet<PlayerSession>, ticks: u32) {
         let mut sessions = mem::take(&mut self.sessions);
         let mut nearest = mem::take(&mut self.nearest);
-        let mut picks = mem::take(&mut self.picks);
         let players = &self.players;
         self.window.begin_ticks(ticks, |session, sent, tick| {
             players
@@ -832,6 +822,21 @@ impl ColumnViews {
         self.feeds.sweep();
         for &session in &sessions {
             self.raise_queued(session, &mut nearest);
+        }
+        self.sessions = sessions;
+        self.nearest = nearest;
+    }
+
+    pub fn send(
+        &mut self,
+        blocked: &FxHashSet<PlayerSession>,
+        ticks: u32,
+        out: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let mut sessions = mem::take(&mut self.sessions);
+        let mut nearest = mem::take(&mut self.nearest);
+        let mut picks = mem::take(&mut self.picks);
+        for &session in sessions.iter().filter(|session| !blocked.contains(session)) {
             self.pick(session, &mut nearest, &mut picks);
         }
         self.send_batches(&picks.near, Limit::Unlimited, out);
@@ -1163,17 +1168,24 @@ pub(crate) mod tests {
         land(views, dim, version);
     }
 
+    fn send_to_unblocked(
+        views: &mut ColumnViews,
+        blocked: &FxHashSet<PlayerSession>,
+    ) -> Vec<OutboundPlayerPacket> {
+        let mut out = Vec::new();
+        views.begin_ticks(blocked, 1);
+        views.send(blocked, 1, &mut out);
+        out
+    }
+
     fn land(views: &mut ColumnViews, dim: Entity, version: ColumnVersion) {
         views.take_version(dim, version);
         let UnpackedColumns {
             publications,
             packets,
         } = views.take_unpacked();
-        let job = PackJob {
-            packets,
-            threshold: CompressionThreshold(0),
-        };
-        views.take_packed(publications, job.run());
+        let job = PackJob::new(packets, CompressionThreshold(0));
+        views.take_packed(publications, job.run().0);
     }
 
     fn block_change(column: ColumnPos) -> ColumnChange {
@@ -1188,9 +1200,7 @@ pub(crate) mod tests {
     }
 
     fn send(views: &mut ColumnViews) -> Vec<OutboundPlayerPacket> {
-        let mut out = Vec::new();
-        views.send(&FxHashSet::default(), 1, &mut out);
-        out
+        send_to_unblocked(views, &FxHashSet::default())
     }
 
     fn wants(views: &ColumnViews, dim: Entity) -> Vec<ColumnRequest> {
@@ -1514,7 +1524,7 @@ pub(crate) mod tests {
         publish(&mut views, dim, column, b"column");
         let blocked: FxHashSet<PlayerSession> = [session].into_iter().collect();
         for _ in 0..VERSION_LIFE_TICKS {
-            views.send(&blocked, 1, &mut Vec::new());
+            send_to_unblocked(&mut views, &blocked);
         }
 
         assert_eq!(loaded(&send(&mut views)).len(), 1);
@@ -1561,10 +1571,10 @@ pub(crate) mod tests {
         for column in [old, young] {
             land(&mut views, dim, version(column));
             views.take_change(dim, large_change(column));
-            views.send(&blocked, 1, &mut Vec::new());
+            send_to_unblocked(&mut views, &blocked);
             views.acknowledge_batch(taker, 9.0);
         }
-        views.send(&blocked, 1, &mut Vec::new());
+        send_to_unblocked(&mut views, &blocked);
 
         let ready = [waited, old, young].map(|column| {
             views

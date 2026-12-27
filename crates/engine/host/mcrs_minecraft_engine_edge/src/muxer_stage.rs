@@ -2,18 +2,18 @@ use std::collections::VecDeque;
 use std::mem;
 
 use bevy_ecs::entity::Entity;
-use mcrs_engine_link::{Stage, Step};
+use bevy_tasks::{AsyncComputeTaskPool, Task};
+use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::WorldOutput;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_protocol::frame::FrameError;
-use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket};
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
 
-use crate::column_packing::PackJob;
-use crate::column_views::{ColumnViews, DimColumns, DimRequests, UnpackedColumns};
-use crate::edge_stats::EdgeStats;
+use crate::column_packing::{MeasuredPack, PackJob, Packing, columns_per_job};
+use crate::column_views::{ColumnViews, DimColumns, DimRequests, Publication, UnpackedColumns};
+use crate::edge_stats::{ColumnPack, EdgeStats};
 use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 
@@ -48,25 +48,37 @@ pub enum MuxerOutput {
     Scenery(Vec<SceneryRelease>),
     Entities(WorldOutput),
     Stats(EdgeStats),
+    Packs(Vec<ColumnPack>),
     TicksSent(u32),
+}
+
+struct DueColumns {
+    blocked: FxHashSet<PlayerSession>,
+    ticks: u32,
 }
 
 #[derive(Default)]
 pub struct MuxerStage {
     views: ColumnViews,
     threshold: CompressionThreshold,
+    packing: Packing,
+    packs: InFlight<Vec<Publication>, Task<()>>,
+    ended_packs: Vec<ColumnPack>,
+    due: Option<DueColumns>,
     entities: Muxers<EntityCodec>,
     calls: VecDeque<MuxerCall>,
     waiting_ticks: u32,
     is_tick_started: bool,
+    is_dim_applied: bool,
     views_out: Vec<OutboundPlayerPacket>,
     changes_out: Vec<OutboundPlayerPacket>,
 }
 
 impl MuxerStage {
-    pub(crate) fn new(threshold: CompressionThreshold) -> Self {
+    pub(crate) fn new(threshold: CompressionThreshold, packing: Packing) -> Self {
         Self {
             threshold,
+            packing,
             ..Self::default()
         }
     }
@@ -81,17 +93,8 @@ impl MuxerStage {
         match call {
             MuxerCall::Dim { dim, columns } => {
                 self.views.take_dim(dim, columns, &mut self.views_out);
-                let UnpackedColumns {
-                    publications,
-                    packets,
-                } = self.views.take_unpacked();
-                if !packets.is_empty() {
-                    let job = PackJob {
-                        packets,
-                        threshold: self.threshold,
-                    };
-                    self.views.take_packed(publications, job.run());
-                }
+                self.is_dim_applied = true;
+                self.pack(step);
             }
             MuxerCall::Acknowledge {
                 session,
@@ -110,10 +113,11 @@ impl MuxerStage {
             MuxerCall::CloseDim { dim } => self.views.close_dim(dim),
             MuxerCall::Send { blocked } => {
                 self.waiting_ticks = self.waiting_ticks.saturating_sub(1);
-                self.send(&blocked, 1, step);
+                self.send(blocked, 1, step);
             }
             MuxerCall::Flush => {
-                self.views.take_changes(&mut self.changes_out);
+                self.end_changes();
+                self.send_due();
                 self.flush_outputs(step);
             }
             MuxerCall::Measure => step.emit(MuxerOutput::Stats(self.views.stats())),
@@ -121,18 +125,73 @@ impl MuxerStage {
         }
     }
 
-    fn send(&mut self, blocked: &FxHashSet<PlayerSession>, ticks: u32, step: &mut Step<'_, Self>) {
+    fn pack(&mut self, step: &mut Step<'_, Self>) {
+        let UnpackedColumns {
+            publications,
+            packets,
+        } = self.views.take_unpacked();
+        if packets.is_empty() {
+            return;
+        }
+        let pool = match self.packing {
+            Packing::AtOnce => None,
+            Packing::InTasks => AsyncComputeTaskPool::try_get(),
+        };
+        let Some(pool) = pool else {
+            let packed = PackJob::new(packets, self.threshold).run();
+            self.take_packed(publications, packed);
+            return;
+        };
+        let columns = columns_per_job(packets.len(), pool.thread_num());
+        let mut packets = packets.into_iter();
+        let mut publications = publications.into_iter();
+        while !packets.as_slice().is_empty() {
+            let packets = packets.by_ref().take(columns).collect();
+            let publications = publications.by_ref().take(columns).collect();
+            let job = PackJob::new(packets, self.threshold);
+            let end = step.begin_task();
+            let id = end.id();
+            let task = pool.spawn(async move { end.finish(job.run()) });
+            self.packs.push(id, publications, task);
+        }
+    }
+
+    fn take_packed(&mut self, publications: Vec<Publication>, (packets, pack): MeasuredPack) {
+        self.ended_packs.push(pack);
+        self.views.take_packed(publications, packets);
+    }
+
+    fn end_changes(&mut self) {
         self.views.take_changes(&mut self.changes_out);
-        self.views.send(blocked, ticks, &mut self.views_out);
+        self.is_dim_applied = false;
+    }
+
+    fn send_due(&mut self) {
+        if let Some(DueColumns { blocked, ticks }) = self.due.take() {
+            self.views.send(&blocked, ticks, &mut self.views_out);
+        }
+    }
+
+    fn send(&mut self, blocked: FxHashSet<PlayerSession>, ticks: u32, step: &mut Step<'_, Self>) {
+        self.end_changes();
+        if let Some(DueColumns { ticks, .. }) = self.due.take() {
+            self.views.send(&blocked, ticks, &mut self.views_out);
+        }
+        self.views.begin_ticks(&blocked, ticks);
+        self.due = Some(DueColumns { blocked, ticks });
+        if self.packs.is_empty() {
+            self.send_due();
+        }
         self.flush_outputs(step);
-        let releases = self.views.take_releases();
-        if !releases.is_empty() {
-            step.emit(MuxerOutput::Scenery(releases));
-        }
-        for requests in self.views.take_requests() {
-            step.emit(MuxerOutput::Requests(requests));
-        }
         step.emit(MuxerOutput::TicksSent(ticks));
+    }
+
+    fn send_packed(&mut self, step: &mut Step<'_, Self>) {
+        if self.due.is_some() && self.packs.is_empty() && !self.is_dim_applied {
+            self.send_due();
+            self.flush_packets(step);
+            self.flush_releases(step);
+        }
     }
 
     fn merge_waiting_ticks(&mut self, step: &mut Step<'_, Self>) {
@@ -142,7 +201,7 @@ impl MuxerStage {
                 MuxerCall::Send { blocked } => {
                     self.waiting_ticks = self.waiting_ticks.saturating_sub(1);
                     if self.waiting_ticks == 0 {
-                        self.send(&blocked, ticks, step);
+                        self.send(blocked, ticks, step);
                         return;
                     }
                 }
@@ -154,14 +213,32 @@ impl MuxerStage {
     }
 
     fn flush_outputs(&mut self, step: &mut Step<'_, Self>) {
-        if !self.views_out.is_empty() {
-            step.emit(MuxerOutput::Packets(mem::take(&mut self.views_out)));
-        }
+        self.flush_packets(step);
         for output in self.entities.take_output() {
             step.emit(MuxerOutput::Entities(output));
         }
         if !self.changes_out.is_empty() {
             step.emit(MuxerOutput::Packets(mem::take(&mut self.changes_out)));
+        }
+        self.flush_releases(step);
+    }
+
+    fn flush_packets(&mut self, step: &mut Step<'_, Self>) {
+        if !self.views_out.is_empty() {
+            step.emit(MuxerOutput::Packets(mem::take(&mut self.views_out)));
+        }
+    }
+
+    fn flush_releases(&mut self, step: &mut Step<'_, Self>) {
+        let releases = self.views.take_releases();
+        if !releases.is_empty() {
+            step.emit(MuxerOutput::Scenery(releases));
+        }
+        for requests in self.views.take_requests() {
+            step.emit(MuxerOutput::Requests(requests));
+        }
+        if !self.ended_packs.is_empty() {
+            step.emit(MuxerOutput::Packs(mem::take(&mut self.ended_packs)));
         }
     }
 }
@@ -171,7 +248,7 @@ impl Stage for MuxerStage {
 
     type Input = MuxerCall;
     type Output = MuxerOutput;
-    type TaskOutput = Vec<Result<PackedPacket, FrameError>>;
+    type TaskOutput = MeasuredPack;
 
     fn receive(&mut self, call: Self::Input) {
         if matches!(call, MuxerCall::Send { .. }) {
@@ -180,7 +257,24 @@ impl Stage for MuxerStage {
         self.calls.push_back(call);
     }
 
+    fn finish(&mut self, outcome: TaskOutcome<MeasuredPack>) {
+        let Some(publications) = self.packs.retire(outcome.id()) else {
+            return;
+        };
+        match outcome {
+            TaskOutcome::Finished { output, .. } => self.take_packed(publications, output),
+            TaskOutcome::Dropped { .. } => {
+                tracing::error!(
+                    columns = publications.len(),
+                    "a pack of columns ended without its result"
+                );
+                self.views.take_packed(publications, Vec::new());
+            }
+        }
+    }
+
     fn step(&mut self, step: &mut Step<'_, Self>) {
+        self.send_packed(step);
         if self.waiting_ticks > 1 && !self.is_tick_started {
             self.merge_waiting_ticks(step);
             return;
@@ -204,10 +298,11 @@ impl Stage for MuxerStage {
 mod tests {
     use super::*;
     use std::num::NonZeroU32;
+    use std::sync::mpsc::{Sender, channel};
 
     use bevy_ecs::world::World as EcsWorld;
     use bevy_math::DVec3;
-    use bevy_tasks::block_on;
+    use bevy_tasks::{TaskPoolBuilder, block_on};
     use mcrs_engine_link::{InlineEnd, Link, Placement};
     use mcrs_engine_muxer::View;
     use mcrs_engine_tile_delta::{
@@ -217,6 +312,7 @@ mod tests {
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_protocol::bytes::Bytes;
     use mcrs_minecraft_protocol::uuid::Uuid;
+    use mcrs_minecraft_protocol::{PackedPacket, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -228,11 +324,7 @@ mod tests {
         SubscriptionId,
     };
 
-    fn wanted_subscription(
-        link: &mut Link<MuxerStage>,
-        column: ColumnPos,
-    ) -> Option<SubscriptionId> {
-        let outputs: Vec<_> = link.outputs().collect();
+    fn wanted_subscription(outputs: &[MuxerOutput], column: ColumnPos) -> Option<SubscriptionId> {
         outputs
             .iter()
             .filter_map(|output| match output {
@@ -278,8 +370,9 @@ mod tests {
             blocked: FxHashSet::default(),
         });
         block_on(link.answered());
+        let outputs: Vec<_> = link.outputs().collect();
         let subscription =
-            wanted_subscription(&mut link, column).expect("the observer wants the column");
+            wanted_subscription(&outputs, column).expect("the observer wants the column");
 
         link.send(MuxerCall::Dim {
             dim,
@@ -587,5 +680,172 @@ mod tests {
             output_kinds(&outputs),
             ["cache_center", "entities", "block_update"]
         );
+    }
+
+    fn close_pool() -> Sender<()> {
+        let pool =
+            AsyncComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(1).build());
+        let (open, opened) = channel::<()>();
+        pool.spawn(async move {
+            let _ = opened.recv();
+        })
+        .detach();
+        open
+    }
+
+    fn version(
+        dim: Entity,
+        column: ColumnPos,
+        subscription: SubscriptionId,
+        packet: &'static [u8],
+    ) -> MuxerCall {
+        MuxerCall::Dim {
+            dim,
+            columns: DimColumns {
+                versions: vec![ColumnVersion {
+                    column,
+                    subscription,
+                    packet: Bytes::from_static(packet),
+                }],
+                ..DimColumns::default()
+            },
+        }
+    }
+
+    struct TaskMuxer {
+        stage: MuxerStage,
+        end: InlineEnd<MuxerStage>,
+    }
+
+    impl TaskMuxer {
+        fn new() -> Self {
+            Self {
+                stage: MuxerStage::new(CompressionThreshold::default(), Packing::InTasks),
+                end: InlineEnd::new(),
+            }
+        }
+
+        fn apply(&mut self, calls: impl IntoIterator<Item = MuxerCall>) -> Vec<MuxerOutput> {
+            for call in calls {
+                self.stage.receive(call);
+            }
+            self.end.step(&mut self.stage).collect()
+        }
+
+        fn end_packs(&mut self) -> Vec<MuxerOutput> {
+            while self.end.wait(&mut self.stage) {}
+            self.apply([])
+        }
+    }
+
+    fn column_packets(outputs: &[MuxerOutput]) -> Vec<&PacketPayload> {
+        outputs
+            .iter()
+            .filter_map(|output| match output {
+                MuxerOutput::Packets(packets) => Some(packets),
+                _ => None,
+            })
+            .flatten()
+            .map(|packet| &packet.data)
+            .filter(|data| {
+                matches!(
+                    data,
+                    PacketPayload::ChunkLoad { .. } | PacketPayload::BlockUpdate(_)
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_block_change_during_a_pack_reaches_the_viewer_once_after_the_column() {
+        let dim = EcsWorld::new().spawn_empty().id();
+        let column = ColumnPos::new(0, 0);
+        for ends_before_the_tick_does in [false, true] {
+            let mut muxer = TaskMuxer::new();
+            let asked = muxer.apply([look_at(dim, 0), send()]);
+            let subscription = wanted_subscription(&asked, column).expect("the viewer wants it");
+            let open = close_pool();
+
+            let mut early = muxer.apply([version(dim, column, subscription, b"chunk"), send()]);
+            early.extend(muxer.apply([block_change(dim, column)]));
+            let mut late = Vec::new();
+            if ends_before_the_tick_does {
+                drop(open);
+                early.extend(muxer.end_packs());
+                late.extend(muxer.apply([send()]));
+            } else {
+                early.extend(muxer.apply([send()]));
+                drop(open);
+                late.extend(muxer.end_packs());
+            }
+            late.extend(muxer.apply([send()]));
+
+            assert!(column_packets(&early).is_empty());
+            assert!(
+                matches!(
+                    column_packets(&late)[..],
+                    [
+                        PacketPayload::ChunkLoad { .. },
+                        PacketPayload::BlockUpdate(_)
+                    ]
+                ),
+                "{ends_before_the_tick_does}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_pack_of_a_dropped_subscription_does_not_answer_the_next_one() {
+        let dim = EcsWorld::new().spawn_empty().id();
+        let column = ColumnPos::new(0, 0);
+        let mut muxer = TaskMuxer::new();
+        let asked = muxer.apply([look_at(dim, 0), send()]);
+        let old = wanted_subscription(&asked, column).expect("the viewer wants it");
+        let open = close_pool();
+
+        muxer.apply([version(dim, column, old, b"old"), send()]);
+        muxer.apply([look_at(dim, 10), send()]);
+        let asked = muxer.apply([look_at(dim, 0), send()]);
+        let new = wanted_subscription(&asked, column).expect("the viewer wants it again");
+        muxer.apply([version(dim, column, new, b"new"), send()]);
+        drop(open);
+        let sent = muxer.end_packs();
+
+        let packed = PackedPacket::pack(
+            b"new",
+            CompressionThreshold::default(),
+            &mut PacketEncoder::default(),
+        )
+        .expect("the packet packs");
+        assert!(matches!(
+            column_packets(&sent)[..],
+            [PacketPayload::ChunkLoad { packet, .. }] if *packet == packed
+        ));
+    }
+
+    #[test]
+    fn a_departure_is_answered_while_a_pack_is_open() {
+        let dim = EcsWorld::new().spawn_empty().id();
+        let column = ColumnPos::new(0, 0);
+        let stage = MuxerStage::new(CompressionThreshold::default(), Packing::InTasks);
+        let mut link = Link::new(stage, Placement::Thread);
+        link.send(look_at(dim, 0));
+        link.send(send());
+        block_on(link.answered());
+        let asked: Vec<_> = link.outputs().collect();
+        let subscription = wanted_subscription(&asked, column).expect("the viewer wants it");
+        let open = close_pool();
+
+        link.send(version(dim, column, subscription, b"chunk"));
+        link.send(send());
+        link.send(look_at(dim, 10));
+        link.send(MuxerCall::Flush);
+        block_on(link.answered());
+
+        assert!(link.is_answered());
+        let outputs: Vec<_> = link.outputs().collect();
+        assert_eq!(output_kinds(&outputs), ["cache_center"]);
+        assert_eq!(sent_ticks(&outputs), [1]);
+        drop(open);
     }
 }

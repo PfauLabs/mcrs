@@ -18,7 +18,7 @@ mod tab_list_plugin;
 pub use column_views::ColumnViews;
 pub use dim_lifecycle::{disconnect_players, receive_dim_lifecycle};
 pub use dim_outputs::{forget_departures, receive_dim_outputs};
-pub use edge_stats::EdgeStats;
+pub use edge_stats::{ColumnPack, EdgeStats};
 #[cfg(feature = "world-access")]
 pub use muxer_link::TileDeltaLog;
 pub use muxer_link::{Answers, MuxerLink, MuxerPlacement, deliver_answers};

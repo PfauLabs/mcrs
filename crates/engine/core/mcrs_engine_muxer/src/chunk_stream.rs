@@ -5,6 +5,7 @@ use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 
 const MAX_LOGGED_CHANGES: usize = 256;
 const MAX_KEPT_CHANGES: usize = 32;
+const MAX_FAILURES: u8 = 3;
 
 #[derive(Clone, Debug)]
 pub struct ChunkStream<P, C> {
@@ -12,6 +13,7 @@ pub struct ChunkStream<P, C> {
     holders: SortedVec<ViewerId, Itself>,
     version: Version<P, C>,
     asked: Asked,
+    failures: u8,
 }
 
 impl<P, C> Default for ChunkStream<P, C> {
@@ -21,6 +23,7 @@ impl<P, C> Default for ChunkStream<P, C> {
             holders: SortedVec::new(),
             version: Version::None,
             asked: Asked::No,
+            failures: 0,
         }
     }
 }
@@ -199,13 +202,20 @@ impl<P, C> ChunkStream<P, C> {
                 held_len,
                 logged_bytes: *logged_bytes,
             });
+            self.failures = 0;
         }
     }
 
-    pub fn fail(&mut self) {
-        if matches!(self.version, Version::Open(_)) {
-            self.version = Version::None;
-            self.asked = Asked::Yes;
+    pub fn fail(&mut self) -> StreamNeed {
+        if !matches!(self.version, Version::Open(_)) {
+            return StreamNeed::Nothing;
+        }
+        self.version = Version::None;
+        self.failures = self.failures.saturating_add(1);
+        if self.is_waited() && self.failures < MAX_FAILURES {
+            self.ask()
+        } else {
+            StreamNeed::Nothing
         }
     }
 }

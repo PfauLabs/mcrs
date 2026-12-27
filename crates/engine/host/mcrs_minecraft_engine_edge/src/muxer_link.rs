@@ -1,6 +1,7 @@
 use std::mem;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Query, ResMut, Resource};
 use bevy_ecs::world::{FromWorld, Mut, World};
@@ -21,6 +22,7 @@ use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections}
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
 use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
+use crate::edge_stats::ColumnPack;
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use mcrs_minecraft_engine_connection::TickWake;
@@ -64,7 +66,11 @@ impl FromWorld for MuxerLink {
             .unwrap_or_default();
         let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
-            link: Link::new_with_wake(MuxerStage::new(threshold), placement, wake),
+            link: Link::new_with_wake(
+                MuxerStage::new(threshold, placement.into()),
+                placement,
+                wake,
+            ),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,
@@ -194,6 +200,11 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     world.write_message_batch(releases);
                 }
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
+                MuxerOutput::Packs(packs) => {
+                    if let Some(mut messages) = world.get_resource_mut::<Messages<ColumnPack>>() {
+                        messages.write_batch(packs);
+                    }
+                }
                 MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),
             }
         }
