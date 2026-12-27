@@ -17,7 +17,7 @@ use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_text::{ClickEvent, ItemHover, Text, TextSerde, field_name};
 use serde::de::Error as _;
 use serde::de::SeqAccess;
-use serde::de::value::StrDeserializer;
+use serde::de::value::{MapDeserializer, StrDeserializer};
 use serde::ser::{Error as _, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
@@ -202,9 +202,19 @@ impl<'de, I: TextSerde> Deserialize<'de> for Description<I> {
     }
 }
 
+fn item_template<'de, I: TextSerde, D: Deserializer<'de>>(d: D) -> Result<I, D::Error> {
+    let value = DataValue::deserialize(d)?;
+    if let Some(id) = value.as_ref().as_str() {
+        let map = MapDeserializer::<_, serde::de::value::Error>::new(core::iter::once(("id", id)));
+        return I::deserialize(map).map_err(D::Error::custom);
+    }
+    I::deserialize(value.as_ref().into_deserializer()).map_err(D::Error::custom)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
 pub struct ItemBody<I: TextSerde = ItemHover> {
+    #[serde(deserialize_with = "item_template")]
     pub item: I,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<Description<I>>,
