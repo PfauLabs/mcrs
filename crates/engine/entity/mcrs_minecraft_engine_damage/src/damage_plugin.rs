@@ -10,7 +10,7 @@ use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::{Air, DamageTypeRules, HurtBy};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity_motion_state::{BodySet, MotionPass};
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin};
 use mcrs_minecraft_engine_tick::{
@@ -199,9 +199,7 @@ impl Plugin for DamagePlugin {
                     .in_set(DamageSet::Requests),
                 forget_attackers
                     .run_if(any_with_component::<HurtBy>)
-                    .after(MotionPass)
                     .after(DamageSet::Requests)
-                    .after(BodySet::Requests)
                     .in_set(TickSet::WorldWrite),
             ),
         );
