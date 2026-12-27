@@ -1,25 +1,23 @@
-use crate::{HoverEvent, Text, TextContent, TextTypes, TranslateArg};
+use crate::{HoverEvent, Style, Text, TextContent, TextTypes, TranslateArg};
 
 impl<I: TextTypes> Text<I> {
-    pub fn try_for_each_hover<E>(
+    pub fn try_for_each_style<E>(
         &self,
-        visit: &mut impl FnMut(&HoverEvent<I>) -> Result<(), E>,
+        visit: &mut impl FnMut(&Style<I>) -> Result<(), E>,
     ) -> Result<(), E> {
-        if let Some(hover) = &self.style.hover_event {
-            visit(hover)?;
-            match hover {
-                HoverEvent::ShowText { value } => value.try_for_each_hover(visit)?,
-                HoverEvent::ShowEntity {
-                    name: Some(name), ..
-                } => name.try_for_each_hover(visit)?,
-                HoverEvent::ShowEntity { name: None, .. } | HoverEvent::ShowItem(_) => {}
-            }
+        visit(&self.style)?;
+        match &self.style.hover_event {
+            Some(HoverEvent::ShowText { value }) => value.try_for_each_style(visit)?,
+            Some(HoverEvent::ShowEntity {
+                name: Some(name), ..
+            }) => name.try_for_each_style(visit)?,
+            Some(HoverEvent::ShowEntity { name: None, .. } | HoverEvent::ShowItem(_)) | None => {}
         }
         match &self.content {
             TextContent::Translate { with, .. } => {
                 for arg in with {
                     if let TranslateArg::Text(text) = arg {
-                        text.try_for_each_hover(visit)?;
+                        text.try_for_each_style(visit)?;
                     }
                 }
             }
@@ -34,7 +32,7 @@ impl<I: TextTypes> Text<I> {
             | TextContent::Object {
                 fallback: Some(text),
                 ..
-            } => text.try_for_each_hover(visit)?,
+            } => text.try_for_each_style(visit)?,
             TextContent::Text { .. }
             | TextContent::Keybind { .. }
             | TextContent::ScoreboardValue { .. }
@@ -48,6 +46,6 @@ impl<I: TextTypes> Text<I> {
         }
         self.extra
             .iter()
-            .try_for_each(|text| text.try_for_each_hover(visit))
+            .try_for_each(|text| text.try_for_each_style(visit))
     }
 }

@@ -13,12 +13,12 @@ mod data_source;
 pub mod field_name;
 mod format_code;
 mod held_fields;
-mod hover_walk;
 mod into_text;
 mod item_hover;
 mod json_text;
 mod object_info;
 mod raw_text;
+mod style_walk;
 mod text;
 mod text_types;
 

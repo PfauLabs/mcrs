@@ -282,8 +282,8 @@ fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
 }
 
 #[test]
-fn txt_hov_001_a_text_of_a_stack_reads_only_with_a_hover_that_a_client_reads() {
-    let cases = [
+fn txt_hov_001_a_text_of_a_stack_reads_only_with_events_that_a_client_reads() {
+    let hovers = [
         (
             r#"{"action": "show_item", "id": "minecraft:stone", "count": 2, "components": {"minecraft:custom_name": "y"}}"#,
             true,
@@ -321,12 +321,32 @@ fn txt_hov_001_a_text_of_a_stack_reads_only_with_a_hover_that_a_client_reads() {
             false,
         ),
     ]
-    .map(|(hover, accepted)| {
-        let name = format!(
-            r#"{{"minecraft:custom_name": {{"text": "x", "hover_event": {hover}}}}}"#
-        );
-        (ENTITY_COMPONENTS_ROOT, name, accepted)
-    });
+    .map(|(hover, accepted)| (format!(r#""hover_event": {hover}"#), accepted));
+    let dialog =
+        |dialog: &str| format!(r#""click_event": {{"action": "show_dialog", "dialog": {dialog}}}"#);
+    let clicks = [
+        (dialog(r#""minecraft:quick_actions""#), true),
+        (dialog(r#""minecraft:no_such_dialog""#), false),
+        (
+            dialog(r#"{"type": "minecraft:notice", "title": "y"}"#),
+            true,
+        ),
+        (
+            format!(
+                r#""hover_event": {{"action": "show_text", "value": {{"text": "y", {}}}}}"#,
+                dialog(r#""minecraft:no_such_dialog""#)
+            ),
+            false,
+        ),
+    ];
+    let cases: Vec<_> = hovers
+        .into_iter()
+        .chain(clicks)
+        .map(|(event, accepted)| {
+            let name = format!(r#"{{"minecraft:custom_name": {{"text": "x", {event}}}}}"#);
+            (ENTITY_COMPONENTS_ROOT, name, accepted)
+        })
+        .collect();
     assert_accepted(&cases);
 }
 

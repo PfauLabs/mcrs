@@ -14,6 +14,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::ClickEvent;
+use mcrs_minecraft_text::DialogRef;
 use mcrs_minecraft_text::HoverEvent;
 use mcrs_minecraft_text::ItemHover;
 use mcrs_minecraft_text::Text;
@@ -165,7 +167,7 @@ impl<L: NameLookup> SavedSeed<'_, L> {
     }
 }
 
-pub(crate) fn check_hovers<L: NameLookup>(
+pub(crate) fn check_events<L: NameLookup>(
     table: ShapeTable<'_>,
     root: RootId,
     names: &L,
@@ -177,12 +179,20 @@ pub(crate) fn check_hovers<L: NameLookup>(
         names,
         entries: EntryMode::Name,
     };
-    text.try_for_each_hover(&mut |hover| match hover {
-        HoverEvent::ShowText { .. } => Ok(()),
-        HoverEvent::ShowItem(item) => reader.hover_stack(item),
-        HoverEvent::ShowEntity { id, .. } => reader
-            .entry_id(NameTable::EntityType, id.as_str())
-            .map(drop),
+    text.try_for_each_style(&mut |style| {
+        if let Some(ClickEvent::ShowDialog {
+            dialog: DialogRef::Reference(id),
+        }) = &style.click_event
+        {
+            reader.entry_id(NameTable::Dialog, id.as_str())?;
+        }
+        match &style.hover_event {
+            Some(HoverEvent::ShowItem(item)) => reader.hover_stack(item),
+            Some(HoverEvent::ShowEntity { id, .. }) => reader
+                .entry_id(NameTable::EntityType, id.as_str())
+                .map(drop),
+            Some(HoverEvent::ShowText { .. }) | None => Ok(()),
+        }
     })
 }
 
@@ -1849,7 +1859,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
         match shape {
             Shape::Text => {
                 let text = <Text>::deserialize(deserializer)?;
-                check_hovers(reader.table, reader.root, reader.names, &text).map_err(fail)?;
+                check_events(reader.table, reader.root, reader.names, &text).map_err(fail)?;
                 if page_bound::has_pages(reader.root) && !page_bound::within_page_bound(&text) {
                     return Err(fail(reader.bad()));
                 }
