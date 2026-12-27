@@ -1080,9 +1080,8 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 let framed = writer.frame(*start, frames, batch).await?;
                 frames = framed.writer;
                 let stop = framed.stop;
-                let stops = stop.is_some();
                 writer.write(&mut frames, end.send_stop(stop)).await?;
-                if stops {
+                if stop.is_some() {
                     return Ok(());
                 }
             }
@@ -1146,11 +1145,10 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         let start = start.filter(|_| frames.works_at_least(&batch, POOLED_BATCH_BYTES));
         let (frames, batch) = if let Some(start) = start {
             let (job, answer) = FramingJob::new(frames, batch);
-            let sent = Instant::now();
             match start(job) {
                 Ok(()) => {
                     let framed = answer.await.map_err(|_| EndReason::Internal)?;
-                    self.count_framed_in_pool(&framed, sent);
+                    self.count_framed(&framed, Some(framed.time.wait));
                     return Ok(framed);
                 }
                 Err(refused) => refused.into_parts(),
@@ -1158,25 +1156,26 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         } else {
             (frames, batch)
         };
-        let framed = FramedBatch::new(frames, batch);
-        self.count_framed_here(&framed);
+        let framed = FramedBatch::new(frames, batch, Instant::now());
+        self.count_framed(&framed, None);
         Ok(framed)
     }
 
-    fn count_framed_here<T: FrameTransform>(&self, framed: &FramedBatch<T>) {
+    fn count_framed<T: FrameTransform>(
+        &self,
+        framed: &FramedBatch<T>,
+        pool_wait: Option<Duration>,
+    ) {
+        let work = framed.work as u64;
         count(&self.link, |traffic| {
-            traffic.framing = traffic.framing.saturating_add(framed.spent);
-            traffic.writer_bytes = traffic.writer_bytes.saturating_add(framed.work as u64);
-        });
-    }
-
-    fn count_framed_in_pool<T: FrameTransform>(&self, framed: &FramedBatch<T>, sent: Instant) {
-        let wait = framed.started.saturating_duration_since(sent);
-        count(&self.link, |traffic| {
-            traffic.framing = traffic.framing.saturating_add(framed.spent);
-            traffic.pooled_batches = traffic.pooled_batches.saturating_add(1);
-            traffic.pooled_bytes = traffic.pooled_bytes.saturating_add(framed.work as u64);
-            traffic.pool_wait = traffic.pool_wait.saturating_add(wait);
+            traffic.framing = traffic.framing.saturating_add(framed.time.run);
+            if let Some(wait) = pool_wait {
+                traffic.pooled_batches = traffic.pooled_batches.saturating_add(1);
+                traffic.pooled_bytes = traffic.pooled_bytes.saturating_add(work);
+                traffic.pool_wait = traffic.pool_wait.saturating_add(wait);
+            } else {
+                traffic.writer_bytes = traffic.writer_bytes.saturating_add(work);
+            }
         });
     }
 

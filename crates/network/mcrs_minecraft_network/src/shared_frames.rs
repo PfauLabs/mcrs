@@ -182,8 +182,11 @@ impl<'a> Packets<'a> {
     }
 
     pub(crate) fn compress(self, compression: CompressionThreshold) -> bool {
-        self.iter()
-            .any(|packet| compression.compresses(packet.len()))
+        let (Self::One(bytes) | Self::Records(bytes)) = self;
+        compression.compresses(bytes.len())
+            && self
+                .iter()
+                .any(|packet| compression.compresses(packet.len()))
     }
 }
 

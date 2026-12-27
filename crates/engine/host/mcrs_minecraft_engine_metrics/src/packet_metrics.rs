@@ -63,12 +63,10 @@ impl Default for WorkTimes {
 
 impl WorkTimes {
     fn observe(&mut self, work: PoolWork) {
-        let PoolWork {
-            count, run, wait, ..
-        } = work;
+        let PoolWork { count, time, .. } = work;
         self.count = self.count.saturating_add(count as u64);
-        self.run.observe(run.as_secs_f64());
-        self.wait.observe(wait.as_secs_f64());
+        self.run.observe(time.run.as_secs_f64());
+        self.wait.observe(time.wait.as_secs_f64());
     }
 }
 

@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::time::Duration;
 use std::{io, iter, mem};
 
 use bytes::{Bytes, BytesMut};
@@ -22,6 +21,7 @@ use crate::Instant;
 use crate::frame_output::{FrameChunks, FrameHook, FrameIds, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
 use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords};
+use crate::traffic::PoolTime;
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
@@ -836,29 +836,31 @@ impl<T: FrameTransform> FrameWriter<T> {
         if batch.bytes() < limit {
             return false;
         }
-        let mut encrypted = self.chunks.is_encrypted();
-        let mut compression = self.compression;
+        let mut framing = self.framing_work();
         let mut total = 0_usize;
         batch.parts.iter().any(|part| {
-            let work = match part {
-                _ if encrypted => part.len(),
-                OutboundPart::Packets(records) => deflated_len(records, compression),
-                OutboundPart::Shared(packet) if compression.compresses(packet.len()) => {
-                    packet.len()
-                }
-                OutboundPart::Compression(threshold) => {
-                    compression = *threshold;
-                    0
-                }
-                OutboundPart::Cipher(_) => {
-                    encrypted = true;
-                    0
-                }
+            let packets = match part {
+                OutboundPart::Packets(records) => framing.of_records(records),
+                OutboundPart::Shared(packet) => framing.of_packet(packet.len()),
                 _ => 0,
             };
-            total = total.saturating_add(work);
+            total = total
+                .saturating_add(framing.of_part(part))
+                .saturating_add(packets);
+            match part {
+                OutboundPart::Compression(threshold) => framing.compression = *threshold,
+                OutboundPart::Cipher(_) => framing.is_encrypted = true,
+                _ => {}
+            }
             total >= limit
         })
+    }
+
+    fn framing_work(&self) -> FramingWork {
+        FramingWork {
+            is_encrypted: self.chunks.is_encrypted(),
+            compression: self.compression,
+        }
     }
 
     fn end_batch(&mut self) {
@@ -870,9 +872,7 @@ impl<T: FrameTransform> FrameWriter<T> {
 
     fn frame_parts(&mut self, batch: OutboundBatch) -> Option<Stop> {
         for part in batch.parts {
-            if self.chunks.is_encrypted() {
-                self.work = self.work.saturating_add(part.len());
-            }
+            self.work = self.work.saturating_add(self.framing_work().of_part(&part));
             let stop = match part {
                 OutboundPart::Packets(records) => {
                     record_packets(&records).find_map(|packet| match packet {
@@ -978,9 +978,9 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn encode(&mut self, packet: &[u8]) -> Option<Stop> {
-        if !self.chunks.is_encrypted() && self.compression.compresses(packet.len()) {
-            self.work = self.work.saturating_add(packet.len());
-        }
+        self.work = self
+            .work
+            .saturating_add(self.framing_work().of_packet(packet.len()));
         let appended = append_packet(&mut self.hooked, &mut self.chunks, packet, self.compression);
         self.framed(appended, packet_id(packet), 1)
     }
@@ -1072,28 +1072,30 @@ impl<T: FrameTransform> Default for Framing<T> {
 pub struct FramingJob<T: FrameTransform> {
     writer: Box<FrameWriter<T>>,
     batch: OutboundBatch,
+    planned: Instant,
     answer: oneshot::Sender<FramedBatch<T>>,
 }
 
 pub(crate) struct FramedBatch<T: FrameTransform> {
     pub(crate) writer: Box<FrameWriter<T>>,
     pub(crate) stop: Option<Stop>,
-    pub(crate) started: Instant,
-    pub(crate) spent: Duration,
+    pub(crate) time: PoolTime,
     pub(crate) work: usize,
 }
 
 impl<T: FrameTransform> FramedBatch<T> {
-    pub(crate) fn new(mut writer: Box<FrameWriter<T>>, batch: OutboundBatch) -> Self {
-        let started = Instant::now();
-        let stop = writer.frame(batch);
+    pub(crate) fn new(
+        mut writer: Box<FrameWriter<T>>,
+        batch: OutboundBatch,
+        planned: Instant,
+    ) -> Self {
+        let (stop, time) = PoolTime::measure(planned, || writer.frame(batch));
         let work = mem::take(&mut writer.work);
         Self {
             writer,
             stop,
+            time,
             work,
-            started,
-            spent: started.elapsed(),
         }
     }
 }
@@ -1107,6 +1109,7 @@ impl<T: FrameTransform> FramingJob<T> {
         let job = Self {
             writer,
             batch,
+            planned: Instant::now(),
             answer,
         };
         (job, framed)
@@ -1117,19 +1120,39 @@ impl<T: FrameTransform> FramingJob<T> {
     }
 
     pub fn run(self) {
-        let _ = self.answer.send(FramedBatch::new(self.writer, self.batch));
+        let framed = FramedBatch::new(self.writer, self.batch, self.planned);
+        let _ = self.answer.send(framed);
     }
 }
 
-fn deflated_len(records: &[u8], compression: CompressionThreshold) -> usize {
-    if !compression.compresses(records.len()) {
-        return 0;
+#[derive(Clone, Copy)]
+struct FramingWork {
+    is_encrypted: bool,
+    compression: CompressionThreshold,
+}
+
+impl FramingWork {
+    fn of_part(self, part: &OutboundPart) -> usize {
+        if self.is_encrypted { part.len() } else { 0 }
     }
-    record_packets(records)
-        .flatten()
-        .map(<[u8]>::len)
-        .filter(|&len| compression.compresses(len))
-        .sum()
+
+    fn of_packet(self, len: usize) -> usize {
+        if !self.is_encrypted && self.compression.compresses(len) {
+            len
+        } else {
+            0
+        }
+    }
+
+    fn of_records(self, records: &[u8]) -> usize {
+        if self.of_packet(records.len()) == 0 {
+            return 0;
+        }
+        record_packets(records)
+            .flatten()
+            .map(|packet| self.of_packet(packet.len()))
+            .sum()
+    }
 }
 
 fn append_packet(

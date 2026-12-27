@@ -37,8 +37,25 @@ impl Traffic {
 pub struct PoolWork {
     pub kind: PoolWorkKind,
     pub count: usize,
+    pub time: PoolTime,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PoolTime {
     pub run: Duration,
     pub wait: Duration,
+}
+
+impl PoolTime {
+    pub(crate) fn measure<R>(planned: Instant, work: impl FnOnce() -> R) -> (R, Self) {
+        let started = Instant::now();
+        let done = work();
+        let time = Self {
+            run: started.elapsed(),
+            wait: started.saturating_duration_since(planned),
+        };
+        (done, time)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,14 +66,8 @@ pub enum PoolWorkKind {
 
 impl PoolWork {
     pub fn measure(kind: PoolWorkKind, planned: Instant, work: impl FnOnce() -> usize) -> Self {
-        let started = Instant::now();
-        let count = work();
-        Self {
-            kind,
-            count,
-            run: started.elapsed(),
-            wait: started.saturating_duration_since(planned),
-        }
+        let (count, time) = PoolTime::measure(planned, work);
+        Self { kind, count, time }
     }
 }
 
