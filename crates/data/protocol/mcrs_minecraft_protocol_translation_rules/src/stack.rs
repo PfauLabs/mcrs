@@ -903,6 +903,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                 SavedPlace::Predicate if self.edited(nbt)? => Ok(SavedNbt::Kept),
                 SavedPlace::Predicate => Ok(SavedNbt::Removed),
             },
+            Err(_) if place == SavedPlace::Predicate && self.edited(nbt)? => Ok(SavedNbt::Kept),
             Err(_) if hop == Direction::Up && place == SavedPlace::Lock => {
                 self.remove_later(nbt.at).map(|()| SavedNbt::Kept)
             }

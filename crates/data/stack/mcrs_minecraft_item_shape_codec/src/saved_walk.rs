@@ -380,6 +380,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         retain_checked(map, sink, |name, child, sink| {
+            sink.component_key(name);
             self.predicate(roots, name, child, sink)
         })
     }

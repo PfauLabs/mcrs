@@ -302,6 +302,10 @@ fn round_trips<'s>(cases: impl Iterator<Item = &'s Sampled>, clients: &[i32]) ->
                 let mut original = sent.body.as_slice();
                 VarInt::decode(&mut original).unwrap();
                 match returned(&mut client, protocol, &sent.body) {
+                    Ok(Some(native)) if carrier == Carrier::Lock && locked(&native).1.is_none() => {
+                        wrong.push(format!("{protocol} {} the lock is gone", sampled.path));
+                        false
+                    }
                     Ok(Some(native)) if !same_stack(carrier, &native, original) => {
                         found.insert(format!("{carrier:?} {} != {}", hex(&native), hex(original)))
                     }
@@ -432,9 +436,16 @@ fn a_component_that_a_client_has_reaches_it_with_no_loss() {
 #[test]
 fn a_locked_value_comes_back_from_each_client() {
     let clients: Vec<i32> = (769..NATIVE).collect();
-    let picked = SAMPLES
+    let picked = SAMPLES.iter().filter(|sampled| {
+        [
+            "container#",
+            "attack_animation#",
+            "trim",
+            "pot_decorations#",
+        ]
         .iter()
-        .filter(|sampled| sampled.path.contains("container#"));
+        .any(|picked| sampled.path.contains(picked))
+    });
     assert_none(round_trips(picked.chain(LOCKED.iter()), &clients));
 }
 

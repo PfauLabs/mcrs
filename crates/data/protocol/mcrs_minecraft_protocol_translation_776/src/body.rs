@@ -10,16 +10,18 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeySubstitute, KeyWalk, ListSounds, Mapped, NbtConversion, NbtRules,
-    ObjectContent, Place, SoundIdKey, SoundRule, Step, TextForm, child_mut, never_changes,
-    retain_counted, same_key,
+    CompoundWalk, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent,
+    Place, SoundIdKey, SoundRule, Step, TextForm, child_mut, never_changes, retain_counted,
+    same_key,
 };
 
+use crate::block_entity;
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use crate::renames;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
+pub(crate) const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
@@ -38,7 +40,11 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     key_renames: &[],
 };
 
-static CONVERSIONS: [NbtConversion; 10] = [
+static CONVERSIONS: [NbtConversion; 11] = [
+    NbtConversion {
+        place: Place::Component(DataComponentType::BucketEntityData),
+        convert: bucket_data,
+    },
     NbtConversion {
         place: Place::Component(DataComponentType::PotDecorations),
         convert: pot_decorations,
@@ -101,7 +107,6 @@ const AIR: &str = "minecraft:air";
 const PREDICATES: &str = "predicates";
 const POTION_CONTENTS: &str = "minecraft:potion_contents";
 const POTIONS: &str = "potions";
-const POT_DECORATIONS: &str = "minecraft:pot_decorations";
 const MATERIAL: &str = "material";
 const DURABILITY_DAMAGE: &str = "durability_damage";
 const EFFECT_LISTS: [&str; 2] = ["on_consume_effects", "death_effects"];
@@ -109,6 +114,8 @@ const TELEPORT: &str = "minecraft:teleport_randomly";
 const DIRECTIONAL_PARTICLES: &str = "directional_particles";
 pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
 const BRICK: &str = "minecraft:brick";
+const ASSET_NAME: &str = "asset_name";
+const PALETTE_ID: &str = "palette_id";
 const EFFECTS: &str = "effects";
 const SIMPLE_STATE_PROVIDER: &str = "minecraft:simple_state_provider";
 const TINTED_LEAVES: &str = "minecraft:tinted_leaves";
@@ -180,14 +187,19 @@ fn take_child(compound: &mut NbtCompound, name: &str) -> Option<NbtTag> {
     tag
 }
 
+pub(crate) fn asset_name(palette: &str) -> &str {
+    let path = palette.split_once(':').map_or(palette, |(_, path)| path);
+    path.rsplit_once('/').map_or(path, |(_, name)| name)
+}
+
 fn trim_material(body: &mut NbtTag) {
     let NbtTag::Compound(root) = body else {
         return;
     };
-    let Some(NbtTag::String(palette)) = take_child(root, "palette_id") else {
+    let Some(NbtTag::String(palette)) = take_child(root, PALETTE_ID) else {
         return;
     };
-    let name = palette.rsplit('/').next().unwrap_or(&palette).to_string();
+    let name = asset_name(&palette).to_string();
     if DARKER_TRIM_ASSETS.contains(&name.as_str()) {
         let mut overrides = NbtCompound::new();
         overrides.put_string(
@@ -196,7 +208,18 @@ fn trim_material(body: &mut NbtTag) {
         );
         root.put_component("override_armor_assets", overrides);
     }
-    root.put_string("asset_name", name);
+    root.put_string(ASSET_NAME, name);
+}
+
+fn trim_material_up(body: &mut NbtTag) {
+    let NbtTag::Compound(root) = body else {
+        return;
+    };
+    let Some(NbtTag::String(asset)) = take_child(root, ASSET_NAME) else {
+        return;
+    };
+    take_child(root, "override_armor_assets");
+    root.put_string(PALETTE_ID, alloc::format!("{TRIM_PALETTE_PREFIX}{asset}"));
 }
 
 fn instrument(body: &mut NbtTag) -> u64 {
@@ -408,7 +431,13 @@ fn substitute(preferred: Preferred, key: &mut String) {
 
 fn potion_predicate(hop: Direction, predicate: &mut NbtTag) -> Step {
     if hop == Direction::Up {
-        return Step::Kept;
+        if !matches!(predicate, NbtTag::String(_) | NbtTag::List(_)) {
+            return Step::Kept;
+        }
+        let mut fields = NbtCompound::new();
+        fields.put(POTIONS, core::mem::replace(predicate, NbtTag::End));
+        *predicate = NbtTag::Compound(fields);
+        return Step::Changed { lost: 0 };
     }
     let NbtTag::Compound(fields) = predicate else {
         return Step::Kept;
@@ -424,30 +453,34 @@ fn potion_predicate(hop: Direction, predicate: &mut NbtTag) -> Step {
 }
 
 fn pot_decorations(hop: Direction, value: &mut NbtTag) -> Step {
-    if hop == Direction::Up || !matches!(value, NbtTag::Compound(_)) {
-        return Step::Kept;
-    }
-    Step::Changed {
-        lost: sherds(value),
+    match (hop, &*value) {
+        (Direction::Down, NbtTag::Compound(_)) => Step::Changed {
+            lost: sherds(value),
+        },
+        (Direction::Up, NbtTag::List(_)) => {
+            sherd_stacks(value);
+            Step::Changed { lost: 0 }
+        }
+        _ => Step::Kept,
     }
 }
 
 fn trim(hop: Direction, value: &mut NbtTag) -> Step {
     match value {
-        NbtTag::Compound(trim) if hop == Direction::Down => child_mut(trim, MATERIAL)
+        NbtTag::Compound(trim) => child_mut(trim, MATERIAL)
             .map_or(Step::Kept, |material| provided_material(hop, material)),
         _ => Step::Kept,
     }
 }
 
 fn provided_material(hop: Direction, value: &mut NbtTag) -> Step {
-    match hop {
-        Direction::Up => Step::Kept,
-        Direction::Down => Step::compared(value, |value| {
-            trim_material(value);
-            0
-        }),
-    }
+    Step::compared(value, |value| {
+        match hop {
+            Direction::Down => trim_material(value),
+            Direction::Up => trim_material_up(value),
+        }
+        0
+    })
 }
 
 fn direct_instrument(hop: Direction, value: &mut NbtTag) -> Step {
@@ -500,9 +533,28 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Step {
 }
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
+    Step::compared(value, |value| match (hop, value) {
+        (Direction::Down, value) => down_tag(&HOVERS, value),
+        (Direction::Up, NbtTag::Compound(root)) => {
+            block_entity::up(root);
+            0
+        }
+        (Direction::Up, NbtTag::List(list)) => {
+            for value in list {
+                if let NbtTag::Compound(root) = value {
+                    block_entity::up(root);
+                }
+            }
+            0
+        }
+        (Direction::Up, _) => 0,
+    })
+}
+
+fn bucket_data(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
-        Direction::Up => Step::Kept,
-        Direction::Down => Step::compared(value, |value| down_tag(&HOVERS, value)),
+        Direction::Down => Step::Kept,
+        Direction::Up => nbt_data(hop, value),
     }
 }
 
@@ -514,43 +566,11 @@ fn potion_predicates_in(tag: &mut NbtTag) {
     });
 }
 
-pub(crate) fn newer_forms_up(tag: &mut NbtTag) -> Mapped {
-    let mut mapped = Mapped::default();
-    each_named(tag, &mut |name, holder| match name {
-        PREDICATES => potion_predicates_up(holder, &mut mapped),
-        COMPONENTS => pot_decorations_up(holder, &mut mapped),
-        _ => {}
-    });
-    mapped
-}
-
 fn potion_predicates_down(predicates: &mut NbtCompound) {
     predicates.child_tags.retain_mut(|(name, predicate)| {
         !same_key(POTION_CONTENTS, name)
             || potion_predicate(Direction::Down, predicate) != Step::Removed
     });
-}
-
-fn potion_predicates_up(predicates: &mut NbtCompound, mapped: &mut Mapped) {
-    for (name, predicate) in &mut predicates.child_tags {
-        if same_key(POTION_CONTENTS, name)
-            && matches!(predicate, NbtTag::String(_) | NbtTag::List(_))
-        {
-            let mut fields = NbtCompound::new();
-            fields.put(POTIONS, core::mem::replace(predicate, NbtTag::End));
-            *predicate = NbtTag::Compound(fields);
-            mapped.changed = true;
-        }
-    }
-}
-
-fn pot_decorations_up(components: &mut NbtCompound, mapped: &mut Mapped) {
-    for (name, value) in &mut components.child_tags {
-        if same_key(POT_DECORATIONS, name) && matches!(value, NbtTag::List(_)) {
-            sherd_stacks(value);
-            mapped.changed = true;
-        }
-    }
 }
 
 fn each_named(tag: &mut NbtTag, visit: &mut impl FnMut(&str, &mut NbtCompound)) {

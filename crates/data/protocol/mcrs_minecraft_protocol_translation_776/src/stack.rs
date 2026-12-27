@@ -50,9 +50,10 @@ use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
+use mcrs_minecraft_text::field_name::COMPONENTS;
 
 pub(crate) const POTIONS: &[u8] = b"potions";
-const NEWER_FORM_KEYS: [&[u8]; 2] = [b"potion_contents", b"pot_decorations"];
+const LOCK_FIELD: &str = "lock";
 const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 
@@ -181,7 +182,6 @@ pub(crate) const fn malformed() -> TranslateError {
 }
 
 const POT_SIDES: usize = body::SHERD_SIDES.len();
-const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 
 pub(crate) static RULES: StackRules = StackRules {
     patch,
@@ -443,8 +443,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return self.trim_material_up(at, input);
         }
         let palette = self.read_text(input)?;
-        let path = palette.split_once(':').map_or(palette, |(_, path)| path);
-        let asset = path.rsplit_once('/').map_or(path, |(_, name)| name);
+        let asset = body::asset_name(palette);
         let material = self.core.replace(at, input, &VarInt(0))?;
         self.insert_text(&material, &[asset])?;
         if body::DARKER_TRIM_ASSETS.contains(&asset) {
@@ -462,13 +461,13 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             self.read_text(input)?;
             self.read_text(input)?;
         }
-        let length = TRIM_PALETTE_PREFIX.len().saturating_add(asset.len());
+        let length = body::TRIM_PALETTE_PREFIX.len().saturating_add(asset.len());
         let length = u32::try_from(length).map_err(|_| self.core.fail(TranslateError::Internal))?;
         let length = self.core.var_int(length)?;
         let palette = (
             VarInt(0),
             length,
-            RawBytes(TRIM_PALETTE_PREFIX.as_bytes()),
+            RawBytes(body::TRIM_PALETTE_PREFIX.as_bytes()),
             RawBytes(asset.as_bytes()),
         );
         self.core.replace(at, input, &palette).map(drop)
@@ -630,16 +629,18 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         Ok(Patch::Keep(id))
     }
 
-    fn newer_forms_up_at(&mut self, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let len = nbt.at.len().saturating_sub(nbt.rest.len());
-        let span = nbt.at.get(..len).unwrap_or_default();
-        let holds = |key: &[u8]| span.windows(key.len()).any(|window| window == key);
-        if !NEWER_FORM_KEYS.iter().any(|key| holds(key)) {
+    fn text_up(&mut self, text: Token<'a>) -> Result<(), ShapeError> {
+        let len = text.at.len().saturating_sub(text.rest.len());
+        let span = text.at.get(..len).unwrap_or_default();
+        let holds = |key: &str| span.windows(key.len()).any(|w| w == key.as_bytes());
+        if !holds(COMPONENTS) && !holds(LOCK_FIELD) {
             return Ok(());
         }
-        let mut tag = self.core.saved_tag(nbt)?;
-        if body::newer_forms_up(&mut tag).changed {
-            self.core.replace(nbt.at, nbt.rest, &tag)?;
+        let mut tag = self.core.saved_tag(text)?;
+        let before = tag.clone();
+        body::HOVERS.up_forms(&mut tag);
+        if tag != before {
+            self.core.replace(text.at, text.rest, &tag)?;
         }
         Ok(())
     }
@@ -739,10 +740,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        match self.hop {
-            Direction::Up => self.newer_forms_up_at(nbt).map(|()| SavedNbt::Kept),
-            Direction::Down => self.core.saved_nbt(&body::HOVERS, node, nbt),
-        }
+        self.core.saved_nbt(&body::HOVERS, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -759,7 +757,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Direction::Up => self.newer_forms_up_at(token),
+            Direction::Up => self.text_up(token),
             Direction::Down => self.core.text(token),
         }
     }

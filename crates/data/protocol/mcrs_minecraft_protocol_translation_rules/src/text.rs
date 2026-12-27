@@ -564,7 +564,7 @@ impl NbtRules {
                 return true;
             };
             let sent = name.clone();
-            self.rename(name);
+            self.rename(Direction::Down, name);
             if *name != sent {
                 changed = true;
                 return true;
@@ -576,17 +576,69 @@ impl NbtRules {
         changed
     }
 
-    fn rename(&self, key: &mut String) {
+    fn rename(&self, hop: Direction, key: &mut String) -> bool {
         if self.renames.is_empty() {
-            return;
+            return false;
         }
-        let Some(component) = DataComponentType::read(key.trim_start_matches('!')) else {
+        let name = key.trim_start_matches('!');
+        let renamed = match hop {
+            Direction::Down => DataComponentType::read(name)
+                .and_then(|component| self.renames.iter().find(|row| row.0 == component))
+                .map(|row| row.1),
+            Direction::Up => self
+                .renames
+                .iter()
+                .find(|row| same_key(row.1, name))
+                .map(|row| row.0.as_static_str()),
+        };
+        let Some(renamed) = renamed else {
+            return false;
+        };
+        let marked = key.len().saturating_sub(name.len());
+        key.truncate(marked);
+        key.push_str(renamed);
+        true
+    }
+
+    pub fn up_forms(&self, tag: &mut NbtTag) {
+        match tag {
+            NbtTag::List(list) => list.iter_mut().for_each(|child| self.up_forms(child)),
+            NbtTag::Compound(compound) => {
+                let item = compound
+                    .get(COMPONENTS)
+                    .and(compound.get_string(ID))
+                    .map(ToString::to_string)
+                    .unwrap_or_default();
+                for (name, child) in &mut compound.child_tags {
+                    if never_changes(name) {
+                        continue;
+                    }
+                    if same_key(LOCK, name) {
+                        let _ = self.lock(Direction::Up, child);
+                    } else if let NbtTag::Compound(components) = child
+                        && name == COMPONENTS
+                    {
+                        self.components_up(&item, components);
+                    } else {
+                        self.up_forms(child);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn components_up(&self, item: &str, components: &mut NbtCompound) {
+        let Some(mut walker) = Walker::new(self, Direction::Up) else {
             return;
         };
-        if let Some((_, older)) = self.renames.iter().find(|row| row.0 == component) {
-            let mut renamed: String = key.chars().take_while(|&prefix| prefix == '!').collect();
-            renamed.push_str(older);
-            *key = renamed;
+        let source = walker.source;
+        SavedSink::stack(&mut walker, item, components);
+        for entry in core::mem::take(&mut components.child_tags) {
+            let mut one = NbtCompound::new();
+            one.child_tags.push(entry);
+            let _ = walk_components(source.stacks, &mut one, source, &mut walker);
+            components.child_tags.append(&mut one.child_tags);
         }
     }
 
@@ -604,7 +656,10 @@ impl NbtRules {
                 *lock = tag;
                 Some(lost)
             }
-            Ok(WalkedNbt::Removed) | Err(_) => None,
+            Ok(WalkedNbt::Removed) | Err(_) => {
+                *lock = tag;
+                None
+            }
         }
     }
 
@@ -761,7 +816,7 @@ impl<'h> Walker<'h> {
     ) -> bool {
         match self
             .rules
-            .convert(Direction::Down, kind.map(Place::Predicate), value)
+            .convert(self.hop, kind.map(Place::Predicate), value)
         {
             Step::Kept => true,
             Step::Changed { lost } => {
@@ -832,23 +887,20 @@ impl SavedSink for Walker<'_> {
                 let lost = read(text);
                 self.lose(lost);
             }
-            (Direction::Up, TextForm::Nbt) => {}
+            (Direction::Up, TextForm::Nbt) => {
+                let before = text.clone();
+                self.rules.up_forms(text);
+                self.mapped.changed |= *text != before;
+            }
         }
         Ok(())
     }
 
     fn component_key(&mut self, name: &mut String) {
-        if self.hop == Direction::Down {
-            let before = name.len();
-            self.rules.rename(name);
-            self.mapped.changed |= name.len() != before;
-        }
+        self.mapped.changed |= self.rules.rename(self.hop, name);
     }
 
     fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
-        if self.hop == Direction::Up {
-            return true;
-        }
         let kind = self
             .source
             .data_component_predicate_types
@@ -857,8 +909,7 @@ impl SavedSink for Walker<'_> {
     }
 
     fn component_predicate(&mut self, name: &str, value: &mut NbtTag) -> bool {
-        self.hop == Direction::Up
-            || self.converts_predicate(DataComponentPredicateType::read(name), value)
+        self.converts_predicate(DataComponentPredicateType::read(name), value)
     }
 
     fn stack(&mut self, item: &str, components: &mut NbtCompound) {
