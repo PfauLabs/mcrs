@@ -50,7 +50,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{
-    ConnectionState, PackedForm, PackedPacket, Packet, PacketEncoder, PacketUnpacker,
+    ConnectionState, PackedPacket, Packet, PacketEncoder, PacketUnpacker,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
@@ -89,8 +89,12 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     .unwrap();
     PacketPayload::ChunkLoad {
         column,
-        packet: PackedPacket::pack(&packet, PackedForm::Frame, &mut PacketEncoder::default())
-            .expect("the packet packs"),
+        packet: PackedPacket::pack(
+            &packet,
+            CompressionThreshold(0),
+            &mut PacketEncoder::default(),
+        )
+        .expect("the packet packs"),
     }
 }
 
@@ -311,7 +315,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
         unreachable!("chunk_load makes a ChunkLoad");
     };
     let mut unpacker = PacketUnpacker::default();
-    let mut expected = unpacker.unpack(packet.bytes()).expect("the packet unpacks");
+    let mut expected = packet.unpack(&mut unpacker).expect("the packet unpacks");
     let expected_id = VarInt::decode(&mut expected).unwrap().0;
     let expected_body = expected.to_vec();
     let dim = world.spawn_empty().id();

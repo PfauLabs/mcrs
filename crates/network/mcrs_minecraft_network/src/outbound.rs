@@ -9,9 +9,10 @@ use mcrs_minecraft_protocol::frame::{
     PreparedPart, Subjects, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
-    PacketUnpacker, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3,
-    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
+    CompressionThreshold, ConnectionState, Encode, EndpointProfile, PackedPacket, Packet,
+    PacketEncoder, PacketUnpacker, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login,
+    login_26_3, record_packets, translate_records, write_headed_record, write_raw_record,
+    write_record,
 };
 use tokio::io::AsyncWrite;
 #[cfg(not(target_family = "wasm"))]
@@ -131,28 +132,35 @@ impl<T: FrameTransform> FrameBuffers<T> {
         })
     }
 
-    pub(crate) fn unpack(&mut self, frame: &[u8]) -> Result<&[u8], FrameError> {
-        self.unpacker.unpack(frame)
+    pub(crate) fn unpack<'a>(
+        &'a mut self,
+        frame: &'a [u8],
+        packed_at: CompressionThreshold,
+    ) -> Result<&'a [u8], FrameError> {
+        self.unpacker.unpack(frame, packed_at)
     }
 
     pub fn release_unpacker(&mut self) {
         self.unpacker = PacketUnpacker::default();
     }
 
-    pub(crate) fn translate_packed(
-        &mut self,
+    pub(crate) fn translate_packed<'a>(
+        &'a mut self,
         transform: &mut T,
-        frame: &[u8],
-    ) -> Result<(Translated, &[u8]), TransformFault> {
+        frame: &'a [u8],
+        packed_at: CompressionThreshold,
+    ) -> Result<(Translated, &'a [u8]), TransformFault> {
         let Self {
             translated,
             translation,
             unpacker,
         } = self;
-        let packet = unpacker.unpack(frame).map_err(|_| TransformFault {
-            id: -1,
-            kind: FaultKind::Internal,
-        })?;
+        let packet = unpacker
+            .unpack(frame, packed_at)
+            .map_err(|_| TransformFault {
+                id: -1,
+                kind: FaultKind::Internal,
+            })?;
         translated.clear();
         let written = transform.outbound(packet, Subjects::Any, translated, translation)?;
         Ok(match written {
@@ -390,11 +398,11 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append_packed(
         &mut self,
-        frame: &[u8],
+        packet: &PackedPacket,
         buffers: &mut FrameBuffers<T>,
     ) -> Result<(), AppendError> {
         let (translated, output) = buffers
-            .translate_packed(&mut self.transform, frame)
+            .translate_packed(&mut self.transform, packet.bytes(), packet.packed_at())
             .map_err(AppendError::Transform)?;
         match translated {
             Translated::Unchanged => {

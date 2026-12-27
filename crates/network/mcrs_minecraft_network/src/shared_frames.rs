@@ -132,6 +132,7 @@ pub(crate) enum SharedShape {
     Packed {
         unpacked_len: usize,
         head: [u8; VarInt::MAX_SIZE],
+        packed_at: CompressionThreshold,
     },
     Run(Subjects),
     Body,

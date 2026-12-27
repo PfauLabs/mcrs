@@ -55,13 +55,15 @@ impl<T: FrameTransform> FrameJob<T> {
     fn run(&mut self, buffers: &mut FrameBuffers<T>, encoder: &mut PacketEncoder) {
         let packets = match self.shape {
             SharedShape::Packet => Packets::One(&self.source),
-            SharedShape::Packed { .. } => match buffers.unpack(&self.source) {
-                Ok(packet) => Packets::One(packet),
-                Err(error) => {
-                    self.made = Some(Err(error));
-                    return;
+            SharedShape::Packed { packed_at, .. } => {
+                match buffers.unpack(&self.source, packed_at) {
+                    Ok(packet) => Packets::One(packet),
+                    Err(error) => {
+                        self.made = Some(Err(error));
+                        return;
+                    }
                 }
-            },
+            }
             SharedShape::Run(_) => Packets::Records(&self.source),
             SharedShape::Body => {
                 self.made = Some(encoder.deflate_body(&self.source).map(MadeForm::Body));
@@ -105,9 +107,10 @@ impl<T: FrameTransform> FrameJob<T> {
                     .ok()?;
                 Packets::One(only_packet(translated, output)?)
             }
-            SharedShape::Packed { .. } => {
-                let (translated, output) =
-                    buffers.translate_packed(transform, &self.source).ok()?;
+            SharedShape::Packed { packed_at, .. } => {
+                let (translated, output) = buffers
+                    .translate_packed(transform, &self.source, packed_at)
+                    .ok()?;
                 Packets::One(only_packet(translated, output)?)
             }
             SharedShape::Run(subjects) => {

@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_protocol::{PackedForm, PackedPacket, VarInt};
+use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -102,7 +102,7 @@ impl Plugin for ColumnStreamPlugin {
         app.add_message::<ColumnCoverage>();
         app.add_message::<ColumnUnproduced>();
         app.init_resource::<ColumnRequests>();
-        app.init_resource::<PackedForm>();
+        app.init_resource::<CompressionThreshold>();
         app.add_message::<ColumnAwaitsLight>();
         app.add_message::<ColumnLightSettled>();
         app.add_message::<SectionRelit>();
@@ -375,7 +375,7 @@ pub(crate) fn land_viewed_columns(
     mut changes: MessageWriter<ColumnChange>,
     mut taken: Local<Vec<ReadyColumn>>,
     listed: ListedNames,
-    form: Res<PackedForm>,
+    compression: Res<CompressionThreshold>,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
@@ -418,7 +418,7 @@ pub(crate) fn land_viewed_columns(
             blocks: &blocks,
             light,
             names: listed.get().as_ref(),
-            form: *form,
+            compression: *compression,
         },
         &mut streams,
         &mut versions,
@@ -694,7 +694,7 @@ fn publish_ready_columns(
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
     listed: ListedNames,
-    form: Res<PackedForm>,
+    compression: Res<CompressionThreshold>,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
@@ -724,7 +724,7 @@ fn publish_ready_columns(
                 blocks: &blocks,
                 light,
                 names: listed.get().as_ref(),
-                form: *form,
+                compression: *compression,
             },
             &mut streams,
             &mut versions,

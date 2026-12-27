@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_section::{ColumnIndex, SectionStage};
 use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, PackedForm, PacketUnpacker, VarInt};
+use mcrs_minecraft_protocol::{Decode, PacketUnpacker, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, unpack_light_data};
@@ -195,12 +195,10 @@ fn light_updates_changing_nothing(rows: usize, published: &[PublishedColumn]) ->
     for entry in published {
         match entry {
             PublishedColumn::Version(version) => {
-                let mut packet = match version.packet.form() {
-                    PackedForm::Packet => version.packet.bytes(),
-                    PackedForm::Frame => unpacker
-                        .unpack(version.packet.bytes())
-                        .expect("the version unpacks"),
-                };
+                let mut packet = version
+                    .packet
+                    .unpack(&mut unpacker)
+                    .expect("the version unpacks");
                 VarInt::decode(&mut packet).expect("the version starts with its packet id");
                 let chunk = ClientboundLevelChunkWithLight::decode(&mut packet)
                     .expect("the version is a chunk packet");

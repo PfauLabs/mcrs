@@ -34,6 +34,7 @@ const HEADED_OVERHEAD_BYTES: usize = MAX_DATA_LENGTH_BYTES
 const ADLER_MODULUS: u64 = 65_521;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct CompressionThreshold(pub i32);
 
 impl CompressionThreshold {
@@ -375,8 +376,7 @@ pub fn decompress(
     };
 
     let mut rest = &frame[..];
-    let declared = VarInt::decode(&mut rest).map_err(|_| FrameError::MalformedDataLength)?;
-    let declared = usize::try_from(declared.0).map_err(|_| FrameError::MalformedDataLength)?;
+    let declared = read_data_length(&mut rest)?;
     let width = frame.len() - rest.len();
 
     if declared == 0 {
@@ -396,6 +396,11 @@ pub fn decompress(
     let mut out = Vec::new();
     inflate(rest, declared, inflater, &mut out)?;
     Ok(Bytes::from(out))
+}
+
+pub(crate) fn read_data_length(rest: &mut &[u8]) -> Result<usize, FrameError> {
+    let declared = VarInt::decode(rest).map_err(|_| FrameError::MalformedDataLength)?;
+    usize::try_from(declared.0).map_err(|_| FrameError::MalformedDataLength)
 }
 
 pub(crate) fn inflate(

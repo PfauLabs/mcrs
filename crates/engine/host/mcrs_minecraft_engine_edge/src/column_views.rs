@@ -1024,7 +1024,7 @@ mod tests {
     use super::*;
     use bevy_ecs::world::World as EcsWorld;
     use mcrs_minecraft_engine_bus::ColumnAudience;
-    use mcrs_minecraft_protocol::{PackedForm, PacketEncoder};
+    use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundLevelEvent,
@@ -1095,8 +1095,12 @@ mod tests {
     }
 
     fn packed(packet: &[u8]) -> PackedPacket {
-        PackedPacket::pack(packet, PackedForm::Frame, &mut PacketEncoder::default())
-            .expect("the packet packs")
+        PackedPacket::pack(
+            packet,
+            CompressionThreshold(0),
+            &mut PacketEncoder::default(),
+        )
+        .expect("the packet packs")
     }
 
     fn publish(views: &mut ColumnViews, dim: Entity, column: ColumnPos, packet: &'static [u8]) {

@@ -35,8 +35,8 @@ pub mod table;
 
 pub use decode::{PacketDecoder, PacketUnpacker};
 pub use encode::{
-    PackedForm, PackedPacket, PacketEncoder, RECORD_LENGTH_BYTES, TruncatedRecord, WritePacket,
-    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
+    PackedPacket, PacketEncoder, RECORD_LENGTH_BYTES, TruncatedRecord, WritePacket, record_packets,
+    translate_records, write_headed_record, write_raw_record, write_record,
 };
 pub use endpoint_profile::{
     EndpointProfile, KeyForm, PROTOCOL_1_21_4, PROTOCOL_1_21_5, PROTOCOL_1_21_6, PROTOCOL_1_21_7,

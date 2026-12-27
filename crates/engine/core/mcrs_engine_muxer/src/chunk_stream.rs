@@ -188,13 +188,17 @@ impl<C: Clone> ChunkStream<C> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_protocol::{PackedForm, PacketEncoder};
+    use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 
     use super::*;
 
     fn packed(packet: &[u8]) -> PackedPacket {
-        PackedPacket::pack(packet, PackedForm::Frame, &mut PacketEncoder::default())
-            .expect("the packet packs")
+        PackedPacket::pack(
+            packet,
+            CompressionThreshold(0),
+            &mut PacketEncoder::default(),
+        )
+        .expect("the packet packs")
     }
 
     #[test]

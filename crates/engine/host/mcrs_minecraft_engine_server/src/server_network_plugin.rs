@@ -12,7 +12,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
-use mcrs_minecraft_protocol::{CompressionThreshold, PackedForm};
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
@@ -111,13 +111,7 @@ impl Plugin for ServerNetworkPlugin {
             read_mode: self.read_mode,
         });
         app.insert_resource(self.compression_threshold);
-        app.insert_resource(
-            if CompressionThreshold(self.compression_threshold.0).is_on() {
-                PackedForm::Frame
-            } else {
-                PackedForm::Packet
-            },
-        );
+        app.insert_resource(self.compression_threshold.announced().unwrap_or_default());
         app.add_plugins(LoginPlugin {
             settings: self.login.clone(),
         });
@@ -138,7 +132,7 @@ impl Plugin for ServerNetworkPlugin {
         builders.seed::<LoginMode>();
         builders.add(insert_online_mode);
         builders.share::<SetForm>();
-        builders.share::<PackedForm>();
+        builders.share::<CompressionThreshold>();
         app.add_plugins(ServicesKeysPlugin);
     }
 }

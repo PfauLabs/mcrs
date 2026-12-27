@@ -33,7 +33,7 @@ impl Default for NetworkCompressionThreshold {
 }
 
 impl NetworkCompressionThreshold {
-    pub(crate) fn announced(self) -> Option<CompressionThreshold> {
+    pub fn announced(self) -> Option<CompressionThreshold> {
         Some(CompressionThreshold(self.0)).filter(|threshold| threshold.is_on())
     }
 }

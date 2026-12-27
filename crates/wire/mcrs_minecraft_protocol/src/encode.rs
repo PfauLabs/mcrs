@@ -11,7 +11,7 @@ use crate::frame::{
     DeflatedBody, FaultKind, FrameError, PacketHead, TransformFault, Translated, append_frame,
     append_headed_frame,
 };
-use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, VarInt};
+use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, PacketUnpacker, VarInt};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -228,18 +228,10 @@ pub fn record_packets(records: &[u8]) -> impl Iterator<Item = Result<&[u8], Trun
 
 const PACKED: CompressionThreshold = CompressionThreshold(0);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
-pub enum PackedForm {
-    #[default]
-    Frame,
-    Packet,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackedPacket {
     bytes: Bytes,
-    form: PackedForm,
+    packed_at: CompressionThreshold,
     unpacked_len: usize,
     head: [u8; VarInt::MAX_SIZE],
 }
@@ -247,26 +239,21 @@ pub struct PackedPacket {
 impl PackedPacket {
     pub fn pack(
         packet: &[u8],
-        form: PackedForm,
+        threshold: CompressionThreshold,
         encoder: &mut PacketEncoder,
     ) -> Result<Self, FrameError> {
-        let bytes = match form {
-            PackedForm::Frame => {
-                encoder.clear();
-                encoder.append_encoded(packet, PACKED)?;
-                let frame = Bytes::copy_from_slice(encoder.framed());
-                encoder.clear();
-                frame
-            }
-            PackedForm::Packet => Bytes::copy_from_slice(packet),
-        };
+        let packed_at = if threshold.is_on() { PACKED } else { threshold };
+        encoder.clear();
+        encoder.append_encoded(packet, packed_at)?;
+        let bytes = Bytes::copy_from_slice(encoder.framed());
+        encoder.clear();
         let mut head = [0; VarInt::MAX_SIZE];
         for (head, &byte) in head.iter_mut().zip(packet) {
             *head = byte;
         }
         Ok(Self {
             bytes,
-            form,
+            packed_at,
             unpacked_len: packet.len(),
             head,
         })
@@ -283,13 +270,26 @@ impl PackedPacket {
     }
 
     #[must_use]
-    pub fn form(&self) -> PackedForm {
-        self.form
+    pub fn packed_at(&self) -> CompressionThreshold {
+        self.packed_at
     }
 
     #[must_use]
     pub fn unpacked_len(&self) -> usize {
         self.unpacked_len
+    }
+
+    #[must_use]
+    pub fn serves(&self, threshold: CompressionThreshold) -> bool {
+        if self.packed_at.is_on() {
+            threshold.compresses(self.unpacked_len)
+        } else {
+            !threshold.is_on()
+        }
+    }
+
+    pub fn unpack<'a>(&'a self, unpacker: &'a mut PacketUnpacker) -> Result<&'a [u8], FrameError> {
+        unpacker.unpack(&self.bytes, self.packed_at)
     }
 }
 

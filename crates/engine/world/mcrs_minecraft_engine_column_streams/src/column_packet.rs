@@ -5,7 +5,7 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_protocol::{PackedForm, PackedPacket, Packet, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, Packet, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, SectionDirectBits, encode_section,
 };
@@ -61,7 +61,7 @@ pub(crate) struct ColumnWire<'a> {
     pub(crate) blocks: &'a Blocks,
     pub(crate) light: StoredLight,
     pub(crate) names: Option<&'a RegistryNames<'a>>,
-    pub(crate) form: PackedForm,
+    pub(crate) compression: CompressionThreshold,
 }
 
 pub(crate) fn encode_stored_column(
@@ -75,7 +75,7 @@ pub(crate) fn encode_stored_column(
         blocks,
         light,
         names,
-        form,
+        compression,
     } = wire;
     let ColumnEncoder {
         sections,
@@ -147,7 +147,7 @@ pub(crate) fn encode_stored_column(
         );
         return None;
     }
-    PackedPacket::pack(packet, form, frames)
+    PackedPacket::pack(packet, compression, frames)
         .inspect_err(|err| {
             warn!(
                 %err,
@@ -280,14 +280,14 @@ mod tests {
                 blocks,
                 light: StoredLight::Fullbright,
                 names: None,
-                form: PackedForm::Frame,
+                compression: CompressionThreshold(0),
             },
             &mut ColumnEncoder::default(),
         )
         .expect("the column encodes");
 
         let mut unpacker = PacketUnpacker::default();
-        let mut body = unpacker.unpack(packet.bytes()).expect("the packet unpacks");
+        let mut body = packet.unpack(&mut unpacker).expect("the packet unpacks");
         VarInt::decode(&mut body).expect("the packet id");
         let decoded = ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body");
         let mut data = decoded.chunk_data.data;

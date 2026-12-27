@@ -194,7 +194,7 @@ mod tests {
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_protocol::uuid::Uuid;
-    use mcrs_minecraft_protocol::{PackedForm, PackedPacket, PacketEncoder};
+    use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -267,7 +267,7 @@ mod tests {
                     subscription,
                     packet: PackedPacket::pack(
                         b"chunk",
-                        PackedForm::Frame,
+                        CompressionThreshold(0),
                         &mut PacketEncoder::default(),
                     )
                     .expect("the packet packs"),
