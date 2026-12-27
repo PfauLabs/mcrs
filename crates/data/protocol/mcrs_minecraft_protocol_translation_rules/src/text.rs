@@ -394,20 +394,13 @@ impl NbtRules {
             }
             WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
             WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
-            WireString::Value(value) => match value.strip_prefix(NAMESPACE.as_bytes()) {
-                Some(bare) => bare == SHOW_DIALOG.as_bytes() || self.substitutes_entity(value),
-                None => value == SHOW_DIALOG.as_bytes(),
-            },
+            WireString::Value(value) => core::str::from_utf8(value).is_ok_and(|value| {
+                value.strip_prefix(NAMESPACE).unwrap_or(value) == SHOW_DIALOG
+                    || KeySubstitute::named(self.keys, value)
+                        .iter()
+                        .any(|row| row.registry == ENTITY_TYPE)
+            }),
         }
-    }
-
-    fn substitutes_entity(&self, key: &[u8]) -> bool {
-        !self.keys.is_empty()
-            && core::str::from_utf8(key).is_ok_and(|key| {
-                KeySubstitute::rows(self.keys, key)
-                    .iter()
-                    .any(|row| row.registry == ENTITY_TYPE)
-            })
     }
 
     fn hover(

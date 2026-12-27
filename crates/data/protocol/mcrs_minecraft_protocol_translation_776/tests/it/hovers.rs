@@ -288,6 +288,12 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
         ),
         (
             system,
+            chat(&entity("cushion", NbtTag::from("c"))),
+            chat(&entity("minecraft:interaction", NbtTag::from("c"))),
+            0,
+        ),
+        (
+            system,
             chat(&boat(
                 "minecraft:poplar_boat",
                 &[
