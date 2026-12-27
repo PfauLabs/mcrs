@@ -10,20 +10,12 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
-use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetChange;
-use mcrs_minecraft_engine_mob::EntityIndex;
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
-use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -34,7 +26,6 @@ use mcrs_minecraft_mob_effect::Effect;
 use mcrs_minecraft_mob_effect::EffectDuration;
 use mcrs_minecraft_mob_effect::EffectFlags;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
 const ATTACKER: u128 = 100;
@@ -82,20 +73,7 @@ impl Scene {
         let attacker_at = DVec3::new(4.5, f64::from(FLOOR), 4.5);
         let attacker = match attacker {
             Attacker::Pig => spawn_mob(&mut scene, ATTACKER, EntityType::Pig, attacker_at),
-            Attacker::Player => scene
-                .app
-                .world_mut()
-                .spawn((
-                    Player,
-                    Owner(PlayerSession(1)),
-                    EntityUuid::from_u128(ATTACKER),
-                    Transform {
-                        translation: attacker_at,
-                        ..Transform::IDENTITY
-                    },
-                    Pose::Standing,
-                ))
-                .id(),
+            Attacker::Player => scene.spawn_player(ATTACKER, attacker_at),
         };
         let wolves = [0.5, 8.5, 40.5]
             .into_iter()
@@ -154,19 +132,8 @@ impl Scene {
 }
 
 fn spawn_mob(scene: &mut TestScene, key: u128, kind: EntityType, at: DVec3) -> Entity {
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type: kind,
-        position: at,
-        uuid: key,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
-    scene.step();
     scene
-        .app
-        .world()
-        .resource::<EntityIndex>()
-        .get(EntityUuid::from_u128(key))
+        .request_mob(key, kind, at)
         .expect("the server spawns a mob of this type")
 }
 
