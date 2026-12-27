@@ -41,18 +41,88 @@ fn older_hover(item: &str, components: &str) -> String {
         .replace('$', components)
 }
 
-fn shared() -> Vec<Case> {
-    let modifier = |slot: &str| {
-        r#"[{"type": "minecraft:armor", "id": "a:b", "amount": 1.5,
-            "operation": "add_value", "slot": "$"}]"#
-            .replace('$', slot)
-    };
+fn text_rows() -> Vec<Case> {
     let clicked = r#"{"text": "n", "bold": true,
         "click_event": {"action": "suggest_command", "command": "a"}}"#;
     let older_clicked =
         r#"{"bold":true,"clickEvent":{"action":"suggest_command","value":"a"},"text":"n"}"#;
     let older_quoted = serde_json::to_string(older_clicked).unwrap();
     vec![
+        same(
+            r#"{"minecraft:custom_name": $, "minecraft:lore": ["a", $]}"#.replace('$', clicked),
+            r#"{
+                "minecraft:custom_name": $,
+                "minecraft:lore": ["\"a\"", $]
+            }"#
+            .replace('$', &older_quoted),
+        ),
+        same(
+            r#"{"minecraft:written_book_content": {
+                "title": "t", "author": "a", "pages": [$, {"raw": $}]
+            }}"#
+            .replace('$', clicked),
+            r#"{"minecraft:written_book_content": {
+                "title": "t", "author": "a", "pages": [$, {"raw": $}]
+            }}"#
+            .replace('$', &older_quoted),
+        ),
+    ]
+}
+
+fn held_rows() -> Vec<Case> {
+    vec![
+        same(
+            r#"{"minecraft:bundle_contents": [{
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": 7}
+            }]}"#,
+            r#"{"minecraft:bundle_contents": [{
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": {"rgb": 7}}
+            }]}"#,
+        ),
+        same(
+            r#"{"minecraft:container": [{"slot": 3, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": 7}
+            }}]}"#,
+            r#"{"minecraft:container": [{"slot": 3, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": {"rgb": 7}}
+            }}]}"#,
+        ),
+        same(
+            r#"{"minecraft:container": [{"slot": 0, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:lock": {
+                    "predicates": {"minecraft:damage": {"durability": 3}}
+                }}
+            }}]}"#,
+            r#"{"minecraft:container": [{"slot": 0, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:lock": {
+                    "predicates": {"minecraft:damage": {"durability": 3}}
+                }}
+            }}]}"#,
+        ),
+        same(
+            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
+                "predicates": {"minecraft:damage": {"durability": 3}}
+            }}}}"#,
+            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
+                "predicates": {"minecraft:damage": {"durability": 3}}
+            }}}}"#,
+        ),
+    ]
+}
+
+fn shared() -> Vec<Case> {
+    let modifier = |slot: &str| {
+        r#"[{"type": "minecraft:armor", "id": "a:b", "amount": 1.5,
+            "operation": "add_value", "slot": "$"}]"#
+            .replace('$', slot)
+    };
+    let components = vec![
         same(
             r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
             r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
@@ -92,66 +162,6 @@ fn shared() -> Vec<Case> {
             ]}}"#,
         ),
         same(
-            r#"{"minecraft:custom_name": $, "minecraft:lore": ["a", $]}"#.replace('$', clicked),
-            r#"{
-                "minecraft:custom_name": $,
-                "minecraft:lore": ["\"a\"", $]
-            }"#
-            .replace('$', &older_quoted),
-        ),
-        same(
-            r#"{"minecraft:written_book_content": {
-                "title": "t", "author": "a", "pages": [$, {"raw": $}]
-            }}"#
-            .replace('$', clicked),
-            r#"{"minecraft:written_book_content": {
-                "title": "t", "author": "a", "pages": [$, {"raw": $}]
-            }}"#
-            .replace('$', &older_quoted),
-        ),
-        same(
-            r#"{"minecraft:bundle_contents": [{
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": 7}
-            }]}"#,
-            r#"{"minecraft:bundle_contents": [{
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": {"rgb": 7}}
-            }]}"#,
-        ),
-        same(
-            r#"{"minecraft:container": [{"slot": 3, "item": {
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": 7}
-            }}]}"#,
-            r#"{"minecraft:container": [{"slot": 3, "item": {
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": {"rgb": 7}}
-            }}]}"#,
-        ),
-        same(
-            r#"{"minecraft:container": [{"slot": 0, "item": {
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:lock": {
-                    "predicates": {"minecraft:damage": {"durability": 3}}
-                }}
-            }}]}"#,
-            r#"{"minecraft:container": [{"slot": 0, "item": {
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:lock": {
-                    "predicates": {"minecraft:damage": {"durability": 3}}
-                }}
-            }}]}"#,
-        ),
-        same(
-            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
-                "predicates": {"minecraft:damage": {"durability": 3}}
-            }}}}"#,
-            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
-                "predicates": {"minecraft:damage": {"durability": 3}}
-            }}}}"#,
-        ),
-        same(
             r#"{"minecraft:trim": {
                 "material": {
                     "asset_name": "gold", "description": "m",
@@ -171,7 +181,11 @@ fn shared() -> Vec<Case> {
                 }
             }}"#,
         ),
-    ]
+    ];
+    [components, text_rows(), held_rows()]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 #[test]

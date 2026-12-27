@@ -3,7 +3,6 @@ use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{components_down, drop_attribute_modifiers, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
-use core::cmp::Ordering;
 use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
@@ -79,12 +78,9 @@ impl KeySubstitute {
         };
         let (namespace, path) = (name.namespace().as_bytes(), name.path().as_bytes());
         let order = |row: &Self| {
-            let row = row.key.as_bytes();
-            let (head, tail) = row.split_at(row.len().min(namespace.len()));
-            head.cmp(namespace).then_with(|| match tail.split_first() {
-                Some((separator, rest)) => separator.cmp(&b':').then_with(|| rest.cmp(path)),
-                None => Ordering::Less,
-            })
+            row.key
+                .bytes()
+                .cmp(namespace.iter().chain(b":").chain(path).copied())
         };
         let start = table.partition_point(|row| order(row).is_lt());
         let rows = table.get(start..).unwrap_or_default();

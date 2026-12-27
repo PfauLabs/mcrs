@@ -79,10 +79,7 @@ pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn json(text: &mut NbtTag) -> u64 {
-    match HOVERS.json(text) {
-        Some(lost) => lost,
-        None => 1,
-    }
+    HOVERS.json(text).unwrap_or(1)
 }
 
 pub(crate) fn compound(compound: &mut NbtCompound) -> u64 {

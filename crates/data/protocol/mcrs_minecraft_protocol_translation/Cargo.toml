@@ -73,7 +73,7 @@ mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_protocol_translation = { path = ".", features = ["oldest-769"] }
 mcrs_test_alloc.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 
 [[bench]]
 name = "route"

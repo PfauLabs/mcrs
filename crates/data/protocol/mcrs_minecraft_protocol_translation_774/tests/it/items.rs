@@ -100,6 +100,16 @@ fn stack(protocol: i32, added: &[(&str, &[u8])]) -> Vec<u8> {
     out
 }
 
+fn slot(protocol: i32, added: &[(&str, &[u8])]) -> Vec<u8> {
+    [
+        var_int(CONTAINER),
+        var_int(0),
+        7i16.to_be_bytes().to_vec(),
+        stack(protocol, added),
+    ]
+    .concat()
+}
+
 #[test]
 fn a_stack_takes_the_1_21_11_component_ids() {
     let map = var_int(MAP);
@@ -107,18 +117,9 @@ fn a_stack_takes_the_1_21_11_component_ids() {
         ("minecraft:map_id", &map),
         ("minecraft:dyed_color", &COLOUR),
     ];
-    let slot = |protocol| {
-        [
-            var_int(CONTAINER),
-            var_int(0),
-            7i16.to_be_bytes().to_vec(),
-            stack(protocol, &added),
-        ]
-        .concat()
-    };
     let mut session = Session::new();
-    let got = session.down(Phase::Game, source::CONTAINER_SET_SLOT, &slot(775));
-    assert_eq!(got, [(target::CONTAINER_SET_SLOT, slot(774))]);
+    let got = session.down(Phase::Game, source::CONTAINER_SET_SLOT, &slot(775, &added));
+    assert_eq!(got, [(target::CONTAINER_SET_SLOT, slot(774, &added))]);
     let creative = |protocol| [7i16.to_be_bytes().to_vec(), stack(protocol, &added)].concat();
     let got = session.up(Phase::Game, older::SET_CREATIVE_MODE_SLOT, &creative(774));
     assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, creative(775))]);
@@ -223,15 +224,6 @@ fn a_component_takes_the_form_of_each_version() {
             [&[0][..], &encoded(&"minecraft:lava")].concat(),
         ),
     ];
-    let slot = |protocol, added: &[(&str, &[u8])]| {
-        [
-            var_int(CONTAINER),
-            var_int(0),
-            7i16.to_be_bytes().to_vec(),
-            stack(protocol, added),
-        ]
-        .concat()
-    };
     let creative = |protocol, key, value: &[u8]| {
         [
             7i16.to_be_bytes().to_vec(),
@@ -242,7 +234,7 @@ fn a_component_takes_the_form_of_each_version() {
     let mut session = Session::new();
     let variants = [rl!("minecraft:temperate"), rl!("minecraft:warm")];
     for (registry, ids) in [
-        (rl!("minecraft:chicken_variant"), variants.clone()),
+        (rl!("minecraft:chicken_variant"), variants),
         (rl!("minecraft:zombie_nautilus_variant"), variants),
         (
             rl!("minecraft:damage_type"),
@@ -280,6 +272,11 @@ fn a_component_takes_the_form_of_each_version() {
         assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, expected)], "{key}");
     }
     assert_eq!(session.counters(), counted(0, 0));
+}
+
+#[test]
+fn merchant_offers_and_emptied_lists_take_the_form_of_each_version() {
+    let mut session = Session::new();
     let got = session.down(
         Phase::Game,
         source::MERCHANT_OFFERS,

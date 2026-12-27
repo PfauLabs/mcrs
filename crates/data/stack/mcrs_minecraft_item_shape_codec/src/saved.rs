@@ -183,6 +183,10 @@ impl<'a, L: NameLookup> Walk<'a, L> {
         core::str::from_utf8(bytes).map_err(|_| self.bad())
     }
 
+    fn location(self, input: &mut &'a [u8]) -> Result<ResourceLocation<'a>, ShapeError> {
+        ResourceLocation::read(self.string(input)?).map_err(|_| self.bad())
+    }
+
     fn name(self, table: NameTable, id: i32) -> Result<ResourceLocation<'a>, ShapeError> {
         u16::try_from(id)
             .ok()
@@ -427,15 +431,10 @@ impl<'a, L: NameLookup> Value<'a, L> {
             Shape::String { .. } => {
                 serializer.serialize_str(walk.string(input).map_err(S::Error::custom)?)
             }
-            Shape::Name | Shape::TagName => {
-                let text = walk.string(input).map_err(S::Error::custom)?;
-                let name =
-                    ResourceLocation::read(text).map_err(|_| S::Error::custom(walk.bad()))?;
-                if matches!(shape, Shape::TagName) {
-                    serializer.collect_str(&format_args!("{TAG_MARKER}{name}"))
-                } else {
-                    serializer.collect_str(&name)
-                }
+            Shape::Name => serializer.collect_str(&walk.location(input).map_err(S::Error::custom)?),
+            Shape::TagName => {
+                let name = walk.location(input).map_err(S::Error::custom)?;
+                serializer.collect_str(&format_args!("{TAG_MARKER}{name}"))
             }
             Shape::Entry(table) => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;

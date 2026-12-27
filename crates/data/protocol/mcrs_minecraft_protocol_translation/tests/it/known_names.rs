@@ -19,6 +19,7 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
 use mcrs_minecraft_protocol_serverbound::packet_ids as serverbound_ids;
 use serde::de::DeserializeSeed;
+use serde_json::value::RawValue;
 
 use crate::unknown_names::{
     CARRIERS, Carrier, Case, Client, FIXTURE, NATIVE, Stack, component_type, compound, hover_text,
@@ -48,9 +49,10 @@ const STATED_LOSSES: [(&str, RangeInclusive<i32>); 10] = [
 
 fn stated(rows: &[(&str, RangeInclusive<i32>)], path: &str, client: i32) -> bool {
     rows.iter().any(|(row, clients)| {
-        let at_path = match row.ends_with(['.', '#']) {
-            true => path.starts_with(row),
-            false => path == *row,
+        let at_path = if row.ends_with(['.', '#']) {
+            path.starts_with(row)
+        } else {
+            path == *row
         };
         at_path && clients.contains(&client)
     })
@@ -155,13 +157,13 @@ static SAMPLES: LazyLock<Vec<Sampled>> = LazyLock::new(|| {
     all
 });
 
-fn saved_form(component: &str, value: &serde_json::Value) -> Option<NbtTag> {
+fn saved_form(component: &str, value: &RawValue) -> Option<NbtTag> {
     let names = report_names().unwrap();
     let kind = component_type(component);
     let mut bytes = Vec::new();
     let _binary = BinaryReadGuard::enter();
     let seed = SavedSeed::new(SHAPES, kind, names, &mut bytes)?;
-    seed.deserialize(value)
+    seed.deserialize(&mut serde_json::Deserializer::from_str(value.get()))
         .unwrap_or_else(|error| panic!("the default of {component} reads: {error}"));
     let saved = Saved::at_root(SHAPES, RootId::Component(kind), &bytes, names)?;
     to_nbt_tag(&saved).ok()
@@ -170,13 +172,13 @@ fn saved_form(component: &str, value: &serde_json::Value) -> Option<NbtTag> {
 static DEFAULTS: LazyLock<Vec<Sampled>> = LazyLock::new(|| {
     let path = "../../../../assets/mcrs/protocol_translation/778/item_defaults.json";
     let text = std::fs::read(path).unwrap();
-    let items: BTreeMap<String, BTreeMap<String, serde_json::Value>> =
+    let items: BTreeMap<String, BTreeMap<String, Box<RawValue>>> =
         serde_json::from_slice(&text).unwrap();
     let mut seen = BTreeSet::new();
     let mut all = Vec::new();
     for (item, components) in &items {
         for (component, value) in components {
-            if !seen.insert((component.clone(), value.to_string())) {
+            if !seen.insert((component.clone(), value.get())) {
                 continue;
             }
             if !DataComponentType::read(component).is_some_and(DataComponentType::is_persistent) {

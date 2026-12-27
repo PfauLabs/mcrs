@@ -112,6 +112,18 @@ fn nested(components: &[Part]) -> Vec<Part> {
     parts
 }
 
+type DownCase = (&'static str, Vec<Part>, Result<Vec<Part>, TranslateError>);
+
+fn assert_down(cases: Vec<DownCase>) {
+    for (name, input, expected) in cases {
+        assert_eq!(
+            down(&input),
+            expected.map(|parts| bytes(777, &parts)),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
     let dispense = vec![Component("dispense_behavior"), Byte(10), Byte(0)];
@@ -123,7 +135,7 @@ fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
         parts.extend_from_slice(hidden);
         parts
     };
-    let cases: Vec<(&str, Vec<Part>, Result<Vec<Part>, TranslateError>)> = vec![
+    assert_down(vec![
         ("empty", vec![Var(0)], Ok(vec![Var(0)])),
         ("plain", stack("apple", &[]), Ok(stack("apple", &[]))),
         (
@@ -161,6 +173,12 @@ fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
             ),
             Ok(stack("apple", &[nested(&[Var(0), Var(0)])])),
         ),
+    ]);
+}
+
+#[test]
+fn the_down_hop_rewrites_each_sound_of_a_stack() {
+    assert_down(vec![
         (
             "absent sound",
             stack("apple", &[consumable(&[Byte(0)])]),
@@ -232,55 +250,6 @@ fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
             )),
         ),
         (
-            "block names in the data of a block entity, an entity and a bee",
-            stack(
-                "apple",
-                &[
-                    vec![
-                        Component("block_entity_data"),
-                        Var(1),
-                        Nbt(r#"{"Items":[{"id":"minecraft:calcite_pillar"}]}"#),
-                    ],
-                    vec![
-                        Component("entity_data"),
-                        Var(0),
-                        Nbt(r#"{"Item":{"id":"minecraft:calcite_pillar"}}"#),
-                    ],
-                    vec![
-                        Component("bees"),
-                        Var(1),
-                        Var(0),
-                        Nbt(r#"{"Item":{"id":"minecraft:calcite_pillar"}}"#),
-                        Var(1),
-                        Var(2),
-                    ],
-                ],
-            ),
-            Ok(stack(
-                "apple",
-                &[
-                    vec![
-                        Component("block_entity_data"),
-                        Var(1),
-                        Nbt(r#"{"Items":[{"id":"minecraft:quartz_pillar"}]}"#),
-                    ],
-                    vec![
-                        Component("entity_data"),
-                        Var(0),
-                        Nbt(r#"{"Item":{"id":"minecraft:quartz_pillar"}}"#),
-                    ],
-                    vec![
-                        Component("bees"),
-                        Var(1),
-                        Var(0),
-                        Nbt(r#"{"Item":{"id":"minecraft:quartz_pillar"}}"#),
-                        Var(1),
-                        Var(2),
-                    ],
-                ],
-            )),
-        ),
-        (
             "source-only sound",
             stack(
                 "apple",
@@ -295,14 +264,60 @@ fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
                 ])],
             )),
         ),
-    ];
-    for (name, input, expected) in cases {
-        assert_eq!(
-            down(&input),
-            expected.map(|parts| bytes(777, &parts)),
-            "{name}"
-        );
-    }
+    ]);
+}
+
+#[test]
+fn the_down_hop_rewrites_the_block_names_in_the_data_of_a_stack() {
+    assert_down(vec![(
+        "block names in the data of a block entity, an entity and a bee",
+        stack(
+            "apple",
+            &[
+                vec![
+                    Component("block_entity_data"),
+                    Var(1),
+                    Nbt(r#"{"Items":[{"id":"minecraft:calcite_pillar"}]}"#),
+                ],
+                vec![
+                    Component("entity_data"),
+                    Var(0),
+                    Nbt(r#"{"Item":{"id":"minecraft:calcite_pillar"}}"#),
+                ],
+                vec![
+                    Component("bees"),
+                    Var(1),
+                    Var(0),
+                    Nbt(r#"{"Item":{"id":"minecraft:calcite_pillar"}}"#),
+                    Var(1),
+                    Var(2),
+                ],
+            ],
+        ),
+        Ok(stack(
+            "apple",
+            &[
+                vec![
+                    Component("block_entity_data"),
+                    Var(1),
+                    Nbt(r#"{"Items":[{"id":"minecraft:quartz_pillar"}]}"#),
+                ],
+                vec![
+                    Component("entity_data"),
+                    Var(0),
+                    Nbt(r#"{"Item":{"id":"minecraft:quartz_pillar"}}"#),
+                ],
+                vec![
+                    Component("bees"),
+                    Var(1),
+                    Var(0),
+                    Nbt(r#"{"Item":{"id":"minecraft:quartz_pillar"}}"#),
+                    Var(1),
+                    Var(2),
+                ],
+            ],
+        )),
+    )]);
 }
 
 #[test]

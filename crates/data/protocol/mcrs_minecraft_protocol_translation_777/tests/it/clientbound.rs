@@ -1283,23 +1283,13 @@ fn each_status_and_score_text_maps_its_hover() {
     }
 }
 
-#[test]
-fn a_hover_maps_its_item_and_entity_keys_by_field() {
+fn hover_rows() -> [HoverRow; 10] {
     let rarity = ["minecraft:rarity"];
     let dispense = ["minecraft:dispense_behavior", "minecraft:rarity"];
     let kept = chat(&show_item("minecraft:stone", &rarity));
     let mut invalid = NbtCompound::new();
     invalid.put("minecraft:rarity", NbtTag::Compound(NbtCompound::new()));
-    for (session, id, expected_id, (body, expected)) in layout_rows() {
-        let mut session = session();
-        assert_eq!(
-            run(&mut session, id, &body),
-            vec![(expected_id, expected)],
-            "{id}"
-        );
-        assert_eq!(session.counters().dropped, 0, "{id}");
-    }
-    let table: [HoverRow; 10] = [
+    [
         (
             game,
             source::SYSTEM_CHAT,
@@ -1391,8 +1381,21 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             (target::SET_PLAYER_TEAM, team(&entity("minecraft:zombie"))),
             0,
         ),
-    ];
-    for (session, id, body, expected, dropped) in table.into_iter().chain(dialog_rows()) {
+    ]
+}
+
+#[test]
+fn a_hover_maps_its_item_and_entity_keys_by_field() {
+    for (session, id, expected_id, (body, expected)) in layout_rows() {
+        let mut session = session();
+        assert_eq!(
+            run(&mut session, id, &body),
+            vec![(expected_id, expected)],
+            "{id}"
+        );
+        assert_eq!(session.counters().dropped, 0, "{id}");
+    }
+    for (session, id, body, expected, dropped) in hover_rows().into_iter().chain(dialog_rows()) {
         let mut session = session();
         assert_eq!(run(&mut session, id, &body), vec![expected], "{id}");
         assert_eq!(session.counters().degraded, dropped, "{id}");

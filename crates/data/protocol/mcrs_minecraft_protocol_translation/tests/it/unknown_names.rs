@@ -33,6 +33,8 @@ use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform, TranslationB
 use mcrs_minecraft_protocol_translation_core::{Counters, Schema};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde_json::value::RawValue;
 
 use crate::allocation::{level_configuration, mixed_biome_chunk_with};
 use crate::capture::{records_of, split};
@@ -271,10 +273,10 @@ pub(crate) static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(||
         .collect()
 });
 
-static STICK_DEFAULTS: LazyLock<BTreeMap<String, serde_json::Value>> = LazyLock::new(|| {
+static STICK_DEFAULTS: LazyLock<BTreeMap<String, Box<RawValue>>> = LazyLock::new(|| {
     let path = "../../../../assets/mcrs/protocol_translation/778/item_defaults.json";
     let text = std::fs::read(path).unwrap();
-    let mut items: BTreeMap<String, BTreeMap<String, serde_json::Value>> =
+    let mut items: BTreeMap<String, BTreeMap<String, Box<RawValue>>> =
         serde_json::from_slice(&text).unwrap();
     items.remove(STICK).unwrap()
 });
@@ -954,7 +956,7 @@ impl<'c> Output<'c> {
                     self.saved_value(table, root, key, tag, seen.counted);
                 }
                 Err(error) => {
-                    self.unreadable(format!("sends a {key} that does not read: {error:?}"))
+                    self.unreadable(format!("sends a {key} that does not read: {error:?}"));
                 }
             }
             return;
@@ -1196,10 +1198,10 @@ fn values_of(packet: &str, input: &[u8], case: &Case) -> usize {
 
 fn keeps_meaning(protocol: i32, case: &Case) -> bool {
     match case.path.as_str() {
-        "components.!" => STICK_DEFAULTS
-            .get(&case.name)
-            .and_then(|value| value.as_object().map(serde_json::Map::is_empty))
-            .unwrap_or(!STICK_DEFAULTS.contains_key(&case.name)),
+        "components.!" => STICK_DEFAULTS.get(&case.name).is_none_or(|value| {
+            serde_json::from_str::<BTreeMap<String, IgnoredAny>>(value.get())
+                .is_ok_and(|entries| entries.is_empty())
+        }),
         "minecraft:equippable.shearing_sound" => protocol < 771,
         path => path.starts_with("minecraft:tooltip_display.hidden_components"),
     }

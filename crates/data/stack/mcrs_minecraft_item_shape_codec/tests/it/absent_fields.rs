@@ -275,7 +275,7 @@ impl Builder<'_> {
             Some((step, rest)) => (Some(step.as_str()), rest),
             None => (None, path),
         };
-        match *self.shape(node) {
+        match *self.table.node(node).expect("the node exists") {
             Shape::Unit | Shape::KeyedMap { .. } => compound([]),
             Shape::Bool | Shape::Byte(_) => NbtTag::Byte(0),
             Shape::Int { min, max, .. } => NbtTag::Int(1.clamp(min, max)),
@@ -332,7 +332,7 @@ impl Builder<'_> {
             }),
             Shape::Stack | Shape::WireStack(_) => self.stack(),
             Shape::Slots { .. } => self.slot(),
-            Shape::Optional(_) | Shape::SavedNbt(_) => unreachable!("unwrapped"),
+            Shape::Optional(item) | Shape::SavedNbt(item) => self.build(item, path),
         }
     }
 
@@ -409,9 +409,13 @@ fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {
         return map.child_tags.len() != before;
     };
     match value {
-        NbtTag::List(list) if step == "[]" => list
-            .iter_mut()
-            .fold(false, |done, value| without(value, rest, field) || done),
+        NbtTag::List(list) if step == "[]" => {
+            let mut done = false;
+            for value in list {
+                done |= without(value, rest, field);
+            }
+            done
+        }
         NbtTag::Compound(map) => {
             let named = map.child_tags.iter().any(|(key, _)| key == step);
             match map
