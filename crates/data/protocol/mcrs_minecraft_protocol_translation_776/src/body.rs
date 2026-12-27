@@ -359,6 +359,7 @@ static WALK: CompoundWalk<Preferred> = CompoundWalk {
         ),
     },
     reshape: poplar_leaves,
+    field: |_, _, _| None,
     predicates: |_, _| 0,
 };
 
@@ -377,7 +378,7 @@ fn preferred(field: &str) -> Preferred {
     }
 }
 
-fn poplar_leaves(compound: &mut NbtCompound) {
+fn poplar_leaves(compound: &mut NbtCompound, _: &mut ()) {
     let Some(NbtTag::String(key)) = child_mut(compound, "type") else {
         return;
     };

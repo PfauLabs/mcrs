@@ -1,5 +1,3 @@
-use alloc::string::{String, ToString};
-
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
@@ -7,17 +5,14 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
-    Step, TextForm, apply_block_rules, child_mut, drop_attribute_modifiers,
-    drop_source_only_effects, names_source_only_attribute, retain_counted, same_key,
-    substitute_key,
+    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey,
+    SoundRule, Step, TextForm, child_mut, drop_attribute_modifiers, drop_source_only_effects,
+    names_source_only_attribute, retain_counted, same_key, substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
-const COMPONENTS: &str = "components";
-const ID: &str = "id";
 const SHEARING_SOUND: &str = "shearing_sound";
 const LISTS_OF_TEXTS: [&str; 2] = ["messages", "filtered_messages"];
 const TEXTS: [&str; 10] = [
@@ -41,17 +36,21 @@ const KEPT: [&str; 5] = [
 ];
 const STRINGS_OF_TEXTS: [&str; 2] = ["translate", "fallback"];
 const ENCHANTMENT: &str = "minecraft:enchantment";
-const PREDICATES: &str = "predicates";
 
-static WALK: KeyWalk<()> = KeyWalk::flat(
-    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-    SoundRule::of(
-        Schema::of(PROTOCOL_1_21_5),
-        0,
-        ListSounds::PerString,
-        SoundIdKey::Substitute,
+static WALK: CompoundWalk<()> = CompoundWalk {
+    keys: KeyWalk::flat(
+        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
+        SoundRule::of(
+            Schema::of(PROTOCOL_1_21_5),
+            0,
+            ListSounds::PerString,
+            SoundIdKey::Substitute,
+        ),
     ),
-);
+    reshape: |_, _| {},
+    field,
+    predicates: attribute_predicates,
+};
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_5),
@@ -92,45 +91,23 @@ pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
     lost.saturating_add(drop_source_only_effects(HOVERS.layouts, body))
 }
 
-pub(crate) fn components(hovers: &NbtRules, compound: &mut NbtCompound) -> u64 {
-    apply_block_rules(compound, &BLOCK_RULES);
-    let item = if compound.get(COMPONENTS).is_some() {
-        compound.get_string(ID).unwrap_or_default().to_string()
-    } else {
-        String::new()
-    };
-    let mut lost = 0u64;
-    for (name, child) in &mut compound.child_tags {
-        lost = lost.saturating_add(match child {
-            NbtTag::Compound(components) if name == COMPONENTS => {
-                hovers.components(&item, components)
-            }
-            _ => field(hovers, name, child),
-        });
-    }
-    lost
-}
-
-fn field(hovers: &NbtRules, name: &str, child: &mut NbtTag) -> u64 {
+fn field(hovers: &NbtRules, name: &str, child: &mut NbtTag) -> Option<u64> {
     if KEPT.iter().any(|kept| same_key(kept, name)) || STRINGS_OF_TEXTS.contains(&name) {
-        return 0;
+        return Some(0);
     }
     if TEXTS.iter().any(|text| same_key(text, name)) {
-        return hovers.tree(child);
+        return Some(hovers.tree(child));
     }
     if LISTS_OF_TEXTS.iter().any(|list| same_key(list, name)) {
-        return texts(hovers, child);
+        return Some(texts(hovers, child));
     }
-    let mut removed = 0;
-    if name == PREDICATES
-        && let NbtTag::Compound(predicates) = child
-    {
-        removed = retain_counted(&mut predicates.child_tags, |(key, value)| {
-            !(same_key(ATTRIBUTE_MODIFIERS, key)
-                && names_source_only_attribute(hovers.layouts, value))
-        });
-    }
-    removed.saturating_add(WALK.child(name, child, &mut |inner| components(hovers, inner)))
+    None
+}
+
+fn attribute_predicates(hovers: &NbtRules, predicates: &mut NbtCompound) -> u64 {
+    retain_counted(&mut predicates.child_tags, |(key, value)| {
+        !(same_key(ATTRIBUTE_MODIFIERS, key) && names_source_only_attribute(hovers.layouts, value))
+    })
 }
 
 fn texts(hovers: &NbtRules, list: &mut NbtTag) -> u64 {
@@ -143,7 +120,7 @@ fn texts(hovers: &NbtRules, list: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    WALK.tag(tag, (), &mut |inner| components(&HOVERS, inner))
+    WALK.tag(&HOVERS, tag, ())
 }
 
 fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Step {
@@ -174,8 +151,8 @@ fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Step {
         return Step::Kept;
     }
     Step::compared(sound, |sound| {
-        WALK.child(SHEARING_SOUND, sound, &mut |inner| {
-            components(&HOVERS, inner)
+        WALK.keys.child(SHEARING_SOUND, sound, &mut |inner| {
+            WALK.compound(&HOVERS, inner)
         })
     })
 }

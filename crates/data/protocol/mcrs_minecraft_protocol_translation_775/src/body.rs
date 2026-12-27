@@ -31,6 +31,7 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
         ),
     ),
     reshape: reshape_entity_predicate,
+    field: |_, _, _| None,
     predicates: predicates_down,
 };
 
@@ -226,7 +227,7 @@ fn part_index(key: &str) -> Option<usize> {
         .map(usize::from)
 }
 
-fn reshape_entity_predicate(compound: &mut NbtCompound) {
+fn reshape_entity_predicate(compound: &mut NbtCompound, _: &mut ()) {
     if is_entity_predicate(compound) {
         entity_predicate(compound);
     }

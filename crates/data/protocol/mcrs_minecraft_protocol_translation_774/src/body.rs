@@ -26,7 +26,8 @@ static WALK: CompoundWalk<()> = CompoundWalk {
             SoundIdKey::Skip,
         ),
     ),
-    reshape: |_| {},
+    reshape: |_, _| {},
+    field: |_, _, _| None,
     predicates: predicates_down,
 };
 

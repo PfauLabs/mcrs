@@ -23,9 +23,8 @@ use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    Ctx, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Outcome,
-    Place, RegistryEntry, SoundIdKey, SoundRule, Step, apply_block_rules, child_mut,
-    source_only_component,
+    CompoundWalk, Ctx, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent,
+    Outcome, Place, RegistryEntry, SoundIdKey, SoundRule, Step, child_mut, source_only_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
@@ -66,10 +65,6 @@ fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
         Direction::Down => Step::compared(value, saved),
     }
 }
-
-const COMPONENTS: &str = "components";
-
-const ID: &str = "id";
 
 const TYPE: &str = "type";
 
@@ -282,32 +277,35 @@ struct Removed {
     components: u64,
 }
 
-static WALK: KeyWalk<KeyField> = KeyWalk {
-    keys: substitute,
-    hint: |name| {
-        if name == TYPE {
-            KeyField::Particle
-        } else {
-            KeyField::Other
-        }
+static WALK: CompoundWalk<KeyField, Removed> = CompoundWalk {
+    keys: KeyWalk {
+        keys: substitute,
+        hint: |name| {
+            if name == TYPE {
+                KeyField::Particle
+            } else {
+                KeyField::Other
+            }
+        },
+        list_hint: |_| KeyField::Other,
+        sound: SoundRule::of(
+            Schema::of(PROTOCOL_26_3),
+            0,
+            ListSounds::AnyDirectsAll,
+            SoundIdKey::Skip,
+        ),
     },
-    list_hint: |_| KeyField::Other,
-    sound: SoundRule::of(
-        Schema::of(PROTOCOL_26_3),
-        0,
-        ListSounds::AnyDirectsAll,
-        SoundIdKey::Skip,
-    ),
+    reshape: remove_source_only,
+    field: |_, _, _| None,
+    predicates: |_, _| 0,
 };
 
 fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
-    WALK.tag(tag, KeyField::Other, &mut |compound| {
-        rewrite_compound(compound, removed);
-        0
-    });
+    let lost = WALK.tag_in(&HOVERS, tag, KeyField::Other, removed);
+    removed.components = removed.components.saturating_add(lost);
 }
 
-fn rewrite_compound(compound: &mut NbtCompound, removed: &mut Removed) {
+fn remove_source_only(compound: &mut NbtCompound, removed: &mut Removed) {
     compound.child_tags.retain(|(key, _)| {
         let counter = if source_only_attribute(key) {
             &mut removed.attributes
@@ -320,21 +318,6 @@ fn rewrite_compound(compound: &mut NbtCompound, removed: &mut Removed) {
         false
     });
     fluid_predicate(compound);
-    apply_block_rules(compound, &crate::data::BLOCK_RULES);
-    let id = compound.get_string(ID).unwrap_or_default().to_string();
-    for (name, child) in &mut compound.child_tags {
-        if let NbtTag::Compound(components) = child
-            && name == COMPONENTS
-        {
-            let lost = HOVERS.components(&id, components);
-            removed.components = removed.components.saturating_add(lost);
-            continue;
-        }
-        WALK.child(name, child, &mut |inner| {
-            rewrite_compound(inner, removed);
-            0
-        });
-    }
 }
 
 pub(crate) fn transfer(
