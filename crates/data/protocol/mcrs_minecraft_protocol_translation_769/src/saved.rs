@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side, SoundIdKey,
-    SoundRule, Step, TextForm, apply_block_rules, substitute_key,
+    SoundRule, Step, TextForm, apply_block_rules, child_mut, substitute_key,
 };
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
@@ -88,25 +88,50 @@ pub(crate) fn json(text: &mut NbtTag) -> u64 {
 }
 
 fn item_up(item: &mut NbtCompound) -> Step {
-    HOVERS.stack(Direction::Up, item)
+    let tests = lock_of(item).and_then(take_tests);
+    let step = HOVERS.stack(Direction::Up, item);
+    if let (Some(tests), Some(lock)) = (tests, lock_of(item)) {
+        put_tests(lock, tests);
+    }
+    step
+}
+
+fn lock_of(item: &mut NbtCompound) -> Option<&mut NbtTag> {
+    match child_mut(item, COMPONENTS)? {
+        NbtTag::Compound(components) => {
+            child_mut(components, DataComponentType::Lock.as_static_str())
+        }
+        _ => None,
+    }
+}
+
+fn take_tests(lock: &mut NbtTag) -> Option<(usize, NbtTag)> {
+    let NbtTag::Compound(predicate) = lock else {
+        return None;
+    };
+    let at = predicate
+        .child_tags
+        .iter()
+        .position(|(name, _)| name == PREDICATES);
+    at.zip(take(predicate, PREDICATES))
+}
+
+fn put_tests(lock: &mut NbtTag, (at, tests): (usize, NbtTag)) {
+    let NbtTag::Compound(predicate) = lock else {
+        return;
+    };
+    let mut walked = core::mem::take(&mut predicate.child_tags).into_iter();
+    let fields = &mut predicate.child_tags;
+    fields.extend(walked.by_ref().take(at));
+    fields.push((PREDICATES.to_string(), tests));
+    fields.extend(walked);
 }
 
 pub(crate) fn lock_up(lock: &mut NbtTag) -> Option<u64> {
-    let tests = match lock {
-        NbtTag::Compound(predicate) => predicate
-            .child_tags
-            .iter()
-            .position(|(name, _)| name == PREDICATES)
-            .zip(take(predicate, PREDICATES)),
-        _ => None,
-    };
+    let tests = take_tests(lock);
     let lost = HOVERS.lock(Direction::Up, lock)?;
-    if let (Some((at, tests)), NbtTag::Compound(predicate)) = (tests, lock) {
-        let mut walked = core::mem::take(&mut predicate.child_tags).into_iter();
-        let fields = &mut predicate.child_tags;
-        fields.extend(walked.by_ref().take(at));
-        fields.push((PREDICATES.to_string(), tests));
-        fields.extend(walked);
+    if let Some(tests) = tests {
+        put_tests(lock, tests);
     }
     Some(lost)
 }
