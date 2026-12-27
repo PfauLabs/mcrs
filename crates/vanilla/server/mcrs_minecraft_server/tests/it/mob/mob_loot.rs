@@ -10,8 +10,10 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_host::GamePauseHostPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -79,6 +81,7 @@ fn start(cancelled: bool) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
+        GamePauseHostPlugin,
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         ServerStateCommandsPlugin,
@@ -127,22 +130,18 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
         let (mut server, operator) = start(false);
         kill(&mut server, operator, case.kind);
         let dropped = dropped(server.world_in(server.dim));
-        for &(item, count) in &dropped {
+        let mut matched = 0;
+        for &(item, least, most) in case.drops {
+            let counts = dropped.iter().filter(|&&(of, _)| of == item);
+            matched += counts.clone().count();
+            let total: u8 = counts.map(|&(_, count)| count).sum();
             assert!(
-                case.drops
-                    .iter()
-                    .any(|&(of, least, most)| of == item && (least..=most).contains(&count)),
-                "{}: {dropped:?}",
-                case.kind
-            );
-        }
-        for &(item, least, _) in case.drops {
-            assert!(
-                least == 0 || dropped.iter().any(|&(of, _)| of == item),
+                (least..=most).contains(&total),
                 "{}: {item:?} in {dropped:?}",
                 case.kind
             );
         }
+        assert_eq!(matched, dropped.len(), "{}: {dropped:?}", case.kind);
     }
 }
 
@@ -157,6 +156,26 @@ fn a_cancelled_drop_and_a_false_game_rule_spawn_nothing() {
         kill(&mut server, operator, "minecraft:chicken");
         assert_eq!(dropped(server.world_in(server.dim)), [], "{setup}");
     }
+}
+
+#[test]
+fn a_death_by_a_command_in_a_pause_still_drops() {
+    let (mut server, operator) = start(false);
+    set_host(&mut server, PauseWish::Pause);
+    server.ticks(operator, 2);
+    kill(&mut server, operator, "minecraft:chicken");
+    server.ticks(operator, 3);
+    set_host(&mut server, PauseWish::Run);
+    server.ticks(operator, 3);
+    assert_ne!(dropped(server.world_in(server.dim)), []);
+}
+
+fn set_host(server: &mut PlayServer, wish: PauseWish) {
+    server
+        .app
+        .world_mut()
+        .resource_mut::<PauseRequest>()
+        .set_host(wish);
 }
 
 #[test]
