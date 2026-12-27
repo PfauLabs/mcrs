@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -49,7 +50,7 @@ pub(crate) struct Senses {
     orientation: Option<&'static Orientation>,
     travel: Option<&'static Travel>,
     head_limits: Option<&'static HeadLimits>,
-    attributes: Option<&'static Attributes>,
+    pub(crate) attributes: Option<&'static Attributes>,
     malus: Option<&'static MalusTable>,
     dying: Has<Dying>,
     held: Has<MotionHold>,
@@ -78,13 +79,6 @@ pub(crate) struct WalkerBody<'a> {
 }
 
 impl SensesItem<'_, '_> {
-    pub(crate) fn attribute(&self, attribute: Attribute) -> f64 {
-        self.attributes
-            .map_or(attribute.definition().default, |attributes| {
-                attributes.instances().value_or_default(attribute)
-            })
-    }
-
     pub(crate) fn body(&self) -> Result<WalkerBody<'_>, MissingPart> {
         Ok(WalkerBody {
             key: *part(self.key)?,
@@ -93,9 +87,9 @@ impl SensesItem<'_, '_> {
             body: part(self.body)?.state(),
             orientation: *part(self.orientation)?.state(),
             malus: self.malus,
-            step_height: self.attribute(Attribute::StepHeight) as f32,
-            movement_speed: self.attribute(Attribute::MovementSpeed),
-            follow_range: self.attribute(Attribute::FollowRange),
+            step_height: attribute_value(self.attributes, Attribute::StepHeight) as f32,
+            movement_speed: attribute_value(self.attributes, Attribute::MovementSpeed),
+            follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             alive: !self.dying,
             held: self.held
                 || self

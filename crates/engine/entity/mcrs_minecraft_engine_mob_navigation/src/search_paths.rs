@@ -19,6 +19,7 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_path::Path;
@@ -219,6 +220,6 @@ fn fighter_health(senses: &SensesItem<'_, '_>) -> Option<FighterHealth> {
     senses.attack_target?.get()?;
     Some(FighterHealth {
         health: senses.health?.state().health,
-        max_health: senses.attribute(Attribute::MaxHealth),
+        max_health: attribute_value(senses.attributes, Attribute::MaxHealth),
     })
 }

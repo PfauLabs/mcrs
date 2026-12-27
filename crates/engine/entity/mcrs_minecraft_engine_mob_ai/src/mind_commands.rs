@@ -4,7 +4,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
-use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalRefusal;
@@ -111,8 +110,7 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
     match mind.temperament() {
         Temperament::Passive => {}
         Temperament::Neutral(duration) => {
-            mob.insert_if_new((AttackTarget::default(), Anger::default()))
-                .insert(duration);
+            mob.insert_if_new(Anger::default()).insert(duration);
         }
     }
     if let Ok((mut goals, navigation)) =

@@ -21,14 +21,8 @@ pub(crate) fn can_attack(difficulty: Difficulty, candidate: &Candidate) -> bool 
 }
 
 #[must_use]
-pub fn valid_target<C: TargetCandidates + ?Sized>(
-    candidates: &C,
-    difficulty: Difficulty,
-    stored: Option<EntityUuid>,
-) -> Option<EntityUuid> {
-    let target = candidates.candidate(stored?)?;
-    (!target.flags.contains(TargetFlags::SPECTATOR) && can_attack(difficulty, &target))
-        .then_some(target.key)
+pub fn is_valid_target(difficulty: Difficulty, target: &Candidate) -> bool {
+    !target.flags.contains(TargetFlags::SPECTATOR) && can_attack(difficulty, target)
 }
 
 pub(crate) fn combat_test(
@@ -68,5 +62,8 @@ pub fn receives_alert<C: TargetCandidates + ?Sized>(
 ) -> bool {
     receiver.key != proposer
         && receiver.flags.is_qualified()
-        && valid_target(candidates, difficulty, receiver.attack_target).is_none()
+        && !receiver
+            .attack_target
+            .and_then(|key| candidates.candidate(key))
+            .is_some_and(|target| is_valid_target(difficulty, &target))
 }

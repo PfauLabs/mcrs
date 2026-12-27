@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
@@ -33,7 +34,7 @@ pub(crate) struct Senses {
     dying: Has<Dying>,
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
-    attack_target: Option<&'static AttackTarget>,
+    attack_target: &'static AttackTarget,
     anger: Option<&'static Anger>,
     malus: Option<&'static MalusTable>,
 }
@@ -77,16 +78,9 @@ impl SensesItem<'_, '_> {
     ) -> CombatFacts {
         CombatFacts {
             bounds: Aabb::of_body(sensed.body.position, sensed.width, sensed.height),
-            follow_range: self.attributes.map_or(
-                Attribute::FollowRange.definition().default,
-                |attributes| {
-                    attributes
-                        .instances()
-                        .value_or_default(Attribute::FollowRange)
-                },
-            ),
+            follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             difficulty,
-            attack_target: self.attack_target.and_then(|target| target.get()),
+            attack_target: self.attack_target.get(),
             hurt_by: remembered_hurt_by(self.hits.and_then(HitRecord::hurt_by), self.anger, now),
             angry_at: self.anger.and_then(|anger| anger.target),
         }

@@ -1,11 +1,11 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::event::Event;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AttackTarget(Option<EntityUuid>);
 
 impl AttackTarget {
@@ -41,8 +41,9 @@ pub struct AttackTargetRequest {
     pub cause: TargetCause,
 }
 
-#[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AttackTargetChange {
+    #[event_target]
     pub mob: Entity,
     pub from: Option<EntityUuid>,
     pub to: Option<EntityUuid>,
@@ -60,11 +61,10 @@ impl Command for AttackTargetRequest {
             expected,
             cause,
         } = self;
-        let from = world
-            .get::<AttackTarget>(mob)
-            .copied()
-            .unwrap_or_default()
-            .get();
+        let Some(&held) = world.get::<AttackTarget>(mob) else {
+            return;
+        };
+        let from = held.get();
         let outdated = matches!(expected, ExpectedTarget::Stored(stored) if stored != from);
         if from == target || outdated {
             return;

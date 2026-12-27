@@ -19,7 +19,6 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
@@ -82,7 +81,6 @@ where
             app.add_plugins(MobNavigationPlugin);
         }
         app.init_resource::<WorldSeed>();
-        app.init_resource::<WorldDifficulty>();
         app.init_resource::<BodyGrid>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
@@ -131,7 +129,10 @@ where
             ),
         );
         if let Some(previous) = slot.checked_sub(1) {
-            app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
+            app.configure_sets(
+                FixedUpdate,
+                ThinkSlot(slot).after_ignore_deferred(ThinkSlot(previous)),
+            );
         }
     }
 }

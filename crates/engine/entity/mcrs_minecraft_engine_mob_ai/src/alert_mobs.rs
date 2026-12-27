@@ -31,8 +31,8 @@ pub(crate) fn alert_mobs(
     mut alerts: MessageReader<TargetAlert>,
     candidates: AiCandidates,
     difficulty: Res<WorldDifficulty>,
-    mobs: Query<(&EntityUuid, &EntityType, &Body, Option<&AttackTarget>)>,
-    mut sorted: Local<Vec<(EntityUuid, usize, TargetAlert)>>,
+    mobs: Query<(&EntityUuid, &EntityType, &Body, &AttackTarget)>,
+    mut sorted: Local<Vec<(EntityUuid, TargetAlert)>>,
     mut alerted: Local<EntityHashSet>,
     mut commands: Commands,
 ) {
@@ -40,16 +40,15 @@ pub(crate) fn alert_mobs(
     sorted.extend(
         alerts
             .read()
-            .enumerate()
-            .filter_map(|(arrival, &alert)| Some((*mobs.get(alert.mob).ok()?.0, arrival, alert))),
+            .filter_map(|&alert| Some((*mobs.get(alert.mob).ok()?.0, alert))),
     );
-    sorted.sort_unstable_by_key(|(proposer, arrival, _)| (*proposer, *arrival));
+    sorted.sort_unstable_by_key(|(proposer, _)| *proposer);
     alerted.clear();
-    for (proposer, _, TargetAlert { mob, alert }) in sorted.drain(..) {
+    for (proposer, TargetAlert { mob, alert }) in sorted.drain(..) {
         let Ok((_, &kind, body, target)) = mobs.get(mob) else {
             continue;
         };
-        if target.and_then(|target| target.get()) != Some(alert.attacker) {
+        if target.get() != Some(alert.attacker) {
             continue;
         }
         let bounds = alert_box(body.state().position, alert.range);

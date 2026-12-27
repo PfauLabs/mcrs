@@ -20,7 +20,7 @@ use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::AngerSenses;
 use mcrs_minecraft_mob_ai::AngerUpdate;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::valid_target;
+use mcrs_minecraft_mob_ai::is_valid_target;
 
 use crate::ai_candidates::AiCandidates;
 
@@ -34,7 +34,7 @@ pub(crate) fn update_anger(
         &EntityUuid,
         &mut Anger,
         &AngerDuration,
-        Option<&AttackTarget>,
+        &AttackTarget,
         Option<&HitRecord>,
     )>,
     mut commands: Commands,
@@ -43,20 +43,25 @@ pub(crate) fn update_anger(
         return;
     };
     let difficulty = difficulty.difficulty();
-    let forgives = rules.map_or_else(
-        || GameRules::default().is_on(GameRule::ForgiveDeadPlayers),
-        |rules| rules.is_on(GameRule::ForgiveDeadPlayers),
-    );
+    let forgives = rules.is_none_or(|rules| rules.is_on(GameRule::ForgiveDeadPlayers));
     for (mob, key, mut anger, &duration, target, hits) in &mut mobs {
-        let stored = target.and_then(|target| target.get());
+        let stored = target.get();
         let calm = anger.target.is_none() && anger.end_time.is_none() && stored.is_none();
         if calm && difficulty != Difficulty::Peaceful {
             continue;
         }
+        let angry_at = anger.target.and_then(|key| candidates.candidate(key));
+        let held = if stored == anger.target {
+            angry_at
+        } else {
+            stored.and_then(|key| candidates.candidate(key))
+        };
         let senses = AngerSenses {
-            angry_at: anger.target.and_then(|key| candidates.candidate(key)),
+            angry_at,
             stored_target: stored,
-            attack_target: valid_target(&candidates, difficulty, stored),
+            attack_target: held
+                .filter(|target| is_valid_target(difficulty, target))
+                .map(|target| target.key),
             hurt_by: hits.and_then(HitRecord::hurt_by),
             forgive_dead_players: forgives,
             difficulty,

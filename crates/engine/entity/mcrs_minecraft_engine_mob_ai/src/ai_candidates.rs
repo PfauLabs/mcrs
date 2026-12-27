@@ -83,11 +83,20 @@ impl TargetCandidates for AiCandidates<'_, '_> {
     }
 
     fn each_of_types(&self, bounds: Aabb, types: &[EntityType], mut each: impl FnMut(Candidate)) {
+        let players = types.contains(&EntityType::Player);
         self.grid.rows_in(bounds, |row| {
-            if let Some(entity) = self.entity(row.key)
-                && let Some(candidate) = self.mob(row.key, entity, |kind| types.contains(&kind))
-            {
-                each(candidate);
+            let Some(entity) = self.entity(row.key) else {
+                return;
+            };
+            match self.players.get(entity) {
+                Ok(player) if players => each(player_row(player).into()),
+                Ok(_) => {}
+                Err(_) => {
+                    if let Some(candidate) = self.mob(row.key, entity, |kind| types.contains(&kind))
+                    {
+                        each(candidate);
+                    }
+                }
             }
         });
     }

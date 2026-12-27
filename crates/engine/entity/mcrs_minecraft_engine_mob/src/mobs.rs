@@ -1,9 +1,10 @@
+use crate::targets::AttackTarget;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_swing::SwingTracker;
 
 #[derive(Component, Clone, Debug, PartialEq)]
-#[require(MobSwing)]
+#[require(MobSwing, AttackTarget = AttackTarget::new(None))]
 pub struct Mob {
     pub looks: MobLooks,
     pub tags: Vec<String>,

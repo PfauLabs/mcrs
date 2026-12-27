@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_player::ArmourSlot;
@@ -99,11 +100,15 @@ pub(crate) fn candidate_flags(mode: Option<&PlayerGameMode>, alive: bool) -> Tar
     } else {
         TargetFlags::NONE
     };
-    match mode.map(|mode| mode.0) {
-        Some(GameMode::Spectator) => alive
-            .union(TargetFlags::SPECTATOR)
-            .union(TargetFlags::INVULNERABLE),
-        Some(GameMode::Creative) => alive.union(TargetFlags::INVULNERABLE),
-        _ => alive,
+    let Some(&PlayerGameMode(mode)) = mode else {
+        return alive;
+    };
+    let mut flags = alive;
+    if Abilities::new(mode).invulnerable {
+        flags = flags.union(TargetFlags::INVULNERABLE);
     }
+    if mode == GameMode::Spectator {
+        flags = flags.union(TargetFlags::SPECTATOR);
+    }
+    flags
 }
