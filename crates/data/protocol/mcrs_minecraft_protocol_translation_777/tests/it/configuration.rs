@@ -90,7 +90,7 @@ fn registry_cases() -> Vec<RegistryCase> {
     cases
 }
 
-fn variant_and_dimension_cases() -> [RegistryCase; 4] {
+fn variant_and_dimension_cases() -> [RegistryCase; 5] {
     let empty = || string("minecraft:intentionally_empty");
     [
         (
@@ -144,6 +144,25 @@ fn variant_and_dimension_cases() -> [RegistryCase; 4] {
                 compound(vec![(
                     "attributes",
                     compound(vec![("minecraft:visual/sky_color", string("#000000"))]),
+                )]),
+            )],
+        ),
+        (
+            registry_data(
+                "minecraft:enchantment",
+                compound(vec![(
+                    "predicates",
+                    compound(vec![
+                        ("minecraft:dispense_behavior", compound(vec![])),
+                        ("minecraft:damage", compound(vec![])),
+                    ]),
+                )]),
+            ),
+            vec![(
+                "minecraft:enchantment",
+                compound(vec![(
+                    "predicates",
+                    compound(vec![("minecraft:damage", compound(vec![]))]),
                 )]),
             )],
         ),
