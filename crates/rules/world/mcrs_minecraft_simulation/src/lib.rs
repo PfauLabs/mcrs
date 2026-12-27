@@ -3,6 +3,7 @@
 mod access;
 mod chain;
 mod cx;
+mod env;
 mod message;
 mod output;
 mod overlay;
@@ -14,11 +15,11 @@ mod tile_task;
 
 pub use access::{SectionProperties, SimulatedSections, SimulationVolume};
 pub use chain::ChainLimit;
+pub use env::Env;
 pub use message::{CellWrite, Message, MessageBody, PlaceWrite, UpdateRequest};
-pub use output::{BlockWrite, Destroyed, StepError, StepOutput, StepReport};
-pub use random_step::{TileRun, TileScratch, random_step};
-pub use shard::{BlockShard, Env, KernelConfig, Phase, PlaceInput, StepAt, StepState};
-pub use step::{place, step, write_cells};
+pub use output::{BlockWrite, Broken, BrokenPart, Destroyed, StepError, StepOutput, StepReport};
+pub use random_step::{TileRun, TileScratch};
+pub use shard::{BlockShard, BreakInput, KernelConfig, Phase, PlaceInput, StepAt, StepState};
 
 #[cfg(test)]
 mod tests {

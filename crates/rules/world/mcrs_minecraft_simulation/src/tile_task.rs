@@ -1,33 +1,30 @@
-use core::cell::Cell;
 use core::mem;
 use core::ops::Range;
 
 use crate::SimulationVolume;
-use crate::cx::{Cx, TileCx, bump};
+use crate::cx::{Cx, bump};
 use crate::output::{OutputMark, StepOutput};
-use crate::overlay::{OverlaidVolume, Overlay};
-use crate::region::{Region, colour};
-use crate::shard::{BlockShard, Env, StepState};
-use crate::step::apply;
+use crate::overlay::Overlay;
+use crate::region::colour;
+use crate::shard::BlockShard;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
-    GameTick, RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,
+    RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,
 };
 use mcrs_minecraft_scheduled_tick::Kinds;
-use mcrs_minecraft_simulation_queue::OrderingPolicy;
 use mcrs_minecraft_simulation_queue::TickQueue;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 pub(crate) struct TileTask<K: Kinds> {
     pub(crate) tile: ColumnPos,
-    hits: Range<usize>,
-    shard: BlockShard<K>,
-    block_ticks: TickQueue<K::Block>,
-    fluid_ticks: TickQueue<K::Fluid>,
-    out: StepOutput<K>,
-    overlay: Overlay,
-    reruns: Vec<usize>,
+    pub(crate) hits: Range<usize>,
+    pub(crate) shard: BlockShard<K>,
+    pub(crate) block_ticks: TickQueue<K::Block>,
+    pub(crate) fluid_ticks: TickQueue<K::Fluid>,
+    pub(crate) out: StepOutput<K>,
+    pub(crate) overlay: Overlay,
+    pub(crate) reruns: Vec<usize>,
 }
 
 impl<K: Kinds> TileTask<K> {
@@ -67,78 +64,6 @@ impl<K: Kinds> TileTask<K> {
                 None => tasks.push(Self::new(tile, range)),
             }
         }
-    }
-
-    pub(crate) fn run<V, F, B, P>(
-        &mut self,
-        world: &V,
-        base: &BlockShard<K>,
-        base_block_ticks: &TickQueue<K::Block>,
-        env: &Env<'_, F, B, P>,
-        picks: RandomPicks<'_>,
-        now: GameTick,
-    ) where
-        V: SimulationVolume,
-        F: BlockFacts<K>,
-        B: BlockBehaviour<K>,
-        P: OrderingPolicy,
-    {
-        self.shard.chain.reset();
-        let region = Region::of(self.tile);
-        let mut volume = OverlaidVolume {
-            world,
-            region,
-            overlay: &mut self.overlay,
-            last: Cell::default(),
-        };
-        let state = StepState {
-            shard: &mut self.shard,
-            block_ticks: &mut self.block_ticks,
-            fluid_ticks: &mut self.fluid_ticks,
-        };
-        let mut cx = Cx::new(state, &mut volume, &mut self.out, env, now);
-        cx.task = Some(TileCx {
-            region,
-            base,
-            base_block_ticks,
-            footprints: picks.footprints,
-            overflowed: false,
-        });
-        for index in self.hits.clone() {
-            random_hit(&mut cx, index, picks, &mut self.reruns);
-        }
-    }
-
-    pub(crate) fn commit<V, F, B, P>(
-        &mut self,
-        state: StepState<'_, K>,
-        volume: &mut V,
-        env: &Env<'_, F, B, P>,
-        out: &mut StepOutput<K>,
-        now: GameTick,
-        reruns: &mut Vec<usize>,
-    ) where
-        V: SimulationVolume,
-        F: BlockFacts<K>,
-        B: BlockBehaviour<K>,
-        P: OrderingPolicy,
-    {
-        for write in &self.out.writes {
-            if volume.set_block(write.pos, write.new).is_err() {
-                bump(&mut out.report.refused_sets);
-            }
-        }
-        self.overlay.clear();
-        out.writes.append(&mut self.out.writes);
-        out.destroyed.append(&mut self.out.destroyed);
-        out.report.absorb(self.out.report);
-        let mut cx = Cx::new(state, volume, out, env, now);
-        for mut message in self.out.outbound.drain(..) {
-            message.stamp = cx.shard.clock.stamp(now);
-            apply(&mut cx, message);
-        }
-        self.out.clear();
-        reruns.append(&mut self.reruns);
     }
 }
 

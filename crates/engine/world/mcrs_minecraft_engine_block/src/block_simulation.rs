@@ -2,35 +2,32 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use bevy_app::{App, AppExit, FixedUpdate, Plugin, SubApp};
-use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageWriter, Messages};
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::common_conditions::{not, resource_exists_and_changed};
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
-use bevy_ecs::system::{Local, Res, ResMut, SystemParam};
+use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::system::{Res, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds, WriteKind};
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{
-    BlockBroken, BlockDrops, BlockSetRequest, ItemDropped, NoBlockLoot,
-};
+use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops, ItemDropped, NoBlockLoot};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
-use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState, messages_pending};
+use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::{
-    GameTick, RandomPicks, RandomTickTable, Serial, Spread, StreamSeed, SubTick,
+    GameTick, RandomPicks, RandomTickTable, Serial, Spread, StreamSeed,
 };
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_simulation::{Message, MessageBody, Phase, StepAt, TileRun};
+use mcrs_minecraft_simulation::{Phase, StepAt, TileRun};
 use mcrs_minecraft_volume_paletted::PalettedSection;
 
 use crate::block_step::{
@@ -172,8 +169,6 @@ where
             FixedUpdate,
             (
                 index_random_ticks.run_if(resource_exists_and_changed::<Baked<RandomTickTable>>),
-                drop_unrouted_requests
-                    .run_if(messages_pending::<BlockSetRequest>.and_then(not(tables_baked::<B>))),
                 run_block_simulation::<B, D>.run_if(tables_baked::<B>),
             )
                 .chain()
@@ -188,8 +183,6 @@ where
         );
     }
 }
-
-const KEPT_MESSAGES: usize = 4096;
 
 #[derive(SystemParam)]
 struct RandomTicking<'w> {
@@ -250,11 +243,8 @@ fn tables_baked<B: Send + Sync + 'static>(
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-fn run_block_simulation<B, D>(
-    mut requests: ResMut<Messages<BlockSetRequest>>,
-    random: RandomTicking,
-    step: BlockStep<B, D>,
-) where
+fn run_block_simulation<B, D>(random: RandomTicking, step: BlockStep<B, D>)
+where
     B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
@@ -269,30 +259,23 @@ fn run_block_simulation<B, D>(
         mut scratch,
     } = step;
     let Ok((dimension, dimension_key, simulation)) = dims.single() else {
-        requests.clear();
         return;
     };
     let StepScratch {
         tiles,
         out,
-        inbound,
         random_seed,
         random_listing,
     } = &mut *scratch;
     let now = random.now();
     let moment = kernel.tick(now);
-    inbound.clear();
-    inbound.shrink_to(KEPT_MESSAGES);
-    receive_requests(&mut requests, dimension, now, inbound);
     let Some(view) = blocks.get_mut(dimension) else {
         return;
     };
     let mut stepper = kernel.stepper(CellVolume { view, simulation }, out);
     stepper.activate(now);
     for phase in [Phase::BlockTicks, Phase::FluidTicks] {
-        let first = phase == Phase::BlockTicks;
-        let inbound = if first { inbound.as_slice() } else { &[] };
-        stepper.phase(StepAt { now, phase }, inbound);
+        stepper.phase(StepAt { now, phase });
     }
 
     let spread = PoolSpread(ComputeTaskPool::try_get().map(|pool| &**pool));
@@ -326,58 +309,13 @@ fn run_block_simulation<B, D>(
     }
     if random.runs_normally() {
         let phase = Phase::BlockEvents;
-        stepper.phase(StepAt { now, phase }, &[]);
+        stepper.phase(StepAt { now, phase });
     }
     let of_events = stepper.out.writes.get(marked..).unwrap_or_default();
     marks.mark_writes(of_events);
     let entities = stepper.block_entities(&block_entities);
     marks.send_to_newcomers(&entities, streams, &mut outlets.changes);
     stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
-}
-
-fn receive_requests(
-    requests: &mut Messages<BlockSetRequest>,
-    dimension: Entity,
-    now: GameTick,
-    inbound: &mut Vec<Message<WorldKinds>>,
-) {
-    for request in requests.drain() {
-        if request.dimension != dimension {
-            tracing::warn!(
-                target: "voxel_update",
-                dimension = ?request.dimension,
-                pos = ?request.pos,
-                "a block write names another dimension; dropping",
-            );
-            continue;
-        }
-        let order = u32::try_from(inbound.len()).unwrap_or(u32::MAX);
-        inbound.push(Message {
-            stamp: SubTick::runtime(now, order),
-            body: MessageBody::Set {
-                kind: WriteKind::Set,
-                pos: request.pos,
-                state: request.new_state,
-                flags: request.flags,
-                limit: request.recursion_left,
-            },
-        });
-    }
-}
-
-fn drop_unrouted_requests(
-    mut requests: ResMut<Messages<BlockSetRequest>>,
-    mut reported: Local<bool>,
-) {
-    let dropped = requests.drain().count();
-    if dropped > 0 && !*reported {
-        *reported = true;
-        tracing::warn!(
-            target: "voxel_update",
-            dropped,
-            "block writes arrive before the block definitions and rules are installed; dropping",
-        );
-    }
 }
 
 fn drop_broken_blocks(broken: On<BlockBroken>, mut dropped: MessageWriter<ItemDropped>) {

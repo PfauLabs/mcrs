@@ -1,13 +1,12 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_math::IVec3;
 use std::sync::Arc;
 
+use crate::support::write_block;
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
@@ -138,14 +137,7 @@ impl World {
     }
 
     pub(super) fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
-        let dimension = self.dimension;
-        self.server
-            .world()
-            .resource_mut::<Messages<BlockSetRequest>>()
-            .write(BlockSetRequest {
-                flags,
-                ..BlockSetRequest::set(dimension, pos, state)
-            });
+        write_block(self.server.world(), pos, state, flags);
         self.server.ticks_all(2);
     }
 

@@ -12,7 +12,7 @@ use mcrs_minecraft_block_behaviour::{
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_support::{
-    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+    BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
@@ -20,8 +20,7 @@ use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
     BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PlaceInput, PlaceWrite,
-    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest, place,
-    step,
+    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{Access, BlockVolume, BlockVolumeMut, Denied, Unavailable, Volume};
@@ -48,6 +47,7 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
                 support: BlockSupport::bake(defs, registries).0,
                 connections: BlockConnections::bake(defs, registries),
                 placing: BlockPlacing::bake(defs),
+                parts: BlockParts::bake(defs),
             },
         )
     });
@@ -169,7 +169,7 @@ impl World {
             config: &self.config,
         };
         let mut out = StepOutput::default();
-        let stepped = step(
+        let stepped = env.step(
             StepState {
                 shard: &mut self.shard,
                 block_ticks: &mut self.block_ticks,
@@ -180,7 +180,6 @@ impl World {
                 phase,
             },
             &mut self.host,
-            &env,
             inbound,
             &mut out,
         );
@@ -250,7 +249,7 @@ impl World {
             policy: &SemanticOrder,
             config: &self.config,
         };
-        let placed = place(
+        let placed = env.place(
             StepState {
                 shard: &mut self.shard,
                 block_ticks: &mut self.block_ticks,
@@ -258,10 +257,8 @@ impl World {
             },
             GameTick(self.now),
             &mut self.host,
-            &env,
             PlaceInput {
                 write: &write,
-                limit: CASCADE_LIMIT,
                 bodies: &NoBodies,
             },
             &mut StepOutput::default(),

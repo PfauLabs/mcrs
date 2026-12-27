@@ -21,6 +21,7 @@ use mcrs_minecraft_falling_block::AfterMove;
 use mcrs_minecraft_falling_block::EntityDrops;
 use mcrs_minecraft_falling_block::Fall;
 use mcrs_minecraft_falling_block::Ground;
+use mcrs_minecraft_falling_block::Landing;
 use mcrs_minecraft_falling_block::LandingOutcome;
 use mcrs_minecraft_falling_block::LandingSite;
 use mcrs_minecraft_falling_block::Remains;
@@ -37,13 +38,6 @@ use crate::Falling;
 use crate::Landed;
 use crate::drop_item::drop_item;
 use crate::falling_block_rules::FallingBlockRules;
-
-#[derive(Clone, Copy, Debug)]
-struct Touchdown {
-    entity: Entity,
-    fall: Fall,
-    cell: TargetCell,
-}
 
 pub(crate) fn decide_falls(
     mut commands: Commands,
@@ -71,7 +65,7 @@ pub(crate) fn decide_falls(
     };
     for (entity, Falling(fall), key, body, age, outcome) in &falls {
         if ticked(&age)
-            && let Some(touchdown) = tick.after_move(
+            && let Some(cell) = tick.after_move(
                 commands.reborrow(),
                 entity,
                 fall,
@@ -82,8 +76,17 @@ pub(crate) fn decide_falls(
                 },
                 outcome,
             )
+            && let Some(landing) = land_in(
+                tick.state_at,
+                &rules,
+                &definitions,
+                tick.entity_drops,
+                fall,
+                cell,
+            )
+            && landing.outcome != LandingOutcome::Wait
         {
-            tick.land(commands.reborrow(), touchdown);
+            commands.entity(entity).insert(Landed { landing, cell });
         }
     }
 }
@@ -118,7 +121,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
         fall: &Fall,
         motion: Fallen<'_>,
         outcome: &StepOutcome,
-    ) -> Option<Touchdown> {
+    ) -> Option<TargetCell> {
         let body = motion.body;
         let cell = fall.target_cell(
             &self.rules.table,
@@ -158,40 +161,26 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
                 commands.entity(entity).despawn();
                 None
             }
-            AfterMove::Land => Some(Touchdown {
-                entity,
-                fall: *fall,
-                cell,
-            }),
+            AfterMove::Land => Some(cell),
         }
     }
+}
 
-    fn land(&self, mut commands: Commands<'_, '_>, touchdown: Touchdown) {
-        let table = &self.rules.table;
-        let target = touchdown.cell.pos;
-        let replaceable_at = |state| {
-            if replaceable_beside(self.definitions, state) {
-                Replaceable::Replaceable
-            } else {
-                Replaceable::Occupied
-            }
-        };
-        let Some(site) = LandingSite::read(
-            table,
-            self.definitions,
-            self.state_at,
-            touchdown.cell,
-            replaceable_at,
-        ) else {
-            return;
-        };
-        let landing = touchdown
-            .fall
-            .land(table, &site, self.entity_drops, Silence::Audible);
-        if landing.outcome != LandingOutcome::Wait {
-            commands
-                .entity(touchdown.entity)
-                .insert(Landed { landing, target });
+pub(crate) fn land_in(
+    state_at: impl Fn(BlockPos) -> Option<BlockStateId>,
+    rules: &FallingBlockRules,
+    definitions: &BlockDefinitions,
+    entity_drops: EntityDrops,
+    fall: &Fall,
+    cell: TargetCell,
+) -> Option<Landing> {
+    let replaceable = |state| {
+        if replaceable_beside(definitions, state) {
+            Replaceable::Replaceable
+        } else {
+            Replaceable::Occupied
         }
-    }
+    };
+    let site = LandingSite::read(&rules.table, definitions, state_at, cell, replaceable)?;
+    Some(fall.land(&rules.table, &site, entity_drops, Silence::Audible))
 }

@@ -1,19 +1,16 @@
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::Query;
 use bevy_ecs::system::{In, Res, ResMut};
-use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops};
 use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_simulation::CellWrite;
-use mcrs_minecraft_volume::BlockVolume;
-use smallvec::SmallVec;
+use mcrs_minecraft_simulation::Broken;
 
-use crate::block_break::plan_break;
-use crate::block_step::{BlockStep, DropRolls, Moment};
+use crate::block_break::send_break_events;
+use crate::block_step::{BlockStep, DropRolls, Moment, Stepper};
 use crate::block_turn::{
     BlockBreak, BlockTurn, BrokenBlocks, NotRun, TurnError, TurnReport, TurnResult,
 };
@@ -49,29 +46,20 @@ where
         .get_mut(dimension)
         .ok_or(TurnError::NotRun(NotRun::NoDimension))?;
     let moment = kernel.turn(time.0);
-    let mut broken = None;
-    let mut parts = SmallVec::new();
-    if let BlockTurn::Break(hit) = &turn {
-        let &Owner(breaker) =
-            (players.get(hit.player)).map_err(|_| TurnError::NotRun(NotRun::PlayerLeft))?;
-        let definitions = kernel.definitions();
-        let changes = &mut outlets.changes;
-        parts = plan_break(hit, breaker, &view, definitions, &mut packets, changes)
-            .map_err(TurnError::Refused)?;
-        broken = roll_break(
-            hit,
-            &parts,
-            &view,
-            definitions,
-            &rolls,
-            moment,
-            &mut outlets.stacks,
-        );
-    }
-
     let mut stepper = kernel.stepper(CellVolume { view, simulation }, &mut scratch.out);
     match &turn {
-        BlockTurn::Break(_) => stepper.write(moment.now, &parts),
+        BlockTurn::Break(hit) => {
+            let &Owner(breaker) =
+                (players.get(hit.player)).map_err(|_| TurnError::NotRun(NotRun::PlayerLeft))?;
+            stepper.break_block(moment.now, hit);
+            if let Some(broken) = &stepper.out.broken {
+                send_break_events(broken, breaker, &mut packets, &mut outlets.changes);
+                if stepper.out.report.changed_writes > 0 {
+                    let stacks = &mut *outlets.stacks;
+                    broken_blocks.push(roll_break(hit, broken, &stepper, &rolls, moment, stacks));
+                }
+            }
+        }
         BlockTurn::Place(write) => stepper.place(moment.now, write, &bodies),
         BlockTurn::Write(cells) => stepper.write(moment.now, cells),
     }
@@ -79,50 +67,46 @@ where
     let streams = streams.get(dimension).ok();
     let report = stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
     let changed = report.changed_writes;
-    if changed > 0 {
-        broken_blocks.extend(broken);
-    } else if let Some(refusal) = report.first_refusal {
-        return Err(TurnError::Refused(refusal));
+    match report.first_refusal {
+        Some(refusal) if changed == 0 => Err(TurnError::Refused(refusal)),
+        _ => Ok(TurnReport { changed }),
     }
-    Ok(TurnReport { changed })
 }
 
-fn roll_break<D: BlockDrops + Send + Sync + 'static>(
+fn roll_break<B, D>(
     hit: &BlockBreak,
-    cells: &[CellWrite],
-    view: &impl BlockVolume,
-    definitions: &BlockDefinitions,
+    broken: &Broken,
+    stepper: &Stepper<B>,
     rolls: &DropRolls<D>,
     moment: Moment,
     stacks: &mut Vec<ItemStack>,
-) -> Option<BlockBroken> {
-    let left = cells.iter().find(|cell| cell.pos == hit.pos)?.state;
-    let state = view.block(hit.pos).ok()?;
+) -> BlockBroken
+where
+    B: BlockBehaviour<WorldKinds>,
+    D: BlockDrops + Send + Sync + 'static,
+{
     let mut drops = Vec::new();
     if hit.drops {
-        let part = cells.iter().find(|cell| cell.pos != hit.pos);
-        if let Some(pos) = part.map(|cell| cell.pos)
-            && let Ok(other) = view.block(pos)
-        {
-            let block = rolls.dropping(pos, other, None, moment);
+        if let Some(other) = broken.other {
+            let block = rolls.dropping(other.pos, other.state, None, moment);
             let after_hit = |at| {
-                if at == hit.pos {
-                    Some(left)
+                if at == broken.hit.pos {
+                    Some(broken.hit.left)
                 } else {
-                    view.block(at).ok()
+                    stepper.block_before(at)
                 }
             };
             drops.extend(rolls.roll(&block, after_hit, stacks));
         }
-        if harvests(definitions, state) {
-            let block = rolls.dropping(hit.pos, state, Some(hit.player), moment);
-            drops.extend(rolls.roll(&block, |at| view.block(at).ok(), stacks));
+        if harvests(stepper.definitions, broken.hit.state) {
+            let block = rolls.dropping(hit.pos, broken.hit.state, Some(hit.player), moment);
+            drops.extend(rolls.roll(&block, |at| stepper.block_before(at), stacks));
         }
     }
-    Some(BlockBroken {
+    BlockBroken {
         at: hit.pos,
-        state,
+        state: broken.hit.state,
         breaker: hit.player,
         drops,
-    })
+    }
 }

@@ -10,29 +10,6 @@ pub enum VoxelUpdateSet {
     NetworkSync,
 }
 
-#[derive(Message)]
-pub struct BlockSetRequest {
-    pub dimension: Entity,
-    pub pos: BlockPos,
-    pub new_state: BlockStateId,
-    pub flags: BlockUpdateFlags,
-    pub recursion_left: u16,
-}
-
-impl BlockSetRequest {
-    pub const RECURSION_LIMIT: u16 = 512;
-
-    pub fn set(dimension: Entity, pos: impl Into<BlockPos>, new_state: BlockStateId) -> Self {
-        Self {
-            dimension,
-            pos: pos.into(),
-            new_state,
-            flags: BlockUpdateFlags::ALL,
-            recursion_left: Self::RECURSION_LIMIT,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockChange {
     pub pos: BlockPos,

@@ -39,7 +39,7 @@ use mcrs_minecraft_region_file::{RegionError, RegionFile};
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -643,7 +643,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 scratch: &mut scratch,
                 spread,
             };
-            random_step(
+            env.random_step(
                 StepState {
                     shard: &mut shard,
                     block_ticks: &mut block_ticks,
@@ -651,7 +651,6 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 },
                 GameTick(now),
                 &mut volume,
-                &env,
                 picks,
                 &mut out,
                 tiles,

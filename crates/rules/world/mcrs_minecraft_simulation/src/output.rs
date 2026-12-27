@@ -22,6 +22,20 @@ pub struct Destroyed {
     pub drops: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BrokenPart {
+    pub pos: BlockPos,
+    pub state: BlockStateId,
+    pub left: BlockStateId,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Broken {
+    pub hit: BrokenPart,
+    pub other: Option<BrokenPart>,
+    pub hit_is_main: bool,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StepReport {
     pub changed_writes: u32,
@@ -82,6 +96,7 @@ pub struct StepOutput<K: Kinds> {
     pub outbound: Vec<Message<K>>,
     pub delivered: Vec<BlockEvent<K::Block>>,
     pub destroyed: Vec<Destroyed>,
+    pub broken: Option<Broken>,
     pub report: StepReport,
 }
 
@@ -92,6 +107,7 @@ impl<K: Kinds> Default for StepOutput<K> {
             outbound: Vec::new(),
             delivered: Vec::new(),
             destroyed: Vec::new(),
+            broken: None,
             report: StepReport::default(),
         }
     }
@@ -104,6 +120,7 @@ impl<K: Kinds> StepOutput<K> {
         self.outbound.clear();
         self.delivered.clear();
         self.destroyed.clear();
+        self.broken = None;
         self.report = StepReport::default();
     }
 

@@ -1,5 +1,5 @@
 use crate::movement::Movement;
-use crate::placement::{PlaceRequest, Placement, WriteRefusal};
+use crate::placement::{OtherPart, PlaceRequest, Placement, WriteRefusal};
 use crate::step_blocks::StepBlocks;
 use crate::step_schedule::StepSchedule;
 use crate::step_updates::StepUpdates;
@@ -141,6 +141,15 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         _read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Result<Placement, WriteRefusal> {
         Err(WriteRefusal::NotPlaceable)
+    }
+
+    fn other_part(
+        &self,
+        _at: BlockPos,
+        _state: BlockStateId,
+        _read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Option<OtherPart> {
+        None
     }
 
     fn adapt_state(

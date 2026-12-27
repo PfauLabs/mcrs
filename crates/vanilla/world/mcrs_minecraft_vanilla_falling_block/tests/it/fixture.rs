@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_block::BlockSimulationPlugin;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_block::InertBlocks;
-use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
     Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter,
 };
@@ -118,6 +118,7 @@ pub fn app(settings: Settings) -> App {
     .insert_resource(CurrentRegistries::new(test_registries().clone()))
     .insert_resource(Baked::new(TABLES.clone()))
     .init_resource::<GameTime>()
+    .add_message::<OutboundPlayerPacket>()
     .init_resource::<BirthClock>()
     .insert_resource(test_item_table())
     .add_plugins((

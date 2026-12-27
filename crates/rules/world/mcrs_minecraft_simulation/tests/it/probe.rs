@@ -15,7 +15,7 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
     BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PlaceInput, PlaceWrite,
-    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState, place, step,
+    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -826,7 +826,7 @@ impl Runner {
             now: GameTick(now),
             phase,
         };
-        step(
+        env.step(
             StepState {
                 shard: &mut self.shard,
                 block_ticks: &mut self.block_ticks,
@@ -834,7 +834,6 @@ impl Runner {
             },
             at,
             &mut self.host,
-            &env,
             inbound,
             out,
         )
@@ -849,7 +848,7 @@ impl Runner {
             config: &self.config,
         };
         let mut out = StepOutput::default();
-        place(
+        env.place(
             StepState {
                 shard: &mut self.shard,
                 block_ticks: &mut self.block_ticks,
@@ -857,10 +856,8 @@ impl Runner {
             },
             GameTick(now),
             &mut self.host,
-            &env,
             PlaceInput {
                 write,
-                limit: 512,
                 bodies: &self.bodies,
             },
             &mut out,

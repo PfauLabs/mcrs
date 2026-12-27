@@ -233,7 +233,11 @@ fn run(
             flags,
         })
     }));
-    commands.apply_blocks_then(BlockTurn::Write(writes), answer, call.invocation.clone());
+    commands.apply_blocks_then(
+        BlockTurn::Write(writes.into()),
+        answer,
+        call.invocation.clone(),
+    );
     Ok(0)
 }
 

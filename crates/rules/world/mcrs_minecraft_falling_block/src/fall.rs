@@ -111,6 +111,7 @@ impl Fall {
                 || site.water_beside == WaterBeside::Present;
             return Landing {
                 outcome: LandingOutcome::Place(Placement {
+                    replaced: site.target,
                     placed,
                     concrete: table.concrete(self.carried).filter(|_| hardens),
                 }),

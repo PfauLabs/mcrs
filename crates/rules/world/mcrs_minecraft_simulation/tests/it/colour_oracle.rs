@@ -13,7 +13,7 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
     BlockShard, BlockWrite, Env, KernelConfig, Phase, StepAt, StepOutput, StepState, TileRun,
-    TileScratch, step,
+    TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
@@ -369,7 +369,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             footprints: &footprints,
             seed: seed(),
         };
-        mcrs_minecraft_simulation::random_step(
+        env.random_step(
             StepState {
                 shard: &mut shard,
                 block_ticks: &mut block_queue,
@@ -377,7 +377,6 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             },
             GameTick(now),
             &mut host,
-            &env,
             picks,
             &mut out,
             TileRun {
@@ -405,7 +404,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     };
     fluid_ticks.sort_by_key(|tick| tick.key);
     let mut delivered = StepOutput::default();
-    step(
+    env.step(
         StepState {
             shard: &mut shard,
             block_ticks: &mut block_queue,
@@ -416,7 +415,6 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             phase: Phase::BlockEvents,
         },
         &mut host,
-        &env,
         &[],
         &mut delivered,
     )

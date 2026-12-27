@@ -1,17 +1,15 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
-use bevy_ecs::system::Single;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
+use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_falling_block::Start;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_replication::SpawnLook;
@@ -20,18 +18,35 @@ use mcrs_voxel::BlockPos;
 use crate::Falling;
 use crate::PendingFall;
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Beginning {
+    entity: Entity,
+    start: Start,
+}
+
 pub(crate) fn begin_falls(
     mut commands: Commands,
     pending: Query<(Entity, &PendingFall)>,
-    dimension: Single<Entity, With<Dimension>>,
     births: EntityBirths,
     mut sequences: Local<BirthSequences>,
-    mut blocks: MessageWriter<BlockSetRequest>,
+    mut ordered: Local<Vec<Beginning>>,
 ) {
-    for (entity, PendingFall(start)) in &pending {
+    ordered.clear();
+    ordered.extend(
+        pending
+            .iter()
+            .map(|(entity, &PendingFall(start))| Beginning { entity, start }),
+    );
+    ordered.sort_unstable_by_key(|beginning| {
+        (
+            beginning.start.falling_block.start.to_array(),
+            beginning.entity,
+        )
+    });
+    for &Beginning { entity, start } in &ordered {
         let falling_block = start.falling_block;
         let pos = BlockPos::from(falling_block.start);
-        blocks.write(BlockSetRequest::set(*dimension, pos, start.leftover));
+        commands.apply_blocks(BlockTurn::set(pos, start.leftover));
         let source = BirthSource::Block(pos);
         let key = births.born(&source, sequences.next(births.tick(), &source));
         let body = BodyState {

@@ -1,9 +1,7 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_behaviour::WriteKind;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_registries::install_registries;
 use mcrs_minecraft_engine_section::SectionIndex;
@@ -18,7 +16,6 @@ use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries_with};
 use mcrs_minecraft_registry_load::RegistryAdditions;
-use mcrs_minecraft_simulation::CellWrite;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use super::block_place::{Placer, on_the_ground, placer_in, use_on};
@@ -184,7 +181,7 @@ fn con_data_002_a_block_tag_of_a_pack_present_at_start_changes_the_fence_connect
             .unwrap();
         let target = ground + Direction::Up.normal();
         let east = target + Direction::East.normal();
-        write_block(&mut server, dimension, east, nether_fence, KEEP_SHAPE);
+        write_block(server.world(), east, nether_fence, KEEP_SHAPE);
         ticks(&mut server, 2);
         server.queue(placer.anchor, &use_on(east, Direction::West, 1));
         ticks(&mut server, 2);
@@ -204,10 +201,9 @@ fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_
         .unwrap();
     let target = ground + Direction::Up.normal();
     let support = ground + Direction::East.normal();
-    write_block(&mut server, dimension, support, stone, KEEP_SHAPE);
+    write_block(server.world(), support, stone, KEEP_SHAPE);
     write_block(
-        &mut server,
-        dimension,
+        server.world(),
         support + Direction::Up.normal(),
         snow,
         KEEP_SHAPE,
@@ -215,16 +211,7 @@ fn plc_tck_002_a_fence_placed_beside_snow_whose_support_breaks_in_the_same_tick_
     ticks(&mut server, 2);
 
     let world = server.world();
-    let removal = CellWrite {
-        pos: support,
-        state: BlockStateId::AIR,
-        kind: WriteKind::Set,
-        flags: BlockUpdateFlags::ALL,
-    };
-    world
-        .commands()
-        .apply_blocks(BlockTurn::Write(vec![removal]));
-    world.flush();
+    write_block(world, support, BlockStateId::AIR, BlockUpdateFlags::ALL);
     server.queue(placer.anchor, &use_on(ground, Direction::Up, 1));
     ticks(&mut server, 1);
 
@@ -271,7 +258,7 @@ fn block_place_rejects_fence_next_to_an_unloaded_horizontal_neighbour() {
     let blocks = server.world().resource::<Blocks>();
     let stone = blocks.default_state("minecraft:stone").unwrap();
     let fence = blocks.default_state("minecraft:oak_fence").unwrap();
-    write_block(&mut server, dimension, loaded_ground, stone, KEEP_SHAPE);
+    write_block(server.world(), loaded_ground, stone, KEEP_SHAPE);
     ticks(&mut server, 2);
     assert!(
         server
@@ -299,7 +286,7 @@ fn a_plain_write_into_an_unloaded_section_does_not_make_it_readable_to_a_placeme
         .resource::<Blocks>()
         .default_state("minecraft:stone")
         .unwrap();
-    write_block(&mut server, dimension, east, stone, KEEP_SHAPE);
+    write_block(server.world(), east, stone, KEEP_SHAPE);
     server.queue(placer.anchor, &use_on(ground, Direction::Up, 1));
     ticks(&mut server, 2);
     assert_eq!(block_at(&mut server, dimension, target), BlockStateId::AIR);
@@ -312,7 +299,7 @@ fn a_placement_reads_the_break_of_the_same_tick() {
     let fence = blocks.default_state("minecraft:oak_fence").unwrap();
     let target = ground + Direction::Up.normal();
     let east = target + Direction::East.normal();
-    write_block(&mut server, dimension, east, stone, KEEP_SHAPE);
+    write_block(server.world(), east, stone, KEEP_SHAPE);
     ticks(&mut server, 2);
     server.queue(
         placer.anchor,

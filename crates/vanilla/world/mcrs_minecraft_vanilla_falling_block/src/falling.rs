@@ -1,6 +1,5 @@
 use bevy_ecs::component::Component;
-use mcrs_minecraft_falling_block::{Fall, Landing, Start};
-use mcrs_voxel::BlockPos;
+use mcrs_minecraft_falling_block::{Fall, Landing, Start, TargetCell};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Falling(pub Fall);
@@ -11,5 +10,5 @@ pub struct PendingFall(pub Start);
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Landed {
     pub landing: Landing,
-    pub target: BlockPos,
+    pub cell: TargetCell,
 }

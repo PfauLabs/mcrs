@@ -15,7 +15,7 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
     BlockShard, Env, KernelConfig, SectionProperties, SimulatedSections, StepOutput, StepState,
-    TileRun, TileScratch, random_step,
+    TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -225,7 +225,7 @@ fn random_ticks(c: &mut Criterion) {
                 footprints: &footprints,
                 seed,
             };
-            random_step(
+            env.random_step(
                 StepState {
                     shard: &mut shard,
                     block_ticks: &mut block_ticks,
@@ -233,7 +233,6 @@ fn random_ticks(c: &mut Criterion) {
                 },
                 GameTick(now),
                 &mut world,
-                &env,
                 picks,
                 &mut out,
                 TileRun {

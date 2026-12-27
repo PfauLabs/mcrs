@@ -1,10 +1,10 @@
 use crate::SimulationVolume;
 use crate::access::SectionProperties;
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
-use crate::message::{Message, MessageBody, PlaceWrite, UpdateRequest};
-use crate::output::{BlockWrite, Destroyed, KEPT_POSITIONS, StepOutput};
+use crate::message::{CellWrite, Message, MessageBody, PlaceWrite, UpdateRequest};
+use crate::output::{BlockWrite, Broken, BrokenPart, Destroyed, KEPT_POSITIONS, StepOutput};
 use crate::region::Region;
-use crate::shard::{BlockShard, Env, KernelConfig, PlaceInput, StepState};
+use crate::shard::{BlockShard, BreakInput, KernelConfig, PlaceInput};
 use core::mem;
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, Movement, StepBlocks, StepSchedule, StepUpdates, StepWrites,
@@ -15,14 +15,16 @@ use mcrs_minecraft_collision_shape::Aabb as BodyBox;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, Footprints, GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
+use mcrs_minecraft_simulation_queue::ChainOrder;
 use mcrs_minecraft_simulation_queue::{BlockEvent, QueuedEvent};
-use mcrs_minecraft_simulation_queue::{ChainOrder, OrderingPolicy};
 use mcrs_minecraft_simulation_queue::{PositionedTick, TickQueue};
 use mcrs_minecraft_volume::{Access, SectionBlocks, Unavailable};
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use Direction::{Down, East, North, South, Up, West};
+
+const CASCADE_LIMIT: u16 = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Lane {
@@ -77,39 +79,12 @@ pub(crate) struct TileCx<'a, K: Kinds> {
     pub(crate) overflowed: bool,
 }
 
-impl<'a, K, V, F, B> Cx<'a, K, V, F, B>
+impl<K, V, F, B> Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
 {
-    pub(crate) fn new<P: OrderingPolicy>(
-        state: StepState<'a, K>,
-        volume: &'a mut V,
-        out: &'a mut StepOutput<K>,
-        env: &Env<'a, F, B, P>,
-        now: GameTick,
-    ) -> Self {
-        let StepState {
-            shard,
-            block_ticks,
-            fluid_ticks,
-        } = state;
-        Self {
-            shard,
-            block_ticks,
-            fluid_ticks,
-            volume,
-            out,
-            facts: env.facts,
-            behaviour: env.behaviour,
-            config: env.config,
-            now,
-            chain_order: env.policy.chain_order(),
-            task: None,
-        }
-    }
-
     pub(crate) fn fits(&mut self, at: BlockPos, state: BlockStateId) -> bool {
         let Some(task) = &mut self.task else {
             return true;
@@ -513,6 +488,53 @@ where
         self.shard.follow_ups = pending;
     }
 
+    pub(crate) fn write_cells(&mut self, cells: &[CellWrite]) {
+        for cell in cells {
+            self.write(cell.kind, cell.pos, cell.state, cell.flags, CASCADE_LIMIT);
+        }
+        self.run_follow_ups();
+    }
+
+    pub(crate) fn break_block(&mut self, BreakInput { pos, expected }: BreakInput) {
+        let state = match self.state(pos) {
+            Ok(state) => state,
+            Err(why) => return self.report(Err(why.into())),
+        };
+        if expected.is_some_and(|expected| expected != state) {
+            return;
+        }
+        let behaviour = self.behaviour;
+        let pair = behaviour.other_part(pos, state, |at| self.state(at));
+        let hit = self.broken_part(pos, state);
+        let other = pair.map(|other| self.broken_part(other.pos, other.state));
+        let hit_is_main = pair.is_none_or(|other| other.hit_is_main);
+        self.out.broken = Some(Broken {
+            hit,
+            other,
+            hit_is_main,
+        });
+        let [first, last] = if hit_is_main {
+            [other, Some(hit)]
+        } else {
+            [Some(hit), other]
+        };
+        for part in [first, last].into_iter().flatten() {
+            if part.left != part.state {
+                let flags = BlockUpdateFlags::ALL;
+                self.write(WriteKind::Set, part.pos, part.left, flags, CASCADE_LIMIT);
+            }
+        }
+    }
+
+    fn broken_part(&self, pos: BlockPos, state: BlockStateId) -> BrokenPart {
+        let left = if self.facts.is_air(state) {
+            state
+        } else {
+            self.facts.legacy_block_of_fluid(state)
+        };
+        BrokenPart { pos, state, left }
+    }
+
     pub(crate) fn place(&mut self, place: PlaceInput<'_, impl Occupants>) {
         let result = self.resolve_place(place);
         self.report(result);
@@ -520,11 +542,7 @@ where
 
     fn resolve_place(
         &mut self,
-        PlaceInput {
-            write,
-            limit,
-            bodies,
-        }: PlaceInput<'_, impl Occupants>,
+        PlaceInput { write, bodies }: PlaceInput<'_, impl Occupants>,
     ) -> Result<bool, WriteRefusal> {
         let behaviour = self.behaviour;
         let placement = behaviour.place(&write.request, |at| self.state(at))?;
@@ -533,7 +551,12 @@ where
         if self.obstructed(target, placement.state, write, bodies) {
             return Err(WriteRefusal::Obstructed);
         }
-        Ok(self.set(target, placement.state, BlockUpdateFlags::ALL, limit))
+        Ok(self.set(
+            target,
+            placement.state,
+            BlockUpdateFlags::ALL,
+            CASCADE_LIMIT,
+        ))
     }
 
     fn obstructed(

@@ -8,5 +8,4 @@ pub use block_drops::ItemDropped;
 pub use block_drops::NoBlockLoot;
 pub use voxel_update::BlockChange;
 pub use voxel_update::BlockPlaced;
-pub use voxel_update::BlockSetRequest;
 pub use voxel_update::VoxelUpdateSet;

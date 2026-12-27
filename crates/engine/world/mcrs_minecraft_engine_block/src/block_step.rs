@@ -8,9 +8,7 @@ use mcrs_minecraft_block_behaviour::{BlockBehaviour, KnownStates, WorldFacts, Wo
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{
-    BlockDrops, BlockPlaced, BlockSetRequest, DroppingBlock, ItemDropped,
-};
+use mcrs_minecraft_engine_block_update::{BlockDrops, BlockPlaced, DroppingBlock, ItemDropped};
 use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
@@ -27,13 +25,15 @@ use mcrs_minecraft_random_tick::{Footprints, GameTick, RandomPicks, ShardId, Spr
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, CellWrite, Env, KernelConfig, Message, PlaceInput, PlaceWrite, SectionProperties,
-    SimulatedSections, StepAt, StepError, StepOutput, StepReport, StepState, TileRun, TileScratch,
+    BlockShard, BreakInput, CellWrite, Env, KernelConfig, PlaceInput, PlaceWrite,
+    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepReport, StepState,
+    TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, VanillaOrder};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
+use crate::block_turn::BlockBreak;
 use crate::block_update::{BroadcastMarks, StepBlockEntities, replaces_block};
 use crate::cell_volume::CellVolume;
 
@@ -93,7 +93,6 @@ impl BlockSimulation {
 pub(crate) struct StepScratch {
     pub(crate) tiles: TileScratch<WorldKinds>,
     pub(crate) out: StepOutput<WorldKinds>,
-    pub(crate) inbound: Vec<Message<WorldKinds>>,
     pub(crate) random_seed: Option<StreamSeed>,
     pub(crate) random_listing: RandomListing,
 }
@@ -114,10 +113,6 @@ impl<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> Kernel<'_, B> {
 
     pub(crate) fn turn(&mut self, time: i64) -> Moment {
         self.simulation.turn(time)
-    }
-
-    pub(crate) fn definitions(&self) -> &Blocks {
-        &self.definitions
     }
 
     pub(crate) fn stepper<'a, 'v, 'c>(
@@ -144,7 +139,7 @@ pub(crate) struct Stepper<'a, 'v, 'c, B> {
     pub(crate) rules: &'a BlockRules<B>,
     shard: &'a mut BlockShard<WorldKinds>,
     scheduled: &'a mut ScheduledTicks,
-    definitions: &'a Blocks,
+    pub(crate) definitions: &'a Blocks,
     config: KernelConfig,
 }
 
@@ -158,9 +153,9 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         });
     }
 
-    pub(crate) fn phase(&mut self, at: StepAt, inbound: &[Message<WorldKinds>]) {
+    pub(crate) fn phase(&mut self, at: StepAt) {
         let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let stepped = mcrs_minecraft_simulation::step(
+        let done = env(&facts, self.rules, &self.config).step(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -168,16 +163,15 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             },
             at,
             &mut self.volume,
-            &env(&facts, self.rules, &self.config),
-            inbound,
+            &[],
             self.out,
         );
-        report_input(stepped);
+        report_input(done);
     }
 
     pub(crate) fn write(&mut self, now: GameTick, cells: &[CellWrite]) {
         let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let written = mcrs_minecraft_simulation::write_cells(
+        let done = env(&facts, self.rules, &self.config).write_cells(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -185,17 +179,15 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             },
             now,
             &mut self.volume,
-            &env(&facts, self.rules, &self.config),
             cells,
-            BlockSetRequest::RECURSION_LIMIT,
             self.out,
         );
-        report_input(written);
+        report_input(done);
     }
 
     pub(crate) fn place(&mut self, now: GameTick, write: &PlaceWrite, bodies: &LiveBodies) {
         let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        let placed = mcrs_minecraft_simulation::place(
+        let done = env(&facts, self.rules, &self.config).place(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -203,15 +195,36 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             },
             now,
             &mut self.volume,
-            &env(&facts, self.rules, &self.config),
-            PlaceInput {
-                write,
-                limit: BlockSetRequest::RECURSION_LIMIT,
-                bodies,
+            PlaceInput { write, bodies },
+            self.out,
+        );
+        report_input(done);
+    }
+
+    pub(crate) fn break_block(&mut self, now: GameTick, hit: &BlockBreak) {
+        let facts = WorldFacts::new(self.definitions, &self.rules.known);
+        let done = env(&facts, self.rules, &self.config).break_block(
+            StepState {
+                shard: self.shard,
+                block_ticks: &mut self.scheduled.block_ticks,
+                fluid_ticks: &mut self.scheduled.fluid_ticks,
+            },
+            now,
+            &mut self.volume,
+            BreakInput {
+                pos: hit.pos,
+                expected: hit.expected,
             },
             self.out,
         );
-        report_input(placed);
+        report_input(done);
+    }
+
+    pub(crate) fn block_before(&self, pos: BlockPos) -> Option<BlockStateId> {
+        match self.out.writes.iter().find(|write| write.pos == pos) {
+            Some(write) => Some(write.old),
+            None => self.volume.view.block(pos).ok(),
+        }
     }
 
     pub(crate) fn random_step<S: Spread>(
@@ -221,7 +234,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         run: TileRun<WorldKinds, S>,
     ) {
         let facts = WorldFacts::new(self.definitions, &self.rules.known);
-        mcrs_minecraft_simulation::random_step(
+        env(&facts, self.rules, &self.config).random_step(
             StepState {
                 shard: self.shard,
                 block_ticks: &mut self.scheduled.block_ticks,
@@ -229,7 +242,6 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             },
             now,
             &mut self.volume,
-            &env(&facts, self.rules, &self.config),
             picks,
             self.out,
             run,

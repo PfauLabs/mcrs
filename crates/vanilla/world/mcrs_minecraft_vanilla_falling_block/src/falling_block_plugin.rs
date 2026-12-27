@@ -10,7 +10,6 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
@@ -91,7 +90,6 @@ impl FallingBlockPlugin {
 impl Plugin for FallingBlockDimensionPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<FallRequest>()
-            .add_message::<BlockSetRequest>()
             .add_message::<ColumnChange>()
             .configure_sets(
                 FixedUpdate,

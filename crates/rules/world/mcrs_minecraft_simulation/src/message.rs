@@ -96,6 +96,18 @@ pub struct CellWrite {
     pub flags: BlockUpdateFlags,
 }
 
+impl CellWrite {
+    #[must_use]
+    pub fn set(pos: BlockPos, state: BlockStateId) -> Self {
+        Self {
+            pos,
+            state,
+            kind: WriteKind::Set,
+            flags: BlockUpdateFlags::ALL,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlaceWrite {
     pub request: PlaceRequest,

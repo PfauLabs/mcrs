@@ -133,12 +133,7 @@ fn block_at(server: &mut PlayServer, pos: BlockPos) -> Option<BlockStateId> {
 }
 
 fn place(server: &mut PlayServer, pos: BlockPos, state: BlockStateId) {
-    let world = server.world();
-    let dimension = world
-        .query_filtered::<Entity, With<Dimension>>()
-        .single(world)
-        .unwrap();
-    write_block(server, dimension, pos, state, BlockUpdateFlags::all());
+    write_block(server.world(), pos, state, BlockUpdateFlags::all());
 }
 
 fn falling_block_add(seen: &[Seen], start: DVec3) -> usize {

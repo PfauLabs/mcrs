@@ -117,13 +117,7 @@ pub(super) fn placer_in(
         .insert(ColumnStreams::subscribed_to([ColumnPos::from(ground)]));
     add_section(&mut server, dimension, ground);
     let state = stone(&mut server);
-    write_block(
-        &mut server,
-        dimension,
-        ground,
-        state,
-        BlockUpdateFlags::all(),
-    );
+    write_block(server.world(), ground, state, BlockUpdateFlags::all());
     ticks(&mut server, 2);
     let world = server.world();
     world
@@ -241,9 +235,8 @@ fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
         (BlockUpdateFlags::empty(), ColumnAudience::Newcomers),
     ];
     for (flags, audience) in cases {
-        let (mut server, placer, ground) = placer_beside(|_| BlockPos::new(8, 64, 8));
-        let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
-        write_block(&mut server, dimension, ground, BlockStateId::AIR, flags);
+        let (mut server, _, ground) = placer_beside(|_| BlockPos::new(8, 64, 8));
+        write_block(server.world(), ground, BlockStateId::AIR, flags);
         let heard: Vec<ColumnAudience> = ticks(&mut server, 2)
             .iter()
             .filter_map(|out| match out {
@@ -428,14 +421,7 @@ fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     let refused = send(&mut server, &placer, &use_on(ground, Direction::Up, 3));
     assert_refused_with_a_refresh(&refused, stone, 3);
 
-    let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
-    write_block(
-        &mut server,
-        dimension,
-        ground,
-        dirt,
-        BlockUpdateFlags::all(),
-    );
+    write_block(server.world(), ground, dirt, BlockUpdateFlags::all());
     ticks(&mut server, 2);
     let placed = send(&mut server, &placer, &use_on(ground, Direction::Up, 4));
     assert_eq!(placed.watcher, [format!("block_update 65 {poppy}")]);

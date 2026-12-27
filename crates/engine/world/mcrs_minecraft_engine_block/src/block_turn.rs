@@ -9,12 +9,20 @@ use mcrs_minecraft_engine_block_update::BlockBroken;
 use mcrs_minecraft_simulation::{CellWrite, PlaceWrite};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
+use smallvec::SmallVec;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum BlockTurn {
     Break(BlockBreak),
     Place(PlaceWrite),
-    Write(Vec<CellWrite>),
+    Write(SmallVec<[CellWrite; 2]>),
+}
+
+impl BlockTurn {
+    #[must_use]
+    pub fn set(pos: BlockPos, state: BlockStateId) -> Self {
+        Self::Write(SmallVec::from_iter([CellWrite::set(pos, state)]))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,8 +94,8 @@ pub(crate) struct BrokenBlocks {
 }
 
 impl BrokenBlocks {
-    pub(crate) fn extend(&mut self, broken: Option<BlockBroken>) {
-        self.pending.extend(broken);
+    pub(crate) fn push(&mut self, broken: BlockBroken) {
+        self.pending.push_back(broken);
     }
 }
 

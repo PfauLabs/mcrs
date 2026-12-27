@@ -21,6 +21,13 @@ pub struct Placement {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OtherPart {
+    pub pos: BlockPos,
+    pub state: BlockStateId,
+    pub hit_is_main: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteKind {
     Set,
     Adapt { listed: PropertySet },

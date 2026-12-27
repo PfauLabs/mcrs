@@ -1,13 +1,13 @@
 use crate::PlaceWrite;
 use crate::chain::{Chain, ChainLimit};
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_random_tick::{GameTick, PrecipitationHit, SequenceClock, ShardId};
+use mcrs_minecraft_random_tick::{GameTick, PrecipitationHit, SequenceClock};
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::CollectScratch;
 use mcrs_minecraft_simulation_queue::EventQueue;
 use mcrs_minecraft_simulation_queue::{Collected, TickQueue};
 use mcrs_minecraft_volume::PaletteBuffer;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BlockStateId};
 use rustc_hash::FxHashSet;
 
 pub struct BlockShard<K: Kinds> {
@@ -95,17 +95,14 @@ pub struct StepAt {
     pub phase: Phase,
 }
 
-pub struct Env<'a, F, B, P> {
-    pub partition: ShardId,
-    pub facts: &'a F,
-    pub behaviour: &'a B,
-    pub policy: &'a P,
-    pub config: &'a KernelConfig,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct PlaceInput<'a, O> {
     pub write: &'a PlaceWrite,
-    pub limit: u16,
     pub bodies: &'a O,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BreakInput {
+    pub pos: BlockPos,
+    pub expected: Option<BlockStateId>,
 }

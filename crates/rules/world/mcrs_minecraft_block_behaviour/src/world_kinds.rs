@@ -1,6 +1,6 @@
 use crate::BlockFacts;
 use mcrs_minecraft_block::block_schema::PropertyValue;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags, FluidState};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
@@ -193,12 +193,15 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
         let level = if fluid.source {
             0
         } else {
-            8_u8.saturating_sub(fluid.level).max(1)
+            match FluidState::FULL.saturating_sub(fluid.level) {
+                0 => FluidState::FULL,
+                level => level,
+            }
         };
         entry
             .with(
                 entry.default_state_id,
-                "level",
+                FluidState::LEVEL,
                 &PropertyValue::Int(i32::from(level)),
             )
             .unwrap_or(entry.default_state_id)

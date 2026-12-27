@@ -10,14 +10,11 @@ use bevy_ecs::message::{Message, MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
-use bevy_math::{DVec3, IVec3};
+use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::block_schema::PropertyValue;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks, FluidState};
-use mcrs_minecraft_block_behaviour::{WriteKind, WriteRefusal};
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks};
 use mcrs_minecraft_block_break::{Dig, Finish};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, DisconnectCause, OutboundPlayerPacket,
@@ -42,17 +39,14 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
-use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_simulation::CellWrite;
+use mcrs_minecraft_simulation::{Broken, BrokenPart};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 use rustc_hash::FxHashMap;
-use smallvec::SmallVec;
 
 const BREAK_EVENT: i32 = 2001;
-const HIGHEST_STAYING_LEVEL: i32 = 8;
 pub(crate) const DESTRUCTION_NONE: i8 = -1;
 
 #[derive(Message, EntityEvent, Clone, Copy, Debug)]
@@ -180,46 +174,6 @@ pub fn block_or_void(
     }
 }
 
-struct OtherPart {
-    pos: BlockPos,
-    hit_is_main: bool,
-}
-
-fn other_part(blocks: &BlockDefinitions, state: BlockStateId, pos: BlockPos) -> Option<OtherPart> {
-    let entry = blocks.owner(state)?;
-    let text = |property: &str| match entry.value_of(state, property) {
-        Some(PropertyValue::Str(value)) => Some(value.as_ref()),
-        _ => None,
-    };
-    let facing = || {
-        Direction::ALL
-            .into_iter()
-            .find(|direction| Some(direction.name()) == text("facing"))
-            .map(|direction| direction.normal())
-    };
-    let (pos, hit_is_main) = match (text("half"), text("part")) {
-        (Some("upper"), _) => (pos - IVec3::Y, true),
-        (Some("lower"), _) => (pos + IVec3::Y, false),
-        (_, Some("foot")) => (pos + facing()?, true),
-        (_, Some("head")) => (pos - facing()?, false),
-        _ => return None,
-    };
-    Some(OtherPart { pos, hit_is_main })
-}
-
-fn paired_part(
-    block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
-    blocks: &BlockDefinitions,
-    hit: BlockStateId,
-    pos: BlockPos,
-) -> Option<(OtherPart, BlockStateId)> {
-    let other = other_part(blocks, hit, pos)?;
-    let state = block_at(other.pos)?;
-    let answers = other_part(blocks, state, other.pos)?.pos == pos;
-    let same = blocks.block_index(state) == blocks.block_index(hit);
-    (answers && same).then_some((other, state))
-}
-
 pub(crate) fn level_event(effect: i32, pos: BlockPos, effect_data: i32) -> PacketPayload {
     PacketPayload::LevelEvent(ClientboundLevelEvent {
         effect,
@@ -233,72 +187,28 @@ fn break_event(pos: BlockPos, state: BlockStateId) -> PacketPayload {
     level_event(BREAK_EVENT, pos, i32::from(state.number()))
 }
 
-fn state_after_break(blocks: &BlockDefinitions, old: BlockStateId) -> Option<BlockStateId> {
-    let owner = blocks.block_index(old);
-    if owner == Some(Block::Water.id()) || owner == Some(Block::Lava.id()) {
-        let entry = blocks.owner(old)?;
-        return match entry.value_of(old, FluidState::LEVEL) {
-            Some(PropertyValue::Int(level)) if *level > HIGHEST_STAYING_LEVEL => entry.with(
-                old,
-                FluidState::LEVEL,
-                &PropertyValue::Int(HIGHEST_STAYING_LEVEL),
-            ),
-            _ => None,
-        };
-    }
-    Some(match blocks.state(old).fluid {
-        Some(fluid) if fluid.fluid == Fluid::Water.id() => {
-            blocks.default_state_of(Block::Water.id())
-        }
-        _ => BlockStateId::AIR,
-    })
-}
-
-pub(crate) fn plan_break(
-    hit: &BlockBreak,
+pub(crate) fn send_break_events(
+    broken: &Broken,
     breaker: PlayerSession,
-    view: &impl BlockVolume,
-    definitions: &BlockDefinitions,
     packets: &mut MessageWriter<OutboundPlayerPacket>,
     changes: &mut MessageWriter<ColumnChange>,
-) -> Result<SmallVec<[CellWrite; 2]>, WriteRefusal> {
-    let state = block_or_void(view, definitions, hit.pos)?;
-    if hit.expected.is_some_and(|expected| expected != state) {
-        return Ok(SmallVec::new());
-    }
-    let hit_part = (hit.pos, state);
-    let mut events: SmallVec<[(BlockPos, BlockStateId); 3]> = SmallVec::new();
-    events.push(hit_part);
-    let mut parts: SmallVec<[(BlockPos, BlockStateId); 2]> = SmallVec::new();
-    parts.push(hit_part);
-    if let Some((other, other_state)) =
-        paired_part(|pos| view.block(pos).ok(), definitions, state, hit.pos)
-    {
-        let part = (other.pos, other_state);
-        events.push(part);
-        parts.insert(usize::from(!other.hit_is_main), part);
-        let main = if other.hit_is_main {
-            events.push(hit_part);
-            hit_part
-        } else {
-            part
-        };
-        packets.write(to(breaker, break_event(main.0, main.1)));
-    }
-    for (pos, state) in events {
-        changes.write(observed(pos, break_event(pos, state), Some(breaker)));
-    }
-    Ok(parts
-        .into_iter()
-        .filter_map(|(pos, old)| {
-            Some(CellWrite {
-                pos,
-                state: state_after_break(definitions, old)?,
-                kind: WriteKind::Set,
-                flags: BlockUpdateFlags::ALL,
-            })
-        })
-        .collect())
+) {
+    let event = |part: &BrokenPart| break_event(part.pos, part.state);
+    let mut observe = |part: &BrokenPart| {
+        changes.write(observed(part.pos, event(part), Some(breaker)));
+    };
+    observe(&broken.hit);
+    let Some(other) = &broken.other else {
+        return;
+    };
+    observe(other);
+    let main = if broken.hit_is_main {
+        observe(&broken.hit);
+        &broken.hit
+    } else {
+        other
+    };
+    packets.write(to(breaker, event(main)));
 }
 
 #[expect(
