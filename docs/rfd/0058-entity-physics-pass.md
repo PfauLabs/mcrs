@@ -55,8 +55,8 @@ Each statement is a read of the code unless it says otherwise.
 - A block write of a system is a turn of `apply_blocks`. A placement or a break of a player
   is in the world before the next packet of the dimension ([RFD 65](0065-block-rules-and-placement-writes.md)).
   `run_block_simulation` runs the block ticks in `TickSet::WorldWrite`. So the pass and the AI
-  read the blocks of the end of the previous tick with the writes of the players of this tick. The pass
-  also reads the cells that the falling blocks of this tick left.
+  read the blocks of the end of the previous tick with the writes of the players of this tick. A
+  fall starts just after the block tick, so the pass of the next tick reads the cell that it left.
 - The AI applies a decision in the tick in which it makes it. It runs after `TickSet::ClientInput`
   and before `TickSet::Simulate` (AIT-LAG-013).
 - No crate has a passenger or a vehicle relation.
@@ -532,10 +532,13 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
     teleported or got a new scale after the last rebuild, or that moved more than 1 block. The motion
     crate writes it, and the rebuild clears it;
   - each player of the dimension is tested at its current position, without the grid;
-  - the falling blocks and the primed TNT, which have no row. An attack does not need them.
+  - the bodies with the component `BlocksPlacement` that have no row, for example the falling blocks and
+    the primed TNT. The kind of an entity gives the component
+    ([RFD 65](0065-block-rules-and-placement-writes.md)). An attack does not need them. A placement ignores
+    each body of the three other sources that does not have the component.
 - The test of the positions of the players costs about 4 us for 2000 players in one dimension,
   measured on an M4 Max. Each placement and each sweep pays it.
-- A placement also tests the position of each falling block and each primed TNT, before it calculates
+- A placement also tests the position of each such body with no row, before it calculates
   a box. 2000 falling blocks in one dimension add about 4.5 us to one placement.
 
 - `mcrs_minecraft_engine_body_query` is a crate because users take the motion crate without this

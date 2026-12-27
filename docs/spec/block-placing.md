@@ -353,6 +353,9 @@ experience orb, a snowball, an item frame, an interaction, a marker, a block dis
 area effect cloud. Section 11 (U13) states the conflict for the armor stand, the minecarts, the boats,
 the end crystal and the falling block. Experiment E57.
 
+Note: mcrs has no minecarts, no boats and no end crystals at present. No input reaches these rows of the
+list, so they are not a deviation. Each of these kinds is a blocker from the change that adds it.
+
 **PLC-ENT-002** (`black_box_confirmed`, semantic). The placer is also a blocker. The box
 of a player that stands is 0.6 wide and 1.8 high, with the position at the centre of its bottom.
 

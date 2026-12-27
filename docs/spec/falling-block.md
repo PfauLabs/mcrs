@@ -229,8 +229,22 @@ minimum `y` of a dimension falls out of the world (FBK-TCK-005).
    state is `S`, with the property `waterlogged` false when `S` has it. Its start position is
    `(x, y, z)`. Its drop flag is true. Its break flag is the value of FBK-TRG-001.
 
+The start is a part of the scheduled tick of FBK-TRG-004. No other action comes between the test of that
+rule and step 1, so the position still holds `S` at step 1. When an implementation makes the start later,
+it must read the position again. When the position does not hold `S`, the start does not occur: no block
+changes, and no falling block appears.
+
+The start runs at the current game time `g` of the scheduled tick. A tick with the delay `d` that step 1
+causes is due at `g + d` (`block-simulation.md`, SIM-TICK-003).
+
 The shape updates of step 1 schedule the tick of a gravity block above (FBK-TRG-003). Thus a column
-of gravity blocks falls one block after the other, 2 ticks apart.
+of gravity blocks falls one block after the other, 2 ticks apart. This is the case when only the lowest
+block has a pending tick.
+
+A later scheduled tick of the same server tick reads the position after step 1. Thus a full column can
+start to fall in one server tick. This occurs when the ticks of all its blocks are due in that tick and run
+from the lowest block up. An example is a column of sand over air that one `fill` command
+places. D3 states the difference of mcrs.
 
 The new falling block takes its first tick (FBK-TCK-001) in the same server tick, after the block
 ticks (PHY-ORD-010). A viewer observes this:
@@ -344,7 +358,8 @@ this velocity only when the falling block stays, that is, when the target cell h
 - When the target cell holds `moving_piston`, nothing else occurs. The falling block stays, and it
   can land in a later tick.
 - When the break flag is true, FBK-LND-005 applies.
-- When the conditions of FBK-LND-002 are true, the carried state becomes a block (FBK-LND-004).
+- When the conditions of FBK-LND-002 are true, the carried state becomes a block (FBK-LND-004). When the
+  world refuses that block, FBK-LND-006 applies.
 - Otherwise, the falling block breaks into its item (FBK-LND-006).
 
 In each case except the first, the server removes the falling block in this tick.
@@ -409,6 +424,20 @@ block, the server does these steps:
 5. When the block of the carried state is a concrete powder, and the concrete condition is true,
    set the target cell to the default state of its concrete (FBK-TRG-002), with the flags 3.
 6. When the carried state is an anvil, apply FBK-LND-007.
+
+The landing runs at the current game time `g` of its server tick. A tick with the delay `d` that the set
+causes is due at `g + d` (`block-simulation.md`, SIM-TICK-003). Thus a gravity block that lands has its
+own scheduled tick at `g + 2`. In the reference, the landing comes after the scheduled ticks of its server
+tick. The order of the landing and these ticks in one server tick has the kind unspecified.
+
+When the world refuses the set of step 2, the falling block breaks into its item (FBK-LND-006), and no
+packet of FBK-NET-002 goes out. The world refuses the set in these cases:
+
+- The target cell is outside the world height. For example, a falling block lands on a block in the
+  highest layer `min + height - 1` (FBK-TCK-005).
+- The target cell already holds an equal state.
+
+D2 states the difference of the reference for a falling block that makes no drop.
 
 The concrete condition is true when one of these is true:
 
@@ -515,6 +544,34 @@ the break and the drop. The drop of FBK-LND-006 also sends the spawn bundle of t
 - **Visible to the client**: yes. The viewer can see the powder for one tick before the concrete.
 - **Test**: a differential test compares the state of the target cell at the end of the tick, not
   the state in the first `block_update`.
+
+**D2.**
+
+- **Rule**: FBK-LND-001 and FBK-LND-004, a set that the world refuses.
+- **Reference**: when the drop flag or the game rule `minecraft:entity_drops` is false, the reference does not
+  remove the falling block. It stays on the ground and tries to land again in each tick. When it can make
+  a drop, the reference agrees with the rule.
+- **Reason**: an accident. Each other landing with no drop removes the falling block.
+- **Visible to the client**: yes. In the reference, the falling block stays at its place until a time
+  limit or a change of the world ends it.
+- **Bug reference**: none.
+- **Test**: a differential test lands no falling block at a refused cell with a drop flag or a game rule
+  that is false.
+
+**D3.**
+
+- **Rule**: FBK-SPN-001.
+- **Reference**: the start occurs inside the scheduled tick, and the falling block takes its first tick in
+  the same server tick.
+- **Reason**: the owner decided that a fall starts just after the block ticks of its server tick. A plugin
+  can then cancel each start before the block leaves its position.
+- **Visible to the client**: yes, in two cases:
+  - A full column with ticks that are due in one server tick falls 2 ticks apart, not in one tick.
+  - The falling block takes its first tick in the next server tick. Thus its age is 0 at the end of the
+    tick of the start, and it lands one tick later.
+- **Bug reference**: none.
+- **Test**: a differential test starts a fall of one block. It counts the ticks from the first move, not from
+  the start.
 
 ### 9.2 Kept by the owner
 

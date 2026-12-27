@@ -398,6 +398,12 @@ holds stone, so the stone breaks. Observed (`block-connections.md`, E13): one pl
 the top face of stone and then breaks the stone, with no tick between the requests. The torch breaks
 and drops one item.
 
+The turn runs at the game time of the previous server tick (`block-simulation.md`, SIM-TICK-001). Let `g` be
+the game time of the server tick that follows the turn. A scheduled tick with the delay `d` that the
+break causes is due at `g - 1 + d` (SIM-TICK-003). Thus a tick with the delay 1 runs in that server tick.
+A block of sand above the broken block has the delay 2, and it starts to fall at `g + 1`. This paragraph
+is `source_suggested`, confidence high. See experiment E66.
+
 ## 7. Survival mode
 
 The rules of this section apply in survival mode. The checks of section 3 apply to each action
@@ -481,6 +487,16 @@ acknowledgement, and the dig continues. A start action does not end the delayed 
 and the delayed break then both do their steps in each tick. Section 8, entries D3 and D5, record
 the reference behaviour. See experiment E45.
 
+The delayed break breaks the block inside a server tick, at the current game time `g`. A scheduled tick
+with the delay `d` that the break causes is due at `g + d` (`block-simulation.md`, SIM-TICK-003). Thus a
+tick with the delay 1 runs in the next server tick, one tick later than for a request
+(BRK-TCK-001). The server does the steps also while the server is frozen, and the game time then does
+not advance (SIM-TICK-004). See experiment E66.
+
+In the reference, the break comes after the scheduled ticks, the random ticks and the block events of its
+server tick. The order of the break and these ticks in one server tick has the kind unspecified. The
+due times above do not depend on it.
+
 **BRK-SRV-010** (`black_box_confirmed`, semantic). In each of these cases, a finish action gets only
 one acknowledgement, and the block stays:
 
@@ -522,6 +538,21 @@ sends no `block_update` for it. See experiment E60.
 exists. The observer gets the packets of BRK-SRV-006. With no dig, an abort action out of reach gets
 only the acknowledgement, and the observer gets nothing. The vanilla client sends such an abort
 action when the player moves away from the block. See experiment E61.
+
+**BRK-SRV-017** (`source_suggested`, semantic, confidence medium). A change of the game mode does not
+end a delayed break. The stages continue. At a progress of 1 or more, the server uses the game mode of
+that time:
+
+| Game mode at the break | Result |
+|------------------------|--------|
+| survival | the survival break of BRK-SRV-009 |
+| creative, with no refusal of section 3.2 | the block breaks. Nothing drops from the loot table, and the main-hand item takes no damage |
+| creative, with the refusal of BRK-REF-002 or BRK-REF-003 | the block stays |
+| adventure, with an item that permits the break (BRK-REF-001) | the block breaks as in survival mode |
+| adventure with no such item, and spectator | the block stays |
+
+When the block stays, nothing drops, the server sends no packet, and the delayed break ends. See
+experiment E67.
 
 ### 7.3 Progress
 
@@ -721,6 +752,46 @@ break, as BDR-ORD-001 of `block-drops.md` states. See experiment E63.
 - **Test**: a differential test compares the progress only with inputs that do not change, and
   accepts a stage one tick later than the reference.
 
+### 8.2 Known defects
+
+The entries of this part are not deviations. Each entry states a known defect of mcrs. The parts of an
+entry are those of `block-placing.md`, section 10.2.
+
+**D6.**
+
+- **Rule**: BRK-PRG-002, BRK-PRG-003, BRK-ITM-002 and BRK-LOOT-001.
+- **Reference**: the main-hand item gives the break speed. It also decides the harvest, and the loot table
+  reads it.
+- **Defect**: mcrs ignores the held tool. The speed of the main-hand item is always 1. A block that needs
+  the correct tool is never harvested. The loot table gets the empty stack.
+- **Cases**:
+  - Stone with an iron pickaxe. The reference breaks it with the speed 6 and drops `cobblestone`. In mcrs,
+    it breaks as with an empty hand and drops nothing.
+  - Dirt with an iron shovel. The reference breaks it with the speed 6. In mcrs, it breaks with the speed 1
+    and drops `dirt`.
+  - Grass block with a Silk Touch tool. The reference drops `grass_block`. In mcrs, it drops `dirt`.
+- **Visible to the client**: yes. The client calculates its progress with the tool (CBK-SRV-003). It
+  finishes the dig first, and the server then makes a delayed break.
+- **Bug reference**: none.
+- **Test**: a differential test of a survival break uses an empty hand.
+- **Removal**: the rate and the harvest read the held stack, and the loot table gets it as its tool.
+
+**D7.**
+
+- **Rule**: BRK-SRV-017, BRK-REF-001 to BRK-REF-003.
+- **Reference**: at the progress of 1, a delayed break applies the refusals of the game mode of that time.
+- **Defect**: mcrs does not implement the refusals BRK-REF-002 and BRK-REF-003. In adventure mode, the
+  delayed break ends with no packet, also with an item that permits the break (BRK-REF-001).
+- **Cases**:
+  - The game mode changes to creative during a delayed break, and the player holds a sword. In the
+    reference, the block stays. In mcrs, the block breaks with no drops.
+  - The game mode changes to adventure, and the held item permits the break. The reference breaks the
+    block. In mcrs, the block stays.
+- **Visible to the client**: yes. The block differs, and an observer gets other packets.
+- **Bug reference**: none.
+- **Test**: a differential test holds no such item when the game mode changes during a delayed break.
+- **Removal**: mcrs implements the refusals of section 3, and the delayed break applies them.
+
 ## 9. Unresolved
 
 - **U7**: a position in reach in a chunk that is not loaded. The only tested position was also out of
@@ -756,4 +827,6 @@ Before each step, set the block with `setblock`, and read the packets that arriv
 | E63 | Break a creaking heart with `natural=true` 20 times with an iron axe, with Silk Touch and without it. Break one with `natural=false`. Sum the values of the experience orbs. | BRK-LOOT-006 |
 | E64 | Set a piston with `extended=true` and `facing=up`, and a piston head with `facing=up` and `type=normal` on it. Send the start action on the head. Repeat with a head with `facing=north`. Read the blocks. | BRK-PRT-007 |
 | E65 | Set `fire` and `soul_fire` with `setblock`. Send the start action on each. Read the packets of the breaker and of the observer. | BRK-BRK-009 |
+| E66 | Put sand on stone. Break the stone with a finish action at a progress of 0.7 or more. Count the ticks from `level_event` for the stone to `add_entity` of the falling block. Repeat with a delayed break (E45). The delayed break gives one tick more. | BRK-TCK-001, BRK-SRV-009 |
+| E67 | Make a delayed break on stone (E45). Before the progress is 1, change the game mode of the breaker with `gamemode`. Do this for creative, adventure and spectator. Read the block, the item entities and the packets of the observer. | BRK-SRV-017 |
 

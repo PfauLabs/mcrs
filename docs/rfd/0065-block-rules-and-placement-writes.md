@@ -18,6 +18,10 @@ The maintainer decided these points:
 - Each placement and each break of a player completes with its cascade before the server handles the
   next packet of the dimension.
 - The kernel has one turn for each player action and one block tick for each server tick.
+- The phase of the tick gives the game time of a turn. The caller of a turn states no time.
+- A fall starts in the tick of its request, just after the block tick.
+- The kind of an entity states if its body stops a placement. A plugin can change that.
+- An explosion or a plugin can break a block with no player.
 - The kernel completes the cascade of each write before the next write.
 - The overlay of pending writes serves the break systems only (superseded, see below).
 - The engine block simulation plugin owns the bake of the block rules (superseded, see below).
@@ -59,10 +63,12 @@ these steps:
 2. For a break, it sends the effects and rolls the drops from the outcome of the kernel. A loot
    condition reads both halves of a door or a plant as they were before the break. The output of the
    kernel holds the old state of each written position, so the roll needs no copy of the world.
+   "One break contract" states who gets the effects.
 3. It removes each replaced block entity.
 4. It sends `BlockPlaced` and the drops of the cascades.
 5. For a break that changed the world, it triggers the event `BlockBroken` with the rolled drops. An
-   observer of the engine sends these drops. A break that changed nothing has no event and no drops.
+   observer can change the field `drops`. The turn sends the drops after all observers of the event.
+   A break that changed nothing has no event and no drops.
 6. It gives a `TurnReport` or a `TurnError` to the answer system of the caller, when there is one.
 
 One turn is one registered Bevy system, `take_turn`. The block tick is another system. Both use the
@@ -72,6 +78,9 @@ An observer of `BlockBroken` can queue a turn, for example to break the rest of 
 at once, and its caller gets the result at once. Its own `BlockBroken` waits in the queue
 `BrokenBlocks` until the current event ends. So a chain of 1000 breaks does not nest, and it does not
 use the stack. All these events run before the next packet.
+
+An earlier version sent the drops from an observer of the engine. Bevy gives no order to the observers
+of one event, so a change of `drops` in another observer had an effect only by chance.
 
 The write and its application are one operation. An earlier version of this section had a message for
 the write and a public command `run_block_ingress` that applied it. A caller that did not queue the
@@ -85,11 +94,25 @@ The block tick runs once in each server tick, in `TickSet::WorldWrite`: the sche
 the fluid ticks, the random ticks and the block events. It sends one broadcast of the changed blocks
 for the tick.
 
-A turn runs at the game time of the last block tick (`block-simulation.md`, SIM-TICK-001).
-`BlockSimulation` stores that time. Thus a tick that the action of a player schedules with a delay of 1
-runs in the same server tick. The turn of a command does the same,
-because the commands run before the block tick. A turn that a system queues after
-`TickSet::WorldWrite` schedules from the current tick. A frozen world needs no special case.
+The phase of the tick gives the game time of a turn. The game time advances at the start of the tick.
+`BlockSimulation` stores it there, and each turn reads the stored value:
+
+| Turn | It runs | Its game time |
+|---|---|---|
+| a packet, a command of a player or of the console | before the tick | the game time of the previous tick |
+| a delayed dig, a landing, a start of a fall, a turn of a plugin system | in the tick | the current game time |
+
+A scheduled tick with the delay `d` is due at the time of the turn plus `d`
+(`block-simulation.md`, SIM-TICK-003). Thus a tick that a packet schedules with a delay of 1 runs in the
+same server tick. A tick that a delayed dig schedules with a delay of 1 runs in the next server tick.
+The game gives the same due times (BRK-TCK-001, BRK-SRV-009, FBK-LND-004).
+
+**Superseded**: each turn had the time of the last block tick. That time is correct for a packet and for
+a command. It is wrong for a turn that runs in the tick, before the block tick. A delayed dig and a
+landing are such turns. Each tick that they scheduled came one tick early.
+
+The caller states no time, because a caller can state a wrong one. In a frozen world the game time does
+not advance, so the two values are equal. A frozen world needs no special case.
 
 The reasons:
 
@@ -99,9 +122,10 @@ The reasons:
 - Each later read, such as the next packet or a dig, reads the world. No reader needs an overlay.
 - The item of a placement changes with the result of its turn (PLC-TCK-007), so no item returns.
 
-One placement costs about 2.5 us and one break about 1.9 us, from the packet to the broadcast. The
-earlier batch took 1.8 us and 1.3 us. With 2000 players in the dimension, a placement costs 3.5 us
-more, because it tests the position of each player. The measurement used an Apple M4 Max and a release
+One placement costs about 2.4 us and one break about 1.6 us, from the packet to the broadcast. The
+earlier batch took 1.8 us and 1.3 us. With 2000 players in the dimension, a placement costs 4.4 us
+more, because it tests the position of each player. Each number is the minimum of 5 runs on a busy
+machine, and the runs differed by up to 2 times. The measurement used an Apple M4 Max and a release
 build without link-time optimization, with no sockets and no mobs.
 
 ### A placement is an input of the kernel
@@ -209,8 +233,17 @@ The trait `Occupants` of `mcrs_minecraft_collision_query` returns the boxes of t
 box, except the body with the UUID that the caller names. The kernel first tests the box of the placer
 from the request (PLC-TCK-004) and then asks for the other blockers. A kernel without entities takes
 `NoBodies`. The engine gives `LiveBodies` of `mcrs_minecraft_engine_body_query`, which reads the current
-boxes of the players that are not spectators and of the other blockers of PLC-ENT-001
-([RFD 58](0058-entity-physics-pass.md)).
+boxes of the bodies with the component `BlocksPlacement` ([RFD 58](0058-entity-physics-pass.md)). The
+component alone decides for a player, a mob and each other body. A spectator and a marker armor stand
+never stop a placement.
+
+`BlocksPlacement` of `mcrs_minecraft_entity_kind` states that a body stops a placement (PLC-ENT-001). The
+description of each entity kind gives the component: each living entity, players included, the falling
+block and primed TNT have it. The server has no boats, no minecarts and no end crystals. Each of these kinds gets the
+component in the change that adds the kind. A plugin can add the component to an entity or remove it.
+
+The reason: a list of kinds in the query of the engine is behaviour of the game in the wrong layer. A
+plugin with its own kind of entity cannot add a row to that list.
 
 The kernel counts the writes of its input that changed a block, and it keeps the first refusal. Both are
 fields of `StepReport`. The reasons of a refusal are `Unloaded`, `OutsideWorld`, `NotWritable` (the
@@ -264,7 +297,14 @@ nothing when the block is another one. The method does these steps:
 4. It writes the part that is not the main part, and then the main part.
 
 The kernel puts `Broken` in its output: the two parts with their old states and the states that they
-leave. The effects, the drops and `BlockBroken` come from this value. The vanilla hook reads
+leave. The effects, the drops and `BlockBroken` come from this value.
+
+The field `breaker` of `BlockBreak` and of `BlockBroken` is an `Option<Entity>`. An explosion or a
+plugin breaks a block with no player, and the value is then `None`. With a breaker, each other near
+viewer gets the effect, because the client of the breaker makes its own effect (BRK-BRK-004). With no
+breaker, each near viewer gets the effect.
+
+The vanilla hook reads
 `BlockParts` of `mcrs_minecraft_block_support`, one row for each state, so the turn reads no property
 by its name.
 
@@ -274,15 +314,25 @@ each block with the property `half`, also when a plugin had replaced the block r
 ### A falling block is a turn
 
 The start and the landing of a falling block each take a turn of `apply_blocks`. The turns run in the
-order of the positions. A landing reads the world at its turn. When an earlier landing filled the
-cell, the plugin decides the landing again from the world.
+order of the positions. Both run in the tick, so both have the current game time.
+
+**The start.** A fall starts in the tick of its request, just after the block tick. The set
+`FallingBlockSet::StartReview` is there, so a plugin can cancel the start. The start reads the cell at its
+turn. The fall starts only when the cell still holds the state of the request. A later scheduled tick of
+the same block tick, or a review system, can change the cell first.
+
+**The landing.** A landing reads the world at its turn. When an earlier landing filled the
+cell, the plugin decides the landing again from the world. When the world refuses the write, the falling
+block gives the item of FBK-LND-006. Without this rule, the block is lost: the entity is gone and no cell
+holds the block.
 
 An earlier version sent the message `BlockSetRequest`, and the next block tick applied it. Two defects
 followed:
 
 - The second landing on one cell had to imitate the write of the first one.
-- The write ran at the time of the next block tick, so a scheduled tick after it came one tick late. A
-  column of sand falls 2 ticks apart (FBK-SPN-001).
+- A start ran in the tick after its request, so each scheduled tick after it came one tick late. A
+  column of sand falls 2 ticks apart (FBK-SPN-001). A landing did not have this defect. It ran before the
+  block tick of the same server tick, so that block tick applied its write at the correct game time.
 
 The message is gone, so `apply_blocks` is the only way to write a block from a system.
 
@@ -360,8 +410,27 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
 `Changed<BlockRules<B>>` fires on a real change. The bake functions are a `BlockBake` resource that
 `BlockSimulationPlugin` inserts.
 
+## Open questions
+
+1. **For the owner: the first tick of a falling block.** The game starts a fall inside the scheduled tick,
+   and the falling block takes its first tick in the same server tick (FBK-SPN-001). In mcrs, the motion
+   pass runs before the block tick. Thus a falling block takes its first tick in the next server tick. It
+   lands one tick later than in the game. The alternatives are a first tick of the new
+   falling block just after its start, or an accepted deviation. `falling-block.md`, D3, records the
+   difference.
+2. **For the owner: a column of gravity blocks that is placed at once.** In the game, the scheduled ticks of
+   the blocks run in one block tick. Each one reads the cell that the block below left. The full
+   column starts in one tick. In mcrs, each start waits for the end of the block tick, so the blocks start
+   2 ticks apart. The alternative is an effect that the block rule emits and the kernel applies inside
+   the scheduled tick.
+3. **For the owner: a turn of a dig or of a landing before the block tick.** In the game, both run after the
+   block tick of their server tick. The due times are equal. Only a scheduled tick of the same server
+   tick sees the difference. Recommended answer: accept it (BRK-SRV-009, FBK-LND-004).
+
 ## Rejected options
 
+- The caller states the game time of its turn. The phase already fixes the time, so a second statement can
+  only be equal or wrong.
 - A placement bit in the update flags. The flags mirror the game; see "A placement is an input of the kernel".
 - The placement system calculates the final state and sends a plain set. The state misses the cascades
   of the earlier writes (PLC-TCK-002).

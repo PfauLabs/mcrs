@@ -165,10 +165,10 @@ this plugin. RFD 43, step 6, moves the plugin to `vanilla_worldgen_features`.
 | Crate | Layer, directory | Entries | It holds |
 |---|---|---|---|
 | `growth` (new) | 6, `crates/vanilla/world` | about 11 | the rules of the specification: the source table, the tree sets, the growth step, the tree growth, the bone meal test, the roll and the action, the grass attempts, the flower lists, the bake, the live volume, and `impl BlockBehaviour<K> for Growth`. No Bevy. |
-| `vanilla_growth` (new) | 6, `crates/vanilla/world` | about 4 | `GrowthPlugin`: the system that turns a bone meal use into a request to the step, and the system that applies the outcome. |
+| `vanilla_growth` (new) | 6, `crates/vanilla/world` | about 4 | `GrowthPlugin`: the observer that queues the turn of a bone meal use, and the answer system of that turn. |
 | `worldgen_feature_run` (new, step 6) | 4, `crates/rules/worldgen` | about 7 | the compiled feature dispatch: `generator`, `feature_compile`, `resolver`, `trees`, `beta_ores`, the error type, `lib` |
 | `block_behaviour` | 4, `crates/rules/world` | 6 to 10 | three aspect traits of the step world and the hook of a bone meal use |
-| `engine_block` | 5, `crates/engine/world` | 14 to 15 | the request of a bone meal use and its outcome |
+| `engine_block` | 5, `crates/engine/world` | no change | the variant of `BlockTurn` for a bone meal use |
 | `mcrs_minecraft_server` | 6 | 11 | the composed block contract in `vanilla_blocks.rs`; `GrowthPlugin` in the plugin group |
 
 The counts of `growth` and `vanilla_growth` are estimates by rule group. The step that makes a
@@ -245,28 +245,49 @@ The random tick reaches growth only through the one value `B` of `BlockSimulatio
 
 ### How a bone meal use reaches growth
 
-The constraints are three. The reads occur at the time of the use (GRO-PLC-003). Each set of a
+The constraints are four. The reads occur at the time of the use (GRO-PLC-003). Each set of a
 removal, a placement and a put back has its flag word, and a read sees the sets before it
-(GRO-TRE-005, GRO-BML-003). The item goes or stays in the same tick (GRO-BML-001). The step is
-the one mechanism that writes blocks with a flag word and reads its own writes. Thus the use
-runs inside the step.
+(GRO-TRE-005, GRO-BML-003). The item goes or stays with the result of the use (GRO-BML-001). The
+next packet reads the world and the item after the use (PLC-TCK-001). The kernel is
+the one mechanism that writes blocks with a flag word and reads its own writes. A turn runs the
+kernel at the handling of the packet
+([RFD 65](0065-block-rules-and-placement-writes.md), "Each player action runs before the next packet").
+Thus the use is a turn.
 
 1. An observer of `vanilla_growth` handles `UseItemOnRequest`. When the
-   item in the hand is `minecraft:bone_meal`, it writes `FertilizeRequest` of `engine_block`:
-   the dimension, the target, and a ticket that names the entity and the hand.
-2. `run_block_simulation` reads the requests. The step runs each request
-   in its serial phase, in the order of arrival. It calls the hook `fertilize` of the block
+   item in the hand is `minecraft:bone_meal`, it queues a turn with `apply_blocks_then`. The turn is a
+   new variant of `BlockTurn` that holds the target. The input of the answer system names the player
+   and the hand.
+2. At the turn, the kernel reads the state of the target. It calls the hook `fertilize` of the block
    contract with the target, its state and the dimension random. The hook returns `NotValid`
-   or `Used`.
-3. The step puts each outcome with its ticket into its output. `engine_block` writes the message
-   `Fertilized` after `BlockSimulationSet`.
-4. A system of `vanilla_growth` reads `Fertilized`. For `Used` it removes one item, except for a
-   player with infinite materials, sends the level event 1505 with the data 15 to the players
-   within 64 blocks, and triggers `SwingPlayer`. For `NotValid` it does nothing, and the item
-   stays.
+   or `Used`. The writes of the hook complete with their cascades before the turn ends.
+3. The turn gives its `TurnResult` to the answer system. `Used` gives `Ok(TurnReport)`, also when the
+   roll failed and `changed` is 0. `NotValid` gives `Err(TurnError::Refused)`, with a reason of its own.
+4. For `Ok`, the answer system does these steps:
+   - It removes one item, except for a player with infinite materials.
+   - It sends the level event 1505 with the data 15 to the players within 64 blocks.
+   - It triggers `SwingPlayer`.
+
+   For `Err`, it does nothing, and the item stays.
+
+The result of this turn comes from the hook only. A refused write inside a growth fails the growth, and
+the use still takes the item (GRO-BML-001).
+
+The turn of a packet has the game time of the previous tick. The caller states no time.
 
 The default `fertilize` of the contract returns `NotValid`. `InertBlocks` thus refuses each use.
-A dispenser writes the same request when a dispenser exists; this RFD adds no dispenser.
+This RFD adds no dispenser. A dispenser acts inside its scheduled tick, so it cannot queue a turn
+there. Open question 8 covers it.
+
+**Superseded**: an earlier text wrote the message `FertilizeRequest`. The block tick ran the request in
+its serial phase, and it wrote the outcome with a ticket in the message `Fertilized`. That model had
+these defects:
+
+- The next packet of the tick read the world before the growth.
+- The held item changed after later packets had read it.
+- The use and its outcome needed a ticket. The answer system of a turn gets its own result.
+
+The two messages, the ticket and the step of the block tick are gone.
 
 ### How a placement writes into the live dimension
 
@@ -290,13 +311,17 @@ trait over the step world. It is a type of one file and one user, so it stays in
 - A read of a position that another partition owns fails the placement. The growth then puts the
   removed blocks back (GRO-TRE-002, step 5). Open question 6 asks the owner about this choice.
 
+The bone meal hook runs in a turn, on the full volume of the dimension. A turn has no tile and no serial
+pass. The two hooks use the same `LiveVolume`.
+
 The random tick hook and the bone meal hook get the three aspect traits in their bound. The
 other hooks do not change. A new bound changes the signature of each implementation of the
 hook, so step 2 changes the six files of section "The block simulation" that implement
 `random_tick`.
 
-A bone meal use whose target is in a column of another partition returns `NotValid`, and the
-item stays. Open question 6 covers this case.
+**Superseded**: an earlier text said that a bone meal use on a column of another partition returns
+`NotValid`. The rule used the serial phase of the block tick. Open question 7 asks the owner for the
+rule of a turn.
 
 ### The witness of each boundary, and a verdict for each line
 
@@ -381,13 +406,14 @@ re-export of a moved item.
    moves four files out of `simulation`. Conflict: step 3 of RFD 45. The step adds no write of
    a placement, so it does not wait for U1.
 3. **The bone meal path of the engine.** Type `feat`. Crates: `block_behaviour`
-   (`behaviour.rs`, one outcome type), `simulation` (`message.rs`, `step.rs`, `output.rs`),
-   `engine_block` (`fertilize.rs` new, `block_simulation.rs`, `lib.rs`). The default hook
-   returns `NotValid`. A request for a column of another partition gives `NotValid`. Entries:
-   `block_behaviour` 9 to 10; `engine_block` 14 to 15. Test: one case in `tests/it` of
-   `simulation` that a contract which returns `Used` gives an outcome with its ticket. About
-   300 lines. Conflict: step 2. The step writes no block through a placement, so it does not
-   wait for U1.
+   (`behaviour.rs`, one outcome type), `simulation` (one method of `Env` beside `break_block`, and
+   `output.rs`), `engine_block` (`block_turn.rs`, `take_turn.rs`). The default hook
+   returns `NotValid`. The step waits for the answer to open question 7. Entries:
+   `block_behaviour` 9 to 10; `engine_block` no change. Test: one case in `tests/it` of
+   `engine_block` that a contract which returns `Used` with no write gives `Ok` with `changed` 0.
+   Conflict: step 2. The step writes no block through a placement, so it does not
+   wait for U1. (Superseded in part: an earlier text added the file `fertilize.rs` and changed the block
+   tick.)
 4. **The growth rules.** Type `feat`. Crates: `growth` (new), `mcrs_minecraft_server`
    (`vanilla_blocks.rs`, `Cargo.toml`). Runs after step 1, step 3, and step 6 of RFD 43, so that
    `worldgen_decoration` exists. `growth` depends on `worldgen_decoration` for steps 4 and 5.
@@ -445,7 +471,8 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 | One crate for the rules and the plugin | The rules then pull Bevy, and the profile "Kernel caller" cannot take them. |
 | `LiveVolume` in its own crate | One type with one user is a crate for one helper. A second live user moves it (see "What would reopen this"). |
 | The bone meal use as a list of block writes from a plugin system | A placement reads its own writes, and a put back needs the state before the removal. The plugin then needs a second volume that buffers writes: a second write mechanism. |
-| The test and the roll in the input system, the action in the step | The test and the action then read the dimension at two times, against GRO-PLC-003. |
+| The test and the roll in the observer of the use, the action in the turn | The test and the action then read the dimension at two times, against GRO-PLC-003. |
+| A message that the block tick reads, with the outcome in a second message | The next packet reads the world and the item before the use. See "How a bone meal use reaches growth". |
 | A generic hook "use an item on a block" | No second user exists. Open question 4 asks the owner. |
 | `dyn` for the dispatch or the volume | `AGENTS.md` forbids a trait object. |
 | Placer crates by topic | No user takes one group. RFD 14 ends the split by topic. |
@@ -486,6 +513,17 @@ Stop rules. The implementer stops and reports to the author when one of these oc
    that owns the column, through the cell mail. Recommended answer: fail and count it in the
    report; a forward needs the writes of two partitions in one transaction, which the step does
    not give. U2 asks the specification author what the game does at an unloaded column.
+7. **For the owner: a turn at the edge of what the dimension can write.** The determination of question 6 used
+   the serial phase of the block tick. A bone meal use is now a turn. Two cases need a rule:
+   - The target is in a column that is not loaded, or that this partition does not write. Recommended
+     answer: the turn gives `Err`, and the item stays.
+   - The target is valid, and the tree reaches such a column. Recommended answer: the determination of
+     question 6 stays. The growth fails and puts the blocks back, and the use takes the item, as for a
+     failed roll. The count of the failure needs a place in the output of a turn.
+8. **For the owner: a dispenser with bone meal.** A dispenser does the steps of GRO-BML-001 inside its
+   scheduled tick. A turn cannot run there. Recommended answer: the scheduled tick hook of the
+   dispenser calls the same growth function on the step world. The item of the dispenser is block
+   entity data, so this waits for a write of block entities in the kernel.
 
 ## What would reopen this
 
@@ -538,3 +576,8 @@ another partition fails, the growth puts the removed blocks back, and the report
 failure. Question 2 goes to RFD 48 (`docs/rfd/0048-worldgen-placer-cut.md`), which measures
 direction (a) and gives the verdict of step 6 of RFD 26 for the three lines. The state does not
 change in this note.
+
+2026-12-27: a bone meal use is a turn with an answer. This replaces the request to the block tick and
+its outcome message. The section "How a bone meal use reaches growth", the crate map, step 3 of the
+migration and the options changed. The random tick path did not change: it still uses the tiles and the
+serial pass. Questions 7 and 8 are new and open.
