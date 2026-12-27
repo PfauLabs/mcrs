@@ -899,6 +899,8 @@ fixture of that experiment does not show the `L` or the NBT of each case ("Unres
 | `{type:"dialog_list",title:"a",dialogs:[]}` | the stack decodes |
 | `{type:"dialog_list",title:"a",dialogs:"example:unknown"}` | a decode error |
 
+- **Nesting:** a server refuses a text that has more than 16 nested text events (DLG-DEV-009).
+
 - **Other carrier:** the data of a block entity has a different result. `block-entity-sync.md`,
   BES-NET-006, states it.
 
@@ -1656,6 +1658,21 @@ Provenance: `design`. Kind: wire. Confidence: medium.
 - **Bug reference:** `none`.
 - **Test:** a differential test types an address, then deletes it, and does not compare the
   colour or the tooltip after the delete.
+
+### DLG-DEV-009: A limit on nested text events
+
+- **Rule:** DLG-WIRE-007.
+- **Reference:** the client accepts more than 16 nested text events.
+- **Deviation:** a server reader refuses a text that has more than 16 nested text events. A
+  `show_item` hover event adds one level. An inline dialog of a `show_dialog` action adds one
+  level. An inline dialog in the `dialogs` of a `dialog_list` adds one level. The item of a body
+  element adds no level.
+- **Reason:** the reader checks each level on the thread of the world, and it uses recursion. The
+  limit bounds the work and the stack of one packet.
+- **Visible to the client:** only for a stack with such a text. The stack then does not decode
+  (DLG-WIRE-007). For a data pack, the load error is a diagnostic of the server.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not use more than 16 nested text events.
 
 ## 16. Experiments
 

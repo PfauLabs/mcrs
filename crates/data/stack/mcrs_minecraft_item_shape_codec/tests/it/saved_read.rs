@@ -4,6 +4,7 @@ use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::RootId;
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
     MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
@@ -59,10 +60,10 @@ fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
 }
 
 fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
-    wire_read_bytes(kind, &unhex(wire))
+    wire_read_bytes(kind, &unhex(wire)).expect("the wire read takes each sample")
 }
 
-fn wire_read_bytes(kind: &str, wire: &[u8]) -> Vec<u8> {
+fn wire_read_bytes(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
     let mut value = Vec::new();
     read_wire(
         &SHAPES,
@@ -71,9 +72,8 @@ fn wire_read_bytes(kind: &str, wire: &[u8]) -> Vec<u8> {
         VALUE_LEVEL,
         report_names().unwrap(),
         &mut value,
-    )
-    .expect("the wire read takes each sample");
-    value
+    )?;
+    Ok(value)
 }
 
 fn saved_tree(kind: &str, value: &[u8]) -> Option<NbtTag> {
@@ -337,8 +337,35 @@ fn inline_dialogs() -> [(String, bool); 15] {
     ]
 }
 
-fn nested_dialogs(levels: usize) -> String {
-    let payload = "a".repeat(65_535);
+const NESTED_EVENTS: usize = 16;
+
+#[derive(Clone, Copy)]
+enum Nesting {
+    HoverItem,
+    ClickDialog,
+    BodyItem,
+}
+
+fn nested_events(steps: &[Nesting], levels: usize, payload: &str) -> String {
+    let mut text = format!(r#"{{text:"{payload}"}}"#);
+    for step in steps.iter().cycle().take(levels) {
+        let event = match step {
+            Nesting::HoverItem => format!(
+                r#"hover_event:{{action:"show_item",id:"stone",components:{{custom_name:{text}}}}}"#
+            ),
+            Nesting::ClickDialog => format!(
+                r#"click_event:{{action:"show_dialog",dialog:{{type:"notice",title:{text}}}}}"#
+            ),
+            Nesting::BodyItem => format!(
+                r#"click_event:{{action:"show_dialog",dialog:{{type:"notice",title:"y",body:{{type:"item",item:{{id:"stone",components:{{custom_name:{text}}}}}}}}}}}"#
+            ),
+        };
+        text = format!(r#"{{text:"x",{event}}}"#);
+    }
+    text
+}
+
+fn listed_dialogs(levels: usize, payload: &str) -> String {
     let mut dialog = format!(r#"{{type:"notice",title:"{payload}"}}"#);
     for _ in 1..levels {
         dialog = format!(r#"{{type:"dialog_list",title:"y",dialogs:{dialog}}}"#);
@@ -346,34 +373,58 @@ fn nested_dialogs(levels: usize) -> String {
     format!(r#"{{text:"x",click_event:{{action:"show_dialog",dialog:{dialog}}}}}"#)
 }
 
-fn nested_hovers(levels: usize) -> String {
-    let mut text = format!(r#"{{text:"{}"}}"#, "a".repeat(65_535));
-    for _ in 0..levels {
-        text = format!(
-            r#"{{text:"x",hover_event:{{action:"show_item",id:"stone",components:{{custom_name:{text}}}}}}}"#
-        );
-    }
-    text
-}
+type Chain = fn(usize, &str) -> String;
 
-fn allocated_by_wire_read(text: &str) -> u64 {
+const CHAINS: [Chain; 5] = [
+    |levels, payload| nested_events(&[Nesting::HoverItem], levels, payload),
+    |levels, payload| nested_events(&[Nesting::ClickDialog], levels, payload),
+    |levels, payload| nested_events(&[Nesting::BodyItem], levels, payload),
+    listed_dialogs,
+    |levels, payload| {
+        use Nesting::{BodyItem, ClickDialog, HoverItem};
+        nested_events(&[HoverItem, ClickDialog, BodyItem], levels, payload)
+    },
+];
+
+fn network_nbt(text: &str) -> Vec<u8> {
     let mut wire = Vec::new();
     mcrs_minecraft_snbt::parse_tag(text)
         .unwrap()
         .encode(&mut wire)
         .unwrap();
+    wire
+}
+
+#[test]
+fn dlg_dev_009_a_text_reads_with_sixteen_nested_events_and_no_more() {
+    for (chain, nested) in CHAINS.iter().enumerate() {
+        for (levels, accepted) in [(NESTED_EVENTS, true), (NESTED_EVENTS + 1, false)] {
+            let text = nested(levels, "a");
+            let tag = mcrs_minecraft_snbt::parse_tag(&text).expect(&text);
+            let saved = saved_read("minecraft:custom_name", TagDeserializer(tag)).unwrap();
+            assert_eq!(saved.is_ok(), accepted, "saved, chain {chain}, {levels}");
+            let wire = wire_read_bytes("minecraft:custom_name", &network_nbt(&text));
+            assert_eq!(wire.is_ok(), accepted, "wire, chain {chain}, {levels}");
+        }
+    }
+}
+
+fn allocated_by_wire_read(text: &str) -> u64 {
+    let wire = network_nbt(text);
     report_names().unwrap();
     let before = process_totals().bytes;
-    wire_read_bytes("minecraft:custom_name", &wire);
+    wire_read_bytes("minecraft:custom_name", &wire).unwrap();
     process_totals().bytes - before
 }
 
 #[test]
-fn a_wire_read_of_nested_events_allocates_in_proportion_to_the_input() {
-    for nested in [nested_dialogs, nested_hovers] {
-        let one = allocated_by_wire_read(&nested(1));
-        let many = allocated_by_wire_read(&nested(64));
-        assert!(many < 2 * one, "{one} {many}");
+fn a_wire_read_of_sixteen_nested_events_allocates_at_most_sixteen_times_one() {
+    let payload = "a".repeat(65_535);
+    for nested in CHAINS {
+        let one = allocated_by_wire_read(&nested(1, &payload));
+        let many = allocated_by_wire_read(&nested(NESTED_EVENTS, &payload));
+        println!("{one} {many}");
+        assert!(many <= 16 * one + one / 2, "{one} {many}");
     }
 }
 
@@ -398,6 +449,10 @@ fn txt_hov_001_a_text_of_a_stack_reads_only_with_events_that_a_client_reads() {
         ),
         (
             r#"{"action": "show_item", "id": "minecraft:stone", "components": {"minecraft:no_such_component": {}}}"#,
+            false,
+        ),
+        (
+            r##"{"action": "show_item", "id": "minecraft:stone", "components": {"#": 0}}"##,
             false,
         ),
         (
