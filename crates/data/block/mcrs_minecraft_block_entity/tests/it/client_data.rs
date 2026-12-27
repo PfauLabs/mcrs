@@ -238,7 +238,7 @@ fn a_sign_sends_its_texts_and_the_op_flag_only_when_true() {
             ]),
         ),
         case(
-            "a sign keeps a text of the right type and replaces one of the wrong type",
+            "a sign replaces a text of the wrong type and a side without messages",
             BlockEntityType::Sign,
             saved(&[
                 ("front_text", NbtTag::Compound(saved(&[]))),
@@ -246,7 +246,7 @@ fn a_sign_sends_its_texts_and_the_op_flag_only_when_true() {
                 ("is_waxed", NbtTag::Int(1)),
             ]),
             expected(&[
-                ("front_text", NbtTag::Compound(saved(&[]))),
+                ("front_text", blank_sign_text()),
                 ("back_text", blank_sign_text()),
                 ("is_waxed", byte(1)),
             ]),

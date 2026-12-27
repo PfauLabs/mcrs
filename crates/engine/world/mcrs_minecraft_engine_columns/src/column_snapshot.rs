@@ -113,7 +113,7 @@ impl ColumnSnapshots<'_, '_> {
                     .map(|BlockEntity(entry)| entry.clone()),
             );
             if let Some(raw) = raw {
-                stored.unknown_block_entities.extend(raw.0.iter().cloned());
+                stored.block_entities.extend(raw.0.iter().cloned());
             }
         }
         Some(stored)

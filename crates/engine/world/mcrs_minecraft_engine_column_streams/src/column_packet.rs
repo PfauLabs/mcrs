@@ -82,17 +82,12 @@ pub(crate) fn encode_stored_column(
     let block_entities: Vec<ChunkDataBlockEntity<'static>> = stored
         .block_entities
         .iter()
+        .filter(|entry| !entry.is_opaque())
         .filter_map(|entry| {
             let state = stored
-                .block_state(column, entry.position())
+                .block_state(column, entry.position()?)
                 .unwrap_or(BlockStateId::AIR);
-            match packet_entry(entry, state, blocks, names) {
-                Ok(entry) => Some(entry),
-                Err(err) => {
-                    warn!(%err, "encoding a block entity for the wire");
-                    None
-                }
-            }
+            packet_entry(entry, state, blocks, names)
         })
         .collect();
     let light_data = match light {

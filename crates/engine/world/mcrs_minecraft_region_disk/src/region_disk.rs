@@ -604,7 +604,7 @@ mod tests {
     use mcrs_engine_store::{ChunkVersion, DiskStore};
     use mcrs_minecraft_anvil::{Chunk, PaletteNames, StoredSection, StoredTick};
     use mcrs_minecraft_biome_file::BiomeFile;
-    use mcrs_minecraft_block_entity::TypedBlockEntity;
+    use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_chunk::{
@@ -906,10 +906,11 @@ mod tests {
             .references
             .insert(id, BTreeSet::from([ColumnPos::new(4, 5)]));
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.unknown_block_entities.push(raw);
+        chunk.block_entities.push(kept(raw));
         let spawner =
             TypedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
-        chunk.block_entities.push(spawner);
+        let spawner = SavedBlockEntity::from_typed(spawner).unwrap();
+        chunk.block_entities.push(kept(spawner.saved().clone()));
         chunk.structures = structures;
         chunk.post_processing = vec![vec![5], Vec::new()];
         chunk.upgrade_data.sides = 3;
@@ -952,8 +953,13 @@ mod tests {
 
         let mut disk = RegionDisk::new(dir.clone(), one_section(), blocks, registries);
         let read = read_back(&mut disk, ColumnPos::new(0, 0));
-        assert_eq!(read.unknown_block_entities, written.unknown_block_entities);
-        assert_eq!(read.block_entities, written.block_entities);
+        let saved = |column: &[SavedBlockEntity]| {
+            column
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(saved(&read.block_entities), saved(&written.block_entities));
         assert_eq!(read.structures, written.structures);
         assert_eq!(read.post_processing, written.post_processing);
         assert_eq!(read.upgrade_data.sides, written.upgrade_data.sides);
@@ -973,7 +979,7 @@ mod tests {
         raw.put_int("z", 3);
         raw.put_int("SpawnData", 1);
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.unknown_block_entities.push(raw.clone());
+        chunk.block_entities.push(kept(raw.clone()));
 
         for save in ["undecodable_first", "undecodable_again"] {
             let dir = temp_dir(save);
@@ -988,10 +994,17 @@ mod tests {
             )
             .unwrap();
             chunk = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
-            assert_eq!(chunk.block_entities, []);
-            assert_eq!(chunk.unknown_block_entities, std::slice::from_ref(&raw));
+            assert_eq!(chunk.block_entities, [kept(raw.clone())]);
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    fn kept(compound: mcrs_minecraft_nbt::nbt_tag::NbtCompound) -> SavedBlockEntity {
+        SavedBlockEntity::read(
+            compound,
+            mcrs_minecraft_block_entity::JigsawFront::default(),
+        )
+        .unwrap_or_else(|undecodable| undecodable.kept)
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {

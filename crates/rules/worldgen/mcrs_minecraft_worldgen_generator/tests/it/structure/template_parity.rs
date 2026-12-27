@@ -758,7 +758,7 @@ mod exhaustive {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
-                    nbt.get_string("id"),
+                    nbt.saved().get_string("id"),
                     type_of.get(block_id).copied(),
                     "{block_id} at {:?}",
                     block.pos
@@ -893,7 +893,10 @@ mod exhaustive {
                     case.clip,
                     liquid,
                 );
-                let entities = std::mem::take(&mut region.block_entities);
+                let entities = std::mem::take(&mut region.block_entities)
+                    .iter()
+                    .map(|entity| entity.typed().unwrap().clone())
+                    .collect::<Vec<_>>();
                 let outcome = Outcome {
                     placed,
                     writes: region.writes,
@@ -969,7 +972,10 @@ mod exhaustive {
                     IVec3::from_array(case.position).into(),
                     &|_| true,
                 );
-                let entities = std::mem::take(&mut region.block_entities);
+                let entities = std::mem::take(&mut region.block_entities)
+                    .iter()
+                    .map(|entity| entity.typed().unwrap().clone())
+                    .collect::<Vec<_>>();
                 let outcome = Outcome {
                     placed,
                     writes: region.writes,
@@ -1059,7 +1065,10 @@ mod exhaustive {
                 );
                 let outcome = Outcome {
                     placed,
-                    entities: std::mem::take(&mut region.block_entities),
+                    entities: std::mem::take(&mut region.block_entities)
+                        .iter()
+                        .map(|entity| entity.typed().unwrap().clone())
+                        .collect::<Vec<_>>(),
                     writes: region.writes,
                     rng: [rng.next_java_long(), rng.next_java_long()],
                 };

@@ -20,7 +20,6 @@ mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_game_mode.workspace = true
-mcrs_minecraft_block_entity.workspace = true
 mcrs_command_reader.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
@@ -58,7 +57,6 @@ mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_protocol.workspace = true

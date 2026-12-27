@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
@@ -29,21 +29,30 @@ pub fn seed_container_loot<W: WorldGenVolume>(
     pos: BlockPos,
     loot_table: ResourceKey<'static, mcrs_minecraft_loot::registry_keys::LootTable>,
 ) {
-    let container =
-        site.volume
-            .block_entity_mut(pos)
-            .ok()
-            .flatten()
-            .and_then(|entity| match entity {
-                TypedBlockEntity::Chest(container)
-                | TypedBlockEntity::TrappedChest(container)
-                | TypedBlockEntity::Barrel(container)
-                | TypedBlockEntity::Dispenser(container) => Some(container),
-                _ => None,
-            });
-    if let Some(container) = container {
-        container.loot_table = Some(loot_table.to_string());
-        container.loot_table_seed = site.rng.next_java_long();
+    let Some(entity) = site.volume.block_entity_mut(pos).ok().flatten() else {
+        return;
+    };
+    let container = matches!(
+        entity.kind(),
+        Some(
+            BlockEntityType::Chest
+                | BlockEntityType::TrappedChest
+                | BlockEntityType::Barrel
+                | BlockEntityType::Dispenser
+        )
+    );
+    if !container {
+        return;
+    }
+    let seed = site.rng.next_java_long();
+    let seeded = entity.change(|typed| {
+        if let Some((table, held)) = typed.loot_mut() {
+            *table = Some(loot_table.to_string());
+            *held = seed;
+        }
+    });
+    if let Err(error) = seeded {
+        tracing::warn!(%error, "the loot table of a container was not set");
     }
 }
 

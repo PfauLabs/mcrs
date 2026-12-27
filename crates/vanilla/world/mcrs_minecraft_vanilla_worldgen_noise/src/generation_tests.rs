@@ -1602,8 +1602,8 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
                         }
                         cave_spider_spawner |= stored.block_entities.iter().any(|entity| {
                             matches!(
-                                entity,
-                                TypedBlockEntity::MobSpawner { spawn_data: Some(data), .. }
+                                entity.typed(),
+                                Some(TypedBlockEntity::MobSpawner { spawn_data: Some(data), .. })
                                     if data.entity.get_string("id") == Some("minecraft:cave_spider")
                             )
                         });

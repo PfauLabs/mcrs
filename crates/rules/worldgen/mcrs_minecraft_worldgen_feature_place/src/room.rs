@@ -298,9 +298,9 @@ mod tests {
         let spawner = volume
             .block_entities
             .iter()
-            .find(|entity| matches!(entity, TypedBlockEntity::MobSpawner { .. }))
+            .find(|entity| matches!(entity.typed(), Some(TypedBlockEntity::MobSpawner { .. })))
             .expect("a monster room always leaves a spawner");
-        assert_eq!(spawner.position(), ORIGIN);
+        assert_eq!(spawner.position(), Some(ORIGIN));
         assert_eq!(
             volume.voxel_in_area(BlockPos::new(0, ORIGIN.y + 1, 0)),
             CAVE_AIR
@@ -347,7 +347,7 @@ mod tests {
         replay.next_java_long();
         assert_eq!(rng, replay, "bonus chest draw sequence");
         assert_eq!(volume.block_entities.len(), 1);
-        let pos = volume.block_entities[0].position();
+        let pos = volume.block_entities[0].position().unwrap();
         assert_eq!(volume.voxel_in_area(pos), CHEST_NORTH);
         for side in Direction::HORIZONTAL {
             let torch = pos + side.normal();

@@ -1,7 +1,6 @@
 use bevy_app::App;
 use bevy_ecs::prelude::*;
 use mcrs_command_reader::DoubleArgument;
-use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, NbtPathArgument, NbtPathValue, Selector,
@@ -162,10 +161,7 @@ fn get_block(
     let entry = dimension
         .block_entity(pos)
         .ok_or_else(|| CommandFailure::translate("commands.data.block.invalid", vec![]))?;
-    let data = saved_data(entry).map_err(|error| {
-        tracing::error!("the data of a block entity was not captured: {error}");
-        CommandFailure::failed()
-    })?;
+    let data = entry.saved_with_components();
     report(
         call.invocation,
         &mut output,
@@ -336,16 +332,6 @@ fn result_of(value: &NbtTag) -> i32 {
 
 fn floor_to_int(value: f64) -> i32 {
     value.floor() as i32
-}
-
-pub(crate) fn saved_data(
-    entry: &TypedBlockEntity,
-) -> Result<NbtCompound, mcrs_minecraft_nbt::Error> {
-    let mut compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry)?;
-    if compound.get("components").is_none() {
-        compound.put_component("components", NbtCompound::new());
-    }
-    Ok(compound)
 }
 
 const SHOWN_DECIMALS: usize = 2;

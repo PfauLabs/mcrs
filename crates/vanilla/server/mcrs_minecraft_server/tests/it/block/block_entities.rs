@@ -7,7 +7,9 @@ use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
-use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, TypedBlockEntity};
+use mcrs_minecraft_block_entity::{
+    BeeOccupant, EndGatewayData, SavedBlockEntity, TypedBlockEntity,
+};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
@@ -148,7 +150,14 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
     }
 }
 
-fn wire_form(world: &World, entity: Entity) -> TypedBlockEntity {
+fn records(entries: Vec<TypedBlockEntity>) -> Vec<SavedBlockEntity> {
+    entries
+        .into_iter()
+        .map(|entry| SavedBlockEntity::from_typed(entry).expect("serialises"))
+        .collect()
+}
+
+fn wire_form(world: &World, entity: Entity) -> SavedBlockEntity {
     world.get::<BlockEntity>(entity).expect("a kind").0.clone()
 }
 
@@ -191,7 +200,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 
     let (mut app, _, section) = app_with_section(section_pos());
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), section, loaded);
+    spawn_block_entities(commands.reborrow(), section, records(loaded));
     app.world_mut().flush();
 
     let held = app
@@ -276,7 +285,7 @@ fn despawning_a_section_leaves_no_orphan_block_entity() {
     let entries: Vec<TypedBlockEntity> = every_kind().into_iter().map(|(entry, _)| entry).collect();
     let count = entries.len();
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), section, entries);
+    spawn_block_entities(commands.reborrow(), section, records(entries));
     app.world_mut().flush();
 
     let held = app

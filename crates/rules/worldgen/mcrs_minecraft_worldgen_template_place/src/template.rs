@@ -24,7 +24,7 @@ use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, tra
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
-use mcrs_minecraft_block_entity::{JigsawFront, TypedBlockEntity};
+use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -59,15 +59,31 @@ pub struct AppendLoot {
 }
 
 impl AppendLoot {
-    fn apply(&self, rng: &mut LegacyRandom, nbt: &mut Option<NbtCompound>) {
-        let out = nbt.get_or_insert_default();
-        out.child_tags
-            .retain(|(key, _)| !matches!(key.as_str(), "LootTable" | "LootTableSeed"));
-        if out.get("id").is_none() {
-            out.put_string("id", self.entity_id.to_owned());
+    fn apply(&self, rng: &mut LegacyRandom, pos: IVec3, held: &mut Option<SavedBlockEntity>) {
+        let seed = rng.next_java_long();
+        if let Some(entity) = held {
+            let appended = entity.change(|typed| {
+                if let Some((table, held)) = typed.loot_mut() {
+                    *table = Some(self.loot_table.clone());
+                    *held = seed;
+                }
+            });
+            if let Err(error) = appended {
+                tracing::warn!(%error, "a loot table was not appended");
+            }
+            return;
         }
-        out.put_string("LootTable", self.loot_table.clone());
-        out.put_long("LootTableSeed", rng.next_java_long());
+        let mut compound = NbtCompound::new();
+        compound.put_string("id", self.entity_id.to_owned());
+        compound.put_int("x", pos.x);
+        compound.put_int("y", pos.y);
+        compound.put_int("z", pos.z);
+        compound.put_string("LootTable", self.loot_table.clone());
+        compound.put_long("LootTableSeed", seed);
+        *held = Some(
+            SavedBlockEntity::read(compound, JigsawFront::default())
+                .unwrap_or_else(|undecodable| undecodable.kept),
+        );
     }
 }
 
@@ -515,11 +531,11 @@ pub struct Processed {
     pub world_pos: IVec3,
     pub template_pos: IVec3,
     pub state: VoxelId,
-    pub nbt: Option<NbtCompound>,
+    pub entity: Option<SavedBlockEntity>,
 }
 
 fn replace_jigsaw(jigsaw: &StateMask, p: &Placement<'_>, b: &mut Processed) -> bool {
-    if !jigsaw.contains(b.state.0 as usize) || b.nbt.is_none() {
+    if !jigsaw.contains(b.state.0 as usize) || b.entity.is_none() {
         return true;
     }
     let template_pos = b.template_pos;
@@ -537,7 +553,7 @@ fn replace_jigsaw(jigsaw: &StateMask, p: &Placement<'_>, b: &mut Processed) -> b
             ..
         }) => {
             b.state = *state;
-            b.nbt = None;
+            b.entity = None;
             true
         }
     }
@@ -562,7 +578,7 @@ fn apply_rules<W: WorldGenVolume, R>(
         if passes {
             b.state = rule.output;
             if let Some(loot) = &rule.modifier {
-                loot.apply(&mut rng, &mut b.nbt);
+                loot.apply(&mut rng, b.world_pos, &mut b.entity);
             }
             return;
         }
@@ -728,7 +744,7 @@ pub fn place_template<W: WorldGenVolume>(
         .any(|p| matches!(p, CompiledProcessor::Capped { .. }));
 
     let mut processed = Vec::with_capacity(palette.blocks().len());
-    for (block, nbt) in palette.iter() {
+    for (block, entity) in palette.iter() {
         let template_pos = IVec3::from(block.pos.map(i32::from));
         let world_pos = transform(template_pos, p.mirror, p.rotation, p.pivot) + p.position;
         if !whole_piece && !inside(world_pos) {
@@ -738,7 +754,7 @@ pub fn place_template<W: WorldGenVolume>(
             world_pos,
             template_pos,
             state: block.state,
-            nbt: nbt.cloned(),
+            entity: entity.cloned(),
         };
         if p.chain
             .iter()
@@ -763,14 +779,21 @@ pub fn place_template<W: WorldGenVolume>(
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         site.set(pos, state);
         let holds_entity = world.has_block_entity.contains(state.0 as usize);
-        if let Some(nbt) = b.nbt.as_ref().filter(|_| holds_entity) {
-            let seed = TypedBlockEntity::wants_loot_seed(nbt).then(|| site.rng.next_java_long());
-            let front = world
-                .layout_of(state)
-                .and_then(|layout| layout.value_of(state, "orientation"))
-                .map_or_else(JigsawFront::default, JigsawFront::of_orientation);
-            if let Ok(Some(entity)) = TypedBlockEntity::from_template(nbt, pos, seed, front) {
-                site.add_block_entity(entity);
+        if let Some(entity) = b.entity.as_ref().filter(|_| holds_entity) {
+            let seed = TypedBlockEntity::wants_loot_seed(entity.saved())
+                .then(|| site.rng.next_java_long());
+            if !entity.is_opaque() {
+                let mut placed = entity.clone();
+                let moved = placed.change(|typed| {
+                    typed.set_position(pos);
+                    if let (Some(seed), Some((Some(_), held))) = (seed, typed.loot_mut()) {
+                        *held = seed;
+                    }
+                });
+                match moved {
+                    Ok(()) => site.place_block_entity(pos, placed),
+                    Err(error) => tracing::warn!(%error, "a block entity was not placed"),
+                }
             }
         }
         if let Some(previous) = previous {
@@ -857,6 +880,7 @@ mod tests {
     use fixedbitset::FixedBitSet;
 
     use super::*;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placer::{
@@ -973,6 +997,16 @@ mod tests {
         (block(pos, state), nbt)
     }
 
+    fn saved((block, mut nbt): (FrozenBlock, NbtCompound)) -> (FrozenBlock, SavedBlockEntity) {
+        for (axis, at) in ["x", "y", "z"].into_iter().zip(block.pos) {
+            nbt.put_int(axis, i32::from(at));
+        }
+        let entity =
+            SavedBlockEntity::read(nbt, mcrs_minecraft_block_entity::JigsawFront::default())
+                .unwrap();
+        (block, entity)
+    }
+
     fn template() -> FrozenTemplate {
         let mut blocks = Vec::new();
         for z in 0..3 {
@@ -987,7 +1021,7 @@ mod tests {
         FrozenTemplate {
             entities: vec![],
             size: [3, 2, 3],
-            palettes: vec![FrozenPalette::new(blocks, [(chest, nbt)])],
+            palettes: vec![FrozenPalette::new(blocks, [saved((chest, nbt))])],
         }
     }
 
@@ -1030,7 +1064,10 @@ mod tests {
         let mut region = new_region();
         let mut rng = WorldgenRandom::new(7);
         let placed = place_into(p, &mut region, &mut rng, &mut Vec::new());
-        let block_entities = std::mem::take(&mut region.block_entities);
+        let block_entities = std::mem::take(&mut region.block_entities)
+            .iter()
+            .map(|entity| entity.typed().unwrap().clone())
+            .collect();
         (region, block_entities, rng, placed)
     }
 
@@ -1139,7 +1176,7 @@ mod tests {
                 block([1, 0, 0], STRUCTURE_BLOCK),
                 block([2, 1, 2], DIRT),
             ],
-            [void, jigsaw],
+            [saved(void), saved(jigsaw)],
         );
         let jigsaws = vec![
             JigsawBlock {
@@ -1187,6 +1224,39 @@ mod tests {
     }
 
     #[test]
+    fn a_placed_block_entity_keeps_the_keys_that_its_type_does_not_model() {
+        let mut components = NbtCompound::default();
+        components.put_int("unmodelled", 3);
+        let (chest, mut nbt) = with_nbt([2, 1, 2], STONE, "minecraft:chest");
+        nbt.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        nbt.put_int("unmodelled", 7);
+        nbt.put_component("components", components.clone());
+        let mut template = template();
+        template.palettes[0] = FrozenPalette::new([], [saved((chest, nbt))]);
+
+        let mut region = new_region();
+        let mut rng = WorldgenRandom::new(7);
+        place_into(
+            &placement(&template, &vec![], Rotation::None, None),
+            &mut region,
+            &mut rng,
+            &mut Vec::new(),
+        );
+
+        let placed = region.block_entities[0].saved();
+        assert_eq!(placed.get_int("unmodelled"), Some(7));
+        assert_eq!(placed.get_compound("components"), Some(&components));
+        assert_eq!(
+            placed.get("LootTableSeed"),
+            Some(&NbtTag::Long(WorldgenRandom::new(7).next_java_long()))
+        );
+        assert_eq!(
+            region.block_entities[0].position(),
+            Some(BlockPos::new(6, 6, 6))
+        );
+    }
+
+    #[test]
     fn a_container_takes_the_next_long_of_the_stream_only_beside_a_table() {
         let template = template();
         let chain = vec![];
@@ -1204,7 +1274,8 @@ mod tests {
         );
 
         let mut bare = template.clone();
-        bare.palettes[0] = FrozenPalette::new([], [with_nbt([2, 1, 2], STONE, "minecraft:chest")]);
+        bare.palettes[0] =
+            FrozenPalette::new([], [saved(with_nbt([2, 1, 2], STONE, "minecraft:chest"))]);
         let (_, entities, mut rng, _) = place(&placement(&bare, &chain, Rotation::None, None));
         let mut replay = WorldgenRandom::new(7);
         replay.next_i64();
