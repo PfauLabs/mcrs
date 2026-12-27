@@ -11,8 +11,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Place,
-    Refused, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, never_changes, retain_counted,
-    same_key,
+    Refused, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -116,8 +115,6 @@ const STATE_FIELDS: [&str; 6] = [
 ];
 
 const AIR: &str = "minecraft:air";
-const PREDICATES: &str = "predicates";
-const POTION_CONTENTS: &str = "minecraft:potion_contents";
 const POTIONS: &str = "potions";
 const MATERIAL: &str = "material";
 const DURABILITY_DAMAGE: &str = "durability_damage";
@@ -181,10 +178,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
         TRIM_MATERIAL => trim_material(body),
         INSTRUMENT => removed.degraded = instrument(body),
         BIOME => removed.pruned = biome(body),
-        ENCHANTMENT => {
-            enchantment(body);
-            let _uncounted = potion_predicates_in(body);
-        }
+        ENCHANTMENT => enchantment(body),
         _ => {}
     }
     removed.degraded =
@@ -555,47 +549,6 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     Ok(WALK.tag(&HOVERS, hop, value, Preferred::Item))
-}
-
-fn potion_predicates_in(tag: &mut NbtTag) -> u64 {
-    let mut lost = 0u64;
-    each_named(tag, &mut |name, holder| {
-        if name == PREDICATES {
-            lost = lost.saturating_add(potion_predicates_down(holder));
-        }
-    });
-    lost
-}
-
-fn potion_predicates_down(predicates: &mut NbtCompound) -> u64 {
-    let mut lost = 0u64;
-    predicates.child_tags.retain_mut(|(name, predicate)| {
-        if !same_key(POTION_CONTENTS, name) {
-            return true;
-        }
-        let converted = potion_predicate(Direction::Down, predicate);
-        lost = lost.saturating_add(converted.unwrap_or(1));
-        converted.is_ok()
-    });
-    lost
-}
-
-fn each_named(tag: &mut NbtTag, visit: &mut impl FnMut(&str, &mut NbtCompound)) {
-    match tag {
-        NbtTag::List(list) => list.iter_mut().for_each(|child| each_named(child, visit)),
-        NbtTag::Compound(compound) => {
-            for (name, child) in &mut compound.child_tags {
-                if never_changes(name) {
-                    continue;
-                }
-                if let NbtTag::Compound(holder) = child {
-                    visit(name, holder);
-                }
-                each_named(child, visit);
-            }
-        }
-        _ => {}
-    }
 }
 
 fn source_only_attribute(name: &str) -> bool {

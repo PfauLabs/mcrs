@@ -157,7 +157,6 @@ pub use text::attribute_modifiers;
 pub use text::direct_sound;
 pub use text::full_key;
 pub use text::holds_text;
-pub use text::never_changes;
 pub use text::remove_hovers;
 pub use text::substitute_key;
 pub use text::substitute_of;

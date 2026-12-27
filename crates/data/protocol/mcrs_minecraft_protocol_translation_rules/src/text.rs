@@ -48,7 +48,7 @@ const LOCK: &str = "minecraft:lock";
 const PREDICATES: &str = "predicates";
 
 #[must_use]
-pub fn never_changes(name: &str) -> bool {
+fn never_changes(name: &str) -> bool {
     same_key(CUSTOM_DATA, name) || name == PAYLOAD || name == ADDITIONS
 }
 
