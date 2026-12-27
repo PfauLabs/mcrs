@@ -6,8 +6,8 @@ use crate::resolver::{
 use crate::structures::check_block_entity_ids;
 use crate::trees::{compile_decorator, compile_provider, compile_tree};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::ResourceLocationBuf;

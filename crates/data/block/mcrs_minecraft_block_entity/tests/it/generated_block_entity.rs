@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_nbt::Nbt;

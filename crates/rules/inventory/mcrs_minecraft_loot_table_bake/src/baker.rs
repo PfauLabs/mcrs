@@ -33,7 +33,6 @@ use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
 
-use crate::element_file::ElementFile;
 use crate::issue_owner::IssueOwner;
 use crate::loot_issue::{LootIssue, LootProblem, LootRejection};
 use crate::loot_table_file::{
@@ -44,6 +43,7 @@ use crate::modifier_parts::{
     AttributeFile, AttributeOperation, BonusFormula, LimitFile, SlotsFile,
 };
 use crate::table_links::{self, ChainPlace, Edge, TableLinks};
+use mcrs_minecraft_codec::Holder;
 
 pub(crate) fn bake(
     definitions: &BlockDefinitions,
@@ -620,7 +620,7 @@ impl Baker<'_, '_> {
         }
     }
 
-    fn tables(&mut self, set: &SetFile<ElementFile<LootTableFile>>, path: &str) -> Span {
+    fn tables(&mut self, set: &SetFile<Holder<LootTableFile>>, path: &str) -> Span {
         let start = index_of(self.parts.nested.len());
         let path = format!("{path}.value");
         match set {
@@ -653,13 +653,13 @@ impl Baker<'_, '_> {
         }
     }
 
-    fn table_element(&mut self, element: &ElementFile<LootTableFile>, path: &str) {
+    fn table_element(&mut self, element: &Holder<LootTableFile>, path: &str) {
         match element {
-            ElementFile::Key(name) => {
+            Holder::Reference(name) => {
                 let index = self.table_key(name, path);
                 self.nest(index, path);
             }
-            ElementFile::Inline(file) => {
+            Holder::Inline(file) => {
                 let baked = self.table(file, &format!("{path}."));
                 let index = self.inline.first.saturating_add(self.inline.tables.len());
                 let (table, links) =
@@ -769,17 +769,17 @@ impl Baker<'_, '_> {
         }
     }
 
-    fn elements(&mut self, list: &[ElementFile<ModifierObject>], path: &str) -> Box<[Modifier]> {
+    fn elements(&mut self, list: &[Holder<ModifierObject>], path: &str) -> Box<[Modifier]> {
         list.iter()
             .enumerate()
             .map(|(number, element)| self.element(element, &format!("{path}[{number}]")))
             .collect()
     }
 
-    fn element(&mut self, element: &ElementFile<ModifierObject>, path: &str) -> Modifier {
+    fn element(&mut self, element: &Holder<ModifierObject>, path: &str) -> Modifier {
         match element {
-            ElementFile::Key(name) => self.named(name, path),
-            ElementFile::Inline(one) => self.modifier(one, path),
+            Holder::Reference(name) => self.named(name, path),
+            Holder::Inline(one) => self.modifier(one, path),
         }
     }
 

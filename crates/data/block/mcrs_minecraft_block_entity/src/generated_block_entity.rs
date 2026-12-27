@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
