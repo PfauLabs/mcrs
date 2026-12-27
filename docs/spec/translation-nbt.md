@@ -266,6 +266,31 @@ Provenance: `black_box_confirmed` (TRN-EXP-002) for the form and the client of e
 two source keys can have one substitute. A lost entry costs less than a closed session. Kind: wire.
 Confidence: high.
 
+### TRN-NBT-006: Group of a cooldown
+
+- **Observer:** a player.
+- **Group of a stack:** the group is the `cooldown_group` of its component `minecraft:use_cooldown`.
+  When the stack has no such value, the group is the key of its item.
+- **Client:** the packet `cooldown` names a group by a String. The client shows the cooldown on each
+  stack of that group, and it starts no use of such a stack.
+- **Down hop:** a group that is a source-only key of `minecraft:item` becomes the substitute of that
+  item. Each hop document gives the substitutes in its rule for items. Each other group stays.
+- **Where:** the rule applies in each hop from 769 to 777, in these places:
+  1. the group of the packet `cooldown`;
+  2. the `cooldown_group` in the network form of `minecraft:use_cooldown`, at each depth;
+  3. the `cooldown_group` in each component compound of TRN-NBT-001.
+- **Up hop:** the group stays. The stack of a creative player keeps the substitute group, as it keeps
+  the substitute item.
+- **Count:** the change adds to no counter (TR777-GEN-004, step 5).
+- **Result for a player:** the source item and its substitute share one cooldown on the client. Two
+  source items with one substitute also share it. The server still uses its own groups.
+
+Provenance: `source_suggested` for the group of a stack and for the client. `design` for the map.
+Reason: a stack with no `cooldown_group` has the substitute item on the client, so its group there is
+the key of the substitute. The packet must thus carry that key. A `cooldown_group` with the source key
+must then change too, or the packet does not name its stack. A component has one map in each carrier
+(TRN-NBT-001), so the persistent form follows the network form. Kind: semantic. Confidence: high.
+
 ---
 
 ## 2. The client
@@ -449,6 +474,7 @@ opens.
 | the client does not get a value with an unknown name that has no substitute | TRN-NBT-003 |
 | a test is true for more stacks in the client | TRN-NBT-003, TRN-NBT-004 |
 | a debug stick in a creative inventory loses its selected property for a block that the client does not have | TRN-NBT-005 |
+| the client shows one cooldown on a source-only item and on its substitute | TRN-NBT-006 |
 
 ## 6. Intentional deviations
 

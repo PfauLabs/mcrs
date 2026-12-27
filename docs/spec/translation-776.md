@@ -459,8 +459,7 @@ Provenance: `black_box_confirmed` (body decode). Kind: client agreement. Confide
      `{modifier: "append", argument: X}`. 26.2 does not have this modifier. The down hop writes X
      as the value of the attribute. Each other modifier has the same form in both versions.
   10. **Potion predicate:** each `minecraft:potion_contents` predicate in a condition of an
-     enchantment changes by TR776-SUB-009, item 8. It adds to no counter in a body, because only the
-     server tests the conditions.
+     enchantment changes by TR776-SUB-009, item 8, and it has the count of that item.
 - **Behavior:** each other body stays the same. A colour attribute of an environment has the same
   text form in both versions.
 - **Experiment:** in the body decode, the 26.2 decode fails on 20 enchantments, on 11 trim
@@ -732,6 +731,8 @@ preferences of TR776-SUB-001 that a 26.2 block allows. Kind: semantic. Confidenc
   `minecraft:warm_ocean_ruins_map`. The patch of the stack keeps the map id and the decorations.
 - **Components:** the client takes the default components from the substitute item. The patch of
   the stack maps by TR776-SUB-009, and TR776-SUB-011 adds values to it.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registries.json`,
 `assets/mcrs/protocol_translation/777/registries.json`) for the keys, `design` for the substitutes. Reason: the
@@ -934,8 +935,9 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
     26.3 default (TR776-SB-005).
   - Item 8: each `minecraft:potion_contents` predicate that loses its `effects` predicate, and each
     such predicate that the down hop removes. A removed predicate adds 1 also when it is empty,
-    because it is an entry of a test. A predicate of an enchantment body adds nothing
-    (TR776-CFG-004, item 10).
+    because it is an entry of a test. A predicate with `potions` and with no `effects` only changes
+    its form, and it adds nothing. The count is the same in each place of a potion predicate, also in
+    an enchantment body.
 
   Items 2, 4, 7 and 9 add to no loss counter.
 - **Behavior:** the other components have the same network form in both versions. This applies
@@ -976,7 +978,9 @@ forms, `source_suggested` for the lost value in block entity data and for places
 predicate, `design` for the changes. Reason
 for item 8: no block of 26.2 or 26.3 has potion contents, so the predicate does not change what the
 client predicts. The server tests each lock with its own stack. A lost entry costs less than a
-closed session. Kind: wire. Confidence: high.
+closed session. Reason for the one count of item 8: the client tests a potion predicate in no place,
+so no place has a smaller loss. Each other removal in a body also counts (`translation-nbt.md`,
+TRN-NBT-003 and TRN-NBT-004). Kind: wire. Confidence: high.
 
 ### TR776-SUB-010: Slot displays
 

@@ -352,7 +352,7 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-SUB-009 item 3 | a side of `minecraft:pot_decorations` | `degraded` | each side with a count other than 1 or with a patch that is not empty |
 | 776 | TR776-SUB-009 item 5, TR776-CFG-004 item 2 | a direct instrument | `degraded` | each `durability_damage` other than 0 that the hop removes, and each use duration of 0 |
 | 776 | TR776-SUB-009 item 6 | the Boolean "directional particles" of `minecraft:teleport_randomly` | `degraded` | each value `false` |
-| 776 | TR776-SUB-009 item 8 | a `minecraft:potion_contents` predicate of a block predicate or of an item predicate | `degraded` | each predicate that loses `effects` or that the hop removes, but not in an enchantment body |
+| 776 | TR776-SUB-009 item 8, TR776-CFG-004 item 10 | a `minecraft:potion_contents` predicate of a block predicate or of an item predicate, also in an enchantment body | `degraded` | each predicate that loses `effects` or that the hop removes |
 | 776 | TR776-SUB-010 | a display `minecraft:only_with_component` of a type of TR776-SUB-009 item 1 | `degraded` | each display |
 | 776 | TR776-PLAY-006 | the particles over the limit of an emulation | `degraded` | each 26.3 packet with such particles |
 | 776 | TR776-PLAY-003 | `entity_position_sync` with a stepped path and no step | `dropped` | each packet |
@@ -784,6 +784,8 @@ medium.
 - **Components:** the client takes the default components from the substitute item. The patch of
   the stack maps by TR777-SUB-009. Thus the name, the model and the tooltip of a substitute item
   are those of the substitute.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 
 Provenance: `design`. Reason: the 26.3 client has no model and no name for a new item. Kind:
 semantic. Confidence: medium.
