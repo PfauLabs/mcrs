@@ -65,7 +65,12 @@ impl NearestTarget {
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
     {
-        if self.interval > 0 && turn.random(self.gate).below(self.interval.div_ceil(2)) != 0 {
+        if self.interval > 0
+            && turn
+                .random(self.gate)
+                .below(self.interval / 2 + self.interval % 2)
+                != 0
+        {
             return None;
         }
         let range = turn.combat.follow_range;
@@ -93,17 +98,13 @@ impl NearestTarget {
                     }
                 });
                 loop {
-                    let (nearest, _) =
-                        found
-                            .iter()
-                            .enumerate()
-                            .min_by(|(_, (near, a)), (_, (far, b))| {
-                                near.total_cmp(far).then(a.key.cmp(&b.key))
-                            })?;
-                    let (_, candidate) = found.swap_remove(nearest);
-                    if sees(turn, &candidate) {
-                        return Some(candidate.key);
+                    let &(_, nearest) = found.iter().min_by(|(near, a), (far, b)| {
+                        near.total_cmp(far).then(a.key.cmp(&b.key))
+                    })?;
+                    if sees(turn, &nearest) {
+                        return Some(nearest.key);
                     }
+                    found.retain(|(_, candidate)| candidate.key != nearest.key);
                 }
             }
         }
