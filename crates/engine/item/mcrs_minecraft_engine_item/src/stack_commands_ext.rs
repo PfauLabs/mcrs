@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use bevy_math::DVec3;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::TypedWrite;
@@ -12,7 +13,6 @@ use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 use tracing::warn;
@@ -49,11 +49,9 @@ impl StackCommandsExt for EntityCommands<'_> {
         self.queue_silenced(move |entity: EntityWorldMut| {
             store(entity, |patch, table, registries, prototype| {
                 match table.zip(registries) {
-                    Some((table, registries)) => patch.set_typed(
-                        &value,
-                        &RegistryNames::new(&registries, &table),
-                        prototype,
-                    ),
+                    Some((table, registries)) => {
+                        patch.set_typed(&value, &RegistryNames::new(&registries, &table), prototype)
+                    }
                     None => patch.set_typed(&value, &NoNames, prototype),
                 }
                 .unwrap_or_else(|error| {
@@ -140,7 +138,12 @@ fn store(
     let Some(mut patch) = entity.get_mut::<Patch>() else {
         return;
     };
-    if write(patch.bypass_change_detection(), table, registries, prototype) {
+    if write(
+        patch.bypass_change_detection(),
+        table,
+        registries,
+        prototype,
+    ) {
         patch.set_changed();
         touch(&mut entity);
     }

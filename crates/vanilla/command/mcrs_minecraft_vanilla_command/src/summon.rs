@@ -14,21 +14,21 @@ use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registries::CurrentRegistries;
-use std::ops::Deref;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
+use std::ops::Deref;
 use uuid::Uuid;
 
 struct Summoning<'a> {
@@ -323,7 +323,10 @@ fn read_item_keys(
     for (key, tag) in compound {
         match (key.as_str(), tag) {
             ("Item", NbtTag::Compound(saved)) => {
-                stack = Some(ItemStack::normalize(read_saved(&saved, &names).ok()?, table));
+                stack = Some(ItemStack::normalize(
+                    read_saved(&saved, &names).ok()?,
+                    table,
+                ));
             }
             ("Age", NbtTag::Short(age)) => values.age = age,
             ("PickupDelay", NbtTag::Short(delay)) => values.pickup_delay = delay,
