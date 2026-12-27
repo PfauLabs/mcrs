@@ -42,13 +42,13 @@ pub(crate) enum Form {
 }
 
 impl Form {
-    pub(crate) fn client(self, tag: &NbtTag) -> Option<NbtTag> {
+    pub(crate) fn client(self, tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
         match (self, tag) {
             (Form::Scalar, NbtTag::Compound(_) | NbtTag::List(_)) => None,
             (Form::Scalar, _) => Some(tag.clone()),
             (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
-            (Form::Text, _) => text(tag),
-            (Form::Side, NbtTag::Compound(held)) => side(held),
+            (Form::Text, _) => text(tag, lost),
+            (Form::Side, NbtTag::Compound(held)) => side(held, lost),
             (Form::BlockState, NbtTag::String(_)) => Some(tag.clone()),
             (Form::BlockState, _) => rewritten::<BlockState>(tag),
             (Form::SpawnData, _) => rewritten::<SpawnDataForm>(tag),
@@ -111,50 +111,30 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
     fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
         match dialog {
             DialogRef::Reference(id) => Ok(DialogRef::Reference(id.clone())),
-            DialogRef::Inline(held) => known_dialog(held)
+            DialogRef::Inline(held) => from_tag::<Dialog<Named>>(NbtTag::Compound(held.clone()))
+                .and_then(|dialog| to_nbt_compound(&dialog))
                 .map(DialogRef::Inline)
+                .ok()
                 .ok_or_else(|| ResolveError::new("not a dialog")),
         }
     }
 }
 
-fn known_dialog(held: &NbtCompound) -> Option<NbtCompound> {
-    let read = |held| from_tag::<Dialog<Named>>(NbtTag::Compound(held));
-    let dialog = read(held.clone())
-        .or_else(|_| {
-            let mut valid = held.clone();
-            valid.child_tags.retain(|(key, value)| {
-                if key == "type" {
-                    return true;
-                }
-                let mut alone = NbtCompound::new();
-                if let Some(kind) = held.get("type") {
-                    alone.put("type", kind.clone());
-                }
-                alone.put(key, value.clone());
-                !matches!(read(alone), Err(error) if !error.to_string().contains("missing field"))
-            });
-            read(valid)
-        })
-        .ok()?;
-    to_nbt_compound(&dialog).ok()
-}
-
-fn text(tag: &NbtTag) -> Option<NbtTag> {
+fn text(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
     if let NbtTag::String(_) = tag {
         return Some(tag.clone());
     }
     let known = |tag| from_tag::<Component>(tag).ok()?.map(&KnownHovers).ok();
-    let component = match known(tag.clone()) {
-        Some(component) => component,
-        None => known(readable(tag.clone(), |text| {
+    let component = known(tag.clone()).or_else(|| {
+        *lost = true;
+        known(readable(tag.clone(), |text| {
             text.map(&KnownHovers).is_ok()
-        })?)?,
-    };
+        })?)
+    })?;
     to_nbt_tag(&component).ok()
 }
 
-fn side(held: &NbtCompound) -> Option<NbtTag> {
+fn side(held: &NbtCompound, lost: &mut bool) -> Option<NbtTag> {
     let mut side = SignText::read(held);
     let lines = side.messages.iter_mut().chain(
         side.filtered_messages
@@ -163,7 +143,7 @@ fn side(held: &NbtCompound) -> Option<NbtTag> {
     );
     for line in lines {
         if let Text::Rich(rich) = line {
-            *line = text(rich).map_or_else(|| Text::Plain(String::new()), Text::from);
+            *line = text(rich, lost).map_or_else(|| Text::Plain(String::new()), Text::from);
         }
     }
     to_nbt_tag(&side).ok()
@@ -389,7 +369,7 @@ fn cleared() -> String {
 }
 
 fn optional_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NbtTag>, D::Error> {
-    <NbtTag as Deserialize>::deserialize(deserializer).map(|tag| text(&tag))
+    <NbtTag as Deserialize>::deserialize(deserializer).map(|tag| text(&tag, &mut false))
 }
 
 #[derive(Serialize, Deserialize)]

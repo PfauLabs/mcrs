@@ -171,17 +171,6 @@ fn template_entity(
             "a block entity of a template is kept as it was saved"
         );
     }
-    if let Some(id) = report_as {
-        for key in entity.invalid_keys() {
-            tracing::warn!(
-                template = %id,
-                kind = entity.saved().get_string("id"),
-                ?pos,
-                key,
-                "a block entity of a template has an invalid value that no client gets"
-            );
-        }
-    }
     entity
 }
 

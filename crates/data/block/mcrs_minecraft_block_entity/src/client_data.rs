@@ -591,18 +591,29 @@ pub fn command_block_edit_data(mut saved: NbtCompound) -> NbtCompound {
     saved
 }
 
-pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> Option<Box<NbtCompound>> {
+pub(crate) struct ClientForm {
+    pub(crate) differs: Option<Box<NbtCompound>>,
+    pub(crate) unread: Option<&'static str>,
+}
+
+pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientForm {
     let keys = match kind {
         BlockEntityType::CommandBlock => COMMAND_BLOCK,
         _ => row_of(kind).sent,
     };
     let mut differs = false;
+    let mut unread = None;
     let mut filtered = NbtCompound::new();
     for (name, tag) in &saved.child_tags {
         let Some(key) = keys.iter().find(|key| key.name == name) else {
             continue;
         };
-        let value = key.form.client(tag).or_else(|| match key.rule {
+        let mut lost = false;
+        let read = key.form.client(tag, &mut lost);
+        if lost || read.is_none() {
+            unread.get_or_insert(key.name);
+        }
+        let value = read.or_else(|| match key.rule {
             Rule::Always(fill) => Some(fill.build()),
             _ => None,
         });
@@ -611,7 +622,10 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> Option<
             filtered.put(name, value);
         }
     }
-    differs.then(|| Box::new(filtered))
+    ClientForm {
+        differs: differs.then(|| Box::new(filtered)),
+        unread,
+    }
 }
 
 pub(crate) fn with_client_values(
@@ -625,40 +639,6 @@ pub(crate) fn with_client_values(
         .retain(|(name, _)| row_of(kind).sent.iter().all(|key| key.name != name));
     known.child_tags.extend(client.child_tags.iter().cloned());
     known
-}
-
-pub(crate) fn invalid_keys(
-    kind: BlockEntityType,
-    saved: &NbtCompound,
-) -> impl Iterator<Item = &'static str> {
-    row_of(kind)
-        .sent
-        .iter()
-        .filter(|key| {
-            saved.get(key.name).is_some_and(|tag| {
-                key.form
-                    .client(tag)
-                    .is_none_or(|client| loses(tag, &client))
-            })
-        })
-        .map(|key| key.name)
-}
-
-fn loses(saved: &NbtTag, client: &NbtTag) -> bool {
-    match (saved, client) {
-        (NbtTag::Compound(saved), NbtTag::Compound(client)) => saved
-            .child_tags
-            .iter()
-            .any(|(key, value)| client.get(key).is_none_or(|kept| loses(value, kept))),
-        (NbtTag::List(saved), NbtTag::List(client)) => {
-            saved.len() > client.len()
-                || saved
-                    .iter()
-                    .zip(client)
-                    .any(|(value, kept)| loses(value, kept))
-        }
-        _ => false,
-    }
 }
 
 fn same(left: &NbtTag, right: &NbtTag) -> bool {

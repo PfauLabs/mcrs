@@ -176,16 +176,6 @@ pub(crate) fn stored(
             );
             kept
         });
-        for key in entity.invalid_keys() {
-            tracing::warn!(
-                id = entity.saved().get_string("id"),
-                x = entity.saved().get_int("x"),
-                y = entity.saved().get_int("y"),
-                z = entity.saved().get_int("z"),
-                key,
-                "a block entity has an invalid value that no client gets"
-            );
-        }
         column.block_entities.push(entity);
     }
     column.retrogen = chunk.retrogen;
