@@ -400,13 +400,16 @@ impl<T: FrameTransform> SharedFrames<T> {
         target: &FrameTarget<T::SharedForm>,
         end: FormEnd<T::Tally>,
     ) {
-        let Some(form) = self.form_mut(key, target) else {
+        let Some(entry) = self.packets.get_mut(&key) else {
             return;
         };
-        let packets = match &end {
-            Ok(MadeForm::Frames(made)) => u64::from(made.count),
-            Ok(MadeForm::Body(_)) => 1,
-            Err(_) => 0,
+        let packets = match entry.shape {
+            _ if end.is_err() => 0,
+            SharedShape::Run(_) => record_packets(&entry.packet).count(),
+            SharedShape::Packet | SharedShape::Packed { .. } | SharedShape::Body => 1,
+        };
+        let Some(form) = entry.forms.iter_mut().find(|form| form.target == *target) else {
+            return;
         };
         form.state = FormState::Ended(end);
         let passes = form.is_lone_frame() || form.is_failed();
@@ -415,7 +418,7 @@ impl<T: FrameTransform> SharedFrames<T> {
             self.passing.push(key);
         }
         if is_shared {
-            self.made = self.made.saturating_add(packets);
+            self.made = self.made.saturating_add(packets as u64);
         }
     }
 

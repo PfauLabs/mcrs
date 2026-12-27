@@ -935,16 +935,13 @@ fn append_unshared(
             telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
         }
         QueuedPacket::Crowd(picks) => {
-            count_replicated(bytes, telemetry);
             append_picks(raw, &picks, bytes, shared, buffers, telemetry)?;
         }
         QueuedPacket::Records(chunks) => {
-            count_replicated(bytes, telemetry);
             for records in chunks {
+                let bytes = records.len();
                 let packets = raw.append_deferred(records, blocks, buffers)?;
-                telemetry
-                    .packets
-                    .add(PacketKind::Replication, packets as u64);
+                count_replicated(packets, bytes, telemetry);
             }
         }
         QueuedPacket::PlayerChat(_)
@@ -956,7 +953,10 @@ fn append_unshared(
     Ok(())
 }
 
-fn count_replicated(bytes: usize, telemetry: &mut BridgeTelemetry) {
+fn count_replicated(packets: usize, bytes: usize, telemetry: &mut BridgeTelemetry) {
+    telemetry
+        .packets
+        .add(PacketKind::Replication, packets as u64);
     telemetry.replication_bytes_total = telemetry
         .replication_bytes_total
         .saturating_add(bytes as u64);
@@ -983,9 +983,7 @@ fn append_picks(
     let packets = raw.append_deferred_with(capacity, |transform, out| {
         write_picks(source, rows, made, transform, buffers, out)
     })?;
-    telemetry
-        .packets
-        .add(PacketKind::Replication, packets as u64);
+    count_replicated(packets, bytes, telemetry);
     Ok(())
 }
 
