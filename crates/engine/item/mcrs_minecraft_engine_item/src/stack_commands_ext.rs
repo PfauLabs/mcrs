@@ -12,7 +12,9 @@ use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::CurrentRegistries;
 use tracing::warn;
 
 use crate::Dropped;
@@ -45,9 +47,13 @@ pub trait StackCommandsExt {
 impl StackCommandsExt for EntityCommands<'_> {
     fn set<T: TypedWrite<'static> + Send + 'static>(&mut self, value: T) -> &mut Self {
         self.queue_silenced(move |entity: EntityWorldMut| {
-            store(entity, |patch, table, prototype| {
-                match table {
-                    Some(table) => patch.set_typed(&value, &table, prototype),
+            store(entity, |patch, table, registries, prototype| {
+                match table.zip(registries) {
+                    Some((table, registries)) => patch.set_typed(
+                        &value,
+                        &RegistryNames::new(&registries, &table),
+                        prototype,
+                    ),
                     None => patch.set_typed(&value, &NoNames, prototype),
                 }
                 .unwrap_or_else(|error| {
@@ -60,7 +66,7 @@ impl StackCommandsExt for EntityCommands<'_> {
 
     fn unset<T: Typed<'static>>(&mut self) -> &mut Self {
         self.queue_silenced(|entity: EntityWorldMut| {
-            store(entity, |patch, _, prototype| {
+            store(entity, |patch, _, _, prototype| {
                 if prototype
                     .and_then(|prototype| prototype.opaque_value(T::TYPE))
                     .is_some()
@@ -75,7 +81,7 @@ impl StackCommandsExt for EntityCommands<'_> {
 
     fn reset<T: Typed<'static>>(&mut self) -> &mut Self {
         self.queue_silenced(|entity: EntityWorldMut| {
-            store(entity, |patch, _, _| patch.remove_type(T::TYPE));
+            store(entity, |patch, _, _, _| patch.remove_type(T::TYPE));
         })
     }
 
@@ -118,17 +124,23 @@ impl StackCommandsExt for EntityCommands<'_> {
 
 fn store(
     mut entity: EntityWorldMut,
-    write: impl FnOnce(&mut Patch, Option<ItemTable>, Option<&Prototype>) -> bool,
+    write: impl FnOnce(
+        &mut Patch,
+        Option<ItemTable>,
+        Option<CurrentRegistries>,
+        Option<&Prototype>,
+    ) -> bool,
 ) {
     let Some(&kind) = entity.get::<Kind>() else {
         return;
     };
     let table = entity.world().get_resource::<ItemTable>().copied();
     let prototype = table.and_then(|table| table.prototypes().prototype(kind));
+    let registries = entity.world().get_resource::<CurrentRegistries>().cloned();
     let Some(mut patch) = entity.get_mut::<Patch>() else {
         return;
     };
-    if write(patch.bypass_change_detection(), table, prototype) {
+    if write(patch.bypass_change_detection(), table, registries, prototype) {
         patch.set_changed();
         touch(&mut entity);
     }

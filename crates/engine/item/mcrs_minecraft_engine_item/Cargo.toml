@@ -16,8 +16,10 @@ bevy_ecs.workspace = true
 bevy_math.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 tracing.workspace = true
 
 [dev-dependencies]

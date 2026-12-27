@@ -1,10 +1,10 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack_fixtures::Names;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
@@ -57,7 +57,7 @@ pub(crate) fn component(component: DataComponentType) -> ComponentType {
 }
 
 pub(crate) fn saved_value(component: DataComponentType, saved: &NbtTag) -> Vec<u8> {
-    saved_value_named(component, saved, &NoNames)
+    saved_value_named(component, saved, &Names)
 }
 
 pub(crate) fn saved_value_named(
@@ -84,7 +84,7 @@ pub(crate) fn with_saved(
     component: DataComponentType,
     saved: &NbtTag,
 ) -> ItemTemplate {
-    with_saved_named(template, component, saved, &NoNames)
+    with_saved_named(template, component, saved, &Names)
 }
 
 pub(crate) fn with_saved_named(
