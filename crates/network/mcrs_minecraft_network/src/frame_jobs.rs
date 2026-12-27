@@ -2,13 +2,11 @@ use std::vec;
 
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, FrameTransform, Subjects};
-use mcrs_minecraft_protocol::{
-    Encode, PacketEncoder, PacketUnpacker, RECORD_LENGTH_BYTES, VarInt, write_raw_record,
-};
+use mcrs_minecraft_protocol::{Encode, PacketEncoder, PacketUnpacker, VarInt, write_raw_record};
 
 use crate::Instant;
 use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
-use crate::outbound::{AppendError, FrameBuffers, only_record};
+use crate::outbound::{FrameBuffers, WriterQueue};
 use crate::session_end::EndReason;
 use crate::shared_frames::{
     FormEnd, FoundFrame, FrameTarget, MadeForm, NoFrame, PacketKey, Packets, SharedFrames,
@@ -61,43 +59,16 @@ impl<T: FrameTransform> FrameJob<T> {
     }
 
     fn translate(&mut self, unpacked: &[u8], transform: &mut T, buffers: &mut FrameBuffers<T>) {
-        let before = transform.tally();
-        let records = self.translated_records(unpacked, transform, buffers);
-        let change = transform.tally_since(&before);
-        transform.set_tally(&before);
-        self.content = match records {
-            Ok(records) => Content::Translated(SharedRecords { records, change }),
-            Err(unusable) => Content::Unusable(unusable),
-        };
+        let WantedFrame { source, shape, .. } = &self.wanted;
+        let translated = buffers.translate_form(transform, unpacked, source, *shape);
+        self.set_translated(translated);
     }
 
-    fn translated_records(
-        &self,
-        unpacked: &[u8],
-        transform: &mut T,
-        buffers: &mut FrameBuffers<T>,
-    ) -> Result<Bytes, NoFrame> {
-        let WantedFrame { source, shape, .. } = &self.wanted;
-        if let SharedShape::Run(subjects) = *shape {
-            if subjects == Subjects::Any {
-                common_id(Packets::Records(source).iter()).ok_or(NoFrame::Refused)?;
-            }
-            let records = buffers.translate_records(transform, source.clone(), subjects);
-            return records.map_err(|_| NoFrame::Refused);
-        }
-        let is_packed = matches!(shape, SharedShape::Packed { .. });
-        let mut record =
-            BytesMut::with_capacity(RECORD_LENGTH_BYTES.saturating_add(unpacked.len()));
-        buffers
-            .translate_onto(transform, unpacked, Subjects::Any, &mut record)
-            .map_err(|error| match error {
-                AppendError::Transform(fault) if is_packed => {
-                    NoFrame::Failed(EndReason::Transform(fault))
-                }
-                AppendError::Transform(_) | AppendError::Encode(_) => NoFrame::Refused,
-            })?;
-        only_record(&record).ok_or(NoFrame::Refused)?;
-        Ok(record.freeze())
+    fn set_translated(&mut self, translated: Result<SharedRecords<T::Tally>, NoFrame>) {
+        self.content = match translated {
+            Ok(records) => Content::Translated(records),
+            Err(unusable) => Content::Unusable(unusable),
+        };
     }
 
     fn frame(&self, unpacked: &[u8], encoder: &mut PacketEncoder) -> FormEnd<T::Tally> {
@@ -171,14 +142,15 @@ struct LentTransform<T: FrameTransform> {
 }
 
 impl<T: FrameTransform> TransformRequest<'_, T> {
-    pub(crate) fn serve(self, transform: &mut T) {
+    pub(crate) fn serve(self, queue: &mut WriterQueue<T>) {
         match self.0 {
             Request::Translate(job, buffers) => {
-                let source = job.wanted.source.clone();
-                job.translate(&source, transform, buffers);
+                let WantedFrame { source, shape, .. } = &job.wanted;
+                let translated = queue.translate_form(source, *shape, buffers);
+                job.set_translated(translated);
             }
             Request::Clone(lent, form) => {
-                let mut transform = transform.clone_for_frames();
+                let mut transform = queue.transform_for_frames();
                 transform.set_tally(&T::Tally::default());
                 lent.push(LentTransform {
                     form: form.clone(),

@@ -1675,8 +1675,7 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     pub fn serve(&mut self, request: TransformRequest<'_, T>) {
-        self.queue
-            .lend_transform(|transform| request.serve(transform));
+        request.serve(&mut self.queue);
     }
 
     fn frame_target(&self, id: i32) -> Option<FrameTarget<T::SharedForm>> {

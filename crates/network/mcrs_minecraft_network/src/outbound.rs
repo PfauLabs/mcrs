@@ -20,7 +20,9 @@ use tracing::warn;
 use crate::Instant;
 use crate::frame_output::{FrameChunks, FrameHook, FrameIds, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
-use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords};
+use crate::shared_frames::{
+    FoundFrame, FoundRecords, NoFrame, Packets, SharedBlocks, SharedRecords, SharedShape, common_id,
+};
 use crate::traffic::PoolTime;
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -193,6 +195,48 @@ impl<T: FrameTransform> FrameBuffers<T> {
         written
     }
 
+    pub(crate) fn translate_form(
+        &mut self,
+        transform: &mut T,
+        unpacked: &[u8],
+        source: &Bytes,
+        shape: SharedShape,
+    ) -> Result<SharedRecords<T::Tally>, NoFrame> {
+        let before = transform.tally();
+        let records = self.form_records(transform, unpacked, source, shape);
+        let change = transform.tally_since(&before);
+        transform.set_tally(&before);
+        records.map(|records| SharedRecords { records, change })
+    }
+
+    fn form_records(
+        &mut self,
+        transform: &mut T,
+        unpacked: &[u8],
+        source: &Bytes,
+        shape: SharedShape,
+    ) -> Result<Bytes, NoFrame> {
+        if let SharedShape::Run(subjects) = shape {
+            if subjects == Subjects::Any {
+                common_id(Packets::Records(source).iter()).ok_or(NoFrame::Refused)?;
+            }
+            let records = self.translate_records(transform, source.clone(), subjects);
+            return records.map_err(|_| NoFrame::Refused);
+        }
+        let is_packed = matches!(shape, SharedShape::Packed { .. });
+        let mut record =
+            BytesMut::with_capacity(RECORD_LENGTH_BYTES.saturating_add(unpacked.len()));
+        self.translate_onto(transform, unpacked, Subjects::Any, &mut record)
+            .map_err(|error| match error {
+                AppendError::Transform(fault) if is_packed => {
+                    NoFrame::Failed(EndReason::Transform(fault))
+                }
+                AppendError::Transform(_) | AppendError::Encode(_) => NoFrame::Refused,
+            })?;
+        only_record(&record).ok_or(NoFrame::Refused)?;
+        Ok(record.freeze())
+    }
+
     pub fn translate_row(
         &mut self,
         transform: &mut T,
@@ -350,8 +394,17 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.run_form(run, subjects)
     }
 
-    pub(crate) fn lend_transform(&mut self, work: impl FnOnce(&mut T)) {
-        work(&mut self.transform);
+    pub(crate) fn translate_form(
+        &mut self,
+        source: &Bytes,
+        shape: SharedShape,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<SharedRecords<T::Tally>, NoFrame> {
+        buffers.translate_form(&mut self.transform, source, source, shape)
+    }
+
+    pub(crate) fn transform_for_frames(&mut self) -> T {
+        self.transform.clone_for_frames()
     }
 
     pub(crate) fn add_tally(&mut self, change: &T::Tally) {
@@ -676,7 +729,7 @@ impl<T: FrameTransform + Default> TransformLoan<T> {
     }
 }
 
-pub(crate) fn only_record(records: &[u8]) -> Option<&[u8]> {
+fn only_record(records: &[u8]) -> Option<&[u8]> {
     let mut packets = record_packets(records);
     let packet = packets.next()?.ok()?;
     packets.next().is_none().then_some(packet)
