@@ -546,26 +546,22 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         tag: &mut NbtTag,
         sink: &mut S,
     ) -> Result<(), ShapeError> {
-        match (tag, bare) {
-            (NbtTag::Compound(map), Some(bare)) if self.table.bare_is_compound(fields, bare) => {
-                if self.fields(fields, map, &mut Probe).is_ok() {
-                    return if S::REWRITES {
-                        self.fields(fields, map, sink)
-                    } else {
-                        Ok(())
-                    };
-                }
-                let mut tag = NbtTag::Compound(core::mem::take(map));
-                let walked = self.bare(fields, bare, &mut tag, sink);
-                if let NbtTag::Compound(walked) = tag {
-                    *map = walked;
-                }
-                walked
+        let Some(bare) = bare else {
+            return self.fields(fields, compound(tag)?, sink);
+        };
+        if let NbtTag::Compound(map) = tag {
+            if !self.table.bare_is_compound(fields, bare) {
+                return self.fields(fields, map, sink);
             }
-            (NbtTag::Compound(map), _) => self.fields(fields, map, sink),
-            (tag, Some(bare)) => self.bare(fields, bare, tag, sink),
-            (_, None) => Err(ShapeError::Malformed),
+            if self.fields(fields, map, &mut Probe).is_ok() {
+                return if S::REWRITES {
+                    self.fields(fields, map, sink)
+                } else {
+                    Ok(())
+                };
+            }
         }
+        self.bare(fields, bare, tag, sink)
     }
 
     fn bare<S: SavedSink>(

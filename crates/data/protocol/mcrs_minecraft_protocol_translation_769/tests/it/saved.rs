@@ -100,6 +100,16 @@ fn shared() -> Vec<Case> {
             .replace('$', &older_quoted),
         ),
         same(
+            r#"{"minecraft:written_book_content": {
+                "title": "t", "author": "a", "pages": [$, {"raw": $}]
+            }}"#
+            .replace('$', clicked),
+            r#"{"minecraft:written_book_content": {
+                "title": "t", "author": "a", "pages": [$, {"raw": $}]
+            }}"#
+            .replace('$', &older_quoted),
+        ),
+        same(
             r#"{"minecraft:bundle_contents": [{
                 "id": "minecraft:stick", "count": 1,
                 "components": {"minecraft:dyed_color": 7}
