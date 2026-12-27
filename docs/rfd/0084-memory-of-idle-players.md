@@ -80,8 +80,8 @@ Such a component uses sparse storage. Examples are `PreGame`, `Latency`, `Replic
 its spawn to its end.
 
 A component that a server can remove before the player leaves also uses sparse storage. `GameProfile`
-is an example. `PlayerFileState` holds only the values that the server reads or changes. All other
-values of the player file are in `CarriedFileState`. A player has this component only when one of
+is an example. `PlayerFileState` holds only the values that the server reads or changes. The
+other values that were in `PlayerFileState` are in `CarriedFileState`. A player has this component only when one of
 these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move
@@ -127,8 +127,13 @@ CI checks the server library with all three features off.
 ### 7. A column version is held as one compressed frame
 
 The edge holds a column version as a `PackedPacket`, the compressed frame of the newest protocol. It
-does not hold the raw packet. A client of that protocol gets this frame. For each other form, a frame
-job unpacks the frame. The lane releases its unpack buffers when its jobs end.
+does not hold the raw packet. A client of that protocol that uses compression gets this frame. For each
+other form, a frame job or the writer of the connection unpacks the frame. Each of them releases its
+unpack buffers at the end of the dispatch.
+
+The dimension compresses a version once, when it encodes the column. A server without compression
+holds the packet as it is, because no client can use the frame. The 64 MiB limit of the held
+versions counts the bytes that the edge holds. The limit of a column batch counts the unpacked bytes.
 
 The address and the length of the frame are still the key of the frame cache. The cache entry holds
 the frame, so no other frame can have the same key while the entry exists.
@@ -210,7 +215,7 @@ changed after the light was stored. A specification must first say when stored l
 
 ## Objections
 
-No second agent read this text.
+A second agent read sections 2, 3, 7 and 8 against the code. No second agent read the other sections.
 
 1. **The body grid is released and built again when its readers come and go.** This stands. Such
    ticks allocate.

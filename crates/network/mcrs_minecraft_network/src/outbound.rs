@@ -135,7 +135,7 @@ impl<T: FrameTransform> FrameBuffers<T> {
         self.unpacker.unpack(frame)
     }
 
-    pub(crate) fn release_unpacker(&mut self) {
+    pub fn release_unpacker(&mut self) {
         self.unpacker = PacketUnpacker::default();
     }
 

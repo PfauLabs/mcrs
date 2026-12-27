@@ -25,9 +25,9 @@ use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
-use mcrs_minecraft_item_registries::registry_names::{ListedNames, RegistryNames};
-use mcrs_minecraft_protocol::{PackedPacket, VarInt};
-use mcrs_minecraft_protocol_clientbound::chunk::{LightData, SectionDirectBits};
+use mcrs_minecraft_item_registries::registry_names::ListedNames;
+use mcrs_minecraft_protocol::{PackedForm, PackedPacket, VarInt};
+use mcrs_minecraft_protocol_clientbound::chunk::LightData;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
@@ -35,7 +35,9 @@ use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
 use tracing::warn;
 
-use crate::column_packet::{ColumnEncoder, StoredLight, encode_stored_column, section_direct_bits};
+use crate::column_packet::{
+    ColumnEncoder, ColumnWire, StoredLight, encode_stored_column, section_direct_bits,
+};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
@@ -100,6 +102,7 @@ impl Plugin for ColumnStreamPlugin {
         app.add_message::<ColumnCoverage>();
         app.add_message::<ColumnUnproduced>();
         app.init_resource::<ColumnRequests>();
+        app.init_resource::<PackedForm>();
         app.add_message::<ColumnAwaitsLight>();
         app.add_message::<ColumnLightSettled>();
         app.add_message::<SectionRelit>();
@@ -361,7 +364,7 @@ fn light_change(
         reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packed frame of the column, and the packed frame moves into the outbound column message"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
 pub(crate) fn land_viewed_columns(
     mut store: ResMut<ColumnStoreLink>,
     dims: Single<(&mut ColumnStreams, &ColumnLoading, Has<HasSkyLight>)>,
@@ -372,6 +375,7 @@ pub(crate) fn land_viewed_columns(
     mut changes: MessageWriter<ColumnChange>,
     mut taken: Local<Vec<ReadyColumn>>,
     listed: ListedNames,
+    form: Res<PackedForm>,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     let (mut streams, loading, has_sky_light) = dims.into_inner();
@@ -409,10 +413,13 @@ pub(crate) fn land_viewed_columns(
     }
     encode_ready(
         &mut taken,
-        direct_bits,
-        &blocks,
-        light,
-        listed.get().as_ref(),
+        ColumnWire {
+            direct_bits,
+            blocks: &blocks,
+            light,
+            names: listed.get().as_ref(),
+            form: *form,
+        },
         &mut streams,
         &mut versions,
     );
@@ -622,25 +629,14 @@ const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 
 fn encode_ready(
     ready: &mut Vec<ReadyColumn>,
-    direct_bits: SectionDirectBits,
-    blocks: &Blocks,
-    light: StoredLight,
-    names: Option<&RegistryNames<'_>>,
+    wire: ColumnWire<'_>,
     streams: &mut ColumnStreams,
     versions: &mut MessageWriter<ColumnVersion>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
         let mut encoder = ColumnEncoder::default();
         for column in ready {
-            column.packet = encode_stored_column(
-                column.column,
-                &column.stored,
-                direct_bits,
-                blocks,
-                light,
-                names,
-                &mut encoder,
-            );
+            column.packet = encode_stored_column(column.column, &column.stored, wire, &mut encoder);
         }
     };
     let pool = ComputeTaskPool::try_get();
@@ -685,7 +681,7 @@ fn encode_ready(
         reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packed frame of the column, and the packed frame moves into the outbound column message"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
 fn publish_ready_columns(
     mut dims: Query<(&ColumnIndex, &mut ColumnStreams, Has<HasSkyLight>)>,
     snapshots: ColumnSnapshots,
@@ -698,6 +694,7 @@ fn publish_ready_columns(
     mut ready: Local<Vec<ColumnPos>>,
     mut taken: Local<Vec<ReadyColumn>>,
     listed: ListedNames,
+    form: Res<PackedForm>,
 ) {
     let direct_bits = section_direct_bits(&blocks, &registries);
     for (column_index, mut streams, has_sky_light) in &mut dims {
@@ -722,10 +719,13 @@ fn publish_ready_columns(
         }
         encode_ready(
             &mut taken,
-            direct_bits,
-            &blocks,
-            light,
-            listed.get().as_ref(),
+            ColumnWire {
+                direct_bits,
+                blocks: &blocks,
+                light,
+                names: listed.get().as_ref(),
+                form: *form,
+            },
             &mut streams,
             &mut versions,
         );

@@ -338,6 +338,7 @@ fn dispatch_listed(
     );
     for lane in lanes {
         lane.blocks.clear();
+        lane.buffers.release_unpacker();
         wakes.absorb(&mut lane.wakes);
         add_telemetry(telemetry, mem::take(&mut lane.telemetry));
     }

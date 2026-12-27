@@ -95,12 +95,12 @@ impl FrameError {
 }
 
 fn deflate(
-    compress: &mut Option<Box<Compress>>,
+    compress: &mut Option<Compress>,
     packet: &[u8],
     out: &mut Vec<u8>,
 ) -> Result<(), FrameError> {
-    let compress = compress
-        .get_or_insert_with(|| Box::new(Compress::new(Compression::new(COMPRESSION_LEVEL), true)));
+    let compress =
+        compress.get_or_insert_with(|| Compress::new(Compression::new(COMPRESSION_LEVEL), true));
     if compress.total_in() > 0 {
         compress.reset();
     }
@@ -129,7 +129,7 @@ pub(crate) fn append_frame(
     out: &mut Vec<u8>,
     packet: &[u8],
     threshold: CompressionThreshold,
-    compress: &mut Option<Box<Compress>>,
+    compress: &mut Option<Compress>,
 ) -> Result<(), FrameError> {
     let start = out.len();
     let result = append_frame_at(out, start, packet, threshold, compress);
@@ -144,7 +144,7 @@ fn append_frame_at(
     start: usize,
     packet: &[u8],
     threshold: CompressionThreshold,
-    compress: &mut Option<Box<Compress>>,
+    compress: &mut Option<Compress>,
 ) -> Result<(), FrameError> {
     let len = packet.len();
     if len == 0 {
@@ -219,7 +219,7 @@ impl DeflatedBody {
     pub(crate) fn deflate(
         body: &[u8],
         scratch: &mut Vec<u8>,
-        compress: &mut Option<Box<Compress>>,
+        compress: &mut Option<Compress>,
     ) -> Result<Self, FrameError> {
         if body.len() > MAX_UNCOMPRESSED_PACKET {
             return Err(FrameError::PacketTooLarge { len: body.len() });

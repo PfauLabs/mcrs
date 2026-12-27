@@ -47,7 +47,7 @@ pub use frame::CompressionThreshold;
 pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };
-pub use packed_packet::{PackedPacket, PacketUnpacker};
+pub use packed_packet::{PackedForm, PackedPacket, PacketUnpacker};
 pub use packet::{ConnectionState, EncodedBody, Packet, PacketSide};
 pub use packet_error::PacketError;
 pub use {bytes, mcrs_minecraft_nbt as nbt, mcrs_minecraft_wire as wire, uuid};

@@ -38,7 +38,7 @@ const NATIVE_CONFIGURATION_ACKNOWLEDGED: i32 = play_serverbound::CONFIGURATION_A
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub hashed_seed: Option<i64>,
-    pub entity_cap: usize,
+    pub(crate) entity_cap: usize,
     pub core_pack: CorePack,
 }
 

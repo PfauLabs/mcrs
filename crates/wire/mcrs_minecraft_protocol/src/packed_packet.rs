@@ -6,25 +6,45 @@ use crate::{CompressionThreshold, Decode, PacketEncoder, VarInt};
 
 const PACKED: CompressionThreshold = CompressionThreshold(0);
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+pub enum PackedForm {
+    #[default]
+    Frame,
+    Packet,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackedPacket {
-    frame: Bytes,
+    bytes: Bytes,
+    form: PackedForm,
     unpacked_len: usize,
     head: [u8; VarInt::MAX_SIZE],
 }
 
 impl PackedPacket {
-    pub fn pack(packet: &[u8], encoder: &mut PacketEncoder) -> Result<Self, FrameError> {
-        encoder.clear();
-        encoder.append_encoded(packet, PACKED)?;
-        let frame = Bytes::copy_from_slice(encoder.framed());
-        encoder.clear();
+    pub fn pack(
+        packet: &[u8],
+        form: PackedForm,
+        encoder: &mut PacketEncoder,
+    ) -> Result<Self, FrameError> {
+        let bytes = match form {
+            PackedForm::Frame => {
+                encoder.clear();
+                encoder.append_encoded(packet, PACKED)?;
+                let frame = Bytes::copy_from_slice(encoder.framed());
+                encoder.clear();
+                frame
+            }
+            PackedForm::Packet => Bytes::copy_from_slice(packet),
+        };
         let mut head = [0; VarInt::MAX_SIZE];
         for (head, &byte) in head.iter_mut().zip(packet) {
             *head = byte;
         }
         Ok(Self {
-            frame,
+            bytes,
+            form,
             unpacked_len: packet.len(),
             head,
         })
@@ -36,8 +56,13 @@ impl PackedPacket {
     }
 
     #[must_use]
-    pub fn frame(&self) -> &Bytes {
-        &self.frame
+    pub fn bytes(&self) -> &Bytes {
+        &self.bytes
+    }
+
+    #[must_use]
+    pub fn form(&self) -> PackedForm {
+        self.form
     }
 
     #[must_use]

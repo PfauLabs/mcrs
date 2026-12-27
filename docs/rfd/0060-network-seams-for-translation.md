@@ -292,7 +292,7 @@ These options were not chosen:
 Status on 2026-12-23: built.
 
 The edge holds one version of a column for each dimension. The version is the column packet and the
-log of the changes after it. The frames of the packet live as long as the edge holds the packet.
+log of the changes after it. RFD 84, section 7, gives the form in which the edge holds the packet. The frames of the packet live as long as the edge holds the packet.
 
 A column stream lives while a player holds the column or waits for it. A version that no player
 waits for is a kept version. A later player gets the packet and then the logged changes.
@@ -340,7 +340,8 @@ A new version can hold other light than the clients that hold the column. The di
 the light of the version to the holders.
 
 The 64 MiB limit and the limit of a column batch count the column packets and the logged changes.
-They do not count the frames.
+They do not count the frames. Superseded in part by RFD 84, section 7: the 64 MiB limit counts the
+form that the edge holds, and the limit of a batch counts the unpacked packet.
 
 When a column does not encode, the dimension keeps it as unavailable. It tries again when the
 column enters the loaded area again, or when a player needs the column after all players left it.

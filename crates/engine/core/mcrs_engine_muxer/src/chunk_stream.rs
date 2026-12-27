@@ -45,7 +45,7 @@ impl<C> StreamVersion<C> {
     }
 
     fn held_len(&self) -> usize {
-        let packet = self.packet.frame().len();
+        let packet = self.packet.bytes().len();
         packet.saturating_add(self.logged_bytes)
     }
 }
@@ -188,12 +188,13 @@ impl<C: Clone> ChunkStream<C> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_protocol::PacketEncoder;
+    use mcrs_minecraft_protocol::{PackedForm, PacketEncoder};
 
     use super::*;
 
     fn packed(packet: &[u8]) -> PackedPacket {
-        PackedPacket::pack(packet, &mut PacketEncoder::default()).expect("the packet packs")
+        PackedPacket::pack(packet, PackedForm::Frame, &mut PacketEncoder::default())
+            .expect("the packet packs")
     }
 
     #[test]

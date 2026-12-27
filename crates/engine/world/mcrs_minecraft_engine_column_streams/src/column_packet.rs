@@ -5,7 +5,7 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_protocol::{PackedPacket, Packet, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{PackedForm, PackedPacket, Packet, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, SectionDirectBits, encode_section,
 };
@@ -55,15 +55,28 @@ pub(crate) enum StoredLight {
     Fullbright,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct ColumnWire<'a> {
+    pub(crate) direct_bits: SectionDirectBits,
+    pub(crate) blocks: &'a Blocks,
+    pub(crate) light: StoredLight,
+    pub(crate) names: Option<&'a RegistryNames<'a>>,
+    pub(crate) form: PackedForm,
+}
+
 pub(crate) fn encode_stored_column(
     column: ColumnPos,
     stored: &StoredColumn,
-    direct_bits: SectionDirectBits,
-    blocks: &Blocks,
-    light: StoredLight,
-    names: Option<&RegistryNames<'_>>,
+    wire: ColumnWire<'_>,
     encoder: &mut ColumnEncoder,
 ) -> Option<PackedPacket> {
+    let ColumnWire {
+        direct_bits,
+        blocks,
+        light,
+        names,
+        form,
+    } = wire;
     let ColumnEncoder {
         sections,
         packet,
@@ -134,7 +147,7 @@ pub(crate) fn encode_stored_column(
         );
         return None;
     }
-    PackedPacket::pack(packet, frames)
+    PackedPacket::pack(packet, form, frames)
         .inspect_err(|err| {
             warn!(
                 %err,
@@ -262,16 +275,19 @@ mod tests {
         let packet = encode_stored_column(
             ColumnPos::new(0, 0),
             &stored,
-            direct_bits,
-            blocks,
-            StoredLight::Fullbright,
-            None,
+            ColumnWire {
+                direct_bits,
+                blocks,
+                light: StoredLight::Fullbright,
+                names: None,
+                form: PackedForm::Frame,
+            },
             &mut ColumnEncoder::default(),
         )
         .expect("the column encodes");
 
         let mut unpacker = PacketUnpacker::default();
-        let mut body = unpacker.unpack(packet.frame()).expect("the packet unpacks");
+        let mut body = unpacker.unpack(packet.bytes()).expect("the packet unpacks");
         VarInt::decode(&mut body).expect("the packet id");
         let decoded = ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body");
         let mut data = decoded.chunk_data.data;

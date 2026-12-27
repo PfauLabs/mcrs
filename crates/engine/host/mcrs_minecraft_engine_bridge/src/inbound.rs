@@ -1,3 +1,5 @@
+use std::mem;
+
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Commands, Local, Populated, Query, Res, ResMut};
@@ -29,6 +31,7 @@ type Sessions<'w, 's> = Query<'w, 's, (&'static Session, &'static SessionPlaceme
 #[derive(Default)]
 pub struct InboundLane {
     outcomes: Vec<Outcome>,
+    peak: usize,
 }
 
 enum Outcome {
@@ -116,8 +119,8 @@ pub fn bridge_inbound(
             |_| READ_WORK,
             |visit, lane| reader.visit(visit, &mut lane.outcomes),
         );
-        for InboundLane { outcomes } in &mut lanes {
-            outcomes.shrink_to(kept_capacity(outcomes.len(), outcomes.capacity()));
+        for lane in &mut lanes {
+            lane.peak = lane.peak.max(lane.outcomes.len());
         }
         let mut outcomes = lanes.iter_mut().flat_map(|lane| lane.outcomes.drain(..));
         for visit in round.iter_mut().flatten() {
@@ -133,6 +136,9 @@ pub fn bridge_inbound(
             }
         }
     });
+    for InboundLane { outcomes, peak } in &mut lanes {
+        outcomes.shrink_to(kept_capacity(mem::take(peak), outcomes.capacity()));
+    }
 }
 
 impl Reader<'_, '_, '_> {

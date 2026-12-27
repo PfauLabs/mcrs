@@ -1024,7 +1024,7 @@ mod tests {
     use super::*;
     use bevy_ecs::world::World as EcsWorld;
     use mcrs_minecraft_engine_bus::ColumnAudience;
-    use mcrs_minecraft_protocol::PacketEncoder;
+    use mcrs_minecraft_protocol::{PackedForm, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundLevelEvent,
@@ -1095,7 +1095,8 @@ mod tests {
     }
 
     fn packed(packet: &[u8]) -> PackedPacket {
-        PackedPacket::pack(packet, &mut PacketEncoder::default()).expect("the packet packs")
+        PackedPacket::pack(packet, PackedForm::Frame, &mut PacketEncoder::default())
+            .expect("the packet packs")
     }
 
     fn publish(views: &mut ColumnViews, dim: Entity, column: ColumnPos, packet: &'static [u8]) {
@@ -1387,8 +1388,8 @@ mod tests {
             ]
         );
         assert_eq!(
-            loads[0].2.frame().as_ptr(),
-            loads[2].2.frame().as_ptr(),
+            loads[0].2.bytes().as_ptr(),
+            loads[2].2.bytes().as_ptr(),
             "both clients get the same bytes of the column"
         );
     }
@@ -1416,7 +1417,7 @@ mod tests {
         let pointers = |loads: &[PackedPacket]| {
             loads
                 .iter()
-                .map(|load| load.frame().as_ptr())
+                .map(|load| load.bytes().as_ptr())
                 .collect::<Vec<_>>()
         };
 

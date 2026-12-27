@@ -25,7 +25,7 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, PackedPacket, Packet, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{Bounded, PackedForm, PackedPacket, Packet, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -495,7 +495,7 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
     server.world().write_message(ColumnVersion {
         column,
         subscription,
-        packet: PackedPacket::pack(b"chunk", &mut PacketEncoder::default())
+        packet: PackedPacket::pack(b"chunk", PackedForm::Frame, &mut PacketEncoder::default())
             .expect("the packet packs"),
     });
     let _ = server.ticks_all(3);

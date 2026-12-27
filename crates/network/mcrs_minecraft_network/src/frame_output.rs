@@ -293,7 +293,7 @@ impl<S: FnMut(usize)> Buf for Unsent<'_, S> {
 }
 
 pub(crate) struct FrameChunks {
-    encoder: PacketEncoder,
+    encoder: Option<Box<PacketEncoder>>,
     cipher: Option<Box<StreamEncryptor>>,
     chunks: VecDeque<WireChunk>,
 }
@@ -301,7 +301,7 @@ pub(crate) struct FrameChunks {
 impl FrameChunks {
     pub(crate) fn new(encoder: PacketEncoder) -> Self {
         Self {
-            encoder,
+            encoder: Some(Box::new(encoder)),
             cipher: None,
             chunks: VecDeque::new(),
         }
@@ -318,14 +318,22 @@ impl FrameChunks {
             .get_or_insert_with(|| Box::new(StreamEncryptor::new(key)));
     }
 
+    fn encoder(&mut self) -> &mut PacketEncoder {
+        self.encoder.get_or_insert_default()
+    }
+
+    fn framed(encoder: Option<&PacketEncoder>) -> &[u8] {
+        encoder.map_or(&[], PacketEncoder::framed)
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = &[u8]> {
-        let framed = self.encoder.framed();
+        let framed = Self::framed(self.encoder.as_deref());
         self.chunks.iter().map(move |chunk| chunk.bytes(framed))
     }
 
     pub(crate) fn clear(&mut self) {
         self.chunks.clear();
-        self.encoder.clear();
+        self.clear_framed();
     }
 
     pub(crate) async fn write_to<W: AsyncWrite + Unpin>(
@@ -334,25 +342,31 @@ impl FrameChunks {
         sent: impl FnMut(usize),
     ) -> io::Result<()> {
         let mut unsent = Unsent {
-            framed: self.encoder.framed(),
+            framed: Self::framed(self.encoder.as_deref()),
             chunks: &mut self.chunks,
             sent,
         };
         writer.write_all_buf(&mut unsent).await?;
-        self.encoder.clear();
+        self.clear_framed();
         Ok(())
     }
 
+    fn clear_framed(&mut self) {
+        if let Some(encoder) = &mut self.encoder {
+            encoder.clear();
+        }
+    }
+
     pub(crate) fn capacity(&self) -> usize {
-        self.encoder.capacity()
+        self.encoder.as_deref().map_or(0, PacketEncoder::capacity)
     }
 
     pub(crate) fn release_buffers(&mut self) {
-        drop(self.encoder.take());
+        self.encoder = None;
     }
 
     pub(crate) fn reserve(&mut self, bytes: usize) {
-        self.encoder.reserve(bytes);
+        self.encoder().reserve(bytes);
     }
 
     pub(crate) fn is_encrypted(&self) -> bool {
@@ -365,7 +379,9 @@ impl FrameChunks {
 
     pub(crate) fn end_batch(&mut self) {
         self.close_framed();
-        self.encoder.release_compressor();
+        if let Some(encoder) = &mut self.encoder {
+            encoder.release_compressor();
+        }
     }
 
     pub(crate) fn append_uncompressed(
@@ -386,7 +402,7 @@ impl FrameChunks {
         packet: &[u8],
         compression: CompressionThreshold,
     ) -> Result<(), FrameError> {
-        self.encoder.append_encoded(packet, compression)
+        self.encoder().append_encoded(packet, compression)
     }
 
     pub(crate) fn append_headed(
@@ -394,11 +410,11 @@ impl FrameChunks {
         head: &PacketHead,
         body: &DeflatedBody,
     ) -> Result<(), FrameError> {
-        self.encoder.append_headed(head, body)
+        self.encoder().append_headed(head, body)
     }
 
     fn append(&mut self, bytes: &[u8]) {
-        self.encoder.append_framed(bytes);
+        self.encoder().append_framed(bytes);
     }
 
     pub(crate) fn push_shared(&mut self, frame: Bytes) {
@@ -411,8 +427,15 @@ impl FrameChunks {
     }
 
     fn close_framed(&mut self) {
-        let cipher = &mut self.cipher;
-        let range = self.encoder.seal(|bytes| {
+        let Self {
+            encoder: Some(encoder),
+            cipher,
+            ..
+        } = self
+        else {
+            return;
+        };
+        let range = encoder.seal(|bytes| {
             if let Some(cipher) = cipher {
                 cipher.encrypt(bytes);
             }
