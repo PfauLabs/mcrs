@@ -1,5 +1,9 @@
 use crate::GoalWorld;
+use crate::HurtAlert;
+use crate::HurtByTarget;
+use crate::NearestTarget;
 use crate::TargetCandidates;
+use crate::TargetScratch;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -14,6 +18,50 @@ use crate::combat_test::sees;
 pub enum Sight {
     Required,
     Ignored,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TargetSlot {
+    HurtBy(HurtByTarget, HurtAlert),
+    Nearest(NearestTarget),
+}
+
+impl TargetSlot {
+    pub fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>, scratch: &mut TargetScratch) -> bool
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: ?Sized,
+    {
+        match self {
+            Self::HurtBy(goal, _) => goal.can_start(turn),
+            Self::Nearest(goal) => goal.can_start(turn, scratch),
+        }
+    }
+
+    pub fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: ?Sized,
+    {
+        match self {
+            Self::HurtBy(goal, _) => goal.can_continue(turn),
+            Self::Nearest(goal) => goal.can_continue(turn),
+        }
+    }
+
+    pub fn start<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
+        match self {
+            Self::HurtBy(goal, alerted) => goal.start(turn, *alerted, intents),
+            Self::Nearest(goal) => goal.start(intents),
+        }
+    }
+
+    pub fn stop<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
+        match self {
+            Self::HurtBy(goal, _) => goal.stop(turn, intents),
+            Self::Nearest(goal) => goal.stop(turn, intents),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

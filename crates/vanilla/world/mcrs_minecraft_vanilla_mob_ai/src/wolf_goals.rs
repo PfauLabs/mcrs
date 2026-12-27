@@ -17,24 +17,19 @@ use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::TargetSet;
+use mcrs_minecraft_mob_ai::TargetSlot;
 use mcrs_minecraft_mob_ai::Temperament;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
-use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::Progress;
 
 use crate::goal_names;
-use crate::look_around::LookAroundGoal;
-use crate::look_at_player::LookAtPlayerGoal;
+use crate::idle_goals::IdleGoal;
+use crate::idle_goals::IdleGoals;
 use crate::parts::ANGRY_PLAYER_WAIT;
 use crate::parts::PREY_WAIT;
 use crate::parts::SKELETON_WAIT;
 use crate::stroll::IDLE_RESET_RANGE;
-use crate::stroll::STROLL_SPEED;
-use crate::stroll::stroll_can_continue;
-use crate::stroll::stroll_start_destination;
-use crate::stroll::walk_to;
 
 const WOLF_GOALS: [KeyedGoal; 7] = [
     KeyedGoal::new(
@@ -76,13 +71,7 @@ const WOLF_GOALS: [KeyedGoal; 7] = [
     ),
 ];
 
-const HURT_BY: usize = 0;
-const ANGRY_PLAYER: usize = 1;
-const PREY: usize = 2;
-const SKELETON: usize = 3;
-const STROLL: usize = 4;
-const LOOK_AT_PLAYER: usize = 5;
-const LOOK_AROUND: usize = 6;
+const TARGETS: usize = 4;
 
 const LOOK_RANGE: f64 = 8.0;
 const TARGET_INTERVAL: u32 = 10;
@@ -100,40 +89,33 @@ const SKELETON_TYPES: &[EntityType] = &[
     EntityType::Parched,
 ];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct WolfGoals {
-    goals: GoalStates,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct GoalStates {
-    hurt_by: HurtByTarget,
-    angry_player: NearestTarget,
-    prey: NearestTarget,
-    skeleton: NearestTarget,
-    look_at_player: LookAtPlayerGoal,
-    look_around: LookAroundGoal,
+pub struct WolfGoals {
+    targets: [TargetSlot; TARGETS],
+    idle: IdleGoals,
 }
 
-impl Default for GoalStates {
+impl Default for WolfGoals {
     fn default() -> Self {
-        let nearest =
-            |targets, keep, gate| NearestTarget::new(targets, TARGET_INTERVAL, keep, gate);
+        let nearest = |targets, keep, gate| {
+            TargetSlot::Nearest(NearestTarget::new(targets, TARGET_INTERVAL, keep, gate))
+        };
         Self {
-            hurt_by: HurtByTarget::default(),
-            angry_player: nearest(
-                TargetSet::AngryPlayer,
-                Keep::Unseen(Sight::Required),
-                ANGRY_PLAYER_WAIT,
-            ),
-            prey: nearest(TargetSet::Types(PREY_TYPES), Keep::Retest, PREY_WAIT),
-            skeleton: nearest(
-                TargetSet::Types(SKELETON_TYPES),
-                Keep::Unseen(Sight::Ignored),
-                SKELETON_WAIT,
-            ),
-            look_at_player: LookAtPlayerGoal::default(),
-            look_around: LookAroundGoal::default(),
+            targets: [
+                TargetSlot::HurtBy(HurtByTarget::default(), HurtAlert::Others),
+                nearest(
+                    TargetSet::AngryPlayer,
+                    Keep::Unseen(Sight::Required),
+                    ANGRY_PLAYER_WAIT,
+                ),
+                nearest(TargetSet::Types(PREY_TYPES), Keep::Retest, PREY_WAIT),
+                nearest(
+                    TargetSet::Types(SKELETON_TYPES),
+                    Keep::Unseen(Sight::Ignored),
+                    SKELETON_WAIT,
+                ),
+            ],
+            idle: IdleGoals::default(),
         }
     }
 }
@@ -165,7 +147,7 @@ impl MobAi for WolfGoals {
     {
         let mut mind = WolfTurn {
             turn,
-            goals: &mut self.goals,
+            goals: self,
             intents,
             scratch,
             destination: None,
@@ -176,20 +158,19 @@ impl MobAi for WolfGoals {
 
 struct WolfTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     turn: &'t Turn<'a, W, P>,
-    goals: &'s mut GoalStates,
+    goals: &'s mut WolfGoals,
     intents: &'s mut Intents,
     scratch: &'s mut TargetScratch,
     destination: Option<DVec3>,
 }
 
-impl GoalStates {
-    fn nearest(&mut self, goal: usize) -> Option<&mut NearestTarget> {
-        match goal {
-            ANGRY_PLAYER => Some(&mut self.angry_player),
-            PREY => Some(&mut self.prey),
-            SKELETON => Some(&mut self.skeleton),
-            _ => None,
-        }
+impl<W, P> WolfTurn<'_, '_, '_, W, P>
+where
+    W: GoalWorld + TargetCandidates + ?Sized,
+    P: PlayerRows + ?Sized,
+{
+    fn idle_goal(goal: usize) -> Option<IdleGoal> {
+        goal.checked_sub(TARGETS).and_then(IdleGoal::at)
     }
 }
 
@@ -200,77 +181,48 @@ where
 {
     fn can_start(&mut self, goal: usize) -> bool {
         let turn = self.turn;
-        match goal {
-            HURT_BY => self.goals.hurt_by.can_start(turn),
-            STROLL => {
-                self.destination = stroll_start_destination(turn);
-                self.destination.is_some()
-            }
-            LOOK_AT_PLAYER => self.goals.look_at_player.can_start(turn, LOOK_RANGE),
-            LOOK_AROUND => LookAroundGoal::can_start(turn),
-            _ => {
-                let scratch = &mut *self.scratch;
-                self.goals
-                    .nearest(goal)
-                    .is_some_and(|nearest| nearest.can_start(turn, scratch))
-            }
+        if let Some(slot) = self.goals.targets.get_mut(goal) {
+            return slot.can_start(turn, self.scratch);
         }
+        Self::idle_goal(goal).is_some_and(|idle| {
+            self.goals
+                .idle
+                .can_start(idle, turn, LOOK_RANGE, &mut self.destination)
+        })
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
         let turn = self.turn;
-        match goal {
-            HURT_BY => self.goals.hurt_by.can_continue(turn),
-            STROLL => stroll_can_continue(turn, turn.view.path == Progress::Running),
-            LOOK_AT_PLAYER => self.goals.look_at_player.can_continue(turn, LOOK_RANGE),
-            LOOK_AROUND => self.goals.look_around.can_continue(turn),
-            _ => self
-                .goals
-                .nearest(goal)
-                .is_some_and(|nearest| nearest.can_continue(turn)),
+        if let Some(slot) = self.goals.targets.get_mut(goal) {
+            return slot.can_continue(turn);
         }
+        Self::idle_goal(goal)
+            .is_some_and(|idle| self.goals.idle.can_continue(idle, turn, LOOK_RANGE))
     }
 
     fn start(&mut self, goal: usize) {
         let turn = self.turn;
-        match goal {
-            HURT_BY => self
-                .goals
-                .hurt_by
-                .start(turn, HurtAlert::Others, self.intents),
-            STROLL => {
-                if let Some(destination) = self.destination.take() {
-                    walk_to(self.intents, destination, STROLL_SPEED);
-                }
-            }
-            LOOK_AT_PLAYER => self.goals.look_at_player.start(turn),
-            LOOK_AROUND => self.goals.look_around.start(turn, self.intents),
-            _ => {
-                if let Some(nearest) = self.goals.nearest(goal) {
-                    nearest.start(self.intents);
-                }
-            }
+        if let Some(slot) = self.goals.targets.get_mut(goal) {
+            slot.start(turn, self.intents);
+        } else if let Some(idle) = Self::idle_goal(goal) {
+            self.goals
+                .idle
+                .start(idle, turn, &mut self.destination, self.intents);
         }
     }
 
     fn stop(&mut self, goal: usize) {
         let turn = self.turn;
-        match goal {
-            HURT_BY => self.goals.hurt_by.stop(turn, self.intents),
-            STROLL => self.intents.path = Some(PathIntent::Stop),
-            LOOK_AT_PLAYER => self.goals.look_at_player.stop(),
-            LOOK_AROUND => self.goals.look_around.stop(self.intents),
-            _ => {
-                if let Some(nearest) = self.goals.nearest(goal) {
-                    nearest.stop(turn, self.intents);
-                }
-            }
+        if let Some(slot) = self.goals.targets.get_mut(goal) {
+            slot.stop(turn, self.intents);
+        } else if let Some(idle) = Self::idle_goal(goal) {
+            self.goals.idle.stop(idle, self.intents);
         }
     }
 
     fn tick(&mut self, goal: usize) {
-        if goal == LOOK_AT_PLAYER {
-            self.goals.look_at_player.tick(self.turn, self.intents);
+        if let Some(idle) = Self::idle_goal(goal) {
+            self.goals.idle.tick(idle, self.turn, self.intents);
         }
     }
 }

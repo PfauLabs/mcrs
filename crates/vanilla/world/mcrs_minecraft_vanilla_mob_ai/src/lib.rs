@@ -1,5 +1,6 @@
 mod farm_animal_goals;
 mod goal_names;
+mod idle_goals;
 mod look_around;
 mod look_at_player;
 mod panic;
