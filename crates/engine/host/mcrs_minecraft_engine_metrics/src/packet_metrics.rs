@@ -115,7 +115,7 @@ fn write_pool_times(times: Res<PoolTimes>, mut page: ResMut<Page>) {
         ),
         (
             "mcrs_background_frame_seconds",
-            "Time to make the frames of one packet in a background task.",
+            "Time to make the frames of one task in a background task.",
             &frames.run,
         ),
         (
