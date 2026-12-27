@@ -5,7 +5,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{
-    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
+    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, clean_amount, max_health,
 };
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
@@ -25,7 +25,9 @@ impl HealthRequest {
     pub const fn set(target: Entity, health: f32) -> Self {
         Self {
             target,
-            write: HealthWrite::Set { health },
+            write: HealthWrite::Set {
+                health: clean_amount(health),
+            },
         }
     }
 
@@ -33,7 +35,9 @@ impl HealthRequest {
     pub const fn received(target: Entity, health: f32) -> Self {
         Self {
             target,
-            write: HealthWrite::Received { health },
+            write: HealthWrite::Received {
+                health: clean_amount(health),
+            },
         }
     }
 
