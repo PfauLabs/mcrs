@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
@@ -35,6 +36,7 @@ type LivePlayer<'a> = (
     PlayerBody,
     Option<&'a PlayerGameMode>,
     Option<&'a Dying>,
+    Has<BlocksPlacement>,
 );
 type PlayerOf<'a> = <LivePlayer<'static> as QueryData>::Item<'a, 'a>;
 type LiveBody<'a> = (
@@ -52,7 +54,7 @@ pub struct LiveBodies<'w, 's> {
     strayed: Option<Res<'w, StrayedBodies>>,
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
-    bodies: Query<'w, 's, LiveBody<'static>>,
+    bodies: Query<'w, 's, LiveBody<'static>, With<BlocksPlacement>>,
     blockers: Query<'w, 's, (Entity, &'static Body, &'static EntitySize), OffGridBlocker>,
 }
 
@@ -123,8 +125,9 @@ impl Occupants for LiveBodies<'_, '_> {
         let mut occupy = |bounds: Option<Aabb>| {
             out.extend(bounds.filter(|bounds| bounds.intersects(&query)));
         };
-        self.located_players(query, |(_, &key, body, mode, _), at| {
-            let blocks = key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
+        self.located_players(query, |(_, &key, body, mode, _, blocker), at| {
+            let blocks =
+                blocker && key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
             occupy(blocks.then(|| body.bounds(at)));
         });
         let other = |(&key, body, &kind, attributes, marker): (_, _, _, _, Option<&Marker>)| {
