@@ -195,10 +195,24 @@ pool. The background pool is the one pool of RFD 71, section 7. Three kinds of w
 | Work | Goes to the background pool | Stays |
 |---|---|---|
 | Columns | all columns that the Muxer gets, in batches | nothing |
-| Shared frames | a column, a player chat message, a packet of 4 KiB or more, and each packet that the threshold compresses | other frames, on the main thread |
-| Batch of one connection | a batch with 4 KiB of work or more | smaller batches, in the network task |
+| Shared frames | a column, a player chat message, a packet of 16 KiB or more, and each packet that the threshold compresses | other frames, on the main thread |
+| Batch of one connection | a batch with 16 KiB of work or more | smaller batches, in the network task |
 
-A small job stays, because the start of a task has a cost of its own.
+A small job stays, because the hop to the pool has a cost of its own. A measurement gives the limit.
+In it, 2000 players join in 5 s. The value is the processor time of the server in the first 9 s, as
+the median of 4 alternate runs.
+
+| Limit | Processor time |
+|---|---|
+| no pool | 5.77 s |
+| 4 KiB | 5.95 s |
+| 16 KiB | 5.79 s |
+| 64 KiB | 5.78 s |
+
+With 4 KiB, the hop to the pool costs more than the work that it moves. 16 KiB is the smallest
+measured limit without that cost. On an Apple M4 Max, the deflate does about 480 MB/s and the cipher
+about 105 MB/s. At these speeds, the work below the limit holds a socket thread for about 0.03 ms.
+With a cipher, the time is about 0.16 ms.
 
 **Columns.** The dimension sends the encoded packet of a column. The Muxer opens the version of the
 column at once, so the log keeps each change from that moment. The Muxer divides the columns of a

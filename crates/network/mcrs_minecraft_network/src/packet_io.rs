@@ -2739,7 +2739,7 @@ mod tests {
 
     #[test]
     fn a_large_batch_framed_by_the_pool_keeps_its_place_between_small_ones() {
-        let json = "a".repeat(2 * POOLED_BYTES);
+        let json = "a".repeat(POOLED_BYTES);
         let large = StatusResponse { json: &json };
         let ready = Bytes::from(plain_frame(1, json.as_bytes()));
         let [first, last] = [1, 2].map(|payload| PingRequest { payload });
