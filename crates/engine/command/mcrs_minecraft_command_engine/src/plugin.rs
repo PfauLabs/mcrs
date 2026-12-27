@@ -11,7 +11,8 @@ use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, SetGraph,
 };
 use mcrs_minecraft_command_effects::{
-    CommandOutbox, CommandTreeBuilder, FrozenCommands, HandlerDefinitions, Handlers,
+    CommandMessages, CommandOutbox, CommandTreeBuilder, FrozenCommands, HandlerDefinitions,
+    Handlers,
 };
 use mcrs_minecraft_engine_channel::{CommandHandoff, CommandWaits};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -120,6 +121,7 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.insert_resource(Handlers::new(self.definitions.clone()));
         app.init_resource::<CommandTargets>();
         app.init_resource::<CommandOutbox>();
+        app.init_resource::<CommandMessages>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
         app.init_resource::<Waiting>();

@@ -40,7 +40,7 @@ use mcrs_minecraft_vanilla_command_set::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Teleport {
+pub(crate) struct Teleport {
     pub dimension: Entity,
     pub position: DVec3,
     pub rotation: Option<Look>,
@@ -51,7 +51,7 @@ pub struct Teleport {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Facing {
+pub(crate) enum Facing {
     Position(DVec3),
     Player {
         player: PlayerSession,
@@ -64,16 +64,15 @@ pub enum Facing {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TeleportPlayer {
-    pub player: PlayerSession,
-    pub to: Teleport,
+pub(crate) struct TeleportVictims {
+    victims: Vec<Victim>,
+    destination: Destination,
+    invocation: Invocation,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct TeleportEntity {
-    entity: Entity,
-    to: Teleport,
+struct Victim {
+    mover: Mover,
+    name: Text,
 }
 
 struct Move<'a> {
@@ -318,8 +317,7 @@ fn teleport_victims(
     call: Call<Move>,
     context: VanillaContext,
     mut output: CommandOutput,
-    mut teleports: ResMut<EffectQueue<TeleportPlayer>>,
-    mut entity_teleports: ResMut<EffectQueue<TeleportEntity>>,
+    mut teleports: ResMut<EffectQueue<TeleportVictims>>,
     here: Res<DimensionLabel>,
     mut found_victims: Local<SelectionBuffers>,
     mut found_entity: Local<SelectionBuffers>,
@@ -348,31 +346,28 @@ fn teleport_victims(
         if destination.to.dimension != here.0 && victims.snapshots().next().is_some() {
             return Err(entity_stays_in_its_dimension());
         }
-        let Some(first) = victims.first() else {
-            return Ok(0);
-        };
-        for victim in victims.iter() {
-            match victim {
-                EntityView::Player(player) => output.effect(
-                    &mut teleports,
-                    TeleportPlayer {
-                        player: player.session,
-                        to: destination.to,
-                    },
-                ),
-                EntityView::NonPlayer { view, .. } => output.effect(
-                    &mut entity_teleports,
-                    TeleportEntity {
-                        entity: view.entity,
-                        to: destination.to,
-                    },
-                ),
-            }
+        let victims: Vec<Victim> = victims
+            .iter()
+            .map(|victim| Victim {
+                name: victim.display_name(),
+                mover: match victim {
+                    EntityView::Player(player) => Mover::Player(player.session),
+                    EntityView::NonPlayer { view, .. } => Mover::Entity(view.entity),
+                },
+            })
+            .collect();
+        let selected = victims.len();
+        if selected > 0 {
+            output.effect(
+                &mut teleports,
+                TeleportVictims {
+                    victims,
+                    destination,
+                    invocation: call.invocation.clone(),
+                },
+            );
         }
-        let moved = victims.len();
-        let message = success_message(first.display_name(), moved, destination);
-        output.success(call.invocation, message, Feedback::SourceAndOperators);
-        Ok(i32::try_from(moved).unwrap_or(i32::MAX))
+        Ok(i32::try_from(selected).unwrap_or(i32::MAX))
     })
 }
 
@@ -484,14 +479,42 @@ fn turned_to(from: Transform, anchor: LookAnchor, eye_height: f32, target: DVec3
     Rotation::new(look.yaw, look.pitch)
 }
 
-pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: TeleportPlayer) {
+pub(crate) fn apply(
+    worlds: &mut Worlds,
+    TeleportVictims {
+        victims,
+        destination,
+        invocation,
+    }: TeleportVictims,
+) {
+    let moved: Vec<Text> = victims
+        .into_iter()
+        .filter_map(|Victim { mover, name }| {
+            let done = match mover {
+                Mover::Player(player) => move_player(worlds, player, destination.to),
+                Mover::Entity(entity) => move_entity(worlds, entity, destination.to),
+            };
+            done.then_some(name)
+        })
+        .collect();
+    let count = moved.len();
+    match moved.into_iter().next() {
+        Some(first) => {
+            let message = success_message(first, count, destination);
+            worlds.success(&invocation, message, Feedback::SourceAndOperators);
+        }
+        None => worlds.fail(&invocation, CommandFailure::failed()),
+    }
+}
+
+fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> bool {
     let targets = worlds.targets();
     let (Some(victim), Some(destination)) = (
         targets.players.get(player),
         targets.dimensions.index_of(to.dimension),
     ) else {
         tracing::error!(?player, "a teleport names no online player or no dimension");
-        return;
+        return false;
     };
     let (origin, current) = (victim.dimension, victim.transform);
     let eye_height = victim.dimensions.eye_height;
@@ -526,12 +549,14 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
         }),
         ..Arrival::absolute(transform)
     };
-    if let Err(error) = worlds.teleport(player, destination, arrival) {
+    let outcome = worlds.teleport(player, destination, arrival);
+    if let Err(error) = &outcome {
         tracing::error!(?player, "a teleport did not move its victim: {error}");
     }
+    outcome.is_ok()
 }
 
-pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: TeleportEntity) {
+fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> bool {
     let facing = to
         .facing
         .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
@@ -544,8 +569,7 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
         Some((current, velocity, eye_height))
     });
     let Some((current, velocity, eye_height)) = held else {
-        tracing::error!(?entity, "a teleport names no entity with motion");
-        return;
+        return false;
     };
     let step = step_of(current, &to, DimensionChange::Stays);
     let moved = teleported(
@@ -571,7 +595,8 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
         body_yaw,
         velocity: TeleportVelocity::Set(moved.velocity.with_y(0.0)),
     };
-    match request.apply(world) {
+    let outcome = request.apply(world);
+    match outcome {
         Ok(()) => {}
         Err(TeleportRefusal::Cancelled) => {
             tracing::debug!(?entity, "an observer cancelled a teleport");
@@ -580,4 +605,5 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
             tracing::error!(?entity, ?refusal, "a teleport did not move its victim");
         }
     }
+    outcome.is_ok()
 }
