@@ -778,7 +778,7 @@ item.
 
 **ANIM-DROP-004** (`source_suggested_black_box_confirmed`, semantic, fidelity: exact for a
 guaranteed slot, distribution otherwise, confidence: high). The saddle of a pig drops at the death
-in these cases:
+only when the pig is an adult and the game rule `mob_drops` is true. Then it drops in these cases:
 
 - The slot is guaranteed (ANIM-INT-007, or the save value of the drop chance is more than 1). The
   saddle always drops, with its damage and its components, also with no player kill.

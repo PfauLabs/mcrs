@@ -29,7 +29,7 @@ use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
 use mcrs_voxel::BlockPos;
 
 use crate::death_loot_table::{DeathLootTable, death_loot_table};
-use crate::mob_loot_drop::MobLootDrop;
+use crate::mob_death_drops::MobDeathDrops;
 use crate::mob_loot_world::{MobLootWorld, Subject};
 
 pub(crate) fn drop_mob_loot(
@@ -59,88 +59,85 @@ pub(crate) fn drop_mob_loot(
         let Ok((&uuid, &entity_type, chosen)) = mobs.get(death.target) else {
             continue;
         };
-        let Some(table) = tables
+        rolled.clear();
+        if let Some(table) = tables
             .as_ref()
             .and_then(|tables| death_loot_table(tables, entity_type, chosen, &mut name))
-        else {
-            continue;
-        };
-        let Some(mut context) = LootContext::try_new(ContextKeySet::Entity) else {
-            continue;
-        };
-        let cause = death.source.cause;
-        let causing = cause.causing.and_then(|uuid| index.get(uuid));
-        let direct = cause.direct.and_then(|uuid| index.get(uuid));
-        context.this_entity = Some(death.target);
-        context.origin = Some(death.position);
-        context.attacking_entity = causing;
-        context.direct_attacking_entity = direct;
-        context.last_damage_player = causing
-            .filter(|&entity| matches!(subjects.get(entity), Ok((Some(&EntityType::Player), ..))));
-        context.damage_source = u16::try_from(death.source.damage_type)
-            .ok()
-            .and_then(|number| Id::checked(number, damage_types))
-            .map(|damage_type| DamageSource {
-                damage_type,
-                causing_entity: causing,
-                direct_entity: direct,
+            && let Some(mut context) = LootContext::try_new(ContextKeySet::Entity)
+        {
+            let cause = death.source.cause;
+            let causing = cause.causing.and_then(|uuid| index.get(uuid));
+            let direct = cause.direct.and_then(|uuid| index.get(uuid));
+            context.this_entity = Some(death.target);
+            context.origin = Some(death.position);
+            context.attacking_entity = causing;
+            context.direct_attacking_entity = direct;
+            context.last_damage_player = causing.filter(|&entity| {
+                matches!(subjects.get(entity), Ok((Some(&EntityType::Player), ..)))
             });
-        let (high, low) = uuid.0.as_u64_pair();
-        let random = loot.tables.keyed_stream(KeyedSeed {
-            world: seed.0,
-            table,
-            origin: BlockPos::from(death.position),
-            tick: time.0.cast_unsigned(),
-            cause: high ^ low,
-        });
-        rolled.clear();
-        let outcome = random.and_then(|mut random| {
-            loot.tables.roll(
+            context.damage_source = u16::try_from(death.source.damage_type)
+                .ok()
+                .and_then(|number| Id::checked(number, damage_types))
+                .map(|damage_type| DamageSource {
+                    damage_type,
+                    causing_entity: causing,
+                    direct_entity: direct,
+                });
+            let (high, low) = uuid.0.as_u64_pair();
+            let random = loot.tables.keyed_stream(KeyedSeed {
+                world: seed.0,
                 table,
-                LootInputs {
-                    named: &loot.named,
-                    context: &context,
-                    world: &MobLootWorld {
-                        subjects: &subjects,
-                        died: death.target,
-                        death_position: death.position,
+                origin: BlockPos::from(death.position),
+                tick: time.0.cast_unsigned(),
+                cause: high ^ low,
+            });
+            let outcome = random.and_then(|mut random| {
+                loot.tables.roll(
+                    table,
+                    LootInputs {
+                        named: &loot.named,
+                        context: &context,
+                        world: &MobLootWorld {
+                            subjects: &subjects,
+                            died: death.target,
+                            death_position: death.position,
+                        },
                     },
-                },
-                &mut random,
-                &mut scratch,
-                &mut rolled,
-            )
-        });
-        if let Err(error) = outcome {
-            tracing::warn!("the loot table of a mob did not roll: {error}");
-            continue;
+                    &mut random,
+                    &mut scratch,
+                    &mut rolled,
+                )
+            });
+            if let Err(error) = outcome {
+                tracing::warn!("the loot table of a mob did not roll: {error}");
+                rolled.clear();
+            }
         }
-        let drop = MobLootDrop {
+        let drops = MobDeathDrops {
             mob: death.target,
             uuid,
             entity_type,
             position: death.position,
+            source: death.source,
             stacks: rolled.drain(..).flatten().collect(),
             cancelled: false,
         };
-        if !drop.stacks.is_empty() {
-            commands.queue(move |world: &mut World| release(world, drop));
-        }
+        commands.queue(move |world: &mut World| release(world, drops));
     }
 }
 
-fn release(world: &mut World, mut drop: MobLootDrop) {
-    world.trigger_ref(&mut drop);
-    if drop.cancelled {
+fn release(world: &mut World, mut drops: MobDeathDrops) {
+    world.trigger_ref(&mut drops);
+    if drops.cancelled {
         return;
     }
     let launch = Launch {
-        source: BirthSource::Entity(drop.uuid),
-        form: Form::Default(drop.position),
+        source: BirthSource::Entity(drops.uuid),
+        form: Form::Default(drops.position),
         values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
     };
     let mut commands = world.commands();
-    for stack in drop.stacks {
+    for stack in drops.stacks {
         commands.spawn_stack(stack).launch(launch);
     }
 }

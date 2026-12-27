@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
@@ -22,7 +23,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, MobLootDrop};
+use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, MobDeathDrops};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
@@ -72,20 +73,40 @@ const CASES: [Case; 6] = [
     },
 ];
 
-#[derive(Clone)]
-struct CancelDrops;
+#[derive(Clone, Copy)]
+enum Observing {
+    Nothing,
+    Cancel,
+    AddStone,
+}
 
-impl Plugin for CancelDrops {
+impl Plugin for Observing {
     fn build(&self, app: &mut App) {
-        app.add_observer(cancel);
+        match self {
+            Self::Nothing => {}
+            Self::Cancel => {
+                app.add_observer(cancel);
+            }
+            Self::AddStone => {
+                app.add_observer(add_stone);
+            }
+        }
     }
 }
 
-fn cancel(mut drop: On<MobLootDrop>) {
-    drop.cancelled = true;
+fn cancel(mut drops: On<MobDeathDrops>) {
+    drops.cancelled = true;
 }
 
-fn start(cancelled: bool) -> (PlayServer, Entity) {
+fn add_stone(mut drops: On<MobDeathDrops>) {
+    let stone = Kind(Item::Stone.id().number());
+    drops.stacks.push(ItemStack::new(
+        stone,
+        Count::new(1).expect("a count above 0"),
+    ));
+}
+
+fn start(observing: Observing) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
@@ -99,9 +120,7 @@ fn start(cancelled: bool) -> (PlayServer, Entity) {
         VanillaItemEntityPlugin,
         VanillaMobLootPlugin,
     ));
-    if cancelled {
-        app.add_dimension_plugin(CancelDrops);
-    }
+    app.add_dimension_plugin(observing);
     let mut server = PlayServer::start(app, &[(OPERATOR, 4)], 0);
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
@@ -137,7 +156,7 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
 #[test]
 fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     for case in &CASES {
-        let (mut server, operator) = start(false);
+        let (mut server, operator) = start(Observing::Nothing);
         kill(&mut server, operator, case.kind, case.table);
         let dropped = dropped(server.world_in(server.dim));
         let mut matched = 0;
@@ -156,21 +175,28 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
 }
 
 #[test]
-fn a_cancelled_drop_and_a_false_game_rule_spawn_nothing() {
-    for (cancelled, setup) in [
-        (true, "gamerule mob_drops true"),
-        (false, "gamerule mob_drops false"),
-    ] {
-        let (mut server, operator) = start(cancelled);
+fn an_observer_and_a_game_rule_decide_what_a_death_drops() {
+    let cases: [(Observing, &str, Option<&str>, &[(Item, u8)]); 3] = [
+        (Observing::Cancel, "gamerule mob_drops true", None, &[]),
+        (Observing::Nothing, "gamerule mob_drops false", None, &[]),
+        (
+            Observing::AddStone,
+            "gamerule mob_drops true",
+            Some("minecraft:entities/bat"),
+            &[(Item::Stone, 1)],
+        ),
+    ];
+    for (observing, setup, table, drops) in cases {
+        let (mut server, operator) = start(observing);
         replies(&mut server, operator, setup);
-        kill(&mut server, operator, "minecraft:chicken", None);
-        assert_eq!(dropped(server.world_in(server.dim)), [], "{setup}");
+        kill(&mut server, operator, "minecraft:chicken", table);
+        assert_eq!(dropped(server.world_in(server.dim)), drops, "{setup}");
     }
 }
 
 #[test]
 fn a_death_by_a_command_in_a_pause_still_drops() {
-    let (mut server, operator) = start(false);
+    let (mut server, operator) = start(Observing::Nothing);
     set_host(&mut server, PauseWish::Pause);
     server.ticks(operator, 2);
     kill(&mut server, operator, "minecraft:chicken", None);
@@ -182,7 +208,7 @@ fn a_death_by_a_command_in_a_pause_still_drops() {
 
 #[test]
 fn only_a_death_by_a_player_drops_what_needs_a_player() {
-    let (mut server, operator) = start(false);
+    let (mut server, operator) = start(Observing::Nothing);
     replies(
         &mut server,
         operator,
