@@ -608,7 +608,12 @@ impl NbtRules {
     }
 
     pub(crate) fn up_text(&self, span: &[u8]) -> bool {
-        let holds = |key: &str| span.windows(key.len()).any(|bytes| bytes == key.as_bytes());
+        let holds = |key: &str| {
+            (0..span.len()).any(|at| {
+                span.get(at..)
+                    .is_some_and(|rest| rest.starts_with(key.as_bytes()))
+            })
+        };
         !(self.conversions.is_empty() && self.key_renames.is_empty())
             && (holds(COMPONENTS) || holds(LOCK))
     }

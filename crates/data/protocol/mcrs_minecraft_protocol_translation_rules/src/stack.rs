@@ -839,7 +839,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         replaced.map_err(|error| self.fail(error))
     }
 
-    pub fn bee_data(
+    fn bee_data(
         &mut self,
         walk: WireCheck<'_>,
         root: NodeId,
