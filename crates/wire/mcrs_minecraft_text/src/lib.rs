@@ -18,7 +18,6 @@ mod item_hover;
 mod json_text;
 mod object_info;
 mod raw_text;
-mod style_walk;
 mod text;
 mod text_types;
 
