@@ -381,7 +381,6 @@ pub(crate) static WALK: CompoundWalk<Preferred> = CompoundWalk {
             SoundIdKey::Substitute,
         ),
     },
-    reshape: |_, _| {},
     field: |_, _, _| None,
     predicates: |_, _| 0,
 };

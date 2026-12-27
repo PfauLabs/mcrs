@@ -17,7 +17,6 @@ const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_6);
 
 static WALK: CompoundWalk<()> = CompoundWalk {
     keys: KeyWalk::flat(|(), key| substitute_key(&KEY_SUBSTITUTES, key), None),
-    reshape: |_, _| {},
     field: |_, _, _| None,
     predicates: |_, _| 0,
 };

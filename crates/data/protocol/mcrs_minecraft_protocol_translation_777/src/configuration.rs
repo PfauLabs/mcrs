@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, Ctx, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent,
     Outcome, Place, Refused, RegistryEntry, SoundIdKey, SoundRule, ValueRule, child_mut,
-    source_only_component,
+    retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
@@ -291,10 +291,9 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
 }
 
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
-    let mut removed = Removed::default();
-    rewrite(entry.tag, &mut removed);
-    c.session.count_pruned(removed.attributes);
-    c.session.count_degraded(removed.components);
+    c.session
+        .count_pruned(drop_source_only_attributes(entry.tag));
+    c.session.count_degraded(walked(Direction::Down, entry.tag));
     if let Some(form) = SOUND_FORMS
         .iter()
         .find(|form| entry.registry == form.registry)
@@ -309,10 +308,7 @@ pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
 }
 
 fn walked(hop: Direction, tag: &mut NbtTag) -> u64 {
-    let mut removed = Removed::default();
-    let lost = WALK.tag_in(&HOVERS, hop, tag, KeyField::Other, &mut removed);
-    lost.saturating_add(removed.attributes)
-        .saturating_add(removed.components)
+    WALK.tag(&HOVERS, hop, tag, KeyField::Other)
 }
 
 fn release(
@@ -338,13 +334,7 @@ fn held_registry(packet: &[u8]) -> Option<&str> {
     <&str>::decode(&mut input).ok()
 }
 
-#[derive(Default)]
-struct Removed {
-    attributes: u64,
-    components: u64,
-}
-
-static WALK: CompoundWalk<KeyField, Removed> = CompoundWalk {
+static WALK: CompoundWalk<KeyField> = CompoundWalk {
     keys: KeyWalk {
         keys: substitute,
         hint: |name| {
@@ -362,28 +352,20 @@ static WALK: CompoundWalk<KeyField, Removed> = CompoundWalk {
             SoundIdKey::Skip,
         ),
     },
-    reshape: remove_source_only,
     field: |_, _, _| None,
     predicates: |_, _| 0,
 };
 
-fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
-    let lost = WALK.tag_in(&HOVERS, Direction::Down, tag, KeyField::Other, removed);
-    removed.components = removed.components.saturating_add(lost);
-}
-
-fn remove_source_only(compound: &mut NbtCompound, removed: &mut Removed) {
-    compound.child_tags.retain(|(key, _)| {
-        let counter = if source_only_attribute(key) {
-            &mut removed.attributes
-        } else if source_only_component(HOVERS.layouts, key.strip_prefix('!').unwrap_or(key)) {
-            &mut removed.components
-        } else {
-            return true;
-        };
-        *counter = counter.saturating_add(1);
-        false
-    });
+fn drop_source_only_attributes(body: &mut NbtTag) -> u64 {
+    let NbtTag::Compound(body) = body else {
+        return 0;
+    };
+    let Some(NbtTag::Compound(attributes)) = child_mut(body, "attributes") else {
+        return 0;
+    };
+    retain_counted(&mut attributes.child_tags, |(name, _)| {
+        !source_only_attribute(name)
+    })
 }
 
 pub(crate) fn transfer(

@@ -27,7 +27,6 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
             SoundIdKey::Skip,
         ),
     ),
-    reshape: |_, _| {},
     field: |_, _, _| None,
     predicates: |rules, predicates| predicates_down(rules.layouts, predicates),
 };

@@ -34,7 +34,6 @@ static WALK: CompoundWalk<()> = CompoundWalk {
             SoundIdKey::Substitute,
         ),
     ),
-    reshape: |_, _| {},
     field,
     predicates: attribute_predicates,
 };

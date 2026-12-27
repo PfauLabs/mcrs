@@ -1280,47 +1280,23 @@ impl<H: Copy> KeyWalk<H> {
     }
 }
 
-pub struct CompoundWalk<H: Copy, C = ()> {
+pub struct CompoundWalk<H: Copy> {
     pub keys: KeyWalk<H>,
-    pub reshape: fn(&mut NbtCompound, &mut C),
     pub field: fn(&NbtRules, &str, &mut NbtTag) -> Option<u64>,
     pub predicates: fn(&NbtRules, &mut NbtCompound) -> u64,
 }
 
 impl<H: Copy> CompoundWalk<H> {
     pub fn tag(&self, rules: &NbtRules, hop: Direction, tag: &mut NbtTag, hint: H) -> u64 {
-        self.tag_in(rules, hop, tag, hint, &mut ())
-    }
-
-    pub fn compound(&self, rules: &NbtRules, compound: &mut NbtCompound) -> u64 {
-        self.compound_in(rules, compound, &mut ())
-    }
-}
-
-impl<H: Copy, C> CompoundWalk<H, C> {
-    pub fn tag_in(
-        &self,
-        rules: &NbtRules,
-        hop: Direction,
-        tag: &mut NbtTag,
-        hint: H,
-        context: &mut C,
-    ) -> u64 {
         match hop {
-            Direction::Down => self.keys.tag(tag, hint, &mut |compound| {
-                self.compound_in(rules, compound, context)
-            }),
+            Direction::Down => self
+                .keys
+                .tag(tag, hint, &mut |compound| self.compound(rules, compound)),
             Direction::Up => rules.up_forms(tag),
         }
     }
 
-    pub(crate) fn compound_in(
-        &self,
-        rules: &NbtRules,
-        compound: &mut NbtCompound,
-        context: &mut C,
-    ) -> u64 {
-        (self.reshape)(compound, context);
+    pub fn compound(&self, rules: &NbtRules, compound: &mut NbtCompound) -> u64 {
         let converted = rules.apply_fields(Direction::Down, compound);
         let literal = rules.objects == ObjectContent::Literal && literal_object(compound);
         apply_block_rules(compound, rules.blocks);
@@ -1357,9 +1333,10 @@ impl<H: Copy, C> CompoundWalk<H, C> {
                 dropped = dropped.saturating_add(lost);
                 return true;
             }
-            dropped = dropped.saturating_add(self.keys.child(name, child, &mut |inner| {
-                self.compound_in(rules, inner, context)
-            }));
+            dropped = dropped.saturating_add(
+                self.keys
+                    .child(name, child, &mut |inner| self.compound(rules, inner)),
+            );
             true
         });
         dropped
