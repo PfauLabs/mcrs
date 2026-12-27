@@ -17,8 +17,14 @@ pub fn clear_scratch<T>(scratch: &mut Vec<T>) {
 
 pub fn clear_scratch_to_peak<T>(scratch: &mut Vec<T>, peak: usize) {
     scratch.clear();
-    let capacity = scratch.capacity();
+    scratch.shrink_to(scratch_capacity(peak, scratch.capacity()));
+}
+
+#[must_use]
+pub fn scratch_capacity(peak: usize, capacity: usize) -> usize {
     if peak < capacity / 4 {
-        scratch.shrink_to((capacity / 2).max(peak.saturating_mul(2)).max(MIN_KEPT));
+        (capacity / 2).max(MIN_KEPT)
+    } else {
+        capacity
     }
 }

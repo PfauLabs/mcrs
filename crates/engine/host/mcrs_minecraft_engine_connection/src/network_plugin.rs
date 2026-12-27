@@ -149,8 +149,8 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
 
     let mut pending = Some(listening.accept);
     let start_accept_loop = move || {
-        if let Some(accept) = pending.take() {
-            accept.start();
+        if let Some(pending) = pending.take() {
+            pending.start();
         }
     };
     app.add_systems(PostStartup, start_accept_loop);

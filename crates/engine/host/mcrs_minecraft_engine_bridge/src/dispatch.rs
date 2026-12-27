@@ -17,7 +17,7 @@ use mcrs_minecraft_network::{
     EndReason, FrameJobs, FrameTask, FrameUse, Instant, PlannedForms, PoolWork, RawConnection,
     Recipients, SendError, SharedAppend, SharedBlocks, SharedFrames, TransformLoan, WriterWakes,
 };
-use mcrs_minecraft_numeric::kept_capacity;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::frame::{PacketHead, PacketLife};
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, EndpointProfile, PacketUnpacker, RECORD_LENGTH_BYTES, record_packets,
@@ -437,8 +437,7 @@ impl Default for DispatchLane {
 
 impl DispatchLane {
     fn release_spare(&mut self) {
-        let kept = |used, capacity| kept_capacity(used, capacity).max(capacity / 2);
-        self.recipients.release_spare(kept);
+        self.recipients.release_spare(scratch_capacity);
     }
 }
 
