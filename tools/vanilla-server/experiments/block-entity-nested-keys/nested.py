@@ -25,6 +25,19 @@ STACK = KNOWN + ',"mcrs:secret":{a:1}}'
 SPAWN = """{secret:"x",entity:{id:"minecraft:zombie",secret:"x"},
 custom_spawn_rules:{block_light_limit:{min_inclusive:0,max_inclusive:5,secret:"x"},secret:"x"},
 equipment:{loot_table:"minecraft:empty",slot_drop_chances:0.5f,secret:"x"}}"""
+DIALOG = f"""{{type:"minecraft:multi_action",secret:"x",title:{TEXT},
+body:[{{type:"minecraft:plain_message",contents:{TEXT},secret:"x"}},
+{{type:"minecraft:item",item:{{{KNOWN}}}}},description:{{contents:{TEXT},secret:"x"}},secret:"x"}}],
+inputs:[{{type:"minecraft:single_option",key:"a",label:{TEXT},options:[{{id:"b",display:{TEXT},secret:"x"}}],secret:"x"}}],
+actions:[{{label:{TEXT},secret:"x",action:{{type:"minecraft:dynamic/custom",id:"a:b",additions:{{secret:"x"}},secret:"x"}}}},
+{{label:"c",action:{{type:"minecraft:custom",id:"a:b",payload:{{secret:"x"}},secret:"x"}}}},
+{{label:"d",action:{{type:"minecraft:show_dialog",dialog:{{type:"minecraft:notice",title:"n",secret:"x"}},secret:"x"}}}}]}}"""
+
+
+def dialog_sign(dialog):
+    return f'oak_sign{{front_text:{{messages:[{{text:"t",click_event:{{action:"show_dialog",dialog:{dialog}}}}},"","",""]}}}}'
+
+
 CASES = {
     "oak_sign": f"""oak_sign{{secret:"x",is_waxed:1b,front_text:{{secret:"x",messages:[{TEXT},
         {{translate:"b",with:[{TEXT}],secret:"x"}},{{text:"c",extra:[{TEXT}],secret:"x"}},
@@ -50,6 +63,10 @@ CASES = {
     "command_block": f'command_block{{secret:"x",Command:"a",LastOutput:{TEXT}}}',
     "chest": f"""chest{{secret:"x",Items:[{{Slot:0b,{STACK}}}],
         components:{{"minecraft:custom_data":{{secret:"x"}},"mcrs:secret":{{a:1}}}}}}""",
+    "sign with an inline dialog": dialog_sign(DIALOG),
+    "chain_command_block with no data": "chain_command_block",
+    "chain_command_block with a command": 'chain_command_block{Command:"a"}',
+    "repeating_command_block with a command": 'repeating_command_block{Command:"a"}',
 }
 INVALID = {
     "style field of a name": 'beacon{CustomName:{text:"t",bold:1b,color:"secret"}}',
@@ -63,6 +80,8 @@ INVALID = {
     "spawn data": 'spawner{SpawnData:{secret:"x"}}',
     "spawn rules": 'spawner{SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{block_light_limit:{secret:"x"}},equipment:{secret:"x"}}}',
     "instance data": 'test_instance_block{data:{secret:"x"},errors:[{secret:"x"},{pos:[I;0,0,0],text:"e"}]}',
+    "dialog type": dialog_sign('{type:"mcrs:secret",title:"n"}'),
+    "optional field of a dialog": dialog_sign('{type:"minecraft:notice",title:"n",pause:"secret"}'),
 }
 PISTON = {"blockState": {"id": "minecraft:oak_stairs", "properties": {"facing": "east", "secret": "x"}, "secret": "x"}, "secret": "x"}
 RENAMED = {
