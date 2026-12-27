@@ -9,7 +9,6 @@ use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_network::PoolWork;
-use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChunkBatchReceived, ServerboundPong,
 };
@@ -23,7 +22,7 @@ use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload,
 use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
-use mcrs_minecraft_engine_connection::TickWake;
+use mcrs_minecraft_engine_connection::{TickWake, compression_threshold};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MuxerPlacement(pub Placement);
@@ -58,10 +57,7 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
-        let threshold = world
-            .get_resource::<CompressionThreshold>()
-            .copied()
-            .unwrap_or_default();
+        let threshold = compression_threshold(world);
         let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
             link: Link::new_with_wake(MuxerStage::new(threshold, placement), placement, wake),

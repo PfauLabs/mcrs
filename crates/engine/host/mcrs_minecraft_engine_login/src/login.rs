@@ -10,7 +10,7 @@ use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, LoginMode, NetworkSet, PreGamePass, ServerSideConnection, TickWake,
-    add_pre_game_pass,
+    add_pre_game_pass, compression_threshold,
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_item_shape::NoNames;
@@ -24,7 +24,7 @@ use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
 
 use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
-pub use crate::admission::{DEFAULT_COMPRESSION_THRESHOLD, JoinLimits, JoinRate};
+pub use crate::admission::{JoinLimits, JoinRate};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
 pub use crate::login_settings::{LoginSettings, ServicesKeysSource};
@@ -56,8 +56,7 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<BirthClock>();
         app.init_resource::<OpList>();
         app.init_resource::<ServerProfile>();
-        app.world_mut()
-            .get_resource_or_insert_with(|| DEFAULT_COMPRESSION_THRESHOLD);
+        compression_threshold(app.world_mut());
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
         add_pre_game_pass(app);

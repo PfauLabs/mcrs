@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
-    add_pre_game_pass,
+    add_pre_game_pass, compression_threshold,
 };
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -42,7 +42,7 @@ use mcrs_minecraft_protocol::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, WritePacket};
+use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
 use mcrs_minecraft_protocol_translation::UpdateTags;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
@@ -77,11 +77,7 @@ impl Plugin for ConfigurationStatePlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world_mut();
-        let threshold = world
-            .get_resource::<CompressionThreshold>()
-            .copied()
-            .filter(|threshold| threshold.is_on())
-            .unwrap_or_default();
+        let threshold = compression_threshold(world);
         let update_tags = world
             .get_resource::<UpdateTags>()
             .cloned()

@@ -38,6 +38,8 @@ const ADLER_MODULUS: u64 = 65_521;
 pub struct CompressionThreshold(pub i32);
 
 impl CompressionThreshold {
+    pub const SERVER_DEFAULT: Self = Self(256);
+
     #[must_use]
     pub fn is_on(self) -> bool {
         self.0 >= 0

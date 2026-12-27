@@ -2,15 +2,15 @@ use crate::ended::{Ended, cause_of, count_end};
 use crate::{InboundPacketRate, InboundRateLimit, PreGame};
 use bevy_ecs::prelude::Component;
 use bevy_ecs::system::EntityCommands;
-use bevy_ecs::world::EntityWorldMut;
+use bevy_ecs::world::{EntityWorldMut, World};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_item_shape::{NameLookup, NoNames};
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
-use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::{Bounded, EncodedBody};
+use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState};
 use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{RawText, Text};
@@ -29,6 +29,10 @@ pub enum ReadStop {
 #[component(on_remove = count_end)]
 pub struct ServerSideConnection {
     pub raw: Box<RawConnection<Transform>>,
+}
+
+pub fn compression_threshold(world: &mut World) -> CompressionThreshold {
+    *world.get_resource_or_insert_with(|| CompressionThreshold::SERVER_DEFAULT)
 }
 
 impl ServerSideConnection {

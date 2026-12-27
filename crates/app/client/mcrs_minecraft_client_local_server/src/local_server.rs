@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_column_lifecycle::{
 };
 use mcrs_minecraft_engine_host::WorldLock;
 use mcrs_minecraft_engine_host::WorldOpenError;
-use mcrs_minecraft_engine_login::login::DEFAULT_COMPRESSION_THRESHOLD;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
     ServerThreadError, WorldFolder,
@@ -321,7 +320,7 @@ fn build_server(
             network: ServerNetworkPlugin {
                 bind_address: integrated_bind_address(settings.open_to_lan),
                 compression_threshold: if settings.open_to_lan {
-                    DEFAULT_COMPRESSION_THRESHOLD
+                    CompressionThreshold::SERVER_DEFAULT
                 } else {
                     CompressionThreshold(-1)
                 },

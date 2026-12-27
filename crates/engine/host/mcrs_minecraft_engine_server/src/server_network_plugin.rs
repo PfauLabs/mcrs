@@ -16,9 +16,7 @@ use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
-use mcrs_minecraft_engine_login::login::{
-    DEFAULT_COMPRESSION_THRESHOLD, JoinLimits, LoginPlugin, LoginSettings,
-};
+use mcrs_minecraft_engine_login::login::{JoinLimits, LoginPlugin, LoginSettings};
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
@@ -66,7 +64,7 @@ impl Default for ServerNetworkPlugin {
             bind_address: SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 25565).into(),
             announce_on_lan: true,
             offer_known_packs: true,
-            compression_threshold: DEFAULT_COMPRESSION_THRESHOLD,
+            compression_threshold: CompressionThreshold::SERVER_DEFAULT,
             join_limits: JoinLimits::default(),
             motd: "mcrs Server".to_owned(),
             favicon: Some(default_favicon()),

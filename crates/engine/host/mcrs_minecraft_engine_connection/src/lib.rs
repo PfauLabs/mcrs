@@ -11,7 +11,7 @@ mod telemetry;
 mod tick_wake;
 mod waking_task;
 
-pub use connection::{ConnectionBuffers, ReadStop, ServerSideConnection};
+pub use connection::{ConnectionBuffers, ReadStop, ServerSideConnection, compression_threshold};
 pub use event_loop::run_event_loop;
 pub use inbound_rate::{InboundPacketRate, InboundRateLimit};
 pub use login_mode::LoginMode;

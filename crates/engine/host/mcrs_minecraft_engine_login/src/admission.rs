@@ -23,8 +23,6 @@ use crate::session_state::{LoginState, SessionsById, duplicate_login_reason};
 #[derive(Resource, Clone, Copy, Debug)]
 pub(crate) struct ChatSessionId(pub(crate) uuid::Uuid);
 
-pub const DEFAULT_COMPRESSION_THRESHOLD: CompressionThreshold = CompressionThreshold(256);
-
 fn server_full_reason() -> Text {
     Text::translate("multiplayer.disconnect.server_full", Vec::new())
 }
