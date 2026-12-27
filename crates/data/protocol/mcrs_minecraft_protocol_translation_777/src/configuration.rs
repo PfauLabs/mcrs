@@ -25,8 +25,8 @@ use mcrs_minecraft_protocol_translation_core::{Frame, Records, SessionState, put
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, Ctx, KeySubstitute, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent,
-    Outcome, Place, RegistryEntry, SoundIdKey, SoundRule, Step, child_mut, source_only_component,
+    CompoundWalk, Ctx, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Outcome, Place,
+    Refused, RegistryEntry, SoundIdKey, SoundRule, ValueRule, child_mut, source_only_component,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
@@ -50,28 +50,28 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: read_names,
 };
 
-static CONVERSIONS: [NbtConversion; 6] = [
-    NbtConversion {
+static CONVERSIONS: [ValueRule; 6] = [
+    ValueRule {
         place: Place::Sound,
         convert: empty_sound,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::EntityData),
         convert: by_value,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::BlockEntityData),
         convert: by_value,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Bees),
         convert: by_value,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Consumable),
         convert: |hop, value| sounds(hop, value, &[("sound", "minecraft:entity.generic.eat")]),
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Equippable),
         convert: |hop, value| {
             let defaults = [
@@ -83,16 +83,14 @@ static CONVERSIONS: [NbtConversion; 6] = [
     },
 ];
 
-fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Step {
+fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Result<u64, Refused> {
     let NbtTag::Compound(compound) = value else {
-        return Step::Kept;
+        return Ok(0);
     };
-    let mut changed = false;
     for &(field, default) in defaults {
         match hop {
             Direction::Down if compound.get(field).is_none() => {
                 compound.put_string(field, EMPTY_SOUND.to_string());
-                changed = true;
             }
             Direction::Up
                 if compound
@@ -100,38 +98,32 @@ fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Step
                     .is_some_and(|sound| same_key(EMPTY_SOUND, sound)) =>
             {
                 compound.child_tags.retain(|(key, _)| key != field);
-                changed = true;
             }
             Direction::Up if compound.get(field).is_none() => {
                 compound.put_string(field, default.to_string());
-                changed = true;
             }
             Direction::Down | Direction::Up => {}
         }
     }
-    if changed {
-        Step::Changed { lost: 0 }
-    } else {
-        Step::Kept
-    }
+    Ok(0)
 }
 
-fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
-    match hop {
-        Direction::Up => HOVERS.up_step(value),
-        Direction::Down => Step::Changed { lost: saved(value) },
-    }
+fn by_value(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+    Ok(match hop {
+        Direction::Up => HOVERS.up_forms(value),
+        Direction::Down => saved(value),
+    })
 }
 
-fn empty_sound(hop: Direction, value: &mut NbtTag) -> Step {
+fn empty_sound(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     let empty = matches!(value, NbtTag::String(sound) if same_key(EMPTY_SOUND, sound));
     if hop == Direction::Down || !empty {
-        return Step::Kept;
+        return Ok(0);
     }
     let mut direct = NbtCompound::new();
     direct.put_string(SOUND_ID, EMPTY_SOUND.to_string());
     *value = NbtTag::Compound(direct);
-    Step::Changed { lost: 0 }
+    Ok(0)
 }
 
 const SOUND_ID: &str = "sound_id";

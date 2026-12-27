@@ -128,6 +128,13 @@ fn plain_body_cases() -> Vec<BodyCase> {
             absent: vec!["palette_id", "override_armor_assets"],
         },
         BodyCase {
+            name: "trim material with a palette that is not a string",
+            registry: "minecraft:trim_material",
+            input: compound(vec![("palette_id", NbtTag::Int(3))]),
+            present: vec![("palette_id", NbtTag::Int(3))],
+            absent: vec!["asset_name"],
+        },
+        BodyCase {
             name: "instrument with a use duration of 0",
             registry: "minecraft:instrument",
             input: compound(vec![

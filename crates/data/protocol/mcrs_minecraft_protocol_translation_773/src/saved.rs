@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    NbtConversion, NbtRules, ObjectContent, Place, Side, Step, TextForm,
+    NbtRules, ObjectContent, Place, Refused, Side, TextForm, ValueRule,
 };
 
 use crate::body::{self, ATLASES, WALK};
@@ -28,44 +28,38 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: |_, _| false,
 };
 
-static CONVERSIONS: [NbtConversion; 4] = [
-    NbtConversion {
+static CONVERSIONS: [ValueRule; 4] = [
+    ValueRule {
         place: Place::Component(DataComponentType::Consumable),
         convert: consumable,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::EntityData),
         convert: named,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::BlockEntityData),
         convert: named,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Bees),
         convert: named,
     },
 ];
 
-fn consumable(hop: Direction, value: &mut NbtTag) -> Step {
-    let changed = match hop {
+fn consumable(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+    match hop {
         Direction::Down => body::animation(value),
         Direction::Up => body::animation_up(value),
-    };
-    if changed {
-        Step::Changed { lost: 0 }
-    } else {
-        Step::Kept
     }
+    Ok(0)
 }
 
-fn named(hop: Direction, value: &mut NbtTag) -> Step {
-    match hop {
-        Direction::Up => HOVERS.up_step(value),
-        Direction::Down => Step::Changed {
-            lost: keys(&HOVERS, value),
-        },
-    }
+fn named(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+    Ok(match hop {
+        Direction::Up => HOVERS.up_forms(value),
+        Direction::Down => keys(&HOVERS, value),
+    })
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {

@@ -34,7 +34,7 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
     let lock = take(block, LOCK).and_then(|mut lock| {
         let converted = HOVERS.lock(Direction::Down, &mut lock);
         lost = lost.saturating_add(converted.unwrap_or(1));
-        converted.map(|_| lock)
+        converted.ok().map(|_| lock)
     });
     let components = take(block, COMPONENTS).map(|components| {
         let mut item = NbtCompound::new();

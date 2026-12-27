@@ -5,10 +5,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side,
-    SoundIdKey, SoundRule, Step, TextForm, attribute_modifiers_step, child_mut,
-    drop_source_only_effects, names_source_only_attribute, retain_counted, same_key,
-    substitute_key,
+    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
+    SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut, drop_source_only_effects,
+    names_source_only_attribute, retain_counted, same_key, substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -71,16 +70,16 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: |_, _| false,
 };
 
-static CONVERSIONS: [NbtConversion; 3] = [
-    NbtConversion {
+static CONVERSIONS: [ValueRule; 3] = [
+    ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: |hop, value| attribute_modifiers_step(HOVERS.layouts, hop, value),
+        convert: |hop, value| attribute_modifiers(HOVERS.layouts, hop, value),
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Equippable),
         convert: shearing_sound,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Predicate(DataComponentPredicateType::AttributeModifiers),
         convert: attribute_predicate,
     },
@@ -126,25 +125,24 @@ pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     WALK.tag(&HOVERS, tag, ())
 }
 
-fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Step {
+fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {
     if hop == Direction::Down && names_source_only_attribute(HOVERS.layouts, predicate) {
-        return Step::Removed;
+        return Err(Refused);
     }
-    Step::Kept
+    Ok(0)
 }
 
-fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Step {
+fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refused> {
     let NbtTag::Compound(equippable) = equippable else {
-        return Step::Kept;
+        return Ok(0);
     };
     let Some(sound) = child_mut(equippable, SHEARING_SOUND) else {
-        return Step::Kept;
+        return Ok(0);
     };
     if hop == Direction::Up {
-        return Step::Kept;
+        return Ok(0);
     }
-    let lost = WALK.keys.child(SHEARING_SOUND, sound, &mut |inner| {
+    Ok(WALK.keys.child(SHEARING_SOUND, sound, &mut |inner| {
         WALK.compound(&HOVERS, inner)
-    });
-    Step::Changed { lost }
+    }))
 }

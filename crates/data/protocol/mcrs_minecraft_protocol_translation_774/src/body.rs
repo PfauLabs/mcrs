@@ -8,8 +8,8 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side,
-    SoundIdKey, SoundRule, Step, TextForm, retain_counted,
+    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
+    SoundRule, TextForm, ValueRule, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
@@ -49,13 +49,13 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: |_, _| false,
 };
 
-static CONVERSIONS: [NbtConversion; 1] = [NbtConversion {
+static CONVERSIONS: [ValueRule; 1] = [ValueRule {
     place: Place::Predicate(DataComponentPredicateType::VillagerVariant),
     convert: removed,
 }];
 
-fn removed(_: Direction, _: &mut NbtTag) -> Step {
-    Step::Removed
+fn removed(_: Direction, _: &mut NbtTag) -> Result<u64, Refused> {
+    Err(Refused)
 }
 
 const WOLF_SOUND_VARIANT: &str = "minecraft:wolf_sound_variant";

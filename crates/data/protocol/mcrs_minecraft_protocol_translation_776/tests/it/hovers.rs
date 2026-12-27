@@ -70,6 +70,28 @@ fn boat(id: &str, keys: &[&str]) -> NbtTag {
     )
 }
 
+fn teleporting(flag: Option<i8>) -> NbtTag {
+    let mut effect = NbtCompound::new();
+    effect.put_string("type", "minecraft:teleport_randomly".to_string());
+    if let Some(flag) = flag {
+        effect.put("directional_particles", NbtTag::Byte(flag));
+    }
+    let mut consumable = NbtCompound::new();
+    consumable.put(
+        "on_consume_effects",
+        NbtTag::List(vec![NbtTag::Compound(effect)]),
+    );
+    let mut components = NbtCompound::new();
+    components.put("minecraft:consumable", NbtTag::Compound(consumable));
+    hovered(
+        "show_item",
+        &[
+            ("id", NbtTag::from("minecraft:apple")),
+            ("components", NbtTag::Compound(components)),
+        ],
+    )
+}
+
 fn nested(id: &str) -> NbtTag {
     literal(
         "minecraft:red_cushion",
@@ -278,6 +300,18 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             chat(&nested("minecraft:red_cushion")),
             chat(&nested("minecraft:red_carpet")),
             0,
+        ),
+        (
+            system,
+            chat(&teleporting(Some(1))),
+            chat(&teleporting(None)),
+            0,
+        ),
+        (
+            system,
+            chat(&teleporting(Some(0))),
+            chat(&teleporting(None)),
+            1,
         ),
         (
             data,

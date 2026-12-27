@@ -47,7 +47,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{NbtRules, Place, Step};
+use crate::text::{NbtRules, Place, Refused};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -908,14 +908,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let mut refused = false;
         let rewrite = |compound: &mut NbtCompound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-            let lost = match rules.convert(hop, Some(component.place), &mut tag) {
-                Step::Changed { lost } => Some(lost),
-                Step::Kept => None,
-                Step::Removed => {
-                    refused = true;
-                    None
-                }
-            };
+            let lost = rules.convert(hop, Some(component.place), &mut tag).ok();
+            refused |= lost.is_none();
             if let NbtTag::Compound(converted) = tag {
                 *compound = converted;
             }
@@ -958,9 +952,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             |compound| {
                 let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
                 let converted = match rules.convert_debug_stick(Direction::Down, &mut tag) {
-                    Step::Changed { lost } => lost,
-                    Step::Kept => 0,
-                    Step::Removed => {
+                    Ok(lost) => lost,
+                    Err(Refused) => {
                         rejected = true;
                         0
                     }
@@ -1021,13 +1014,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let (from, to) = (self.remaps.from, self.remaps.to);
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
-            match rules.convert_debug_stick(hop, &mut tag) {
-                Step::Kept => {}
-                Step::Changed { .. } => {
-                    self.replace(nbt.at, nbt.rest, &tag)?;
-                }
-                Step::Removed => return Err(self.fail(TranslateError::Internal)),
-            }
+            let converted = rules.convert_debug_stick(hop, &mut tag);
+            converted.map_err(|Refused| self.fail(TranslateError::Internal))?;
+            self.replace_changed(nbt.at, nbt.rest, &tag)?;
             return Ok(SavedNbt::Kept);
         }
         let Some((place, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
@@ -1035,13 +1024,12 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         };
         let mut tag = self.saved_tag(nbt)?;
         match rules.saved_nbt(hop, root, &mut tag, kind) {
-            Ok(Step::Kept) => Ok(SavedNbt::Kept),
-            Ok(Step::Changed { lost }) => {
+            Ok(Ok(lost)) => {
                 self.count(lost);
                 self.replace_changed(nbt.at, nbt.rest, &tag)?;
                 Ok(SavedNbt::Kept)
             }
-            Ok(Step::Removed) => match place {
+            Ok(Err(Refused)) => match place {
                 SavedPlace::Lock => self.remove_later(nbt.at).map(|()| SavedNbt::Kept),
                 SavedPlace::Predicate if self.edited(nbt)? => Ok(SavedNbt::Kept),
                 SavedPlace::Predicate => Ok(SavedNbt::Removed),
@@ -1103,12 +1091,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             return Ok(());
         }
         let mut tag = self.saved_tag(text)?;
-        let mut lost = 0;
-        if rules.up_forms(&mut tag, &mut lost) {
-            self.count(lost);
-            self.replace_changed(text.at, text.rest, &tag)?;
-        }
-        Ok(())
+        let lost = rules.up_forms(&mut tag);
+        self.count(lost);
+        self.replace_changed(text.at, text.rest, &tag)
     }
 
     pub fn holder(

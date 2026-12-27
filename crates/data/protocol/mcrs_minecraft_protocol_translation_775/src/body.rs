@@ -10,9 +10,9 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side,
-    SoundIdKey, SoundRule, Step, TextForm, attribute_modifiers_step, child_mut,
-    drop_source_only_effects, keeps_member, retain_counted, same_key,
+    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
+    SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut, drop_source_only_effects,
+    keeps_member, retain_counted, same_key,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
@@ -54,20 +54,20 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: read_names,
 };
 
-static CONVERSIONS: [NbtConversion; 4] = [
-    NbtConversion {
+static CONVERSIONS: [ValueRule; 4] = [
+    ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: |hop, value| attribute_modifiers_step(HOVERS.layouts, hop, value),
+        convert: |hop, value| attribute_modifiers(HOVERS.layouts, hop, value),
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::EntityData),
         convert: nbt_data,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::BlockEntityData),
         convert: block_entity_data,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Bees),
         convert: nbt_data,
     },
@@ -144,16 +144,16 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
     WALK.tag(&HOVERS, tag, ())
 }
 
-fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
-    match hop {
-        Direction::Up => HOVERS.up_step(value),
-        Direction::Down => Step::Changed { lost: keys(value) },
-    }
+fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+    Ok(match hop {
+        Direction::Up => HOVERS.up_forms(value),
+        Direction::Down => keys(value),
+    })
 }
 
-fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Step {
+fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     if hop == Direction::Down && source_only_block_entity(value) {
-        Step::Removed
+        Err(Refused)
     } else {
         nbt_data(hop, value)
     }

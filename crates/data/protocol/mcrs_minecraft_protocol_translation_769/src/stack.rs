@@ -340,7 +340,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
-        let Some(lost) = HOVERS.lock(self.core.direction(), &mut lock) else {
+        let Ok(lost) = HOVERS.lock(self.core.direction(), &mut lock) else {
             return self.core.remove_later(at);
         };
         self.core.count(lost);

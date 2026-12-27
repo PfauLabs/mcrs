@@ -6,8 +6,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side,
-    SoundIdKey, SoundRule, Step, TextForm, full_key, substitute_key,
+    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
+    SoundRule, TextForm, ValueRule, full_key, substitute_key,
 };
 use mcrs_minecraft_text::parse_hyphenated_uuid;
 
@@ -37,16 +37,16 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: |_, _| false,
 };
 
-static CONVERSIONS: [NbtConversion; 3] = [
-    NbtConversion {
+static CONVERSIONS: [ValueRule; 3] = [
+    ValueRule {
         place: Place::Component(DataComponentType::Profile),
         convert: skin_patch,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::DebugStickState),
         convert: renamed_blocks,
     },
-    NbtConversion {
+    ValueRule {
         place: Place::Component(DataComponentType::Bees),
         convert: typed_occupants,
     },
@@ -82,14 +82,11 @@ fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {
     }
 }
 
-fn skin_patch(hop: Direction, profile: &mut NbtTag) -> Step {
+fn skin_patch(hop: Direction, profile: &mut NbtTag) -> Result<u64, Refused> {
     let NbtTag::Compound(profile) = profile else {
-        return Step::Kept;
+        return Ok(0);
     };
-    if hop == Direction::Up || !remove_skin(profile) {
-        return Step::Kept;
-    }
-    Step::Changed { lost: 1 }
+    Ok(u64::from(hop == Direction::Down && remove_skin(profile)))
 }
 
 fn remove_skin(profile: &mut NbtCompound) -> bool {
@@ -100,12 +97,12 @@ fn remove_skin(profile: &mut NbtCompound) -> bool {
     profile.child_tags.len() != listed
 }
 
-fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Step {
+fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
     let NbtTag::List(occupants) = bees else {
-        return Step::Kept;
+        return Ok(0);
     };
     if hop == Direction::Down {
-        return Step::Kept;
+        return Ok(0);
     }
     let listed = occupants.len();
     occupants.retain(|occupant| {
@@ -113,19 +110,13 @@ fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Step {
             .get_compound(ENTITY_DATA)
             .is_some_and(|entity| entity.get_string(ID).is_some()))
     });
-    match listed.saturating_sub(occupants.len()) {
-        0 => Step::Kept,
-        removed => Step::Changed {
-            lost: removed as u64,
-        },
-    }
+    Ok(listed.saturating_sub(occupants.len()) as u64)
 }
 
-fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Step {
+fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
     let NbtTag::Compound(state) = state else {
-        return Step::Kept;
+        return Ok(0);
     };
-    let mut step = Step::Kept;
     for (block, _) in &mut state.child_tags {
         let full = full_key(block);
         let rename = KEY_RENAMES
@@ -137,8 +128,7 @@ fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Step {
             });
         if let Some(rename) = rename {
             *block = rename.to_string();
-            step = Step::Changed { lost: 0 };
         }
     }
-    step
+    Ok(0)
 }

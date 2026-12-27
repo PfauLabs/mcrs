@@ -4,8 +4,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side, SoundIdKey,
-    SoundRule, Step, TextForm, apply_block_rules, substitute_key,
+    KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey, SoundRule,
+    TextForm, ValueRule, apply_block_rules, substitute_key,
 };
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
@@ -52,26 +52,20 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: |_, _| false,
 };
 
-static CONVERSIONS: [NbtConversion; 1] = [NbtConversion {
+static CONVERSIONS: [ValueRule; 1] = [ValueRule {
     place: Place::Component(DataComponentType::Equippable),
     convert: shearing_sound,
 }];
 
-fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Step {
-    let NbtTag::Compound(equippable) = equippable else {
-        return Step::Kept;
-    };
-    let sent = equippable.child_tags.len();
-    if hop == Direction::Down {
+fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refused> {
+    if let NbtTag::Compound(equippable) = equippable
+        && hop == Direction::Down
+    {
         equippable
             .child_tags
             .retain(|(key, _)| key != SHEARING_SOUND);
     }
-    if equippable.child_tags.len() == sent {
-        Step::Kept
-    } else {
-        Step::Changed { lost: 0 }
-    }
+    Ok(0)
 }
 
 pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
@@ -113,13 +107,11 @@ fn is_stack(compound: &NbtCompound) -> bool {
 
 pub(crate) fn stack(stack: &mut NbtCompound) -> u64 {
     let source = stack.clone();
-    match HOVERS.stack(Direction::Down, stack) {
-        Step::Kept => 0,
-        Step::Changed { lost } => lost,
-        Step::Removed => {
+    HOVERS
+        .stack(Direction::Down, stack)
+        .unwrap_or_else(|Refused| {
             *stack = source;
             stack.child_tags.retain(|(name, _)| name != COMPONENTS);
             1
-        }
-    }
+        })
 }

@@ -37,26 +37,24 @@ const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
 
-pub(crate) fn animation(consumable: &mut NbtTag) -> bool {
-    rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR)
+pub(crate) fn animation(consumable: &mut NbtTag) {
+    rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR);
 }
 
-pub(crate) fn animation_up(consumable: &mut NbtTag) -> bool {
-    rename_animation(consumable, &[SPEAR], TRIDENT)
+pub(crate) fn animation_up(consumable: &mut NbtTag) {
+    rename_animation(consumable, &[SPEAR], TRIDENT);
 }
 
-fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> bool {
+fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) {
     let NbtTag::Compound(consumable) = consumable else {
-        return false;
+        return;
     };
     let Some(NbtTag::String(name)) = child_mut(consumable, ANIMATION) else {
-        return false;
+        return;
     };
-    let changed = names.contains(&name.as_str()) && name != renamed;
-    if changed {
+    if names.contains(&name.as_str()) {
         *name = renamed.to_string();
     }
-    changed
 }
 
 fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) -> u64 {

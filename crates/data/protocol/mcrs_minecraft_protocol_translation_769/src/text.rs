@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
-    Mapped, Step, child_mut, each_text, remove_hovers, substitute_of,
+    Refused, child_mut, each_text, remove_hovers, substitute_of,
 };
 use mcrs_minecraft_text::field_name::{
     ACTION, CLICK_EVENT, COMPONENTS, HOVER_EVENT, ID, NAME, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
@@ -27,14 +27,14 @@ const COMMAND: &str = "command";
 const PAGE: &str = "page";
 const FIRST_PAGE: i32 = 1;
 
-pub(crate) type ItemUp = fn(&mut NbtCompound) -> Step;
+pub(crate) type ItemUp = fn(&mut NbtCompound) -> Result<u64, Refused>;
 
 struct Names {
     from: &'static str,
     to: &'static str,
 }
 
-pub(crate) fn events_down(text: &mut NbtCompound, mapped: &mut Mapped) {
+pub(crate) fn events_down(text: &mut NbtCompound) -> u64 {
     let click = Names {
         from: CLICK_EVENT,
         to: OLDER_CLICK_EVENT,
@@ -43,11 +43,10 @@ pub(crate) fn events_down(text: &mut NbtCompound, mapped: &mut Mapped) {
         from: HOVER_EVENT,
         to: OLDER_HOVER_EVENT,
     };
-    rename(text, &click, click_down, mapped);
-    rename(text, &hover, hover_down, mapped);
+    rename(text, &click, click_down).saturating_add(rename(text, &hover, hover_down))
 }
 
-fn events_up(text: &mut NbtCompound, mapped: &mut Mapped) {
+fn events_up(text: &mut NbtCompound) -> u64 {
     let click = Names {
         from: OLDER_CLICK_EVENT,
         to: CLICK_EVENT,
@@ -56,8 +55,7 @@ fn events_up(text: &mut NbtCompound, mapped: &mut Mapped) {
         from: OLDER_HOVER_EVENT,
         to: HOVER_EVENT,
     };
-    rename(text, &click, click_up, mapped);
-    rename(text, &hover, hover_up, mapped);
+    rename(text, &click, click_up).saturating_add(rename(text, &hover, hover_up))
 }
 
 pub(crate) fn take(compound: &mut NbtCompound, name: &str) -> Option<NbtTag> {
@@ -69,25 +67,25 @@ fn rename(
     text: &mut NbtCompound,
     names: &Names,
     form: fn(&mut NbtCompound) -> Option<NbtCompound>,
-    mapped: &mut Mapped,
-) {
+) -> u64 {
+    let mut lost = 0u64;
     text.child_tags.retain_mut(|(name, event)| {
         if name != names.from {
             return true;
         }
-        mapped.changed = true;
         let form = match event {
             NbtTag::Compound(event) => form(event),
             _ => None,
         };
         let Some(form) = form else {
-            mapped.dropped = mapped.dropped.saturating_add(1);
+            lost = lost.saturating_add(1);
             return false;
         };
         *name = names.to.to_string();
         *event = NbtTag::Compound(form);
         true
     });
+    lost
 }
 
 fn action(event: &NbtCompound) -> Option<String> {
@@ -221,7 +219,7 @@ pub(crate) fn from_json(text: &mut NbtTag) -> u64 {
     };
     *text = parsed;
     remove_hovers(text, OLDER_HOVER_EVENT);
-    up(text, |_| Step::Removed)
+    up(text, |_| Err(Refused))
 }
 
 pub(crate) fn up(text: &mut NbtTag, item: ItemUp) -> u64 {
@@ -233,26 +231,21 @@ pub(crate) fn up(text: &mut NbtTag, item: ItemUp) -> u64 {
 }
 
 fn hover_text_up(text: &mut NbtCompound, item: ItemUp) -> u64 {
-    let mut mapped = Mapped::default();
-    events_up(text, &mut mapped);
+    let lost = events_up(text);
     let Some(NbtTag::Compound(hover)) = child_mut(text, HOVER_EVENT) else {
-        return mapped.dropped;
+        return lost;
     };
     let field = match hover.get_string(ACTION) {
         Some(SHOW_ITEM) => {
-            return match item(hover) {
-                Step::Kept => mapped.dropped,
-                Step::Changed { lost } => mapped.dropped.saturating_add(lost),
-                Step::Removed => {
-                    take(text, HOVER_EVENT);
-                    mapped.dropped.saturating_add(1)
-                }
-            };
+            return lost.saturating_add(item(hover).unwrap_or_else(|Refused| {
+                take(text, HOVER_EVENT);
+                1
+            }));
         }
         Some(SHOW_ENTITY) => NAME,
         Some(SHOW_TEXT) => VALUE,
-        _ => return mapped.dropped,
+        _ => return lost,
     };
     let nested = child_mut(hover, field).map_or(0, |text| up(text, item));
-    mapped.dropped.saturating_add(nested)
+    lost.saturating_add(nested)
 }

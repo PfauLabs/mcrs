@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::Side;
 use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, Step, TextForm, child_mut,
+    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, Refused, TextForm, child_mut,
 };
 
 static KEYS: [KeySubstitute; 2] = [
@@ -20,21 +20,21 @@ static KEYS: [KeySubstitute; 2] = [
     },
 ];
 
-fn keep(_: Direction, _: &mut NbtCompound) -> Step {
-    Step::Kept
+fn keep(_: Direction, _: &mut NbtCompound) -> Result<u64, Refused> {
+    Ok(0)
 }
 
-fn remove_components(_: Direction, item: &mut NbtCompound) -> Step {
+fn remove_components(_: Direction, item: &mut NbtCompound) -> Result<u64, Refused> {
     match child_mut(item, "components") {
         Some(NbtTag::Compound(components)) if !components.child_tags.is_empty() => {
             components.child_tags.clear();
-            Step::Changed { lost: 2 }
+            Ok(2)
         }
-        _ => Step::Kept,
+        _ => Ok(0),
     }
 }
 
-fn hovers(finish: fn(Direction, &mut NbtCompound) -> Step) -> NbtRules {
+fn hovers(finish: fn(Direction, &mut NbtCompound) -> Result<u64, Refused>) -> NbtRules {
     NbtRules {
         layouts: LayoutPair::above(PROTOCOL_1_21_4),
         down_source: Side::Newer,

@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{Step, child_mut, filter_debug_stick, same_key};
+use mcrs_minecraft_protocol_translation_rules::{Refused, child_mut, filter_debug_stick, same_key};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
@@ -51,16 +51,16 @@ const ACTIVE: &str = "active";
 const AWAKE: &str = "awake";
 const UPROOTED: &str = "uprooted";
 
-pub(crate) fn finish(direction: Direction, value: &mut NbtCompound) -> Step {
+pub(crate) fn finish(direction: Direction, value: &mut NbtCompound) -> Result<u64, Refused> {
     let Some(pair) = PAIR else {
-        return Step::Kept;
+        return Ok(0);
     };
     let (item, Some(components)) = parts(value) else {
-        return Step::Kept;
+        return Ok(0);
     };
     let mut forms = Forms::new(pair, direction);
     forms.components(components, item);
-    Step::Changed { lost: forms.lost }
+    Ok(forms.lost)
 }
 
 fn parts(stack: &mut NbtCompound) -> (Option<&str>, Option<&mut NbtCompound>) {
