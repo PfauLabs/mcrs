@@ -400,6 +400,8 @@ the map gives the pot an item that the client can show. Kind: wire. Confidence: 
 
 - **Components:** as TR777-SUB-003. The client takes the default components from the substitute
   item. The patch maps by TR771-SUB-003 and TR771-SUB-004.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Count:** the table covers the one source-only item.
 - **Experiment, hover injection:** the 1.21.6 client closes the session when a text has a hover
   `show_item` with the key of the new disc. It stays when the key is `minecraft:music_disc_13`.

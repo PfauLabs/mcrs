@@ -770,6 +770,8 @@ degradation. Kind: wire. Confidence: medium.
 
 - **Components:** the client takes the default components from the substitute item. The patch of
   the stack maps by section 8.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Tools:** a stone tool digs slower than a copper tool. The client thus never finishes a dig
   before the server.
 - **Harvest:** the server decides each drop with its own copper tool. The client of 772 uses the
