@@ -41,6 +41,6 @@ pub struct ItemDropped {
 pub struct BlockBroken {
     pub at: BlockPos,
     pub state: BlockStateId,
-    pub breaker: Entity,
+    pub breaker: Option<Entity>,
     pub drops: Vec<ItemDropped>,
 }

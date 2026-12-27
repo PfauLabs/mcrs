@@ -1,6 +1,7 @@
 use crate::support::write_block;
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::ModifierOperation;
@@ -8,6 +9,8 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
+use mcrs_minecraft_engine_block_update::BlockBroken;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -1245,6 +1248,25 @@ fn brk_srv_009_a_delayed_break_ends_when_its_block_changes() {
     assert_eq!(answer.watcher, Vec::<String>::new());
 }
 
+fn brk_srv_017_a_delayed_break_in_creative_mode_drops_nothing() {
+    let mut server = looting_server();
+    let dirt = default_state(&mut server, DIRT);
+    let breaker = digger_at(&mut server, dirt, NEAR);
+    dig_to(&mut server, &breaker, NEAR, 9);
+    step(&mut server, &breaker, &finish_action(NEAR));
+    let player = server.player(breaker.anchor);
+    server.set_game_mode(player, GameMode::Creative);
+
+    let out = ticks(&mut server, 7);
+
+    assert_eq!(
+        answers(&out, &breaker, NEAR).breaker,
+        ["block_update 0"],
+        "the block breaks"
+    );
+    assert_eq!(item_entities(&mut server), []);
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum RefusedFinish {
     NoDig,
@@ -1547,6 +1569,41 @@ fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     assert_eq!(item_entities(&mut server), []);
 }
 
+fn an_observer_that_clears_the_drops_of_a_break_leaves_no_item() {
+    let mut server = looting_server();
+    server
+        .world()
+        .add_observer(|mut broken: On<BlockBroken>| broken.drops.clear());
+    let dandelion = default_state(&mut server, "minecraft:dandelion");
+
+    break_at(&mut server, GameMode::Survival, dandelion, NEAR);
+
+    assert_eq!(item_entities(&mut server), []);
+}
+
+fn a_break_with_no_breaker_drops_its_loot_and_each_near_player_gets_the_effect() {
+    let mut server = looting_server();
+    let stone = default_state(&mut server, STONE);
+    let near = breaker_at(&mut server, GameMode::Survival, stone, NEAR);
+
+    server
+        .world()
+        .commands()
+        .apply_blocks(BlockTurn::Break(BlockBreak {
+            pos: NEAR,
+            breaker: None,
+            drops: true,
+            expected: None,
+        }));
+    server.world().flush();
+
+    let answer = answers(&ticks(&mut server, 2), &near, NEAR);
+    let effect = format!("level_event 2001 {}", stone.number());
+    assert_eq!(answer.breaker, [effect.as_str(), "block_update 0"]);
+    assert_eq!(answer.watcher, [effect.as_str(), "block_update 0"]);
+    assert_eq!(item_entities(&mut server), one(Item::Cobblestone));
+}
+
 #[test]
 fn break_packet_order() {
     let mut failed = Vec::new();
@@ -1758,6 +1815,10 @@ fn dig_lifecycle() {
         brk_srv_015_a_start_that_breaks_at_once_keeps_the_dig_at_another_position,
     );
     run_case(&mut failed, brk_srv_016_an_abort_out_of_reach_ends_the_dig);
+    run_case(
+        &mut failed,
+        brk_srv_017_a_delayed_break_in_creative_mode_drops_nothing,
+    );
     rows_hold(failed);
 }
 
@@ -1780,6 +1841,14 @@ fn break_drops() {
     run_case(
         &mut failed,
         loot_out_003_no_item_entity_appears_while_block_drops_is_off,
+    );
+    run_case(
+        &mut failed,
+        an_observer_that_clears_the_drops_of_a_break_leaves_no_item,
+    );
+    run_case(
+        &mut failed,
+        a_break_with_no_breaker_drops_its_loot_and_each_near_player_gets_the_effect,
     );
     rows_hold(failed);
 }

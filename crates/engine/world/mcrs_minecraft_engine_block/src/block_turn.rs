@@ -28,7 +28,7 @@ impl BlockTurn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockBreak {
     pub pos: BlockPos,
-    pub player: Entity,
+    pub breaker: Option<Entity>,
     pub drops: bool,
     pub expected: Option<BlockStateId>,
 }
@@ -107,11 +107,12 @@ fn announce_broken_blocks(world: &mut World) {
         return;
     }
     while let Some(mut broken) = world.get_resource_mut::<BrokenBlocks>() {
-        let Some(next) = broken.pending.pop_front() else {
+        let Some(mut next) = broken.pending.pop_front() else {
             broken.announcing = false;
             return;
         };
-        world.trigger(next);
+        world.trigger_ref(&mut next);
         world.flush();
+        world.write_message_batch(next.drops);
     }
 }

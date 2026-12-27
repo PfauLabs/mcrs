@@ -1,5 +1,4 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::Or;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
@@ -14,6 +13,7 @@ use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::body_bounds;
@@ -22,8 +22,8 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::BlocksPlacement;
 use mcrs_minecraft_entity_kind::EntitySize;
-use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -42,11 +42,9 @@ type LiveBody<'a> = (
     &'a Body,
     &'a EntityType,
     Option<&'a Attributes>,
+    Option<&'a Marker>,
 );
-type OffGridBlocker = (
-    Or<(With<kind::FallingBlock>, With<kind::Tnt>)>,
-    Without<Gait>,
-);
+type OffGridBlocker = (With<BlocksPlacement>, Without<Gait>);
 
 #[derive(SystemParam)]
 pub struct LiveBodies<'w, 's> {
@@ -129,8 +127,8 @@ impl Occupants for LiveBodies<'_, '_> {
             let blocks = key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
             occupy(blocks.then(|| body.bounds(at)));
         });
-        let other = |(&key, body, &kind, attributes): (_, _, _, _)| {
-            (key != except)
+        let other = |(&key, body, &kind, attributes, marker): (_, _, _, _, Option<&Marker>)| {
+            (key != except && !marker.is_some_and(|marker| marker.0))
                 .then(|| body_bounds(body, kind, attributes))
                 .flatten()
         };

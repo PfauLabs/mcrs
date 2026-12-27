@@ -11,7 +11,7 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, block_or_void};
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, TurnResult, block_or_void};
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -19,6 +19,8 @@ use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_falling_block::Fall;
+use mcrs_minecraft_falling_block::Landing;
 use mcrs_minecraft_falling_block::LandingEvent;
 use mcrs_minecraft_falling_block::LandingOutcome;
 use mcrs_minecraft_falling_block::Remains;
@@ -38,6 +40,16 @@ pub(crate) struct Kept {
     target: BlockPos,
     key: EntityUuid,
     entity: Entity,
+}
+
+#[derive(Clone, Copy)]
+struct Ending {
+    entity: Entity,
+    fall: Fall,
+    cell: BlockPos,
+    position: DVec3,
+    key: EntityUuid,
+    landing: Landing,
 }
 
 pub(crate) fn apply_landings(
@@ -66,7 +78,6 @@ fn land(
     rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
     game_rules: Option<Res<GameRules>>,
-    mut changes: MessageWriter<ColumnChange>,
 ) {
     let (Ok((&Landed { landing, cell }, Falling(fall), key, body)), Some(view)) =
         (landed.get(entity), world.get(*dimension))
@@ -85,25 +96,67 @@ fn land(
         commands.entity(entity).remove::<Landed>();
         return;
     };
-    let position = body.state().position;
-    match landing.outcome {
-        LandingOutcome::Wait | LandingOutcome::Break | LandingOutcome::Item(Remains::Nothing) => {}
-        LandingOutcome::Place(placement) => {
-            let states = [Some(placement.placed), placement.concrete];
-            let writes = states
-                .into_iter()
-                .flatten()
-                .map(|state| CellWrite::set(cell.pos, state));
-            commands.apply_blocks(BlockTurn::Write(writes.collect()));
-        }
-        LandingOutcome::Item(Remains::Item) => drop_item(
+    let ending = Ending {
+        entity,
+        fall: *fall,
+        cell: cell.pos,
+        position: body.state().position,
+        key: *key,
+        landing,
+    };
+    let LandingOutcome::Place(placement) = landing.outcome else {
+        commands.run_system_cached_with(end_fall, ending);
+        return;
+    };
+    let states = [Some(placement.placed), placement.concrete];
+    let writes = states
+        .into_iter()
+        .flatten()
+        .map(|state| CellWrite::set(cell.pos, state));
+    commands.apply_blocks_then(BlockTurn::Write(writes.collect()), answer_landing, ending);
+}
+
+fn answer_landing(
+    In((result, ending)): In<(TurnResult, Ending)>,
+    mut commands: Commands,
+    rules: Res<Baked<FallingBlockRules>>,
+    game_rules: Option<Res<GameRules>>,
+) {
+    let landing = if result.is_ok_and(|report| report.changed > 0) {
+        ending.landing
+    } else {
+        let entity_drops = entity_drops(game_rules.as_deref());
+        ending
+            .fall
+            .break_into_item(&rules.table, entity_drops, ending.landing.silence)
+    };
+    commands.run_system_cached_with(end_fall, Ending { landing, ..ending });
+}
+
+fn end_fall(
+    In(ending): In<Ending>,
+    mut commands: Commands,
+    rules: Res<Baked<FallingBlockRules>>,
+    definitions: Res<Blocks>,
+    mut changes: MessageWriter<ColumnChange>,
+) {
+    let Ending {
+        entity,
+        fall,
+        cell,
+        position,
+        key,
+        landing,
+    } = ending;
+    if landing.outcome == LandingOutcome::Item(Remains::Item) {
+        drop_item(
             commands.reborrow(),
             &rules,
             &definitions,
             fall.carried,
             position,
-            *key,
-        ),
+            key,
+        );
     }
     let centre =
         position + DVec3::Y * f64::from(EntitySize::of(EntityType::FallingBlock).height) / 2.0;
@@ -112,7 +165,7 @@ fn land(
             LandingEvent::BlockBreak | LandingEvent::SilentBlockBreak => {
                 (block_at(centre), i32::from(fall.carried.number()))
             }
-            LandingEvent::AnvilLand | LandingEvent::AnvilDestroy => (cell.pos, 0),
+            LandingEvent::AnvilLand | LandingEvent::AnvilDestroy => (cell, 0),
             _ => continue,
         };
         changes.write(level_event(pos, event.id(), data));

@@ -189,13 +189,13 @@ fn break_event(pos: BlockPos, state: BlockStateId) -> PacketPayload {
 
 pub(crate) fn send_break_events(
     broken: &Broken,
-    breaker: PlayerSession,
+    breaker: Option<PlayerSession>,
     packets: &mut MessageWriter<OutboundPlayerPacket>,
     changes: &mut MessageWriter<ColumnChange>,
 ) {
     let event = |part: &BrokenPart| break_event(part.pos, part.state);
     let mut observe = |part: &BrokenPart| {
-        changes.write(observed(part.pos, event(part), Some(breaker)));
+        changes.write(observed(part.pos, event(part), breaker));
     };
     observe(&broken.hit);
     let Some(other) = &broken.other else {
@@ -208,7 +208,9 @@ pub(crate) fn send_break_events(
     } else {
         other
     };
-    packets.write(to(breaker, event(main)));
+    if let Some(breaker) = breaker {
+        packets.write(to(breaker, event(main)));
+    }
 }
 
 #[expect(
@@ -351,7 +353,7 @@ pub(crate) fn break_requested_block(
     }
     commands.apply_blocks(BlockTurn::Break(BlockBreak {
         pos,
-        player: request.entity,
+        breaker: Some(request.entity),
         drops: mode.0 == GameMode::Survival,
         expected: None,
     }));

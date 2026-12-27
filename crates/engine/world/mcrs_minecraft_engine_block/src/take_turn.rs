@@ -49,8 +49,10 @@ where
     let mut stepper = kernel.stepper(CellVolume { view, simulation }, &mut scratch.out);
     match &turn {
         BlockTurn::Break(hit) => {
-            let &Owner(breaker) =
-                (players.get(hit.player)).map_err(|_| TurnError::NotRun(NotRun::PlayerLeft))?;
+            let breaker = (hit.breaker)
+                .map(|player| players.get(player).map(|&Owner(session)| session))
+                .transpose()
+                .map_err(|_| TurnError::NotRun(NotRun::PlayerLeft))?;
             stepper.break_block(moment.now, hit);
             if let Some(broken) = &stepper.out.broken {
                 send_break_events(broken, breaker, &mut packets, &mut outlets.changes);
@@ -98,15 +100,15 @@ where
             };
             drops.extend(rolls.roll(&block, after_hit, stacks));
         }
-        if harvests(stepper.definitions, broken.hit.state) {
-            let block = rolls.dropping(hit.pos, broken.hit.state, Some(hit.player), moment);
+        if hit.breaker.is_none() || harvests(stepper.definitions, broken.hit.state) {
+            let block = rolls.dropping(hit.pos, broken.hit.state, hit.breaker, moment);
             drops.extend(rolls.roll(&block, |at| stepper.block_before(at), stacks));
         }
     }
     BlockBroken {
         at: hit.pos,
         state: broken.hit.state,
-        breaker: hit.player,
+        breaker: hit.breaker,
         drops,
     }
 }

@@ -71,9 +71,10 @@ pub(crate) fn advance_digs(
         else {
             return false;
         };
+        let survival = mode.0 == GameMode::Survival;
         let view = world
             .get(dimension.0)
-            .filter(|_| mode.0 == GameMode::Survival);
+            .filter(|_| survival || mode.0 == GameMode::Creative);
         let dimensions = body.dimensions();
         let eye = dimensions.eye(transform.translation);
         let diggable = |pos: BlockPos| -> Result<Option<(BlockStateId, f32)>, Unavailable> {
@@ -98,7 +99,7 @@ pub(crate) fn advance_digs(
         };
         if let Some(mut dig) = digging.dig.take() {
             let pos = dig.crack.pos;
-            match diggable(pos) {
+            match if survival { diggable(pos) } else { Ok(None) } {
                 Ok(Some((_, rate))) => {
                     advance(&mut dig.crack, rate, session, &mut changes);
                     if dig.crack.dig.progress() <= 1.0 {
@@ -134,8 +135,8 @@ pub(crate) fn advance_digs(
                 } else {
                     commands.apply_blocks(BlockTurn::Break(BlockBreak {
                         pos,
-                        player,
-                        drops: true,
+                        breaker: Some(player),
+                        drops: survival,
                         expected: Some(delayed.state),
                     }));
                 }

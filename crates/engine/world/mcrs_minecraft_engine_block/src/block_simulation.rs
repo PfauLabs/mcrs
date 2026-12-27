@@ -2,8 +2,6 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use bevy_app::{App, AppExit, FixedUpdate, Plugin, SubApp};
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
@@ -14,7 +12,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops, ItemDropped, NoBlockLoot};
+use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped, NoBlockLoot};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
@@ -165,7 +163,6 @@ where
         let turn = app.world_mut().register_system(take_turn::<B, D>);
         app.insert_resource(TurnRunner(turn));
         app.add_message::<ItemDropped>();
-        app.add_observer(drop_broken_blocks);
         app.add_systems(
             FixedUpdate,
             enter_tick
@@ -323,10 +320,6 @@ where
     let entities = stepper.block_entities(&block_entities);
     marks.send_to_newcomers(&entities, streams, &mut outlets.changes);
     stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
-}
-
-fn drop_broken_blocks(broken: On<BlockBroken>, mut dropped: MessageWriter<ItemDropped>) {
-    dropped.write_batch(broken.drops.iter().cloned());
 }
 
 #[cfg_attr(

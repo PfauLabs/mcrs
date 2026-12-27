@@ -119,7 +119,19 @@ impl Fall {
                 silence,
             };
         }
+        self.break_into_item(table, entity_drops, silence)
+    }
+
+    #[must_use]
+    pub fn break_into_item(
+        &self,
+        table: &FallingBlockTable,
+        entity_drops: EntityDrops,
+        silence: Silence,
+    ) -> Landing {
         let remains = Remains::of(self.item_drop, entity_drops);
+        let audible_anvil =
+            table.flags(self.carried).contains(StateFlags::ANVIL) && silence == Silence::Audible;
         Landing {
             outcome: LandingOutcome::Item(remains),
             anvil_event: (audible_anvil && remains == Remains::Item)

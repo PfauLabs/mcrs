@@ -212,6 +212,7 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
         name: &'static str,
         spawn: fn(&mut World),
         falling: usize,
+        cell: &'static str,
         items: Vec<Kind>,
     }
     fn two_requests(world: &mut World) {
@@ -226,18 +227,36 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
             start_fall(world, cell, state("sand"), DVec3::new(0.5, 5.0, 0.5));
         }
     }
+    fn equal_state(world: &mut World) {
+        set_block(world, FLOOR, state("short_grass"));
+        start_fall(
+            world,
+            START,
+            state("short_grass"),
+            DVec3::new(0.5, 5.0, 0.5),
+        );
+    }
     let cases = [
         Case {
             name: "FBK-SPN-001 two requests for one block make one falling block",
             spawn: two_requests,
             falling: 1,
+            cell: "sand",
             items: vec![],
         },
         Case {
             name: "FBK-LND-002 a cell that a landing of the same tick fills takes the item",
             spawn: two_starts,
             falling: 2,
+            cell: "sand",
             items: vec![item_of("sand")],
+        },
+        Case {
+            name: "FBK-LND-006 a cell that already holds the state takes the item",
+            spawn: equal_state,
+            falling: 1,
+            cell: "short_grass",
+            items: vec![item_of("short_grass")],
         },
     ];
     for case in cases {
@@ -252,7 +271,7 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
         );
         run(&mut app, 60);
         let world = app.world_mut();
-        assert_eq!(block(world, FLOOR), state("sand"), "{}", case.name);
+        assert_eq!(block(world, FLOOR), state(case.cell), "{}", case.name);
         assert_eq!(item_kinds(world), case.items, "{}", case.name);
         assert!(falling_blocks(world).is_empty(), "{}", case.name);
     }
