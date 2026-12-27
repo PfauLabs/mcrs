@@ -4,6 +4,7 @@ use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::SignText;
+use crate::client_form::Form;
 
 #[derive(Clone, Copy)]
 enum Fill {
@@ -51,6 +52,7 @@ impl Choices {
 struct Key {
     name: &'static str,
     rule: Rule,
+    form: Form,
 }
 
 #[derive(Clone, Copy)]
@@ -58,39 +60,38 @@ struct Row {
     sent: &'static [Key],
 }
 
-const fn saved(name: &'static str) -> Key {
+const fn key(name: &'static str, rule: Rule) -> Key {
     Key {
         name,
-        rule: Rule::Saved,
+        rule,
+        form: Form::Scalar,
     }
+}
+
+impl Key {
+    const fn holding(self, form: Form) -> Key {
+        Key { form, ..self }
+    }
+}
+
+const fn saved(name: &'static str) -> Key {
+    key(name, Rule::Saved)
 }
 
 const fn saved_true(name: &'static str) -> Key {
-    Key {
-        name,
-        rule: Rule::SavedTrue,
-    }
+    key(name, Rule::SavedTrue)
 }
 
 const fn always(name: &'static str, fill: Fill) -> Key {
-    Key {
-        name,
-        rule: Rule::Always(fill),
-    }
+    key(name, Rule::Always(fill))
 }
 
 const fn clamped(name: &'static str, min: i32, max: i32, default: i32) -> Key {
-    Key {
-        name,
-        rule: Rule::Clamped { min, max, default },
-    }
+    key(name, Rule::Clamped { min, max, default })
 }
 
 const fn one_of(name: &'static str, choices: Choices) -> Key {
-    Key {
-        name,
-        rule: Rule::OneOf(choices),
-    }
+    key(name, Rule::OneOf(choices))
 }
 
 const fn row(sent: &'static [Key]) -> Row {
@@ -113,8 +114,8 @@ const STRUCTURE_MODES: Choices = Choices {
 };
 
 const SIGN: Row = row(&[
-    always("front_text", Fill::SignText),
-    always("back_text", Fill::SignText),
+    always("front_text", Fill::SignText).holding(Form::Side),
+    always("back_text", Fill::SignText).holding(Form::Side),
     always("is_waxed", Fill::Byte(0)),
     saved_true("allow_op_features"),
 ]);
@@ -132,14 +133,14 @@ const ROWS: &[(BlockEntityType, Row)] = &[
             always("MaxNearbyEntities", Fill::ShortOfInt(6)),
             always("RequiredPlayerRange", Fill::ShortOfInt(16)),
             always("SpawnRange", Fill::ShortOfInt(4)),
-            saved("SpawnData"),
+            saved("SpawnData").holding(Form::SpawnData),
         ]),
     ),
     (BlockEntityType::CreakingHeart, row(&[saved("creaking")])),
     (
         BlockEntityType::Piston,
         row(&[
-            always("blockState", Fill::Air),
+            always("blockState", Fill::Air).holding(Form::BlockState),
             always("facing", Fill::Byte(0)),
             always("progress", Fill::Float(0.0)),
             always("extending", Fill::Byte(0)),
@@ -149,38 +150,32 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     (
         BlockEntityType::Beacon,
         row(&[
-            Key {
-                name: "Levels",
-                rule: Rule::Unread(Fill::Int(0)),
-            },
-            saved("primary_effect"),
-            saved("secondary_effect"),
-            saved("CustomName"),
+            key("Levels", Rule::Unread(Fill::Int(0))),
+            saved("primary_effect").holding(Form::Location),
+            saved("secondary_effect").holding(Form::Location),
+            saved("CustomName").holding(Form::Text),
         ]),
     ),
     (
         BlockEntityType::Skull,
         row(&[
-            saved("profile"),
-            saved("note_block_sound"),
-            saved("custom_name"),
+            saved("profile").holding(Form::Profile),
+            saved("note_block_sound").holding(Form::Location),
+            saved("custom_name").holding(Form::Text),
         ]),
     ),
     (
         BlockEntityType::Banner,
         row(&[
-            always("components", Fill::Compound),
-            saved("patterns"),
-            saved("CustomName"),
+            always("components", Fill::Compound).holding(Form::Components),
+            saved("patterns").holding(Form::Patterns),
+            saved("CustomName").holding(Form::Text),
         ]),
     ),
     (
         BlockEntityType::StructureBlock,
         row(&[
-            Key {
-                name: "name",
-                rule: Rule::Location,
-            },
+            key("name", Rule::Location),
             always("author", Fill::Str("")),
             always("metadata", Fill::Str("")),
             clamped("posX", -48, 48, 0),
@@ -217,52 +212,46 @@ const ROWS: &[(BlockEntityType, Row)] = &[
             always("target", Fill::Str("minecraft:empty")),
             always("pool", Fill::Str("minecraft:empty")),
             always("final_state", Fill::Str("minecraft:air")),
-            Key {
-                name: "joint",
-                rule: Rule::Joint,
-            },
+            key("joint", Rule::Joint),
             always("placement_priority", Fill::Int(0)),
             always("selection_priority", Fill::Int(0)),
         ]),
     ),
     (
         BlockEntityType::Campfire,
-        row(&[always("Items", Fill::List)]),
+        row(&[always("Items", Fill::List).holding(Form::Stacks)]),
     ),
     (
         BlockEntityType::Shelf,
         row(&[
-            always("Items", Fill::List),
+            always("Items", Fill::List).holding(Form::Stacks),
             always("align_items_to_bottom", Fill::Byte(0)),
         ]),
     ),
     (
         BlockEntityType::BrushableBlock,
         row(&[
-            Key {
-                name: "hit_direction",
-                rule: Rule::HitDirection,
-            },
-            saved("item"),
+            key("hit_direction", Rule::HitDirection),
+            saved("item").holding(Form::Stack),
         ]),
     ),
     (
         BlockEntityType::DecoratedPot,
-        row(&[saved("sherds"), saved("item")]),
+        row(&[
+            saved("sherds").holding(Form::Sherds),
+            saved("item").holding(Form::Stack),
+        ]),
     ),
     (
         BlockEntityType::TrialSpawner,
         row(&[
-            Key {
-                name: "next_mob_spawns_at",
-                rule: Rule::Active(Fill::Long(0)),
-            },
-            saved("spawn_data"),
+            key("next_mob_spawns_at", Rule::Active(Fill::Long(0))),
+            saved("spawn_data").holding(Form::SpawnData),
         ]),
     ),
     (
         BlockEntityType::Vault,
-        row(&[always("shared_data", Fill::Compound)]),
+        row(&[always("shared_data", Fill::Compound).holding(Form::SharedData)]),
     ),
     (
         BlockEntityType::TestBlock,
@@ -274,7 +263,10 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     ),
     (
         BlockEntityType::TestInstanceBlock,
-        row(&[always("data", Fill::InstanceData), saved("errors")]),
+        row(&[
+            always("data", Fill::InstanceData).holding(Form::InstanceData),
+            saved("errors").holding(Form::Errors),
+        ]),
     ),
     (BlockEntityType::CopperGolemStatue, row(&[])),
 ];
@@ -305,17 +297,17 @@ fn row_of(kind: BlockEntityType) -> Row {
     TABLE.get(kind as usize).copied().unwrap_or(NONE)
 }
 
-const COMMAND_BLOCK: [&str; 10] = [
-    "Command",
-    "SuccessCount",
-    "TrackOutput",
-    "UpdateLastExecution",
-    "powered",
-    "conditionMet",
-    "auto",
-    "CustomName",
-    "LastOutput",
-    "LastExecution",
+const COMMAND_BLOCK: &[Key] = &[
+    saved("Command"),
+    saved("SuccessCount"),
+    saved("TrackOutput"),
+    saved("UpdateLastExecution"),
+    saved("powered"),
+    saved("conditionMet"),
+    saved("auto"),
+    saved("CustomName").holding(Form::Text),
+    saved("LastOutput").holding(Form::Text),
+    saved("LastExecution"),
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -581,9 +573,52 @@ pub fn command_block_edit_data(mut saved: NbtCompound) -> NbtCompound {
         .get_byte("UpdateLastExecution")
         .is_some_and(|flag| flag != 0);
     saved.child_tags.retain(|(name, _)| {
-        COMMAND_BLOCK.contains(&name.as_str())
+        COMMAND_BLOCK.iter().any(|key| key.name == name)
             && (name != "LastOutput" || tracks_output)
             && (name != "LastExecution" || tracks_execution)
     });
     saved
+}
+
+pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> Option<Box<NbtCompound>> {
+    let keys = match kind {
+        BlockEntityType::CommandBlock => COMMAND_BLOCK,
+        _ => row_of(kind).sent,
+    };
+    let mut differs = false;
+    let mut filtered = NbtCompound::new();
+    for (name, tag) in &saved.child_tags {
+        let Some(key) = keys.iter().find(|key| key.name == name) else {
+            continue;
+        };
+        let value = key.form.client(tag).or_else(|| match key.rule {
+            Rule::Always(fill) => Some(fill.build()),
+            _ => None,
+        });
+        differs |= value.as_ref().is_none_or(|value| !same(value, tag));
+        if let Some(value) = value {
+            filtered.put(name, value);
+        }
+    }
+    differs.then(|| Box::new(filtered))
+}
+
+fn same(left: &NbtTag, right: &NbtTag) -> bool {
+    match (left, right) {
+        (NbtTag::Compound(left), NbtTag::Compound(right)) => {
+            left.child_tags.len() == right.child_tags.len()
+                && left
+                    .child_tags
+                    .iter()
+                    .all(|(key, value)| right.get(key).is_some_and(|other| same(value, other)))
+        }
+        (NbtTag::List(left), NbtTag::List(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| same(left, right))
+        }
+        _ => left == right,
+    }
 }

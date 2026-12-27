@@ -6,6 +6,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::BlockPos;
 
+use crate::client_data::client_form;
 use crate::{JigsawFront, TypedBlockEntity, apply_load_defaults};
 
 const AXES: [&str; 3] = ["x", "y", "z"];
@@ -14,6 +15,7 @@ const AXES: [&str; 3] = ["x", "y", "z"];
 pub struct SavedBlockEntity {
     saved: NbtCompound,
     modelled: bool,
+    client: Option<Box<NbtCompound>>,
 }
 
 #[derive(Debug)]
@@ -55,10 +57,7 @@ impl SavedBlockEntity {
         let mut loaded = compound.clone();
         apply_load_defaults(kind, &mut loaded, front);
         match TypedBlockEntity::from_compound(&loaded) {
-            Ok(_) => Ok(Self {
-                saved: loaded,
-                modelled: true,
-            }),
+            Ok(_) => Ok(Self::modelled(loaded)),
             Err(error) => Err(Box::new(Undecodable {
                 error,
                 kept: Self::opaque(compound),
@@ -67,17 +66,34 @@ impl SavedBlockEntity {
     }
 
     pub fn from_typed(typed: TypedBlockEntity) -> Result<Self, Error> {
-        Ok(Self {
-            saved: to_nbt_compound(&typed)?,
+        Ok(Self::modelled(to_nbt_compound(&typed)?))
+    }
+
+    fn modelled(saved: NbtCompound) -> Self {
+        Self {
+            saved,
             modelled: true,
-        })
+            client: None,
+        }
+        .filtered()
     }
 
     fn opaque(saved: NbtCompound) -> Self {
         Self {
             saved,
             modelled: false,
+            client: None,
         }
+        .filtered()
+    }
+
+    fn filtered(mut self) -> Self {
+        self.filter_for_client();
+        self
+    }
+
+    fn filter_for_client(&mut self) {
+        self.client = self.kind().and_then(|kind| client_form(kind, &self.saved));
     }
 
     pub fn set_position(&mut self, pos: BlockPos) {
@@ -106,6 +122,7 @@ impl SavedBlockEntity {
         self.saved.child_tags.retain(|(key, _)| {
             Some(key.as_str()) != stacks && (seed != 0 || key != "LootTableSeed")
         });
+        self.filter_for_client();
         Ok(())
     }
 
@@ -115,6 +132,10 @@ impl SavedBlockEntity {
 
     pub fn saved(&self) -> &NbtCompound {
         &self.saved
+    }
+
+    pub fn client_saved(&self) -> &NbtCompound {
+        self.client.as_deref().unwrap_or(&self.saved)
     }
 
     pub fn saved_with_components(&self) -> NbtCompound {

@@ -1,5 +1,6 @@
 mod bee_occupant;
 mod client_data;
+mod client_form;
 mod container_data;
 mod end_gateway_data;
 mod furnace_data;

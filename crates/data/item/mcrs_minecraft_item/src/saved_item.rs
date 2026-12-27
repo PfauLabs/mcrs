@@ -175,6 +175,12 @@ fn canonical(components: NbtCompound) -> Result<NbtCompound, SavedItemError> {
     Ok(NbtCompound { child_tags })
 }
 
+#[must_use]
+pub fn canonical_component(key: &str, value: &NbtTag) -> Option<(String, NbtTag)> {
+    let names = InternedNames::of([key], [value.into()]);
+    canonical_entry(key, value, &names, &mut Vec::new())
+}
+
 fn canonical_entry(
     key: &str,
     value: &NbtTag,

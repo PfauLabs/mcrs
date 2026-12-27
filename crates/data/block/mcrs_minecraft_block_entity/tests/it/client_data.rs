@@ -1,5 +1,6 @@
 use mcrs_minecraft_block_entity::{
-    JigsawFront, TrialSpawnerPhase, apply_load_defaults, client_data, command_block_edit_data,
+    JigsawFront, SavedBlockEntity, TrialSpawnerPhase, apply_load_defaults, client_data,
+    command_block_edit_data,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -17,9 +18,8 @@ fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     compound
 }
 
-fn sorted(mut compound: NbtCompound) -> Vec<(String, NbtTag)> {
-    compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-    compound.child_tags
+fn sorted(compound: NbtCompound) -> Vec<(String, NbtTag)> {
+    ordered_compound(compound).child_tags
 }
 
 fn expected(tags: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)> {
@@ -128,7 +128,7 @@ fn check(cases: Vec<Case>) {
 #[test]
 fn a_spawner_sends_its_timers_and_the_trial_spawner_its_next_spawn_time() {
     use BlockEntityType::*;
-    let spawn_data = NbtTag::Compound(saved(&[]));
+    let spawn_data = parse("{entity:{}}").unwrap();
     let mut active = case(
         "trial spawner drops the configs and keeps the next spawn time of an active block",
         TrialSpawner,
@@ -335,9 +335,9 @@ fn the_other_types_send_their_own_keys_and_no_others() {
             saved(&[
                 ("LootTable", text("minecraft:chests/x")),
                 ("LootTableSeed", NbtTag::Long(5)),
-                ("sherds", NbtTag::List(vec![text("minecraft:brick")])),
+                ("sherds", parse("{left:{id:\"minecraft:brick\"}}").unwrap()),
             ]),
-            expected(&[("sherds", NbtTag::List(vec![text("minecraft:brick")]))]),
+            expected(&[("sherds", parse("{left:{id:\"minecraft:brick\"}}").unwrap())]),
         ),
         case(
             "a brushable block sends a hit direction as a byte",
@@ -350,9 +350,9 @@ fn the_other_types_send_their_own_keys_and_no_others() {
             BrushableBlock,
             saved(&[
                 ("hit_direction", byte(6)),
-                ("item", text("minecraft:stick")),
+                ("item", parse("{id:\"minecraft:stick\",count:1}").unwrap()),
             ]),
-            expected(&[("item", text("minecraft:stick"))]),
+            expected(&[("item", parse("{id:\"minecraft:stick\",count:1}").unwrap())]),
         ),
         case(
             "a piston without saved values sends its defaults",
@@ -398,6 +398,7 @@ fn a_game_master_gets_the_command_block_values() {
                 ("LastOutput", text("hi")),
                 ("LastExecution", NbtTag::Long(3)),
                 ("components", empty_compound()),
+                ("CustomName", parse(TEXT).unwrap()),
                 ("secret", byte(1)),
             ]),
             expected(&[
@@ -406,6 +407,7 @@ fn a_game_master_gets_the_command_block_values() {
                 ("UpdateLastExecution", byte(1)),
                 ("LastOutput", text("hi")),
                 ("LastExecution", NbtTag::Long(3)),
+                ("CustomName", parse(KNOWN_TEXT).unwrap()),
             ]),
         ),
         (
@@ -425,7 +427,12 @@ fn a_game_master_gets_the_command_block_values() {
         ),
     ];
     for (name, input, want) in cases {
-        assert_eq!(sorted(command_block_edit_data(input)), want, "{name}");
+        let mut input = input;
+        input.put_string("id", "minecraft:command_block".to_owned());
+        let entry = SavedBlockEntity::read(input, |_| JigsawFront::default())
+            .unwrap_or_else(|refused| refused.kept);
+        let sent = command_block_edit_data(entry.client_saved().clone());
+        assert_eq!(sorted(sent), want, "{name}");
     }
 }
 
@@ -440,4 +447,259 @@ fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     let sent = client_data(BlockEntityType::Chest, &chest, TrialSpawnerPhase::Other);
     assert_eq!(allocations() - before, 0);
     assert_eq!(sent, NbtCompound::new());
+}
+
+fn parse(text: &str) -> Option<NbtTag> {
+    mcrs_minecraft_snbt::parse_tag(text).ok()
+}
+
+fn ordered_compound(mut compound: NbtCompound) -> NbtCompound {
+    for (_, child) in &mut compound.child_tags {
+        *child = ordered(std::mem::replace(child, NbtTag::Byte(0)));
+    }
+    compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
+    compound
+}
+
+fn ordered(tag: NbtTag) -> NbtTag {
+    match tag {
+        NbtTag::Compound(compound) => NbtTag::Compound(ordered_compound(compound)),
+        NbtTag::List(list) => NbtTag::List(list.into_iter().map(ordered).collect()),
+        tag => tag,
+    }
+}
+
+const TEXT: &str = r#"{text:"t",bold:1b,secret:"x"}"#;
+const KNOWN_TEXT: &str = r#"{text:"t",bold:1b}"#;
+const STACK: &str = r#"id:"minecraft:apple",count:1,secret:"x",components:{"minecraft:custom_data":{secret:"x"},"minecraft:custom_name":TEXT,"minecraft:food":{nutrition:1,saturation:1.0f,secret:"x"},"mcrs:secret":{a:1}}"#;
+const KNOWN_STACK: &str = r#"id:"minecraft:apple",count:1,components:{"minecraft:custom_data":{secret:"x"},"minecraft:custom_name":KNOWN_TEXT,"minecraft:food":{nutrition:1,saturation:1.0f}}"#;
+const SPAWN: &str = r#"{secret:"x",entity:{id:"minecraft:zombie",secret:"x",raw:[B;1b]},custom_spawn_rules:{block_light_limit:{min_inclusive:0,max_inclusive:5,secret:"x"},secret:"x"},equipment:{loot_table:"minecraft:empty",slot_drop_chances:{head:0.5f,secret:1.0f},secret:"x"}}"#;
+const KNOWN_SPAWN: &str = r#"{entity:{id:"minecraft:zombie",secret:"x",raw:[B;1b]},custom_spawn_rules:{block_light_limit:[0,5]},equipment:{loot_table:"minecraft:empty",slot_drop_chances:{head:0.5f}}}"#;
+const BLANK: &str = r#"{has_glowing_text:0b,color:"black",messages:["","","",""]}"#;
+const SPAWNER: &str = "Delay:20s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s,MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnRange:4s";
+const PISTON: &str = "facing:0b,progress:0.0f,extending:0b,source:0b";
+
+fn filled(template: &str) -> String {
+    template
+        .replace("KNOWN_STACK", KNOWN_STACK)
+        .replace("STACK", STACK)
+        .replace("KNOWN_SPAWN", KNOWN_SPAWN)
+        .replace("SPAWNER", SPAWNER)
+        .replace("SPAWN}", &format!("{SPAWN}}}"))
+        .replace("SPAWN,", &format!("{SPAWN},"))
+        .replace("KNOWN_TEXT", KNOWN_TEXT)
+        .replace("TEXT", TEXT)
+        .replace("BLANK", BLANK)
+        .replace("PISTON", PISTON)
+}
+
+const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
+    (
+        "sign",
+        r#"{id:"minecraft:sign",secret:"x",is_waxed:1b,back_text:BLANK,front_text:{secret:"x",has_glowing_text:0b,color:"black",messages:[TEXT,{translate:"b",with:[TEXT],secret:"x"},{text:"c",extra:[TEXT],secret:"x"},{text:"d",click_event:{action:"custom",id:"a:b",payload:{secret:"x"},secret:"x"},hover_event:{action:"show_text",value:TEXT,secret:"x"}}]}}"#,
+        r#"{is_waxed:1b,back_text:BLANK,front_text:{has_glowing_text:0b,color:"black",messages:[KNOWN_TEXT,{translate:"b",with:[KNOWN_TEXT]},{text:"c",extra:[KNOWN_TEXT]},{text:"d",click_event:{action:"custom",id:"a:b",payload:{secret:"x"}},hover_event:{action:"show_text",value:KNOWN_TEXT}}]}}"#,
+    ),
+    (
+        "item of a hover",
+        r#"{id:"minecraft:skull",custom_name:{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",secret:"x",components:{"minecraft:custom_data":{a:1},"mcrs:secret":{}}}}}"#,
+        r#"{custom_name:{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",components:{"minecraft:custom_data":{a:1}}}}}"#,
+    ),
+    (
+        "spawner",
+        r#"{id:"minecraft:mob_spawner",secret:"x",SpawnData:SPAWN}"#,
+        r"{SPAWNER,SpawnData:KNOWN_SPAWN}",
+    ),
+    (
+        "trial spawner",
+        r#"{id:"minecraft:trial_spawner",secret:"x",spawn_data:SPAWN}"#,
+        r"{spawn_data:KNOWN_SPAWN}",
+    ),
+    (
+        "beacon",
+        r#"{id:"minecraft:beacon",secret:"x",CustomName:TEXT}"#,
+        r"{Levels:0,CustomName:KNOWN_TEXT}",
+    ),
+    (
+        "skull",
+        r#"{id:"minecraft:skull",secret:"x",custom_name:TEXT,profile:{name:"Nobody",id:[I;1,2,3,4],properties:[{name:"textures",value:"e30=",secret:"x"}],secret:"x"}}"#,
+        r#"{custom_name:KNOWN_TEXT,profile:{name:"Nobody",id:[I;1,2,3,4],properties:[{name:"textures",value:"e30="}]}}"#,
+    ),
+    (
+        "banner",
+        r#"{id:"minecraft:banner",secret:"x",CustomName:TEXT,patterns:[{pattern:"minecraft:stripe_top",color:"blue",secret:"x"}],components:{"minecraft:custom_data":{secret:"x"},"minecraft:item_name":TEXT,"mcrs:secret":{a:1}}}"#,
+        r#"{CustomName:KNOWN_TEXT,patterns:[{pattern:"minecraft:stripe_top",color:"blue"}],components:{"minecraft:custom_data":{secret:"x"},"minecraft:item_name":KNOWN_TEXT}}"#,
+    ),
+    (
+        "campfire",
+        r#"{id:"minecraft:campfire",secret:"x",Items:[{Slot:0b,STACK}]}"#,
+        r"{Items:[{Slot:0b,KNOWN_STACK}]}",
+    ),
+    (
+        "shelf",
+        r#"{id:"minecraft:shelf",secret:"x",Items:[{Slot:1b,STACK}]}"#,
+        r"{align_items_to_bottom:0b,Items:[{Slot:1b,KNOWN_STACK}]}",
+    ),
+    (
+        "brushable block",
+        r#"{id:"minecraft:brushable_block",secret:"x",item:{STACK}}"#,
+        r"{item:{KNOWN_STACK}}",
+    ),
+    (
+        "decorated pot",
+        r#"{id:"minecraft:decorated_pot",secret:"x",item:{STACK},sherds:{secret:"x",left:{id:"minecraft:angler_pottery_sherd",secret:"x"}}}"#,
+        r#"{item:{KNOWN_STACK},sherds:{left:{id:"minecraft:angler_pottery_sherd"}}}"#,
+    ),
+    (
+        "vault",
+        r#"{id:"minecraft:vault",secret:"x",shared_data:{secret:"x",connected_particles_range:5.0d,display_item:{id:"minecraft:apple",count:1,secret:"x",components:{"minecraft:custom_data":{secret:"x"}}}}}"#,
+        r#"{shared_data:{connected_particles_range:5.0d,display_item:{id:"minecraft:apple",count:1,components:{"minecraft:custom_data":{secret:"x"}}}}}"#,
+    ),
+    (
+        "test instance block",
+        r#"{id:"minecraft:test_instance_block",secret:"x",data:{size:[I;1,1,1],rotation:"none",ignore_entities:0b,status:"cleared",error_message:TEXT,secret:"x"},errors:[{pos:[I;0,0,0],text:TEXT,secret:"x"}]}"#,
+        r#"{data:{size:[I;1,1,1],rotation:"none",ignore_entities:0b,status:"cleared",error_message:KNOWN_TEXT},errors:[{pos:[I;0,0,0],text:KNOWN_TEXT}]}"#,
+    ),
+    (
+        "chest",
+        r#"{id:"minecraft:chest",secret:"x",Items:[{Slot:0b,STACK}],components:{"minecraft:custom_data":{secret:"x"}}}"#,
+        "{}",
+    ),
+    (
+        "invalid style field of a name",
+        r#"{id:"minecraft:beacon",CustomName:{text:"t",bold:1b,color:"secret"}}"#,
+        r"{Levels:0,CustomName:KNOWN_TEXT}",
+    ),
+    (
+        "invalid component of a stack",
+        r#"{id:"minecraft:brushable_block",item:{id:"minecraft:apple",count:1,components:{"minecraft:custom_name":"t","minecraft:max_stack_size":"secret"}}}"#,
+        r#"{item:{id:"minecraft:apple",count:1,components:{"minecraft:custom_name":"t"}}}"#,
+    ),
+    (
+        "invalid sound, profile id and name",
+        r#"{id:"minecraft:skull",note_block_sound:"A B",profile:{name:"Nobody",id:"x",secret:"x"},custom_name:{secret:"x"}}"#,
+        "{}",
+    ),
+    (
+        "invalid profile",
+        r#"{id:"minecraft:skull",profile:[{secret:"x"}]}"#,
+        "{}",
+    ),
+    (
+        "invalid pattern",
+        r#"{id:"minecraft:banner",patterns:[{pattern:"minecraft:stripe_top",color:"secret"},{pattern:"minecraft:stripe_top",color:"blue"}]}"#,
+        r#"{components:{},patterns:[{pattern:"minecraft:stripe_top",color:"blue"}]}"#,
+    ),
+    (
+        "invalid item of a list",
+        r#"{id:"minecraft:shelf",Items:[{Slot:0b,id:"mcrs:secret",count:1},{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+        r#"{align_items_to_bottom:0b,Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "invalid item",
+        r#"{id:"minecraft:decorated_pot",item:{id:"mcrs:secret",count:1},sherds:{left:{id:"mcrs:secret"},right:"minecraft:brick"}}"#,
+        r#"{sherds:{right:{id:"minecraft:brick"}}}"#,
+    ),
+    (
+        "unknown component of the display item",
+        r#"{id:"minecraft:vault",shared_data:{display_item:{STACK}}}"#,
+        r"{shared_data:{}}",
+    ),
+    (
+        "invalid spawn data",
+        r#"{id:"minecraft:mob_spawner",SpawnData:{secret:"x"}}"#,
+        r"{}",
+    ),
+    (
+        "invalid spawn rules",
+        r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{block_light_limit:{secret:"x"}},equipment:{secret:"x"}}}"#,
+        r#"{SPAWNER,SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{}}}"#,
+    ),
+    (
+        "invalid instance data",
+        r#"{id:"minecraft:test_instance_block",data:{secret:"x"},errors:[{secret:"x"},{pos:[I;0,0,0],text:"e"}]}"#,
+        r#"{data:{size:[I;0,0,0],ignore_entities:0b,rotation:"none",status:"cleared"},errors:[{pos:[I;0,0,0],text:"e"}]}"#,
+    ),
+    (
+        "piston with a stated block",
+        r#"{id:"minecraft:piston",secret:"x",blockState:{id:"minecraft:oak_stairs",properties:{facing:"east"},secret:"x"}}"#,
+        r#"{blockState:{id:"minecraft:oak_stairs",properties:{facing:"east"}},PISTON}"#,
+    ),
+    (
+        "piston with a block in its default state as a string",
+        r#"{id:"minecraft:piston",blockState:"minecraft:stone"}"#,
+        r#"{blockState:"minecraft:stone",PISTON}"#,
+    ),
+    (
+        "piston with a block in its default state as a compound",
+        r#"{id:"minecraft:piston",blockState:{id:"minecraft:stone"}}"#,
+        r#"{blockState:"minecraft:stone",PISTON}"#,
+    ),
+    (
+        "piston with an invalid moved state",
+        r#"{id:"minecraft:piston",blockState:{id:1}}"#,
+        r#"{blockState:"minecraft:air",PISTON}"#,
+    ),
+];
+
+#[test]
+fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
+    for &(case, saved, want) in UNKNOWN_KEYS {
+        let Some(NbtTag::Compound(mut input)) = parse(&filled(saved)) else {
+            panic!("{case}");
+        };
+        for axis in ["x", "y", "z"] {
+            input.put_int(axis, 0);
+        }
+        let loaded = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default())
+            .unwrap_or_else(|refused| refused.kept);
+        for (name, tag) in input.child_tags {
+            let kept = loaded.saved().get(&name).cloned().map(ordered);
+            assert_eq!(kept, Some(ordered(tag)), "{case}: the save of {name}");
+        }
+        let sent = client_data(
+            loaded.kind().expect(case),
+            loaded.client_saved(),
+            TrialSpawnerPhase::Other,
+        );
+        assert_eq!(
+            ordered(NbtTag::Compound(sent)),
+            ordered(parse(&filled(want)).expect(case)),
+            "{case}"
+        );
+    }
+}
+
+const NORMAL: &[&str] = &[
+    r#"{id:"minecraft:chest",Items:[{Slot:0b,id:"minecraft:apple",count:5}]}"#,
+    r#"{id:"minecraft:sign",front_text:{has_glowing_text:0b,color:"black",messages:["a","b","",""]}}"#,
+    r#"{id:"minecraft:skull",profile:{name:"Nobody",id:[I;1,2,3,4],properties:[{name:"textures",value:"e30="}]}}"#,
+    r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    r#"{id:"minecraft:decorated_pot",item:{id:"minecraft:apple",count:1},sherds:{left:{id:"minecraft:brick"}}}"#,
+    r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{id:"minecraft:zombie"}}}"#,
+];
+
+#[test]
+fn normal_data_keeps_no_second_form() {
+    for &text in NORMAL {
+        let Some(NbtTag::Compound(mut input)) = parse(text) else {
+            panic!("{text}");
+        };
+        for axis in ["x", "y", "z"] {
+            input.put_int(axis, 0);
+        }
+        let entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).expect(text);
+        assert!(std::ptr::eq(entry.client_saved(), entry.saved()), "{text}");
+    }
+}
+
+#[test]
+fn a_loot_table_takes_the_stack_out_of_the_client_form() {
+    let Some(NbtTag::Compound(input)) = parse(
+        r#"{id:"minecraft:decorated_pot",x:0,y:0,z:0,item:{id:"minecraft:apple",count:1,secret:1}}"#,
+    ) else {
+        panic!("a compound");
+    };
+    let mut entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).unwrap();
+    entry.set_loot("example:table".to_owned(), 0).unwrap();
+    assert_eq!(entry.client_saved().get("item"), None);
 }

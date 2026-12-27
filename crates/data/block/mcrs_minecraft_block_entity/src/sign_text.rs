@@ -29,9 +29,15 @@ impl Default for SignText {
 
 impl From<NbtTag> for SignText {
     fn from(tag: NbtTag) -> Self {
-        let NbtTag::Compound(side) = tag else {
-            return Self::default();
-        };
+        match tag {
+            NbtTag::Compound(side) => Self::read(&side),
+            _ => Self::default(),
+        }
+    }
+}
+
+impl SignText {
+    pub(crate) fn read(side: &NbtCompound) -> Self {
         let Some(messages) = first_readable(side.get("messages")) else {
             return Self::default();
         };
@@ -49,15 +55,13 @@ impl From<NbtTag> for SignText {
             messages,
         }
     }
-}
 
-impl SignText {
     pub(crate) fn repaired(tag: NbtTag) -> Option<NbtTag> {
         let NbtTag::Compound(ref held) = tag else {
             return None;
         };
         first_readable(held.get("messages"))?;
-        let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&Self::from(tag.clone())).ok()?;
+        let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&Self::read(held)).ok()?;
         let NbtTag::Compound(mut side) = tag else {
             return None;
         };
@@ -95,10 +99,11 @@ fn all_valid(tag: &NbtTag) -> Option<Box<[Text; 4]>> {
 }
 
 fn is_component(tag: &NbtTag) -> bool {
-    mcrs_minecraft_nbt_serde::from_tag::<Component>(tag.clone()).is_ok()
+    matches!(tag, NbtTag::String(_))
+        || mcrs_minecraft_nbt_serde::from_tag::<Component>(tag.clone()).is_ok()
 }
 
-fn readable(tag: NbtTag) -> Option<NbtTag> {
+pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
     if is_component(&tag) {
         return Some(tag);
     }
