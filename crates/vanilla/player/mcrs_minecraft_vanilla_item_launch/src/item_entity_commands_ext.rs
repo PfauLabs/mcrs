@@ -1,6 +1,6 @@
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_item::{Placement, StackCommandsExt};
 use mcrs_minecraft_item_stack::Kind;
 
 use crate::Launch;
@@ -9,6 +9,8 @@ use crate::Launching;
 
 pub trait ItemEntityCommandsExt {
     fn launch(&mut self, launch: Launch) -> &mut Self;
+
+    fn launch_if_unplaced(&mut self, launch: Launch) -> &mut Self;
 }
 
 impl ItemEntityCommandsExt for EntityCommands<'_> {
@@ -29,5 +31,15 @@ impl ItemEntityCommandsExt for EntityCommands<'_> {
                     ));
                 }
             })
+    }
+
+    fn launch_if_unplaced(&mut self, launch: Launch) -> &mut Self {
+        self.queue_silenced(move |entity: EntityWorldMut| {
+            let stack = entity.id();
+            let world = entity.into_world_mut();
+            if Placement::of(world, stack) == Some(Placement::Nowhere) {
+                world.commands().entity(stack).launch(launch);
+            }
+        })
     }
 }

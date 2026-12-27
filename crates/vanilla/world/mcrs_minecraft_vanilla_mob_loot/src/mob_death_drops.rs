@@ -16,5 +16,4 @@ pub struct MobDeathDrops {
     pub position: DVec3,
     pub source: DamageSource,
     pub stacks: Vec<Entity>,
-    pub cancelled: bool,
 }

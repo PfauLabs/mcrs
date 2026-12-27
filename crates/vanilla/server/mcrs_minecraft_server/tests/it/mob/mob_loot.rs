@@ -8,13 +8,16 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_engine_damage::Died;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
-use mcrs_minecraft_engine_item::ItemCommandsExt;
+use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_slots::{InSlot, Slots};
 use mcrs_minecraft_engine_tick::PauseWish;
-use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
+use mcrs_minecraft_item_entity::{Cause, ItemEntity};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -26,6 +29,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
 use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, MobDeathDrops};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
@@ -81,6 +85,7 @@ enum Observing {
     Nothing,
     Cancel,
     AddStone,
+    Hold,
 }
 
 impl Plugin for Observing {
@@ -93,17 +98,34 @@ impl Plugin for Observing {
             Self::AddStone => {
                 app.add_observer(add_stone);
             }
+            Self::Hold => {
+                app.add_observer(hold);
+            }
         }
     }
 }
 
-fn cancel(mut drops: On<MobDeathDrops>) {
-    drops.cancelled = true;
+fn cancel(drops: On<MobDeathDrops>, mut commands: Commands) {
+    for &stack in &drops.stacks {
+        commands.entity(stack).despawn();
+    }
 }
 
-fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
-    let stone = commands.spawn_item(Kind(Item::Stone.id().number())).id();
-    drops.stacks.push(stone);
+fn add_stone(drops: On<MobDeathDrops>, mut commands: Commands) {
+    commands
+        .spawn_item(Kind(Item::Stone.id().number()))
+        .launch(Launch {
+            source: BirthSource::Entity(drops.uuid),
+            form: Form::Default(drops.position),
+            values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
+        });
+}
+
+fn hold(drops: On<MobDeathDrops>, mut commands: Commands) {
+    let chest = commands.spawn(Slots::new(27)).id();
+    for &stack in &drops.stacks {
+        commands.entity(stack).put_in(chest);
+    }
 }
 
 fn start(observing: Observing) -> (PlayServer, Entity) {
@@ -176,24 +198,45 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
 
 #[test]
 fn an_observer_and_a_game_rule_decide_what_a_death_drops() {
-    let cases: [(Observing, &str, Option<&str>, &[(Item, u8)]); 3] = [
-        (Observing::Cancel, "gamerule mob_drops true", None, &[]),
-        (Observing::Nothing, "gamerule mob_drops false", None, &[]),
+    let cases: [(Observing, &str, Option<&str>, &[(Item, u8)], &[Item]); 4] = [
+        (Observing::Cancel, "gamerule mob_drops true", None, &[], &[]),
+        (
+            Observing::Nothing,
+            "gamerule mob_drops false",
+            None,
+            &[],
+            &[],
+        ),
         (
             Observing::AddStone,
             "gamerule mob_drops true",
             Some("minecraft:entities/bat"),
             &[(Item::Stone, 1)],
+            &[],
+        ),
+        (
+            Observing::Hold,
+            "gamerule mob_drops true",
+            Some("minecraft:entities/pig"),
+            &[],
+            &[Item::Porkchop],
         ),
     ];
-    for (observing, setup, table, drops) in cases {
+    for (observing, setup, table, drops, held) in cases {
         let (mut server, operator) = start(observing);
         replies(&mut server, operator, setup);
         kill(&mut server, operator, "minecraft:chicken", table);
         let world = server.world_in(server.dim);
         assert_eq!(dropped(world), drops, "{setup}");
+        let in_slots: Vec<Kind> = world
+            .query_filtered::<&Kind, With<InSlot>>()
+            .iter(world)
+            .copied()
+            .collect();
+        let expected: Vec<Kind> = held.iter().map(|item| Kind(item.id().number())).collect();
+        assert_eq!(in_slots, expected, "{setup}");
         let stacks = world.query::<&Kind>().iter(world).count();
-        assert_eq!(stacks, drops.len(), "stack entities: {setup}");
+        assert_eq!(stacks, drops.len() + held.len(), "stack entities: {setup}");
     }
 }
 
@@ -231,12 +274,13 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
     for (causing, gold) in [(None, false), (Some(player), true)] {
         let mut source = DamageSource::of(Id::checked(0, 1).expect("an id"));
         source.cause.causing = causing;
-        for death in 0..400 {
+        let found = (0..400).any(|death| {
             let position = DVec3::new(
                 f64::from(death % 16),
                 f64::from(64 + death / 256),
                 f64::from(death / 16 % 16),
             );
+            server.app.insert_resource(GameTime(i64::from(death)));
             server
                 .world_in(dim)
                 .resource_mut::<Messages<Died>>()
@@ -245,11 +289,11 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
                     position,
                     source,
                 });
-        }
-        server.ticks(operator, 2);
-        let found = dropped(server.world_in(dim))
-            .iter()
-            .any(|&(item, _)| item == Item::GoldIngot);
+            server.ticks(operator, 1);
+            dropped(server.world_in(dim))
+                .iter()
+                .any(|&(item, _)| item == Item::GoldIngot)
+        });
         assert_eq!(found, gold, "{causing:?}");
     }
 }

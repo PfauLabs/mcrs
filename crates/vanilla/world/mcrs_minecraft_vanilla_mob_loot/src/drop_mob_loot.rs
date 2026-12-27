@@ -5,12 +5,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res};
-use bevy_ecs::world::World;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_item::{Placement, spawn_stack};
+use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -43,6 +42,7 @@ pub(crate) fn drop_mob_loot(
     mut scratch: Local<LootScratch>,
     mut rolled: Local<Vec<Option<ItemStack>>>,
     mut name: Local<String>,
+    mut spawned: Local<Vec<Entity>>,
     mut commands: Commands,
 ) {
     if !rules.is_on(GameRule::MobDrops) {
@@ -103,54 +103,27 @@ pub(crate) fn drop_mob_loot(
                 rolled.clear();
             }
         }
-        let drops = MobDeathDrops {
+        spawned.extend(
+            rolled
+                .drain(..)
+                .flatten()
+                .map(|value| commands.spawn_stack(value).id()),
+        );
+        commands.trigger(MobDeathDrops {
             mob: death.target,
             uuid,
             entity_type,
             position: death.position,
             source: death.source,
-            stacks: Vec::new(),
-            cancelled: false,
+            stacks: spawned.clone(),
+        });
+        let launch = Launch {
+            source: BirthSource::Entity(uuid),
+            form: Form::Default(death.position),
+            values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
         };
-        let values: Vec<ItemStack> = rolled.drain(..).flatten().collect();
-        commands.queue(move |world: &mut World| release(world, drops, values));
-    }
-}
-
-fn release(world: &mut World, mut drops: MobDeathDrops, values: Vec<ItemStack>) {
-    drops.stacks = values
-        .into_iter()
-        .filter_map(|value| {
-            let entity = world.spawn_empty();
-            let stack = entity.id();
-            spawn_stack(entity, value);
-            world.get_entity(stack).is_ok().then_some(stack)
-        })
-        .collect();
-    let mut discarded = drops.stacks.clone();
-    world.trigger_ref(&mut drops);
-    world.flush();
-    discarded.retain(|stack| !drops.stacks.contains(stack));
-    if drops.cancelled {
-        discarded.append(&mut drops.stacks);
-    }
-    for stack in discarded {
-        if has_no_place(world, stack) {
-            world.despawn(stack);
+        for stack in spawned.drain(..) {
+            commands.entity(stack).launch_if_unplaced(launch);
         }
     }
-    drops.stacks.retain(|&stack| has_no_place(world, stack));
-    let launch = Launch {
-        source: BirthSource::Entity(drops.uuid),
-        form: Form::Default(drops.position),
-        values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
-    };
-    let mut commands = world.commands();
-    for stack in drops.stacks {
-        commands.entity(stack).launch(launch);
-    }
-}
-
-fn has_no_place(world: &World, stack: Entity) -> bool {
-    Placement::of(world, stack) == Some(Placement::Nowhere)
 }

@@ -618,10 +618,11 @@ at 0, the entity dies. The death occurs one time for each entity. It does these 
    - A plugin point fires one time for each death of a mob when `mob_drops` is true. It also fires
      when the table is absent, is empty, gives no stack or does not roll. The list of stacks is
      then empty.
-   - At this point, a plugin can add, change or cancel the stacks before the item entities appear.
-     No item entity appears when the list is empty after the plugins.
-   - After the plugins, the server drops or discards only a stack that has no place. A stack that a
-     plugin put into a container stays there, also when the plugin cancels the drops.
+   - At this point, a plugin can change the stacks before the item entities appear. To refuse a
+     stack, it destroys the stack. To change a stack, it changes the components of the stack. To add
+     a stack, it makes the stack and launches it.
+   - After the plugins, the server launches only the stacks of the death that have no place. A stack
+     that a plugin put into a container stays there.
 5. Send the entity event 3 to the tracking players (DMG-NET-003).
 6. Set the pose to `dying` (DMG-NET-002).
 
