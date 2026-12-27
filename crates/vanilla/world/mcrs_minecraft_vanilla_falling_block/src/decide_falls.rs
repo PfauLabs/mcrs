@@ -14,7 +14,6 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
@@ -43,19 +42,16 @@ use crate::falling_block_rules::FallingBlockRules;
 
 pub(crate) fn decide_falls(
     mut commands: Commands,
-    falls: Query<
-        (
-            Entity,
-            &Falling,
-            &EntityUuid,
-            &Transform,
-            &Velocity,
-            &OnGround,
-            Ref<Age>,
-            &StepOutcome,
-        ),
-        With<Contacts>,
-    >,
+    falls: Query<(
+        Entity,
+        &Falling,
+        &EntityUuid,
+        &Transform,
+        &Velocity,
+        &OnGround,
+        Ref<Age>,
+        &StepOutcome,
+    )>,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
     rules: Res<Baked<FallingBlockRules>>,
