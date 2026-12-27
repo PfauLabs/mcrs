@@ -151,15 +151,16 @@ A message buffer of Bevy keeps the size of its peak, because Bevy has no functio
 This measurement also includes the writer state of section 2 and the two components of section 3. The
 lobby hub had 75 players that stayed. Then 2000 players joined, left, and joined again. The hub used
 the `release` build, `dirty_decay_ms:0`, and a release of its program pages each 10 seconds. Each
-value is one run. Two runs of one build differ by about 2 MB.
+value is one run. Two runs of one build differ by about 2 MB
+and by about 20 ms. The difference of the times is thus not a result.
 
 | Value | Before | After |
 |---|---|---|
-| Resident, first wave | 125.8 MB | 115.3 MB |
-| Resident, the first wave left | 103.7 MB | 96.2 MB |
-| Resident, second wave | 133.9 MB | 121.1 MB |
-| Resident peak, from the kernel | 140.9 MB | 127.9 MB |
-| Time to the first 25 columns, p50 | 243 ms | 238 ms |
+| Resident, first wave | 125.8 MB | 116.8 MB |
+| Resident, the first wave left | 103.7 MB | 95.7 MB |
+| Resident, second wave | 133.9 MB | 122.2 MB |
+| Resident peak, from the kernel | 140.9 MB | 128.8 MB |
+| Time to the first 25 columns, p50 | 243 ms | 224 ms |
 
 ### Smaller changes
 
