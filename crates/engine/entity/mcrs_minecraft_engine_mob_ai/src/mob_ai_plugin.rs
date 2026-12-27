@@ -27,6 +27,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_engine_player_state::PlayerMotionSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -111,6 +112,7 @@ where
                         .after(MotionPass)
                         .after(DamageSet::Requests)
                         .after(BodySet::Requests)
+                        .after(PlayerMotionSet::Requests)
                         .in_set(TickSet::WorldWrite),
                 ),
             );
