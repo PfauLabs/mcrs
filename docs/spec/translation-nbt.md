@@ -367,7 +367,7 @@ None.
   the component `mcrs:none`, and a shelf with one valid stack and one such stack. Read the log of the
   client.
 - **TRN-Q-03: Key form of the older clients** (TRN-CLS-002). In 774 and older, the network form of
-  `jukebox_playable`, `instrument`, `provides_trim_material`, `chicken/variant` and
+  `jukebox_playable`, `instrument`, `provides_trim_material`, `damage_type`, `chicken/variant` and
   `zombie_nautilus/variant` accepts a key with no entry. The fields `damage_resistant`,
   `provides_banner_patterns` and `bypassed_by` hold the key of a tag. Give a client of 774, 773 and
   772 each of them with `mcrs:none` in a hover. The session can stay open for these values.

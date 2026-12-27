@@ -104,6 +104,28 @@ experiment. A rule cites an experiment by its name.
   `data get`. The values are `minecraft:provides_banner_patterns` and `minecraft:damage_resistant`
   with a tag, and `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant` with a key.
   Compare the stacks of the two captures and the two answers of `data get`.
+- **Component sweep:** run a server of 1.21.11 and of 26.1.2 with a bot in creative mode. This
+  experiment has no input file. Its steps are these:
+  1. For each data component type of 1.21.11 with a persistent form, set a slot to a stone with a
+     value of that type. Use `item replace` and then `data get`.
+  2. Give each reference to a registry entry by its key. Where the type permits it, also give a
+     direct value, a list and a tag. Give `minecraft:can_break` each partial predicate type.
+  3. Put `minecraft:damage_type` in a stack of `minecraft:bundle_contents`,
+     `minecraft:charged_projectiles`, `minecraft:container` and `minecraft:use_remainder`. Put it
+     also in the exact components of `minecraft:can_break`.
+  4. Copy the default value of `minecraft:damage_type` from a wooden spear to a stone. Use a loot
+     table with the function `minecraft:copy_components` and the source `tool`. Do the same for
+     each other type of TR774-SUB-006, rule 2, that is a default of an item.
+  5. Send `set_creative_mode_slot` for each type of TR774-SUB-006, rule 2: in 1.21.11, one stack
+     with a key for each type, and one stack of `minecraft:damage_type` with an id. In 26.1.2, send
+     only the stack with an id. Send also a stack with `minecraft:creative_slot_lock` and a stack
+     with `minecraft:map_post_processing`, which have no persistent form.
+  6. Read the inventory with `data get`. Change the count of each stack with `item modify`.
+  7. Summon a villager with a trade. One cost has `minecraft:damage_type`, and the other cost has
+     `minecraft:jukebox_playable` and `minecraft:damage_resistant`. The bot uses the villager.
+
+  Compare the stacks of `container_set_slot`, the bodies of `merchant_offers` and the answers of
+  `data get` of the two captures.
 - **Body compare:** apply TR774-CFG-002 and TR774-CFG-004 to each 26.1.2 body of the server
   capture. Compare the result with the 1.21.11 body of the same entry.
 - **Body acceptance:** put a proxy between a 1.21.11 client and a 1.21.11 server. The proxy
@@ -541,9 +563,10 @@ Confidence: medium.
   2. **Entry reference or key:** in 1.21.11, `minecraft:jukebox_playable`, `minecraft:instrument`
      and `minecraft:provides_trim_material` start with a Boolean. With `true`, an entry reference
      follows. With `false`, a key follows. 26.1 has the entry reference only.
-     `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant` have the same difference,
-     but the id of the entry replaces the entry reference. It is the id
-     itself, not the id plus 1, and no direct value can follow. The down hop writes `true` before the entry reference or the id.
+     `minecraft:damage_type`, `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant`
+     have the same difference, but the id of the entry replaces the entry reference. It is the id
+     itself, not the id plus 1, and no direct value can follow. The down hop writes `true` before
+     the entry reference or the id. No other component type has this Boolean.
   3. **Tag key or entry set:** `minecraft:damage_resistant` has an entry set of damage types in
      26.1. `minecraft:provides_banner_patterns` has an entry set of banner patterns in 26.1. Each of
      the two has a tag key in 1.21.11. The `bypassed_by` field of `minecraft:blocks_attacks` is
@@ -557,8 +580,21 @@ Confidence: medium.
   6. **Ids:** the ids of the component types map by a join by key. Each id of a static registry in a
      component maps by section 3.
 - **Behavior:** each component that no rule above names has the same wire form in both versions.
-  Examples are `minecraft:pig/variant`, `minecraft:cow/variant` and `minecraft:frog/variant`, which
-  have the id of the entry in both versions.
+  These types have a reference to a synchronized registry and no Boolean in either version:
+  - `minecraft:pig/variant`, `minecraft:cow/variant`, `minecraft:frog/variant`,
+    `minecraft:cat/variant`, `minecraft:wolf/variant`, `minecraft:wolf/sound_variant` and
+    `minecraft:painting/variant` have the id of the entry;
+  - `minecraft:enchantments` and `minecraft:stored_enchantments` have the id of each enchantment;
+  - the material and the pattern of `minecraft:trim`, and each pattern of
+    `minecraft:banner_patterns`, are an entry reference;
+  - the damage types of a damage reduction of `minecraft:blocks_attacks` are an optional entry set;
+  - the partial predicates `minecraft:enchantments`, `minecraft:stored_enchantments`,
+    `minecraft:trim` and `minecraft:jukebox_playable` are NBT and have the key of each entry.
+- **Depth:** rules 1 to 6 apply to a component at each depth. Such a place is a nested stack or an
+  exact component list (TR775-SUB-009, item "Exact component list"). A cost of `merchant_offers`
+  and a block predicate of `minecraft:can_break` or `minecraft:can_place_on` carry such a list. Each
+  entry of the list maps as an added value of a patch. When rule 1 or rule 3 removes an entry, the
+  down hop writes the new count, and the removal adds 1 to `degraded`.
 - **Block entity data of an item:** the Compound of `minecraft:block_entity_data` stays as it is.
   - The 1.21.11 client reads one name of it. The tooltip of `minecraft:spawner` and of
     `minecraft:trial_spawner` reads the entity type in `SpawnData.entity.id`.
@@ -587,6 +623,22 @@ Confidence: medium.
   in 26.1.2. In 1.21.11, `minecraft:provides_banner_patterns` and `minecraft:damage_resistant` are
   the key of the tag with no `#`. In 26.1.2, the byte `00` comes before the same key. The
   persistent forms of the four components are equal in the two releases.
+- **Experiment, component sweep:** in both releases, `minecraft:lava` has the id 24 and
+  `minecraft:fall` has the id 10 in the registry of damage types.
+  - The value of `minecraft:damage_type` with `minecraft:lava` is `01 18` in 1.21.11 and `18` in
+    26.1.2. With `minecraft:fall`, it is `01 0a` and `0a`. The answer of `data get` is equal in the
+    two releases.
+  - The same bytes are in each nested stack, in the exact components of `minecraft:can_break` and
+    in the cost of `merchant_offers`.
+  - The default value of a wooden spear on a stone is the byte `00` and the String
+    `minecraft:spear` in 1.21.11. In 26.1.2, it is the id of `minecraft:spear`. The copied values of
+    `minecraft:jukebox_playable`, `minecraft:instrument`, `minecraft:provides_trim_material` and
+    `minecraft:chicken/variant` have the same key form.
+  - The 1.21.11 server accepts `minecraft:damage_type` from the client as `01 18` and as `00` with
+    the String `minecraft:lava`. It accepts the key form of the other five types also. It sends
+    each value back in the form that it received.
+  - Each other type differs only by the rules 3 and 4, by the ids of static registries and by
+    the order of the entries of `minecraft:enchantments`. The order has no meaning.
 - **Defaults:** the default components of three types differ between the two versions.
   - `minecraft:dye` is a default of the 16 dyes in 26.1 only. The rule 1 removes it.
   - `minecraft:use_remainder` has equal default values. Only the persistent form differs.
@@ -601,7 +653,8 @@ Provenance: `black_box_confirmed` for the key sets and the defaults
 `source_suggested_black_box_confirmed` (server capture, client capture) for the forms of rules 2
 to 4, `black_box_confirmed` (component forms) for the forms of `minecraft:chicken/variant`,
 `minecraft:zombie_nautilus/variant` and `minecraft:provides_banner_patterns`,
-`source_suggested` for the key form of the two variants, because no capture holds it,
+`black_box_confirmed` (component sweep) for both forms of each type of rule 2, for the forms in an
+exact component list and for the equal forms of the other types,
 `source_suggested` for the reader of `minecraft:block_entity_data`, because no run shows the
 tooltip,
 `black_box_confirmed` (trim forms) for the direct values, `source_suggested` for the use of
@@ -1070,8 +1123,10 @@ click, so no experiment of `README.md` makes the client attack. Kind: semantic. 
   - In `minecraft:jukebox_playable`, `minecraft:instrument` and `minecraft:provides_trim_material`,
     an entry reference stays. A key becomes the entry reference of the entry with that key. The
     up hop finds the id by the keys of the synchronized registry of the session.
-  - In `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant`, an id stays. A key becomes
-    the id of the entry with that key, not that id plus 1.
+  - In `minecraft:damage_type`, `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant`,
+    an id stays. A key becomes the id of the entry with that key, not that id plus 1. The up hop
+    drops the Boolean of each of the six types.
+  - The same changes apply at each depth of TR774-SUB-006, item "Depth".
   - A tag key of `minecraft:damage_resistant`, of `minecraft:provides_banner_patterns` or of
     `bypassed_by` becomes an entry set with that tag.
 - **Error:** each of these values is an error of the decode, as TR777-SB-002 states:
@@ -1082,9 +1137,11 @@ click, so no experiment of `README.md` makes the client attack. Kind: semantic. 
 - **Substitutes:** a substitute stays the 1.21.11 item.
 
 Provenance: `source_suggested_black_box_confirmed` (client capture) for the clientbound forms of
-the components, `source_suggested` for the use of the same forms in a serverbound stack, `design`
-for the reverse and the error. Reason: the input of the vanilla client tool sets no slot in
-creative mode, so no capture holds a serverbound stack of the 1.21.11 client. Kind: wire. Confidence: medium.
+the components, `black_box_confirmed` (component sweep) for the key form of the six types and the id
+form of `minecraft:damage_type` in a serverbound stack, `source_suggested` for the use of the other
+forms in a serverbound stack, `design` for the reverse and the error. Reason: the input of the
+vanilla client tool sets no slot in creative mode, so no capture holds a serverbound stack of the
+1.21.11 client. Kind: wire. Confidence: medium.
 
 ### TR774-SB-004: Hashed stacks of a container click
 
@@ -1097,8 +1154,9 @@ creative mode, so no capture holds a serverbound stack of the 1.21.11 client. Ki
   the hash of a value is the same. This includes the entry reference or key of TR774-SUB-006
   rule 2, and the tag of rule 3. A key and a reference to the entry with that key have the same
   persistent form. A tag key and an entry set with that tag also have the same persistent form.
-  Thus the hashes of `minecraft:chicken/variant`, `minecraft:zombie_nautilus/variant` and
-  `minecraft:provides_banner_patterns` do not change with the wire form.
+  Thus the hashes of `minecraft:damage_type`, `minecraft:chicken/variant`,
+  `minecraft:zombie_nautilus/variant` and `minecraft:provides_banner_patterns` do not change with
+  the wire form.
 - **Hashes that differ:** the 1.21.11 hash of a component differs from the 26.1 hash in these cases:
   1. a nested stack with a count of 1 in `minecraft:bundle_contents`,
      `minecraft:charged_projectiles`, `minecraft:container` or `minecraft:use_remainder`;
@@ -1124,8 +1182,9 @@ Provenance: `black_box_confirmed` for the item defaults (`assets/mcrs/protocol_t
 `assets/mcrs/protocol_translation/774/item_defaults.json`), `source_suggested_black_box_confirmed`
 (client capture, default patch, text fields) for the equal hashes of rule 2 and rule 3,
 `black_box_confirmed` (component forms) for the equal persistent forms of the two variants and of
-the banner patterns, `source_suggested_black_box_confirmed` (the same three experiments) for case 1,
-for case 2 and for the patch entry equal to a default, `design` for cases 3 and 4 and for the claim.
+the banner patterns, `black_box_confirmed` (component sweep) for the equal persistent forms of
+`minecraft:damage_type`, `source_suggested_black_box_confirmed` (client capture, default patch, text
+fields) for case 1, for case 2 and for the patch entry equal to a default, `design` for cases 3 and 4 and for the claim.
 Reason: a hash that differs by the form of a count never matches a stack of the server. In
 cases 3 and 4, the client holds the value of a substitute, so its hash differs by the design of the
 substitute. Kind: semantic. Confidence: medium.
