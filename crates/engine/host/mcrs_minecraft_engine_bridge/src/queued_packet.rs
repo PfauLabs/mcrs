@@ -61,6 +61,16 @@ impl QueuedPacket {
         }
     }
 
+    pub(crate) fn source(&self) -> Option<&Bytes> {
+        match self {
+            Self::Encoded(encoded) => Some(&encoded.packet),
+            Self::Column(packet) => Some(packet.bytes()),
+            Self::Run(run) => Some(&run.records),
+            Self::PlayerChat(body) => Some(body),
+            Self::Payload(_) | Self::Records(_) | Self::Crowd(_) | Self::Disconnect { .. } => None,
+        }
+    }
+
     pub(crate) fn byte_len(&self) -> usize {
         match self {
             Self::Encoded(encoded) => encoded.packet.len(),

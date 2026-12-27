@@ -52,8 +52,9 @@ use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundLevelChunkWithLight, ClientboundSystemChatPacket,
+};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -1886,6 +1887,40 @@ fn packets_behind_a_waiting_frame_keep_their_order_while_another_connection_goes
     assert_eq!(telemetry.packets.get(PacketKind::Chunk), 1);
     assert_eq!(telemetry.framed_appends_total, 1);
     assert_eq!(telemetry.frame_waits_total, 1);
+}
+
+#[test]
+fn a_finished_frame_visits_only_the_connection_that_waits_for_it() {
+    let mut world = build_bridge_world();
+    world.init_resource::<TickWake>();
+    let mut waiting = Vec::new();
+    for data in [[0x80; 2000], [0x81; 2000]] {
+        let gate = closed_pool();
+        let (connection, frames) = spawn_mock_connection(&mut world);
+        let PacketPayload::ChunkLoad { packet, .. } = chunk_load(&data) else {
+            unreachable!("chunk_load makes a ChunkLoad");
+        };
+        push(&mut world, connection, QueuedPacket::Column(packet));
+        world.run_system_cached(dispatch_encode).unwrap();
+        waiting.push((gate, connection, frames));
+    }
+    let state = |world: &World, connection| {
+        let queue = world.get::<OutboundQueue>(connection).unwrap();
+        (queue.total_len(), queue.write_time())
+    };
+    let (gate, second, mut second_frames) = waiting.pop().unwrap();
+    let (first_gate, first, mut first_frames) = waiting.pop().unwrap();
+    let before = state(&world, second);
+
+    drop(first_gate);
+    flush_made_frame(&mut world);
+    assert_eq!(state(&world, first).0, 0);
+    assert_eq!(received_frames(&mut first_frames).len(), 1);
+    assert_eq!(state(&world, second), before);
+
+    drop(gate);
+    flush_made_frame(&mut world);
+    assert_eq!(received_frames(&mut second_frames).len(), 1);
 }
 
 #[test]

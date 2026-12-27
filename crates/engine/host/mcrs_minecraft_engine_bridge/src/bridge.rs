@@ -1,6 +1,6 @@
 use bevy_ecs::schedule::ScheduleLabel;
 
-use bevy_ecs::entity::{Entity, EntityIndexSet};
+use bevy_ecs::entity::{Entity, EntityIndexMap, EntityIndexSet};
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Local, Query, Res, ResMut};
@@ -16,8 +16,9 @@ pub struct PendingConnections {
     pub(crate) connections: Vec<Entity>,
     pub(crate) visiting: EntityIndexSet,
     pub(crate) leaving: EntityIndexSet,
-    pub(crate) waiting: EntityIndexSet,
+    pub(crate) waiting: EntityIndexMap<PacketKey>,
     pub(crate) open_frames: Vec<OpenFrames>,
+    pub(crate) ended_sources: Vec<PacketKey>,
     pub(crate) rows: RowForms,
     pub scenery: Vec<(PlayerSession, SceneryReport)>,
     pub batches: CrowdBatches,
@@ -67,7 +68,7 @@ pub(crate) fn release_scenery(
         if let Some(connection) = connection
             && let Ok(mut queue) = queues.get_mut(connection)
         {
-            if queue.is_empty() {
+            if !queue.has_uncounted() {
                 pending.connections.push(connection);
             }
             queue.release(join, part);
@@ -466,14 +467,14 @@ fn push_to_connection(
         pending.report(session, SceneryReport::Held { place, bytes });
         queue.hold_scenery(place, packet);
         if queue.is_scenery_full() {
-            if queue.is_empty() {
+            if !queue.has_uncounted() {
                 pending.connections.push(connection);
             }
             queue.release_all();
         }
         return;
     }
-    if queue.is_empty() {
+    if !queue.has_uncounted() {
         pending.connections.push(connection);
     }
     if matches!(packet, QueuedPacket::Disconnect { .. }) {
