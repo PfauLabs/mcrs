@@ -65,11 +65,7 @@ static FIELDS: [FieldRule; 3] = [
     POPLAR,
 ];
 
-static CONVERSIONS: [ValueRule; 11] = [
-    ValueRule {
-        place: Place::Component(DataComponentType::BucketEntityData),
-        convert: bucket_data,
-    },
+static CONVERSIONS: [ValueRule; 10] = [
     ValueRule {
         place: Place::Component(DataComponentType::PotDecorations),
         convert: pot_decorations,
@@ -564,13 +560,6 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     Ok(WALK.tag(&HOVERS, hop, value, Preferred::Item))
-}
-
-fn bucket_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    match hop {
-        Direction::Down => Ok(0),
-        Direction::Up => nbt_data(hop, value),
-    }
 }
 
 fn potion_predicates_in(tag: &mut NbtTag) -> u64 {
