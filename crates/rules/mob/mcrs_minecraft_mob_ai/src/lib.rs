@@ -14,6 +14,7 @@ mod mob_ai;
 mod nearest_target;
 mod player_row;
 mod target_goal;
+mod target_slot;
 mod visibility;
 
 pub use anger::*;
@@ -28,4 +29,5 @@ pub use mob_ai::*;
 pub use nearest_target::*;
 pub use player_row::*;
 pub use target_goal::*;
+pub use target_slot::*;
 pub use visibility::*;

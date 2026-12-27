@@ -41,7 +41,7 @@ pub struct HurtByTarget {
 }
 
 impl HurtByTarget {
-    pub fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
+    pub(crate) fn can_start<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
     where
         W: TargetCandidates + ?Sized,
         P: ?Sized,
@@ -56,7 +56,7 @@ impl HurtByTarget {
         self.attacker.is_some()
     }
 
-    pub fn start<W: ?Sized, P: ?Sized>(
+    pub(crate) fn start<W: ?Sized, P: ?Sized>(
         &mut self,
         turn: &Turn<'_, W, P>,
         alerted: HurtAlert,
@@ -75,7 +75,7 @@ impl HurtByTarget {
         self.base.start(attacker, intents);
     }
 
-    pub fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
+    pub(crate) fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
     where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
@@ -83,7 +83,11 @@ impl HurtByTarget {
         self.base.can_continue(turn, Sight::Required, UNSEEN_LIMIT)
     }
 
-    pub fn stop<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
+    pub(crate) fn stop<W: ?Sized, P: ?Sized>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        intents: &mut Intents,
+    ) {
         self.base.stop(turn, intents);
     }
 }

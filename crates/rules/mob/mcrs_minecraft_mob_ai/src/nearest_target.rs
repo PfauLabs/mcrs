@@ -116,7 +116,7 @@ impl NearestTarget {
         }
     }
 
-    pub fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
+    pub(crate) fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
     where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
@@ -138,7 +138,11 @@ impl NearestTarget {
         }
     }
 
-    pub fn stop<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
+    pub(crate) fn stop<W: ?Sized, P: ?Sized>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        intents: &mut Intents,
+    ) {
         self.base.stop(turn, intents);
     }
 }
