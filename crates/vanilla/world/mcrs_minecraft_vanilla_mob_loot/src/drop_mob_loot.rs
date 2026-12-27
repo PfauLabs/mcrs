@@ -32,7 +32,7 @@ use crate::mob_loot_world::{MobLootWorld, Subject};
 pub(crate) fn drop_mob_loot(
     mut deaths: MessageReader<Died>,
     rules: Res<GameRules>,
-    loot: Res<Baked<BakedLoot>>,
+    loot: Option<Res<Baked<BakedLoot>>>,
     registries: Res<CurrentRegistries>,
     seed: Res<WorldSeed>,
     time: Res<GameTime>,
@@ -55,9 +55,10 @@ pub(crate) fn drop_mob_loot(
             continue;
         };
         rolled.clear();
-        if let Some(table) = tables
-            .as_ref()
-            .and_then(|tables| death_loot_table(tables, entity_type, chosen, &mut name))
+        if let Some(loot) = loot.as_deref()
+            && let Some(table) = tables
+                .as_ref()
+                .and_then(|tables| death_loot_table(tables, entity_type, chosen, &mut name))
             && let Some(mut context) = LootContext::try_new(ContextKeySet::Entity)
         {
             let cause = death.source.cause;
