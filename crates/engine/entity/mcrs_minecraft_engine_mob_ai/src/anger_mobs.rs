@@ -1,4 +1,3 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::system::Commands;
@@ -27,7 +26,7 @@ use crate::ai_candidates::AiCandidates;
 type AngryMob = (
     Entity,
     &'static EntityUuid,
-    &'static mut Anger,
+    &'static Anger,
     &'static AngerDuration,
     &'static AttackTarget,
     Has<HurtBy>,
@@ -38,7 +37,7 @@ pub(crate) fn update_anger(
     difficulty: Res<WorldDifficulty>,
     rules: Option<Res<GameRules>>,
     candidates: AiCandidates,
-    mut mobs: Query<AngryMob>,
+    mobs: Query<AngryMob>,
     mut commands: Commands,
 ) {
     let Ok(now) = u64::try_from(time.0) else {
@@ -46,7 +45,7 @@ pub(crate) fn update_anger(
     };
     let difficulty = difficulty.difficulty();
     let forgives = rules.is_none_or(|rules| rules.is_on(GameRule::ForgiveDeadPlayers));
-    for (mob, key, mut anger, &duration, target, hurt) in &mut mobs {
+    for (mob, key, anger, &duration, target, hurt) in &mobs {
         let stored = target.get();
         if anger.target.is_none() && anger.end_time.is_none() && stored.is_none() {
             continue;
@@ -71,7 +70,9 @@ pub(crate) fn update_anger(
         };
         let mut next = *anger;
         let update = next.update(now, senses, duration, &KeyedStream::new(key, now));
-        anger.set_if_neq(next);
+        if next != *anger {
+            commands.entity(mob).insert(next);
+        }
         if update != AngerUpdate::Stop {
             continue;
         }

@@ -9,6 +9,7 @@ mod path_costs;
 mod random_position;
 mod stroll;
 mod vanilla_mob_ai_plugin;
+mod wolf_entity_data;
 mod wolf_goals;
 
 pub use farm_animal_goals::FarmAnimal;

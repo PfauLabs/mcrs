@@ -10,7 +10,11 @@ use crate::alert_box;
 
 const DEATH_NOTICE_REACH: f64 = 32.0;
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    component(immutable)
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Anger {
     pub end_time: Option<u64>,

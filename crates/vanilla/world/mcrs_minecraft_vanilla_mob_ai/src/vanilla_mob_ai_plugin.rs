@@ -9,6 +9,7 @@ use crate::FarmAnimal;
 use crate::FarmAnimalGoals;
 use crate::WolfGoals;
 use crate::path_costs::PathCostsPlugin;
+use crate::wolf_entity_data::WolfEntityDataPlugin;
 
 pub struct VanillaMobAiPlugin;
 
@@ -17,6 +18,7 @@ impl Plugin for VanillaMobAiPlugin {
         app.add_dimension_plugin(PathCostsPlugin);
         app.add_dimension_plugin(MobAiPlugin::new(vanilla_ai, PANIC_CAUSES));
         app.add_dimension_plugin(MobAiPlugin::new(wild_wolf_ai, PANIC_CAUSES));
+        app.add_dimension_plugin(WolfEntityDataPlugin);
     }
 }
 
