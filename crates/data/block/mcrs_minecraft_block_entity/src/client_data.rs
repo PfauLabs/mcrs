@@ -1,4 +1,5 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -16,7 +17,7 @@ enum Fill {
     Compound,
     List,
     SignText,
-    AirState,
+    Air,
     InstanceData,
 }
 
@@ -138,7 +139,7 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     (
         BlockEntityType::Piston,
         row(&[
-            always("blockState", Fill::AirState),
+            always("blockState", Fill::Air),
             always("facing", Fill::Byte(0)),
             always("progress", Fill::Float(0.0)),
             always("extending", Fill::Byte(0)),
@@ -304,7 +305,18 @@ fn row_of(kind: BlockEntityType) -> Row {
     TABLE.get(kind as usize).copied().unwrap_or(NONE)
 }
 
-const COMMAND_BLOCK_STRIPPED: [&str; 5] = ["id", "x", "y", "z", "components"];
+const COMMAND_BLOCK: [&str; 10] = [
+    "Command",
+    "SuccessCount",
+    "TrackOutput",
+    "UpdateLastExecution",
+    "powered",
+    "conditionMet",
+    "auto",
+    "CustomName",
+    "LastOutput",
+    "LastExecution",
+];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TrialSpawnerPhase {
@@ -409,11 +421,7 @@ impl Fill {
                 text.put_list("messages", vec![NbtTag::from(""); 4]);
                 NbtTag::Compound(text)
             }
-            Fill::AirState => {
-                let mut state = NbtCompound::new();
-                state.put("Name", "minecraft:air");
-                NbtTag::Compound(state)
-            }
+            Fill::Air => NbtTag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
                 let mut data = NbtCompound::new();
                 data.put("size", NbtTag::IntArray(vec![0; 3]));
@@ -445,11 +453,10 @@ impl Fill {
             (Fill::Str(_), None) if matches!(tag, NbtTag::String(_)) => tag,
             (Fill::List, None) if matches!(tag, NbtTag::List(_)) => tag,
             (Fill::SignText, None) => SignText::repaired(tag).unwrap_or_else(|| self.build()),
-            (Fill::Compound | Fill::AirState | Fill::InstanceData, None)
-                if matches!(tag, NbtTag::Compound(_)) =>
-            {
+            (Fill::Compound | Fill::InstanceData, None) if matches!(tag, NbtTag::Compound(_)) => {
                 tag
             }
+            (Fill::Air, None) if matches!(tag, NbtTag::Compound(_) | NbtTag::String(_)) => tag,
             _ => self.build(),
         }
     }
@@ -574,7 +581,7 @@ pub fn command_block_edit_data(mut saved: NbtCompound) -> NbtCompound {
         .get_byte("UpdateLastExecution")
         .is_some_and(|flag| flag != 0);
     saved.child_tags.retain(|(name, _)| {
-        !COMMAND_BLOCK_STRIPPED.contains(&name.as_str())
+        COMMAND_BLOCK.contains(&name.as_str())
             && (name != "LastOutput" || tracks_output)
             && (name != "LastExecution" || tracks_execution)
     });

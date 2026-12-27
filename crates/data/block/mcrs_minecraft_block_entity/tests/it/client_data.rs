@@ -50,12 +50,6 @@ fn blank_sign_text() -> NbtTag {
     NbtTag::Compound(side)
 }
 
-fn air_state() -> NbtCompound {
-    let mut state = NbtCompound::new();
-    state.put_string("Name", "minecraft:air".to_owned());
-    state
-}
-
 fn structure_block(overrides: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)> {
     let mut tags = vec![
         ("name", text("")),
@@ -365,7 +359,7 @@ fn the_other_types_send_their_own_keys_and_no_others() {
             Piston,
             saved(&[]),
             expected(&[
-                ("blockState", NbtTag::Compound(air_state())),
+                ("blockState", text("minecraft:air")),
                 ("facing", byte(0)),
                 ("progress", NbtTag::Float(0.0)),
                 ("extending", byte(0)),
@@ -382,6 +376,17 @@ fn the_other_types_send_their_own_keys_and_no_others() {
 }
 
 #[test]
+fn a_moved_block_loads_as_a_name_or_as_a_compound() {
+    let mut stone = NbtCompound::new();
+    stone.put_string("id", "minecraft:stone".to_owned());
+    for state in [text("minecraft:stone"), NbtTag::Compound(stone)] {
+        let mut piston = saved(&[("blockState", state.clone())]);
+        apply_load_defaults(BlockEntityType::Piston, &mut piston, JigsawFront::default());
+        assert_eq!(piston.get("blockState"), Some(&state));
+    }
+}
+
+#[test]
 fn a_game_master_gets_the_command_block_values() {
     let cases = [
         (
@@ -393,6 +398,7 @@ fn a_game_master_gets_the_command_block_values() {
                 ("LastOutput", text("hi")),
                 ("LastExecution", NbtTag::Long(3)),
                 ("components", empty_compound()),
+                ("secret", byte(1)),
             ]),
             expected(&[
                 ("Command", text("say hi")),
