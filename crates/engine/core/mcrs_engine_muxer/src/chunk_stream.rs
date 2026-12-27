@@ -129,6 +129,8 @@ impl<C> ChunkStream<C> {
     }
 
     fn settle(&mut self) -> StreamNeed {
+        self.waiting.release_spare();
+        self.holders.release_spare();
         if !self.waiting.is_empty() {
             return StreamNeed::Nothing;
         }

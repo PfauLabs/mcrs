@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacem
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
+use mcrs_minecraft_numeric::kept_capacity;
 use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 use mcrs_minecraft_text::Text;
 
@@ -115,6 +116,9 @@ pub fn bridge_inbound(
             |_| READ_WORK,
             |visit, lane| reader.visit(visit, &mut lane.outcomes),
         );
+        for InboundLane { outcomes } in &mut lanes {
+            outcomes.shrink_to(kept_capacity(outcomes.len(), outcomes.capacity()));
+        }
         let mut outcomes = lanes.iter_mut().flat_map(|lane| lane.outcomes.drain(..));
         for visit in round.iter_mut().flatten() {
             for outcome in outcomes.by_ref().take(visit.outcomes) {

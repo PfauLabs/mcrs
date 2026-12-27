@@ -24,6 +24,12 @@ pub enum SceneryReport {
     Held { place: SceneryPlace, bytes: usize },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SessionScenery {
+    pub session: PlayerSession,
+    pub report: SceneryReport,
+}
+
 #[derive(Message, Clone, Debug, PartialEq, Eq)]
 pub struct SceneryRelease {
     pub session: PlayerSession,

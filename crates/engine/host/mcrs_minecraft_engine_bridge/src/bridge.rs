@@ -68,22 +68,18 @@ pub(crate) fn release_scenery(
     }
 }
 
-pub fn report_scenery(world: &mut World, send: impl Fn(&mut World, PlayerSession, SceneryReport)) {
+pub fn take_scenery_reports(world: &mut World) -> Vec<SessionScenery> {
     let Some(mut pending) = world.get_resource_mut::<PendingConnections>() else {
-        return;
+        return Vec::new();
     };
-    let mut reports = mem::take(&mut pending.scenery);
-    for (connection, report) in reports.drain(..) {
-        let session = world
-            .get::<HostAnchorRef>(connection)
-            .and_then(|anchor| world.get::<Session>(anchor.0));
-        if let Some(&Session(session)) = session {
-            send(world, session, report);
-        }
-    }
-    if let Some(mut pending) = world.get_resource_mut::<PendingConnections>() {
-        pending.scenery = reports;
-    }
+    mem::take(&mut pending.scenery)
+        .into_iter()
+        .filter_map(|(connection, report)| {
+            let anchor = world.get::<HostAnchorRef>(connection)?;
+            let &Session(session) = world.get::<Session>(anchor.0)?;
+            Some(SessionScenery { session, report })
+        })
+        .collect()
 }
 
 #[cfg_attr(
@@ -120,7 +116,7 @@ use tracing::{debug, warn};
 use crate::bridge_queue::OutboundQueue;
 use crate::crowd_batches::CrowdBatches;
 use crate::equal_packets::{EqualPackets, KeptRuns};
-use crate::held_scenery::{SceneryKind, SceneryRelease, SceneryReport};
+use crate::held_scenery::{SceneryKind, SceneryRelease, SceneryReport, SessionScenery};
 use crate::payload_text::{Encoding, PacketBuffer, Texts};
 use crate::queued_packet::{PacketRun, QueuedPacket, encode_once, payload_kind};
 use crate::session::{HostAnchorRef, SessionConnection};

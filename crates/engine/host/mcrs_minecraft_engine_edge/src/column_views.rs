@@ -8,7 +8,7 @@ use mcrs_engine_muxer::{ChunkStream, StreamNeed, StreamVersion};
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
-use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec, kept_capacity};
 use mcrs_minecraft_protocol::{PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
@@ -587,6 +587,8 @@ impl ColumnViews {
             self.change_stream(at, |stream| stream.leave_all(&closed));
         }
         self.left = left;
+        let kept = kept_capacity(self.players.len(), self.players.capacity());
+        self.players.shrink_to(kept);
     }
 
     pub fn close_dim(&mut self, dim: Entity) {
@@ -790,10 +792,10 @@ impl ColumnViews {
         self.release_scenery(Turn::Far, blocked);
         self.release_scenery(Turn::FarMaps, blocked);
         self.end_joins(blocked);
-        sessions.clear();
-        picks.near.clear();
-        picks.late.clear();
-        picks.far.clear();
+        clear_scratch(&mut sessions);
+        clear_scratch(&mut picks.near);
+        clear_scratch(&mut picks.late);
+        clear_scratch(&mut picks.far);
         self.sessions = sessions;
         self.nearest = nearest;
         self.picks = picks;
@@ -918,6 +920,12 @@ impl ColumnViews {
             }
         }
     }
+}
+
+fn clear_scratch<T>(scratch: &mut Vec<T>) {
+    let kept = kept_capacity(scratch.len(), scratch.capacity());
+    scratch.clear();
+    scratch.shrink_to(kept);
 }
 
 fn logged_bytes(change: &ColumnChange) -> usize {

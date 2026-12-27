@@ -14,7 +14,9 @@ use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections, report_scenery};
+use mcrs_minecraft_engine_bridge::{
+    DimInputs, HostAnchorRef, PendingConnections, take_scenery_reports,
+};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
 use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
@@ -130,10 +132,11 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    report_scenery(world, |world, session, report| {
+    let reports = take_scenery_reports(world);
+    if !reports.is_empty() {
         let mut muxer = world.get_resource_or_init::<MuxerLink>();
-        muxer.link.send(MuxerCall::Scenery { session, report });
-    });
+        muxer.link.send(MuxerCall::Scenery(reports));
+    }
     let mut blocked = FxHashSet::default();
     if let Some(link) = world.get_resource::<MuxerLink>()
         && let Some(anchors) = world.get_resource::<SessionAnchors>()
