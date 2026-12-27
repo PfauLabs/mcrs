@@ -5,14 +5,14 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{
-    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, clean_amount, max_health,
+    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
 };
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
 
 use crate::health::{Dying, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health};
-use crate::health::{TimerList, TimerWork};
+use crate::health::{TimerList, TimerWork, stated_amount};
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct HealthRequest {
@@ -25,9 +25,7 @@ impl HealthRequest {
     pub const fn set(target: Entity, health: f32) -> Self {
         Self {
             target,
-            write: HealthWrite::Set {
-                health: clean_amount(health),
-            },
+            write: HealthWrite::Set { health },
         }
     }
 
@@ -35,9 +33,7 @@ impl HealthRequest {
     pub const fn received(target: Entity, health: f32) -> Self {
         Self {
             target,
-            write: HealthWrite::Received {
-                health: clean_amount(health),
-            },
+            write: HealthWrite::Received { health },
         }
     }
 
@@ -107,6 +103,9 @@ pub(crate) fn apply_health_requests(
         for request in group {
             match request.write {
                 HealthWrite::Reset { max_health } => {
+                    let Some(max_health) = stated_amount(max_health) else {
+                        continue;
+                    };
                     reset = true;
                     if let Some(air) = &mut air {
                         air.set_if_neq(Air::default());
@@ -117,14 +116,22 @@ pub(crate) fn apply_health_requests(
                         record: HitRecordState::default(),
                     };
                 }
-                HealthWrite::Set { health } => next.health.health = health,
+                HealthWrite::Set { health } => {
+                    next.health.health = stated_amount(health).unwrap_or(next.health.health);
+                }
                 HealthWrite::Received { health } => {
+                    let Some(health) = stated_amount(health) else {
+                        continue;
+                    };
                     next.timers
                         .follow_received_health(next.health.health, health);
                     next.health.health = health;
                 }
                 HealthWrite::SetDamageCooldown { ticks } => next.timers.damage_cooldown = ticks,
-                HealthWrite::SetAbsorption { absorption } => next.health.absorption = absorption,
+                HealthWrite::SetAbsorption { absorption } => {
+                    next.health.absorption =
+                        stated_amount(absorption).unwrap_or(next.health.absorption);
+                }
                 HealthWrite::SetAir { ticks } => {
                     if let Some(air) = &mut air {
                         air.set_if_neq(Air::new(ticks));

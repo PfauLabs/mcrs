@@ -1,14 +1,12 @@
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, EntityCommands, Query};
-use mcrs_minecraft_damage::{
-    DyingState, HealthState, HitRecordState, HurtTimersState, clean_amount, max_health,
-};
+use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState, max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
+use crate::health::{Dying, DyingCause, Health, HitRecord, HurtTimers, stated_amount};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InitialHealth {
@@ -23,7 +21,7 @@ impl InitialHealth {
     #[must_use]
     pub const fn new(health: f32) -> Self {
         Self {
-            health: clean_amount(health),
+            health,
             absorption: 0.0,
             hurt_time: 0,
             death_time: 0,
@@ -81,7 +79,14 @@ impl HealthParts {
 }
 
 pub fn spawn_health(mut entity: EntityCommands, initial: InitialHealth) {
-    let parts = HealthParts::new(initial);
+    let Some(health) = stated_amount(initial.health) else {
+        return;
+    };
+    let parts = HealthParts::new(InitialHealth {
+        health,
+        absorption: stated_amount(initial.absorption).unwrap_or_default(),
+        ..initial
+    });
     match parts.dying {
         Some(dying) => entity.insert((parts.components, dying)),
         None => entity.insert(parts.components),

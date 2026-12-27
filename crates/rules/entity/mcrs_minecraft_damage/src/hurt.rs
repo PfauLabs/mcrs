@@ -25,13 +25,7 @@ pub fn hurt(
     if !health.has_health() || invulnerable || gate.immune.intersects(tags) {
         return HitResult::Blocked;
     }
-    HitResult::Struck(cool_down(
-        health,
-        timers,
-        defence,
-        tags,
-        clean_amount(hit.amount),
-    ))
+    HitResult::Struck(cool_down(health, timers, defence, tags, clean(hit.amount)))
 }
 
 #[must_use]
@@ -54,8 +48,7 @@ pub fn preview(
     .report()
 }
 
-#[must_use]
-pub const fn clean_amount(amount: f32) -> f32 {
+fn clean(amount: f32) -> f32 {
     let amount = if amount < 0.0 { 0.0 } else { amount };
     if amount.is_finite() { amount } else { f32::MAX }
 }

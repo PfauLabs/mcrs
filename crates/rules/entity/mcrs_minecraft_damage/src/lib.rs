@@ -30,7 +30,7 @@ pub use hit_gate::HitGate;
 pub use hit_record::HitRecordState;
 pub use hit_record::LastHit;
 pub use hit_report::{HitOutcome, HitReport, HitResult};
-pub use hurt::{clean_amount, hurt, preview};
+pub use hurt::{hurt, preview};
 pub use hurt_by::HurtBy;
 pub use hurt_timers_state::{HURT_COOLDOWN, HurtTimersState};
 pub use knockback::{Footing, Knockback, knockback};
