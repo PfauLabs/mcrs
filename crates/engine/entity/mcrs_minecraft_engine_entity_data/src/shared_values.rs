@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 };
 use mcrs_minecraft_registries::Named;
 
-use crate::entry_value::{EntryValue, entry_value, flag_value};
+use crate::entry_value::{EntryData, EntryValue, entry_value, flag_value};
 
 flag_value!(Invisible = SHARED_FLAG_INVISIBLE);
 flag_value!(Glowing = SHARED_FLAG_GLOWING);
@@ -17,7 +17,7 @@ entry_value!(NameVisible(bool) = false => MetaDataValue::Boolean);
 pub struct CustomName(pub Option<Text<Named>>);
 
 impl EntryValue for CustomName {
-    fn entry(&self) -> MetaDataValue<'static> {
-        MetaDataValue::OptionalText(self.0.clone())
+    fn entry(&self) -> EntryData {
+        EntryData::OptionalText(self.0.clone())
     }
 }

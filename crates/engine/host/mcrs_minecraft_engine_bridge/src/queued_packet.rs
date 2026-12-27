@@ -1,8 +1,11 @@
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, PacketPayload};
-use mcrs_minecraft_engine_connection::PacketKind;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
-use mcrs_minecraft_text::Text;
+use tracing::warn;
+
+use crate::payload_text::{PacketBuffer, Texts};
 
 #[derive(Clone, Debug)]
 pub enum QueuedPacket {
@@ -14,7 +17,7 @@ pub enum QueuedPacket {
     PlayerChat(Bytes),
     Disconnect {
         cause: DisconnectCause,
-        reason: Text,
+        reason: Option<Bytes>,
     },
 }
 
@@ -75,8 +78,8 @@ impl QueuedPacket {
     }
 }
 
-impl From<PacketPayload> for QueuedPacket {
-    fn from(payload: PacketPayload) -> Self {
+impl QueuedPacket {
+    pub(crate) fn unencoded(payload: PacketPayload) -> Self {
         let kind = payload_kind(&payload);
         match payload {
             PacketPayload::ChunkLoad { packet, life, .. }
@@ -92,8 +95,43 @@ impl From<PacketPayload> for QueuedPacket {
             }),
             PacketPayload::Replication(records) => Self::Records(records),
             PacketPayload::Crowd(picks) => Self::Crowd(picks),
-            PacketPayload::Disconnect { cause, reason } => Self::Disconnect { cause, reason },
             payload => Self::Payload(payload),
         }
     }
+}
+
+pub(crate) fn encode_once(
+    buffer: &mut PacketBuffer,
+    payload: PacketPayload,
+    texts: &mut Texts<'_>,
+    telemetry: &mut BridgeTelemetry,
+) -> mcrs_minecraft_protocol::Result<QueuedPacket> {
+    let payload = match payload {
+        PacketPayload::Disconnect { cause, reason } => {
+            let [scratch, ..] = &mut *texts.scratch;
+            let reason = write_text(&reason, texts.names, scratch)
+                .map(|reason| Bytes::copy_from_slice(reason.as_bytes()))
+                .inspect_err(|error| warn!("a disconnect reason did not encode: {error:#}"))
+                .ok();
+            return Ok(QueuedPacket::Disconnect { cause, reason });
+        }
+        PacketPayload::PlayerChat(chat) => {
+            let body = texts.chat_body(&chat, &mut buffer.0)?;
+            telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+            return Ok(QueuedPacket::PlayerChat(body));
+        }
+        payload => match QueuedPacket::unencoded(payload) {
+            QueuedPacket::Payload(payload) => payload,
+            queued => return Ok(queued),
+        },
+    };
+    let kind = payload_kind(&payload);
+    buffer.0.clear();
+    texts.write_packet(buffer, payload)?;
+    telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+    Ok(QueuedPacket::Encoded(EncodedPacket {
+        kind,
+        life: PacketLife::Dispatch,
+        packet: Bytes::copy_from_slice(&buffer.0),
+    }))
 }

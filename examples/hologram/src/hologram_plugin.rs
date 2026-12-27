@@ -20,10 +20,10 @@ use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::{
-    Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryValue,
-    Front, InteractionHeight, InteractionWidth, InterpolationDuration, InterpolationStart,
-    ItemDisplayContext, ItemRotation, NameVisible, NoBasePlate, RightArmPose, ShowArms, ShownBlock,
-    ShownItem, TextShadow, Translation,
+    Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryData,
+    EntryValue, Front, InteractionHeight, InteractionWidth, InterpolationDuration,
+    InterpolationStart, ItemDisplayContext, ItemRotation, NameVisible, NoBasePlate, RightArmPose,
+    ShowArms, ShownBlock, ShownItem, TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_body;
 use mcrs_minecraft_engine_session::Owner;
@@ -108,8 +108,8 @@ struct Age(u32);
 struct FrozenTicks(i32);
 
 impl EntryValue for FrozenTicks {
-    fn entry(&self) -> MetaDataValue<'static> {
-        MetaDataValue::VarInt(VarInt(self.0))
+    fn entry(&self) -> EntryData {
+        EntryData::Value(MetaDataValue::VarInt(VarInt(self.0)))
     }
 }
 

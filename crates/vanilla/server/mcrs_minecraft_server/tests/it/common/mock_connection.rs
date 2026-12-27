@@ -75,6 +75,8 @@ pub fn play_disconnect_reason(frames: &[PacketFrame]) -> Text {
     ClientboundDisconnect::decode(&mut &frame.body[..])
         .unwrap()
         .reason
+        .to_text()
+        .unwrap()
 }
 
 pub fn register_player(world: &mut World, socket: Entity, dim: Entity) -> (Entity, PlayerSession) {
@@ -208,7 +210,9 @@ pub fn disconnect_key(outgoing: &mut OutboundReceiver) -> Option<String> {
         .map(|frame| {
             let reason = ClientboundDisconnect::decode(&mut &frame.body[..])
                 .unwrap()
-                .reason;
+                .reason
+                .to_text()
+                .unwrap();
             match &reason.content {
                 TextContent::Translate { translate, .. } => translate.to_string(),
                 other => panic!("{other:?}"),

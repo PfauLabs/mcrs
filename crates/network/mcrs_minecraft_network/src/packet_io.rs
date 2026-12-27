@@ -1873,6 +1873,7 @@ mod tests {
     use mcrs_minecraft_protocol::status::StatusResponse;
     use mcrs_minecraft_protocol::{Bounded, VarInt, write_raw_record};
     use mcrs_minecraft_text::Text;
+    use mcrs_minecraft_text::{ItemHover, RawText};
     use std::borrow::Cow;
     use std::future::Future;
     use std::task::Context;
@@ -2433,9 +2434,13 @@ mod tests {
             .unwrap()
     }
 
-    fn timed_out() -> configuration::ClientboundDisconnect {
+    fn timed_out() -> configuration::ClientboundDisconnect<'static> {
+        let mut nbt = Vec::new();
+        Text::<ItemHover>::translate("disconnect.timeout", [])
+            .encode(&mut nbt)
+            .unwrap();
         configuration::ClientboundDisconnect {
-            reason: Text::translate("disconnect.timeout", []),
+            reason: RawText::decode(&mut nbt.as_slice()).unwrap().into_owned(),
         }
     }
 

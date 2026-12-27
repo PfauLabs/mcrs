@@ -12,9 +12,9 @@ use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, Serverboun
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
 use mcrs_minecraft_protocol::status::PongResponse;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{RawText, Text};
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
@@ -71,6 +71,9 @@ impl DisconnectTexts {
             (CloseClass::Timeout, &self.timeout),
         ] {
             let json = serde_json::to_string(text)?;
+            let mut nbt = Vec::new();
+            text.encode(&mut nbt)?;
+            let reason = RawText::decode(&mut nbt.as_slice())?;
             bodies = bodies
                 .with(
                     class,
@@ -81,15 +84,10 @@ impl DisconnectTexts {
                 .with(
                     class,
                     &configuration::ClientboundDisconnect {
-                        reason: text.clone(),
+                        reason: reason.reborrow(),
                     },
                 )?
-                .with(
-                    class,
-                    &game::ClientboundDisconnect {
-                        reason: text.clone(),
-                    },
-                )?;
+                .with(class, &game::ClientboundDisconnect { reason })?;
         }
         Ok(bodies)
     }

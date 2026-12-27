@@ -60,9 +60,11 @@ pub fn deliver_outbox(world: &mut World) {
             let of_players = broadcasts
                 .iter()
                 .filter(|broadcast| broadcast.receiver != PlayerSession::SERVER);
-            messages.write_batch(of_players.filter_map(|broadcast| {
-                system_message(PlayerSession::SERVER, &broadcast.admin_text())
-            }));
+            messages.write_batch(
+                of_players.map(|broadcast| {
+                    system_message(PlayerSession::SERVER, &broadcast.admin_text())
+                }),
+            );
         }
     }
     if sends_feedback {

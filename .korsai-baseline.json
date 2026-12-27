@@ -1198,6 +1198,16 @@
     },
     {
       "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_engine_block::block_simulation::BlockSimulation",
+      "fingerprint": "7e5f0b01a8b52ec0"
+    },
+    {
+      "rule": "pub-without-workspace-user",
+      "key": "mcrs_minecraft_engine_block::pending_writes::BlockWrites",
+      "fingerprint": "48489344cafe4f08"
+    },
+    {
+      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_column_lifecycle::column_loading::ColumnLoading::has_pending_spawns",
       "fingerprint": "eca7a3e556eca3bd"
     },
@@ -4988,6 +4998,11 @@
     },
     {
       "rule": "unwired-code",
+      "key": "mcrs_minecraft_block_behaviour::placement::WriteIdSequence::starting_at",
+      "fingerprint": "bf20fd96bc088848"
+    },
+    {
+      "rule": "unwired-code",
       "key": "mcrs_minecraft_block_entity_oracle::artefact::Artefacts::placement",
       "fingerprint": "eedcb62d01f11fef"
     },
@@ -5188,8 +5203,8 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_engine_bridge::bridge_queue::OutboundQueue::push",
-      "fingerprint": "db0f91398849e057"
+      "key": "mcrs_minecraft_engine_block::pending_writes::BlockWrites::is_pending",
+      "fingerprint": "8733a0b821550b32"
     },
     {
       "rule": "unwired-code",
@@ -6155,11 +6170,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_text::color::Color::rgb",
       "fingerprint": "f126a3b0727a4f7f"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_text::raw_text::RawText::into_owned",
-      "fingerprint": "aa05fc0cd2b666a7"
     },
     {
       "rule": "unwired-code",

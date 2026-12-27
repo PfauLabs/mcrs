@@ -691,7 +691,7 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
                 matches!(&packet.target, PacketTarget::PlayerSet(set) if set.contains(&session))
             })
             .filter_map(|packet| match &packet.data {
-                PacketPayload::SystemChat(chat) => Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()),
+                PacketPayload::SystemChat { content, .. } => Some(content.clone().map(&ItemHoverMap).unwrap()),
                 _ => None,
             })
             .collect()
@@ -1633,7 +1633,7 @@ fn told(
         .iter()
         .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session))
         .filter_map(|packet| match &packet.data {
-            PacketPayload::SystemChat(chat) => Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap()),
+            PacketPayload::SystemChat { content, .. } => Some(content.clone().map(&ItemHoverMap).unwrap()),
             _ => None,
         })
         .collect()

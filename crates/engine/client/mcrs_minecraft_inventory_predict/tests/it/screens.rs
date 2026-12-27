@@ -12,7 +12,8 @@ use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
@@ -26,7 +27,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
-use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
@@ -52,7 +52,14 @@ fn deliver<R: Row>(world: &mut World, packet: &impl Encode) {
 }
 
 fn open_screen(world: &mut World, container_id: i32) {
-    let title = RawText::from_text(&Text::text("Chest")).expect("the title encodes");
+    let mut scratch = Vec::new();
+    let title = write_text(
+        &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text("Chest"),
+        &NoNames,
+        &mut scratch,
+    )
+    .expect("the title encodes")
+    .into_owned();
     deliver::<ClientboundOpenScreen<'static>>(
         world,
         &ClientboundOpenScreen {

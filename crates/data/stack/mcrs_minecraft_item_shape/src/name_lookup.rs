@@ -25,6 +25,32 @@ pub trait NameLookup {
     }
 }
 
+impl<L: NameLookup> NameLookup for Option<L> {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.as_ref()?.id(table, name)
+    }
+
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.as_ref()?.name(table, id)
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.as_ref()?.tag_id(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.as_ref()?.tag_name(table, id)
+    }
+
+    fn lists_tags(&self) -> bool {
+        self.as_ref().is_some_and(NameLookup::lists_tags)
+    }
+
+    fn tag_members(&self, table: NameTable, id: u16) -> Option<&[u16]> {
+        self.as_ref()?.tag_members(table, id)
+    }
+}
+
 pub struct NoNames;
 
 impl NameLookup for NoNames {

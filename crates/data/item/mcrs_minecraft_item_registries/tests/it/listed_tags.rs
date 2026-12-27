@@ -1,12 +1,14 @@
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_item_registries::registry_names::{RegistryNames, SetForm};
-use mcrs_minecraft_item_shape_codec::list_tag_members;
+use mcrs_minecraft_item_shape_codec::{list_tag_members, write_text};
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack_hash::{HashScratch, hash_stack, matches_hashed};
 use mcrs_minecraft_item_stack_saved::{read_saved_template, write_saved};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
 use mcrs_minecraft_registry_fixtures::{tag_members, test_item_table, test_registries};
+use mcrs_minecraft_text::Text;
 
 fn stick(component: &str) -> String {
     format!(r#"{{id:"minecraft:stick",count:1,components:{{{component}}}}}"#)
@@ -110,6 +112,20 @@ fn a_client_without_the_tag_gets_the_members() {
                 "{name}"
             );
         }
+
+        let hover = |set: &str| -> Text {
+            from_tag(NbtTag::Compound(compound(&format!(
+                r#"{{text:"x",hover_event:{{action:"show_item",id:"minecraft:stick",components:{{{}}}}}}}"#,
+                component(set)
+            ))))
+            .expect("the text reads")
+        };
+        let (mut listed_text, mut sent_text) = (Vec::new(), Vec::new());
+        assert_eq!(
+            write_text(&hover(&name), &listing, &mut listed_text).expect("the text encodes"),
+            write_text(&hover(&sent), &plain, &mut sent_text).expect("the text encodes"),
+            "{name}"
+        );
 
         let chest = |set: &str| {
             compound(&format!(

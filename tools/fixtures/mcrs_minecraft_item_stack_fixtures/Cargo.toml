@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_stack_fixtures"
-description = "The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share"
+description = "The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share, and the raw form of a text"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -16,8 +16,11 @@ workspace = true
 mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_reports.workspace = true
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_wire.workspace = true
 thiserror.workspace = true

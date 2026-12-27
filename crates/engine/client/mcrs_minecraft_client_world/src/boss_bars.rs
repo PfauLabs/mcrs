@@ -209,6 +209,7 @@ mod tests {
     use mcrs_minecraft_boss_bar::{BossBarColor, BossBarLook, BossBarStyle};
     use mcrs_minecraft_client_session::LocalPlayer;
     use mcrs_minecraft_client_session_fixtures::TestSession;
+    use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_server_ticking::{ServerTicking, WorldTicksPlugin};
     use uuid::Uuid;
 
@@ -230,7 +231,7 @@ mod tests {
 
     fn add(progress: f32, flags: BossBarFlags) -> BossBarOperation<'static> {
         BossBarOperation::Add {
-            name: RawText::from_text(&Text::text("bar")).unwrap(),
+            name: raw_text(&<mcrs_minecraft_text::Text>::text("bar")).expect("the text encodes"),
             progress,
             look: BossBarLook {
                 color: BossBarColor::Red,

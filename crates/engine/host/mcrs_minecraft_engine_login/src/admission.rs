@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnec
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, LoginRefusal};
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network_server::TokenBucket;
 use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, uuid};
@@ -92,7 +93,12 @@ pub(crate) fn admit_login(
     let refusal = refusal.or_else(|| admission.limit_refusal(con.peer(), profile.id));
     if let Some(LoginRefusal { cause, reason }) = refusal {
         tracing::info!(name = %profile.username, "login refused: {reason:?}");
-        con.kick(admission.commands.entity(connection), cause, reason);
+        con.kick(
+            admission.commands.entity(connection),
+            cause,
+            &reason,
+            &NoNames,
+        );
         return;
     }
     admission.admit(connection, &mut con, profile);

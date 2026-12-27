@@ -207,9 +207,7 @@ impl Run<'_> {
     }
 
     fn fail(&mut self, player: PlayerSession) {
-        if let Some(packet) = failure_packet(player) {
-            self.world.write_message(packet);
-        }
+        self.world.write_message(failure_packet(player));
     }
 
     fn continue_lines<S: CommandSet>(&mut self) {

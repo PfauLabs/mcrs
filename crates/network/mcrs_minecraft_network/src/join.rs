@@ -495,7 +495,7 @@ impl Configuration {
             return Ok(ConfigurationStep::Finished(std::mem::take(self)));
         } else if id == ClientboundDisconnect::ID {
             let disconnect = decode_body::<ClientboundDisconnect>(body)?;
-            return Ok(ConfigurationStep::Refused(disconnect.reason));
+            return Ok(ConfigurationStep::Refused(disconnect.reason.to_text()?));
         }
         Ok(ConfigurationStep::Pending)
     }

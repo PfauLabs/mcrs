@@ -1,6 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack_fixtures::raw_text;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode};
@@ -90,13 +91,11 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
     use glam::DVec3;
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_item::Text;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundAddEntity, ClientboundOpenScreen,
     };
-    use mcrs_minecraft_text::RawText;
 
     let add_entity = ClientboundAddEntity {
         id: VarInt(1),
@@ -129,7 +128,10 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
     let open_screen = ClientboundOpenScreen {
         container_id: VarInt(1),
         menu_type: *MenuType::ALL.last().unwrap(),
-        title: RawText::from_text(&Text::text("Chest")).unwrap(),
+        title: raw_text(
+            &mcrs_minecraft_text::Text::<mcrs_minecraft_text::ItemHover>::text("Chest"),
+        )
+        .expect("the text encodes"),
     };
     refused_past_the_table(
         "minecraft:menu",

@@ -1,10 +1,11 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget, UnsignedPlayerChat, to_target};
+use mcrs_minecraft_engine_bus::{
+    DisguisedLine, OutboundPlayerPacket, PacketPayload, PacketTarget, UnsignedPlayerChat, to_target,
+};
 use mcrs_minecraft_engine_shared::HiddenBy;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::chat::ChatTypeId;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDisguisedChat;
-use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatSender {
@@ -35,59 +36,91 @@ pub struct ChatEvent {
     pub cancelled: bool,
 }
 
+#[derive(Clone)]
+enum Said {
+    Signed {
+        sender: Uuid,
+        body: PlayerBody,
+        unsigned_content: Option<Text>,
+    },
+    Disguised(Text),
+}
+
+#[derive(Clone)]
+struct Line {
+    said: Said,
+    sender_name: Text,
+}
+
+impl Line {
+    fn delivered(self, delivery: Delivery) -> OutboundPlayerPacket {
+        let Delivery {
+            recipient,
+            chat_type,
+            target_name,
+        } = delivery;
+        let sender_name = self.sender_name;
+        let payload = match self.said {
+            Said::Signed {
+                sender,
+                body,
+                unsigned_content,
+            } => PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
+                sender,
+                content: body.text,
+                timestamp: body.timestamp,
+                unsigned_content,
+                chat_type,
+                sender_name,
+                target_name,
+            })),
+            Said::Disguised(message) => PacketPayload::DisguisedChat(Box::new(DisguisedLine {
+                message,
+                chat_type,
+                sender_name,
+                target_name,
+            })),
+        };
+        to_target(recipient, payload)
+    }
+}
+
 pub(crate) fn send(world: &mut World, mut message: ChatEvent) {
     world.trigger_ref(&mut message);
     if message.cancelled {
         return;
     }
-    let (Ok(content), Ok(sender_name)) = (
-        RawText::from_text(&message.content),
-        RawText::from_text(&message.sender.name),
-    ) else {
-        tracing::warn!("a chat message does not encode; it is dropped");
-        return;
-    };
     let unlisted = message
         .player
         .and_then(|player| world.get::<HiddenBy>(player))
         .is_some_and(HiddenBy::hides_row);
-    let player_body = message
-        .body
-        .as_ref()
-        .filter(|_| !unlisted)
-        .zip(message.sender.uuid)
-        .map(|(body, uuid)| {
-            let plain = message.content.collapse_to_string() == Some(body.text.as_str());
-            (body, uuid, (!plain).then(|| content.clone()))
-        });
-    for delivery in &message.deliveries {
-        let target_name = match delivery.target_name.as_ref().map(RawText::from_text) {
-            Some(Ok(name)) => Some(name),
-            Some(Err(_)) => {
-                tracing::warn!("a target name of a chat message does not encode; it is dropped");
-                continue;
+    let ChatEvent {
+        sender,
+        content,
+        body,
+        mut deliveries,
+        ..
+    } = message;
+    let Some(last) = deliveries.pop() else {
+        return;
+    };
+    let said = match body.filter(|_| !unlisted).zip(sender.uuid) {
+        Some((body, uuid)) => {
+            let plain = content.collapse_to_string() == Some(body.text.as_str());
+            Said::Signed {
+                sender: uuid,
+                body,
+                unsigned_content: (!plain).then_some(content),
             }
-            None => None,
-        };
-        let payload = match &player_body {
-            Some((body, uuid, unsigned_content)) => {
-                PacketPayload::PlayerChat(Box::new(UnsignedPlayerChat {
-                    sender: *uuid,
-                    content: body.text.clone(),
-                    timestamp: body.timestamp,
-                    unsigned_content: unsigned_content.clone(),
-                    chat_type: delivery.chat_type,
-                    sender_name: sender_name.clone(),
-                    target_name,
-                }))
-            }
-            None => PacketPayload::DisguisedChat(ClientboundDisguisedChat {
-                message: content.clone(),
-                chat_type: delivery.chat_type,
-                sender_name: sender_name.clone(),
-                target_name,
-            }),
-        };
-        world.write_message(to_target(delivery.recipient.clone(), payload));
+        }
+        None => Said::Disguised(content),
+    };
+    let line = Line {
+        said,
+        sender_name: sender.name,
+    };
+    for delivery in deliveries {
+        world.write_message(line.clone().delivered(delivery));
     }
+    world.write_message(line.delivered(last));
 }

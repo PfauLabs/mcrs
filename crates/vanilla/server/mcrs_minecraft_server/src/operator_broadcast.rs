@@ -34,7 +34,7 @@ fn broadcast_to_operators(
     if operators.is_empty() {
         return;
     }
-    writer.write_batch(announce_to(
+    writer.write(announce_to(
         PacketTarget::PlayerSet(operators),
         &broadcast.admin_text(),
     ));

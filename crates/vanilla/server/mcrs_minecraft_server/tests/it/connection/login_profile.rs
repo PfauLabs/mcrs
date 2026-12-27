@@ -13,11 +13,11 @@ use mcrs_minecraft_engine_bridge::{
     BridgeFrames, DimInputs, DisconnectProtocolPlugin, HostAnchorRef, OutboundQueue,
     PendingConnections, run_pending_flush,
 };
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
+use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::run_event_loop;
-use mcrs_minecraft_engine_connection::server_side_connection_event::Login;
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Login, LoginRefusal};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_entity::Transform;
@@ -32,6 +32,9 @@ use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerDespawn, OpList, OpListEntry, WorldHost,
 };
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
@@ -59,7 +62,9 @@ use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_text::{Color, IntoText, ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
@@ -600,7 +605,7 @@ fn shutdown_after_login_finished_disconnects_in_switched_protocol() {
     assert_eq!(frame.id, configuration::ClientboundDisconnect::ID);
     let packet = configuration::ClientboundDisconnect::decode(&mut &frame.body[..]).unwrap();
     assert_eq!(
-        packet.reason,
+        packet.reason.to_text().unwrap(),
         Text::translate("multiplayer.disconnect.server_shutdown", Vec::new())
     );
 }
@@ -770,6 +775,36 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         })
         .collect();
     assert_eq!(spawned, [playing], "only the first client enters the world");
+}
+
+#[test]
+fn a_refusal_at_the_entry_reaches_a_client_without_the_tag_as_the_members() {
+    let (tagged, members) = support::sand_as_tag_and_as_members();
+    let mut app = server(None);
+    app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
+    app.insert_resource(dimension_list_with_extra());
+    app.insert_resource(SetForm::Members);
+    app.insert_resource(CurrentRegistries::new(test_registries().clone()));
+    app.insert_resource(test_item_table());
+    app.add_observer(move |mut login: On<Login>| {
+        login.refusal = Some(LoginRefusal {
+            cause: DisconnectCause::Kicked,
+            reason: tagged.clone(),
+        });
+    });
+    let dim = dimension(&mut app);
+    let mut client = finish_configuration(&mut app, dim, "Steve", STEVE);
+    client.received(&mut app);
+
+    send(&mut app, &client, &ServerboundFinishConfiguration);
+
+    let frames = client.received(&mut app);
+    let [frame] = &frames[..] else {
+        panic!("{frames:?}");
+    };
+    let mut scratch = Vec::new();
+    let expected = write_text(&members, &NoNames, &mut scratch).expect("the text encodes");
+    assert_eq!(&frame.body[..], expected.as_bytes());
 }
 
 #[derive(Resource, Default)]
@@ -1132,6 +1167,8 @@ fn configuration_disconnect_reason(frames: &[PacketFrame]) -> Text {
     configuration::ClientboundDisconnect::decode(&mut &frame.body[..])
         .unwrap()
         .reason
+        .to_text()
+        .unwrap()
 }
 
 #[test]
