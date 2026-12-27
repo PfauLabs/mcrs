@@ -121,16 +121,35 @@ impl FrameBody {
 
 pub(crate) struct Hooked {
     hook: FrameHook,
+    scratch: Option<Box<HookScratch>>,
+}
+
+#[derive(Default)]
+struct HookScratch {
     body: FrameBody,
     encoder: PacketEncoder,
+}
+
+impl HookScratch {
+    fn lay_out_encoded(
+        &mut self,
+        hook: FrameHook,
+        chunks: &mut FrameChunks,
+        id: i32,
+    ) -> Result<(), FrameError> {
+        let frame = CompressedFrame::read(id, self.encoder.framed())
+            .ok_or(FrameError::MalformedDataLength)?;
+        self.body.lay_out(hook, &frame, chunks, |chunks| {
+            chunks.append(frame.stream);
+        })
+    }
 }
 
 impl Hooked {
     pub(crate) fn new(hook: FrameHook) -> Self {
         Self {
             hook,
-            body: FrameBody::default(),
-            encoder: PacketEncoder::new(),
+            scratch: None,
         }
     }
 
@@ -143,10 +162,11 @@ impl Hooked {
         if !compression.compresses(packet.len()) {
             return chunks.append_packet(packet, compression);
         }
-        self.encoder.clear();
-        self.encoder.append_encoded(packet, compression)?;
+        let scratch = self.scratch.get_or_insert_default();
+        scratch.encoder.clear();
+        scratch.encoder.append_encoded(packet, compression)?;
         let id = packet_id(packet).ok_or(FrameError::MalformedId)?;
-        self.lay_out_encoded(chunks, id)
+        scratch.lay_out_encoded(self.hook, chunks, id)
     }
 
     pub(crate) fn append_headed(
@@ -155,17 +175,10 @@ impl Hooked {
         head: &PacketHead,
         body: &DeflatedBody,
     ) -> Result<(), FrameError> {
-        self.encoder.clear();
-        self.encoder.append_headed(head, body)?;
-        self.lay_out_encoded(chunks, head.id())
-    }
-
-    fn lay_out_encoded(&mut self, chunks: &mut FrameChunks, id: i32) -> Result<(), FrameError> {
-        let frame = CompressedFrame::read(id, self.encoder.framed())
-            .ok_or(FrameError::MalformedDataLength)?;
-        self.body.lay_out(self.hook, &frame, chunks, |chunks| {
-            chunks.append(frame.stream);
-        })
+        let scratch = self.scratch.get_or_insert_default();
+        scratch.encoder.clear();
+        scratch.encoder.append_headed(head, body)?;
+        scratch.lay_out_encoded(self.hook, chunks, head.id())
     }
 
     pub(crate) fn append_shared(
@@ -198,13 +211,25 @@ impl Hooked {
             chunks.push_shared(shared);
             return Ok(());
         };
-        self.body.lay_out(self.hook, &frame, chunks, |chunks| {
+        let scratch = self.scratch.get_or_insert_default();
+        scratch.body.lay_out(self.hook, &frame, chunks, |chunks| {
             chunks.push_shared(shared.slice_ref(frame.stream));
         })
     }
 
     pub(crate) fn release_compressor(&mut self) {
-        self.encoder.release_compressor();
+        if let Some(scratch) = &mut self.scratch {
+            scratch.encoder.release_compressor();
+        }
+    }
+
+    pub(crate) fn release_scratch(&mut self) {
+        self.scratch = None;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn holds_scratch(&self) -> bool {
+        self.scratch.is_some()
     }
 }
 

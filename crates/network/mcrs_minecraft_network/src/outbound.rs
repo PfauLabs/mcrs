@@ -704,8 +704,7 @@ pub(crate) enum Stop {
 
 pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     chunks: FrameChunks,
-    hook: Option<FrameHook>,
-    hooked: Option<Box<Hooked>>,
+    hooked: Option<Hooked>,
     compression: CompressionThreshold,
     transform: T,
     buffers: Option<Box<FrameBuffers<T>>>,
@@ -721,7 +720,6 @@ impl<T: FrameTransform> FrameWriter<T> {
     ) -> Self {
         Self {
             chunks: FrameChunks::new(encoder),
-            hook: None,
             hooked: None,
             compression,
             transform,
@@ -732,7 +730,7 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     pub(crate) fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
-        self.hook = hook;
+        self.hooked = hook.map(Hooked::new);
         self
     }
 
@@ -780,7 +778,9 @@ impl<T: FrameTransform> FrameWriter<T> {
 
     pub(crate) fn release_idle_buffers(&mut self) {
         self.chunks.release_buffers();
-        self.hooked = None;
+        if let Some(hooked) = &mut self.hooked {
+            hooked.release_scratch();
+        }
         self.buffers = None;
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
     }
@@ -790,7 +790,6 @@ impl<T: FrameTransform> FrameWriter<T> {
         if copied > 0 {
             self.chunks.reserve(copied);
         }
-        self.hook_up();
         let stop = self.frame_parts(batch);
         self.end_batch();
         stop
@@ -807,13 +806,6 @@ impl<T: FrameTransform> FrameWriter<T> {
             }
             _ => total,
         })
-    }
-
-    fn hook_up(&mut self) {
-        if let Some(hook) = self.hook {
-            self.hooked
-                .get_or_insert_with(|| Box::new(Hooked::new(hook)));
-        }
     }
 
     fn end_batch(&mut self) {
@@ -879,7 +871,6 @@ impl<T: FrameTransform> FrameWriter<T> {
 
     pub(crate) fn challenge(&mut self, payload: i64) -> Option<Stop> {
         let state = self.phase()?.state()?;
-        self.hook_up();
         let keep_alive = KeepAlive { payload };
         let FrameBuffers {
             translated: record,
@@ -1006,7 +997,7 @@ impl<T: FrameTransform> FrameWriter<T> {
 }
 
 fn append_packet(
-    hooked: &mut Option<Box<Hooked>>,
+    hooked: &mut Option<Hooked>,
     chunks: &mut FrameChunks,
     packet: &[u8],
     compression: CompressionThreshold,
@@ -1456,7 +1447,13 @@ mod tests {
         assert!(writer.buffers.is_some(), "{name}");
         writer.release_idle_buffers();
         assert!(writer.chunks.encoder.is_none(), "{name}");
-        assert!(writer.hooked.is_none(), "{name}");
+        assert!(
+            writer
+                .hooked
+                .as_ref()
+                .is_none_or(|hooked| !hooked.holds_scratch()),
+            "{name}"
+        );
         assert!(writer.buffers.is_none(), "{name}");
     }
 
