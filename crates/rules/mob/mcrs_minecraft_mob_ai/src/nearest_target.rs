@@ -68,7 +68,12 @@ impl NearestTarget {
         W: GoalWorld + TargetCandidates + ?Sized,
         P: ?Sized,
     {
-        if self.interval > 0 && turn.random(self.gate).below(self.interval.div_ceil(2)) != 0 {
+        if self.interval > 0
+            && turn
+                .random(self.gate)
+                .below(self.interval / 2 + self.interval % 2)
+                != 0
+        {
             return None;
         }
         let range = turn.combat.follow_range;

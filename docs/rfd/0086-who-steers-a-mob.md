@@ -91,7 +91,8 @@ Each change triggers the event `AttackTargetChange`, and an observer can cancel 
 
 A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
 the two differ, the goal stops: a plugin refused the change, or another writer changed the target.
-The goal does not set the target again, so a refused change does not repeat in each evaluation.
+The goal does not keep a refused target. A nearest target goal can ask for it again when its interval
+draw next passes.
 
 The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take them.
 

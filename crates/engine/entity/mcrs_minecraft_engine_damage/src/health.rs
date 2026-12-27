@@ -7,7 +7,8 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_damage::{
-    DamageSource, DyingState, HealthState, HitRecordState, HurtBy, HurtTimersState,
+    DamageSource, DamageTags, DamageTypeRules, DyingState, HealthState, HitRecordState, HurtBy,
+    HurtTimersState,
 };
 use mcrs_minecraft_engine_entity::Player;
 
@@ -205,10 +206,21 @@ impl HealthPartsItem<'_, '_> {
         }
     }
 
-    pub(crate) fn note_attacker(&mut self, source: &DamageSource, tick: u64) {
+    pub(crate) fn note_attacker(
+        &mut self,
+        types: &DamageTypeRules,
+        source: &DamageSource,
+        tick: u64,
+    ) {
         let Some(attacker) = source.cause.causing else {
             return;
         };
+        if types
+            .tags(source.damage_type)
+            .contains(DamageTags::NO_ANGER)
+        {
+            return;
+        }
         self.record
             .reborrow()
             .map_unchanged(|record| &mut record.hurt_by)

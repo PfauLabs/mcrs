@@ -55,6 +55,7 @@ pub(crate) fn update_anger(
         }
         let senses = AngerSenses {
             angry_at: anger.target.and_then(|key| candidates.candidate(key)),
+            stored_target: stored,
             attack_target: valid_target(&candidates, difficulty, stored),
             hurt_by: hits.and_then(HitRecord::hurt_by),
             forgive_dead_players: forgives,

@@ -34,6 +34,7 @@ impl AngerDuration {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngerSenses {
     pub angry_at: Option<Candidate>,
+    pub stored_target: Option<EntityUuid>,
     pub attack_target: Option<EntityUuid>,
     pub hurt_by: Option<HurtBy>,
     pub forgive_dead_players: bool,
@@ -66,8 +67,12 @@ impl Anger {
     ) -> AngerUpdate {
         let before = self.target;
         let dead = senses.angry_at.is_some_and(|angry_at| {
-            !angry_at.flags.contains(PlayerFlags::ALIVE)
-                && (angry_at.kind != EntityType::Player || senses.forgive_dead_players)
+            let ends_anger = if angry_at.kind == EntityType::Player {
+                senses.forgive_dead_players
+            } else {
+                senses.stored_target == Some(angry_at.key)
+            };
+            !angry_at.flags.contains(PlayerFlags::ALIVE) && ends_anger
         });
         if dead {
             return self.stop(senses.hurt_by);
