@@ -6,6 +6,7 @@ use crate::item_rules::{
 };
 use alloc::format;
 use alloc::string::{String, ToString};
+use core::cmp::Ordering;
 use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
@@ -79,9 +80,12 @@ impl KeySubstitute {
         };
         let (namespace, path) = (name.namespace().as_bytes(), name.path().as_bytes());
         let order = |row: &Self| {
-            row.key
-                .bytes()
-                .cmp(namespace.iter().chain(b":").chain(path).copied())
+            let row = row.key.as_bytes();
+            let (head, tail) = row.split_at(row.len().min(namespace.len()));
+            head.cmp(namespace).then_with(|| match tail.split_first() {
+                Some((separator, tail)) => separator.cmp(&b':').then_with(|| tail.cmp(path)),
+                None => Ordering::Less,
+            })
         };
         let start = table.partition_point(|row| order(row).is_lt());
         let rows = table.get(start..).unwrap_or_default();
@@ -177,8 +181,10 @@ impl NbtRules {
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
         let mut rest = text.bytes();
-        split_wire_strings(&mut rest, |string| marked |= self.marks_rewrite(string))
-            .map_err(|_| MALFORMED)?;
+        split_wire_strings(&mut rest, |string| {
+            marked = marked || self.marks_rewrite(string);
+        })
+        .map_err(|_| MALFORMED)?;
         if !marked {
             return Ok(0);
         }
@@ -578,7 +584,7 @@ impl NbtRules {
         let mut reacts = false;
         let mut rest = span;
         let read = split_wire_strings(&mut rest, |string| {
-            reacts |= self.reacts_to(hop, string);
+            reacts = reacts || self.reacts_to(hop, string);
         });
         reacts || read.is_err()
     }
