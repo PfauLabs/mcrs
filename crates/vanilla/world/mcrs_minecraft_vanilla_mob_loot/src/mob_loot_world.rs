@@ -1,9 +1,7 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::Has;
 use bevy_ecs::system::Query;
 use glam::DVec3;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -24,7 +22,6 @@ pub(crate) type Subject = (
     Option<&'static EntityType>,
     Option<&'static Body>,
     Option<&'static Transform>,
-    Has<Player>,
 );
 
 pub(crate) struct MobLootWorld<'a, 'w, 's> {
@@ -37,10 +34,7 @@ impl EntityView for MobLootWorld<'_, '_, '_> {
     type Entity = Entity;
 
     fn entity_type(&self, entity: Entity) -> Option<Id<EntityType>> {
-        let (entity_type, _, _, player) = self.subjects.get(entity).ok()?;
-        if player {
-            return Some(EntityType::Player.id());
-        }
+        let (entity_type, _, _) = self.subjects.get(entity).ok()?;
         entity_type.map(|entity_type| entity_type.id())
     }
 
@@ -48,7 +42,7 @@ impl EntityView for MobLootWorld<'_, '_, '_> {
         if entity == self.died {
             return Some(self.death_position);
         }
-        let (_, body, transform, _) = self.subjects.get(entity).ok()?;
+        let (_, body, transform) = self.subjects.get(entity).ok()?;
         body.map(|body| body.state().position)
             .or_else(|| transform.map(|transform| transform.translation))
     }

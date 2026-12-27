@@ -17,11 +17,10 @@ use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuPar
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -44,6 +43,7 @@ use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Arrival, PlayServer};
+use crate::support::{dropped, read, set_host};
 
 type Held = (Item, u8);
 
@@ -108,23 +108,6 @@ fn held(world: &World, player: Entity) -> Vec<(u16, Held)> {
         .zip(slots.iter())
         .filter_map(|(slot, stack)| Some((slot, read(world, stack?))))
         .collect()
-}
-
-fn read(world: &World, stack: Entity) -> Held {
-    let stack = world.entity(stack);
-    let kind = stack.get::<Kind>().unwrap();
-    let item = Item::from_protocol_id(kind.0).unwrap();
-    (item, stack.get::<Count>().unwrap().get())
-}
-
-fn dropped(world: &mut World) -> Vec<Held> {
-    let stacks: Vec<Entity> = world
-        .query_filtered::<Entity, With<Dropped>>()
-        .iter(world)
-        .collect();
-    let mut dropped: Vec<Held> = stacks.into_iter().map(|stack| read(world, stack)).collect();
-    dropped.sort_unstable();
-    dropped
 }
 
 const CASES: [Case; 10] = [
@@ -418,14 +401,6 @@ fn a_player_killed_by_a_command_in_a_pause_drops_its_inventory() {
         (held(world, player), dropped(world)),
         (case.held.to_vec(), sorted(case.dropped_at_death)),
     );
-}
-
-fn set_host(server: &mut PlayServer, wish: PauseWish) {
-    server
-        .app
-        .world_mut()
-        .resource_mut::<PauseRequest>()
-        .set_host(wish);
 }
 
 #[test]

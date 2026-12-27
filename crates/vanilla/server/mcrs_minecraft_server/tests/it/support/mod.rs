@@ -6,8 +6,10 @@ use std::time::{Duration, Instant};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
+use bevy_ecs::world::World;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
@@ -15,9 +17,13 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
@@ -517,4 +523,29 @@ pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_m
         can_break_text("\"#minecraft:sand\""),
         can_break_text(&format!("[\"{members}\"]")),
     )
+}
+
+pub(crate) fn set_host(server: &mut PlayServer, wish: PauseWish) {
+    server
+        .app
+        .world_mut()
+        .resource_mut::<PauseRequest>()
+        .set_host(wish);
+}
+
+pub(crate) fn read(world: &World, stack: Entity) -> (Item, u8) {
+    let stack = world.entity(stack);
+    let kind = stack.get::<Kind>().unwrap();
+    let item = Item::from_protocol_id(kind.0).unwrap();
+    (item, stack.get::<Count>().unwrap().get())
+}
+
+pub(crate) fn dropped(world: &mut World) -> Vec<(Item, u8)> {
+    let stacks: Vec<Entity> = world
+        .query_filtered::<Entity, With<Dropped>>()
+        .iter(world)
+        .collect();
+    let mut dropped: Vec<(Item, u8)> = stacks.into_iter().map(|stack| read(world, stack)).collect();
+    dropped.sort_unstable();
+    dropped
 }

@@ -75,8 +75,8 @@ pub(crate) fn drop_mob_loot(
         context.origin = Some(death.position);
         context.attacking_entity = causing;
         context.direct_attacking_entity = direct;
-        context.last_damage_player =
-            causing.filter(|&entity| matches!(subjects.get(entity), Ok((.., true))));
+        context.last_damage_player = causing
+            .filter(|&entity| matches!(subjects.get(entity), Ok((Some(&EntityType::Player), ..))));
         context.damage_source = u16::try_from(death.source.damage_type)
             .ok()
             .and_then(|number| Id::checked(number, damage_types))

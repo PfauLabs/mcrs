@@ -3,7 +3,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
-use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::DamageSource;
@@ -11,12 +10,10 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
-use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
@@ -30,7 +27,7 @@ use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::replies;
+use crate::support::{dropped, replies, set_host};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
@@ -137,14 +134,6 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
     server.ticks(operator, 2);
 }
 
-fn dropped(world: &mut World) -> Vec<(Item, u8)> {
-    world
-        .query_filtered::<(&Kind, &Count), With<Dropped>>()
-        .iter(world)
-        .map(|(kind, count)| (Item::from_protocol_id(kind.0).unwrap(), count.get()))
-        .collect()
-}
-
 #[test]
 fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     for case in &CASES {
@@ -189,14 +178,6 @@ fn a_death_by_a_command_in_a_pause_still_drops() {
     set_host(&mut server, PauseWish::Run);
     server.ticks(operator, 3);
     assert_ne!(dropped(server.world_in(server.dim)), []);
-}
-
-fn set_host(server: &mut PlayServer, wish: PauseWish) {
-    server
-        .app
-        .world_mut()
-        .resource_mut::<PauseRequest>()
-        .set_host(wish);
 }
 
 #[test]

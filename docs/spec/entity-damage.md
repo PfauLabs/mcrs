@@ -1130,6 +1130,7 @@ Kind: semantic. Confidence: medium.
   - The equipment is absent. Thus `looting` adds nothing, and a weapon does not cook the meat.
   - The fire state is absent. Thus the meat drops raw.
   - The baby state is absent. Thus each mob drops loot as an adult.
+  - The on-ground flag of the entity is absent. Thus a predicate on this flag fails.
   - The colour and the sheared state of a sheep are absent. Thus a sheep drops no wool.
   - The player record of `player-attack.md`, ATK-CRD-001, and its time window are absent. The last
     damage player is present only when a player is the causing entity of the hit that kills.
