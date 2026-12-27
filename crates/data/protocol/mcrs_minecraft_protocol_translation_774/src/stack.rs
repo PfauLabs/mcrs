@@ -481,7 +481,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters_debug_stick(component)
+        self.special(component).is_some() || self.core.filters(component)
     }
 
     fn value(
@@ -492,10 +492,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.filters_debug_stick(component) {
+        if self.core.filters(component) {
             return self
                 .core
-                .debug_stick(&body::HOVERS, walk, root, input, level);
+                .filter(&body::HOVERS, walk, component, root, input, level);
         }
         match self.special(component) {
             Some(Special::Holder) => self.holder(walk, root, input, level),

@@ -62,7 +62,7 @@ pub(crate) fn item_packets(
         &session.registries.writer.get().holder_ids,
         &mut session.counters.degraded,
     );
-    item_packet(&RULES, route, &mut stacks, rebuilt, body, out).map(|()| true)
+    item_packet(&RULES, HOVERS.keys, route, &mut stacks, rebuilt, body, out).map(|()| true)
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -340,7 +340,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        special(self.core, component).is_some() || self.core.filters_debug_stick(component)
+        special(self.core, component).is_some() || self.core.filters(component)
     }
 
     fn value(
@@ -351,8 +351,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.filters_debug_stick(component) {
-            return self.core.debug_stick(&HOVERS, walk, root, input, level);
+        if self.core.filters(component) {
+            return self
+                .core
+                .filter(&HOVERS, walk, component, root, input, level);
         }
         match (special(self.core, component), self.hop()) {
             (Some(Special::EntityData), Direction::Down) => {

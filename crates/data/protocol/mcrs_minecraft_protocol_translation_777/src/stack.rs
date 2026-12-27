@@ -245,7 +245,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             self.native(component),
             Some(TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE)
         ) || self.core.nbt_component(&HOVERS, component).is_some()
-            || self.core.filters_debug_stick(component)
+            || self.core.filters(component)
     }
 
     fn value(
@@ -256,8 +256,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.filters_debug_stick(component) {
-            return self.core.debug_stick(&HOVERS, walk, root, input, level);
+        if self.core.filters(component) {
+            return self
+                .core
+                .filter(&HOVERS, walk, component, root, input, level);
         }
         match self.native(component) {
             Some(TOOLTIP_DISPLAY) => self.tooltip(walk, root, input, level),

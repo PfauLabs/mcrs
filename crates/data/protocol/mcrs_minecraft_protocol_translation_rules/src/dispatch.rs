@@ -33,7 +33,6 @@ use crate::walk::walk;
 
 const STOPS_SOURCE: u8 = 1;
 const STOPS_SOUND: u8 = 2;
-const ITEM: &str = "minecraft:item";
 
 pub struct Ctx<'c, S> {
     pub hop: &'c HopContext,
@@ -318,25 +317,6 @@ pub fn stop_sound<S>(
             Ok(())
         })
         .map(Handled::edited)
-}
-
-pub fn item_cooldown<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    table: &[KeySubstitute],
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let mut input = frame.body;
-    let group = <&str>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let Some(row) = KeySubstitute::of(table, group, ITEM) else {
-        return Ok(Handled::Pass);
-    };
-    c.out.edit(target, frame.body, |e| {
-        let field = e.read::<&str>()?;
-        e.replace(&field, &row.substitute)?;
-        e.read::<VarInt>().map(drop)
-    })?;
-    Ok(Handled::Done)
 }
 
 pub fn block_entity_data(
@@ -649,7 +629,15 @@ fn items<S>(
         rebuilt,
         out,
     } = ctx.down_walk();
-    item_packet(hop.stacks, route, &mut stacks, rebuilt, frame.body, out)?;
+    item_packet(
+        hop.stacks,
+        hop.hovers.keys,
+        route,
+        &mut stacks,
+        rebuilt,
+        frame.body,
+        out,
+    )?;
     Ok(Handled::Done)
 }
 

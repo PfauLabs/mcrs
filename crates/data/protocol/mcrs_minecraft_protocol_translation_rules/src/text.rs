@@ -41,6 +41,7 @@ const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
 const HIDDEN_COMPONENTS: &str = "hidden_components";
+const COOLDOWN_GROUP: &str = "cooldown_group";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
 const LOCK: &str = "minecraft:lock";
@@ -109,6 +110,10 @@ impl KeySubstitute {
                     .find(|row| registry == ITEM && row.registry == BLOCK)
             })
     }
+}
+
+pub(crate) fn cooldown_group(keys: &[KeySubstitute], group: &str) -> Option<&'static str> {
+    KeySubstitute::of(keys, group, ITEM).map(|row| row.substitute)
 }
 
 #[must_use]
@@ -528,6 +533,17 @@ impl NbtRules {
             .iter()
             .find(|conversion| Some(conversion.place) == place)
             .map_or(Ok(0), |conversion| (conversion.convert)(hop, value))
+    }
+
+    fn cooldown(&self, value: &mut NbtTag) {
+        let NbtTag::Compound(cooldown) = value else {
+            return;
+        };
+        if let Some(NbtTag::String(group)) = child_mut(cooldown, COOLDOWN_GROUP)
+            && let Some(substitute) = cooldown_group(self.keys, group)
+        {
+            *group = substitute.to_string();
+        }
     }
 
     fn hidden_components(&self, display: &mut NbtTag) {
@@ -993,6 +1009,9 @@ impl SavedSink for Walker<'_> {
         }
         let stick = component == Some(DataComponentType::DebugStickState);
         let place = component.map(Place::Component);
+        if self.hop == Direction::Down && component == Some(DataComponentType::UseCooldown) {
+            self.rules.cooldown(value);
+        }
         let converted = if stick {
             self.rules.debug_stick(self.hop, value)
         } else {

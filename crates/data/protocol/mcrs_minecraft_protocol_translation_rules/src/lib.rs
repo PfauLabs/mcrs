@@ -71,7 +71,6 @@ pub use dispatch::down;
 pub use dispatch::dropped;
 pub use dispatch::explode;
 pub use dispatch::hidden_window;
-pub use dispatch::item_cooldown;
 pub use dispatch::level_event;
 pub use dispatch::level_particles;
 pub use dispatch::section_blocks_update;

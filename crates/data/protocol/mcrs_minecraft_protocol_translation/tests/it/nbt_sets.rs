@@ -201,6 +201,97 @@ fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
     );
 }
 
+const COOLDOWN_GROUPS: [(i32, &str, &str); 9] = [
+    (769, "minecraft:blue_egg", "minecraft:egg"),
+    (
+        770,
+        "minecraft:black_harness",
+        "minecraft:leather_horse_armor",
+    ),
+    (
+        771,
+        "minecraft:music_disc_lava_chicken",
+        "minecraft:music_disc_13",
+    ),
+    (772, "minecraft:acacia_shelf", "minecraft:acacia_planks"),
+    (
+        773,
+        "minecraft:camel_husk_spawn_egg",
+        "minecraft:camel_spawn_egg",
+    ),
+    (774, "minecraft:golden_dandelion", "minecraft:dandelion"),
+    (
+        775,
+        "minecraft:music_disc_bounce",
+        "minecraft:music_disc_13",
+    ),
+    (776, "minecraft:black_cushion", "minecraft:black_carpet"),
+    (777, "minecraft:ice_ball", "minecraft:snowball"),
+];
+
+fn cooled_stack(protocol: i32, group: &str) -> Vec<u8> {
+    let mut stack = Vec::new();
+    for value in [
+        1,
+        id(protocol, "minecraft:item", "minecraft:stick"),
+        1,
+        0,
+        id(
+            protocol,
+            "minecraft:data_component_type",
+            "minecraft:use_cooldown",
+        ),
+    ] {
+        VarInt(value).encode(&mut stack).unwrap();
+    }
+    1.5f32.encode(&mut stack).unwrap();
+    Some(group).encode(&mut stack).unwrap();
+    stack
+}
+
+fn cooldown(group: &str) -> Vec<u8> {
+    let mut body = Vec::new();
+    group.encode(&mut body).unwrap();
+    VarInt(20).encode(&mut body).unwrap();
+    body
+}
+
+fn cooled_lock(group: &str) -> NbtTag {
+    let cooldown = compound(vec![
+        ("seconds", NbtTag::Float(1.5)),
+        ("cooldown_group", NbtTag::String(group.to_owned())),
+    ]);
+    compound(vec![(
+        "components",
+        compound(vec![("minecraft:use_cooldown", cooldown)]),
+    )])
+}
+
+#[test]
+fn a_cooldown_group_follows_the_substitute_of_its_item_in_every_form() {
+    for (client, source, substitute) in COOLDOWN_GROUPS {
+        assert_eq!(
+            sent(client, play_clientbound::COOLDOWN, cooldown(source)),
+            cooldown(substitute),
+            "packet, client {client}"
+        );
+        assert_eq!(
+            sent(
+                client,
+                play_clientbound::SET_CURSOR_ITEM,
+                cooled_stack(778, source)
+            ),
+            cooled_stack(client, substitute),
+            "network form, client {client}"
+        );
+        assert_eq!(
+            sent_lock(client, &cooled_lock(source)),
+            cooled_lock(substitute),
+            "NBT form, client {client}"
+        );
+    }
+}
+
 const DATA_COMPONENTS: [(&str, &str, &str); 3] = [
     (
         "minecraft:entity_data",
