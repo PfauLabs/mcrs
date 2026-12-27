@@ -8,6 +8,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_utils::Parallel;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
@@ -21,6 +22,7 @@ use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_path::Path;
+use mcrs_minecraft_pathfind::FighterHealth;
 use mcrs_minecraft_pathfind::GroundEvaluator;
 use mcrs_minecraft_pathfind::MobInputs;
 use mcrs_minecraft_pathfind::SearchLimits;
@@ -36,6 +38,7 @@ use crate::search_queue::SearchQueue;
 use crate::search_traces::SearchTraces;
 use crate::steer::control_input;
 use crate::steer::steer;
+use crate::walker::SensesItem;
 use crate::walker::Walker;
 use crate::walker::WalkerBody;
 use crate::walker::WalkerItem;
@@ -71,7 +74,7 @@ pub(crate) fn search_paths(
     mut walkers: Query<Walker>,
     mut turns: Local<EntityHashMap<Option<QueuedSearch>>>,
     mut buffers: Local<Parallel<SearchBuffers>>,
-    difficulty: Option<Res<WorldDifficulty>>,
+    difficulty: Res<WorldDifficulty>,
     traces: Option<ResMut<SearchTraces>>,
 ) {
     turns.clear();
@@ -88,11 +91,7 @@ pub(crate) fn search_paths(
     };
     let pass = SearchPass {
         tick,
-        difficulty: difficulty
-            .as_deref()
-            .copied()
-            .unwrap_or_default()
-            .difficulty(),
+        difficulty: difficulty.difficulty(),
         blocks: &blocks,
         tables: &tables,
         tracing: if traces.is_some() {
@@ -138,7 +137,8 @@ impl SearchPass<'_> {
         let navigation = walker.navigation.into_inner();
         let walk = walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
-            let found = self.find(&blocks, &body, search, buffers);
+            let fighter = fighter_health(&walker.senses);
+            let found = self.find(&blocks, &body, fighter, search, buffers);
             walk.accept(
                 navigation,
                 found.then_some(&mut buffers.path),
@@ -162,6 +162,7 @@ impl SearchPass<'_> {
         &self,
         blocks: &MobBlocks<'_>,
         walker: &WalkerBody<'_>,
+        fighter: Option<FighterHealth>,
         search: &QueuedSearch,
         buffers: &mut SearchBuffers,
     ) -> bool {
@@ -185,7 +186,7 @@ impl SearchPass<'_> {
         if let Some(malus) = walker.malus {
             mob.path.malus = malus.clone();
         }
-        mob.fall_limit = fall_limit(walker.health_above_third, self.difficulty);
+        mob.fall_limit = fall_limit(fighter, self.difficulty);
         let region = SearchRegion::new(
             mob.path.block_position,
             search.length,
@@ -212,4 +213,12 @@ impl SearchPass<'_> {
         )
         .is_some()
     }
+}
+
+fn fighter_health(senses: &SensesItem<'_, '_>) -> Option<FighterHealth> {
+    senses.attack_target?.get()?;
+    Some(FighterHealth {
+        health: senses.health?.state().health,
+        max_health: senses.attribute(Attribute::MaxHealth),
+    })
 }

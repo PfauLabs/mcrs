@@ -31,6 +31,7 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -53,8 +54,13 @@ impl<const X: i32> MobAi for Walk<X> {
         }
     }
 
-    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
-    where
+    fn evaluate<W, P>(
+        &mut self,
+        _: &Turn<'_, W, P>,
+        _: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut TargetScratch,
+    ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
@@ -196,8 +202,13 @@ impl MobAi for Stare {
         }
     }
 
-    fn evaluate<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, intents: &mut Intents)
-    where
+    fn evaluate<W, P>(
+        &mut self,
+        _: &Turn<'_, W, P>,
+        _: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut TargetScratch,
+    ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {

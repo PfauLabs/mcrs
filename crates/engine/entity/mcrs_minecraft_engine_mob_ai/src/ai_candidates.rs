@@ -14,15 +14,15 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Candidate;
-use mcrs_minecraft_mob_ai::CandidateFlags;
+use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::TargetCandidates;
 
-use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
+use crate::ai_players::player_row;
 
 #[derive(SystemParam)]
 pub(crate) struct AiCandidates<'w, 's> {
-    grid: Option<Res<'w, BodyGrid>>,
+    grid: Res<'w, BodyGrid>,
     index: Res<'w, EntityIndex>,
     players: Players<'w, 's>,
     bodies: Query<
@@ -43,17 +43,25 @@ impl AiCandidates<'_, '_> {
         self.index.get(key)
     }
 
-    fn mob(&self, key: EntityUuid) -> Option<Candidate> {
-        let (&kind, body, attributes, target, dying) = self.bodies.get(self.entity(key)?).ok()?;
+    fn mob(
+        &self,
+        key: EntityUuid,
+        entity: Entity,
+        wanted: impl FnOnce(EntityType) -> bool,
+    ) -> Option<Candidate> {
+        let (&kind, body, attributes, target, dying) = self.bodies.get(entity).ok()?;
+        if !wanted(kind) {
+            return None;
+        }
         Some(Candidate {
             key,
             kind,
             position: body.state().position,
             eye_height: body_dimensions(kind, attributes)?.eye_height,
             flags: if dying {
-                CandidateFlags::NONE
+                PlayerFlags::NONE
             } else {
-                CandidateFlags::ALIVE
+                PlayerFlags::ALIVE
             },
             visibility: 1.0,
             attack_target: target.and_then(|target| target.get()),
@@ -63,19 +71,17 @@ impl AiCandidates<'_, '_> {
 
 impl TargetCandidates for AiCandidates<'_, '_> {
     fn candidate(&self, key: EntityUuid) -> Option<Candidate> {
-        AiPlayers(&self.players)
-            .player(key)
-            .map(Candidate::from)
-            .or_else(|| self.mob(key))
+        let entity = self.entity(key)?;
+        match self.players.get(entity) {
+            Ok(player) => Some(player_row(player).into()),
+            Err(_) => self.mob(key, entity, |_| true),
+        }
     }
 
     fn each_of_types(&self, bounds: Aabb, types: &[EntityType], mut each: impl FnMut(Candidate)) {
-        let Some(grid) = &self.grid else {
-            return;
-        };
-        grid.rows_in(bounds, |row| {
-            if let Some(candidate) = self.mob(row.key)
-                && types.contains(&candidate.kind)
+        self.grid.rows_in(bounds, |row| {
+            if let Some(entity) = self.entity(row.key)
+                && let Some(candidate) = self.mob(row.key, entity, |kind| types.contains(&kind))
             {
                 each(candidate);
             }

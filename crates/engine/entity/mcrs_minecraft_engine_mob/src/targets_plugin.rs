@@ -14,7 +14,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use crate::AttackTarget;
 use crate::AttackTargetChange;
 use crate::AttackTargetRequest;
-use crate::TargetCause;
+use crate::ExpectedTarget;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AttackTargetPlugin;
@@ -37,30 +37,38 @@ impl Plugin for AttackTargetPlugin {
 fn apply_target_requests(
     mut requests: MessageReader<AttackTargetRequest>,
     mobs: Query<&EntityUuid>,
-    mut sorted: Local<Vec<(EntityUuid, AttackTargetRequest)>>,
+    mut sorted: Local<Vec<(EntityUuid, usize, AttackTargetRequest)>>,
     mut commands: Commands,
 ) {
     sorted.extend(
         requests
             .read()
-            .filter_map(|&request| Some((*mobs.get(request.mob).ok()?, request))),
+            .enumerate()
+            .filter_map(|(arrival, &request)| {
+                Some((*mobs.get(request.mob).ok()?, arrival, request))
+            }),
     );
-    sorted.sort_by_key(|(mob, _)| *mob);
-    for (_, request) in sorted.drain(..) {
+    sorted.sort_unstable_by_key(|(mob, arrival, _)| (*mob, *arrival));
+    for (_, _, request) in sorted.drain(..) {
         commands.queue(move |world: &mut World| request.apply(world));
     }
 }
 
 impl AttackTargetRequest {
     pub fn apply(self, world: &mut World) {
-        let Self { mob, target, cause } = self;
+        let Self {
+            mob,
+            target,
+            expected,
+            cause,
+        } = self;
         let from = world
             .get::<AttackTarget>(mob)
             .copied()
             .unwrap_or_default()
             .get();
-        let taken = cause == TargetCause::Alert && from.is_some() && target.is_some();
-        if from == target || taken {
+        let outdated = matches!(expected, ExpectedTarget::Stored(stored) if stored != from);
+        if from == target || outdated {
             return;
         }
         let mut change = AttackTargetChange {

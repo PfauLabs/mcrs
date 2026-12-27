@@ -14,6 +14,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -53,6 +54,7 @@ impl Plugin for MobNavigationPlugin {
             app.add_plugins(MobPlugin);
         }
         app.init_resource::<PathBudget>();
+        app.init_resource::<WorldDifficulty>();
         app.init_resource::<SearchQueue>();
         app.init_resource::<ShapeChanges>();
         app.add_message::<BlockPlaced>();

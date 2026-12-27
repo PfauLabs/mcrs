@@ -13,11 +13,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_player::ArmourSlot;
+use mcrs_minecraft_mob_ai::Concealment;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
-use mcrs_minecraft_mob_combat::Concealment;
-use mcrs_minecraft_mob_combat::visibility_factor;
+use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_pose::Pose;
@@ -37,7 +37,7 @@ pub(crate) type Players<'w, 's> = Query<'w, 's, PlayerData, With<Player>>;
 
 pub(crate) struct AiPlayers<'q, 'w, 's>(pub(crate) &'q Players<'w, 's>);
 
-type PlayerItem<'a> = <PlayerData as QueryData>::Item<'a, 'a>;
+pub(crate) type PlayerItem<'a> = <PlayerData as QueryData>::Item<'a, 'a>;
 
 impl AiPlayers<'_, '_, '_> {
     pub(crate) fn qualified_within(&self, position: DVec3, reach: f64) -> bool {
@@ -45,13 +45,6 @@ impl AiPlayers<'_, '_, '_> {
             player_flags(mode, health).is_qualified()
                 && transform.translation.distance_squared(position) < reach * reach
         })
-    }
-
-    pub(crate) fn player(&self, key: EntityUuid) -> Option<PlayerRow> {
-        self.0
-            .iter()
-            .find(|(_, uuid, ..)| **uuid == key)
-            .map(player_row)
     }
 }
 
@@ -61,7 +54,7 @@ impl PlayerRows for AiPlayers<'_, '_, '_> {
     }
 }
 
-fn player_row(
+pub(crate) fn player_row(
     (owner, uuid, transform, mode, health, body, effects, slots): PlayerItem<'_>,
 ) -> PlayerRow {
     PlayerRow {

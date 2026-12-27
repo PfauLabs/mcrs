@@ -1,6 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
+use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
@@ -20,6 +21,7 @@ impl TargetOutbox {
             let request = |target| AttackTargetRequest {
                 mob,
                 target,
+                expected: ExpectedTarget::Any,
                 cause: TargetCause::Goal,
             };
             if let TargetIntent::Replace(target) = intent

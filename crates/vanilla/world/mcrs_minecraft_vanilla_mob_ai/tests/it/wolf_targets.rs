@@ -8,33 +8,26 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
-use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
-use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetChange;
-use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::EntityIndex;
+use mcrs_minecraft_engine_mob::MobExtras;
+use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
-use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_entity::attribute_bases;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
-use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
 const ATTACKER: u128 = 100;
@@ -147,30 +140,20 @@ impl Scene {
 }
 
 fn spawn_mob(scene: &mut TestScene, key: u128, kind: EntityType, at: DVec3) -> Entity {
-    let world = scene.app.world_mut();
-    let id = EntityId(u32::try_from(key).unwrap());
-    let entity = world.spawn((Age::new(0), MotionId(id))).id();
-    spawn_server_body(
-        world.commands().entity(entity),
-        EntityUuid::from_u128(key),
-        kind,
-        mob_body(at),
-    );
-    world.commands().entity(entity).insert(Mob {
-        looks: MobLooks::default(),
-        tags: Vec::new(),
+    scene.app.world_mut().write_message(MobSpawnRequest {
+        entity_type: kind,
+        position: at,
+        uuid: key,
+        setup: SpawnSetup::None,
+        extras: MobExtras::default(),
     });
-    let bases = attribute_bases(kind).expect("a living type has attribute bases");
-    spawn_attributes(
-        world.commands().entity(entity),
-        AttributeInstances::new(bases),
-    );
-    spawn_health(
-        world.commands().entity(entity),
-        InitialHealth::new(type_max_health(kind)),
-    );
-    world.flush();
-    entity
+    scene.step();
+    scene
+        .app
+        .world()
+        .resource::<EntityIndex>()
+        .get(EntityUuid::from_u128(key))
+        .expect("the server spawns a mob of this type")
 }
 
 #[test]

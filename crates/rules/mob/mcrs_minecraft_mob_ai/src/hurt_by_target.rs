@@ -1,7 +1,7 @@
+use crate::GoalWorld;
+use crate::TargetCandidates;
+use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::GoalWorld;
-use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::AlertIntent;
 use mcrs_minecraft_mob_view::Intents;
 
@@ -10,6 +10,12 @@ use crate::TargetGoal;
 use crate::combat_test::combat_test;
 
 const UNSEEN_LIMIT: u32 = 150;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HurtAlert {
+    Others,
+    Nobody,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct HurtByTarget {
@@ -34,15 +40,22 @@ impl HurtByTarget {
         self.attacker.is_some()
     }
 
-    pub fn start<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
+    pub fn start<W: ?Sized, P: ?Sized>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        alerted: HurtAlert,
+        intents: &mut Intents,
+    ) {
         let (Some(attacker), Some(hurt_by)) = (self.attacker, turn.combat.hurt_by) else {
             return;
         };
         self.kept_attack_time = hurt_by.tick;
-        intents.alert = Some(AlertIntent {
-            attacker,
-            range: turn.combat.follow_range,
-        });
+        if alerted == HurtAlert::Others {
+            intents.alert = Some(AlertIntent {
+                attacker,
+                range: turn.combat.follow_range,
+            });
+        }
         self.base.start(attacker, intents);
     }
 

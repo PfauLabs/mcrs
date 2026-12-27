@@ -110,11 +110,9 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
     mob.insert_if_new(MobGoals::default());
     match mind.temperament() {
         Temperament::Passive => {}
-        Temperament::Hostile => {
-            mob.insert_if_new(AttackTarget::default());
-        }
-        Temperament::Neutral => {
-            mob.insert_if_new((AttackTarget::default(), Anger::default()));
+        Temperament::Neutral(duration) => {
+            mob.insert_if_new((AttackTarget::default(), Anger::default()))
+                .insert(duration);
         }
     }
     if let Ok((mut goals, navigation)) =

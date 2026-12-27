@@ -21,6 +21,7 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::BodyGridRequest;
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
@@ -86,6 +87,7 @@ where
             app.add_plugins(MobNavigationPlugin);
         }
         app.init_resource::<WorldSeed>();
+        app.init_resource::<WorldDifficulty>();
         if !app.is_plugin_added::<AttackTargetPlugin>() {
             app.add_plugins(AttackTargetPlugin);
         }

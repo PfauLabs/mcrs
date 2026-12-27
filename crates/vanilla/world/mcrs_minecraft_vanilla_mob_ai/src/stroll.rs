@@ -1,7 +1,12 @@
 use glam::DVec3;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::Turn;
+use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
+use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::PathOrder;
+use mcrs_minecraft_mob_view::PathTarget;
+use mcrs_voxel::BlockPos;
 
 use crate::parts::STROLL_SEARCH;
 use crate::parts::STROLL_WAIT;
@@ -12,7 +17,15 @@ const STROLL_CHANCE: f64 = 1.0 / 60.0;
 
 const STROLL_IDLE_LIMIT: u32 = 100;
 
+pub(crate) const STROLL_SPEED: f32 = 1.0;
+
 pub(crate) const IDLE_RESET_RANGE: f64 = 32.0;
+
+pub(crate) fn walk_to(intents: &mut Intents, destination: DVec3, speed: f32) {
+    let mut order = PathOrder::to(PathTarget::Block(BlockPos::from(destination)));
+    order.speed_modifier = speed;
+    intents.path = Some(PathIntent::Go(order));
+}
 
 fn stroll_is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
     let view = turn.view;

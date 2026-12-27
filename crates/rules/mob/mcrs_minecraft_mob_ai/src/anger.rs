@@ -11,6 +11,7 @@ pub struct Anger {
     pub target: Option<EntityUuid>,
 }
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AngerDuration {
     pub shortest: u32,

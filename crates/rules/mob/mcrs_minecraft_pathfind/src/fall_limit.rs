@@ -1,12 +1,21 @@
 use mcrs_minecraft_core::Difficulty;
 
-const SAFE_FALL: i32 = 3;
+pub(crate) const SAFE_FALL: i32 = 3;
+
+const SPARE_HEALTH_SHARE: f32 = 0.33;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FighterHealth {
+    pub health: f32,
+    pub max_health: f64,
+}
 
 #[must_use]
-pub fn fall_limit(health_above_third: Option<f32>, difficulty: Difficulty) -> i32 {
-    let Some(spare) = health_above_third else {
+pub fn fall_limit(fighter: Option<FighterHealth>, difficulty: Difficulty) -> i32 {
+    let Some(FighterHealth { health, max_health }) = fighter else {
         return SAFE_FALL;
     };
+    let spare = health - max_health as f32 * SPARE_HEALTH_SHARE;
     let steps_below_hard = match difficulty {
         Difficulty::Peaceful => 3,
         Difficulty::Easy => 2,

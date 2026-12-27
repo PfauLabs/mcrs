@@ -1,10 +1,10 @@
-use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
+use mcrs_minecraft_mob_ai::visible_reach;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
@@ -86,17 +86,13 @@ fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     range: f64,
 ) -> Option<PlayerRow> {
     let view = turn.view;
-    let eye = DVec3::new(
-        view.position.x,
-        view.position.y + f64::from(view.eye_height),
-        view.position.z,
-    );
+    let eye = view.eye();
     let mut best: Option<(f64, PlayerRow)> = None;
     for row in turn.players.players() {
         if !row.is_qualified() || row.vehicle == Some(view.key) {
             continue;
         }
-        let reach = (range * f64::from(row.visibility)).max(2.0);
+        let reach = visible_reach(range, row.visibility);
         if row.position.distance_squared(view.position) > reach * reach {
             continue;
         }

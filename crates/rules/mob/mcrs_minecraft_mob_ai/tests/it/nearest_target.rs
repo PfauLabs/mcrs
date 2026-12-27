@@ -5,23 +5,23 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::Part;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::CombatFacts;
+use mcrs_minecraft_mob_ai::Concealment;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
+use mcrs_minecraft_mob_ai::Keep;
+use mcrs_minecraft_mob_ai::NearestTarget;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
+use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::TargetFilter;
+use mcrs_minecraft_mob_ai::TargetScratch;
+use mcrs_minecraft_mob_ai::TargetSet;
 use mcrs_minecraft_mob_ai::Turn;
-use mcrs_minecraft_mob_combat::Concealment;
-use mcrs_minecraft_mob_combat::Keep;
-use mcrs_minecraft_mob_combat::NearestTarget;
-use mcrs_minecraft_mob_combat::Sight;
-use mcrs_minecraft_mob_combat::TargetFilter;
-use mcrs_minecraft_mob_combat::TargetSet;
-use mcrs_minecraft_mob_combat::visibility_factor;
+use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
@@ -106,16 +106,16 @@ fn found(seen: &[Seen]) -> Option<u128> {
         players: players.as_slice(),
         world: &WallBelowZero,
         combat: CombatFacts {
-            kind: EntityType::Wolf,
             bounds: Aabb::of_body(DVec3::ZERO, 0.6, 0.85),
             follow_range: 16.0,
             difficulty: Difficulty::Normal,
             attack_target: None,
             hurt_by: None,
-            anger: None,
+            angry_at: None,
         },
     };
-    goal.find(&turn).map(|key| key.as_u128())
+    goal.find(&turn, &mut TargetScratch::default())
+        .map(|key| key.as_u128())
 }
 
 #[test]

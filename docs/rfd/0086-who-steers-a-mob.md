@@ -85,14 +85,15 @@ another mob. A mind that does not use the selector has the same target.
 
 The component has one writer. A goal, an alert, the anger state and a plugin each send an
 `AttackTargetRequest`. One system applies the requests after the minds, in the order of the mob UUIDs.
+A request can state the target that it replaces. The writer refuses it when the component has a
+different value. An alert uses this.
 Each change triggers the event `AttackTargetChange`, and an observer can cancel it.
 
 A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
 the two differ, the goal stops: a plugin refused the change, or another writer changed the target.
 The goal does not set the target again, so a refused change does not repeat in each evaluation.
 
-The target goals are in a crate of their own, `mcrs_minecraft_mob_combat`. A passive mob does not take
-them.
+The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take them.
 
 ## Costs
 

@@ -26,10 +26,17 @@ pub enum TargetCause {
     Plugin,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpectedTarget {
+    Any,
+    Stored(Option<EntityUuid>),
+}
+
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AttackTargetRequest {
     pub mob: Entity,
     pub target: Option<EntityUuid>,
+    pub expected: ExpectedTarget,
     pub cause: TargetCause,
 }
 

@@ -45,6 +45,7 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
@@ -94,12 +95,17 @@ impl MobAi for Watched {
         self.goals.goals()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
-    where
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        scratch: &mut TargetScratch,
+    ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.goals.evaluate(turn, goals, intents);
+        self.goals.evaluate(turn, goals, intents, scratch);
         self.seen.push(Seen {
             tick: turn.tick,
             idle_time: turn.view.idle_time,
@@ -344,12 +350,17 @@ impl MobAi for SecondAi {
         self.0.goals()
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
-    where
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        scratch: &mut TargetScratch,
+    ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        self.0.evaluate(turn, goals, intents);
+        self.0.evaluate(turn, goals, intents, scratch);
     }
 }
 

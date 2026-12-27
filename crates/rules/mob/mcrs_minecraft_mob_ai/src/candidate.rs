@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
@@ -11,7 +12,7 @@ pub struct Candidate {
     pub kind: EntityType,
     pub position: DVec3,
     pub eye_height: f32,
-    pub flags: CandidateFlags,
+    pub flags: PlayerFlags,
     pub visibility: f32,
     pub attack_target: Option<EntityUuid>,
 }
@@ -25,43 +26,27 @@ impl Candidate {
 
 impl From<PlayerRow> for Candidate {
     fn from(row: PlayerRow) -> Self {
-        let marks = [
-            (PlayerFlags::ALIVE, CandidateFlags::ALIVE),
-            (PlayerFlags::SPECTATOR, CandidateFlags::SPECTATOR),
-            (PlayerFlags::INVULNERABLE, CandidateFlags::INVULNERABLE),
-        ];
-        let flags = marks
-            .into_iter()
-            .filter(|(flag, _)| row.flags.contains(*flag))
-            .fold(CandidateFlags::NONE, |flags, (_, flag)| flags.union(flag));
         Self {
             key: row.key,
             kind: EntityType::Player,
             position: row.position,
             eye_height: row.eye_height,
-            flags,
+            flags: row.flags,
             visibility: row.visibility,
             attack_target: None,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct CandidateFlags(u8);
-
-impl CandidateFlags {
-    pub const NONE: Self = Self(0);
-    pub const ALIVE: Self = Self(1);
-    pub const SPECTATOR: Self = Self(1 << 1);
-    pub const INVULNERABLE: Self = Self(1 << 2);
-
-    #[must_use]
-    pub(crate) const fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
+pub trait TargetCandidates {
+    fn candidate(&self, _key: EntityUuid) -> Option<Candidate> {
+        None
     }
 
-    #[must_use]
-    pub const fn contains(self, other: Self) -> bool {
-        self.0 & other.0 == other.0
-    }
+    fn each_of_types(&self, _bounds: Aabb, _types: &[EntityType], _each: impl FnMut(Candidate)) {}
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NoTargets;
+
+impl TargetCandidates for NoTargets {}

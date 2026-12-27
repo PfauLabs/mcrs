@@ -41,8 +41,8 @@ pub(crate) struct Walker {
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
-    health: Option<&'static Health>,
-    attack_target: Option<&'static AttackTarget>,
+    pub(crate) health: Option<&'static Health>,
+    pub(crate) attack_target: Option<&'static AttackTarget>,
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
     body: Option<&'static Body>,
@@ -66,7 +66,6 @@ fn part<T>(held: Option<T>) -> Result<T, MissingPart> {
 pub(crate) struct WalkerBody<'a> {
     pub(crate) key: EntityUuid,
     pub(crate) size: Dimensions,
-    pub(crate) health_above_third: Option<f32>,
     pub(crate) head_limits: HeadLimits,
     pub(crate) body: &'a BodyState,
     pub(crate) orientation: OrientationState,
@@ -79,30 +78,24 @@ pub(crate) struct WalkerBody<'a> {
 }
 
 impl SensesItem<'_, '_> {
+    pub(crate) fn attribute(&self, attribute: Attribute) -> f64 {
+        self.attributes
+            .map_or(attribute.definition().default, |attributes| {
+                attributes.instances().value_or_default(attribute)
+            })
+    }
+
     pub(crate) fn body(&self) -> Result<WalkerBody<'_>, MissingPart> {
-        let attribute = |attribute: Attribute| {
-            self.attributes
-                .map_or(attribute.definition().default, |attributes| {
-                    attributes.instances().value_or_default(attribute)
-                })
-        };
         Ok(WalkerBody {
             key: *part(self.key)?,
             size: part(body_dimensions(*part(self.kind)?, self.attributes))?,
-            health_above_third: self
-                .attack_target
-                .and_then(|target| target.get())
-                .and(self.health)
-                .map(|health| {
-                    health.state().health - attribute(Attribute::MaxHealth) as f32 * 0.33
-                }),
             head_limits: self.head_limits.copied().unwrap_or_default(),
             body: part(self.body)?.state(),
             orientation: *part(self.orientation)?.state(),
             malus: self.malus,
-            step_height: attribute(Attribute::StepHeight) as f32,
-            movement_speed: attribute(Attribute::MovementSpeed),
-            follow_range: attribute(Attribute::FollowRange),
+            step_height: self.attribute(Attribute::StepHeight) as f32,
+            movement_speed: self.attribute(Attribute::MovementSpeed),
+            follow_range: self.attribute(Attribute::FollowRange),
             alive: !self.dying,
             held: self.held
                 || self

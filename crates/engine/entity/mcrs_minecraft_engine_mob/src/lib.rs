@@ -19,6 +19,7 @@ pub use mobs::MobSwing;
 pub use targets::AttackTarget;
 pub use targets::AttackTargetChange;
 pub use targets::AttackTargetRequest;
+pub use targets::ExpectedTarget;
 pub use targets::TargetCause;
 pub use targets_plugin::AttackTargetPlugin;
 pub use targets_plugin::AttackTargetSet;

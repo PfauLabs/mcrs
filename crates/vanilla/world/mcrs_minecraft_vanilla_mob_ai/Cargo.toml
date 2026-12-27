@@ -18,7 +18,6 @@ glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_mob_ai.workspace = true
-mcrs_minecraft_mob_combat.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true

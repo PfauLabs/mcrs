@@ -1,12 +1,14 @@
+use crate::GoalWorld;
+use crate::TargetCandidates;
+use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::GoalWorld;
-use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::Turn;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::TargetIntent;
 
+use crate::PlayerFlags;
+use crate::combat_test::can_attack;
 use crate::combat_test::sees;
-use crate::combat_test::still_attackable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Sight {
@@ -25,7 +27,7 @@ impl TargetGoal {
         self.target
     }
 
-    pub(crate) fn start(&mut self, target: EntityUuid, intents: &mut Intents) {
+    pub fn start(&mut self, target: EntityUuid, intents: &mut Intents) {
         self.unseen = 0;
         self.target = Some(target);
         intents.target = Some(match intents.target {
@@ -55,7 +57,10 @@ impl TargetGoal {
             return false;
         };
         let reach = turn.combat.follow_range;
-        if !still_attackable(turn.combat.difficulty, &target)
+        let dead_player =
+            target.kind == EntityType::Player && !target.flags.contains(PlayerFlags::ALIVE);
+        if dead_player
+            || !can_attack(turn.combat.difficulty, &target)
             || target.position.distance_squared(turn.view.position) > reach * reach
         {
             return false;

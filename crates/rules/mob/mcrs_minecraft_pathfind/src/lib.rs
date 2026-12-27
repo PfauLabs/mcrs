@@ -15,6 +15,7 @@ mod search_scratch;
 mod targets;
 
 pub use block_path_type::block_path_type;
+pub use fall_limit::FighterHealth;
 pub use fall_limit::fall_limit;
 pub use ground_evaluator::{GroundEvaluator, MobInputs};
 pub use ground_target::ground_target;

@@ -1,4 +1,4 @@
-use crate::{CombatFacts, GoalWorld, PlayerRows, TargetCandidates};
+use crate::{AngerDuration, CombatFacts, GoalWorld, PlayerRows, TargetCandidates, TargetScratch};
 use mcrs_minecraft_goals::{KeyedGoal, KeyedRandom, MobGoals, Part};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
@@ -19,6 +19,7 @@ pub trait MobAi {
         turn: &Turn<'_, W, P>,
         goals: &mut MobGoals,
         intents: &mut Intents,
+        scratch: &mut TargetScratch,
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;
@@ -27,8 +28,7 @@ pub trait MobAi {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Temperament {
     Passive,
-    Hostile,
-    Neutral,
+    Neutral(AngerDuration),
 }
 
 #[derive(Debug)]

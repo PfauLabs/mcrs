@@ -29,16 +29,14 @@ use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_goals::MobGoals;
-use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_random::WorldSeed;
-
-const HURT_BY_TICKS: u64 = 100;
 
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -55,8 +53,8 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 #[derive(SystemParam)]
 pub(crate) struct Targeting<'w, 's> {
     candidates: AiCandidates<'w, 's>,
-    difficulty: Option<Res<'w, WorldDifficulty>>,
-    outbox: Local<'s, Parallel<TargetOutbox>>,
+    difficulty: Res<'w, WorldDifficulty>,
+    buffers: Local<'s, Parallel<(TargetOutbox, TargetScratch)>>,
     requests: MessageWriter<'w, AttackTargetRequest>,
     alerts: MessageWriter<'w, TargetAlert>,
 }
@@ -106,17 +104,13 @@ pub(crate) fn think_mobs<A>(
     let Targeting {
         candidates,
         difficulty,
-        outbox,
+        buffers,
         requests,
         alerts,
     } = &mut targeting;
     let pass = ThinkPass {
         candidates,
-        difficulty: difficulty
-            .as_deref()
-            .copied()
-            .unwrap_or_default()
-            .difficulty(),
+        difficulty: difficulty.difficulty(),
         tick: now,
         seed: *seed,
         blocks: MobBlocks {
@@ -126,12 +120,15 @@ pub(crate) fn think_mobs<A>(
         players: AiPlayers(&players),
         panic_causes: &panic_causes,
     };
-    let gathering = &**outbox;
+    let gathering = &**buffers;
     thinkers.par_iter_mut().for_each_init(
         || gathering.borrow_local_mut(),
-        |outbox, thinker| pass.think(thinker, outbox),
+        |buffers, thinker| {
+            let (outbox, scratch) = &mut **buffers;
+            pass.think(thinker, outbox, scratch);
+        },
     );
-    for outbox in outbox.iter_mut() {
+    for (outbox, _) in buffers.iter_mut() {
         outbox.send(requests, alerts);
     }
 }
@@ -140,7 +137,12 @@ impl<A> ThinkPass<'_, A>
 where
     A: MobAi + Send + Sync + 'static,
 {
-    fn think(&self, thinker: ThinkerItem<'_, '_, A>, outbox: &mut TargetOutbox) {
+    fn think(
+        &self,
+        thinker: ThinkerItem<'_, '_, A>,
+        outbox: &mut TargetOutbox,
+        scratch: &mut TargetScratch,
+    ) {
         let ThinkerItem {
             entity,
             senses,
@@ -187,23 +189,12 @@ where
             view: &view,
             players: &self.players,
             world: &world,
-            combat: CombatFacts {
-                kind: sensed.combat.kind,
-                bounds: sensed.combat.bounds,
-                follow_range: sensed.combat.follow_range,
-                difficulty: self.difficulty,
-                attack_target: sensed.combat.attack_target,
-                hurt_by: sensed
-                    .combat
-                    .hurt_by
-                    .filter(|hurt_by| self.tick.saturating_sub(hurt_by.tick) <= HURT_BY_TICKS),
-                anger: sensed.combat.anger,
-            },
+            combat: senses.combat_facts(&sensed, self.difficulty, self.tick),
         };
         let mut intents = Intents::default();
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
-        mob_ai.0.evaluate(&turn, goals, &mut intents);
+        mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
         outbox.post(entity, turn.combat.attack_target, &intents);
         goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(look) = &intents.look {

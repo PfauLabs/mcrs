@@ -7,23 +7,23 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::PathOrder;
-use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_voxel::BlockPos;
 
 use crate::goal_names;
 use crate::look_around::LookAroundGoal;
 use crate::look_at_player::LookAtPlayerGoal;
 use crate::panic;
 use crate::stroll::IDLE_RESET_RANGE;
+use crate::stroll::STROLL_SPEED;
 use crate::stroll::stroll_can_continue;
 use crate::stroll::stroll_start_destination;
+use crate::stroll::walk_to;
 
 const PIG_GOALS: [KeyedGoal; 4] = [
     KeyedGoal::new(goal_names::PANIC, 1, ControlFlags::MOVE),
@@ -59,7 +59,6 @@ const STROLL: usize = 1;
 const LOOK_AT_PLAYER: usize = 2;
 const LOOK_AROUND: usize = 3;
 
-const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -95,8 +94,13 @@ impl MobAi for FarmAnimalGoals {
         &PIG_GOALS
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
-    where
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut TargetScratch,
+    ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
@@ -161,10 +165,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PigTurn<'_, '_, '_
                     STROLL_SPEED
                 };
                 if let Some(destination) = self.destination.take() {
-                    let target = PathTarget::Block(BlockPos::from(destination));
-                    let mut order = PathOrder::to(target);
-                    order.speed_modifier = speed;
-                    self.intents.path = Some(PathIntent::Go(order));
+                    walk_to(self.intents, destination, speed);
                 }
             }
             LOOK_AT_PLAYER => self.goals.look_at_player.start(turn),

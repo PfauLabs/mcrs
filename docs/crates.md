@@ -364,8 +364,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### mob
 
-- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its tick count, seed and players, the full evaluation cadence, and the reads of the world and of the players by a goal
-- `mcrs_minecraft_mob_combat`: How a mob chooses its attack target without Bevy: the combat test, the visibility factor, the nearest attackable target goal, the hurt-by target goal and the alert of others
+- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its tick count, seed and players, the full evaluation cadence, the reads of the world and of the players by a goal, and how a mob chooses its attack target
 - `mcrs_minecraft_mob_control`: The per-tick controls of a mob without Bevy: the path follower, the move control, the jump control, the look control and the body rotation
 - `mcrs_minecraft_mob_effect`: The status effects of a living entity without Bevy: the effect, the set of active effects, the add and merge, the tick, the removal, the saved form and the immunity of an entity type
 - `mcrs_minecraft_mob_view`: What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy
