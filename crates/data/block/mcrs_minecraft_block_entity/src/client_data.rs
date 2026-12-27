@@ -20,7 +20,6 @@ pub(crate) enum Fill {
     SignText,
     Air,
     InstanceData,
-    Size,
 }
 
 #[derive(Clone, Copy)]
@@ -408,10 +407,9 @@ impl Fill {
                 NbtTag::Compound(text)
             }
             Fill::Air => NbtTag::from(Block::Air.as_static_str()),
-            Fill::Size => NbtTag::IntArray(vec![0; 3]),
             Fill::InstanceData => {
                 let mut data = NbtCompound::new();
-                data.put("size", Fill::Size.build());
+                data.put("size", NbtTag::IntArray(vec![0; 3]));
                 data.put_byte("ignore_entities", 0);
                 data.put("rotation", "none");
                 data.put("status", "cleared");

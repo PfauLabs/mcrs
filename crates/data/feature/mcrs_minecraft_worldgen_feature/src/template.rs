@@ -9,15 +9,17 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::from_bytes_unnamed;
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, from_tag};
 use mcrs_minecraft_resource::InvalidResourceLocation;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
-use mcrs_minecraft_block_entity::{EMPTY_LABEL, JigsawFront, Joint, SavedBlockEntity, Undecodable};
+use mcrs_minecraft_block_entity::{
+    JigsawFront, Joint, SavedBlockEntity, TrialSpawnerPhase, Undecodable,
+};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::{
@@ -87,6 +89,7 @@ impl std::fmt::Display for PaletteState {
 pub struct ResolvedState {
     pub id: VoxelId,
     pub full_block: bool,
+    pub every_property_applies: bool,
     pub orientation: Option<(Direction, Direction)>,
 }
 
@@ -134,12 +137,7 @@ fn frozen_block(pos: [u16; 3], resolved: &ResolvedState) -> FrozenBlock {
     }
 }
 
-fn template_entity(
-    report_as: Option<&ResourceLocationBuf>,
-    pos: [u16; 3],
-    resolved: &ResolvedState,
-    nbt: &NbtCompound,
-) -> SavedBlockEntity {
+fn placed_compound(pos: [u16; 3], nbt: &NbtCompound) -> NbtCompound {
     let mut compound = nbt.clone();
     compound
         .child_tags
@@ -147,10 +145,24 @@ fn template_entity(
     for (axis, at) in ["x", "y", "z"].into_iter().zip(pos) {
         compound.put_int(axis, i32::from(at));
     }
-    let front = match resolved.orientation {
+    compound
+}
+
+fn jigsaw_front(state: ResolvedState) -> JigsawFront {
+    match state.orientation {
         Some((Direction::Up | Direction::Down, _)) => JigsawFront::Vertical,
         _ => JigsawFront::Horizontal,
-    };
+    }
+}
+
+fn template_entity(
+    report_as: Option<&ResourceLocationBuf>,
+    pos: [u16; 3],
+    resolved: &ResolvedState,
+    nbt: &NbtCompound,
+) -> SavedBlockEntity {
+    let compound = placed_compound(pos, nbt);
+    let front = jigsaw_front(*resolved);
     let (entity, reason) = match SavedBlockEntity::read(compound, |_| front) {
         Ok(entity) => {
             let unmodelled =
@@ -337,12 +349,6 @@ pub enum TemplateError {
         id: ResourceLocationBuf,
         state: String,
     },
-    #[error("{id}: jigsaw at {pos:?}: {what}")]
-    Jigsaw {
-        id: ResourceLocationBuf,
-        pos: [u16; 3],
-        what: String,
-    },
     #[error("{id}: entity {index}: {what}")]
     Entity {
         id: ResourceLocationBuf,
@@ -426,24 +432,6 @@ impl std::str::FromStr for PaletteState {
     }
 }
 
-fn int_or_zero(nbt: &NbtCompound, key: &str) -> i32 {
-    match nbt.get(key) {
-        Some(NbtTag::Byte(v)) => i32::from(*v),
-        Some(NbtTag::Short(v)) => i32::from(*v),
-        Some(NbtTag::Int(v)) => *v,
-        Some(NbtTag::Long(v)) => *v as i32,
-        Some(NbtTag::Float(v)) => *v as i32,
-        Some(NbtTag::Double(v)) => *v as i32,
-        _ => 0,
-    }
-}
-
-fn id_or(nbt: &NbtCompound, key: &str, default: ResourceLocation<'static>) -> ResourceLocationBuf {
-    nbt.get_string(key)
-        .and_then(|text| ResourceLocationBuf::read(text).ok())
-        .unwrap_or_else(|| default.to_buf())
-}
-
 impl Template {
     pub fn freeze(
         &self,
@@ -508,6 +496,7 @@ impl Template {
                     None => other.push((pos, entry, resolved)),
                 }
             }
+            let report_as = frozen.is_empty().then_some(id);
             let mut palette_jigsaws = Vec::new();
             let mut palette_markers = Vec::new();
             let plain = full.iter().chain(&other);
@@ -523,10 +512,9 @@ impl Template {
                 if entry.id.as_str() == Block::StructureBlock.as_static_str() {
                     palette_markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
                 } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
-                    palette_jigsaws.push(jigsaw_block(id, pos, resolved, nbt, resolve)?);
+                    palette_jigsaws.extend(jigsaw_block(report_as, pos, resolved, nbt, resolve));
                 }
             }
-            let report_as = frozen.is_empty().then_some(id);
             let entities = with_nbt.iter().map(|&(pos, _, ref resolved, nbt)| {
                 let entity = template_entity(report_as, pos, resolved, nbt);
                 (frozen_block(pos, resolved), entity)
@@ -636,63 +624,80 @@ impl Template {
 }
 
 fn data_marker(pos: [u16; 3], nbt: &NbtCompound) -> Option<DataMarker> {
-    match nbt.get_string("mode") {
-        Some("SAVE" | "LOAD" | "CORNER") => None,
-        _ => Some(DataMarker {
-            pos,
-            metadata: nbt.get_string("metadata").unwrap_or_default().to_owned(),
-        }),
-    }
+    (nbt.get_string("mode") == Some("DATA")).then(|| DataMarker {
+        pos,
+        metadata: nbt.get_string("metadata").unwrap_or_default().to_owned(),
+    })
+}
+
+#[derive(Deserialize)]
+struct JigsawKeys {
+    name: ResourceLocationBuf,
+    pool: ResourceLocationBuf,
+    target: ResourceLocationBuf,
+    joint: Joint,
+    placement_priority: i32,
+    selection_priority: i32,
+    final_state: String,
 }
 
 fn jigsaw_block(
-    id: &ResourceLocationBuf,
+    report_as: Option<&ResourceLocationBuf>,
     pos: [u16; 3],
     state: ResolvedState,
     nbt: Option<&NbtCompound>,
     resolve: impl Fn(&PaletteState) -> Option<ResolvedState>,
-) -> Result<JigsawBlock, TemplateError> {
-    let jigsaw = |what: String| TemplateError::Jigsaw {
-        id: id.clone(),
-        pos,
-        what,
+) -> Option<JigsawBlock> {
+    let warn = |error: &str| {
+        if let Some(id) = report_as {
+            tracing::warn!(
+                template = %id,
+                kind = %BlockEntityType::Jigsaw.as_static_str(),
+                ?pos,
+                %error,
+                "a jigsaw block of a template is not valid"
+            );
+        }
     };
     let Some(nbt) = nbt else {
-        return Err(jigsaw("missing nbt".into()));
+        warn("it has no compound");
+        return None;
     };
-    let (front, top) = state
-        .orientation
-        .ok_or_else(|| jigsaw("missing orientation".into()))?;
-    let joint = match nbt.get_string("joint") {
-        Some("rollable") => Joint::Rollable,
-        Some("aligned") => Joint::Aligned,
-        _ if front.is_vertical() => Joint::Rollable,
-        _ => Joint::Aligned,
+    let (front, top) = state.orientation?;
+    let mut compound = placed_compound(pos, nbt);
+    compound.child_tags.retain(|(key, _)| key != "components");
+    compound.put_string("id", BlockEntityType::Jigsaw.as_static_str().to_owned());
+    let entry = SavedBlockEntity::read(compound, |_| jigsaw_front(state))
+        .unwrap_or_else(|undecodable| undecodable.kept);
+    let keys = NbtTag::Compound(entry.client_data(TrialSpawnerPhase::Other));
+    let keys: JigsawKeys = from_tag(keys).ok()?;
+    let text = keys.final_state.as_str();
+    let text = text.split_once('{').map_or(text, |(state, _)| state);
+    let replacement = text.parse::<PaletteState>().ok().and_then(|state| {
+        let resolved = resolve(&state).filter(|resolved| resolved.every_property_applies)?;
+        Some((state, resolved.id))
+    });
+    let final_state = match replacement {
+        Some((state, _)) if state.id.as_str() == Block::StructureVoid.as_static_str() => None,
+        Some((_, id)) => Some(id),
+        None => {
+            warn(&format!(
+                "`final_state` {:?} gives no block state",
+                keys.final_state
+            ));
+            None
+        }
     };
-    let final_state = nbt
-        .get_string("final_state")
-        .unwrap_or(Block::Air.as_static_str())
-        .parse::<PaletteState>()
-        .map_err(|e| jigsaw(format!("final_state {e}")))?;
-    let final_state = if final_state.id.as_str() == Block::StructureVoid.as_static_str() {
-        None
-    } else {
-        Some(
-            resolve(&final_state)
-                .ok_or_else(|| jigsaw(format!("unknown final_state {final_state}")))?
-                .id,
-        )
-    };
-    Ok(JigsawBlock {
+    Some(JigsawBlock {
         pos,
         front,
         top,
-        joint,
-        name: id_or(nbt, "name", EMPTY_LABEL),
-        pool: id_or(nbt, "pool", crate::template_pool_keys::EMPTY.location()),
-        target: id_or(nbt, "target", EMPTY_LABEL),
-        placement_priority: int_or_zero(nbt, "placement_priority"),
-        selection_priority: int_or_zero(nbt, "selection_priority"),
+        joint: keys.joint,
+        name: keys.name,
+        pool: keys.pool,
+        target: keys.target,
+        placement_priority: keys.placement_priority,
+        selection_priority: keys.selection_priority,
         final_state,
     })
 }
@@ -818,9 +823,14 @@ pub fn resolve_palette_state(
         .owner(id)
         .and_then(|block| block.value_of(id, "orientation"))
         .and_then(|value| orientation(&value.to_text()));
+    let every_property_applies = blocks.owner(id).is_some_and(|block| {
+        let mut stated = state.properties.iter().flatten();
+        stated.all(|(property, value)| block.with_text(id, property, value) == Some(id))
+    });
     Some(ResolvedState {
         id: VoxelId(id.number()),
         full_block,
+        every_property_applies,
         orientation,
     })
 }
@@ -880,7 +890,7 @@ mod tests {
     }
 
     fn resolve(state: &PaletteState) -> Option<ResolvedState> {
-        if state.id.path().starts_with("unknown") {
+        if state.id.path().is_empty() || state.id.path().starts_with("unknown") {
             return None;
         }
         let properties = state.properties.as_ref();
@@ -891,6 +901,7 @@ mod tests {
         Some(ResolvedState {
             id: VoxelId(id as u16),
             full_block: state.id.path().ends_with("_planks"),
+            every_property_applies: !properties.is_some_and(|p| p.values().any(|v| v == "odd")),
             orientation: properties
                 .and_then(|p| p.get("orientation"))
                 .and_then(|name| orientation(name)),
@@ -1237,45 +1248,56 @@ mod tests {
     }
 
     #[test]
-    fn each_jigsaw_error_is_named() {
-        let freeze = |t: &Template| t.freeze(&id(), &resolve).unwrap_err();
-        let jigsaw = |nbt: Option<NbtCompound>, orientation: &[(&str, &str)]| {
-            template(
-                vec![state("minecraft:jigsaw", orientation)],
-                vec![block([0, 0, 0], 0, nbt)],
-            )
-        };
-        let what = |t: &Template| match freeze(t) {
-            TemplateError::Jigsaw { pos, what, .. } => {
-                assert_eq!(pos, [0, 0, 0]);
-                what
-            }
-            other => panic!("{other}"),
-        };
-        assert_eq!(
-            what(&jigsaw(None, &[("orientation", "north_up")])),
-            "missing nbt"
+    fn no_jigsaw_compound_fails_the_template() {
+        let jigsaw = state("minecraft:jigsaw", &[("orientation", "north_up")]);
+        let id_of = |text: &str| resolve(&state(text, &[])).unwrap().id;
+        let air = Some(id_of("minecraft:air"));
+        let cases = [
+            ("minecraft:stone", Some(id_of("minecraft:stone"))),
+            ("minecraft:stone{a:1}", Some(id_of("minecraft:stone"))),
+            ("minecraft:structure_void", None),
+            ("", None),
+            ("Stone", None),
+            ("minecraft:stone[lit", None),
+            ("minecraft:unknown_block", None),
+            ("minecraft:stone[lit=bogus]", None),
+            ("minecraft:stone[lit=odd]", None),
+        ]
+        .map(|(text, want)| (Some(jigsaw_nbt(&[("final_state", s(text))])), Some(want)));
+        let mut wrong_id = jigsaw_nbt(&[("final_state", NbtTag::Int(1))]);
+        wrong_id.put_string("id", "minecraft:test".to_owned());
+        wrong_id.put("components", NbtTag::Int(5));
+        for (nbt, want) in cases
+            .into_iter()
+            .chain([(Some(wrong_id), Some(air)), (None, None)])
+        {
+            let t = template(vec![jigsaw.clone()], vec![block([0, 0, 0], 0, nbt.clone())]);
+            let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+            let got = manifest.jigsaws[0].first().map(|block| block.final_state);
+            assert_eq!(got, want, "{nbt:?}");
+        }
+    }
+
+    #[test]
+    fn a_jigsaw_reads_its_keys_as_the_block_entity_loads_them() {
+        let t = template(
+            vec![state("minecraft:jigsaw", &[("orientation", "north_up")])],
+            vec![block(
+                [0, 0, 0],
+                0,
+                Some(jigsaw_nbt(&[
+                    ("name", s("a")),
+                    ("placement_priority", NbtTag::Float(-0.5)),
+                    ("selection_priority", NbtTag::Double(1.5)),
+                ])),
+            )],
         );
+        let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+        let block = &manifest.jigsaws[0][0];
+        assert_eq!(block.name, rl!("minecraft:a").to_buf());
         assert_eq!(
-            what(&jigsaw(Some(jigsaw_nbt(&[])), &[])),
-            "missing orientation"
-        );
-        assert!(
-            what(&jigsaw(
-                Some(jigsaw_nbt(&[("final_state", s("minecraft:stone[lit"))])),
-                &[("orientation", "north_up")]
-            ))
-            .starts_with("final_state ")
-        );
-        assert_eq!(
-            what(&jigsaw(
-                Some(jigsaw_nbt(&[(
-                    "final_state",
-                    s("minecraft:stone[lit=bogus]")
-                )])),
-                &[("orientation", "north_up")]
-            )),
-            "unknown final_state minecraft:stone[lit=bogus]"
+            (block.placement_priority, block.selection_priority),
+            (-1, 1)
         );
     }
 
@@ -1367,14 +1389,7 @@ mod tests {
                 vec![structure_block([0, 0, 0], entries)],
             );
             let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
-            assert_eq!(
-                manifest.markers,
-                [[DataMarker {
-                    pos: [0, 0, 0],
-                    metadata: String::new(),
-                }]],
-                "{entries:?}"
-            );
+            assert_eq!(manifest.markers, [[]], "{entries:?}");
         }
     }
 

@@ -1267,6 +1267,7 @@ mod tests {
                 Some(ResolvedState {
                     id: STONE,
                     full_block: true,
+                    every_property_applies: true,
                     orientation: None,
                 })
             })

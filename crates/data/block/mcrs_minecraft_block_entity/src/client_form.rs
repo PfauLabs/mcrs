@@ -18,7 +18,6 @@ use mcrs_minecraft_text::{DialogRef, ItemHover, Text as Component, TextMap};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::client_data::Fill;
 use crate::sign_text::readable;
 use crate::{SignText, Text, Uuid};
 
@@ -53,7 +52,7 @@ pub(crate) struct Field {
 enum Absent {
     Omitted,
     Refused,
-    Filled(Fill),
+    Filled(fn() -> NbtTag),
 }
 
 const fn optional(name: &'static str, form: Form) -> Field {
@@ -72,7 +71,7 @@ const fn required(name: &'static str, form: Form) -> Field {
     }
 }
 
-const fn filled(name: &'static str, form: Form, fill: Fill) -> Field {
+const fn filled(name: &'static str, form: Form, fill: fn() -> NbtTag) -> Field {
     Field {
         name,
         form,
@@ -111,14 +110,12 @@ pub(crate) const SHARED_DATA: Form = Form::Record(&[
 
 pub(crate) const INSTANCE_DATA: Form = Form::Record(&[
     optional("test", STRING),
-    filled("size", Form::Ints(3), Fill::Size),
-    filled("rotation", STRING, Fill::Str("none")),
-    filled(
-        "ignore_entities",
-        Form::Typed(rewritten::<bool>),
-        Fill::Byte(0),
-    ),
-    filled("status", STRING, Fill::Str("cleared")),
+    filled("size", Form::Ints(3), || NbtTag::IntArray(vec![0; 3])),
+    filled("rotation", STRING, || NbtTag::from("none")),
+    filled("ignore_entities", Form::Typed(rewritten::<bool>), || {
+        NbtTag::Byte(0)
+    }),
+    filled("status", STRING, || NbtTag::from("cleared")),
     optional("error_message", Form::Text),
 ]);
 
@@ -196,7 +193,7 @@ fn record(fields: &[Field], held: &NbtCompound, lost: &mut bool) -> Option<NbtTa
             (Some(value), _) => value,
             (None, Absent::Omitted) => continue,
             (None, Absent::Refused) => return None,
-            (None, Absent::Filled(fill)) => fill.build(),
+            (None, Absent::Filled(fill)) => fill(),
         };
         known.put(field.name, value);
     }

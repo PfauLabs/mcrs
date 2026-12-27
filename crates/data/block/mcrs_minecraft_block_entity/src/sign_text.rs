@@ -341,6 +341,21 @@ mod tests {
             &[("messages", Some(r#"[{text:"a",color:"gold"},"b","c","d"]"#))],
         ),
         (
+            "message with a dialog that does not decode",
+            &[(
+                "messages",
+                Some(
+                    r#"[{text:"a",bold:"x",click_event:{action:"show_dialog",dialog:{type:"mcrs:secret"}}},"b","c","d"]"#,
+                ),
+            )],
+            &[(
+                "messages",
+                Some(
+                    r#"[{text:"a",click_event:{action:"show_dialog",dialog:{type:"mcrs:secret"}}},"b","c","d"]"#,
+                ),
+            )],
+        ),
+        (
             "message with an invalid element of extra",
             &[(
                 "messages",
