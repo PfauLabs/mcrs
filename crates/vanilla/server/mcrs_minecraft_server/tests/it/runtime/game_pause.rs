@@ -110,7 +110,7 @@ fn snapshot(server: &mut PlayServer) -> Snapshot {
     let pig = world
         .query_filtered::<&Transform, With<Contacts>>()
         .iter(world)
-        .map(|body| body.translation.y)
+        .map(|transform| transform.translation.y)
         .next()
         .expect("the pig exists");
     let item = world

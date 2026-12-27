@@ -8,7 +8,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity_data::{
     CustomName, DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
 };
-use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_entity_motion::still_entity;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::{ItemFrame, TextDisplay};
@@ -71,7 +71,7 @@ fn a_text_display_of_components_spawns_and_reports_each_change_once() {
         .world_mut()
         .spawn((
             TextDisplay,
-            still_body(uuid, position, OrientationState::facing(90.0, 15.0)),
+            still_entity(uuid, position, OrientationState::facing(90.0, 15.0)),
             DisplayText("Lobby".into_text()),
             TextShadow(true),
             TextAlignment::Left,
@@ -140,7 +140,7 @@ fn an_item_frame_spawns_with_its_front_as_the_spawn_data() {
     let position = DVec3::new(0.0, 3.0, 0.0);
     app.world_mut().spawn((
         ItemFrame,
-        still_body(uuid, position, OrientationState::default()),
+        still_entity(uuid, position, OrientationState::default()),
         Front(Direction::East),
     ));
     assert_eq!(
@@ -191,7 +191,7 @@ fn a_custom_name_reaches_a_client_without_the_tag_as_the_members() {
         .world_mut()
         .spawn((
             ItemFrame,
-            still_body(
+            still_entity(
                 EntityUuid::from_u128(9),
                 DVec3::new(0.0, 3.0, 0.0),
                 OrientationState::default(),

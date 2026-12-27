@@ -162,7 +162,7 @@ pub fn collector(world: &mut World, feet: DVec3, mode: Collect) -> Entity {
             ItemCollector {
                 id: PLAYER_ID,
                 uuid: PLAYER,
-                bounds: Aabb::of_body(feet, 0.6, 1.8),
+                bounds: Aabb::of_entity(feet, 0.6, 1.8),
                 vehicle: None,
                 mode,
             },
@@ -174,7 +174,7 @@ pub fn move_collector(world: &mut World, collector: Entity, feet: DVec3) {
     world
         .get_mut::<ItemCollector>(collector)
         .expect("a collector")
-        .bounds = Aabb::of_body(feet, 0.6, 1.8);
+        .bounds = Aabb::of_entity(feet, 0.6, 1.8);
 }
 
 pub fn items(world: &mut World) -> Vec<(Entity, DVec3, u8, ItemEntity)> {

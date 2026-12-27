@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::Travel;
-use mcrs_minecraft_engine_entity_motion::body_dimensions;
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -64,11 +64,11 @@ fn part<T>(held: Option<T>) -> Result<T, MissingPart> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct WalkerBody<'a> {
+pub(crate) struct WalkerFacts<'a> {
     pub(crate) key: EntityUuid,
     pub(crate) size: Dimensions,
     pub(crate) head_limits: HeadLimits,
-    pub(crate) body: BodyState,
+    pub(crate) state: BodyState,
     pub(crate) orientation: OrientationState,
     pub(crate) malus: Option<&'a MalusTable>,
     pub(crate) step_height: f32,
@@ -79,13 +79,13 @@ pub(crate) struct WalkerBody<'a> {
 }
 
 impl SensesItem<'_, '_> {
-    pub(crate) fn body(&self) -> Result<WalkerBody<'_>, MissingPart> {
+    pub(crate) fn facts(&self) -> Result<WalkerFacts<'_>, MissingPart> {
         let kinematics = part(self.kinematics.as_ref())?;
-        Ok(WalkerBody {
+        Ok(WalkerFacts {
             key: *part(self.key)?,
-            size: part(body_dimensions(*part(self.kind)?, self.attributes))?,
+            size: part(entity_dimensions(*part(self.kind)?, self.attributes))?,
             head_limits: self.head_limits.copied().unwrap_or_default(),
-            body: kinematics.state(),
+            state: kinematics.state(),
             orientation: kinematics.orientation(part(self.body_rotation)?),
             malus: self.malus,
             step_height: attribute_value(self.attributes, Attribute::StepHeight) as f32,

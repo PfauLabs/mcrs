@@ -37,8 +37,8 @@ use crate::motion_collection::step_effects_pending;
 use crate::motion_collection::stray_rescaled;
 use crate::motion_collection::stray_spawned;
 use crate::motion_collection::strays_queued;
-use crate::motion_step::step_server_bodies;
-use crate::motion_step::step_viewer_bodies;
+use crate::motion_step::step_server_entities;
+use crate::motion_step::step_viewer_entities;
 use crate::orb_target::step_orb_targets;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -110,7 +110,7 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
             app.add_plugins(MotionPassPlugin);
         }
         app.init_resource::<Crowding>();
-        app.add_systems(FixedUpdate, step_server_bodies::<S>.in_set(MotionSteps));
+        app.add_systems(FixedUpdate, step_server_entities::<S>.in_set(MotionSteps));
     }
 }
 
@@ -127,6 +127,6 @@ impl<S: BlockSource + 'static> Plugin for ViewerMotionPlugin<S> {
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
         }
-        app.add_systems(FixedUpdate, step_viewer_bodies::<S>.in_set(MotionSteps));
+        app.add_systems(FixedUpdate, step_viewer_entities::<S>.in_set(MotionSteps));
     }
 }

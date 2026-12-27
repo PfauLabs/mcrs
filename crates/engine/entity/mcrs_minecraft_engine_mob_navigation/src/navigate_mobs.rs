@@ -39,7 +39,7 @@ use crate::search_queue::SearchQueue;
 use crate::steer::steer;
 use crate::walker::MissingPart;
 use crate::walker::Walker;
-use crate::walker::WalkerBody;
+use crate::walker::WalkerFacts;
 use crate::walker::WalkerItem;
 
 #[derive(SystemParam)]
@@ -122,11 +122,11 @@ pub(crate) fn navigate_mobs(
 
 impl WalkPass<'_> {
     fn walk(&self, walker: WalkerItem<'_, '_>, commands: &ParallelCommands) {
-        let parts = walker.senses.body().and_then(|body| {
+        let parts = walker.senses.facts().and_then(|facts| {
             let missing = MissingPart(type_name::<(PathWalk, MobControl, Steering)>());
-            Ok((body, walker.drive.ok_or(missing)?))
+            Ok((facts, walker.drive.ok_or(missing)?))
         });
-        let (body, (walk, control, steering)) = match parts {
+        let (facts, (walk, control, steering)) = match parts {
             Ok(parts) => parts,
             Err(MissingPart(part)) => {
                 tracing::error!(
@@ -139,21 +139,21 @@ impl WalkPass<'_> {
                 });
             }
         };
-        let position = body.body.position;
+        let position = facts.state.position;
         let navigation = walker.navigation.into_inner();
         let walk = walk.into_inner();
         walk.begin_tick(navigation, position, self.changes, self.tick);
-        if !body.alive || !self.blocks.takes_step(position, body.held) {
+        if !facts.alive || !self.blocks.takes_step(position, facts.held) {
             return;
         }
-        if let Some(search) = self.search(walker.mob, navigation, walk, &body) {
+        if let Some(search) = self.search(walker.mob, navigation, walk, &facts) {
             self.requests.scope(|requests| requests.push(search));
         } else {
             let control = control.into_inner();
             steer(
                 &self.blocks,
                 self.tick,
-                &body,
+                &facts,
                 navigation,
                 walk,
                 control,
@@ -167,14 +167,14 @@ impl WalkPass<'_> {
         mob: Entity,
         navigation: &mut Navigation,
         path_walk: &mut PathWalk,
-        walker: &WalkerBody<'_>,
+        walker: &WalkerFacts<'_>,
     ) -> Option<QueuedSearch> {
-        let body = &walker.body;
-        let feet = BlockPos::from(body.position);
-        if !body.flags.on_ground && !self.blocks.holds(feet, BlockFlags::FLUID) {
+        let state = &walker.state;
+        let feet = BlockPos::from(state.position);
+        if !state.flags.on_ground && !self.blocks.holds(feet, BlockFlags::FLUID) {
             return None;
         }
-        path_walk.notice_position(navigation, body.position, walker.size.width, self.tick);
+        path_walk.notice_position(navigation, state.position, walker.size.width, self.tick);
         let target = path_walk.target_to_compare(navigation, self.tick)?;
         let request = path_walk.compare(navigation, self.targets.locate(target), self.tick)?;
         let (_, order) = navigation.order()?;

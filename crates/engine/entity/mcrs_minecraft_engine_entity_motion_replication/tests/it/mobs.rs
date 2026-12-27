@@ -12,7 +12,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
@@ -192,17 +192,17 @@ fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_stat
     let pig = (scene.app.world().resource::<EntityIndex>())
         .get(EntityUuid::from_u128(PIG))
         .expect("the pig is indexed");
-    let body = scene.body(pig).expect("the pig has a body");
+    let state = scene.state(pig).expect("the pig has a state");
     assert!(
-        body.velocity.y < 0.0,
+        state.velocity.y < 0.0,
         "the pig starts to fall in its spawn tick"
     );
     assert_eq!(
         first.first(),
         Some(&Seen::Spawn {
             id: FIRST_ID,
-            position: body.position,
-            velocity: body.velocity,
+            position: state.position,
+            velocity: state.velocity,
             health: 10.0,
         }),
         "{first:#?}"
@@ -380,7 +380,7 @@ fn drop_item(scene: &mut TestScene) -> Entity {
             },
         ))
         .id();
-    spawn_server_body(
+    spawn_server_entity(
         world.commands().entity(item),
         EntityUuid::from_u128(7),
         EntityType::Item,

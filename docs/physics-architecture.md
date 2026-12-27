@@ -534,8 +534,8 @@ world and the kernel tables to the pass. After `MotionSteps`, the plugin replace
 A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
-   spawn it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, spawn it with `spawn_body` and the type; the pass of the client reads the type from
+   spawn it with `spawn_server_entity`, which also inserts the `EntityUuid` and the `EntityType`. On a
+   client, spawn it with `spawn_motion` and the type; the pass of the client reads the type from
    `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
    `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
@@ -680,7 +680,7 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 |-------|------|---------|
 | `mcrs_minecraft_collision_shape` (new) | no | boxes, shapes, colliders, the collision table types |
 | `mcrs_minecraft_collision_world` (new) | no | the world view, masks, the world border, the overlay of blocks, the block scan, the support query, the sight ray |
-| `mcrs_minecraft_collision_query` (new) | no | the body view, `Scratch`, the query of PHY-SHP-012, the collision algorithm, step-up |
+| `mcrs_minecraft_collision_query` (new) | no | the entity view, `Scratch`, the query of PHY-SHP-012, the collision algorithm, step-up |
 | `mcrs_minecraft_motion_state` (new) | no | the motion values of an entity: body, flags, attributes, effects, `MotionRow` |
 | `mcrs_minecraft_player_motion_state` (new) | no | `PlayerState` and the teleport rule |
 | `mcrs_minecraft_entity_tick` (new) | no | the move procedure, the travel step, the block effects, ticks, rest, in-air batch |
@@ -696,7 +696,7 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 | `mcrs_minecraft_replication` (extended) | no | the codec for entities that are not players (REPL §7.11) |
 
 A foreign-host anticheat links the crates that `_move_predict` names, `_collision_table` and `_move_validate`,
-implements `CollisionWorld` and `BodyView`, and gives the `Pusher` list of each player.
+implements `CollisionWorld` and `EntityColliders`, and gives the `Pusher` list of each player.
 
 ## 9. Kernel API
 
@@ -719,14 +719,14 @@ pub trait CollisionSection {
 pub struct BlockOverlay<'a, W> { base: &'a W, blocks: &'a FxHashMap<BlockPos, BlockStateId> }
 
 /// The driver picks `BodyGrid` plus `ColliderEnds`.
-pub trait BodyView {
+pub trait EntityColliders {
     fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>); // PHY-SHP-009
     fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>);                     // PHY-RCH-006
     fn position(&self, entity: EntityId) -> Option<PositionRow>;
 }
 
 /// The read-only inputs of every kernel function, passed as one value.
-pub struct View<'a, W, B> { pub world: &'a W, pub bodies: &'a B, pub tables: &'a Tables }
+pub struct View<'a, W, B> { pub world: &'a W, pub colliders: &'a B, pub tables: &'a Tables }
 
 /// A shape that can stop a box: a table shape at a block position, an entity box, or the space
 /// outside the world border. Index-based, so the scratch buffers hold no borrow of the tables.
@@ -774,12 +774,12 @@ pub struct PlayerRotation { pub yaw: f32, pub pitch: f32 }   // raw, never wrapp
 /// PHY-ORD-007 (spectator, passenger and a vehicle that takes a jump, sleep, food, the sprint
 /// window). `input.push` (PHY-PSH-008) adds to the velocity before step 1 of PHY-ORD-001. The
 /// old position and rotation stay with the caller (PHY-ORD-007, PHY-SRV-010 step 7).
-pub fn tick_player<W: CollisionWorld, B: BodyView>(
+pub fn tick_player<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, side: Side, start: &PlayerState, input: &PlayerInput,
     out: &mut PlayerState, actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 );                                          // derives the box from the pose on read
 /// PHY-CMP-023 step 3, on the server copy; step 1 is `server_jump`. Both live in `mcrs_minecraft_move_predict`.
-pub fn server_part<B: BodyView, W: CollisionWorld>(
+pub fn server_part<B: EntityColliders, W: CollisionWorld>(
     view: View<'_, W, B>, state: &mut PlayerState, copy: &ServerCopy<'_>,
     actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 ) -> PushOutcome;
@@ -788,7 +788,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
 /// the age, the phase offset and the rest state from the owned components. `wake` is true when the read zone or the entity
 /// changed since the last tick. The block actions (step, inside, fall, bounce) go to `actions`;
 /// The step appends them to the queue of its thread. The keyed stream joins with the push (K4).
-pub fn tick_entity<W: CollisionWorld, B: BodyView>(
+pub fn tick_entity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, side: Side, moving: Moving<'_>, wake: bool,
     actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 ) -> TickOutcome;
@@ -796,29 +796,29 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
 /// the order of their UUIDs; the crowd draw of PHY-CMP-014 comes from `stream`; with
 /// `max_entity_cramming` 0 only mutual `cap`-nearest pairs push (PHY-CMP-019); a pair that is
 /// too near gets the push of the entity with the lower key (PHY-CMP-027).
-pub fn push_entity<B: BodyView>(
-    bodies: &B, of: &GridRow, rules: &PushRules, stream: &KeyedStream, velocity: &mut DVec3,
+pub fn push_entity<B: EntityColliders>(
+    colliders: &B, of: &GridRow, rules: &PushRules, stream: &KeyedStream, velocity: &mut DVec3,
     scratch: &mut Scratch,
 ) -> PushOutcome;                           // pushed (PHY-SKIP-006), crowd damage, candidates
 /// The in-air batch: four entities of one class whose read zone is in loaded sections of air only
 /// (`in_open_air`); the result equals `tick_entity`, bit for bit.
 pub fn tick_in_air(lanes: [Moving<'_>; 4]) -> [TickOutcome; 4];
 
-pub fn tick_mount_tree<W: CollisionWorld, B: BodyView>(/* a root and its passengers, root first */);
+pub fn tick_mount_tree<W: CollisionWorld, B: EntityColliders>(/* a root and its passengers, root first */);
 
 /// PHY-SHP-012: each collider with its source.
 pub enum QueryVariant { Collision, Placement }      // placement: empty scaffolding and powder
                                                     // snow, no border source
 pub enum ColliderSource { Block { pos: BlockPos, state: BlockStateId }, Entity(EntityId), Border }
 pub struct SourcedCollider { pub collider: Collider, pub source: ColliderSource }
-pub fn query_colliders<W: CollisionWorld, B: BodyView>(
+pub fn query_colliders<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, entity: &QueryEntity, query: Aabb,
     feet: Option<f64>, variant: QueryVariant, out: &mut Vec<SourcedCollider>,
 );
 
 /// PHY-SRV-008: the velocity at the end of an observed player tick. With one horizontal collision
 /// flag, the candidates are `x` clipped, `z` clipped and both clipped.
-pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
+pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, start: &PlayerState, observation: &Observation,
 ) -> VelocityCandidates;                    // up to three, and whether `y` is known
 
@@ -827,17 +827,17 @@ pub fn apply_teleport(state: &mut PlayerState, rotation: &mut PlayerRotation, pa
 
 /// PHY-MOV-001. A `piston` move first passes `limit_piston` (PHY-BLK-002), which the block
 /// domain calls with the sums of the entity for the game tick.
-pub fn move_body<W: CollisionWorld, B: BodyView>(
+pub fn move_entity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, mover: &Mover, body: &mut BodyState, kind: MoverKind, displacement: DVec3,
     scratch: &mut Scratch,
 ) -> MoveOutcome;
 /// PHY-SRV-006: resolves `probe.displacement` for `probe.bounds`, with step-up; changes no state.
-#[must_use] pub fn resolve<W: CollisionWorld, B: BodyView>(
+#[must_use] pub fn resolve<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, probe: &Probe, scratch: &mut Scratch,
 ) -> Resolved;                              // the step-up result keeps the plain displacement
 /// True when a block shape, an entity collider or the border overlaps the box (PHY-BOX-006,
 /// PHY-INP-010, PHY-INP-012); the caller shrinks the box as its rule states.
-#[must_use] pub fn intersects<W: CollisionWorld, B: BodyView>(
+#[must_use] pub fn intersects<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>, entity: &QueryEntity, bounds: Aabb, entities: &mut Vec<EntityCollider>,
 ) -> bool;
 impl Aabb {
@@ -856,7 +856,7 @@ that fill them, and the kernel never reads them. An entry carries the target `En
 `WriterKey`, the write tick, a sequence and the effect; the order never reads the Bevy `Entity`. `BlockOverlay` returns
 no masks for a section with an overlay block, because the masks of the base do not know the overlay.
 
-The kernel functions take one `View` in place of the world, the bodies and the tables, and a
+The kernel functions take one `View` in place of the world, the colliders and the tables, and a
 query returns a `SourcedCollider` in place of a tuple. A function with more than seven inputs
 takes a struct (`Probe`, `Mover`). The behaviour is the same; the change keeps each signature
 short.

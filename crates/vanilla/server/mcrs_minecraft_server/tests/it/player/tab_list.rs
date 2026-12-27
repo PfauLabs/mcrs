@@ -600,7 +600,7 @@ fn a_cell_for_one_viewer_keeps_the_columns_of_all_viewers_in_line() {
 }
 
 #[test]
-fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_body() {
+fn a_skin_and_a_game_mode_of_the_tab_list_leave_the_entry_of_the_entity() {
     let mut watched = Watched::start();
     let near = watched.lobby.server.player(watched.lobby.near);
     let near_entries = |watched: &mut Watched| {

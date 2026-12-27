@@ -6,7 +6,7 @@ use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
 use crate::Physics;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Probe;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
@@ -30,7 +30,7 @@ use mcrs_minecraft_motion_state::MoveFlags;
 
 const MINOR_ANGLE: f32 = 0.139_626_34;
 
-pub fn move_body<W: CollisionWorld, B: BodyView>(
+pub fn move_entity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     mover: &Mover,
     body: &mut BodyState,
@@ -60,7 +60,7 @@ pub fn move_body<W: CollisionWorld, B: BodyView>(
         body.stuck = DVec3::ZERO;
         body.velocity = DVec3::ZERO;
     }
-    let bounds = Aabb::of_body(body.position, mover.width, mover.height);
+    let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
     let entity = mover.query_entity(body);
     if mover.keeps_to_edges
         && mover.shift
@@ -113,7 +113,7 @@ pub fn move_body<W: CollisionWorld, B: BodyView>(
     }
 }
 
-fn find_support<W: CollisionWorld, B: BodyView>(
+fn find_support<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     mover: &Mover,
     body: &mut BodyState,
@@ -124,7 +124,7 @@ fn find_support<W: CollisionWorld, B: BodyView>(
         body.support_missed = false;
         return;
     }
-    let bounds = Aabb::of_body(body.position, mover.width, mover.height);
+    let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
     let entity = mover.query_entity(body);
     let context = ShapeContext {
         entity: &entity,
@@ -189,7 +189,7 @@ fn collide_velocity<W: CollisionWorld>(
     }
     let restitution = if mover.shift { 0.0 } else { mover.restitution };
     let before = body.velocity;
-    let effect = body_offset_block(world, table, body, EFFECT_OFFSET);
+    let effect = entity_offset_block(world, table, body, EFFECT_OFFSET);
     let mut bounced = false;
     if clipped.x {
         body.velocity.x = -before.x * restitution;
@@ -245,7 +245,7 @@ pub fn speed_factor<W: CollisionWorld>(
     let own = table.state(state_at(world, block_at(body.position)));
     let mut factor = own.motion.speed_factor;
     if !own.flags.contains(BlockFlags::OWN_SPEED_FACTOR) && factor == 1.0 {
-        let below = body_offset_block(world, table, body, MOVEMENT_OFFSET);
+        let below = entity_offset_block(world, table, body, MOVEMENT_OFFSET);
         factor = table.state(state_at(world, below)).motion.speed_factor;
     }
     if let Some(efficiency) = efficiency {
@@ -259,11 +259,11 @@ pub(crate) fn friction_below<W: CollisionWorld>(
     table: &CollisionTable,
     body: &BodyState,
 ) -> f32 {
-    let below = body_offset_block(world, table, body, MOVEMENT_OFFSET);
+    let below = entity_offset_block(world, table, body, MOVEMENT_OFFSET);
     table.state(state_at(world, below)).motion.friction
 }
 
-pub fn body_offset_block<W: CollisionWorld>(
+pub fn entity_offset_block<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     body: &BodyState,
@@ -286,7 +286,7 @@ struct Edge<'a> {
     step_height: f32,
 }
 
-fn back_off<W: CollisionWorld, B: BodyView>(
+fn back_off<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     edge: &Edge<'_>,
     d: DVec3,
@@ -324,7 +324,7 @@ fn shorten(value: f64, sign: f64) -> f64 {
     }
 }
 
-fn can_fall<W: CollisionWorld, B: BodyView>(
+fn can_fall<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     edge: &Edge<'_>,
     depth: f64,

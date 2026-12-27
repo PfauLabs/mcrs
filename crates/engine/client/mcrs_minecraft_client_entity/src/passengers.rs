@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyTicks, ClientEntity, Living, Motion, Seat, SeatBody, SeatSlot, SyncedData,
+    KindTicks, ClientEntity, Living, Motion, Seat, SeatVehicle, SeatSlot, SyncedData,
 };
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;
@@ -165,7 +165,7 @@ pub(crate) fn seat_local_player(
     vehicles: Query<(
         &ClientEntity,
         &SyncedData,
-        &BodyTicks,
+        &KindTicks,
         Option<&Living>,
         &Motion,
         &Passengers,
@@ -182,7 +182,7 @@ pub(crate) fn seat_local_player(
         return;
     };
     let seat = Seat::of(
-        SeatBody {
+        SeatVehicle {
             kind: vehicle.kind,
             data: vehicle_data,
             ticks: *ticks,
@@ -195,10 +195,10 @@ pub(crate) fn seat_local_player(
         index,
         count: passengers.len(),
     };
-    let rider = SeatBody {
+    let rider = SeatVehicle {
         kind: EntityType::Player,
         data,
-        ticks: BodyTicks::default(),
+        ticks: KindTicks::default(),
         walk: None,
     };
     let seat = seat.position(rider, slot);

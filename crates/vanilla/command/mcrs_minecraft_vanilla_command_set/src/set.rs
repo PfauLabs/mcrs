@@ -1,4 +1,4 @@
-use crate::body_view::BodyView;
+use crate::entity_snapshot::EntitySnapshot;
 use crate::loot_check::LootChecker;
 use bevy_ecs::{
     entity::Entity,
@@ -85,7 +85,7 @@ pub struct VanillaWorld<'w, 's> {
     blocks: Option<Res<'w, Blocks>>,
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
-    bodies: Query<'w, 's, BodyItem>,
+    snapshots: Query<'w, 's, SnapshotItem>,
     index: Res<'w, EntityIndex>,
     placed: Query<'w, 's, (&'static Transform, Option<&'static OnGround>)>,
     weather: Option<Res<'w, Weather>>,
@@ -93,7 +93,7 @@ pub struct VanillaWorld<'w, 's> {
     clocks: Option<Res<'w, WorldClocks>>,
 }
 
-type BodyItem = (
+type SnapshotItem = (
     Entity,
     &'static MotionId,
     (
@@ -107,7 +107,7 @@ type BodyItem = (
     (&'static EntityType, &'static EntitySize, Has<Still>),
 );
 
-fn body_view<'a>(
+fn entity_snapshot<'a>(
     (
         entity,
         id,
@@ -129,12 +129,12 @@ fn body_view<'a>(
         (Option<&'a CustomName>, Option<&'a Mob>),
         (&'a EntityType, &'a EntitySize, bool),
     ),
-) -> BodyView<'a> {
-    BodyView {
+) -> EntitySnapshot<'a> {
+    EntitySnapshot {
         entity,
         id: id.0,
         key: *key,
-        body: kinematics.state(),
+        state: kinematics.state(),
         orientation: body_rotation.map(|rotation| kinematics.orientation(rotation)),
         health: health.map(Health::state),
         dying,
@@ -155,19 +155,19 @@ impl VanillaWorld<'_, '_> {
         }
     }
 
-    pub fn bodies(&self) -> impl Iterator<Item = BodyView<'_>> {
-        let mut views: Vec<BodyView<'_>> = self.bodies.iter().map(body_view).collect();
+    pub fn snapshots(&self) -> impl Iterator<Item = EntitySnapshot<'_>> {
+        let mut views: Vec<EntitySnapshot<'_>> = self.snapshots.iter().map(entity_snapshot).collect();
         views.sort_unstable_by_key(|view| (TileKey::at(view.position()), view.id));
         views.into_iter()
     }
 
-    pub fn body(&self, source: SourceMob) -> Option<BodyView<'_>> {
-        let view = self.body_of(source.entity)?;
+    pub fn snapshot(&self, source: SourceMob) -> Option<EntitySnapshot<'_>> {
+        let view = self.snapshot_of(source.entity)?;
         (view.id == source.id).then_some(view)
     }
 
-    pub(crate) fn body_of(&self, entity: Entity) -> Option<BodyView<'_>> {
-        self.bodies.get(entity).ok().map(body_view)
+    pub(crate) fn snapshot_of(&self, entity: Entity) -> Option<EntitySnapshot<'_>> {
+        self.snapshots.get(entity).ok().map(entity_snapshot)
     }
 
     pub(crate) fn is_player(&self, entity: Entity) -> bool {
@@ -179,8 +179,8 @@ impl VanillaWorld<'_, '_> {
         self.placed.get(entity).ok()
     }
 
-    pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
-        self.body_of(self.holder_of(uuid)?)
+    pub fn snapshot_by_uuid(&self, uuid: u128) -> Option<EntitySnapshot<'_>> {
+        self.snapshot_of(self.holder_of(uuid)?)
     }
 
     pub fn is_uuid_taken(&self, uuid: u128) -> bool {

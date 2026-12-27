@@ -4,8 +4,8 @@ use mcrs_voxel::BlockPos;
 use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
-use crate::move_body::body_offset_block;
-use mcrs_minecraft_collision_query::BodyView;
+use crate::move_entity::entity_offset_block;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
@@ -40,7 +40,7 @@ pub struct EffectContext<'a> {
     pub weaving: bool,
 }
 
-pub fn apply<W: CollisionWorld, B: BodyView>(
+pub fn apply<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
     body: &mut BodyState,
@@ -50,7 +50,7 @@ pub fn apply<W: CollisionWorld, B: BodyView>(
     let table = &view.tables.collision;
     let mover = context.mover;
     if body.flags.on_ground {
-        let at = body_offset_block(view.world, table, body, EFFECT_OFFSET);
+        let at = entity_offset_block(view.world, table, body, EFFECT_OFFSET);
         let block = table.state(state_at(view.world, at));
         if block.flags.contains(BlockFlags::STEP_ACTION) {
             actions.push(BlockAction::Step(at));
@@ -71,7 +71,7 @@ pub fn apply<W: CollisionWorld, B: BodyView>(
     }
 }
 
-fn inside_blocks<W: CollisionWorld, B: BodyView>(
+fn inside_blocks<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
     body: &mut BodyState,
@@ -79,8 +79,8 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
 ) -> bool {
     let table = &view.tables.collision;
     let mover = context.mover;
-    let from = Aabb::of_body(context.path.start, mover.width, mover.height).deflate(CLIP);
-    let to = Aabb::of_body(context.path.end, mover.width, mover.height).deflate(CLIP);
+    let from = Aabb::of_entity(context.path.start, mover.width, mover.height).deflate(CLIP);
+    let to = Aabb::of_entity(context.path.end, mover.width, mover.height).deflate(CLIP);
     let delta = to.min - from.min;
     let low = from.min.min(to.min);
     let high = from.max.max(to.max);
@@ -127,7 +127,7 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
     touched_powder_snow
 }
 
-fn inside_boxes<'t, W: CollisionWorld, B: BodyView>(
+fn inside_boxes<'t, W: CollisionWorld, B: EntityColliders>(
     view: View<'t, W, B>,
     context: &EffectContext<'_>,
     body: &BodyState,
@@ -183,7 +183,7 @@ fn centre_touches(from: &Aabb, delta: DVec3, part: Part, boxes: &[Aabb], at: Blo
     })
 }
 
-fn inside_effect<W: CollisionWorld, B: BodyView>(
+fn inside_effect<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
     body: &mut BodyState,
@@ -246,7 +246,7 @@ fn slide(mover: &Mover, body: &mut BodyState, at: BlockPos) {
     body.fall_distance = 0.0;
 }
 
-fn fall_distance<W: CollisionWorld, B: BodyView>(
+fn fall_distance<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
     body: &mut BodyState,
@@ -257,7 +257,7 @@ fn fall_distance<W: CollisionWorld, B: BodyView>(
     }
     if body.flags.on_ground {
         if body.fall_distance > 0.0 {
-            let at = body_offset_block(view.world, &view.tables.collision, body, EFFECT_OFFSET);
+            let at = entity_offset_block(view.world, &view.tables.collision, body, EFFECT_OFFSET);
             actions.push(BlockAction::Fall {
                 at,
                 distance: body.fall_distance,

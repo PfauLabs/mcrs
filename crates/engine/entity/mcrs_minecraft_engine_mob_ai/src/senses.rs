@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Travel;
-use mcrs_minecraft_engine_entity_motion::body_dimensions;
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -57,7 +57,7 @@ pub(crate) struct Sensed<'a> {
 
 impl SensesItem<'_, '_> {
     pub(crate) fn sensed(&self) -> Option<Sensed<'_>> {
-        let size = body_dimensions(*self.kind, self.attributes)?;
+        let size = entity_dimensions(*self.kind, self.attributes)?;
         Some(Sensed {
             key: *self.key,
             eye_height: size.eye_height,
@@ -77,7 +77,7 @@ impl SensesItem<'_, '_> {
 
     pub(crate) fn combat_facts(&self, sensed: &Sensed<'_>, difficulty: Difficulty) -> CombatFacts {
         CombatFacts {
-            bounds: Aabb::of_body(sensed.position, sensed.width, sensed.height),
+            bounds: Aabb::of_entity(sensed.position, sensed.width, sensed.height),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             difficulty,
             attack_target: self.attack_target.get(),

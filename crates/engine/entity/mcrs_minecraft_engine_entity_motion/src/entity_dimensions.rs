@@ -9,7 +9,7 @@ use mcrs_minecraft_pose::Dimensions;
 use crate::motion_row::motion_row;
 
 #[must_use]
-pub fn body_dimensions(
+pub fn entity_dimensions(
     entity_type: EntityType,
     attributes: Option<&Attributes>,
 ) -> Option<Dimensions> {
@@ -18,11 +18,11 @@ pub fn body_dimensions(
 }
 
 #[must_use]
-pub fn body_bounds(
+pub fn entity_bounds(
     position: DVec3,
     entity_type: EntityType,
     attributes: Option<&Attributes>,
 ) -> Option<Aabb> {
-    let size = body_dimensions(entity_type, attributes)?;
-    Some(Aabb::of_body(position, size.width, size.height))
+    let size = entity_dimensions(entity_type, attributes)?;
+    Some(Aabb::of_entity(position, size.width, size.height))
 }

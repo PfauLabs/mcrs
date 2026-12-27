@@ -1,6 +1,6 @@
 mod block_action;
 pub mod block_effects;
-mod move_body;
+mod move_entity;
 mod move_outcome;
 mod move_path;
 mod mover;
@@ -14,9 +14,9 @@ mod tick_entity;
 pub mod travel;
 
 pub use block_action::BlockAction;
-pub use move_body::body_offset_block;
-pub use move_body::move_body;
-pub use move_body::speed_factor;
+pub use move_entity::entity_offset_block;
+pub use move_entity::move_entity;
+pub use move_entity::speed_factor;
 pub use move_outcome::ClippedAxes;
 pub use move_outcome::MoveOutcome;
 pub use move_path::MovePath;

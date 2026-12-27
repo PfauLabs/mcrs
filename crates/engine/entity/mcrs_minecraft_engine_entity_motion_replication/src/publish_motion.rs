@@ -126,7 +126,7 @@ pub(crate) fn publish_motion(
     moved.sort_unstable();
     moved.dedup();
     for &subject in &moved {
-        let Ok(((_, body, rotation), outcome, _, health, dying, mut published)) =
+        let Ok(((_, kinematics, rotation), outcome, _, health, dying, mut published)) =
             entities.get_mut(subject.entity)
         else {
             continue;
@@ -134,7 +134,7 @@ pub(crate) fn publish_motion(
         let Some(before) = published.0 else {
             continue;
         };
-        let state = body.state();
+        let state = kinematics.state();
         let tile = TileKey::at(state.position);
         if before != tile {
             published.0 = Some(tile);
@@ -148,7 +148,7 @@ pub(crate) fn publish_motion(
             subject.id,
             viewed(
                 &state,
-                rotation.map(|rotation| body.orientation(rotation)).as_ref(),
+                rotation.map(|rotation| kinematics.orientation(rotation)).as_ref(),
                 health.map(Health::state),
                 dying,
                 &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
@@ -166,13 +166,13 @@ pub(crate) fn publish_motion(
             continue;
         }
         push_strikes(strikes, &mut events);
-        if let Ok(((_, body, rotation), _, _, health, dying, published)) =
+        if let Ok(((_, kinematics, rotation), _, _, health, dying, published)) =
             entities.get(first.subject.entity)
             && let Some(tile) = published.tile()
         {
             let view = viewed(
-                &body.state(),
-                rotation.map(|rotation| body.orientation(rotation)).as_ref(),
+                &kinematics.state(),
+                rotation.map(|rotation| kinematics.orientation(rotation)).as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -226,12 +226,12 @@ fn publish_releases(
             tracing::warn!(entity = ?subject.entity, "a moving entity has no kind; it spawns for no viewer");
             continue;
         };
-        let tile = TileKey::at(release.body.position);
+        let tile = TileKey::at(release.state.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
             viewed(
-                &release.body,
+                &release.state,
                 release.orientation.as_ref(),
                 health.map(Health::state),
                 dying,
@@ -261,19 +261,19 @@ fn publish_mob_spawns(
         let Ok((mob, kind, id)) = mobs.get(entity) else {
             continue;
         };
-        let Ok(((key, body, rotation), _, _, health, dying, mut published)) =
+        let Ok(((key, kinematics, rotation), _, _, health, dying, mut published)) =
             entities.get_mut(entity)
         else {
             continue;
         };
-        let state = body.state();
+        let state = kinematics.state();
         let tile = TileKey::at(state.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
             viewed(
                 &state,
-                rotation.map(|rotation| body.orientation(rotation)).as_ref(),
+                rotation.map(|rotation| kinematics.orientation(rotation)).as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -310,18 +310,18 @@ fn push_move(events: &mut TileEvents, tile: TileKey, id: EntityId, state: MobSta
 }
 
 fn viewed(
-    body: &BodyState,
+    state: &BodyState,
     orientation: Option<&OrientationState>,
     health: Option<&HealthState>,
     dying: Option<&Dying>,
     outcome: &TickOutcome,
 ) -> MobState {
     let mut view = MobState {
-        position: body.position,
-        velocity: body.velocity,
-        on_ground: body.flags.on_ground,
-        horizontal_collision: body.flags.horizontal_collision,
-        vertical_collision: body.flags.vertical_collision,
+        position: state.position,
+        velocity: state.velocity,
+        on_ground: state.flags.on_ground,
+        horizontal_collision: state.flags.horizontal_collision,
+        vertical_collision: state.flags.vertical_collision,
         bounced: outcome.bounced,
         ..MobState::default()
     };

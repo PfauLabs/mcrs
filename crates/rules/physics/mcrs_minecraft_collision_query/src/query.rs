@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
-use crate::BodyView;
+use crate::EntityColliders;
 use crate::EntityCollider;
 use crate::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -16,7 +16,7 @@ use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::scan;
 
-pub fn query_colliders<W: CollisionWorld, B: BodyView>(
+pub fn query_colliders<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     entity: &QueryEntity,
     query: Aabb,
@@ -25,7 +25,7 @@ pub fn query_colliders<W: CollisionWorld, B: BodyView>(
     out: &mut Vec<SourcedCollider>,
 ) {
     let mut entities = Vec::new();
-    entity_colliders(view.bodies, entity, &query, &mut entities);
+    entity_colliders(view.colliders, entity, &query, &mut entities);
     out.extend(entities.iter().map(|found| SourcedCollider {
         collider: Collider::Entity(found.bounds),
         source: ColliderSource::Entity(found.id),
@@ -61,14 +61,14 @@ pub fn query_colliders<W: CollisionWorld, B: BodyView>(
 }
 
 #[must_use]
-pub fn intersects<W: CollisionWorld, B: BodyView>(
+pub fn intersects<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     entity: &QueryEntity,
     bounds: Aabb,
     entities: &mut Vec<EntityCollider>,
 ) -> bool {
     entities.clear();
-    entity_colliders(view.bodies, entity, &bounds, entities);
+    entity_colliders(view.colliders, entity, &bounds, entities);
     let table = &view.tables.collision;
     if entities
         .iter()
@@ -92,8 +92,8 @@ pub fn intersects<W: CollisionWorld, B: BodyView>(
     .is_break()
 }
 
-pub fn entity_colliders<B: BodyView>(
-    bodies: &B,
+pub fn entity_colliders<B: EntityColliders>(
+    colliders: &B,
     entity: &QueryEntity,
     query: &Aabb,
     out: &mut Vec<EntityCollider>,
@@ -101,7 +101,7 @@ pub fn entity_colliders<B: BodyView>(
     if query.size().element_sum() / 3.0 < COLLISION {
         return;
     }
-    bodies.colliders(query.inflate(DVec3::splat(COLLISION)), entity.key, out);
+    colliders.colliders(query.inflate(DVec3::splat(COLLISION)), entity.key, out);
 }
 
 pub(crate) fn border_collider<W: CollisionWorld>(

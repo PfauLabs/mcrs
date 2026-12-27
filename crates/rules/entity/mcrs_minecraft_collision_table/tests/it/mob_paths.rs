@@ -80,7 +80,7 @@ fn passes(spec: &Arenas, arena: &Arena, tables: &Tables) -> Vec<String> {
     let position: DVec3 = at(arena.start).bottom_centre();
     let mut mob = MobInputs::new(
         TestFixture::query_entity(position),
-        Aabb::of_body(position, width, height),
+        Aabb::of_entity(position, width, height),
         width,
         height,
     );

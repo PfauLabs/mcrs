@@ -25,7 +25,7 @@ pub(crate) struct Assigned(pub(crate) Vec<Release>);
 #[derive(Clone, Debug)]
 pub(crate) struct Release {
     pub(crate) subject: Subject,
-    pub(crate) body: BodyState,
+    pub(crate) state: BodyState,
     pub(crate) orientation: Option<OrientationState>,
     pub(crate) spawn_data: Option<i32>,
     pub(crate) entries: Vec<ReportedEntry>,
@@ -36,7 +36,7 @@ pub(crate) struct Newcomer {
     order: Option<SpawnOrder>,
     index: usize,
     entity: Entity,
-    body: BodyState,
+    state: BodyState,
     orientation: Option<OrientationState>,
 }
 
@@ -57,13 +57,13 @@ pub(crate) fn assign_ids(
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (entity, body, rotation, order)) in pending.iter().enumerate() {
+    for (index, (entity, kinematics, rotation, order)) in pending.iter().enumerate() {
         batch.push(Newcomer {
             order: order.copied(),
             index,
             entity,
-            body: body.state(),
-            orientation: rotation.map(|rotation| body.orientation(rotation)),
+            state: kinematics.state(),
+            orientation: rotation.map(|rotation| kinematics.orientation(rotation)),
         });
     }
     batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));
@@ -76,7 +76,7 @@ pub(crate) fn assign_ids(
             .try_remove::<SpawnOrder>();
         assigned.0.push(Release {
             subject: Subject { id, entity },
-            body: newcomer.body,
+            state: newcomer.state,
             orientation: newcomer.orientation,
             spawn_data: None,
             entries: Vec::new(),

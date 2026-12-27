@@ -22,7 +22,7 @@ pub(crate) struct Departure {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum DepartureKind {
-    Body,
+    EntityChange,
     Mob,
 }
 
@@ -42,7 +42,7 @@ pub(crate) fn depart(
         let kind = if mob {
             DepartureKind::Mob
         } else {
-            DepartureKind::Body
+            DepartureKind::EntityChange
         };
         departures.0.push(Departure {
             id: id.0,

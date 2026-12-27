@@ -172,7 +172,7 @@ impl FrameValues {
     }
 }
 
-struct BodyFrame {
+struct LivingFrame {
     body_yaw: f32,
     head_yaw: f32,
     walk: WalkFrame,
@@ -181,7 +181,7 @@ struct BodyFrame {
 }
 
 impl RenderInputs<'_> {
-    fn body_frame(&self, partial_tick: f32, alive: bool) -> BodyFrame {
+    fn living_frame(&self, partial_tick: f32, alive: bool) -> LivingFrame {
         let Some(living) = self.living else {
             let motion = self.motion;
             let yaw = trig::wrap_degrees(trig::alerp(
@@ -189,7 +189,7 @@ impl RenderInputs<'_> {
                 motion.previous.yaw,
                 motion.current.yaw,
             ));
-            return BodyFrame {
+            return LivingFrame {
                 body_yaw: yaw,
                 head_yaw: yaw,
                 walk: WalkFrame::default(),
@@ -197,7 +197,7 @@ impl RenderInputs<'_> {
                 hurt_time: 0,
             };
         };
-        BodyFrame {
+        LivingFrame {
             body_yaw: trig::wrap_degrees(trig::alerp(
                 partial_tick,
                 living.previous_body_yaw,
@@ -229,13 +229,13 @@ impl RenderInputs<'_> {
         let position = motion.frame_position(partial_tick);
         let alive = !data.is_dying();
         let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
-        let BodyFrame {
+        let LivingFrame {
             body_yaw,
             head_yaw,
             walk,
             death_ticks,
             hurt_time,
-        } = self.body_frame(partial_tick, alive);
+        } = self.living_frame(partial_tick, alive);
         let eye_height = self.entity.eye_height(data);
         let movement = motion.movement();
         let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };

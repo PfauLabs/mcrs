@@ -51,12 +51,12 @@ pub(crate) fn stray_spawned(spawned: On<Add<Gait>>, mut strayed: ResMut<StrayedB
 
 pub(crate) fn stray_rescaled(
     edited: On<AttributeEdit>,
-    bodies: Query<(), With<Gait>>,
+    living: Query<(), With<Gait>>,
     mut strayed: ResMut<StrayedBodies>,
 ) {
-    let body = edited.target;
-    if edited.reaches(Attribute::Scale) && bodies.contains(body) {
-        strayed.insert(body);
+    let entity = edited.target;
+    if edited.reaches(Attribute::Scale) && living.contains(entity) {
+        strayed.insert(entity);
     }
 }
 

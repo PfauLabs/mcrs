@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_trig as trig;
 
-use crate::BodyFlags;
+use crate::MobStateFlags;
 use crate::ControlInput;
 use crate::Wanted;
 use crate::angles;
@@ -51,7 +51,7 @@ impl MoveControl {
             Operation::Jump { speed_modifier } => {
                 let speed = mob_speed(speed_modifier, input.movement_speed);
                 let flags = input.flags;
-                if flags.contains(BodyFlags::ON_GROUND) || flags.contains(BodyFlags::IN_LIQUID) {
+                if flags.contains(MobStateFlags::ON_GROUND) || flags.contains(MobStateFlags::IN_LIQUID) {
                     self.operation = Operation::Wait;
                 }
                 MoveStep {
@@ -86,9 +86,9 @@ impl MoveControl {
             turned -= 360.0;
         }
         let speed = mob_speed(wanted.speed_modifier, input.movement_speed);
-        let body = input.body;
+        let shape = input.shape;
         let climbs =
-            dy > f64::from(body.step_height) && horizontal < f64::from(body.width.max(1.0));
+            dy > f64::from(shape.step_height) && horizontal < f64::from(shape.width.max(1.0));
         let blocked = input.feet_block_top.is_some_and(|top| position.y < top);
         let jump = climbs || blocked;
         if jump {

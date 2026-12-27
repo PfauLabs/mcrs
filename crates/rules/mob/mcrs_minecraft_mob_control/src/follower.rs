@@ -1,4 +1,4 @@
-use crate::{BodyFlags, ControlInput, PathEnd};
+use crate::{MobStateFlags, ControlInput, PathEnd};
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
@@ -135,14 +135,14 @@ impl Follower {
             return FollowerStep::default();
         };
         let temporary = temporary_position(input, has_floatable_fluid);
-        let can_update = input.flags.contains(BodyFlags::ON_GROUND)
-            || input.flags.contains(BodyFlags::IN_LIQUID)
-            || input.flags.contains(BodyFlags::PASSENGER);
+        let can_update = input.flags.contains(MobStateFlags::ON_GROUND)
+            || input.flags.contains(MobStateFlags::IN_LIQUID)
+            || input.flags.contains(MobStateFlags::PASSENGER);
         let advance = if can_update {
             close_to_node(input, node.position) || self.cuts_corner(temporary)
         } else {
             let block = BlockPos::from(input.position);
-            let point = BlockPos::from(node_point(node.position, input.body.width));
+            let point = BlockPos::from(node_point(node.position, input.shape.width));
             temporary.y > f64::from(node.position.y) && block.x == point.x && block.z == point.z
         };
         if advance {
@@ -168,7 +168,7 @@ impl Follower {
             }
         }
         let wanted = self.path.nodes.get(self.path.next).map(|node| {
-            let point = node_point(node.position, input.body.width);
+            let point = node_point(node.position, input.shape.width);
             Wanted {
                 position: DVec3::new(
                     point.x,
@@ -269,7 +269,7 @@ fn temporary_position(
     let position = input.position;
     let block = BlockPos::from(position);
     let mut y = (position.y + 0.5).floor();
-    if input.flags.contains(BodyFlags::CAN_FLOAT) && has_floatable_fluid(block) {
+    if input.flags.contains(MobStateFlags::CAN_FLOAT) && has_floatable_fluid(block) {
         y = f64::from(block.y);
         for offset in 1..=16 {
             let Some(next_y) = block.y.checked_add(offset) else {
@@ -303,7 +303,7 @@ pub fn waypoint_distance(width: f32) -> f32 {
 }
 
 fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
-    let limit = f64::from(waypoint_distance(input.body.width));
+    let limit = f64::from(waypoint_distance(input.shape.width));
     let position = input.position;
     (position.x - (f64::from(node.x) + 0.5)).abs() < limit
         && (position.z - (f64::from(node.z) + 0.5)).abs() < limit

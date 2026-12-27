@@ -168,7 +168,7 @@ fn the_client_steps_a_simulated_entity_as_its_type_and_the_world_say() {
     an_orb_target_moves_with_the_step_of_the_orb();
     an_item_in_a_column_that_is_not_loaded_does_not_tick();
     an_item_moves_into_a_column_that_is_not_loaded_as_into_air();
-    a_body_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick();
+    an_entity_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick();
 }
 
 struct Removal {
@@ -393,7 +393,7 @@ fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {
     );
 }
 
-fn a_body_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick() {
+fn an_entity_steps_once_for_each_visual_tick_and_not_in_a_run_in_which_the_world_does_not_tick() {
     let mut client = client_over_a_floor();
     add(&mut client, ITEM, EntityType::Item, SPAWN_Y, 0);
     set_type_entry(&mut client, ITEM, MetaDataValue::Slot(stack(1)));

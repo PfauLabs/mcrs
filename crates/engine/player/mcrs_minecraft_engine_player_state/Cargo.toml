@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_player_state"
-description = "The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state"
+description = "The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the shape and the player file state"
 version.workspace = true
 edition.workspace = true
 

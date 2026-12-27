@@ -43,13 +43,13 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             &MotionId,
             Option<&Steering>,
         )>();
-        let mut bodies: Vec<_> = query
+        let mut found: Vec<_> = query
             .iter(world)
             .map(
-                |(entity, key, body, rotation, no_gravity, travel, gait, kind, id, steering)| {
+                |(entity, key, kinematics, rotation, no_gravity, travel, gait, kind, id, steering)| {
                     let start = BodyStart {
-                        body: body.state(),
-                        orientation: rotation.map(|it| body.orientation(it)).unwrap_or_default(),
+                        body: kinematics.state(),
+                        orientation: rotation.map(|it| kinematics.orientation(it)).unwrap_or_default(),
                         travel: travel.state(),
                         gait: gait.map(|it| *it.state()).unwrap_or_default(),
                         no_gravity: no_gravity.0,
@@ -58,11 +58,11 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
                 },
             )
             .collect();
-        bodies.sort_by_key(|(_, key, _, _, _, _)| std::cmp::Reverse(*key));
-        for &(entity, ..) in &bodies {
+        found.sort_by_key(|(_, key, _, _, _, _)| std::cmp::Reverse(*key));
+        for &(entity, ..) in &found {
             scene.app.world_mut().despawn(entity);
         }
-        for (_, key, start, kind, id, steering) in bodies {
+        for (_, key, start, kind, id, steering) in found {
             let entity = scene.spawn(id, key, start, kind);
             if let Some(steering) = steering {
                 scene.app.world_mut().entity_mut(entity).insert(steering);
@@ -74,8 +74,8 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
 
 fn push_impulses(scene: &mut TestScene) {
     let mut tiles: BTreeMap<TileKey, Vec<Entity>> = BTreeMap::new();
-    for (entity, _, body) in scene.bodies() {
-        let targets = tiles.entry(TileKey::at(body.position)).or_default();
+    for (entity, _, state) in scene.states() {
+        let targets = tiles.entry(TileKey::at(state.position)).or_default();
         if targets.len() < 3 {
             targets.push(entity);
         }
@@ -95,16 +95,16 @@ fn run(mut scene: TestScene) -> (String, TestScene) {
         }
         scene.step();
     }
-    let bodies = scene.bodies();
-    let hosts: BTreeMap<EntityUuid, u64> = (bodies.iter())
+    let states = scene.states();
+    let hosts: BTreeMap<EntityUuid, u64> = (states.iter())
         .map(|&(entity, key, _)| (key, entity.to_bits()))
         .collect();
-    let states: Vec<_> = (bodies.into_iter())
-        .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
+    let states: Vec<_> = (states.into_iter())
+        .map(|(entity, key, state)| (key, state, scene.orientation(entity), scene.rest(entity)))
         .collect();
     let grid = scene.app.world().resource::<BodyGrid>();
     let mut tiles: Vec<TileKey> = (states.iter())
-        .map(|(_, body, _, _)| TileKey::at(body.position))
+        .map(|(_, state, _, _)| TileKey::at(state.position))
         .collect();
     tiles.sort_unstable();
     tiles.dedup();
@@ -125,7 +125,7 @@ fn run(mut scene: TestScene) -> (String, TestScene) {
 #[test]
 fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order() {
     let (expected, mut scene) = run(dense_scene(SpawnOrder::Forward));
-    let resting = (scene.bodies().iter())
+    let resting = (scene.states().iter())
         .filter(|(entity, _, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
         .count();
     assert!(resting > 100, "the items rest after the fall: {resting}");
@@ -139,9 +139,9 @@ fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order() {
 #[test]
 fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it() {
     let (_, mut scene) = run(dense_scene(SpawnOrder::Forward));
-    let resting: Vec<_> = (scene.bodies().into_iter())
+    let resting: Vec<_> = (scene.states().into_iter())
         .filter(|(entity, _, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
-        .map(|(entity, _, body)| (entity, body))
+        .map(|(entity, _, state)| (entity, state))
         .collect();
     let [(target, before), (other, other_before), ..] = resting[..] else {
         panic!("two resting bodies: {}", resting.len());
@@ -152,7 +152,7 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
     let effect = DVec3::new(0.25, 0.5, -0.125);
     scene.velocity_mut(target).expect("a body").0 += effect;
     scene.step();
-    let after = scene.body(target).expect("the target stays");
+    let after = scene.state(target).expect("the target stays");
     assert_eq!(
         after.velocity,
         before.velocity + effect,
@@ -164,7 +164,7 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
         "the write wakes the target"
     );
     assert_eq!(
-        scene.body(other).expect("the other body stays").velocity,
+        scene.state(other).expect("the other entity stays").velocity,
         other_before.velocity,
         "another body keeps its velocity"
     );

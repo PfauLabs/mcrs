@@ -246,7 +246,7 @@ fn start() -> PlayServer {
 pub(crate) struct MobEntity {
     pub(crate) entity: Entity,
     pub(crate) id: EntityId,
-    pub(crate) body: BodyState,
+    pub(crate) state: BodyState,
     pub(crate) key: EntityUuid,
     pub(crate) entity_type: EntityType,
 }
@@ -256,10 +256,10 @@ pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
     let mut mobs: Vec<MobEntity> = world
         .query_filtered::<(Entity, &MotionId, Kinematics, &EntityUuid, &EntityType), With<Mob>>()
         .iter(world)
-        .map(|(entity, id, body, &key, &entity_type)| MobEntity {
+        .map(|(entity, id, state, &key, &entity_type)| MobEntity {
             entity,
             id: id.0,
-            body: body.state(),
+            state: state.state(),
             key,
             entity_type,
         })
@@ -271,7 +271,7 @@ pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
 fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.body.position)
+        .map(|mob| mob.state.position)
         .collect()
 }
 
@@ -750,8 +750,8 @@ fn teleport_goes_to_a_mob_and_moves_it() {
         "tp @e[type=minecraft:pig] ~ 70 8.5",
     );
     assert_eq!(key, "commands.teleport.success.location.single");
-    let body = server.player(operator);
-    let operator_x = server.world().get::<Transform>(body);
+    let operator_entity = server.player(operator);
+    let operator_x = server.world().get::<Transform>(operator_entity);
     let x = operator_x.expect("the operator has a place").translation.x;
     let world = server.world();
     assert_eq!(

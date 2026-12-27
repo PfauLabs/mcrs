@@ -3,7 +3,7 @@ use bevy_ecs::prelude::Query;
 use bevy_ecs::system::{In, Res, ResMut};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops};
-use mcrs_minecraft_engine_body_query::LiveBodies;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -23,7 +23,7 @@ pub(crate) fn take_turn<B, D>(
     time: Res<GameTime>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut broken_blocks: ResMut<BrokenBlocks>,
-    bodies: LiveBodies,
+    entities: NearbyEntities,
     step: BlockStep<B, D>,
 ) -> TurnResult
 where
@@ -62,7 +62,7 @@ where
                 }
             }
         }
-        BlockTurn::Place(write) => stepper.place(moment.now, write, &bodies),
+        BlockTurn::Place(write) => stepper.place(moment.now, write, &entities),
         BlockTurn::Write(cells) => stepper.write(moment.now, cells),
     }
     outlets.marks.mark_writes(&stepper.out.writes);

@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Res, SystemParam};
 use glam::DVec3;
-use mcrs_minecraft_block::body_in_water;
+use mcrs_minecraft_block::entity_in_water;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_collision_query::{NoBodies, Tables, View};
+use mcrs_minecraft_collision_query::{NoEntities, Tables, View};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
@@ -24,7 +24,7 @@ impl Surroundings<'_, '_> {
             return false;
         };
         let in_water = self.definitions.as_deref().is_some_and(|definitions| {
-            body_in_water(definitions, bounds.min, bounds.max, |pos| {
+            entity_in_water(definitions, bounds.min, bounds.max, |pos| {
                 blocks.block(pos).ok()
             })
         });
@@ -34,7 +34,7 @@ impl Surroundings<'_, '_> {
                     blocks: &blocks,
                     table: &tables.collision,
                 };
-                climbable(View::new(&world, &NoBodies, tables), position).is_some()
+                climbable(View::new(&world, &NoEntities, tables), position).is_some()
             })
     }
 }

@@ -166,14 +166,14 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   `mcrs_minecraft_engine_entity_motion_replication`).
 - `Hide` takes a subject out of the world that the viewers see, and `Show` puts it back. The cell
   decides which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
-  `HiddenBody<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
-  and the codec writes no record of a player whose body the Muxer marked as gone. A
-  `Show` starts a new body, so its delta base and its sent entries are those of its spawn bundle. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
+  `HiddenEntity<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
+  and the codec writes no record of a player that the Muxer marked as gone. A
+  `Show` starts a new entity, so its delta base and its sent entries are those of its spawn bundle. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
   its moves and its tile crossings, because a hidden player is also a viewer.
-- `Respawn` starts a new body with the same id. The subject stays in each shown set. Each holder gets the
+- `Respawn` starts a new entity with the same id. The subject stays in each shown set. Each holder gets the
   removal and then the spawn bundle in the same tick. A signal or a swing before the
-  `Respawn` belongs to the old body, and one after it belongs to the new body. Each goes only to the
-  holders of its body. A hidden player has no body.
+  `Respawn` belongs to the old entity, and one after it belongs to the new entity. Each goes only to the
+  holders of its entity. A hidden player has no entity.
 - One batch holds a maximum of one life of an id. An id does not despawn and spawn again in the
   same batch.
 - The Muxer decides which viewer holds a subject. A `Despawn` does not change the holders in the
@@ -212,7 +212,7 @@ The record table lives for one tick. For each player that is not hidden, it hold
 - the update, when it is due;
 - the signals of the tick: swings, hurt, entity events;
 - the changed entity data entries and attributes;
-- the signals of a body that ended, one removal and one spawn bundle.
+- the signals of an entity that ended, one removal and one spawn bundle.
 
 The codec writes each record one time. The Muxer asks for a removal or a spawn bundle only when a
 viewer needs it.
@@ -259,7 +259,7 @@ Rules for the choice:
 
 The Muxer writes the bytes of one viewer in this order:
 
-1. the last signals of each body that ends;
+1. the last signals of each entity that ends;
 2. the removals;
 3. for each shown player that the viewer already held: its update, its signals, its changed entries;
 4. the spawn bundles;
@@ -275,7 +275,7 @@ A player gets no update in the tick of its spawn. Signals and changed entries re
 shows the player in the tick of the change.
 
 A player that leaves, hides or changes its world goes out of the grid and out of each shown set in
-the same tick. The Muxer has no index from a player to its viewers. When few bodies changed, it
+the same tick. The Muxer has no index from a player to its viewers. When few entities changed, it
 looks for each of them in each set. When many changed, it walks each set one time.
 
 A traffic of this choice grows with the square of the players in one place. With 192 shown players at
@@ -337,7 +337,7 @@ dimensions. The Muxer and the codec send no profile entry of a listed player and
 - The engine sends no header and no footer of the list. A plugin can send them.
 
 A player with at least one `Unlisted<R>` or `Hidden<R>` is an unlisted player (PLIST-UNL-001 to
-PLIST-UNL-007). `R` is a type of the plugin, the reason. `HiddenBody<R>` does not change the list.
+PLIST-UNL-007). `R` is a type of the plugin, the reason. `HiddenEntity<R>` does not change the list.
 The component `HiddenBy` holds the set of reasons of a player. The set goes to the next dimension
 as a whole, and the save does not hold it. A viewer with `Sees<R>` keeps the row of a player when it
 sees each of its reasons. `docs/rfd/0075-tab-list-as-a-tree.md` states the rows.
@@ -481,7 +481,7 @@ When the Muxer thread is slower than the tick, the Muxer merges ticks:
   In a normal tick, it gets the output of its last tick.
 - One merged output holds one update of each player and mob, as in one tick. An update is one move
   to the newest position, and an entry has its last value. Only signals and block changes add up.
-- Signals stay in order. When a body has 8 signals that wait, a new signal replaces the oldest
+- Signals stay in order. When an entity has 8 signals that wait, a new signal replaces the oldest
   signal of the same kind. Thus a long merge can lose old swings, but never the last signal of a
   kind.
 - No spawn, removal, view change or block change is lost. A block change goes only to the viewers

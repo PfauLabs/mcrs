@@ -166,7 +166,7 @@ fn crw_002_a_crowd_of_30_loses_exactly_6() {
         assert!(strikes(&scene).is_empty());
     }
     assert_eq!(alive(&mut scene), 24);
-    let living = scene.bodies().len();
+    let living = scene.states().len();
     assert_eq!(living, 24, "the dead mobs left");
 }
 
@@ -211,7 +211,7 @@ fn crw_002_a_death_by_another_hit_relieves_the_crowd() {
             FixedUpdate,
             strike_the_first_pig_outside_the_crowd.in_set(DamageSet::Filter),
         );
-        let victims: Vec<Entity> = (scene.bodies().into_iter())
+        let victims: Vec<Entity> = (scene.states().into_iter())
             .filter(|(_, key, _)| *key == VICTIM)
             .map(|(entity, _, _)| entity)
             .collect();
@@ -263,8 +263,8 @@ fn crw_002_the_crowd_hits_do_not_depend_on_the_spawn_order() {
         for _ in 0..30 {
             scene.step();
         }
-        let states: Vec<_> = (scene.bodies().into_iter())
-            .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
+        let states: Vec<_> = (scene.states().into_iter())
+            .map(|(entity, key, state)| (key, state, scene.orientation(entity), scene.rest(entity)))
             .collect();
         (alive(&mut scene), format!("{states:?}"))
     };

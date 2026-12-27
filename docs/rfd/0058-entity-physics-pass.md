@@ -166,10 +166,10 @@ request message. This table gives the present writers.
   uses no default for an entity without `Attributes`. Open question 13 lists the readers that are
   not checked.
 - The start of a body has two types. `LivingStart` holds the orientation and the gait, and
-  `LifelessStart` does not. `spawn_body` and `spawn_server_body` compare the start with the motion
+  `LifelessStart` does not. `spawn_motion` and `spawn_server_entity` compare the start with the motion
   row of the entity type. On a mismatch they insert nothing and return a `BodyStartError`.
 - A spawner calls `StartKind::check` before it changes the world. On a mismatch it changes
-  nothing. The `BodyStartError` of `spawn_server_body` is the last guard.
+  nothing. The `BodyStartError` of `spawn_server_entity` is the last guard.
 - No bundle with an owned component leaves the owner crate. No macro and no generic wrapper makes
   these types.
 - No public function and no public system parameter of an owner crate holds mutable access to an
@@ -199,7 +199,7 @@ temporal fact. A command is truth with one source.
 | `PlayerGait` | | superseded, the type no longer exists | |
 | `Rest` | `mcrs_minecraft_engine_entity_motion` | the pass | materialized derived |
 | `Age` | `mcrs_minecraft_motion_state` | the pass on the server; `tick_entities` of the visual tick on the client | truth |
-| `StepOutcome` | `mcrs_minecraft_engine_entity_motion_state` | `spawn_body`; the pass | temporal fact of one step |
+| `StepOutcome` | `mcrs_minecraft_engine_entity_motion_state` | `spawn_motion`; the pass | temporal fact of one step |
 | `Movers` (resource) | same | cleared at the start of a tick; each writer of a body appends, so an entity can occur twice; the reader sorts and removes the duplicates once | materialized work queue |
 | `BodyGrid` (resource) | `mcrs_minecraft_body_grid` | the rebuild | materialized derived |
 | `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_damage` | the apply of the hits; `apply_health_requests`; `count_timers`; `cool_players`; `count_player_timers`; `clamp_health` | truth |
@@ -564,7 +564,7 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
   no body. A mob that touches a player gets the push and counts the player in its crowd.
 - A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
-  placement and an attack thus read `LiveBodies` of `mcrs_minecraft_engine_body_query`. It reads five
+  placement and an attack thus read `NearbyEntities` of `mcrs_minecraft_engine_entity_query`. It reads five
   sources, and the box of each body comes from its components:
   - the grid gives the bodies within 1 block of the area. Each row holds the entity of its body;
   - `StrayedBodies` gives the living bodies that the grid does not describe: a body that spawned,
@@ -583,7 +583,7 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A placement also tests the position of each such body with no row, before it calculates
   a box. 2000 falling blocks in one dimension add about 4.5 us to one placement.
 
-- `mcrs_minecraft_engine_body_query` is a crate because users take the motion crate without this
+- `mcrs_minecraft_engine_entity_query` is a crate because users take the motion crate without this
   query: the navigation of the mobs, and the entities of the client.
 
 ### Blocks of a side

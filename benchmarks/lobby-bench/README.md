@@ -340,6 +340,6 @@ of the build.
 `--visible K` shows one global set of K players. The first players that join are in the set. A
 player that leaves makes room for another. `--visible-turn` changes the whole set at an
 interval. The set is the same for every viewer. It is not the K players nearest to each viewer.
-The other players are hidden bodies. They still cost the server their own join and movement.
+The other players are hidden entities. They still cost the server their own join and movement.
 
 The engine gives each viewer all players in its tracking range.

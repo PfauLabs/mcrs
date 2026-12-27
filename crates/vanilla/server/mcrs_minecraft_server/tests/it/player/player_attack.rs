@@ -844,8 +844,8 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     let (pig, id) = arena.summon_pig(near, Summoned::Ai);
     arena.server.freeze();
     let _ = arena.server.ticks_all(2);
-    let body = |arena: &mut Arena| body_state(arena.server.world(), pig);
-    let before = body(&mut arena);
+    let state = |arena: &mut Arena| body_state(arena.server.world(), pig);
+    let before = state(&mut arena);
 
     arena.server.queue(
         arena.alice,
@@ -861,7 +861,7 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
         listed |= (arena.server.world().resource::<Movers>().entities()).contains(&pig);
     }
 
-    let after = body(&mut arena);
+    let after = state(&mut arena);
     assert_eq!(
         after.position, before.position,
         "the frozen pig does not step"
@@ -904,13 +904,13 @@ fn a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity() {
     ));
     arena.server.freeze();
     let _ = arena.server.ticks_all(2);
-    let body = |arena: &mut Arena| body_state(arena.server.world(), pig);
-    let before = body(&mut arena);
+    let state = |arena: &mut Arena| body_state(arena.server.world(), pig);
+    let before = state(&mut arena);
 
     let attack = arena.attack(pig, id);
 
     assert!(attack.after_hit.is_some(), "the attack hits the pig");
-    assert_eq!(body(&mut arena).velocity, before.velocity);
+    assert_eq!(state(&mut arena).velocity, before.velocity);
 }
 
 #[test]

@@ -18,7 +18,7 @@ use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
-    BodyView, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaContext,
+    EntitySnapshot, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaContext,
     VanillaNodesExt, select,
 };
 
@@ -129,7 +129,7 @@ fn get_entity(
             EntityView::Player(player) => {
                 player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
             }
-            EntityView::Body { view, .. } => body_data(view),
+            EntityView::Snapshot { view, .. } => snapshot_data(view),
         };
         Ok::<_, CommandFailure>((target.display_name(), data))
     })?;
@@ -275,7 +275,7 @@ fn selected_item(data: &NbtCompound) -> Option<NbtCompound> {
     Some(item)
 }
 
-fn body_data(view: BodyView<'_>) -> NbtCompound {
+fn snapshot_data(view: EntitySnapshot<'_>) -> NbtCompound {
     let position = view.position();
     let look = view.look();
     let mut data = NbtCompound::new();

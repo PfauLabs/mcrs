@@ -5,11 +5,11 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_body_query::LiveBodies;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Contacts;
-use mcrs_minecraft_engine_entity_motion::body_dimensions;
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -30,8 +30,8 @@ use crate::ai_players::visibility;
 pub(crate) struct AiCandidates<'w, 's> {
     index: Res<'w, EntityIndex>,
     players: Players<'w, 's>,
-    live: LiveBodies<'w, 's>,
-    bodies: Query<
+    live: NearbyEntities<'w, 's>,
+    entities: Query<
         'w,
         's,
         (
@@ -55,9 +55,9 @@ impl AiCandidates<'_, '_> {
     }
 
     pub(crate) fn bounds(&self, mob: Entity) -> Option<Aabb> {
-        let (_, &kind, transform, attributes, ..) = self.bodies.get(mob).ok()?;
-        let size = body_dimensions(kind, attributes)?;
-        Some(Aabb::of_body(
+        let (_, &kind, transform, attributes, ..) = self.entities.get(mob).ok()?;
+        let size = entity_dimensions(kind, attributes)?;
+        Some(Aabb::of_entity(
             transform.translation,
             size.width,
             size.height,
@@ -70,10 +70,10 @@ impl AiCandidates<'_, '_> {
         wanted: impl FnOnce(EntityType, Aabb) -> bool,
     ) -> Option<Candidate> {
         let (&key, &kind, transform, attributes, target, dying, pose, effects, slots) =
-            self.bodies.get(entity).ok()?;
-        let size = body_dimensions(kind, attributes)?;
+            self.entities.get(entity).ok()?;
+        let size = entity_dimensions(kind, attributes)?;
         let position = transform.translation;
-        if !wanted(kind, Aabb::of_body(position, size.width, size.height)) {
+        if !wanted(kind, Aabb::of_entity(position, size.width, size.height)) {
             return None;
         }
         Some(Candidate {
@@ -105,8 +105,8 @@ impl TargetCandidates for AiCandidates<'_, '_> {
         }
         self.live.mobs_near(bounds, |entity| {
             if !self.players.contains(entity)
-                && let Some(candidate) = self.mob(entity, |kind, body| {
-                    types.contains(&kind) && body.intersects(&bounds)
+                && let Some(candidate) = self.mob(entity, |kind, found| {
+                    types.contains(&kind) && found.intersects(&bounds)
                 })
             {
                 each(candidate);

@@ -46,7 +46,7 @@ fn follow_owner(
     owners: Query<(&Transform, &EntityUuid)>,
     mut pets: Query<(&mut Pet, &Transform, &mut MobGoals, &mut Navigation)>,
 ) {
-    for (mut pet, body, mut goals, mut navigation) in &mut pets {
+    for (mut pet, transform, mut goals, mut navigation) in &mut pets {
         goals.want(FOLLOW_OWNER, true);
         if pet.rest > 0 {
             pet.rest -= 1;
@@ -55,7 +55,7 @@ fn follow_owner(
         let Ok((at, &owner)) = owners.get(pet.owner) else {
             continue;
         };
-        let distance = at.translation.distance(body.translation);
+        let distance = at.translation.distance(transform.translation);
         if distance > 4.0 && navigation.order().is_none() {
             let mut order = PathOrder::to(PathTarget::Entity(owner));
             order.reach = 2;

@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Passengers, Player, Riding};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyTicks, ClientEntity, Living, Motion, PlayerPoseTicks, Seat, SeatBody, SeatSlot, SyncedData,
+    KindTicks, ClientEntity, Living, Motion, PlayerPoseTicks, Seat, SeatVehicle, SeatSlot, SyncedData,
     TickRun, tick_entity,
 };
 use mcrs_minecraft_motion_state::Age;
@@ -63,7 +63,7 @@ pub(crate) struct Ticked {
     living: Option<&'static mut Living>,
     data: &'static SyncedData,
     pose_ticks: Option<&'static mut PlayerPoseTicks>,
-    body_ticks: &'static mut BodyTicks,
+    kind_ticks: &'static mut KindTicks,
     run: &'static mut TickRun,
 }
 
@@ -124,22 +124,22 @@ impl<A: TickingArea> Step<'_, A> {
             if let Some(mut pose_ticks) = item.pose_ticks {
                 pose_ticks.advance(item.data);
             }
-            let mut ticks = *item.body_ticks;
-            ticks.advance(&item.data.body);
-            item.body_ticks.set_if_neq(ticks);
-            let body = SeatBody {
+            let mut ticks = *item.kind_ticks;
+            ticks.advance(&item.data.kind_data);
+            item.kind_ticks.set_if_neq(ticks);
+            let vehicle = SeatVehicle {
                 kind: item.client.kind,
                 data: item.data,
                 ticks,
                 walk: living.as_deref().map(|living| &living.walk),
             };
             if let Carrier::Seat(seat, slot) = carrier {
-                let position = seat.position(body, slot);
+                let position = seat.position(vehicle, slot);
                 if item.motion.current.position != position {
                     item.motion.current.position = position;
                 }
             }
-            Some(Seat::of(body, &item.motion.current, self.game_time))
+            Some(Seat::of(vehicle, &item.motion.current, self.game_time))
         } else {
             None
         };

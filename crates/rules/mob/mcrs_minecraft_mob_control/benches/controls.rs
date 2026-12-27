@@ -10,8 +10,8 @@ use glam::DVec3;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_tick::turn_body;
-use mcrs_minecraft_mob_control::BodyData;
-use mcrs_minecraft_mob_control::BodyFlags;
+use mcrs_minecraft_mob_control::MobShape;
+use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::LookDefaults;
@@ -70,13 +70,13 @@ fn mobs() -> Vec<Mob> {
                 tick: 0,
                 position,
                 rotations: OrientationState::default(),
-                body: BodyData {
+                shape: MobShape {
                     width: EntitySize::of(EntityType::Pig).width,
                     eye_height: EntitySize::of(EntityType::Pig).eye_height,
                     step_height: 0.6,
                     head_yaw_limit: HeadLimits::DEFAULT.head_yaw_limit,
                 },
-                flags: BodyFlags::ON_GROUND,
+                flags: MobStateFlags::ON_GROUND,
                 sideways: 0.0,
                 speed: 0.0,
                 movement_speed: 0.25,
@@ -142,7 +142,7 @@ fn tick(mobs: &mut [Mob], outputs: &mut Vec<ControlOutput>, ends: &mut Vec<DVec3
         let moved = DVec2::new(end.x - mob.input.position.x, end.z - mob.input.position.z);
         turn_body(
             moved,
-            mob.input.body.head_yaw_limit,
+            mob.input.shape.head_yaw_limit,
             &mut mob.input.rotations,
             &mut mob.gait,
         );

@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_entity_motion::{Contacts, OrbTarget};
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_visual::{
-    BodyData, ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    KindData, ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
     SyncedData,
 };
 use mcrs_minecraft_motion_state::OnGround;
@@ -292,7 +292,7 @@ fn apply_motion(
 
 #[derive(QueryData)]
 #[query_data(mutable)]
-pub(crate) struct SimulatedBody {
+pub(crate) struct SimulatedEntity {
     transform: &'static mut Transform,
     contacts: &'static Contacts,
 }
@@ -304,7 +304,7 @@ pub(crate) struct MovedEntity {
     pub(crate) motion: &'static mut Motion,
     on_ground: &'static mut OnGround,
     data: &'static SyncedData,
-    body: Option<SimulatedBody>,
+    simulated: Option<SimulatedEntity>,
     orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: &'static mut Velocity,
     approach: Option<&'static mut VelocityApproach>,
@@ -320,13 +320,13 @@ fn set_field<T, V: PartialEq>(
 
 impl MovedEntityItem<'_, '_> {
     fn is_simulated(&self) -> bool {
-        self.body.is_some()
+        self.simulated.is_some()
     }
 
     fn set_position(&mut self, position: DVec3) {
-        if let Some(body) = &mut self.body {
+        if let Some(simulated) = &mut self.simulated {
             set_field(
-                body.transform.reborrow(),
+                simulated.transform.reborrow(),
                 |transform| &mut transform.translation,
                 position,
             );
@@ -335,8 +335,8 @@ impl MovedEntityItem<'_, '_> {
 
     pub(crate) fn current(&self) -> Placement {
         let current = self.motion.current;
-        self.body.as_ref().map_or(current, |body| {
-            Placement::new(body.transform.translation, current.yaw, current.pitch)
+        self.simulated.as_ref().map_or(current, |simulated| {
+            Placement::new(simulated.transform.translation, current.yaw, current.pitch)
         })
     }
 
@@ -374,7 +374,7 @@ impl MovedEntityItem<'_, '_> {
 
     fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
         let length = self.client.interpolation_length(self.data);
-        if let BodyData::TeleportDuration(_) = self.data.body {
+        if let KindData::TeleportDuration(_) = self.data.kind_data {
             self.motion.replace_target(path, rotation, length);
         } else {
             self.motion.start(path, rotation, length);

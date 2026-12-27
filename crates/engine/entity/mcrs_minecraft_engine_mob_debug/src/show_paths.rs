@@ -10,7 +10,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_debug_value::PathCountdown;
 use mcrs_minecraft_debug_value::PathRoute;
-use mcrs_minecraft_engine_entity_motion::body_dimensions;
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::SearchTraces;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -56,7 +56,7 @@ pub(crate) fn show_paths(
             }
             continue;
         };
-        let Some(size) = body_dimensions(kind, attributes) else {
+        let Some(size) = entity_dimensions(kind, attributes) else {
             continue;
         };
         if !is_shown(&route, path, size.width) {

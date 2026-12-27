@@ -7,5 +7,5 @@ pub mod side_height;
 pub mod state_condition;
 mod state_mask;
 
-pub use fluid_surface::{body_in_water, camera_in_water, eyes_in_water, fluid_height};
+pub use fluid_surface::{entity_in_water, camera_in_water, eyes_in_water, fluid_height};
 pub use state_mask::StateMask;

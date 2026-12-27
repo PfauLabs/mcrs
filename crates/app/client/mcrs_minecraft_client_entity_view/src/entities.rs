@@ -30,7 +30,7 @@ impl Plugin for ClientEntityRenderPlugin {
             EntityViewPlugin,
             EntityRenderPlugin,
             crate::player_skins::PlayerSkinsPlugin,
-            crate::local_player_body::LocalPlayerBodyPlugin,
+            crate::local_player_avatar::LocalPlayerAvatarPlugin,
         ))
         .add_systems(
             Update,

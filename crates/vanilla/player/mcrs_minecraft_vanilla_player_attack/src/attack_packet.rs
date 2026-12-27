@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{
-    ClientLevel, LastMove, PlayerBody, PlayerSprinting, UnloadedClient,
+    ClientLevel, LastMove, PlayerShape, PlayerSprinting, UnloadedClient,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -59,7 +59,7 @@ type Attackers<'w, 's> = Query<
         &'static Attributes,
         &'static mut AttackCounter,
         &'static Transform,
-        PlayerBody,
+        PlayerShape,
         Ref<'static, PlayerSprinting>,
         Motion,
         HeldStack,
@@ -207,7 +207,7 @@ pub(crate) fn on_attack(
         attributes,
         mut counter,
         transform,
-        body,
+        shape,
         sprinting,
         motion,
         held,
@@ -222,7 +222,7 @@ pub(crate) fn on_attack(
     }
     let attributes = attributes.instances();
     let at = transform.translation;
-    let eye = body.dimensions().eye(at);
+    let eye = shape.dimensions().eye(at);
     if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
         return;
     }
@@ -255,7 +255,7 @@ pub(crate) fn on_attack(
         sprinting.is_sprinting(),
         &motion,
         attributes,
-        || target.living && motion.allows_critical(&surroundings, at, body.bounds(at)),
+        || target.living && motion.allows_critical(&surroundings, at, shape.bounds(at)),
         || is_sword(registries, held.kind(stacks.as_ref())),
     );
     let primary = pending.push(

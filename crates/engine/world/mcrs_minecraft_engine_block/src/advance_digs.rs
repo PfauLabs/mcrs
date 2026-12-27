@@ -10,7 +10,7 @@ use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -53,7 +53,7 @@ pub(crate) fn advance_digs(
         &PlayerGameMode,
         &InDimension,
         &Transform,
-        PlayerBody,
+        PlayerShape,
         &OnGround,
         &mut BreakSession,
     )>,
@@ -66,7 +66,7 @@ pub(crate) fn advance_digs(
         return;
     };
     diggers.0.retain(|&player| {
-        let Ok((&Owner(session), mode, dimension, transform, body, &on_ground, mut digging)) =
+        let Ok((&Owner(session), mode, dimension, transform, shape, &on_ground, mut digging)) =
             players.get_mut(player)
         else {
             return false;
@@ -75,7 +75,7 @@ pub(crate) fn advance_digs(
         let view = world
             .get(dimension.0)
             .filter(|_| survival || mode.0 == GameMode::Creative);
-        let dimensions = body.dimensions();
+        let dimensions = shape.dimensions();
         let eye = dimensions.eye(transform.translation);
         let diggable = |pos: BlockPos| -> Result<Option<(BlockStateId, f32)>, Unavailable> {
             let Some(view) = view.as_ref() else {

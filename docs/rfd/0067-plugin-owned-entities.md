@@ -22,7 +22,7 @@ goes away. The other choices are proposals of the author, and the maintainer acc
 ## Problem
 
 A plugin can show an entity today, but only as a side effect of the physics. It calls
-`spawn_server_body`, adds an `Appearance`, and the replication sends the spawn. Three things are
+`spawn_server_entity`, adds an `Appearance`, and the replication sends the spawn. Three things are
 missing:
 
 1. A change of an entry after the spawn reaches no viewer.

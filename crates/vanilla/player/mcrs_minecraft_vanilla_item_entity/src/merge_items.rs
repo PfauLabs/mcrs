@@ -92,7 +92,7 @@ pub(crate) fn merge_items(
             );
         }
         near.sort_unstable();
-        let reach = merge_box(Aabb::of_body(item.position, ITEM_SIZE, ITEM_SIZE));
+        let reach = merge_box(Aabb::of_entity(item.position, ITEM_SIZE, ITEM_SIZE));
         for &other_index in &*near {
             let Some(other) = stepped.0.get(other_index) else {
                 continue;
@@ -101,7 +101,7 @@ pub(crate) fn merge_items(
             if other_index == index || queued_by_other {
                 continue;
             }
-            if reach.intersects(&Aabb::of_body(other.position, ITEM_SIZE, ITEM_SIZE)) {
+            if reach.intersects(&Aabb::of_entity(other.position, ITEM_SIZE, ITEM_SIZE)) {
                 pairs.0.push(Pair {
                     first: item.stack,
                     second: other.stack,

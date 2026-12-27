@@ -99,8 +99,8 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
             else {
                 continue;
             };
-            *failure = match scene.body(spawned) {
-                Some(body) => compare(&body, &expected),
+            *failure = match scene.state(spawned) {
+                Some(state) => compare(&state, &expected),
                 None => Some("the entity is gone".to_owned()),
             }
             .map(|text| (tick, text));

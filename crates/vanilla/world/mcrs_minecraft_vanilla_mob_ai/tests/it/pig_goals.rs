@@ -66,7 +66,7 @@ fn decide(
         players,
         world: ground,
         combat: CombatFacts {
-            bounds: Aabb::of_body(view.position, 0.9, 0.9),
+            bounds: Aabb::of_entity(view.position, 0.9, 0.9),
             follow_range: 16.0,
             difficulty: Difficulty::Normal,
             attack_target: None,

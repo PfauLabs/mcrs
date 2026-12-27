@@ -10,7 +10,7 @@ use crate::grid_tile::IDLE_TICKS;
 use crate::tile_bodies::BUCKETS;
 use crate::tile_bodies::NO_BODIES;
 use crate::tile_bodies::bucket_xz;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -103,7 +103,7 @@ impl BodyGrid {
     }
 }
 
-impl BodyView for BodyGrid {
+impl EntityColliders for BodyGrid {
     fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
 
     fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>) {

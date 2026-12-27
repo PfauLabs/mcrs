@@ -6526,7 +6526,6 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_block_update",
- "mcrs_minecraft_engine_body_query",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_column_streams",
@@ -6534,6 +6533,7 @@ dependencies = [
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_query",
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_player_state",
@@ -6580,31 +6580,6 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_random_tick",
  "mcrs_voxel",
-]
-
-[[package]]
-name = "mcrs_minecraft_engine_body_query"
-version = "0.6.0"
-dependencies = [
- "bevy_ecs",
- "glam",
- "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_body_grid",
- "mcrs_minecraft_collision_query",
- "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_engine_damage",
- "mcrs_minecraft_engine_entity",
- "mcrs_minecraft_engine_entity_data",
- "mcrs_minecraft_engine_entity_motion",
- "mcrs_minecraft_engine_entity_motion_state",
- "mcrs_minecraft_engine_mob_attributes",
- "mcrs_minecraft_engine_player_state",
- "mcrs_minecraft_engine_session",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_kind",
- "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_game_mode",
- "mcrs_minecraft_pose",
 ]
 
 [[package]]
@@ -7156,6 +7131,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_engine_entity_query"
+version = "0.6.0"
+dependencies = [
+ "bevy_ecs",
+ "glam",
+ "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_body_grid",
+ "mcrs_minecraft_collision_query",
+ "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_data",
+ "mcrs_minecraft_engine_entity_motion",
+ "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_mob_attributes",
+ "mcrs_minecraft_engine_player_state",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_kind",
+ "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_pose",
+]
+
+[[package]]
 name = "mcrs_minecraft_engine_entity_visual"
 version = "0.6.0"
 dependencies = [
@@ -7401,13 +7401,13 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
- "mcrs_minecraft_engine_body_query",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_entity_query",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_mob_navigation",
@@ -13449,7 +13449,6 @@ dependencies = [
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
- "mcrs_minecraft_engine_body_query",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
@@ -13457,6 +13456,7 @@ dependencies = [
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_entity_query",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_attributes",

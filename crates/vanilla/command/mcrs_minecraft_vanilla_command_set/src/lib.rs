@@ -1,4 +1,4 @@
-mod body_view;
+mod entity_snapshot;
 mod dimension_view;
 mod entity_view;
 mod loot_check;
@@ -8,7 +8,7 @@ mod select;
 mod set;
 mod vanilla_nodes;
 
-pub use body_view::{BodyView, display_name};
+pub use entity_snapshot::{EntitySnapshot, display_name};
 pub use dimension_view::{DimensionView, unloaded};
 pub use entity_view::EntityView;
 pub use loot_check::LootChecker;

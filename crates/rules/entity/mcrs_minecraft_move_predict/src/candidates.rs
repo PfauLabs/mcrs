@@ -1,7 +1,7 @@
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::ColliderSource;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::SourcedCollider;
@@ -95,7 +95,7 @@ struct Trial {
     differs: u64,
 }
 
-pub(crate) fn run_tick<W: CollisionWorld, B: BodyView>(
+pub(crate) fn run_tick<W: CollisionWorld, B: EntityColliders>(
     context: &Context<'_, W, B>,
     record: &mut Record,
     search: Search,
@@ -112,7 +112,7 @@ pub(crate) fn run_tick<W: CollisionWorld, B: BodyView>(
     Ok(best)
 }
 
-fn run_trials<W: CollisionWorld, B: BodyView>(
+fn run_trials<W: CollisionWorld, B: EntityColliders>(
     context: &Context<'_, W, B>,
     record: &Record,
     trials: &[Trial],
@@ -168,7 +168,7 @@ struct Score {
     matches: bool,
 }
 
-fn run_trial<W: CollisionWorld, B: BodyView>(
+fn run_trial<W: CollisionWorld, B: EntityColliders>(
     context: &Context<'_, W, B>,
     record: &Record,
     candidate: &mut Candidate,
@@ -185,7 +185,7 @@ fn run_trial<W: CollisionWorld, B: BodyView>(
         base: context.view.world,
         blocks: &work.undone,
     };
-    let view = View::new(&world, context.view.bodies, context.view.tables);
+    let view = View::new(&world, context.view.colliders, context.view.tables);
     let mut input = PlayerInput {
         push: DVec3::ZERO,
         ..tick.input
@@ -210,7 +210,7 @@ fn run_trial<W: CollisionWorld, B: BodyView>(
     step(&input, &mut candidate.state)?;
     if let Some(rollback) = rollback {
         let dimensions = start.attributes.player_dimensions(start.pose);
-        let grown = Aabb::of_body(start.body.position, dimensions.width, dimensions.height)
+        let grown = Aabb::of_entity(start.body.position, dimensions.width, dimensions.height)
             .expand_towards(candidate.state.body.position - start.body.position)
             .inflate(DVec3::splat(CONTACT));
         if rollback.unsettled(candidate.applied, &grown) {
@@ -259,7 +259,7 @@ fn push_bound<W, B>(
         return Ok(PushBound::default());
     }
     let dimensions = start.attributes.player_dimensions(start.pose);
-    let player = Aabb::of_body(start.body.position, dimensions.width, dimensions.height);
+    let player = Aabb::of_entity(start.body.position, dimensions.width, dimensions.height);
     let near = player
         .expand_towards(start.body.velocity)
         .inflate(DVec3::splat(1.0));
@@ -308,7 +308,7 @@ fn plan(record: &Record, trials: &mut Vec<Trial>) {
     }
 }
 
-fn add_moves_back<W: CollisionWorld, B: BodyView>(
+fn add_moves_back<W: CollisionWorld, B: EntityColliders>(
     context: &Context<'_, W, B>,
     record: &Record,
     trials: &mut Vec<Trial>,
@@ -336,10 +336,10 @@ fn add_moves_back<W: CollisionWorld, B: BodyView>(
             base: context.view.world,
             blocks: &work.undone,
         };
-        let view = View::new(&world, context.view.bodies, context.view.tables);
+        let view = View::new(&world, context.view.colliders, context.view.tables);
         let state = &from.state;
         let dimensions = state.attributes.player_dimensions(state.pose);
-        let bounds = Aabb::of_body(state.body.position, dimensions.width, dimensions.height);
+        let bounds = Aabb::of_entity(state.body.position, dimensions.width, dimensions.height);
         let entity = QueryEntity {
             key: state.key,
             position: state.body.position,

@@ -2,7 +2,7 @@ use core::ops::ControlFlow;
 
 use glam::DVec3;
 
-use crate::BodyView;
+use crate::EntityColliders;
 use crate::Scratch;
 use crate::View;
 use crate::collide::collide;
@@ -39,7 +39,7 @@ pub struct StepUp {
 }
 
 #[must_use]
-pub fn resolve<W: CollisionWorld, B: BodyView>(
+pub fn resolve<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     probe: &Probe,
     scratch: &mut Scratch,
@@ -58,7 +58,7 @@ pub fn resolve<W: CollisionWorld, B: BodyView>(
     let mut entity_query = query;
     entity_query.max.y += height;
     scratch.entities.clear();
-    query::entity_colliders(view.bodies, entity, &entity_query, &mut scratch.entities);
+    query::entity_colliders(view.colliders, entity, &entity_query, &mut scratch.entities);
     scratch.colliders.clear();
     scratch.colliders.extend(
         scratch

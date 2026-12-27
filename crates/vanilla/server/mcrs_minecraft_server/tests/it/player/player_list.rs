@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{GameProfile, HiddenBody, Unlisted, player_display_name};
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenEntity, Unlisted, player_display_name};
 use mcrs_minecraft_engine_tab_list::{TabFooter, TabHeader, TabName, TabOrder, TabPing, TabPrefix};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::join::client_information;
@@ -466,7 +466,7 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
         .server
         .world()
         .entity_mut(player)
-        .insert(HiddenBody(Crowd));
+        .insert(HiddenEntity(Crowd));
     let hidden = lobby.server.ticks_all(3);
     assert_eq!(received(near, hidden), [Seen::EntitiesRemoved]);
 
@@ -474,7 +474,7 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
         .server
         .world()
         .entity_mut(player)
-        .remove::<(HiddenBody<Crowd>, Unlisted<Crowd>)>();
+        .remove::<(HiddenEntity<Crowd>, Unlisted<Crowd>)>();
     lobby.server.queue(anchor, &line("hello"));
     let packets = lobby.server.ticks_all(3);
     let received = received(near, packets);
@@ -492,7 +492,7 @@ fn a_hidden_listed_player_stays_in_the_list() {
         .server
         .world()
         .entity_mut(near)
-        .insert(HiddenBody(Crowd));
+        .insert(HiddenEntity(Crowd));
     let far = lobby.session(lobby.far);
     let packets = lobby.server.ticks_all(3);
     assert_eq!(received(far, packets), []);

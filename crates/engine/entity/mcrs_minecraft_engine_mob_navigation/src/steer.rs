@@ -1,8 +1,8 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::change_detection::Mut;
 use mcrs_minecraft_collision_shape::BlockFlags;
-use mcrs_minecraft_mob_control::BodyData;
-use mcrs_minecraft_mob_control::BodyFlags;
+use mcrs_minecraft_mob_control::MobShape;
+use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
@@ -14,12 +14,12 @@ use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
-use crate::walker::WalkerBody;
+use crate::walker::WalkerFacts;
 
 pub(crate) fn steer(
     blocks: &MobBlocks<'_>,
     tick: u64,
-    walker: &WalkerBody<'_>,
+    walker: &WalkerFacts<'_>,
     navigation: &mut Navigation,
     walk: &mut PathWalk,
     control: &mut MobControl,
@@ -64,27 +64,27 @@ pub(crate) fn steer(
 pub(crate) fn control_input(
     blocks: &MobBlocks<'_>,
     tick: u64,
-    walker: &WalkerBody<'_>,
+    walker: &WalkerFacts<'_>,
     steering: &Steering,
 ) -> ControlInput {
-    let position = walker.body.position;
+    let position = walker.state.position;
     let feet = BlockPos::from(position);
     let feet_block = blocks.state(feet);
     let has_step_top = !feet_block
         .flags
         .intersects(BlockFlags::DOOR | BlockFlags::FENCE);
     let marks = [
-        (walker.body.flags.on_ground, BodyFlags::ON_GROUND),
+        (walker.state.flags.on_ground, MobStateFlags::ON_GROUND),
         (
             feet_block.flags.intersects(BlockFlags::FLUID),
-            BodyFlags::IN_LIQUID,
+            MobStateFlags::IN_LIQUID,
         ),
     ];
     ControlInput {
         tick,
         position,
         rotations: walker.orientation,
-        body: BodyData {
+        shape: MobShape {
             width: walker.size.width,
             eye_height: walker.size.eye_height,
             step_height: walker.step_height,
@@ -93,7 +93,7 @@ pub(crate) fn control_input(
         flags: marks
             .into_iter()
             .filter(|(set, _)| *set)
-            .fold(BodyFlags::NONE, |flags, (_, flag)| flags.union(flag)),
+            .fold(MobStateFlags::NONE, |flags, (_, flag)| flags.union(flag)),
         sideways: steering.input.sideways,
         speed: steering.speed,
         movement_speed: walker.movement_speed,

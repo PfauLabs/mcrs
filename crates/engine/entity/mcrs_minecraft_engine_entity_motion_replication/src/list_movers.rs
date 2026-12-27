@@ -26,23 +26,23 @@ type Unstepped<'w, 's, F> = Query<
     ),
 >;
 
-pub(crate) fn list_still_movers(bodies: Unstepped<With<Still>>, mut movers: ResMut<Movers>) {
-    list_written(&bodies, &mut movers);
+pub(crate) fn list_still_movers(entities: Unstepped<With<Still>>, mut movers: ResMut<Movers>) {
+    list_written(&entities, &mut movers);
 }
 
 pub(crate) fn list_frozen_movers(
     state: Option<Res<TickState>>,
-    bodies: Unstepped<Without<Still>>,
+    entities: Unstepped<Without<Still>>,
     mut movers: ResMut<Movers>,
 ) {
     if tick_runs_normally(state) {
         return;
     }
-    list_written(&bodies, &mut movers);
+    list_written(&entities, &mut movers);
 }
 
-fn list_written<F: QueryFilter>(bodies: &Unstepped<F>, movers: &mut Movers) {
-    for (entity, transform) in bodies {
+fn list_written<F: QueryFilter>(entities: &Unstepped<F>, movers: &mut Movers) {
+    for (entity, transform) in entities {
         if !transform.is_added() {
             movers.push(entity);
         }

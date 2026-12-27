@@ -29,7 +29,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Rest;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
@@ -111,7 +111,7 @@ fn spawn_items(world: &mut World, items: &[Item]) {
     let mut commands = world.commands();
     for &(key, body) in items {
         let spawned = commands.spawn(Age::new(0));
-        spawn_server_body(spawned, key, EntityType::Item, BodyStart::new(body));
+        spawn_server_entity(spawned, key, EntityType::Item, BodyStart::new(body));
     }
     world.flush();
 }
@@ -338,7 +338,7 @@ fn spawns(criterion: &mut Criterion) {
         world.register_component::<EntityType>();
         world
     };
-    group.bench_function("components spawn_body", |bencher| {
+    group.bench_function("components spawn_motion", |bencher| {
         bencher.iter_batched(
             fresh,
             |mut world| {

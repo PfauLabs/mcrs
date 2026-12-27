@@ -234,17 +234,17 @@ pub fn state_at<W: CollisionWorld>(world: &W, at: BlockPos) -> BlockStateId {
     }
 }
 
-const SECTIONS_AROUND_BODY: usize = 4;
+const SECTIONS_AROUND_ENTITY: usize = 4;
 
 struct SectionCache<S> {
-    entries: [Option<(SectionPos, SectionLookup<S>)>; SECTIONS_AROUND_BODY],
+    entries: [Option<(SectionPos, SectionLookup<S>)>; SECTIONS_AROUND_ENTITY],
     next: usize,
 }
 
 impl<S> Default for SectionCache<S> {
     fn default() -> Self {
         Self {
-            entries: [const { None }; SECTIONS_AROUND_BODY],
+            entries: [const { None }; SECTIONS_AROUND_ENTITY],
             next: 0,
         }
     }

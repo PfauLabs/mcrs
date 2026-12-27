@@ -63,7 +63,7 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) {
 fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.body.position)
+        .map(|mob| mob.state.position)
         .collect()
 }
 
@@ -139,7 +139,7 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
     let velocity = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| mob.body.velocity)
+            .map(|mob| mob.state.velocity)
             .collect::<Vec<DVec3>>()
     };
     let resting = velocity(&mut server);
@@ -184,7 +184,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let positions = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| (mob.id, mob.entity_type, mob.body.position))
+            .map(|mob| (mob.id, mob.entity_type, mob.state.position))
             .collect::<Vec<_>>()
     };
     let rested = positions(&mut server);
@@ -296,7 +296,7 @@ fn ord_009_a_plugin_leads_one_pig_and_another_plugin_stops_it() {
     let mut pigs = world.query_filtered::<(Entity, &Transform), With<Mob>>();
     let mut pigs: Vec<(Entity, DVec3)> = pigs
         .iter(world)
-        .map(|(pig, body)| (pig, body.translation))
+        .map(|(pig, transform)| (pig, transform.translation))
         .collect();
     pigs.sort_by(|(_, a), (_, b)| a.z.total_cmp(&b.z));
     let [(pet, _), (other, _)] = pigs[..] else {

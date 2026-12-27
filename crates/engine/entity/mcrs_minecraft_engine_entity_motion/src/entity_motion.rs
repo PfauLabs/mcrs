@@ -83,7 +83,7 @@ pub(crate) fn orientation_components(state: &OrientationState) -> (Rotation, Bod
     )
 }
 
-pub(crate) fn body_components(
+pub(crate) fn motion_components(
     state: &BodyState,
 ) -> (DVec3, Velocity, OnGround, FallDistance, Contacts) {
     (
@@ -172,7 +172,7 @@ impl KinematicsMutItem<'_, '_> {
     }
 
     pub(crate) fn store(&mut self, next: &BodyState) {
-        let (position, velocity, on_ground, fall_distance, contacts) = body_components(next);
+        let (position, velocity, on_ground, fall_distance, contacts) = motion_components(next);
         if self.transform.translation.to_array().map(f64::to_bits)
             != position.to_array().map(f64::to_bits)
         {
@@ -276,22 +276,22 @@ impl BodyStart {
     }
 }
 
-pub fn spawn_server_body(
+pub fn spawn_server_entity(
     mut entity: EntityCommands,
     key: EntityUuid,
     entity_type: EntityType,
     start: BodyStart,
 ) {
-    spawn_body(entity.reborrow(), entity_type, start);
+    spawn_motion(entity.reborrow(), entity_type, start);
     entity.insert((key, entity_type));
     insert_kind(entity, entity_type);
 }
 
-pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
+pub fn spawn_motion(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
     let living = moves_as_living(entity_type);
     let (look, body_rotation) = orientation_components(&start.orientation);
     let rotation = if living { look } else { Rotation::default() };
-    let (position, velocity, on_ground, fall_distance, contacts) = body_components(&start.body);
+    let (position, velocity, on_ground, fall_distance, contacts) = motion_components(&start.body);
     entity.insert_if_new((
         Transform {
             translation: position,
@@ -320,7 +320,7 @@ pub fn spawn_body(mut entity: EntityCommands, entity_type: EntityType, start: Bo
     }
 }
 
-pub fn remove_body(mut entity: EntityCommands) {
+pub fn remove_motion(mut entity: EntityCommands) {
     entity.try_remove::<(
         Transform,
         Velocity,

@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_mob_control::BodyFlags;
+use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
@@ -13,10 +13,10 @@ use super::fixture::path;
 use super::fixture::step;
 
 #[test]
-fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body_width() {
+fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_entity_width() {
     for width in [0.6, 2.0] {
         let mut input = fixture::input(DVec3::new(0.5, 0.0, 0.5));
-        input.body.width = width;
+        input.shape.width = width;
         let mut follower = Follower::default();
         let mut route = path([
             BlockPos::new(0, 0, 0),
@@ -135,7 +135,7 @@ fn fol_002_reaching_uses_strict_width_and_height_limits_and_the_raw_mob_height()
             (0.0, 1.0, false),
         ] {
             let mut input = fixture::input(DVec3::new(0.5 + dx, y, 0.5));
-            input.body.width = width;
+            input.shape.width = width;
             let mut follower = fixture::following(path([BlockPos::new(0, 0, 0)]), &input);
             assert_eq!(
                 step(&mut follower, &input).ended,
@@ -151,8 +151,8 @@ fn fol_001_airborne_advances_use_rounded_temporary_height_and_the_width_adjusted
         for y in [0.49, 0.5] {
             let coordinate = if width < 1.0 { 0.5 } else { 1.5 };
             let mut input = fixture::input(DVec3::new(coordinate, y, coordinate));
-            input.flags = BodyFlags::NONE;
-            input.body.width = width;
+            input.flags = MobStateFlags::NONE;
+            input.shape.width = width;
             let mut follower = fixture::following(
                 path([BlockPos::new(0, 0, 0), BlockPos::new(10, 0, 0)]),
                 &input,
@@ -205,7 +205,7 @@ fn fol_001_floatable_columns_supply_temporary_height_with_a_sixteen_block_scan_l
         let mut input = fixture::input(DVec3::new(0.5, 0.6, 0.5));
         input.speed = 1.0;
         if case.can_float {
-            input.flags = input.flags.union(BodyFlags::CAN_FLOAT);
+            input.flags = input.flags.union(MobStateFlags::CAN_FLOAT);
         }
         let fluid = |at: BlockPos| {
             assert_eq!((at.x, at.z), (0, 0));

@@ -266,7 +266,7 @@ fn destination(
                     player: player.session,
                     at: anchor,
                 },
-                EntityView::Body { view, .. } => Facing::Entity {
+                EntityView::Snapshot { view, .. } => Facing::Entity {
                     entity: view.entity,
                     id: view.id,
                     at: anchor,
@@ -342,7 +342,7 @@ fn teleport_victims(
                 vec![],
             ));
         }
-        if destination.to.dimension != here.0 && victims.bodies().next().is_some() {
+        if destination.to.dimension != here.0 && victims.snapshots().next().is_some() {
             return Err(entity_stays_in_its_dimension());
         }
         let Some(first) = victims.first() else {
@@ -357,7 +357,7 @@ fn teleport_victims(
                         to: destination.to,
                     },
                 ),
-                EntityView::Body { view, .. } => output.effect(
+                EntityView::Snapshot { view, .. } => output.effect(
                     &mut entity_teleports,
                     TeleportEntity {
                         entity: view.entity,

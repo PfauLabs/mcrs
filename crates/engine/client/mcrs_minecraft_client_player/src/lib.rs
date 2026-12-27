@@ -21,7 +21,7 @@ pub use hardcore_mode::HardcoreMode;
 pub use health_packets::FoodLevel;
 pub use local_motion::{LocalMotion, local_dimensions, teleport_local_player, write_motion_inputs};
 pub use local_player::{
-    LastSentInput, LastSentMovement, LocalPlayerBody, LocalPlayerTick, LookOverride, MovePacket,
+    LastSentInput, LastSentMovement, LocalPlayerAvatar, LocalPlayerTick, LookOverride, MovePacket,
     PositionOverride, Sprint, TICKS_PER_SECOND,
 };
 pub use movement_input::MovementInput;
