@@ -21,8 +21,8 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::predicate::{BlockPredicate, Offset};
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
-use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Direction;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

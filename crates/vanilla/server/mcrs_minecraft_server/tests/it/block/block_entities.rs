@@ -7,7 +7,7 @@ use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
-use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, TypedBlockEntity};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
@@ -31,8 +31,8 @@ fn section_pos() -> SectionPos {
     SectionPos::new(2, 4, -1)
 }
 
-fn generated_nest() -> GeneratedBlockEntity {
-    GeneratedBlockEntity::Beehive {
+fn generated_nest() -> TypedBlockEntity {
+    TypedBlockEntity::Beehive {
         x: 35,
         y: 71,
         z: -14,
@@ -40,11 +40,11 @@ fn generated_nest() -> GeneratedBlockEntity {
     }
 }
 
-fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
+fn every_kind() -> Vec<(TypedBlockEntity, u16)> {
     vec![
         (generated_nest(), 33),
         (
-            GeneratedBlockEntity::chest(
+            TypedBlockEntity::chest(
                 mcrs_voxel::BlockPos::new(33, 64, -3),
                 "minecraft:chests/simple_dungeon".to_owned(),
                 -8_123_456_789,
@@ -52,14 +52,14 @@ fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
             1,
         ),
         (
-            GeneratedBlockEntity::mob_spawner(
+            TypedBlockEntity::mob_spawner(
                 mcrs_voxel::BlockPos::new(46, 79, -16),
                 "minecraft:skeleton",
             ),
             9,
         ),
         (
-            GeneratedBlockEntity::EndGateway(EndGatewayData {
+            TypedBlockEntity::EndGateway(EndGatewayData {
                 x: 40,
                 y: 70,
                 z: -9,
@@ -113,7 +113,7 @@ fn positioned(id: &str) -> NbtCompound {
     compound
 }
 
-fn read_back_through_anvil(entries: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
+fn read_back_through_anvil(entries: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
     let compounds = entries
         .iter()
         .map(|entry| {
@@ -142,13 +142,13 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
         let id = compound.get_string("id").expect("tagged by its id");
         assert!(
-            GeneratedBlockEntity::kind_of(id).is_some(),
+            TypedBlockEntity::kind_of(id).is_some(),
             "{id} is not a generated kind"
         );
     }
 }
 
-fn wire_form(world: &World, entity: Entity) -> GeneratedBlockEntity {
+fn wire_form(world: &World, entity: Entity) -> TypedBlockEntity {
     world.get::<BlockEntity>(entity).expect("a kind").0.clone()
 }
 
@@ -181,8 +181,7 @@ fn app_with_section(section_pos: SectionPos) -> (App, Entity, Entity) {
 #[test]
 fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
     let kinds = every_kind();
-    let generated: Vec<GeneratedBlockEntity> =
-        kinds.iter().map(|(entry, _)| entry.clone()).collect();
+    let generated: Vec<TypedBlockEntity> = kinds.iter().map(|(entry, _)| entry.clone()).collect();
 
     let loaded = read_back_through_anvil(&generated);
     assert_eq!(
@@ -257,7 +256,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         }
         assert_eq!(
             data.get("Delay").is_some(),
-            matches!(expected, GeneratedBlockEntity::MobSpawner { .. }),
+            matches!(expected, TypedBlockEntity::MobSpawner { .. }),
             "a spawner sends its timers and nothing else sends them"
         );
         assert_eq!(
@@ -274,8 +273,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 #[test]
 fn despawning_a_section_leaves_no_orphan_block_entity() {
     let (mut app, dim, section) = app_with_section(section_pos());
-    let entries: Vec<GeneratedBlockEntity> =
-        every_kind().into_iter().map(|(entry, _)| entry).collect();
+    let entries: Vec<TypedBlockEntity> = every_kind().into_iter().map(|(entry, _)| entry).collect();
     let count = entries.len();
     let mut commands = app.world_mut().commands();
     spawn_block_entities(commands.reborrow(), section, entries);

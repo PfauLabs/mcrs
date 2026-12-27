@@ -1,6 +1,6 @@
 use crate::ColumnBlocks;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::{
     ColumnHeights, PalettedContainer, VoxelId,
     voxel_palette::{BiomePalette, BlockPalette},
@@ -135,7 +135,7 @@ pub enum RungMerge {
 pub struct ColumnDelta {
     pub source_rank: u8,
     pub writes: Vec<(u32, VoxelId)>,
-    pub block_entities: Vec<GeneratedBlockEntity>,
+    pub block_entities: Vec<TypedBlockEntity>,
     pub entities: Vec<GeneratedEntity>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
 }
@@ -147,7 +147,7 @@ pub struct FilledSnapshot {
     pub sections: Vec<Option<SectionData>>,
     pub terrain: TerrainHeightmaps,
     pub maps: ColumnHeightmapSet,
-    pub block_entities: Vec<GeneratedBlockEntity>,
+    pub block_entities: Vec<TypedBlockEntity>,
     pub entities: Vec<GeneratedEntity>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
 }
@@ -340,7 +340,7 @@ impl StagingStore {
         self.set_stage(col, Stage::Merged(rung as u8));
     }
 
-    pub fn deliver(&mut self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
+    pub fn deliver(&mut self, col: ColumnPos) -> Vec<TypedBlockEntity> {
         self.set_stage(col, Stage::Delivered);
         self.take_entities(col);
         self.block_entities(col)
@@ -372,7 +372,7 @@ impl StagingStore {
     }
 
     #[must_use]
-    pub(crate) fn block_entities(&self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
+    pub(crate) fn block_entities(&self, col: ColumnPos) -> Vec<TypedBlockEntity> {
         self.columns
             .get(&col)
             .and_then(ColumnEntry::top)
@@ -531,11 +531,11 @@ pub fn merge_column(
 }
 
 fn settle_block_entities<'a>(
-    entities: impl Iterator<Item = &'a GeneratedBlockEntity>,
+    entities: impl Iterator<Item = &'a TypedBlockEntity>,
     merged: &FilledSnapshot,
     has_block_entity: &StateMask,
-) -> Vec<GeneratedBlockEntity> {
-    let mut settled: Vec<GeneratedBlockEntity> = Vec::new();
+) -> Vec<TypedBlockEntity> {
+    let mut settled: Vec<TypedBlockEntity> = Vec::new();
     for entity in entities {
         match settled
             .iter_mut()
@@ -760,7 +760,7 @@ mod tests {
         let col = ColumnPos::new(3, -4);
         let mut store = StagingStore::default();
         let mut merged = bare(col);
-        merged.block_entities = vec![GeneratedBlockEntity::Beehive {
+        merged.block_entities = vec![TypedBlockEntity::Beehive {
             x: 50,
             y: 70,
             z: -60,
@@ -782,7 +782,7 @@ mod tests {
         let mut store = StagingStore::default();
         let col = ColumnPos::new(100, 0);
         let mut merged = bare(col);
-        merged.block_entities = vec![GeneratedBlockEntity::Beehive {
+        merged.block_entities = vec![TypedBlockEntity::Beehive {
             x: 1600,
             y: 70,
             z: 4,

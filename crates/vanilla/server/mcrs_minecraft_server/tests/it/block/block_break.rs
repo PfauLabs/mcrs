@@ -6,7 +6,7 @@ use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
@@ -907,7 +907,7 @@ fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) ->
         .unwrap();
     world
         .spawn((
-            BlockEntity(GeneratedBlockEntity::chest(pos, "loot".to_owned(), 0)),
+            BlockEntity(TypedBlockEntity::chest(pos, "loot".to_owned(), 0)),
             InSection(section),
         ))
         .id()

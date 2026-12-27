@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use std::sync::LazyLock;
 
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 
 use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};

@@ -104,8 +104,9 @@ experiment. A rule cites an experiment by its name.
   `data get`. The values are `minecraft:provides_banner_patterns` and `minecraft:damage_resistant`
   with a tag, and `minecraft:chicken/variant` and `minecraft:zombie_nautilus/variant` with a key.
   Compare the stacks of the two captures and the two answers of `data get`.
-- **Component sweep:** run a server of 1.21.11 and of 26.1.2 with a bot in creative mode. This
-  experiment has no input file. Its steps are these:
+- **Component sweep:** run a server of 1.21.11 and of 26.1.2 with a bot in creative mode. The input
+  files and the commands are in `tools/vanilla-server/experiments/damage-type-forms/`. The steps are
+  these:
   1. For each data component type of 1.21.11 with a persistent form, set a slot to a stone with a
      value of that type. Use `item replace` and then `data get`.
   2. Give each reference to a registry entry by its key. Where the type permits it, also give a

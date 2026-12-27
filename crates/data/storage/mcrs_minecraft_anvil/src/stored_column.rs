@@ -1,4 +1,4 @@
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
@@ -20,7 +20,7 @@ pub struct StoredColumn {
     pub last_update: i64,
     pub min_section_y: i32,
     pub sections: Vec<StoredSection>,
-    pub block_entities: Vec<GeneratedBlockEntity>,
+    pub block_entities: Vec<TypedBlockEntity>,
     pub unknown_block_entities: Vec<NbtCompound>,
     pub heightmaps: ColumnHeightmapSet,
     pub retrogen: Option<RetroGen>,

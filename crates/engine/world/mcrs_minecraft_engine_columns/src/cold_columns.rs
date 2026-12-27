@@ -269,7 +269,7 @@ mod tests {
     use bevy_ecs::world::World;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_anvil::StoredTick;
-    use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+    use mcrs_minecraft_block_entity::TypedBlockEntity;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
@@ -323,7 +323,7 @@ mod tests {
         app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
         let section = app.world_mut().spawn(SectionEdits::Saved).id();
         let chest = |seed| {
-            BlockEntity(GeneratedBlockEntity::chest(
+            BlockEntity(TypedBlockEntity::chest(
                 BlockPos::new(0, 0, 0),
                 "loot".to_owned(),
                 seed,

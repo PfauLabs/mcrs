@@ -38,7 +38,7 @@ use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext, Vanill
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
@@ -883,7 +883,7 @@ fn predicates_see_the_rain(server: &mut PlayServer, op: Entity) {
 fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
     place_block_entity(
         server.world(),
-        GeneratedBlockEntity::chest(
+        TypedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),
             5,
@@ -891,7 +891,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
     );
     place_block_entity(
         server.world(),
-        GeneratedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
+        TypedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
             x: 9,
             y: 63,
             z: 8,
@@ -899,6 +899,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
             loot_table_seed: 0,
             items: Vec::new(),
             custom_name: None,
+            lock: None,
             components: None,
         }),
     );
@@ -1872,7 +1873,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
     load_stone_column(&mut server);
     place_block_entity(
         server.world(),
-        GeneratedBlockEntity::chest(
+        TypedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),
             5,

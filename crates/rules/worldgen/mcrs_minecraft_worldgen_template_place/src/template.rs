@@ -24,7 +24,7 @@ use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, tra
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
-use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront};
+use mcrs_minecraft_block_entity::{JigsawFront, TypedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -443,7 +443,7 @@ fn compile_processor_rule(
                 {
                     BlockEntityType::BrushableBlock.as_static_str()
                 }
-                name => GeneratedBlockEntity::kind_of(name)
+                name => TypedBlockEntity::kind_of(name)
                     .ok_or_else(|| {
                         FeatureCompileError::Unsupported(format!("append_loot onto {name}"))
                     })?
@@ -764,16 +764,13 @@ pub fn place_template<W: WorldGenVolume>(
         site.set(pos, state);
         let holds_entity = world.has_block_entity.contains(state.0 as usize);
         if let Some(nbt) = b.nbt.as_ref().filter(|_| holds_entity) {
-            let seed =
-                GeneratedBlockEntity::wants_loot_seed(nbt).then(|| site.rng.next_java_long());
+            let seed = TypedBlockEntity::wants_loot_seed(nbt).then(|| site.rng.next_java_long());
             let front = world
                 .layout_of(state)
                 .and_then(|layout| layout.value_of(state, "orientation"))
                 .map_or_else(JigsawFront::default, JigsawFront::of_orientation);
-            match GeneratedBlockEntity::from_template(nbt, pos, seed, front) {
-                Ok(Some(entity)) => site.add_block_entity(entity),
-                Ok(None) => {}
-                Err(error) => debug_assert!(false, "block entity at {pos} failed to load: {error}"),
+            if let Ok(Some(entity)) = TypedBlockEntity::from_template(nbt, pos, seed, front) {
+                site.add_block_entity(entity);
             }
         }
         if let Some(previous) = previous {
@@ -1029,7 +1026,7 @@ mod tests {
         }
     }
 
-    fn place(p: &Placement<'_>) -> (BoxRegion, Vec<GeneratedBlockEntity>, WorldgenRandom, bool) {
+    fn place(p: &Placement<'_>) -> (BoxRegion, Vec<TypedBlockEntity>, WorldgenRandom, bool) {
         let mut region = new_region();
         let mut rng = WorldgenRandom::new(7);
         let placed = place_into(p, &mut region, &mut rng, &mut Vec::new());
@@ -1199,7 +1196,7 @@ mod tests {
         assert_eq!(rng.next_i64(), replay.next_i64(), "one draw was spent");
         assert_eq!(
             entities,
-            vec![GeneratedBlockEntity::chest(
+            vec![TypedBlockEntity::chest(
                 BlockPos::new(6, 6, 6),
                 "minecraft:chests/simple_dungeon".to_owned(),
                 seed

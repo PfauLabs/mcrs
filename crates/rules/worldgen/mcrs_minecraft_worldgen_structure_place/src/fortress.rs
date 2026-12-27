@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -533,7 +533,7 @@ fn monster_throne<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut Piec
     let pos = c.world_pos(3, 5, 5);
     if c.clip.is_inside(pos) {
         c.site.set(pos, b.spawner);
-        c.site.add_block_entity(GeneratedBlockEntity::mob_spawner(
+        c.site.add_block_entity(TypedBlockEntity::mob_spawner(
             pos,
             mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Blaze.as_static_str(),
         ));

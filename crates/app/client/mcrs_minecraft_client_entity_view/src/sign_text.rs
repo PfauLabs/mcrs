@@ -87,13 +87,13 @@ fn build_sign(
         (Side::Front, &sign.texts.front_text),
         (Side::Back, &sign.texts.back_text),
     ] {
-        watches_range |= text.has_glowing_text && !sign_text_layout::dye_is_black(&text.color);
+        watches_range |= text.has_glowing_text && !sign_text_layout::dye_is_black(text.color);
         let glow = if text.has_glowing_text {
             Glow::Glowing
         } else {
             Glow::Plain
         };
-        let paint: Paint = sign_text_layout::paint(&text.color, glow, in_range, packed);
+        let paint: Paint = sign_text_layout::paint(text.color, glow, in_range, packed);
         let lines =
             sign_text_layout::lines(text, FILTERING, block.family, paint.color, font, language);
         let matrix = sign_text_layout::text_matrix(block.family, block.mount, block.angle, side);

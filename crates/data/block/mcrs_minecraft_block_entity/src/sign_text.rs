@@ -1,3 +1,4 @@
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::nbt_flag;
@@ -5,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Text;
 
-fn black() -> String {
-    "black".to_owned()
+fn black() -> DyeColor {
+    DyeColor::Black
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -15,7 +16,7 @@ pub struct SignText {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filtered_messages: Option<Vec<Text>>,
     #[serde(default = "black")]
-    pub color: String,
+    pub color: DyeColor,
     #[serde(default, deserialize_with = "nbt_flag")]
     pub has_glowing_text: bool,
 }
@@ -80,7 +81,7 @@ mod tests {
     #[test]
     fn a_compound_without_a_position_reads_its_sides() {
         let texts = SignTexts::from_compound(&red_front()).unwrap();
-        assert_eq!(texts.front_text.color, "red");
+        assert_eq!(texts.front_text.color, DyeColor::Red);
         assert!(texts.front_text.has_glowing_text);
         assert_eq!(texts.back_text, SignText::default());
     }
@@ -90,13 +91,13 @@ mod tests {
         let stored = SignTexts {
             front_text: SignText::default(),
             back_text: SignText {
-                color: "blue".to_owned(),
+                color: DyeColor::Blue,
                 ..SignText::default()
             },
         };
         let update = SignUpdate::from_compound(&red_front()).unwrap();
         let merged = update.applied_to(stored.clone());
-        assert_eq!(merged.front_text.color, "red");
+        assert_eq!(merged.front_text.color, DyeColor::Red);
         assert_eq!(merged.back_text, stored.back_text);
         let empty = SignUpdate::from_compound(&NbtCompound::new()).unwrap();
         assert_eq!(empty.applied_to(stored.clone()), stored);

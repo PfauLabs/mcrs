@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
 use mcrs_minecraft_volume::ColumnLayout;
@@ -279,7 +279,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let col = ColumnPos::new(1, -1);
     let mut snapshot = flat_snapshot(col, layout, VoxelId(1));
     let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([1u16]);
-    snapshot.block_entities = vec![GeneratedBlockEntity::Beehive {
+    snapshot.block_entities = vec![TypedBlockEntity::Beehive {
         x: 20,
         y: 7,
         z: -10,
@@ -295,7 +295,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let delta = Arc::new(ColumnDelta {
         source_rank: rank(col),
         writes: Vec::new(),
-        block_entities: vec![GeneratedBlockEntity::chest(
+        block_entities: vec![TypedBlockEntity::chest(
             BlockPos::new(21, 8, -11),
             "minecraft:chests/simple_dungeon".to_owned(),
             0,
@@ -421,7 +421,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     let at = BlockPos::new(3, 70, 5);
     let cell = cell_index(0, LocalPos::from(at));
     let entity =
-        |seed| GeneratedBlockEntity::chest(at, "minecraft:chests/simple_dungeon".to_owned(), seed);
+        |seed| TypedBlockEntity::chest(at, "minecraft:chests/simple_dungeon".to_owned(), seed);
     let placed = Arc::new(ColumnDelta {
         source_rank: 2,
         writes: vec![(cell, chest)],

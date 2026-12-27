@@ -36,7 +36,7 @@ translation choice. The reference has no translation, so such a rule is never a 
 
 | Prefix | Subject |
 |--------|---------|
-| `TRN-NBT` | the down hop of a component in NBT |
+| `TRN-NBT` | the map of a component in NBT in a hop |
 | `TRN-CLS` | the result of an unknown name in the client |
 | `TRN-HOP` | the differences of each hop |
 | `TRN-EXP` | the experiments |
@@ -44,14 +44,14 @@ translation choice. The reference has no translation, so such a rule is never a 
 ### 0.4 Scope
 
 In scope: each item component in NBT that a down hop sends to a client, and each text, dialog and
-item predicate that holds one.
+item predicate that holds one. In scope also: the same values in a stack from the client.
 
 Out of scope: the network form of a component, the substitutes and the forms of each version. The
 hop documents state them. `translation-claims.md` states the claims of a container click.
 
 ---
 
-## 1. The down hop
+## 1. The map of a component
 
 ### TRN-NBT-001: Map by shape
 
@@ -74,6 +74,7 @@ hop documents state them. `translation-claims.md` states the claims of a contain
   maps as a text. The hover of such a text is place 1 again.
 - **Partial predicates:** an item predicate and a block predicate can have a compound `predicates`.
   It maps as the list of partial predicates in the network form. The hop document states its forms.
+  For the hop 769, `translation-769.md`, TR769-ITEM-008, states each of them.
 - **Texts of a block entity:** in block entity data and in the NBT of an entity, a text maps by its
   shape. `translation-770.md`, TR770-TXT-001, item "Text fields of a block entity", lists the
   fields. A field that only a newer version has is also such a field.
@@ -99,8 +100,10 @@ each carrier keeps equal stacks equal. Kind: wire. Confidence: high.
 - **Removal of the holder:** a hop can remove the full component or the full click event that holds
   the value. An example is a click event `custom` for protocol 770 (`translation-770.md`,
   TR770-TXT-001).
-- **Partial predicate:** the value of a partial predicate `minecraft:custom_data` is also such a
-  value.
+- **Free NBT of a test:** the value of a partial predicate `minecraft:custom_data` and the `nbt` of a
+  block predicate are also such values. Their form in a component compound is a String of SNBT or a
+  Compound. The hop 769 changes the form and keeps the value (`translation-769.md`,
+  TR769-ITEM-008).
 
 Provenance: `source_suggested` for the reader: no client looks for a name in these values. `design`
 for the behaviour. Reason: a plugin writes these values and reads them again from the client. A
@@ -138,41 +141,62 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
 ### TRN-NBT-004: Component with no valid value
 
 - **Observer:** the client, a player and a user of the library.
+- **Directions:** the rule applies in the down hop and in the up hop. The **receiver** is the lower
+  version for the down hop and the upper version for the up hop.
 - **Valid value:** a value of a component is valid when it has the persistent form of its type in
-  the lower version. The hop tests it after TRN-NBT-003. These values are not valid:
+  the receiver. The hop tests it after each map of the hop. These values are not valid:
   - a value with a wrong tag type or with no required field;
   - a number out of the range of its field;
-  - a component type or a partial predicate type that neither version has.
+  - a component type or a partial predicate type that the receiver does not have, when TRN-NBT-003
+    did not remove it.
 - **Absent field:** a field is required only when `item-stack.md`, STK-SHP-086, states it for the
-  lower version. A value with another absent field is valid, and so is a value in a bare form. The
+  receiver. A value with another absent field is valid, and so is a value in a bare form. The
   hop keeps such a value.
-- **Not tested:** the hop does not test a tag name or a key of a synchronized registry. A client of
-  the upper version gives the same result for such a key.
+- **Not tested:** the hop does not test a tag name or a key of a synchronized registry. A session
+  with no translation gives the same result for such a key.
 - **Behavior:** the hop removes a value that is not valid, with the smallest holder of this list:
   1. **Component:** the hop removes the nearest key of a component compound that holds the value.
      For a nested stack, it is the key in the compound of the nested stack. The `id` and the `count`
      of a nested stack are in the value of the outer component.
-  2. **Network form:** for a value in NBT in the network form of a component, for example
-     `minecraft:lock`, the hop removes the component. For the NBT of a partial predicate in a list,
-     it removes the entry of the list.
-  3. **Hover:** for the `id` or the `count` of `show_item`, or the `id` or the `uuid` of
+  2. **Partial predicate:** the value can have a key of a compound `predicates` around it that is
+     nearer than the key of step 1. The hop then removes that key of `predicates`. The `items`, the
+     `count`, the `components` and the other keys of `predicates` stay.
+  3. **Network form:** a value in NBT in the network form of a component can have no key of step 1 or
+     step 2 around it. An example is the `items` of `minecraft:lock`. The hop then removes the
+     component. For the NBT of a partial predicate in a list, it removes the entry of the list.
+  4. **Hover:** for the `id` or the `count` of `show_item`, or the `id` or the `uuid` of
      `show_entity`, the hop removes `hover_event`. The text and its other fields stay.
-  4. **Dialog:** for the `id` or the `count` of the item of an `item` element, the hop removes that
+  5. **Dialog:** for the `id` or the `count` of the item of an `item` element, the hop removes that
      element from `body`. When `body` is one element and not a list, it removes `body`.
-  5. **Lock of a block entity:** the hop removes the key `lock`.
+  6. **Lock of a block entity:** a value of `lock` can have no key of step 1 or step 2 around it.
+     The hop then removes the key `lock`.
 - **Order:** the hop tests the inner value first. The holder stays when it is valid with no inner
   value.
-- **Stack of a block entity:** a stack with an `id` or a `count` that is not valid stays. The client
-  loses only that stack (TRN-CLS-001).
-- **Count:** each removal adds 1 to `degraded`. The values that go away with the holder add nothing.
+- **Stack of a block entity:** a stack with an `id` or a `count` that is not valid stays. The
+  receiver loses only that stack (TRN-CLS-001, TRN-EXP-003).
+- **Compound that stays:** TRN-HOP-001 marks some compounds with "stays". The rule applies there only
+  to the values that the hop document names.
+- **Count:** each removal adds 1 to `degraded` in the down hop and 1 to `pruned` in the up hop. The
+  values that go away with the holder add nothing.
 - **Session:** the hop delivers the packet and does not close the session. This rule is an exception
-  to the item "Untranslatable value" of each hop document.
-- **Result for a player:** a tooltip does not show the removed value. A test with a removed entry is
-  true for more stacks or more blocks. The server tests its own stack, so the result of the game
+  to the item "Untranslatable value" of each hop document. For the up hop, it is an exception for a
+  value in NBT only. A stack whose network form does not decode closes the session, as each hop
+  document states.
+- **Result in the down hop:** a tooltip does not show the removed value. A test with a removed entry
+  is true for more stacks or more blocks. The server tests its own stack, so the result of the game
   does not change.
+- **Result in the up hop:** the server holds the stack with no removed value.
+  - A lock in the `block_entity_data` of a chest has no effect on the placed chest. The placed chest
+    is open to each player, with a valid lock and with a lock that is not valid. Thus the removal
+    changes nothing for a player.
+  - A server with no translation refuses a stack whose own component `minecraft:lock` is not valid,
+    and it closes the session. Here the session stays. The placed chest accepts more items than the
+    lock that the client sent, or it has no lock.
 
-Provenance: `design`. Reason: an owner decision prefers a lost value to a closed session. The nearest
-key is the smallest part that the client can lose. Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (TRN-EXP-003) for the results of a server with no translation.
+`design` for the removal. Reason: an owner decision prefers a lost value to a closed session. The
+nearest key is the smallest part that the receiver can lose, and a lock keeps each other test. One
+rule for both directions gives one result for one value. Kind: wire. Confidence: high.
 
 ### TRN-NBT-005: State of a debug stick
 
@@ -300,16 +324,18 @@ clients of 770 to 774, where no run gives each row. Kind: semantic. Confidence: 
 | 776 | 12 component types go away; `attack_animation` has another name; the potion predicate, `pot_decorations`, the direct trim material, the direct instrument and each block state field have another form | maps by value |
 | 775 | `sulfur_cube_content` goes away; `block_entity_data` of `potent_sulfur` goes away | maps by value |
 | 774 | six component types go away; the partial predicate `villager/variant` goes away; an entry set with a list becomes no tag key | stays |
-| 773 | eight component types go away; a component type as a key of `predicates` goes away; the animation `trident` has another name | `block_entity_data` maps by field, `entity_data` stays |
-| 772 | the skin patch of `profile` goes away; the key `iron_chain` of `debug_stick_state` becomes `chain`; a text with an object content changes | stays, and `id` keeps the key of the upper version |
+| 773 | eight component types go away; a component type as a key of `predicates` goes away; the animation `trident` has another name | maps by value |
+| 772 | the skin patch of `profile` goes away; the key `iron_chain` of `debug_stick_state` becomes `chain`; a text with an object content changes | stays, and `id` keeps the key of the upper version; the up hop changes the component compounds in it |
 | 771 | none; one item has a substitute, and one sound has the direct form | stays |
 | 770 | a click event `show_dialog` or `custom` goes away; a partial predicate of an unknown attribute goes away; the client has no dialogs | stays |
-| 769 | each type of the table of TR769-ITEM-006 has another form; a text in NBT is a JSON text, and its hover goes away with no count; the tests in a block predicate go away; a property of `creaking_heart` in `debug_stick_state` has another name | stays |
+| 769 | each type of the table of TR769-ITEM-006 has another form; a text in NBT is a JSON text, and its hover goes away with no count; the tests in a block predicate go away; a page test has the 1.21.4 names of the two events; a test of free NBT becomes a Compound; a property of `creaking_heart` in `debug_stick_state` has another name | stays |
 
 - **Bucket:** `minecraft:bucket_entity_data` stays in each hop. It names no registry that the client
   reads (TRN-CLS-002).
+- **Bees:** the entity data of each occupant of `minecraft:bees` follows the column of `entity_data`.
 - **Up hop:** the persistent form of a stack from the client changes back in the same places. The
-  rules are TR777-SB-005, TR776-SB-005, TR772-ITEM-003, TR770-ITEM-006 and TR769-ITEM-006.
+  rules are TR777-SB-005, TR776-SB-005, TR773-ITEM-006, TR772-ITEM-003, TR770-ITEM-006,
+  TR769-ITEM-006 and TR769-ITEM-008.
 - **"Stays":** the hop does not map the compound. The client does not close the session for a name in
   it. The clients of the hops 773 to 777 check the `id` of the compound, so the `id` maps in these
   hops.
@@ -347,11 +373,45 @@ the key `mcrs:none`. The errors name the unknown key and the unknown property.
 
 ---
 
+### TRN-EXP-003: Creative stack with NBT that is not valid
+
+1. Run `tools/vanilla-server/experiments/creative-invalid-nbt/run.py` for 26.4.
+2. For each case, a creative player sends one stack, places it and clicks on the block.
+3. Read the session, the stack in the inventory, the placed block and the answer to the click.
+
+The control cases have no lock and a valid lock. Each other lock has one of these values that are not
+valid:
+
+- an unknown component type, or a wrong value of a component;
+- an unknown partial predicate type, or a wrong value of a partial predicate;
+- an unknown item;
+- an Int or a String in place of the Compound.
+
+Result for a chest item:
+
+- **Lock in `block_entity_data`:** the server accepts the stack and keeps the compound as the client
+  sent it. The placed chest has no lock, with a valid lock and with each lock that is not valid. A
+  click opens the chest. The stacks of `Items` in `block_entity_data` also have no effect.
+- **Own component `minecraft:lock`:** with a valid lock, the placed chest is locked. With each lock
+  that is not valid, the packet does not decode and the session closes. The same is true for a hover
+  in `minecraft:custom_name` with a component that is not valid.
+
+Result for a stack in the data of a block entity that the server applies. An example is the
+`RecordItem` in the `block_entity_data` of a jukebox. The server loses only the component that is not
+valid. The stack, its other components and the other stacks stay.
+
+Result for a chest that the console places with the lock: the server loses only the entry that is not
+valid. The `items` of the same lock stay, and the chest stays locked. When no test stays, the chest
+opens.
+
+---
+
 ## 5. Degradations
 
 | Result | Rule |
 |--------|------|
 | the client does not get a component with no valid value | TRN-NBT-004 |
+| a creative stack with a value in NBT that is not valid loses the value on the server, and its lock or its test can then accept more items | TRN-NBT-004 |
 | the client does not get a value with an unknown name that has no substitute | TRN-NBT-003 |
 | a test is true for more stacks in the client | TRN-NBT-003, TRN-NBT-004 |
 | a debug stick in a creative inventory loses its selected property for a block that the client does not have | TRN-NBT-005 |
@@ -373,6 +433,3 @@ None.
   `zombie_nautilus/variant` accepts a key with no entry. The fields `damage_resistant`,
   `provides_banner_patterns` and `bypassed_by` hold the key of a tag. Give a client of 774, 773 and
   772 each of them with `mcrs:none` in a hover. The session can stay open for these values.
-- **TRN-Q-04: Partial predicates of 1.21.4** (TRN-NBT-004). Give a 1.21.4 server and a 1.21.5 server a
-  stone with a lock for each of the 14 partial predicate types. Compare the forms that each release
-  accepts. A difference is one more changed form of the hop 769.
