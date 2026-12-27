@@ -140,6 +140,7 @@ pub use stack::mapped_component;
 pub use stack::no_prelude;
 pub use text::AtlasSubstitute;
 pub use text::CompoundWalk;
+pub use text::FieldRule;
 pub use text::KeySubstitute;
 pub use text::KeyWalk;
 pub use text::ListSounds;

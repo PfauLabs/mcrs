@@ -3,7 +3,6 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
-use mcrs_minecraft_protocol::nbt::WireString;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
@@ -11,9 +10,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused,
-    Side, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, never_changes, retain_counted,
-    same_key,
+    CompoundWalk, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Place,
+    Refused, Side, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, never_changes,
+    retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -24,23 +23,47 @@ use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 pub(crate) const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
-pub(crate) static HOVERS: NbtRules = NbtRules {
-    layouts: LayoutPair::above(PROTOCOL_26_2),
-    down_source: Side::Older,
-    keys: &KEY_SUBSTITUTES,
-    texts: TextForm::Nbt,
-    finish: None,
-    conversions: &CONVERSIONS,
-    uuid: None,
-    atlases: &[],
-    objects: ObjectContent::Keep,
-    removed_clicks: &[],
-    events: None,
-    blocks: &BLOCK_RULES,
-    renames: &renames::COMPONENTS,
-    key_renames: &[],
-    reads: read_names,
+pub(crate) static HOVERS: NbtRules = rules(&FIELDS);
+
+static BODIES: NbtRules = rules(&[POPLAR]);
+
+const fn rules(fields: &'static [FieldRule]) -> NbtRules {
+    NbtRules {
+        fields,
+        layouts: LayoutPair::above(PROTOCOL_26_2),
+        down_source: Side::Older,
+        keys: &KEY_SUBSTITUTES,
+        texts: TextForm::Nbt,
+        finish: None,
+        conversions: &CONVERSIONS,
+        uuid: None,
+        atlases: &[],
+        objects: ObjectContent::Keep,
+        removed_clicks: &[],
+        events: None,
+        blocks: &BLOCK_RULES,
+        renames: &renames::COMPONENTS,
+        key_renames: &[],
+        reads: |_, _| false,
+    }
+}
+
+const POPLAR: FieldRule = FieldRule {
+    holds: |key| POPLAR_LEAVES.iter().any(|leaves| key == leaves.key),
+    convert: poplar_leaves,
 };
+
+static FIELDS: [FieldRule; 3] = [
+    FieldRule {
+        holds: |key| key == SHERDS,
+        convert: sherd_field,
+    },
+    FieldRule {
+        holds: |key| STATE_FIELDS.contains(&key),
+        convert: state_fields,
+    },
+    POPLAR,
+];
 
 static CONVERSIONS: [ValueRule; 11] = [
     ValueRule {
@@ -171,9 +194,10 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
         }
         _ => {}
     }
-    removed.degraded = removed
-        .degraded
-        .saturating_add(keys(&HOVERS, body, Preferred::Item));
+    removed.degraded =
+        removed
+            .degraded
+            .saturating_add(WALK.tag(&BODIES, Direction::Down, body, Preferred::Item));
     removed
 }
 
@@ -350,7 +374,7 @@ pub(crate) fn block_state(mut source: NbtCompound) -> NbtCompound {
     state
 }
 
-static WALK: CompoundWalk<Preferred> = CompoundWalk {
+pub(crate) static WALK: CompoundWalk<Preferred> = CompoundWalk {
     keys: KeyWalk {
         keys: substitute,
         hint: preferred,
@@ -362,23 +386,10 @@ static WALK: CompoundWalk<Preferred> = CompoundWalk {
             SoundIdKey::Substitute,
         ),
     },
-    reshape: poplar_leaves,
+    reshape: |_, _| {},
     field: |_, _, _| None,
     predicates: |_, _| 0,
 };
-
-pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
-    walk(tag).saturating_add(keys(hovers, tag, Preferred::Item))
-}
-
-pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
-    walk_up(tag);
-    WALK.tag(hovers, Direction::Up, tag, Preferred::Item)
-}
-
-pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
-    WALK.tag(hovers, Direction::Down, tag, hint)
-}
 
 fn preferred(field: &str) -> Preferred {
     match field {
@@ -387,15 +398,44 @@ fn preferred(field: &str) -> Preferred {
     }
 }
 
-fn poplar_leaves(compound: &mut NbtCompound, _: &mut ()) {
+fn poplar_leaves(hop: Direction, compound: &mut NbtCompound) -> u64 {
+    if hop == Direction::Up {
+        return 0;
+    }
     let Some(NbtTag::String(key)) = child_mut(compound, "type") else {
-        return;
+        return 0;
     };
     let Some(leaves) = POPLAR_LEAVES.iter().find(|leaves| key == leaves.key) else {
-        return;
+        return 0;
     };
     *key = TINTED_LEAVES.to_string();
     compound.put_int("color", leaves.color.cast_signed());
+    0
+}
+
+fn sherd_field(hop: Direction, compound: &mut NbtCompound) -> u64 {
+    let Some(tag) = child_mut(compound, SHERDS) else {
+        return 0;
+    };
+    match hop {
+        Direction::Down => sherds(tag),
+        Direction::Up => {
+            sherd_stacks(tag);
+            0
+        }
+    }
+}
+
+fn state_fields(hop: Direction, compound: &mut NbtCompound) -> u64 {
+    for (name, child) in &mut compound.child_tags {
+        if STATE_FIELDS.contains(&name.as_str()) {
+            match hop {
+                Direction::Down => state(child),
+                Direction::Up => state_up(child),
+            }
+        }
+    }
+    0
 }
 
 pub(crate) fn map_decorations(root: &mut NbtCompound) {
@@ -523,10 +563,7 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
 }
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(match hop {
-        Direction::Down => down_tag(&HOVERS, value),
-        Direction::Up => up_tag(&HOVERS, value),
-    })
+    Ok(WALK.tag(&HOVERS, hop, value, Preferred::Item))
 }
 
 fn bucket_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
@@ -626,54 +663,6 @@ fn is_one_plain_item(stack: &NbtCompound) -> bool {
         && !matches!(stack.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty())
 }
 
-fn walk(tag: &mut NbtTag) -> u64 {
-    match tag {
-        NbtTag::Compound(compound) => walk_compound(compound),
-        NbtTag::List(list) => list
-            .iter_mut()
-            .fold(0, |lost, child| lost.saturating_add(walk(child))),
-        _ => 0,
-    }
-}
-
-fn walk_compound(compound: &mut NbtCompound) -> u64 {
-    let mut lost = 0u64;
-    for (name, child) in &mut compound.child_tags {
-        if never_changes(name) {
-            continue;
-        }
-        if name == SHERDS {
-            lost = lost.saturating_add(sherds(child));
-        } else if STATE_FIELDS.contains(&name.as_str()) {
-            state(child);
-        } else {
-            lost = lost.saturating_add(walk(child));
-        }
-    }
-    lost
-}
-
-fn walk_up(tag: &mut NbtTag) {
-    match tag {
-        NbtTag::List(list) => list.iter_mut().for_each(walk_up),
-        NbtTag::Compound(compound) => {
-            for (name, child) in &mut compound.child_tags {
-                if never_changes(name) {
-                    continue;
-                }
-                if name == SHERDS {
-                    sherd_stacks(child);
-                } else if STATE_FIELDS.contains(&name.as_str()) {
-                    state_up(child);
-                } else {
-                    walk_up(child);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
 fn state_up(tag: &mut NbtTag) {
     let NbtTag::Compound(compound) = tag else {
         return;
@@ -698,19 +687,5 @@ fn state(tag: &mut NbtTag) {
             *compound = block_state(core::mem::replace(compound, NbtCompound::new()));
         }
         _ => {}
-    }
-}
-
-fn read_names(hop: Direction, string: WireString<'_>) -> bool {
-    match string {
-        WireString::Key(key) => core::iter::once(SHERDS)
-            .chain(STATE_FIELDS)
-            .any(|field| key == field.as_bytes()),
-        WireString::Value(value) => {
-            hop == Direction::Down
-                && POPLAR_LEAVES
-                    .iter()
-                    .any(|leaves| value == leaves.key.as_bytes())
-        }
     }
 }

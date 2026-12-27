@@ -42,6 +42,7 @@ fn hovers(finish: fn(Direction, &mut NbtCompound) -> Result<u64, Refused>) -> Nb
         texts: TextForm::Nbt,
         finish: Some(finish),
         conversions: &[],
+        fields: &[],
         uuid: None,
         atlases: &[AtlasSubstitute {
             atlas: "minecraft:new_atlas",

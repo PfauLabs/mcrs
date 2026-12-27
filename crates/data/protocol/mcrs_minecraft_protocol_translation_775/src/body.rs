@@ -10,9 +10,9 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
-    SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut, drop_source_only_effects,
-    keeps_member, retain_counted, same_key,
+    CompoundWalk, FieldRule, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side,
+    SoundIdKey, SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut,
+    drop_source_only_effects, keeps_member, retain_counted, same_key,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
@@ -31,7 +31,7 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
             SoundIdKey::Skip,
         ),
     ),
-    reshape: reshape_entity_predicate,
+    reshape: |_, _| {},
     field: |_, _, _| None,
     predicates: predicates_down,
 };
@@ -43,6 +43,10 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     texts: TextForm::Nbt,
     finish: None,
     conversions: &CONVERSIONS,
+    fields: &[FieldRule {
+        holds: |key| part_index(key).is_some(),
+        convert: reshape_entity_predicate,
+    }],
     uuid: None,
     atlases: &[],
     objects: ObjectContent::Keep,
@@ -217,10 +221,11 @@ fn part_index(key: &str) -> Option<usize> {
         .map(usize::from)
 }
 
-fn reshape_entity_predicate(compound: &mut NbtCompound, _: &mut ()) {
-    if is_entity_predicate(compound) {
+fn reshape_entity_predicate(hop: Direction, compound: &mut NbtCompound) -> u64 {
+    if hop == Direction::Down && is_entity_predicate(compound) {
         entity_predicate(compound);
     }
+    0
 }
 
 fn is_entity_predicate(compound: &NbtCompound) -> bool {
@@ -276,12 +281,6 @@ fn entity_predicate(compound: &mut NbtCompound) {
 
 fn read_names(hop: Direction, string: WireString<'_>) -> bool {
     hop == Direction::Down
-        && match string {
-            WireString::Key(key) => {
-                core::str::from_utf8(key).is_ok_and(|key| part_index(key).is_some())
-            }
-            WireString::Value(value) => core::str::from_utf8(value).is_ok_and(|value| {
-                source_only_in(HOVERS.layouts, KeyTable::BlockEntityType, value)
-            }),
-        }
+        && matches!(string, WireString::Value(value) if core::str::from_utf8(value)
+            .is_ok_and(|value| source_only_in(HOVERS.layouts, KeyTable::BlockEntityType, value)))
 }

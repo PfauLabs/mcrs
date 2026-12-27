@@ -26,6 +26,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     texts: TextForm::Nbt,
     finish: None,
     conversions: &CONVERSIONS,
+    fields: &[],
     uuid: Some(int_or_hyphenated_uuid),
     atlases: &[],
     objects: ObjectContent::Literal,

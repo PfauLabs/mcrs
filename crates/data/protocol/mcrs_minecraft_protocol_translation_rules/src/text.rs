@@ -134,6 +134,12 @@ pub struct ValueRule {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refused;
 
+#[derive(Clone, Copy)]
+pub struct FieldRule {
+    pub holds: fn(&str) -> bool,
+    pub convert: fn(Direction, &mut NbtCompound) -> u64,
+}
+
 pub struct NbtRules {
     pub layouts: Option<LayoutPair>,
     pub down_source: Side,
@@ -141,6 +147,7 @@ pub struct NbtRules {
     pub texts: TextForm,
     pub finish: Option<fn(Direction, &mut NbtCompound) -> Result<u64, Refused>>,
     pub conversions: &'static [ValueRule],
+    pub fields: &'static [FieldRule],
     pub uuid: Option<fn(Option<&NbtTag>) -> bool>,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
@@ -596,6 +603,7 @@ impl NbtRules {
                 }
             }
             NbtTag::Compound(compound) => {
+                lost = self.apply_fields(Direction::Up, compound);
                 let item = compound
                     .get(COMPONENTS)
                     .and(compound.get_string(ID))
@@ -622,6 +630,12 @@ impl NbtRules {
             _ => {}
         }
         lost
+    }
+
+    fn apply_fields(&self, hop: Direction, compound: &mut NbtCompound) -> u64 {
+        self.fields.iter().fold(0, |lost, row| {
+            lost.saturating_add((row.convert)(hop, compound))
+        })
     }
 
     pub fn lock(&self, hop: Direction, lock: &mut NbtTag) -> Result<u64, Refused> {
@@ -790,7 +804,10 @@ impl Scan<'_> {
                         core::str::from_utf8(value).is_ok_and(|value| self.substitutes(value))
                     }
                 });
-        (!generic && !(rules.reads)(self.hop, string)).then_some(())
+        let (WireString::Key(text) | WireString::Value(text)) = string;
+        let held = core::str::from_utf8(text)
+            .is_ok_and(|text| rules.fields.iter().any(|row| (row.holds)(text)));
+        (!generic && !held && !(rules.reads)(self.hop, string)).then_some(())
     }
 
     fn substitutes(&self, value: &str) -> bool {
@@ -1397,6 +1414,7 @@ impl<H: Copy, C> CompoundWalk<H, C> {
         context: &mut C,
     ) -> u64 {
         (self.reshape)(compound, context);
+        let converted = rules.apply_fields(Direction::Down, compound);
         let literal = rules.objects == ObjectContent::Literal && literal_object(compound);
         apply_block_rules(compound, rules.blocks);
         let item = compound
@@ -1404,7 +1422,7 @@ impl<H: Copy, C> CompoundWalk<H, C> {
             .and(compound.get_string(ID))
             .map(ToString::to_string)
             .unwrap_or_default();
-        let mut dropped = u64::from(literal);
+        let mut dropped = converted.saturating_add(u64::from(literal));
         compound.child_tags.retain_mut(|(name, child)| {
             if same_key(LOCK, name) {
                 return rules.keeps_lock(Direction::Down, child, &mut dropped);
