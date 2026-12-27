@@ -104,6 +104,10 @@ the two differ, the goal stops: a plugin refused the change, or another writer c
 The goal does not keep a refused target. A nearest target goal can ask for it again when its interval
 draw next passes.
 
+The non-tame variant of the nearest target goal is the exception (CGOAL-NEAR-007). It does not read
+the component after its start. It continues while it can attack and see its candidate, also when a
+plugin refused the change. It then holds `target`, and the mob keeps its old target.
+
 The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take them.
 
 ## Costs
