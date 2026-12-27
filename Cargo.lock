@@ -7339,6 +7339,8 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_environment",
+ "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_key_exchange",
