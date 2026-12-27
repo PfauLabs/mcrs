@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_entity_motion::{Contacts, OrbTarget};
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_visual::{
-    KindData, ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    ClientEntity, KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
     SyncedData,
 };
 use mcrs_minecraft_motion_state::OnGround;

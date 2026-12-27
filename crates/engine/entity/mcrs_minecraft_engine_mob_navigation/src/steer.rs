@@ -1,11 +1,11 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::change_detection::Mut;
 use mcrs_minecraft_collision_shape::BlockFlags;
-use mcrs_minecraft_mob_control::MobShape;
-use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
+use mcrs_minecraft_mob_control::MobShape;
+use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::MoveInput;

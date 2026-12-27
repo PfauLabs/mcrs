@@ -1,5 +1,5 @@
-mod entity_colliders;
 mod collide;
+mod entity_colliders;
 mod grid_row;
 mod query;
 mod resolve;
@@ -7,11 +7,11 @@ mod scratch;
 mod tables;
 mod view;
 
-pub use entity_colliders::EntityColliders;
+pub use collide::collide;
 pub use entity_colliders::EntityCollider;
+pub use entity_colliders::EntityColliders;
 pub use entity_colliders::NoEntities;
 pub use entity_colliders::Occupants;
-pub use collide::collide;
 pub use grid_row::{GridFlags, GridRow, PushTargets, TeamSlot};
 pub use query::ColliderSource;
 pub use query::SourcedCollider;

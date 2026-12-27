@@ -156,7 +156,8 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn snapshots(&self) -> impl Iterator<Item = EntitySnapshot<'_>> {
-        let mut views: Vec<EntitySnapshot<'_>> = self.snapshots.iter().map(entity_snapshot).collect();
+        let mut views: Vec<EntitySnapshot<'_>> =
+            self.snapshots.iter().map(entity_snapshot).collect();
         views.sort_unstable_by_key(|view| (TileKey::at(view.position()), view.id));
         views.into_iter()
     }

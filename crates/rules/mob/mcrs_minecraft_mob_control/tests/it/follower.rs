@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::Follower;
+use mcrs_minecraft_mob_control::MobStateFlags;
 use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_path::Node;

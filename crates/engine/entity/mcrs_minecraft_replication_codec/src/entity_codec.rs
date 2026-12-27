@@ -10,7 +10,7 @@ use crate::subject_attributes::SubjectAttributes;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
-    EntityChange, CrowdTable, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta,
+    CrowdTable, EntityChange, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta,
     ViewerBytes, ViewerId,
 };
 use mcrs_minecraft_entity_key::EntityId;
@@ -203,7 +203,9 @@ impl EntityCodec {
     }
 
     fn entity_start(&self, subject: EntityId) -> usize {
-        self.ended_entities.get(&subject).map_or(0, |ends| ends.last)
+        self.ended_entities
+            .get(&subject)
+            .map_or(0, |ends| ends.last)
     }
 
     fn hide_gone_entities(&mut self, table: &CrowdTable) {
@@ -370,7 +372,10 @@ impl EntityCodec {
                 while signals.next_if(|(key, _)| key.subject == subject).is_some() {}
                 continue;
             }
-            let start = self.ended_entities.get(&subject).map_or(0, |ends| ends.last);
+            let start = self
+                .ended_entities
+                .get(&subject)
+                .map_or(0, |ends| ends.last);
             table.write(subject, Part::Signals, |bytes| {
                 while let Some((key, pending)) = signals.next_if(|(key, _)| key.subject == subject)
                 {

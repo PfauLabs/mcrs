@@ -1,4 +1,4 @@
-use crate::{MobStateFlags, ControlInput, PathEnd};
+use crate::{ControlInput, MobStateFlags, PathEnd};
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;

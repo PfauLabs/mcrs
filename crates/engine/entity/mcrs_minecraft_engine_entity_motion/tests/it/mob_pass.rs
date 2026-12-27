@@ -244,26 +244,28 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         Has<Dying>,
     ), (With<Gait>, With<EntityType>)>())
     .iter(world)
-    .map(|(entity, key, kinematics, outcome, id, attributes, dying)| {
-        let flags = if dying {
-            GridFlags::empty()
-        } else {
-            GridFlags::PUSHABLE
-        };
-        let scale = attributes.instances().value_or_default(Attribute::Scale);
-        grid_row(
-            BodyIds {
-                key: *key,
-                root_vehicle: id.0,
-                host: entity.to_bits(),
-            },
-            &kinematics.state(),
-            outcome.path,
-            &MotionRow::zombie(),
-            scale,
-            flags,
-        )
-    })
+    .map(
+        |(entity, key, kinematics, outcome, id, attributes, dying)| {
+            let flags = if dying {
+                GridFlags::empty()
+            } else {
+                GridFlags::PUSHABLE
+            };
+            let scale = attributes.instances().value_or_default(Attribute::Scale);
+            grid_row(
+                BodyIds {
+                    key: *key,
+                    root_vehicle: id.0,
+                    host: entity.to_bits(),
+                },
+                &kinematics.state(),
+                outcome.path,
+                &MotionRow::zombie(),
+                scale,
+                flags,
+            )
+        },
+    )
     .collect();
     let rebuild = |tile: TileKey| {
         let inside: Vec<GridRow> = (rows.iter())

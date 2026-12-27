@@ -148,7 +148,9 @@ pub(crate) fn publish_motion(
             subject.id,
             viewed(
                 &state,
-                rotation.map(|rotation| kinematics.orientation(rotation)).as_ref(),
+                rotation
+                    .map(|rotation| kinematics.orientation(rotation))
+                    .as_ref(),
                 health.map(Health::state),
                 dying,
                 &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
@@ -172,7 +174,9 @@ pub(crate) fn publish_motion(
         {
             let view = viewed(
                 &kinematics.state(),
-                rotation.map(|rotation| kinematics.orientation(rotation)).as_ref(),
+                rotation
+                    .map(|rotation| kinematics.orientation(rotation))
+                    .as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),
@@ -273,7 +277,9 @@ fn publish_mob_spawns(
             key.0,
             viewed(
                 &state,
-                rotation.map(|rotation| kinematics.orientation(rotation)).as_ref(),
+                rotation
+                    .map(|rotation| kinematics.orientation(rotation))
+                    .as_ref(),
                 health.map(Health::state),
                 dying,
                 &TickOutcome::default(),

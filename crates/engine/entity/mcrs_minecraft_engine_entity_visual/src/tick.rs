@@ -7,8 +7,8 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Passengers, Player, Riding};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    KindTicks, ClientEntity, Living, Motion, PlayerPoseTicks, Seat, SeatVehicle, SeatSlot, SyncedData,
-    TickRun, tick_entity,
+    ClientEntity, KindTicks, Living, Motion, PlayerPoseTicks, Seat, SeatSlot, SeatVehicle,
+    SyncedData, TickRun, tick_entity,
 };
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_server_ticking::ServerTicking;

@@ -4,11 +4,11 @@ use bevy_ecs::{
     system::{Query, Res, SystemParam},
 };
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{Contacts, entity_bounds};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerShape, TeleportSync};
 use mcrs_minecraft_engine_session::Owner;

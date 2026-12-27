@@ -6,7 +6,7 @@ mod row_batch;
 mod tile_delta;
 mod viewer_bytes;
 
-pub use crowd_table::{EntityChange, CrowdRow, CrowdTable, Part, is_update_due};
+pub use crowd_table::{CrowdRow, CrowdTable, EntityChange, Part, is_update_due};
 pub use entity_event::{EntityEvent, SubjectEvent};
 pub use entity_id::{ViewerId, WorldId};
 pub use replication_codec::{Hold, ReplicationCodec};

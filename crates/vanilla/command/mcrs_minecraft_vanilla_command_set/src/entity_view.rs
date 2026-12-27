@@ -125,7 +125,9 @@ impl Candidate for EntityView<'_> {
                 f64::from(player.dimensions.width),
                 f64::from(player.dimensions.height),
             ),
-            Self::Snapshot { view, .. } => (f64::from(view.size.width), f64::from(view.size.height)),
+            Self::Snapshot { view, .. } => {
+                (f64::from(view.size.width), f64::from(view.size.height))
+            }
         };
         let position = EntityView::position(self);
         let half = DVec3::new(width / 2.0, 0.0, width / 2.0);

@@ -12,7 +12,11 @@ use crate::entity_motion::orientation_components;
 pub struct Still;
 
 #[must_use]
-pub fn still_entity(uuid: EntityUuid, position: DVec3, orientation: OrientationState) -> impl Bundle {
+pub fn still_entity(
+    uuid: EntityUuid,
+    position: DVec3,
+    orientation: OrientationState,
+) -> impl Bundle {
     let (rotation, body_rotation) = orientation_components(&orientation);
     let transform = Transform {
         translation: position,

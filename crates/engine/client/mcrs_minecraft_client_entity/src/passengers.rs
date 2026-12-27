@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    KindTicks, ClientEntity, Living, Motion, Seat, SeatVehicle, SeatSlot, SyncedData,
+    ClientEntity, KindTicks, Living, Motion, Seat, SeatSlot, SeatVehicle, SyncedData,
 };
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;

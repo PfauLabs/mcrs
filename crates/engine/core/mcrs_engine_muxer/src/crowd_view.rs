@@ -1,5 +1,5 @@
 use bytes::Bytes;
-use mcrs_engine_tile_delta::{EntityChange, CrowdTable, Part, ViewerId, is_update_due};
+use mcrs_engine_tile_delta::{CrowdTable, EntityChange, Part, ViewerId, is_update_due};
 use mcrs_minecraft_entity_key::{EntityId, mix};
 
 use crate::crowd_grid::CrowdGrid;

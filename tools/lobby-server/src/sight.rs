@@ -88,7 +88,9 @@ fn forget(gone: On<Remove<Player>>, mut crowd: ResMut<Crowd>, mut commands: Comm
         && let Some(next) = crowd.waiting.pop_back()
     {
         crowd.shown.push_back(next);
-        commands.entity(next).try_remove::<HiddenEntity<OverSight>>();
+        commands
+            .entity(next)
+            .try_remove::<HiddenEntity<OverSight>>();
     }
 }
 
@@ -105,7 +107,9 @@ fn take_turns(mut crowd: ResMut<Crowd>, mut commands: Commands) {
     let count = shown.len().min(waiting.len());
     for _ in 0..count {
         if let Some(next) = waiting.pop_front() {
-            commands.entity(next).try_remove::<HiddenEntity<OverSight>>();
+            commands
+                .entity(next)
+                .try_remove::<HiddenEntity<OverSight>>();
             shown.push_back(next);
         }
         if let Some(last) = shown.pop_front() {

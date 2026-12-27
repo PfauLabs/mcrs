@@ -9,8 +9,8 @@ use crate::tile_stream::TileStream;
 use crate::view::View;
 use crate::viewer::{HoldChange, Viewer};
 use mcrs_engine_tile_delta::{
-    EntityChange, CrowdTable, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
-    ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
+    CrowdTable, EntityChange, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta,
+    TileDeltas, ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;

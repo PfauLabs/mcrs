@@ -1,8 +1,8 @@
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::ColliderSource;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::SourcedCollider;
 use mcrs_minecraft_collision_query::View;

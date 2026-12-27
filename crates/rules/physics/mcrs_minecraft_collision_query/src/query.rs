@@ -4,8 +4,8 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
-use crate::EntityColliders;
 use crate::EntityCollider;
+use crate::EntityColliders;
 use crate::View;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::COLLISION;

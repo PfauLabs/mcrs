@@ -1,5 +1,5 @@
-use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;

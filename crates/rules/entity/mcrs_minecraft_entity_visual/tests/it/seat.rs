@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    KindData, KindTicks, Placement, Seat, SeatVehicle, SeatSlot, SyncedData,
+    KindData, KindTicks, Placement, Seat, SeatSlot, SeatVehicle, SyncedData,
 };
 use mcrs_minecraft_pose::Pose;
 
@@ -49,8 +49,12 @@ fn seat(
     slot: SeatSlot,
     game_time: i64,
 ) -> DVec3 {
-    Seat::of(seat_vehicle(vehicle), &Placement::new(AT, yaw, 0.0), game_time)
-        .position(seat_vehicle(passenger), slot)
+    Seat::of(
+        seat_vehicle(vehicle),
+        &Placement::new(AT, yaw, 0.0),
+        game_time,
+    )
+    .position(seat_vehicle(passenger), slot)
 }
 
 fn check<const N: usize>(cases: [Case; N]) {
@@ -220,7 +224,9 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a phantom of the size 4 scales its point",
-            with(EntityType::Phantom, |data| data.kind_data = KindData::Size(4)),
+            with(EntityType::Phantom, |data| {
+                data.kind_data = KindData::Size(4)
+            }),
             0.0,
             stand.clone(),
             ONE,

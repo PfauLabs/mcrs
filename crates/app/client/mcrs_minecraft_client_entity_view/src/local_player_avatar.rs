@@ -210,7 +210,14 @@ mod tests {
     #[test]
     fn the_avatar_walks_with_the_player_and_its_yaw_lags_behind_the_head() {
         let (mut app, player, avatar) = app_with_avatar();
-        let walk_speed = |app: &App| app.world().get::<Living>(avatar).unwrap().walk.speed.current;
+        let walk_speed = |app: &App| {
+            app.world()
+                .get::<Living>(avatar)
+                .unwrap()
+                .walk
+                .speed
+                .current
+        };
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(walk_speed(&app), 0.0);
         let mut from = DVec3::new(10.0, 64.0, -3.0);

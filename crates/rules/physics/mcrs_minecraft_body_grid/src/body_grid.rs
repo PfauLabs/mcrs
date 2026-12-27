@@ -10,8 +10,8 @@ use crate::grid_tile::IDLE_TICKS;
 use crate::tile_bodies::BUCKETS;
 use crate::tile_bodies::NO_BODIES;
 use crate::tile_bodies::bucket_xz;
-use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 

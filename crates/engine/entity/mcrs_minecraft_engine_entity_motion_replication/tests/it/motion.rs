@@ -441,7 +441,10 @@ fn an_entity_without_an_age_steps_whichever_order_its_id_and_motion_come_in() {
 
         let world = app.world();
         assert!(world.get::<Age>(entity).is_some(), "{order:?}: no age");
-        assert!(entity_y(&app, entity) < start.y, "{order:?}: it did not fall");
+        assert!(
+            entity_y(&app, entity) < start.y,
+            "{order:?}: it did not fall"
+        );
     }
 }
 

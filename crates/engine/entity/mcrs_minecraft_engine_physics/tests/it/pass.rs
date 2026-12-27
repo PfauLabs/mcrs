@@ -46,10 +46,23 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
         let mut found: Vec<_> = query
             .iter(world)
             .map(
-                |(entity, key, kinematics, rotation, no_gravity, travel, gait, kind, id, steering)| {
+                |(
+                    entity,
+                    key,
+                    kinematics,
+                    rotation,
+                    no_gravity,
+                    travel,
+                    gait,
+                    kind,
+                    id,
+                    steering,
+                )| {
                     let start = BodyStart {
                         body: kinematics.state(),
-                        orientation: rotation.map(|it| kinematics.orientation(it)).unwrap_or_default(),
+                        orientation: rotation
+                            .map(|it| kinematics.orientation(it))
+                            .unwrap_or_default(),
                         travel: travel.state(),
                         gait: gait.map(|it| *it.state()).unwrap_or_default(),
                         no_gravity: no_gravity.0,

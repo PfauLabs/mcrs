@@ -310,7 +310,8 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
     let mut dy = 0.0;
     if !resting_item {
         if category == Category::Item && side.applies_corrections() {
-            let bounds = Aabb::of_entity(body.position, mover.width, mover.height).deflate(COLLISION);
+            let bounds =
+                Aabb::of_entity(body.position, mover.width, mover.height).deflate(COLLISION);
             if intersects(
                 view,
                 &mover.query_entity(body),

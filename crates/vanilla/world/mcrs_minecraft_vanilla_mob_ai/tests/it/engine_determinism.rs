@@ -238,7 +238,14 @@ impl Run {
             .query_filtered::<(&MotionId, &EntityUuid, Kinematics, &BodyRotation), With<Gait>>();
         let mut mobs: Vec<(EntityUuid, EntityId, BodyState, OrientationState)> = query
             .iter(world)
-            .map(|(id, key, kinematics, rotation)| (*key, id.0, kinematics.state(), kinematics.orientation(rotation)))
+            .map(|(id, key, kinematics, rotation)| {
+                (
+                    *key,
+                    id.0,
+                    kinematics.state(),
+                    kinematics.orientation(rotation),
+                )
+            })
             .collect();
         mobs.sort_by_key(|(key, ..)| *key);
         mobs.into_iter()
@@ -250,7 +257,11 @@ impl Run {
         let mut hasher = DefaultHasher::new();
         for (id, state, orientation) in self.mobs() {
             id.hash(&mut hasher);
-            state.position.to_array().map(f64::to_bits).hash(&mut hasher);
+            state
+                .position
+                .to_array()
+                .map(f64::to_bits)
+                .hash(&mut hasher);
             [
                 orientation.yaw,
                 orientation.pitch,

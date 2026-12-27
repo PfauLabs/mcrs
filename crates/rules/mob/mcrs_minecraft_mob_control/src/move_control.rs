@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_trig as trig;
 
-use crate::MobStateFlags;
 use crate::ControlInput;
+use crate::MobStateFlags;
 use crate::Wanted;
 use crate::angles;
 
@@ -51,7 +51,9 @@ impl MoveControl {
             Operation::Jump { speed_modifier } => {
                 let speed = mob_speed(speed_modifier, input.movement_speed);
                 let flags = input.flags;
-                if flags.contains(MobStateFlags::ON_GROUND) || flags.contains(MobStateFlags::IN_LIQUID) {
+                if flags.contains(MobStateFlags::ON_GROUND)
+                    || flags.contains(MobStateFlags::IN_LIQUID)
+                {
                     self.operation = Operation::Wait;
                 }
                 MoveStep {

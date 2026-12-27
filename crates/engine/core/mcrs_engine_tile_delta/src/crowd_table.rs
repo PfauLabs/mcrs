@@ -139,7 +139,9 @@ impl CrowdTable {
 
     #[must_use]
     pub fn change(&self, subject: EntityId) -> EntityChange {
-        self.rows.get(&subject).map_or(EntityChange::Same, |row| row.change)
+        self.rows
+            .get(&subject)
+            .map_or(EntityChange::Same, |row| row.change)
     }
 
     pub fn put_spawn(&mut self, subject: EntityId, bundle: Bytes) {

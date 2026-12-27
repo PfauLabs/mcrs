@@ -1,8 +1,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Res, SystemParam};
 use glam::DVec3;
-use mcrs_minecraft_block::entity_in_water;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block::entity_in_water;
 use mcrs_minecraft_collision_query::{NoEntities, Tables, View};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_table::BlockWorld;

@@ -17,7 +17,7 @@ use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    KindData, ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
+    ClientEntity, Equipment, KindData, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
     SyncedData,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
