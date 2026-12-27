@@ -864,11 +864,31 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
     }
 
+    pub fn saved_predicate(
+        &mut self,
+        rules: &NbtRules,
+        kind: DataComponentPredicateType,
+        node: NodeId,
+        nbt: Token<'a>,
+    ) -> Result<SavedNbt, ShapeError> {
+        self.saved_in(rules, node, nbt, Some(Place::Predicate(kind)))
+    }
+
     pub fn saved_nbt(
         &mut self,
         rules: &NbtRules,
         node: NodeId,
         nbt: Token<'a>,
+    ) -> Result<SavedNbt, ShapeError> {
+        self.saved_in(rules, node, nbt, None)
+    }
+
+    fn saved_in(
+        &mut self,
+        rules: &NbtRules,
+        node: NodeId,
+        nbt: Token<'a>,
+        kind: Option<Place>,
     ) -> Result<SavedNbt, ShapeError> {
         let hop = self.direction();
         if hop == Direction::Up && rules.conversions.is_empty() && rules.key_renames.is_empty() {
@@ -891,7 +911,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             return Ok(SavedNbt::Kept);
         };
         let tag = self.saved_tag(nbt)?;
-        match rules.saved_nbt(hop, root, tag) {
+        match rules.saved_nbt(hop, root, tag, kind) {
             Ok(WalkedNbt::Kept) => Ok(SavedNbt::Kept),
             Ok(WalkedNbt::Changed { tag, lost }) => {
                 self.count(lost);
@@ -903,7 +923,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                 SavedPlace::Predicate if self.edited(nbt)? => Ok(SavedNbt::Kept),
                 SavedPlace::Predicate => Ok(SavedNbt::Removed),
             },
-            Err(_) if place == SavedPlace::Predicate && self.edited(nbt)? => Ok(SavedNbt::Kept),
             Err(_) if hop == Direction::Up && place == SavedPlace::Lock => {
                 self.remove_later(nbt.at).map(|()| SavedNbt::Kept)
             }

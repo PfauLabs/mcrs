@@ -22,11 +22,6 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
-use mcrs_minecraft_nbt::COMPOUND_ID;
-use mcrs_minecraft_nbt::END_ID;
-use mcrs_minecraft_nbt::LIST_ID;
-use mcrs_minecraft_nbt::STRING_ID;
-use mcrs_minecraft_nbt::WireEntries;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -52,9 +47,7 @@ use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
-pub(crate) const POTIONS: &[u8] = b"potions";
 const LOCK_FIELD: &str = "lock";
-const EFFECTS: &[u8] = b"effects";
 pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 
 fn component(remaps: &Remaps, source: u32) -> Option<u32> {
@@ -144,33 +137,6 @@ pub(crate) fn plain_side(mut side: &[u8]) -> Result<bool, TranslateError> {
     Ok(count == 1 && added == 0 && removed == 0)
 }
 
-pub(crate) struct PotionPredicate<'s> {
-    pub(crate) potions: Option<(u8, &'s [u8])>,
-    pub(crate) effects: bool,
-}
-
-pub(crate) fn potions(span: &[u8]) -> Result<PotionPredicate<'_>, ()> {
-    let Some((&COMPOUND_ID, entries)) = span.split_first() else {
-        return Err(());
-    };
-    let mut predicate = PotionPredicate {
-        potions: None,
-        effects: false,
-    };
-    for entry in WireEntries::new(entries) {
-        let entry = entry.map_err(|_| ())?;
-        if entry.name == POTIONS {
-            if entry.tag_id != STRING_ID && entry.tag_id != LIST_ID {
-                return Err(());
-            }
-            predicate.potions = Some((entry.tag_id, entry.payload));
-        } else if entry.name == EFFECTS {
-            predicate.effects = true;
-        }
-    }
-    Ok(predicate)
-}
-
 pub(crate) fn stack_var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
     VarInt::decode(input)
         .map(|value| value.0)
@@ -217,12 +183,17 @@ fn patch<'a>(
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Direction,
+    potion_predicate: bool,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     fn new(core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         let hop = core.direction();
-        Self { core, hop }
+        Self {
+            core,
+            hop,
+            potion_predicate: false,
+        }
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {
@@ -592,43 +563,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         self.core.remove(at, input)
     }
 
-    fn potion_predicate(&mut self, id: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        let mut after = token.rest;
-        let span =
-            mcrs_minecraft_nbt::split_wire(&mut after).map_err(|_| self.core.fail(malformed()))?;
-        if self.hop == Direction::Up {
-            let (tag, payload) = match span.split_first() {
-                Some((&tag, payload)) if tag == STRING_ID || tag == LIST_ID => (tag, payload),
-                _ => return Err(self.core.fail(malformed())),
-            };
-            let name = u16::try_from(POTIONS.len())
-                .map_err(|_| self.core.fail(TranslateError::Internal))?;
-            let compound = (
-                (COMPOUND_ID, tag, name),
-                RawBytes(POTIONS),
-                RawBytes(payload),
-                END_ID,
-            );
-            self.core.replace(token.rest, after, &compound)?;
-            return Ok(Patch::Keep(id));
-        }
-        match potions(span) {
-            Err(()) => return Err(self.core.fail(malformed())),
-            Ok(PotionPredicate {
-                potions: Some((tag, payload)),
-                effects,
-            }) => {
-                let predicate = self.core.replace(token.rest, after, &tag)?;
-                self.core.insert(&predicate, &RawBytes(payload))?;
-                if effects {
-                    self.core.count(1);
-                }
-            }
-            Ok(PotionPredicate { potions: None, .. }) => return Ok(Patch::Drop(id)),
-        }
-        Ok(Patch::Keep(id))
-    }
-
     fn text_up(&mut self, text: Token<'a>) -> Result<(), ShapeError> {
         let len = text.at.len().saturating_sub(text.rest.len());
         let span = text.at.get(..len).unwrap_or_default();
@@ -680,7 +614,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
         if self.core.predicate_key(id) == Some(DataComponentPredicateType::PotionContents) {
-            return self.potion_predicate(id, token);
+            self.potion_predicate = true;
+            return Ok(Patch::Keep(id));
         }
         self.core.predicate(id, token)
     }
@@ -740,6 +675,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+        if core::mem::take(&mut self.potion_predicate) {
+            let kind = DataComponentPredicateType::PotionContents;
+            return self.core.saved_predicate(&body::HOVERS, kind, node, nbt);
+        }
         self.core.saved_nbt(&body::HOVERS, node, nbt)
     }
 

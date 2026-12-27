@@ -512,11 +512,17 @@ impl NbtRules {
         hop: Direction,
         root: NodeId,
         mut tag: NbtTag,
+        converted: Option<Place>,
     ) -> Result<WalkedNbt, ShapeError> {
         let Some(mut walker) = Walker::new(self, hop) else {
             return Ok(WalkedNbt::Kept);
         };
         let source = walker.source;
+        match self.convert(hop, converted, &mut tag) {
+            Step::Kept => {}
+            Step::Changed { lost } => walker.lose(lost),
+            Step::Removed => return Ok(WalkedNbt::Removed),
+        }
         if let Err(error) = walk_saved(source.stacks, root, &mut tag, source, &mut walker) {
             return match hop {
                 Direction::Up => Err(error),
@@ -647,7 +653,7 @@ impl NbtRules {
         let source = Walker::new(self, hop)?.source;
         let root = source.stacks.root_node(ITEM_PREDICATE_ROOT)?;
         let tag = core::mem::replace(lock, NbtTag::End);
-        match self.saved_nbt(hop, root, tag.clone()) {
+        match self.saved_nbt(hop, root, tag.clone(), None) {
             Ok(WalkedNbt::Kept) => {
                 *lock = tag;
                 Some(0)
