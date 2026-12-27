@@ -1,10 +1,8 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
-use bevy_ecs::query::Without;
 use bevy_ecs::system::Populated;
 use bevy_ecs::world::Ref;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_visual::MIN_FOLLOW_DISTANCE_SQUARED;
@@ -56,9 +54,7 @@ impl OrbTarget {
     }
 }
 
-pub(crate) fn step_orb_targets(
-    mut orbs: Populated<(Ref<Age>, &mut Transform, &mut OrbTarget), Without<Player>>,
-) {
+pub(crate) fn step_orb_targets(mut orbs: Populated<(Ref<Age>, &mut Transform, &mut OrbTarget)>) {
     for (age, transform, mut orb) in &mut orbs {
         if !ticked(&age) || !orb.is_active() {
             continue;
