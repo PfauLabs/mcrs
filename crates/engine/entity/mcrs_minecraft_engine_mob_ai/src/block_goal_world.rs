@@ -13,6 +13,7 @@ use mcrs_minecraft_mob_ai::GroundCell;
 use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::block_path_type;
+use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
 
 use crate::ai_candidates::AiCandidates;
@@ -29,7 +30,7 @@ pub(crate) struct BlockGoalWorld<'a> {
 
 impl BlockGoalWorld<'_> {
     fn malus(&self, at: BlockPos) -> f32 {
-        let lowest_y = *self.blocks.build_height().start();
+        let lowest_y = *self.blocks.blocks.block_ys().start();
         let kind = block_path_type(at, lowest_y, |at| self.blocks.state(at).path);
         self.malus
             .map_or_else(|| kind.default_malus(), |malus| malus.get(kind))
@@ -48,7 +49,7 @@ impl TargetCandidates for BlockGoalWorld<'_> {
 
 impl GoalWorld for BlockGoalWorld<'_> {
     fn build_height(&self) -> RangeInclusive<i32> {
-        self.blocks.build_height()
+        self.blocks.blocks.block_ys()
     }
 
     fn cell(&self, at: BlockPos) -> GroundCell {

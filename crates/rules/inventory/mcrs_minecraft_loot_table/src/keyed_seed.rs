@@ -10,7 +10,8 @@ pub struct KeyedSeed {
     pub table: Id<LootTable>,
     pub origin: BlockPos,
     pub tick: u64,
-    pub cause: u64,
+    pub turn: u32,
+    pub cause: u32,
 }
 
 pub fn name_key(name: &str) -> u64 {
@@ -24,7 +25,7 @@ pub(crate) fn stream(seed: KeyedSeed, name_key: u64) -> XoroshiroRandom {
         u64::from(seed.origin.y.cast_unsigned()),
         u64::from(seed.origin.z.cast_unsigned()),
         seed.tick,
-        seed.cause,
+        u64::from(seed.cause) | (u64::from(seed.turn) << 32),
     ]
     .into_iter()
     .fold(mix(seed.world), |state, word| mix(state ^ word));

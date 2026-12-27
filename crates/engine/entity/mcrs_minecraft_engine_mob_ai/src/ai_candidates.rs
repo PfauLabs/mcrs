@@ -3,10 +3,8 @@ use bevy_ecs::prelude::Has;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
-use glam::DVec3;
-use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_body_grid::STALE_ROW_MARGIN;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
@@ -28,13 +26,14 @@ use crate::ai_players::visibility;
 
 #[derive(SystemParam)]
 pub(crate) struct AiCandidates<'w, 's> {
-    grid: Res<'w, BodyGrid>,
     index: Res<'w, EntityIndex>,
     players: Players<'w, 's>,
+    live: LiveBodies<'w, 's>,
     bodies: Query<
         'w,
         's,
         (
+            &'static EntityUuid,
             &'static EntityType,
             &'static Body,
             Option<&'static Attributes>,
@@ -53,7 +52,7 @@ impl AiCandidates<'_, '_> {
     }
 
     pub(crate) fn bounds(&self, mob: Entity) -> Option<Aabb> {
-        let (&kind, body, attributes, ..) = self.bodies.get(mob).ok()?;
+        let (_, &kind, body, attributes, ..) = self.bodies.get(mob).ok()?;
         let size = body_dimensions(kind, attributes)?;
         Some(Aabb::of_body(
             body.state().position,
@@ -64,11 +63,10 @@ impl AiCandidates<'_, '_> {
 
     fn mob(
         &self,
-        key: EntityUuid,
         entity: Entity,
         wanted: impl FnOnce(EntityType, Aabb) -> bool,
     ) -> Option<Candidate> {
-        let (&kind, body, attributes, target, dying, pose, effects, slots) =
+        let (&key, &kind, body, attributes, target, dying, pose, effects, slots) =
             self.bodies.get(entity).ok()?;
         let size = body_dimensions(kind, attributes)?;
         let position = body.state().position;
@@ -92,7 +90,7 @@ impl TargetCandidates for AiCandidates<'_, '_> {
         let entity = self.entity(key)?;
         match self.players.get(entity) {
             Ok(player) => Some(player_row(player).into()),
-            Err(_) => self.mob(key, entity, |_, _| true),
+            Err(_) => self.mob(entity, |_, _| true),
         }
     }
 
@@ -102,13 +100,9 @@ impl TargetCandidates for AiCandidates<'_, '_> {
                 .iter()
                 .for_each(|player| each(player_row(player).into()));
         }
-        let rows = bounds.inflate(DVec3::splat(STALE_ROW_MARGIN));
-        self.grid.rows_in(rows, |row| {
-            let Some(entity) = self.entity(row.key) else {
-                return;
-            };
+        self.live.mobs_near(bounds, |entity| {
             if !self.players.contains(entity)
-                && let Some(candidate) = self.mob(row.key, entity, |kind, body| {
+                && let Some(candidate) = self.mob(entity, |kind, body| {
                     types.contains(&kind) && body.intersects(&bounds)
                 })
             {

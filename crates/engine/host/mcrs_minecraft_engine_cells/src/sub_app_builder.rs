@@ -18,7 +18,7 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_block::{
     BlockBreakPlugin, BlockSimulationConfig, DimensionBlockRules, RandomTickSpeed,
 };
-use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
+use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, ShutdownRequest,
@@ -278,7 +278,6 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.init_resource::<ForeignPlayers>();
     sub_app.init_resource::<OwnPlayers>();
     sub_app.add_systems(Last, report_own_players);
-    sub_app.add_message::<BlockSetRequest>();
     sub_app.add_message::<BlockPlaced>();
 }
 

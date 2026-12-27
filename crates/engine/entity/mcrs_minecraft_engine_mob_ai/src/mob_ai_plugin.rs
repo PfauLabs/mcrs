@@ -18,7 +18,6 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -85,7 +84,6 @@ where
             app.add_plugins(MobNavigationPlugin);
         }
         app.init_resource::<WorldSeed>();
-        app.init_resource::<BodyGrid>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
         let Some(next) = slot.checked_add(1) else {

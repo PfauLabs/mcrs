@@ -1,7 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With};
 use bevy_ecs::schedule::common_conditions::any_with_component;
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
@@ -91,11 +90,10 @@ fn track_collectors(
                 continue;
             }
         };
-        let dimensions = body.dimensions();
         let next = ItemCollector {
             id: EntityId(player_network_id(owner.0).cast_unsigned()),
             uuid: profile.map_or(0, |profile| profile.id.as_u128()),
-            bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
+            bounds: body.bounds(transform.translation),
             vehicle: None,
             mode,
         };

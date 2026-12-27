@@ -8,6 +8,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_pathfind::ground_target;
+use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
@@ -28,7 +29,7 @@ impl PathTargets<'_> {
         ground_target(
             &self.blocks.unmasked(),
             self.blocks.table,
-            self.blocks.build_height(),
+            self.blocks.blocks.block_ys(),
             at,
         )
         .ok_or(PathFailure::ColumnNotLoaded)

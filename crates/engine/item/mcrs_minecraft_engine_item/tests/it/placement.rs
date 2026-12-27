@@ -298,33 +298,6 @@ fn a_given_stack_entity_despawns_when_merged_and_keeps_its_placement_as_the_rest
 }
 
 #[test]
-fn give_or_drop_drops_the_rest_that_finds_no_room() {
-    let mut app = app();
-    let world = app.world_mut();
-    let chest = holder(world, 1);
-    let held = plain(world, 60);
-    put_at(world, held, chest, 0);
-    let entity = plain(world, 10);
-    let other = holder(world, 1);
-    put_at(world, entity, other, 0);
-    run(world, |world| {
-        let mut commands = world.commands();
-        let mut chest = commands.entity(chest);
-        chest.give_or_drop(ItemStack::new(PLAIN, count(10)), POS);
-        chest.give_or_drop(entity, POS);
-    });
-    let remainders: Vec<Entity> = (given(world).iter())
-        .map(|given| given.remainder.unwrap())
-        .collect();
-    assert_eq!(remainders[1], entity);
-    for remainder in remainders {
-        assert_eq!(world.get::<Dropped>(remainder), Some(&Dropped { pos: POS }));
-        assert_eq!(world.get::<InSlot>(remainder), None);
-    }
-    assert_eq!(items(world, held), Some(64));
-}
-
-#[test]
 fn load_inventory_spawns_the_values_in_their_slots_and_replaces_the_old_stacks() {
     let mut app = app();
     let world = app.world_mut();

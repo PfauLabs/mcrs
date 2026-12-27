@@ -8,8 +8,10 @@ pub trait BodyView {
     fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>);
 
     fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>);
+}
 
-    fn occupants(&self, _query: Aabb, _except: EntityUuid, _out: &mut Vec<Aabb>) {}
+pub trait Occupants {
+    fn occupants(&self, query: Aabb, except: EntityUuid, out: &mut Vec<Aabb>);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,4 +27,8 @@ impl BodyView for NoBodies {
     fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
 
     fn neighbours(&self, _of: &GridRow, _out: &mut Vec<GridRow>) {}
+}
+
+impl Occupants for NoBodies {
+    fn occupants(&self, _query: Aabb, _except: EntityUuid, _out: &mut Vec<Aabb>) {}
 }
