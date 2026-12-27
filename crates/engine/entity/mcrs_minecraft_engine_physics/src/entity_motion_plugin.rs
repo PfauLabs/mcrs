@@ -40,6 +40,7 @@ pub struct EntityMotionPlugin;
 
 impl Plugin for EntityMotionPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         app.init_resource::<BirthClock>();
         app.add_message::<BlockPlaced>();
         app.add_systems(

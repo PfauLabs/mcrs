@@ -34,6 +34,7 @@ pub struct WorldStatePlugin;
 
 impl Plugin for WorldStatePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         if !app.is_plugin_added::<AutosavePlugin>() {
             app.add_plugins(AutosavePlugin);
         }

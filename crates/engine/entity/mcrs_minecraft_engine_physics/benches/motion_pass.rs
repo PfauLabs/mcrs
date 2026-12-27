@@ -1,5 +1,4 @@
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_dimension::GameRules;
 use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;
@@ -192,7 +191,6 @@ impl ComponentsSide {
             )
                 .chain(),
         )
-        .init_resource::<GameRules>()
         .insert_resource(Baked::new(scene.tables))
         .add_plugins(EntityMotionPlugin);
         let world = app.world_mut();

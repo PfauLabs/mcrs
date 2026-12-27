@@ -1,5 +1,4 @@
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_dimension::GameRules;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -126,7 +125,6 @@ pub fn app(settings: Settings) -> App {
     .init_resource::<GameTime>()
     .add_message::<OutboundPlayerPacket>()
     .init_resource::<BirthClock>()
-    .init_resource::<GameRules>()
     .insert_resource(test_item_table())
     .add_plugins((
         ItemPlugin,

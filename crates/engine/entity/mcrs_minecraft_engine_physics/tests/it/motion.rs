@@ -15,7 +15,6 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Expired;
@@ -50,7 +49,6 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         )
             .chain(),
     )
-    .init_resource::<GameRules>()
     .insert_resource(Baked::new(Tables::new(blocks.table)))
     .add_plugins(EntityMotionPlugin);
     app.edit_schedule(FixedUpdate, |schedule| {

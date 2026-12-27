@@ -29,7 +29,6 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
-use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -67,7 +66,6 @@ pub(crate) fn app_after<M>(executor: Executor, first: impl bevy_app::Plugins<M>)
             .chain(),
     );
     app.add_plugins(DamagePlugin);
-    app.init_resource::<GameRules>();
     app.init_resource::<PassHits>();
     app.add_systems(FixedUpdate, write_pass_hits.in_set(DamageSet::Collect));
     app.edit_schedule(FixedUpdate, |schedule| {

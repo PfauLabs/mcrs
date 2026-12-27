@@ -3,6 +3,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_player::PlayerSignal;
@@ -19,6 +20,7 @@ pub struct PlayerAttackPlugin;
 
 impl Plugin for PlayerAttackPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         if let Err(error) = app.try_register_required_components::<Player, AttackCounter>() {
             tracing::error!("a player does not require its attack counter: {error}");
         }

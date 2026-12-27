@@ -307,8 +307,7 @@ mod tests {
         .insert_resource(DefaultGameMode(case.default_mode))
         .insert_resource(OpList::default())
         .insert_resource(DefaultOpLevel::default())
-        .insert_resource(GameTime::default())
-        .init_resource::<GameRules>();
+        .insert_resource(GameTime::default());
         if let Some(pos) = case.spawn_override {
             app.insert_resource(SpawnOverride(pos));
         }
