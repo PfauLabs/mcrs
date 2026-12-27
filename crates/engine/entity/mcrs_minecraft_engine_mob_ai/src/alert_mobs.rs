@@ -57,7 +57,7 @@ pub(crate) fn alert_mobs(
                 return;
             };
             if alerted.contains(&mob)
-                || !receives_alert(&candidates, difficulty, &receiver, proposer)
+                || !receives_alert(&candidates, difficulty, &receiver, proposer, alert.attacker)
             {
                 return;
             }

@@ -58,8 +58,10 @@ pub fn receives_alert<C: TargetCandidates + ?Sized>(
     difficulty: Difficulty,
     receiver: &Candidate,
     proposer: EntityUuid,
+    attacker: EntityUuid,
 ) -> bool {
     receiver.key != proposer
+        && receiver.key != attacker
         && receiver.flags.is_qualified()
         && !receiver
             .attack_target

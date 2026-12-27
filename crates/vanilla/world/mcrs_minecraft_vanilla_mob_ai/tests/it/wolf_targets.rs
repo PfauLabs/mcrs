@@ -358,11 +358,9 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
         scene.strike_first_wolf();
         scene.run();
         let changes = &scene.scene.app.world().resource::<Changes>().0;
-        let asked = changes.iter().filter(|change| change.1 == attacker).count();
-        assert_eq!(asked, 1, "hunting {hunting} refused {refused}");
         assert_eq!(
-            changes.get(..expected.len()),
-            Some(expected.as_slice()),
+            changes.as_slice(),
+            expected.as_slice(),
             "hunting {hunting} refused {refused}"
         );
         assert_eq!(
