@@ -64,7 +64,9 @@ use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt, record_packets};
+use mcrs_minecraft_protocol::{
+    CompressionThreshold, Decode, Encode, Packet, VarInt, record_packets,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_text::Text;
@@ -125,6 +127,7 @@ pub fn make_host_app() -> App {
     app.add_plugins(DisconnectProtocolPlugin);
     app.init_resource::<DimSpawnQueue>();
     app.init_resource::<DimDespawnQueue>();
+    app.insert_resource(CompressionThreshold(-1));
     app.insert_resource(LevelEntropy(0));
     app.insert_resource(mcrs_minecraft_random::WorldSeed(0));
     app.insert_resource(crate::support::selected_packs());
