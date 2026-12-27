@@ -27,6 +27,10 @@ each block entity type, and the types that get `block_entity_data`.
 - **Entry data**: the last field of a chunk entry.
 - **Column**: the chunk column of a `level_chunk_with_light` packet. `cx` and `cz` are its
   coordinates.
+- **Side text**, **message**: as `client-sign-text.md`, section 0.1, defines them. The keys
+  `front_text` and `back_text` of a sign each hold one side text.
+- **Default side text**: the default value of `front_text` and `back_text` in the table of
+  BES-KEY-003.
 - **Update packet**: a `block_entity_data` packet that the server sends after a change at a
   position (`block-simulation.md`, SIM-SET-005).
 - **Game master**: a player in creative mode with an operator level of 2 or higher.
@@ -295,6 +299,7 @@ agrees for each key.
   omit the key.
 - **Wrong type:** a key with a value of a different tag type counts as a key that the saved data
   does not have. A numeric tag of a different width counts as a value of the correct type.
+- **Invalid part of a value:** BES-KEY-005 states the result for `front_text` and `back_text`.
 - **Width:** the client data has each numeric key in the width of its default value in the table.
   The suffix `b` is a Byte, `s` a Short, `L` a Long and `f` a Float. A value with no suffix is an
   Int. The width never depends on the saved data. A Boolean key is a Byte, `0b` or `1b`.
@@ -308,7 +313,8 @@ agrees for each key.
     to the range of the width. Not a number gives 0.
   - a tag to a Float: the nearest Float.
   - a Boolean key: the load converts the tag to a Byte by the rules above. The value is true when
-    that Byte is not 0. Example: the Int 256 gives `0b`, and the Float 2.5 gives `1b`.
+    that Byte is not 0. Example: the Int 256 gives `0b`, and the Float 2.5 gives `1b`. BES-KEY-005
+    states the rule for `has_glowing_text` in a side text.
 - **Write of a spawner key:** a key of `minecraft:mob_spawner` with the load width Int is written
   as a Short, with the low 16 bits of the Int. Example: `MinSpawnDelay:40000.7f` gives the Int
   40000 and then `MinSpawnDelay:-25536s`.
@@ -418,6 +424,55 @@ Confidence: high, medium for the `source_suggested` parts. Experiment E2 agrees 
 face or none. Only a command or a file from another program can give such a value, because the
 vanilla server never writes the key to the save.
 
+### BES-KEY-005: Side text with an invalid field
+
+- **Observer:** a player, through the text of the sign. The vanilla client, through the bytes on the
+  wire. A save file, through the fields of the next save.
+- **Input:** the saved data of a `minecraft:sign` or a `minecraft:hanging_sign`. A field of
+  `front_text` or `back_text` is not valid. STK-SHP-071 of `item-stack.md` states the valid fields.
+- **Behavior:** the load does not refuse the sign. It repairs the side text by the table below. When
+  more than one field is not valid, each row applies to its field. The default side text has
+  priority.
+
+| Field | Invalid value | Result |
+|-------|---------------|--------|
+| `color` | a string that is not one of the 16 names of STK-SHP-048, or a tag that is not a String | `color` is `"black"`; each other field stays |
+| `has_glowing_text` | a tag that is not numeric | `has_glowing_text` is `0b`; each other field stays |
+| `filtered_messages` | a value that is not a list of exactly 4 valid texts | the filtered messages are equal to `messages`; each other field stays |
+| `messages` | no key, a tag that is not a List, or a list with less than 4 readable texts | the side text is the default side text |
+| `messages` | a list with more than 4 texts, of which 4 or more are readable | the first 4 readable texts; each other field stays |
+
+- **Name of a colour:** the comparison is exact. Thus `"BLUE"` gives `"black"`.
+- **Number of the glowing flag:** each numeric tag is a valid `has_glowing_text`. The flag is `0b`
+  when the number is 0, and `1b` for each other number. The load does not convert the tag to a Byte
+  first, so the Boolean rule of BES-KEY-003 does not apply. Examples: the Int 256 and the Double 0.5
+  give `1b`.
+- **Readable text:** a readable text is a valid text, or a map with valid content and an invalid
+  optional field. The load drops the invalid optional field and keeps each other field of the map.
+  An optional field is a style field, for example `color`, `bold`, `font` or `click_event`. When an
+  element of `extra` is not valid, the load drops that element only. Example:
+  `{text:"a",bold:1b,color:"nope"}` gives `{text:"a",bold:1b}`.
+- **Filtered messages:** the load does not repair a text of `filtered_messages`. One text that is
+  not valid makes the full list invalid. This applies also to a readable text with an invalid
+  optional field, for example `{text:"w",color:"nope"}`.
+- **Unreadable text:** a text with no valid content is not readable. Examples: the Int `5`, and the
+  map `{bold:1b}`. One such text in a list of 4 thus gives the default side text.
+- **Other side:** an invalid field of one side text does not change the other side text. It also does
+  not change `is_waxed`.
+- **Client data and save:** the client data has the repaired side text. The next save writes the same
+  value. It does not write the invalid value.
+- **Source of the saved data:** the result is the same for a save file, for a structure template and
+  for the data of a `setblock` command.
+- **Example:** `front_text` is `{messages:["a","b","c","d"],color:"blurp",has_glowing_text:1b}`. The
+  client data and the next save have
+  `front_text:{messages:["a","b","c","d"],color:"black",has_glowing_text:1b}`.
+
+Provenance: `source_suggested_black_box_confirmed`
+(`tools/vanilla-server/experiments/sign-invalid-side/record.jsonl`). Kind: semantic. Confidence:
+high. Experiment E5 agrees for each row of the table and for each example, with `setblock` and with a
+structure template. For the save file, it agrees for an unknown `color` in each of the two sides.
+STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the components of a stack.
+
 ---
 
 ## 4. Experiments
@@ -425,6 +480,7 @@ vanilla server never writes the key to the save.
 Use a vanilla server of the game version of `assets/minecraft/version.json`. For E1, set
 `network-compression-threshold=-1` and connect one scripted client. For E2 and E3, the script
 starts the server, the frame tee of `tools/mcrs_minecraft_client_recorder` and the vanilla client.
+For E5, the script starts the server and a scripted client.
 
 | Experiment | Steps | Rule |
 |------------|-------|------|
@@ -432,6 +488,7 @@ starts the server, the frame tee of `tools/mcrs_minecraft_client_recorder` and t
 | E2 | Run `tools/vanilla-server/experiments/block-entity-client-data/run.sh`. It places each block of `blocks.txt` near the player and in a column out of view. Then the player goes to that column. Decode the capture with `decode.py` in the same directory. Compare each client data with the output of `data get block` in the server log. Result: each client data has the keys of BES-KEY-001 and no other key, except the keys of section 5. A plain banner has `components` with no keys. An empty campfire and an empty shelf have `Items` with no elements. An active trial spawner sends `next_mob_spawns_at` with the value 0. A barrel, a furnace, a command block and a potent sulfur get no `block_entity_data`. | BES-NET-005, BES-KEY-001 |
 | E3 | In E2, the player is a game master and uses a command block. Result: the player gets one `block_entity_data` with `Command`, `SuccessCount`, `TrackOutput`, `UpdateLastExecution`, `powered`, `conditionMet`, `auto`, `CustomName`, `LastOutput` and `LastExecution`. The NBT has no `id`, `x`, `y`, `z` and `components`. The chunk entry of a command block has the end tag. | BES-KEY-002 |
 | E4 | Run `make_commands.py` of `tools/vanilla-server/experiments/block-entity-client-data/` on `defaults.txt` in the same directory. Send the commands to the console of the vanilla server. No client is necessary. Read the output of each `data get block` in the server log. Result: each key of the table of BES-KEY-003 has its default value. A `minecraft:beacon` placed with `Levels:3` has `Levels:0`. A structure block placed with `posX:100,sizeY:-5` has `posX:48` and `sizeY:0`. A jigsaw that faces up has `joint:"rollable"`, and a jigsaw with a horizontal front has `joint:"aligned"`. A jigsaw placed with no NBT has `joint:"rollable"`. The `Age` of the end gateway is more than 0. A spawner placed with `Delay:"x",SpawnCount:7b` has `Delay:20s` and `SpawnCount:7s`. A structure block placed with `name:"foo",rotation:"bogus",mode:"bogus"` has `name:"minecraft:foo"`, `rotation:"NONE"` and `mode:"DATA"`. A structure block placed with `name:"Not A Name"` has `name:""`. The structure blocks with `mode` `"SAVE"`, `"LOAD"` and `"CORNER"` keep the mode, and `mode:"save"` gives `mode:"DATA"`. Each name of `rotation` and `mirror` stays. `posX:47.9f,sizeX:-0.5f,integrity:1,seed:5` gives `posX:47`, `sizeX:0`, `integrity:1.0f` and `seed:5L`. `posY:3.0d,seed:2.5f` gives `posY:3` and `seed:2L`. A spawner placed with `Delay:70000,MinSpawnDelay:40000.7f,MaxSpawnDelay:70000L,SpawnCount:3.9f,SpawnRange:-2.5f` has `Delay:4464s`, `MinSpawnDelay:-25536s`, `MaxSpawnDelay:4464s`, `SpawnCount:3s` and `SpawnRange:-3s`. A sign with `is_waxed:256` has `is_waxed:0b`, and a sign with `is_waxed:2.5f` has `is_waxed:1b`. A jigsaw with `placement_priority:3.9f,selection_priority:5000000000L` has `placement_priority:3` and `selection_priority:705032704`. | BES-KEY-003 |
+| E5 | Run `tools/vanilla-server/experiments/sign-invalid-side/run.py` with the path of an output file. It places signs with an invalid front text with `setblock` and from a structure template. It places chests that hold a sign stack with the same value in `minecraft:sign_text_front`. Then it stops the server, changes a colour to an unknown name in the region file and starts the server again. A row of the output holds the client data from the chunk packet and the data from the next save. Result: `record.jsonl` in the same directory. Each side text has the value of BES-KEY-005. The client data and the save are equal. The back text and `is_waxed` do not change. | BES-KEY-005 |
 
 ## 5. Intentional deviations
 

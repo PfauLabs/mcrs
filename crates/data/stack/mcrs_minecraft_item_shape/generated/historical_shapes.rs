@@ -285,7 +285,7 @@ static NODES_777: [Shape; 309] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -1983,7 +1983,7 @@ static NODES_776: [Shape; 302] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -3646,7 +3646,7 @@ static NODES_775: [Shape; 301] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -5302,7 +5302,7 @@ static NODES_774: [Shape; 304] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -6983,7 +6983,7 @@ static NODES_773: [Shape; 297] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(126), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(127), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(127), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -8575,7 +8575,7 @@ static NODES_772: [Shape; 291] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -10142,7 +10142,7 @@ static NODES_771: [Shape; 291] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -11709,7 +11709,7 @@ static NODES_770: [Shape; 289] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),
@@ -13261,7 +13261,7 @@ static NODES_769: [Shape; 240] = [
     Shape::Record {
         fields: &[
             Field::new("messages", NodeId(125), FieldDefault::Absent).written_always(),
-            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)),
+            Field::new("filtered_messages", NodeId(126), FieldDefault::Field(0)).read_leniently(),
             Field::new("color", NodeId(11), FieldDefault::Constant(&[15])).written_always(),
             Field::new("has_glowing_text", NodeId(97), FieldDefault::Constant(&[0]))
                 .written_always(),

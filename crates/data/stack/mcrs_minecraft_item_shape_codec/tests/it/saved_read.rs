@@ -123,7 +123,7 @@ fn each_saved_form_of_each_sample_reads_to_the_value_of_its_wire_form() {
 }
 
 #[test]
-fn inputs_that_differ_only_in_key_order_or_in_repeats_read_to_one_value() {
+fn equivalent_inputs_read_to_one_value() {
     let apply = r#"{"effects":[{"id":"minecraft:speed","duration":20}],"probability":0.5,"type":"minecraft:apply_effects"}"#;
     let apply_tag_first = r#"{"type":"minecraft:apply_effects","probability":0.5,"effects":[{"id":"minecraft:speed","duration":20}]}"#;
     let remove =
@@ -132,7 +132,13 @@ fn inputs_that_differ_only_in_key_order_or_in_repeats_read_to_one_value() {
         r#"{"type":"minecraft:remove_effects","effects":["minecraft:speed","minecraft:poison"]}"#;
     let consumable = |effects: &str| format!(r#"{{"on_consume_effects":[{effects}]}}"#);
     let slot = |item: &str| format!(r#"{{"slot":0,"item":"minecraft:{item}"}}"#);
+    let sign = |filtered: &str| format!(r#"{{"messages":["a","b","c","d"]{filtered}}}"#);
     let cases = [
+        (
+            "minecraft:sign_text_front",
+            sign(r#","filtered_messages":["x"]"#),
+            sign(""),
+        ),
         (
             "minecraft:consumable",
             consumable(apply),

@@ -72,12 +72,7 @@ fn furnace() -> FurnaceData {
 
 fn sign_text(text: &str) -> SignText {
     SignText {
-        messages: vec![
-            Text::Plain(text.to_owned()),
-            Text::Plain(String::new()),
-            Text::Plain(String::new()),
-            Text::Plain(String::new()),
-        ],
+        messages: Box::new([text, "", "", ""].map(|line| Text::Plain(line.to_owned()))),
         filtered_messages: None,
         color: DyeColor::Black,
         has_glowing_text: false,
