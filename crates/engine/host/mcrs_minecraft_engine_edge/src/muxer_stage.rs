@@ -185,7 +185,6 @@ mod tests {
     use bevy_ecs::world::World as EcsWorld;
     use bevy_math::DVec3;
     use bevy_tasks::block_on;
-    use bytes::Bytes;
     use mcrs_engine_link::{InlineEnd, Link, Placement};
     use mcrs_engine_muxer::View;
     use mcrs_engine_tile_delta::{
@@ -194,6 +193,7 @@ mod tests {
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_protocol::uuid::Uuid;
+    use mcrs_minecraft_protocol::{PackedPacket, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -264,7 +264,8 @@ mod tests {
                 versions: vec![ColumnVersion {
                     column,
                     subscription,
-                    packet: Bytes::from_static(b"chunk"),
+                    packet: PackedPacket::pack(b"chunk", &mut PacketEncoder::default())
+                        .expect("the packet packs"),
                 }],
                 ..DimColumns::default()
             },

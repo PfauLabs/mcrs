@@ -1,4 +1,4 @@
-use crate::frame_output::FrameHook;
+use crate::frame_output::{FrameHook, packet_id};
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -35,8 +35,8 @@ use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, LoginCompression,
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
-    CompressionThreshold, ConnectionState, Context as _, Decode, Encode, Packet, PacketDecoder,
-    PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
+    CompressionThreshold, ConnectionState, Context as _, Decode, Encode, PackedPacket, Packet,
+    PacketDecoder, PacketEncoder, PacketError, PacketSide, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use std::collections::VecDeque;
@@ -1687,6 +1687,53 @@ impl<T: FrameTransform> RawConnection<T> {
         match translated {
             Translated::Unchanged => self.queue.append_shared(packet),
             Translated::Written => self.queue.append_translated(output),
+        }
+        Ok(append)
+    }
+
+    fn sends_packed(target: &FrameTarget<T::SharedForm>, packet: &PackedPacket) -> bool {
+        !T::translates(&target.form) && target.compression.compresses(packet.unpacked_len())
+    }
+
+    pub fn add_packed_recipient(
+        &self,
+        packet: &PackedPacket,
+        recipients: &mut Recipients<T>,
+    ) -> bool {
+        let Some(target) = self.frame_target(&packet.head()) else {
+            return false;
+        };
+        if !Self::sends_packed(&target, packet) {
+            let shape = SharedShape::Packed {
+                unpacked_len: packet.unpacked_len(),
+                head: packet.head(),
+            };
+            recipients.add(packet.frame(), shape, PacketLife::Held, target);
+        }
+        true
+    }
+
+    pub fn append_packed(
+        &mut self,
+        packet: &PackedPacket,
+        frames: &SharedFrames<T>,
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<SharedAppend, SendError> {
+        self.open()?;
+        let target = self.frame_target(&packet.head());
+        if let Some(id) = packet_id(&packet.head())
+            && target
+                .as_ref()
+                .is_some_and(|target| Self::sends_packed(target, packet))
+        {
+            self.queue.append_frame(packet.frame().clone(), id);
+            return Ok(SharedAppend::Framed);
+        }
+        let append = self.reuse(packet.frame(), target, frames);
+        if append != SharedAppend::Framed {
+            let appended = self.queue.append_packed(packet.frame(), buffers);
+            self.forward_inbound_fact();
+            appended.map_err(|error| self.refuse_append(error))?;
         }
         Ok(append)
     }

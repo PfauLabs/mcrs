@@ -49,7 +49,9 @@ use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
-use mcrs_minecraft_protocol::{ConnectionState, Packet};
+use mcrs_minecraft_protocol::{
+    ConnectionState, PackedPacket, Packet, PacketEncoder, PacketUnpacker,
+};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
@@ -87,8 +89,8 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     .unwrap();
     PacketPayload::ChunkLoad {
         column,
-        packet: Bytes::from(packet),
-        life: PacketLife::Held,
+        packet: PackedPacket::pack(&packet, &mut PacketEncoder::default())
+            .expect("the packet packs"),
     }
 }
 
@@ -308,7 +310,8 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     let PacketPayload::ChunkLoad { packet, .. } = &column else {
         unreachable!("chunk_load makes a ChunkLoad");
     };
-    let mut expected = &packet[..];
+    let mut unpacker = PacketUnpacker::default();
+    let mut expected = unpacker.unpack(packet.frame()).expect("the packet unpacks");
     let expected_id = VarInt::decode(&mut expected).unwrap().0;
     let expected_body = expected.to_vec();
     let dim = world.spawn_empty().id();
@@ -326,8 +329,8 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
 
     let telemetry = *world.resource::<BridgeTelemetry>();
     assert_eq!(
-        telemetry.shared_frames_total, 2,
-        "one frame for each threshold"
+        telemetry.shared_frames_total, 1,
+        "the packed frame serves the compressed connections, so only the plain ones need a frame"
     );
     assert_eq!(telemetry.framed_appends_total, 4);
     for (_, rx, threshold) in &mut sockets {

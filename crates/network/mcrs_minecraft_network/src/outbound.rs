@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol::frame::{
 };
 use mcrs_minecraft_protocol::{
     CompressionThreshold, ConnectionState, Encode, EndpointProfile, Packet, PacketEncoder,
-    RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3, record_packets,
-    translate_records, write_headed_record, write_raw_record, write_record,
+    PacketUnpacker, RECORD_LENGTH_BYTES, SwitchMode, configuration, game, login, login_26_3,
+    record_packets, translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
 #[cfg(not(target_family = "wasm"))]
@@ -86,6 +86,7 @@ pub(crate) enum AppendError {
 pub struct FrameBuffers<T: FrameTransform> {
     translated: BytesMut,
     translation: T::Buffers,
+    unpacker: PacketUnpacker,
 }
 
 impl<T: FrameTransform> Default for FrameBuffers<T> {
@@ -93,6 +94,7 @@ impl<T: FrameTransform> Default for FrameBuffers<T> {
         Self {
             translated: BytesMut::new(),
             translation: T::Buffers::default(),
+            unpacker: PacketUnpacker::default(),
         }
     }
 }
@@ -102,10 +104,12 @@ impl<T: FrameTransform> FrameBuffers<T> {
         let Self {
             translated,
             translation,
+            unpacker,
         } = self;
         translated
             .capacity()
             .saturating_add(T::capacity(translation))
+            .saturating_add(unpacker.capacity())
     }
 
     pub(crate) fn translate_packet<'a>(
@@ -117,9 +121,40 @@ impl<T: FrameTransform> FrameBuffers<T> {
         let Self {
             translated,
             translation,
+            ..
         } = self;
         translated.clear();
         let written = transform.outbound(packet, subjects, translated, translation)?;
+        Ok(match written {
+            Translated::Unchanged => (Translated::Unchanged, packet),
+            Translated::Written => (Translated::Written, translated),
+        })
+    }
+
+    pub(crate) fn unpack(&mut self, frame: &[u8]) -> Result<&[u8], FrameError> {
+        self.unpacker.unpack(frame)
+    }
+
+    pub(crate) fn release_unpacker(&mut self) {
+        self.unpacker = PacketUnpacker::default();
+    }
+
+    pub(crate) fn translate_packed(
+        &mut self,
+        transform: &mut T,
+        frame: &[u8],
+    ) -> Result<(Translated, &[u8]), TransformFault> {
+        let Self {
+            translated,
+            translation,
+            unpacker,
+        } = self;
+        let packet = unpacker.unpack(frame).map_err(|_| TransformFault {
+            id: -1,
+            kind: FaultKind::Internal,
+        })?;
+        translated.clear();
+        let written = transform.outbound(packet, Subjects::Any, translated, translation)?;
         Ok(match written {
             Translated::Unchanged => (Translated::Unchanged, packet),
             Translated::Written => (Translated::Written, translated),
@@ -135,6 +170,7 @@ impl<T: FrameTransform> FrameBuffers<T> {
         let Self {
             translated,
             translation,
+            ..
         } = self;
         translate_records(records, translated, |packet, out| {
             transform.outbound(packet, subjects, out, translation)
@@ -243,6 +279,7 @@ impl<T: FrameTransform> WriterQueue<T> {
         let FrameBuffers {
             translated,
             translation,
+            ..
         } = buffers;
         translated.clear();
         let encoded = self
@@ -349,6 +386,34 @@ impl<T: FrameTransform> WriterQueue<T> {
             });
         }
         Ok(true)
+    }
+
+    pub(crate) fn append_packed(
+        &mut self,
+        frame: &[u8],
+        buffers: &mut FrameBuffers<T>,
+    ) -> Result<(), AppendError> {
+        let (translated, output) = buffers
+            .translate_packed(&mut self.transform, frame)
+            .map_err(AppendError::Transform)?;
+        match translated {
+            Translated::Unchanged => {
+                write_raw_record(&mut self.records, output).map_err(AppendError::Encode)?;
+            }
+            Translated::Written => self.records.extend_from_slice(output),
+        }
+        self.push_fact();
+        self.bound_records();
+        Ok(())
+    }
+
+    pub(crate) fn append_frame(&mut self, frame: Bytes, id: i32) {
+        self.close_records();
+        self.push(OutboundPart::Framed {
+            frames: frame,
+            ids: FrameIds::Same(id),
+            count: 1,
+        });
     }
 
     pub(crate) fn append_framed(&mut self, found: &FoundFrame<T::Tally>) {
@@ -864,6 +929,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         let FrameBuffers {
             translated: record,
             translation,
+            ..
         } = &mut **self.buffers.get_or_insert_default();
         record.clear();
         let encoded = match state {
@@ -889,6 +955,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         let FrameBuffers {
             translated,
             translation,
+            ..
         } = &mut **self.buffers.get_or_insert_default();
         translated.clear();
         match self.transform.frame(packet, translated, translation) {

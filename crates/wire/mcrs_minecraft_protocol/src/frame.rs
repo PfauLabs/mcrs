@@ -398,7 +398,7 @@ pub fn decompress(
     Ok(Bytes::from(out))
 }
 
-fn inflate(
+pub(crate) fn inflate(
     input: &[u8],
     declared: usize,
     inflater: &mut Decompress,

@@ -4,7 +4,6 @@ use bevy_app::FixedFirst;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
 use bevy_math::DVec3;
-use bytes::Bytes;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_core::MainArm;
@@ -26,7 +25,7 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Packet, VarInt};
+use mcrs_minecraft_protocol::{Bounded, PackedPacket, Packet, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -496,7 +495,8 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
     server.world().write_message(ColumnVersion {
         column,
         subscription,
-        packet: Bytes::from_static(b"chunk"),
+        packet: PackedPacket::pack(b"chunk", &mut PacketEncoder::default())
+            .expect("the packet packs"),
     });
     let _ = server.ticks_all(3);
 

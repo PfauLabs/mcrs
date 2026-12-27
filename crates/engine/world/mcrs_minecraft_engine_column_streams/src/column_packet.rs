@@ -1,14 +1,13 @@
 use std::borrow::Cow;
 
-use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_protocol::{Packet, VarInt};
+use mcrs_minecraft_protocol::{PackedPacket, Packet, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
-    CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, SectionDirectBits, encode_section,
+    CellKind, ChunkData, ChunkDataBlockEntity, SectionDirectBits, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -43,9 +42,12 @@ fn cell_kind(blocks: &Blocks, state: BlockStateId) -> CellKind {
     }
 }
 
-const WIRE_LIGHT_ARRAY_BYTES: usize = size_of::<LightChunk>() + 3;
-
-const PACKET_SLACK_BYTES: usize = 4 * 1024;
+#[derive(Default)]
+pub(crate) struct ColumnEncoder {
+    sections: Vec<u8>,
+    packet: Vec<u8>,
+    frames: PacketEncoder,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StoredLight {
@@ -60,15 +62,21 @@ pub(crate) fn encode_stored_column(
     blocks: &Blocks,
     light: StoredLight,
     names: Option<&RegistryNames<'_>>,
-) -> Option<Bytes> {
-    let mut data = Vec::with_capacity(16 * 1024);
+    encoder: &mut ColumnEncoder,
+) -> Option<PackedPacket> {
+    let ColumnEncoder {
+        sections,
+        packet,
+        frames,
+    } = encoder;
+    sections.clear();
     for section in &stored.sections {
         if let Err(err) = encode_section(
             &section.blocks.0.0,
             &section.biomes.0,
             direct_bits,
             |state| cell_kind(blocks, state),
-            &mut data,
+            &mut *sections,
         ) {
             warn!(
                 %err,
@@ -106,20 +114,17 @@ pub(crate) fn encode_stored_column(
         ..
     } = &stored.heightmaps;
     let heightmaps = client_heightmaps(surface, motion, no_leaves);
-    let light_arrays = light_data.sky_light_arrays.len() + light_data.block_light_arrays.len();
-    let mut packet = BytesMut::with_capacity(
-        data.len() + light_arrays * WIRE_LIGHT_ARRAY_BYTES + PACKET_SLACK_BYTES,
-    );
+    packet.clear();
     let encoded = ClientboundLevelChunkWithLight {
         pos: column,
         chunk_data: ChunkData {
             heightmaps,
-            data: &data,
+            data: sections,
             block_entities: Cow::Owned(block_entities),
         },
         light_data,
     }
-    .encode_with_id((&mut packet).writer());
+    .encode_with_id(&mut *packet);
     if let Err(err) = encoded {
         warn!(
             %err,
@@ -129,7 +134,16 @@ pub(crate) fn encode_stored_column(
         );
         return None;
     }
-    Some(packet.freeze())
+    PackedPacket::pack(packet, frames)
+        .inspect_err(|err| {
+            warn!(
+                %err,
+                col_x = column.x,
+                col_z = column.z,
+                "packing a column for the wire"
+            );
+        })
+        .ok()
 }
 
 const WORLD_SURFACE: i32 = 1;
@@ -163,7 +177,7 @@ mod tests {
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
-    use mcrs_minecraft_protocol::Decode;
+    use mcrs_minecraft_protocol::{Decode, PacketUnpacker};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::LocalPos;
@@ -252,10 +266,12 @@ mod tests {
             blocks,
             StoredLight::Fullbright,
             None,
+            &mut ColumnEncoder::default(),
         )
         .expect("the column encodes");
 
-        let mut body = &packet[..];
+        let mut unpacker = PacketUnpacker::default();
+        let mut body = unpacker.unpack(packet.frame()).expect("the packet unpacks");
         VarInt::decode(&mut body).expect("the packet id");
         let decoded = ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body");
         let mut data = decoded.chunk_data.data;

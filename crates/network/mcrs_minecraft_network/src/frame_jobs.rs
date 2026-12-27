@@ -34,20 +34,34 @@ impl<T: FrameTransform> FrameJob<T> {
         }
     }
 
+    fn source_len(&self) -> usize {
+        match self.shape {
+            SharedShape::Packed { unpacked_len, .. } => unpacked_len,
+            SharedShape::Packet | SharedShape::Run(_) | SharedShape::Body => self.source.len(),
+        }
+    }
+
     fn cost(&self) -> usize {
-        self.source.len().saturating_add(FIXED_JOB_COST)
+        self.source_len().saturating_add(FIXED_JOB_COST)
     }
 
     fn packets(&self) -> u64 {
         match self.shape {
-            SharedShape::Packet | SharedShape::Body => 1,
+            SharedShape::Packet | SharedShape::Packed { .. } | SharedShape::Body => 1,
             SharedShape::Run(_) => record_packets(&self.source).count() as u64,
         }
     }
 
-    fn run(&mut self, encoder: &mut PacketEncoder) {
+    fn run(&mut self, buffers: &mut FrameBuffers<T>, encoder: &mut PacketEncoder) {
         let packets = match self.shape {
             SharedShape::Packet => Packets::One(&self.source),
+            SharedShape::Packed { .. } => match buffers.unpack(&self.source) {
+                Ok(packet) => Packets::One(packet),
+                Err(error) => {
+                    self.made = Some(Err(error));
+                    return;
+                }
+            },
             SharedShape::Run(_) => Packets::Records(&self.source),
             SharedShape::Body => {
                 self.made = Some(encoder.deflate_body(&self.source).map(MadeForm::Body));
@@ -63,9 +77,10 @@ impl<T: FrameTransform> FrameJob<T> {
         buffers: &mut FrameBuffers<T>,
         encoder: &mut PacketEncoder,
     ) {
-        let form = match self.shape {
+        let form = match &self.shape {
             SharedShape::Packet | SharedShape::Body => transform.shared_form(&self.source),
-            SharedShape::Run(subjects) => transform.run_form(&self.source, subjects),
+            SharedShape::Packed { head, .. } => transform.shared_form(head),
+            SharedShape::Run(subjects) => transform.run_form(&self.source, *subjects),
         };
         if form.as_ref() != Some(&self.target.form) {
             return;
@@ -88,6 +103,11 @@ impl<T: FrameTransform> FrameJob<T> {
                 let (translated, output) = buffers
                     .translate_packet(transform, &self.source, Subjects::Any)
                     .ok()?;
+                Packets::One(only_packet(translated, output)?)
+            }
+            SharedShape::Packed { .. } => {
+                let (translated, output) =
+                    buffers.translate_packed(transform, &self.source).ok()?;
                 Packets::One(only_packet(translated, output)?)
             }
             SharedShape::Run(subjects) => {
@@ -199,13 +219,14 @@ impl<T: FrameTransform + Default> FrameLane<T> {
         let untranslated = jobs.partition_point(|job| job.lender.is_none());
         let mut jobs = jobs.iter_mut();
         for job in jobs.by_ref().take(untranslated) {
-            job.run(encoder);
+            job.run(buffers, encoder);
         }
         for loan in loans {
             for job in jobs.by_ref().take(loan.jobs) {
                 job.run_translated(&mut loan.transform, buffers, encoder);
             }
         }
+        buffers.release_unpacker();
     }
 
     pub fn finish(&mut self, frames: &mut SharedFrames<T>) -> u64 {
@@ -245,7 +266,7 @@ impl<T: FrameTransform + Default> FrameJobs<T> {
             let is_shared = job.lender.is_none() && wanted.recipients >= 2;
             (matches!(wanted.shape, SharedShape::Body)
                 || is_shared
-                || lone.admits(wanted.source, wanted.recipients))
+                || lone.admits(job.source_len(), wanted.recipients))
             .then_some(job)
         }));
         let cost = self

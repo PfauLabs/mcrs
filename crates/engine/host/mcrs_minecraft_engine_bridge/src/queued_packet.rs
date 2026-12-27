@@ -2,6 +2,7 @@ use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, PacketPayload};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_item_shape_codec::write_text;
+use mcrs_minecraft_protocol::PackedPacket;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use tracing::warn;
 
@@ -11,6 +12,7 @@ use crate::payload_text::{PacketBuffer, Texts};
 pub enum QueuedPacket {
     Payload(PacketPayload),
     Encoded(EncodedPacket),
+    Column(PackedPacket),
     Run(PacketRun),
     Records(Vec<Bytes>),
     Crowd(CrowdPicks),
@@ -62,6 +64,7 @@ impl QueuedPacket {
     pub(crate) fn byte_len(&self) -> usize {
         match self {
             Self::Encoded(encoded) => encoded.packet.len(),
+            Self::Column(packet) => packet.unpacked_len(),
             Self::Run(run) => run.records.len(),
             _ => 0,
         }
@@ -71,6 +74,7 @@ impl QueuedPacket {
         match self {
             Self::Payload(payload) => payload_kind(payload),
             Self::Encoded(encoded) => encoded.kind,
+            Self::Column(_) => PacketKind::Chunk,
             Self::Run(run) => run.kind,
             Self::Records(_) | Self::Crowd(_) => PacketKind::Replication,
             Self::PlayerChat(_) | Self::Disconnect { .. } => PacketKind::Other,
@@ -82,8 +86,8 @@ impl QueuedPacket {
     pub(crate) fn unencoded(payload: PacketPayload) -> Self {
         let kind = payload_kind(&payload);
         match payload {
-            PacketPayload::ChunkLoad { packet, life, .. }
-            | PacketPayload::Commands { packet, life } => {
+            PacketPayload::ChunkLoad { packet, .. } => Self::Column(packet),
+            PacketPayload::Commands { packet, life } => {
                 Self::Encoded(EncodedPacket { kind, life, packet })
             }
             PacketPayload::PlayerInfo(packet)

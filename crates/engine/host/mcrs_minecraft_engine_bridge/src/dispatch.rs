@@ -12,12 +12,12 @@ use mcrs_minecraft_engine_connection::{
     BridgeTelemetry, ConnectionBuffers, NetworkRuntime, PacketKind, ServerSideConnection,
 };
 use mcrs_minecraft_network::{
-    EndReason, FrameJobs, FrameLane, Instant, RawConnection, Recipients, SharedAppend,
+    EndReason, FrameJobs, FrameLane, Instant, RawConnection, Recipients, SendError, SharedAppend,
     SharedBlocks, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketLife};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Decode, EndpointProfile, RECORD_LENGTH_BYTES, record_packets,
+    ConnectionState, Decode, EndpointProfile, PackedPacket, RECORD_LENGTH_BYTES, record_packets,
 };
 use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::RawText;
@@ -573,6 +573,10 @@ fn count_recipients(
                 let is_shared = raw.add_shared_recipient(packet, *life, recipients);
                 (!is_shared).then(|| translation_work(1, packet.len()))
             }
+            QueuedPacket::Column(packet) => {
+                let is_shared = raw.add_packed_recipient(packet, recipients);
+                (!is_shared).then(|| translation_work(1, packet.unpacked_len()))
+            }
             QueuedPacket::PlayerChat(body) => {
                 raw.add_headed_recipient(
                     &queue.chat_index.head(),
@@ -816,6 +820,10 @@ fn write_queue(
                 telemetry.packets.count(encoded.kind);
                 append_encoded(entity, raw, encoded.packet, telemetry, frames, buffers);
             }
+            QueuedPacket::Column(packet) => {
+                telemetry.packets.count(PacketKind::Chunk);
+                append_column(entity, raw, &packet, telemetry, frames, buffers);
+            }
             QueuedPacket::Run(run) => {
                 append_run(entity, raw, run, telemetry, frames, buffers);
             }
@@ -885,14 +893,35 @@ fn append_encoded(
     buffers: &mut ConnectionBuffers,
 ) {
     let bytes = packet.len() as u64;
-    let append = match raw.append_shared(packet, frames, buffers) {
-        Ok(append) => append,
+    let append = raw.append_shared(packet, frames, buffers);
+    count_shared(entity, append, bytes, telemetry);
+}
+
+fn append_column(
+    entity: Entity,
+    raw: &mut RawConnection<Transform>,
+    packet: &PackedPacket,
+    telemetry: &mut BridgeTelemetry,
+    frames: &BridgeFrames,
+    buffers: &mut ConnectionBuffers,
+) {
+    let bytes = packet.unpacked_len() as u64;
+    let append = raw.append_packed(packet, frames, buffers);
+    count_shared(entity, append, bytes, telemetry);
+}
+
+fn count_shared(
+    entity: Entity,
+    append: Result<SharedAppend, SendError>,
+    bytes: u64,
+    telemetry: &mut BridgeTelemetry,
+) {
+    match append {
+        Ok(append) => count_append(append, 1, bytes, telemetry),
         Err(error) => {
             warn!(conn = ?entity, "a shared packet could not be queued: {error}");
-            return;
         }
-    };
-    count_append(append, 1, bytes, telemetry);
+    }
 }
 
 fn append_run(

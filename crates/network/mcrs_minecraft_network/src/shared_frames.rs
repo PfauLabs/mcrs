@@ -5,7 +5,7 @@ use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
     DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Subjects,
 };
-use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
+use mcrs_minecraft_protocol::{CompressionThreshold, VarInt, record_packets};
 use rustc_hash::FxHashMap;
 
 use crate::frame_output::{FrameIds, packet_id};
@@ -29,8 +29,8 @@ pub struct SharedFrames<T: FrameTransform = Identity> {
 pub(crate) struct LoneBudget(usize);
 
 impl LoneBudget {
-    pub(crate) fn admits(&mut self, source: &Bytes, recipients: usize) -> bool {
-        let bytes = self.0.saturating_add(source.len() / recipients.max(1));
+    pub(crate) fn admits(&mut self, len: usize, recipients: usize) -> bool {
+        let bytes = self.0.saturating_add(len / recipients.max(1));
         let admitted = bytes <= LONE_BYTES_PER_DISPATCH;
         if admitted {
             self.0 = bytes;
@@ -129,6 +129,10 @@ pub(crate) struct WantedFrame<'a, Form> {
 #[derive(Clone, Copy)]
 pub(crate) enum SharedShape {
     Packet,
+    Packed {
+        unpacked_len: usize,
+        head: [u8; VarInt::MAX_SIZE],
+    },
     Run(Subjects),
     Body,
 }

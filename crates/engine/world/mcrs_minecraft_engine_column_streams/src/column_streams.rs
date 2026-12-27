@@ -9,7 +9,6 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
-use bytes::Bytes;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
@@ -27,7 +26,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_item_registries::registry_names::{ListedNames, RegistryNames};
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::{PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{LightData, SectionDirectBits};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -36,7 +35,7 @@ use rustc_hash::FxHashMap;
 use std::num::NonZeroUsize;
 use tracing::warn;
 
-use crate::column_packet::{StoredLight, encode_stored_column, section_direct_bits};
+use crate::column_packet::{ColumnEncoder, StoredLight, encode_stored_column, section_direct_bits};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
@@ -359,7 +358,7 @@ fn light_change(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the section data buffer, the block entity, heightmap and light vectors and the packet buffer of the column encoder, and the encoded packet moves into the outbound column message"
+        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packed frame of the column, and the packed frame moves into the outbound column message"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
@@ -616,7 +615,7 @@ pub(crate) struct ReadyColumn {
     column: ColumnPos,
     subscription: SubscriptionId,
     stored: StoredColumn,
-    packet: Option<Bytes>,
+    packet: Option<PackedPacket>,
 }
 
 const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
@@ -631,6 +630,7 @@ fn encode_ready(
     versions: &mut MessageWriter<ColumnVersion>,
 ) {
     let encode_all = |_, ready: &mut [ReadyColumn]| {
+        let mut encoder = ColumnEncoder::default();
         for column in ready {
             column.packet = encode_stored_column(
                 column.column,
@@ -639,6 +639,7 @@ fn encode_ready(
                 blocks,
                 light,
                 names,
+                &mut encoder,
             );
         }
     };
@@ -681,7 +682,7 @@ fn encode_ready(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the section data buffer, the block entity, heightmap and light vectors and the packet buffer of the column encoder, and the encoded packet moves into the outbound column message"
+        reason = "allocates only for a column that is ready in this tick: the block entity, heightmap and light vectors and the packed frame of the column, and the packed frame moves into the outbound column message"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]

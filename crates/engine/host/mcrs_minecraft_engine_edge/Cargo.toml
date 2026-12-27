@@ -33,7 +33,6 @@ mcrs_minecraft_protocol.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
-bytes.workspace = true
 rustc-hash.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
