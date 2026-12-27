@@ -251,18 +251,26 @@ fn local_only_packages(workspace: &Workspace) -> Vec<String> {
 }
 
 impl Context {
+    pub fn preflight(&self, check: Check) -> Result<(), String> {
+        match check {
+            Check::Keys => keys::require_clean(&self.root, &self.changed_since_base()?),
+            _ => Ok(()),
+        }
+    }
+
+    fn changed_since_base(&self) -> Result<Vec<String>, String> {
+        scope::changed_paths(&self.root, self.base()?, &self.head)
+    }
+
     pub fn run(&self, check: Check) -> Outcome {
         match check {
             Check::Comments => crate::comments::check(&self.root, &self.head),
             Check::RegistryModel => self.registry_model(),
             Check::Parity => self.parity_check(),
             Check::Fmt => self.fmt(),
-            Check::Keys => keys::check(
-                &self.root,
-                &self.head,
-                &scope::changed_paths(&self.root, self.base()?, &self.head)?,
-                || self.exec("cargo", &keys::GENERATE),
-            ),
+            Check::Keys => keys::check(&self.root, &self.head, &self.changed_since_base()?, || {
+                self.exec("cargo", &keys::GENERATE)
+            }),
             Check::Clippy => self.clippy(),
             Check::EcsLint => self.ecs_lint(),
             Check::Test => self.test(),

@@ -83,6 +83,15 @@ fn main() -> ExitCode {
         return ExitCode::from(1);
     }
 
+    for &check in trigger::checks(trigger) {
+        let started = Instant::now();
+        if let Err(message) = ctx.preflight(check) {
+            report_failure(check.name(), started.elapsed().as_secs_f32(), &message);
+            println!("checks: 0 passed, 1 failed");
+            return ExitCode::from(1);
+        }
+    }
+
     let (mut passed, mut failed) = (0, 0);
     let mut driver: Option<checks::Outcome> = None;
     for &check in trigger::checks(trigger) {
@@ -112,12 +121,7 @@ fn main() -> ExitCode {
             }
             Err(message) => {
                 failed += 1;
-                let line = one_line(&format!("{name}: FAILED ({seconds:.1}s): {message}"));
-                println!("{line}");
-                publish(
-                    &line,
-                    Some(format!("::error title={name}::{}", escape_data(&message))),
-                );
+                report_failure(name, seconds, &message);
             }
         }
     }
@@ -127,6 +131,15 @@ fn main() -> ExitCode {
     } else {
         ExitCode::from(1)
     }
+}
+
+fn report_failure(name: &str, seconds: f32, message: &str) {
+    let line = one_line(&format!("{name}: FAILED ({seconds:.1}s): {message}"));
+    println!("{line}");
+    publish(
+        &line,
+        Some(format!("::error title={name}::{}", escape_data(message))),
+    );
 }
 
 fn strip_comments() -> ExitCode {
