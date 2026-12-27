@@ -8,7 +8,8 @@ use mcrs_minecraft_protocol::frame::{
 use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
-use crate::frame_output::{FrameIds, packet_id};
+use crate::frame_output::{FrameIds, POOLED_DEFLATE_BYTES, packet_id};
+use crate::session_end::EndReason;
 
 const KEPT_CHECKS_PER_DISPATCH: usize = 64;
 const IDLE_DISPATCHES: u32 = 1200;
@@ -39,14 +40,15 @@ pub struct SharedFramesSize {
     pub frame_bytes: usize,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct PacketKey {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PacketKey {
     address: usize,
     len: usize,
 }
 
 impl PacketKey {
-    pub(crate) fn of(packet: &Bytes) -> Self {
+    #[must_use]
+    pub fn of(packet: &Bytes) -> Self {
         Self {
             address: packet.as_ptr().addr(),
             len: packet.len(),
@@ -99,8 +101,14 @@ pub(crate) enum FormState<Tally> {
     Unmade,
     Making,
     Ready(MadeForm<Tally>),
-    Failed,
+    Failed(EndReason),
     Refused,
+}
+
+impl<Tally> FormState<Tally> {
+    fn is_passing(&self) -> bool {
+        matches!(self, Self::Failed(_) | Self::Refused)
+    }
 }
 
 pub(crate) enum MadeForm<Tally> {
@@ -130,16 +138,13 @@ pub(crate) struct WantedFrame<'a, Form> {
 }
 
 impl<Form> WantedFrame<'_, Form> {
-    pub(crate) fn compresses(&self) -> bool {
-        let compression = self.target.compression;
-        match self.shape {
-            SharedShape::Packed { .. } | SharedShape::Body => true,
-            SharedShape::Packet => compression.compresses(self.source.len()),
-            SharedShape::Run(_) => {
-                let mut packets = record_packets(self.source).flatten();
-                packets.any(|packet| compression.compresses(packet.len()))
-            }
-        }
+    pub(crate) fn is_large(&self) -> bool {
+        let packets = match self.shape {
+            SharedShape::Packed { .. } | SharedShape::Body => return true,
+            SharedShape::Packet => Packets::One(self.source),
+            SharedShape::Run(_) => Packets::Records(self.source),
+        };
+        self.source.len() >= POOLED_DEFLATE_BYTES || packets.compress(self.target.compression)
     }
 }
 
@@ -164,6 +169,11 @@ impl<'a> Packets<'a> {
             Self::Records(records) => (None, records),
         };
         one.into_iter().chain(record_packets(records).flatten())
+    }
+
+    pub(crate) fn compress(self, compression: CompressionThreshold) -> bool {
+        self.iter()
+            .any(|packet| compression.compresses(packet.len()))
     }
 }
 
@@ -269,7 +279,7 @@ impl<T: FrameTransform> SharedFrames<T> {
                 let is_lone = form.is_lone_frame();
                 if is_lone && is_waiting(form.lender) {
                     waits = true;
-                } else if is_lone || matches!(form.state, FormState::Failed | FormState::Refused) {
+                } else if is_lone || form.state.is_passing() {
                     form.state = FormState::Unmade;
                 }
             }
@@ -365,18 +375,17 @@ impl<T: FrameTransform> SharedFrames<T> {
             return false;
         };
         form.state = state;
-        if form.is_lone_frame() || matches!(form.state, FormState::Failed | FormState::Refused) {
+        if form.is_lone_frame() || form.state.is_passing() {
             self.passing.push(key);
         }
         form.recipients > 1
     }
 
-    pub fn fail(&mut self, packet: &Bytes) {
-        let key = PacketKey::of(packet);
+    pub fn fail(&mut self, key: PacketKey) {
         let entry = self.packets.get_mut(&key);
         for form in entry.into_iter().flat_map(|entry| &mut entry.forms) {
             if matches!(form.state, FormState::Making) {
-                form.state = FormState::Failed;
+                form.state = FormState::Failed(EndReason::Internal);
             }
         }
         self.passing.push(key);

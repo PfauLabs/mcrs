@@ -8,7 +8,7 @@ use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
-use bevy_tasks::{ComputeTaskPool, TaskPool};
+use bevy_tasks::{AsyncComputeTaskPool, ComputeTaskPool, TaskPool};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, PacketPayload};
 use mcrs_minecraft_engine_connection::{
@@ -16,8 +16,8 @@ use mcrs_minecraft_engine_connection::{
     WakingTask,
 };
 use mcrs_minecraft_network::{
-    EndReason, FrameJobs, FrameMaker, FrameTask, Instant, RawConnection, Recipients, SendError,
-    SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
+    EndReason, FrameJobs, FrameMaker, FrameTask, Instant, PlannedFrames, RawConnection, Recipients,
+    SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketHead, PacketLife};
 use mcrs_minecraft_protocol::{
@@ -194,13 +194,15 @@ impl Dispatch<'_, '_> {
         } = &mut *self.pending;
         let open = open_frames.len();
         let mut packets = 0u64;
-        open_frames.retain_mut(|OpenFrames { source, task }| {
+        open_frames.retain_mut(|OpenFrames { sources, task }| {
             let made = match task.poll() {
                 Poll::Pending => return true,
                 Poll::Ready(made) => made,
             };
             let Some(made) = made else {
-                self.frames.fail(source);
+                sources
+                    .drain(..)
+                    .for_each(|source| self.frames.fail(source));
                 return false;
             };
             if let Some(works) = &mut self.works {
@@ -370,9 +372,10 @@ fn dispatch_listed(
     jobs.plan(frames);
     make_at_once(players.reborrow(), jobs, maker);
     let mut made = jobs.settle(frames);
-    for mut task in jobs.tasks() {
-        lend_clones(players.reborrow(), &mut task);
-        made = made.saturating_add(spawn(task, waker, open_frames, frames));
+    let threads = AsyncComputeTaskPool::try_get().map_or(1, |pool| pool.thread_num());
+    for mut planned in jobs.tasks(threads) {
+        lend_clones(players.reborrow(), &mut planned.task);
+        made = made.saturating_add(spawn(planned, waker, open_frames, frames));
     }
     telemetry.shared_frames_total = telemetry.shared_frames_total.saturating_add(made);
 
@@ -540,7 +543,6 @@ fn make_at_once(
             conn.raw.make_frame(job, maker);
         }
     }
-    maker.release_compressor();
 }
 
 fn lend_clones(players: Writers<'_, '_>, task: &mut FrameTask<Transform>) {
@@ -553,12 +555,12 @@ fn lend_clones(players: Writers<'_, '_>, task: &mut FrameTask<Transform>) {
 }
 
 fn spawn(
-    task: FrameTask<Transform>,
+    planned: PlannedFrames<Transform>,
     waker: Option<&TickWake>,
     open_frames: &mut Vec<OpenFrames>,
     frames: &mut BridgeFrames,
 ) -> u64 {
-    let source = task.source().clone();
+    let PlannedFrames { sources, task } = planned;
     let run = move || task.run();
     let spawned = match waker {
         Some(waker) => WakingTask::spawn(waker.muxer_waker(), run),
@@ -566,7 +568,7 @@ fn spawn(
     };
     match spawned {
         Ok(task) => {
-            open_frames.push(OpenFrames { source, task });
+            open_frames.push(OpenFrames { sources, task });
             0
         }
         Err(run) => run().settle(frames),

@@ -24,7 +24,7 @@ pub struct PendingConnections {
 }
 
 pub(crate) struct OpenFrames {
-    pub(crate) source: Bytes,
+    pub(crate) sources: Vec<PacketKey>,
     pub(crate) task: WakingTask<MadeFrames<Transform>>,
 }
 
@@ -96,7 +96,7 @@ pub fn run_outbound_flush(world: &mut World) {
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, WakingTask};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_network::{MadeFrames, SharedFrames};
+use mcrs_minecraft_network::{MadeFrames, PacketKey, SharedFrames};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, write_raw_record, write_record};

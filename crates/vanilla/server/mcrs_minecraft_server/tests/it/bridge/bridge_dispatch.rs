@@ -602,12 +602,12 @@ fn made_frames(
         connections[lender].0.make_frame(job, &mut maker);
     }
     jobs.settle(&mut frames);
-    for mut task in jobs.tasks() {
-        for (lender, transform) in task.transforms() {
+    for mut planned in jobs.tasks(1) {
+        for (lender, transform) in planned.task.transforms() {
             let lender = usize::try_from(lender).unwrap();
             *transform = Some(connections[lender].0.clone_transform());
         }
-        task.run().settle(&mut frames);
+        planned.task.run().settle(&mut frames);
     }
     frames
 }

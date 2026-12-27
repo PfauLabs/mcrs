@@ -1,5 +1,5 @@
 use crate::frame_jobs::{FrameJob, FrameMaker};
-use crate::frame_output::packet_id;
+use crate::frame_output::{POOLED_DEFLATE_BYTES, packet_id};
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -67,8 +67,6 @@ pub trait MaybeSend {}
 impl<T> MaybeSend for T {}
 
 const STALLED_WRITE: Duration = Duration::from_secs(30);
-
-const POOLED_DEFLATE_BYTES: usize = 4 * 1024;
 
 #[cfg(not(target_family = "wasm"))]
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -1754,7 +1752,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.open()?;
         let target = self.frame_target(packet);
         let append = self.reuse(packet, target, frames);
-        if matches!(append, SharedAppend::Framed | SharedAppend::Making) {
+        if append != SharedAppend::Unframed {
             return Ok(append);
         }
         let translation = self.queue.translate_shared(packet, buffers);
@@ -1797,23 +1795,22 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let target = self.frame_target(&packet.head());
-        if let Some(id) = packet_id(&packet.head())
-            && target
-                .as_ref()
-                .is_some_and(|target| Self::sends_packed(target, packet))
+        if let (Some(id), Some(target)) = (packet_id(&packet.head()), &target)
+            && Self::sends_packed(target, packet)
         {
             self.queue.append_frame(packet.bytes().clone(), id);
             return Ok(SharedAppend::Framed);
         }
         let append = self.reuse(packet.bytes(), target, frames);
-        if !matches!(append, SharedAppend::Framed | SharedAppend::Making) {
-            let unpacked = packet
-                .unpack(unpacker)
-                .map_err(|error| self.end_by(EndReason::Frame(error)))?;
-            let appended = self.queue.append_packed(unpacked, buffers);
-            self.forward_inbound_fact();
-            appended.map_err(|error| self.refuse_append(error))?;
+        if append != SharedAppend::Unframed {
+            return Ok(append);
         }
+        let unpacked = packet
+            .unpack(unpacker)
+            .map_err(|error| self.end_by(EndReason::Frame(error)))?;
+        let appended = self.queue.append_packed(unpacked, buffers);
+        self.forward_inbound_fact();
+        appended.map_err(|error| self.refuse_append(error))?;
         Ok(append)
     }
 
@@ -1826,7 +1823,10 @@ impl<T: FrameTransform> RawConnection<T> {
         let found = match target.and_then(|target| frames.find(source, &target)) {
             Some(FormState::Ready(MadeForm::Frames(found))) => found,
             Some(FormState::Making) => return SharedAppend::Making,
-            Some(FormState::Failed) => return SharedAppend::FrameFailed,
+            Some(&FormState::Failed(reason)) => {
+                self.end_by(reason);
+                return SharedAppend::FrameFailed;
+            }
             _ => return SharedAppend::Unframed,
         };
         self.queue.add_tally(&found.change);
@@ -1867,7 +1867,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.open()?;
         let target = self.run_target(run, subjects);
         let append = self.reuse(run, target, frames);
-        if matches!(append, SharedAppend::Framed | SharedAppend::Making) {
+        if append != SharedAppend::Unframed {
             return Ok(append);
         }
         let translation = self.queue.translate(run.clone(), subjects, buffers);
@@ -1901,24 +1901,26 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let len = head.bytes().len().saturating_add(body.len());
-        let target = if self.queue.compression().compresses(len) {
-            self.frame_target(head.bytes())
-        } else {
-            None
-        };
-        let append = match target.and_then(|target| frames.find(body, &target)) {
+        let compresses = self.queue.compression().compresses(len);
+        let target = compresses
+            .then(|| self.frame_target(head.bytes()))
+            .flatten();
+        match target.and_then(|target| frames.find(body, &target)) {
             Some(FormState::Ready(MadeForm::Body(found))) => {
                 self.queue.append_shared_body(head, found.clone());
                 return Ok(SharedAppend::Framed);
             }
             Some(FormState::Making) => return Ok(SharedAppend::Making),
-            Some(FormState::Failed) => SharedAppend::FrameFailed,
-            _ => SharedAppend::Unframed,
-        };
+            Some(&FormState::Failed(reason)) => {
+                self.end_by(reason);
+                return Ok(SharedAppend::FrameFailed);
+            }
+            _ => {}
+        }
         let written = self.queue.write_headed(&head, body, buffers);
         self.forward_inbound_fact();
         written.map_err(|error| self.refuse_append(error))?;
-        Ok(append)
+        Ok(SharedAppend::Unframed)
     }
 
     #[must_use]
@@ -2069,8 +2071,8 @@ mod tests {
             lender.make_frame(job, &mut FrameMaker::default());
         }
         jobs.settle(&mut frames);
-        for task in jobs.tasks() {
-            task.run().settle(&mut frames);
+        for planned in jobs.tasks(1) {
+            planned.task.run().settle(&mut frames);
         }
         frames
     }

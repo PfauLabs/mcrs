@@ -103,9 +103,11 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   Between two ticks, no dispatch starts after the deadline of the next tick, except the one that
   each pass does first. Thus such work delays a tick by one dispatch at most.
 
-  When the cache cannot frame a packet, `append_shared` queues the packet unframed and returns
-  `FrameFailed`. The bridge counts the failure. This is the same for an unchanged packet and for a
-  translated packet. The writer task then meets the same error and ends the session with its reason.
+  When a packet has an error that each recipient of the form meets, the cache keeps the reason of
+  the end. A frame task that stops without a result is such an error. `append_shared` ends the
+  session with this reason and returns `FrameFailed`. The bridge counts the failure. When only the
+  translation for all recipients is not possible, the packet goes unframed to its connection, and
+  the transform of that connection translates it.
 
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
