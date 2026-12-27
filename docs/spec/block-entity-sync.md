@@ -31,6 +31,9 @@ each block entity type, and the types that get `block_entity_data`.
   `front_text` and `back_text` of a sign each hold one side text.
 - **Default side text**: the default value of `front_text` and `back_text` in the table of
   BES-KEY-003.
+- **Unknown key**: a key of a compound that the form of the compound does not have. BES-KEY-006
+  states the forms.
+- **Free compound**: a compound in which each key is valid. BES-KEY-006 lists the free compounds.
 - **Update packet**: a `block_entity_data` packet that the server sends after a change at a
   position (`block-simulation.md`, SIM-SET-005).
 - **Game master**: a player in creative mode with an operator level of 2 or higher.
@@ -258,18 +261,19 @@ Kind: wire. Confidence: high. Experiment E2 agrees for each type that it places.
 | `minecraft:potent_sulfur` | none | each key | no |
 
 - **Each key:** "each key" in the column "Keys never sent" means each key of the saved data.
-- **Whole value:** a key that is sent carries its whole value. For example, `shared_data` of a
-  `minecraft:vault` has the keys that the same key has in the saved data.
+- **Whole value:** a key that is sent carries its whole value, without the unknown keys
+  (BES-KEY-006). For example, `shared_data` of a `minecraft:vault` has each known key that the
+  same key has in the saved data.
 - **Deviation:** the server must not send `LootTable` and `LootTableSeed` of a
   `minecraft:decorated_pot`. The server must not send `lock` of a `minecraft:beacon`. The vanilla
   server sends them (section 5).
 
 Provenance: `source_suggested_black_box_confirmed`; `design` for `LootTable` and `LootTableSeed`
 of `minecraft:decorated_pot` and `lock` of `minecraft:beacon` (section 5); `source_suggested` for
-the row of `minecraft:piston` and the keys `Target` and `creaking`. Kind: wire, deviation for the
+the keys `Target` and `creaking`. Kind: wire, deviation for the
 three keys of section 5. Confidence: high, medium for the `source_suggested` parts. Experiment E1
-agrees for `minecraft:chest` and `minecraft:mob_spawner`. Experiment E2 agrees for each other type
-and key.
+agrees for `minecraft:chest` and `minecraft:mob_spawner`. Experiment E6 agrees for
+`minecraft:piston`. Experiment E2 agrees for each other type and key.
 
 ### BES-KEY-002: Data of a command block for its edit screen
 
@@ -277,8 +281,9 @@ and key.
 - **Input:** a game master uses a block with a block entity of the type `minecraft:command_block`.
   This applies to a command block, a chain command block and a repeating command block.
 - **Behavior:** the server sends one `block_entity_data` to that player only. Its NBT field has
-  each key of the saved data, except `id`, `x`, `y`, `z` and `components`. The form is that of
-  BES-NET-004. The vanilla client then opens the edit screen with these values.
+  the keys of the list below and no other key of the saved data. BES-KEY-006 applies to the value of
+  each key. The form is that of BES-NET-004. The vanilla client then opens the edit screen with these
+  values.
 - **Keys:** the field has these keys:
   - `Command`, `SuccessCount`, `TrackOutput`, `UpdateLastExecution`, `powered`, `conditionMet`
     and `auto`, always;
@@ -331,7 +336,7 @@ agrees for each key.
 | `minecraft:mob_spawner` | `MinSpawnDelay`, `MaxSpawnDelay` | `200s`, `800s` |
 | `minecraft:mob_spawner` | `SpawnCount`, `MaxNearbyEntities` | `4s`, `6s` |
 | `minecraft:mob_spawner` | `RequiredPlayerRange`, `SpawnRange` | `16s`, `4s` |
-| `minecraft:piston` | `blockState` | `{Name:"minecraft:air"}` |
+| `minecraft:piston` | `blockState` | `"minecraft:air"` |
 | `minecraft:piston` | `facing`, `progress`, `extending`, `source` | `0b`, `0.0f`, `0b`, `0b` |
 | `minecraft:structure_block` | `name`, `author`, `metadata` | `""` each |
 | `minecraft:structure_block` | `posX`, `posY`, `posZ` | `0`, `1`, `0` |
@@ -387,11 +392,12 @@ agrees for each key.
   does not have the key. The table value applies to a new block entity. `Levels` of a
   `minecraft:beacon` follows the same rule, for each saved data.
 
-Provenance: `source_suggested_black_box_confirmed`; `source_suggested` for the row of
-`minecraft:piston`, a block entity that exists, the condition of the beam and the vanilla client
-of a beacon. Kind: semantic. Confidence: high, medium for the `source_suggested` parts.
-Experiment E4 agrees for each other row, for the wrong type, for the widths, for the conversions,
-for the names and for the other values that the load changes.
+Provenance: `source_suggested_black_box_confirmed`; `source_suggested` for `facing`,
+`progress`, `extending` and `source` of `minecraft:piston`, a block entity that exists, the
+condition of the beam and the vanilla client of a beacon. Kind: semantic. Confidence: high, medium
+for the `source_suggested` parts. Experiment E6 agrees for `blockState`. Experiment E4 agrees for
+each other row, for the wrong type, for the widths, for the conversions, for the names and for the
+other values that the load changes.
 
 ### BES-KEY-004: Hit direction of a brushable block
 
@@ -473,6 +479,93 @@ high. Experiment E5 agrees for each row of the table and for each example, with 
 structure template. For the save file, it agrees for an unknown `color` in each of the two sides.
 STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the components of a stack.
 
+### BES-KEY-006: Unknown key inside a value
+
+- **Observer:** a modified client or another reader of the packets, through the bytes on the wire. A
+  server owner, through a save file.
+- **Input:** a value that BES-KEY-001 or BES-KEY-002 sends. The value is a compound, a list or a
+  text, and it has an unknown key at some depth.
+- **Client data:** the server must not send an unknown key, at each depth of the value. Each known
+  key stays. This applies to the entry data of a chunk entry, to the update packet and to the packet
+  of BES-KEY-002.
+- **Free compound:** the server sends each key of a free compound without a change.
+- **Forms:** the table gives the form of each value that can hold a compound. The other keys of
+  BES-KEY-001 hold a number, a string or an array of numbers.
+
+| Type | Key | Form of the value |
+|------|-----|-------------------|
+| `minecraft:sign`, `minecraft:hanging_sign` | `front_text`, `back_text` | a side text: `messages`, `filtered_messages`, `color` and `has_glowing_text` (STK-SHP-071). Each message is a text |
+| `minecraft:mob_spawner` | `SpawnData` | spawn data |
+| `minecraft:trial_spawner` | `spawn_data` | spawn data |
+| `minecraft:piston` | `blockState` | a block state: the string or the compound of a palette entry of `block_states` (SAVE-CHUNK-001) |
+| `minecraft:beacon`, `minecraft:banner` | `CustomName` | a text |
+| `minecraft:skull` | `custom_name` | a text |
+| `minecraft:skull` | `profile` | the saved form of `minecraft:profile` (STK-SHP-023) |
+| `minecraft:banner` | `patterns` | the saved form of `minecraft:banner_patterns` (STK-SHP-059) |
+| `minecraft:banner` | `components` | a map from the id of a component type to the saved form of that component |
+| `minecraft:campfire`, `minecraft:shelf` | `Items` | a list; each element is a saved stack (STK-SAV-001) with the key `Slot` |
+| `minecraft:brushable_block`, `minecraft:decorated_pot` | `item` | a saved stack |
+| `minecraft:decorated_pot` | `sherds` | the saved form of `minecraft:pot_decorations` |
+| `minecraft:vault` | `shared_data` | `display_item`, a saved stack; `connected_players`; `connected_particles_range` |
+| `minecraft:test_instance_block` | `data` | `test`, `size`, `rotation`, `ignore_entities`, `status`; `error_message`, a text |
+| `minecraft:test_instance_block` | `errors` | a list; each element has `pos`, and `text`, a text |
+| `minecraft:command_block` | `LastOutput` | a text |
+
+- **Text:** `text-component.md` states the keys of a text (TXT-SAV-003, TXT-SAV-006). A text can
+  hold other texts, for example in `extra`, `with` and `hover_event`. The rule applies to each of
+  them.
+- **Spawn data:** the keys are `entity`, `custom_spawn_rules` and `equipment`.
+  - `entity` is a free compound.
+  - `custom_spawn_rules` has `block_light_limit` and `sky_light_limit`. Each limit is a number, a
+    list of 2 numbers, or a map with `min_inclusive` and `max_inclusive`.
+  - `equipment` has `loot_table` and `slot_drop_chances`. `slot_drop_chances` is a number, or a map
+    from the name of an equipment slot to a number.
+- **Free compounds:** these compounds are free, at each depth of the value:
+  - `entity` of spawn data;
+  - the components `minecraft:custom_data` and `minecraft:bucket_entity_data` (STK-SHP-043);
+  - the components `minecraft:entity_data` and `minecraft:block_entity_data` (STK-SHP-049);
+  - `payload` of a click event (TXT-CLK-005).
+- **Unknown component type:** in a component patch or in `components`, the id of a component type
+  that is not in the registry is an unknown key. The other components stay. One exception exists:
+  a `display_item` with such an id is absent from the client data.
+- **Unknown property:** a key of `properties` that is not a property of the block is an unknown
+  key.
+- **Invalid value:** the server must not send a value that is not valid for its form. The key then
+  counts as a key that the saved data does not have (BES-KEY-003). In these cases, only a part of the
+  value is absent, and the other parts stay:
+  - an element of a list that is not valid;
+  - a stack of `sherds` that is not valid;
+  - a limit of `custom_spawn_rules`, or `equipment`, that is not valid;
+  - an entry of a component patch that is not valid (STK-SAV-006);
+  - an optional field of a readable text that is not valid (BES-KEY-005).
+
+  BES-KEY-005 states the result for a side text.
+- **Private data:** the client data never holds these parts of the saved data:
+  - an unknown key, at each depth;
+  - a key that BES-KEY-001 does not send;
+  - `components` of a type other than `minecraft:banner`.
+
+  A server owner can keep private data there. A free compound that BES-KEY-001 sends is not a place
+  for private data.
+- **Save:** this rule changes only the bytes to a client. The server must keep the unknown keys in the
+  saved data, and the next save has them (SAVE-CHUNK-001, section 5).
+- **Example:** the saved data of a sign has
+  `front_text:{messages:["a","","",""],color:"red",has_glowing_text:0b,secret:1}`. The client data
+  has `front_text:{messages:["a","","",""],color:"red",has_glowing_text:0b}`. The next save has
+  `secret:1`.
+- **Example:** the saved data of a shelf has
+  `Items:[{Slot:0b,id:"minecraft:apple",count:1,secret:1,components:{"minecraft:custom_data":{a:1}}}]`.
+  The client data has
+  `Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"minecraft:custom_data":{a:1}}}]`.
+
+Provenance: `source_suggested_black_box_confirmed`
+(`tools/vanilla-server/experiments/block-entity-nested-keys/record.jsonl`); `design` for the
+bullets Private data and Save; `source_suggested` for the packet of BES-KEY-002, for
+`minecraft:hanging_sign`, and for the components `minecraft:bucket_entity_data`,
+`minecraft:entity_data` and `minecraft:block_entity_data`. Kind: wire, deviation for the save.
+Confidence: high, medium for the `source_suggested` parts. Experiment E6 agrees for each other row
+of the table.
+
 ---
 
 ## 4. Experiments
@@ -480,7 +573,7 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
 Use a vanilla server of the game version of `assets/minecraft/version.json`. For E1, set
 `network-compression-threshold=-1` and connect one scripted client. For E2 and E3, the script
 starts the server, the frame tee of `tools/mcrs_minecraft_client_recorder` and the vanilla client.
-For E5, the script starts the server and a scripted client.
+For E5 and E6, the script starts the server and a scripted client.
 
 | Experiment | Steps | Rule |
 |------------|-------|------|
@@ -489,8 +582,11 @@ For E5, the script starts the server and a scripted client.
 | E3 | In E2, the player is a game master and uses a command block. Result: the player gets one `block_entity_data` with `Command`, `SuccessCount`, `TrackOutput`, `UpdateLastExecution`, `powered`, `conditionMet`, `auto`, `CustomName`, `LastOutput` and `LastExecution`. The NBT has no `id`, `x`, `y`, `z` and `components`. The chunk entry of a command block has the end tag. | BES-KEY-002 |
 | E4 | Run `make_commands.py` of `tools/vanilla-server/experiments/block-entity-client-data/` on `defaults.txt` in the same directory. Send the commands to the console of the vanilla server. No client is necessary. Read the output of each `data get block` in the server log. Result: each key of the table of BES-KEY-003 has its default value. A `minecraft:beacon` placed with `Levels:3` has `Levels:0`. A structure block placed with `posX:100,sizeY:-5` has `posX:48` and `sizeY:0`. A jigsaw that faces up has `joint:"rollable"`, and a jigsaw with a horizontal front has `joint:"aligned"`. A jigsaw placed with no NBT has `joint:"rollable"`. The `Age` of the end gateway is more than 0. A spawner placed with `Delay:"x",SpawnCount:7b` has `Delay:20s` and `SpawnCount:7s`. A structure block placed with `name:"foo",rotation:"bogus",mode:"bogus"` has `name:"minecraft:foo"`, `rotation:"NONE"` and `mode:"DATA"`. A structure block placed with `name:"Not A Name"` has `name:""`. The structure blocks with `mode` `"SAVE"`, `"LOAD"` and `"CORNER"` keep the mode, and `mode:"save"` gives `mode:"DATA"`. Each name of `rotation` and `mirror` stays. `posX:47.9f,sizeX:-0.5f,integrity:1,seed:5` gives `posX:47`, `sizeX:0`, `integrity:1.0f` and `seed:5L`. `posY:3.0d,seed:2.5f` gives `posY:3` and `seed:2L`. A spawner placed with `Delay:70000,MinSpawnDelay:40000.7f,MaxSpawnDelay:70000L,SpawnCount:3.9f,SpawnRange:-2.5f` has `Delay:4464s`, `MinSpawnDelay:-25536s`, `MaxSpawnDelay:4464s`, `SpawnCount:3s` and `SpawnRange:-3s`. A sign with `is_waxed:256` has `is_waxed:0b`, and a sign with `is_waxed:2.5f` has `is_waxed:1b`. A jigsaw with `placement_priority:3.9f,selection_priority:5000000000L` has `placement_priority:3` and `selection_priority:705032704`. | BES-KEY-003 |
 | E5 | Run `tools/vanilla-server/experiments/sign-invalid-side/run.py` with the path of an output file. It places signs with an invalid front text with `setblock` and from a structure template. It places chests that hold a sign stack with the same value in `minecraft:sign_text_front`. Then it stops the server, changes a colour to an unknown name in the region file and starts the server again. A row of the output holds the client data from the chunk packet and the data from the next save. Result: `record.jsonl` in the same directory. Each side text has the value of BES-KEY-005. The client data and the save are equal. The back text and `is_waxed` do not change. | BES-KEY-005 |
+| E6 | Run `tools/vanilla-server/experiments/block-entity-nested-keys/nested.py` with the path of an output file. It places one block entity of each type of BES-KEY-006 with an unknown key at each depth, and block entities with an invalid value. A piston moves one block, and `tick freeze` keeps the two moving blocks. Then the script stops the server, renames known keys in the region file to unknown keys and starts the server again. A row of the output holds the client data, the data of the next save and the paths of the unknown keys in each of them. Result: `record.jsonl` in the same directory. The client data and the next save have an unknown key only in a free compound. The unknown keys of the first level are also absent from the next save. | BES-KEY-006, BES-KEY-001, BES-KEY-003 |
 
 ## 5. Intentional deviations
+
+### Keys that the client does not use
 
 - **Rule:** BES-KEY-001.
 - **Reference:** the vanilla server sends `LootTable` and `LootTableSeed` in the client data of a
@@ -504,6 +600,18 @@ For E5, the script starts the server and a scripted client.
 - **Bug reference:** none.
 - **Test:** a differential test removes these three keys from the vanilla client data before it
   compares the client data.
+
+### Unknown keys stay in the save
+
+- **Rule:** BES-KEY-006.
+- **Reference:** the vanilla server does not keep an unknown key. The next save of the column has no
+  unknown key, at the first level and inside a value. Only a free compound keeps its keys.
+- **Reason:** SAVE-CHUNK-001 keeps the saved form of a block entity. A server owner or a plugin can
+  hold data at an unknown key, and the server must not lose it.
+- **Visible to the client:** no. The client data has no unknown key.
+- **Bug reference:** none.
+- **Test:** a differential test of the saves removes the unknown keys before it compares a block
+  entity.
 
 ## 6. Unresolved
 
