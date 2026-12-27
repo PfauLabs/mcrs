@@ -1,4 +1,5 @@
 use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
@@ -71,8 +72,8 @@ impl Goals for Script {
 #[test]
 fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
     let mut goals = of_mind(&[
-        GoalSpec::new(4, ControlFlags::MOVE),
-        GoalSpec::new(4, ControlFlags::MOVE),
+        GoalSpec::new(GoalList::Action, 4, ControlFlags::MOVE),
+        GoalSpec::new(GoalList::Action, 4, ControlFlags::MOVE),
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
@@ -88,10 +89,14 @@ fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
 #[test]
 fn a_smaller_priority_number_interrupts_after_the_stop_of_the_holder() {
     let mut goals = of_mind(&[
-        GoalSpec::new(1, ControlFlags::MOVE),
-        GoalSpec::new(6, ControlFlags::MOVE),
-        GoalSpec::new(8, ControlFlags::MOVE.union(ControlFlags::LOOK)),
-        GoalSpec::new(7, ControlFlags::LOOK),
+        GoalSpec::new(GoalList::Action, 1, ControlFlags::MOVE),
+        GoalSpec::new(GoalList::Action, 6, ControlFlags::MOVE),
+        GoalSpec::new(
+            GoalList::Action,
+            8,
+            ControlFlags::MOVE.union(ControlFlags::LOOK),
+        ),
+        GoalSpec::new(GoalList::Action, 7, ControlFlags::LOOK),
     ]);
     let mut script = Script::new(4);
     script.startable = vec![false, false, true, false];
@@ -118,9 +123,13 @@ fn a_smaller_priority_number_interrupts_after_the_stop_of_the_holder() {
 #[test]
 fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluation() {
     let mut goals = of_mind(&[
-        GoalSpec::new(1, ControlFlags::MOVE),
-        GoalSpec::new(4, ControlFlags::MOVE.union(ControlFlags::LOOK)),
-        GoalSpec::new(7, ControlFlags::LOOK),
+        GoalSpec::new(GoalList::Action, 1, ControlFlags::MOVE),
+        GoalSpec::new(
+            GoalList::Action,
+            4,
+            ControlFlags::MOVE.union(ControlFlags::LOOK),
+        ),
+        GoalSpec::new(GoalList::Action, 7, ControlFlags::LOOK),
     ]);
     let mut script = Script::new(3);
     script.startable = vec![false, true, false];
@@ -147,9 +156,12 @@ fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluatio
 
 #[test]
 fn a_refused_interrupt_and_a_disabled_flag_block_the_start() {
-    let mut refusing = GoalSpec::new(5, ControlFlags::MOVE);
+    let mut refusing = GoalSpec::new(GoalList::Action, 5, ControlFlags::MOVE);
     refusing.interrupt = Interrupt::Refused;
-    let mut goals = of_mind(&[GoalSpec::new(1, ControlFlags::MOVE), refusing]);
+    let mut goals = of_mind(&[
+        GoalSpec::new(GoalList::Action, 1, ControlFlags::MOVE),
+        refusing,
+    ]);
     let mut script = Script::new(2);
     script.startable = vec![false, true];
     goals.evaluate(&mut script, ControlFlags::NONE);
@@ -165,8 +177,12 @@ fn a_refused_interrupt_and_a_disabled_flag_block_the_start() {
 #[test]
 fn a_goal_with_no_flag_runs_beside_the_holders() {
     let mut goals = of_mind(&[
-        GoalSpec::new(1, ControlFlags::MOVE.union(ControlFlags::LOOK)),
-        GoalSpec::new(5, ControlFlags::NONE),
+        GoalSpec::new(
+            GoalList::Action,
+            1,
+            ControlFlags::MOVE.union(ControlFlags::LOOK),
+        ),
+        GoalSpec::new(GoalList::Action, 5, ControlFlags::NONE),
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
@@ -178,7 +194,7 @@ fn a_goal_with_no_flag_runs_beside_the_holders() {
 fn plg_001_the_goal_that_takes_a_name_second_gets_no_place() {
     let goal = |name: &'static str, priority| KeyedGoal {
         key: GoalKey::new(name),
-        spec: GoalSpec::new(priority, ControlFlags::MOVE),
+        spec: GoalSpec::new(GoalList::Action, priority, ControlFlags::MOVE),
     };
     let first = goal("test:first", 1);
     let taken = goal("test:taken", 2);

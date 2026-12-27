@@ -1,5 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
@@ -36,14 +37,40 @@ use crate::stroll::stroll_start_destination;
 use crate::stroll::walk_to;
 
 const WOLF_GOALS: [KeyedGoal; 7] = [
-    KeyedGoal::new(goal_names::HURT_BY_TARGET, 3, ControlFlags::TARGET),
-    KeyedGoal::new(goal_names::ANGRY_PLAYER_TARGET, 4, ControlFlags::TARGET),
-    KeyedGoal::new(goal_names::PREY_TARGET, 5, ControlFlags::TARGET),
-    KeyedGoal::new(goal_names::SKELETON_TARGET, 7, ControlFlags::TARGET),
-    KeyedGoal::new(goal_names::STROLL, 8, ControlFlags::MOVE),
-    KeyedGoal::new(goal_names::LOOK_AT_PLAYER, 10, ControlFlags::LOOK),
+    KeyedGoal::new(
+        goal_names::HURT_BY_TARGET,
+        GoalList::Target,
+        3,
+        ControlFlags::TARGET,
+    ),
+    KeyedGoal::new(
+        goal_names::ANGRY_PLAYER_TARGET,
+        GoalList::Target,
+        4,
+        ControlFlags::TARGET,
+    ),
+    KeyedGoal::new(
+        goal_names::PREY_TARGET,
+        GoalList::Target,
+        5,
+        ControlFlags::TARGET,
+    ),
+    KeyedGoal::new(
+        goal_names::SKELETON_TARGET,
+        GoalList::Target,
+        7,
+        ControlFlags::TARGET,
+    ),
+    KeyedGoal::new(goal_names::STROLL, GoalList::Action, 8, ControlFlags::MOVE),
+    KeyedGoal::new(
+        goal_names::LOOK_AT_PLAYER,
+        GoalList::Action,
+        10,
+        ControlFlags::LOOK,
+    ),
     KeyedGoal::new(
         goal_names::LOOK_AROUND,
+        GoalList::Action,
         10,
         ControlFlags::MOVE.union(ControlFlags::LOOK),
     ),

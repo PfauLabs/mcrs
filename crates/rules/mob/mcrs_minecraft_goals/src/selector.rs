@@ -1,4 +1,5 @@
 use core::cmp::Ordering;
+use core::ops::Range;
 
 use crate::GoalEntry;
 use crate::GoalList;
@@ -29,8 +30,10 @@ impl Selector {
         goals: &mut G,
         disabled: ControlFlags,
     ) {
-        for list in [GoalList::Target, GoalList::Action] {
-            self.evaluate_list(entries, goals, disabled, list);
+        let entries = entries.get(..Self::CAPACITY).unwrap_or(entries);
+        let targets = entries.partition_point(|entry| entry.goal.spec.list == GoalList::Target);
+        for members in [0..targets, targets..entries.len()] {
+            self.evaluate_list(entries, goals, disabled, members);
         }
     }
 
@@ -39,19 +42,10 @@ impl Selector {
         entries: &[GoalEntry],
         goals: &mut G,
         disabled: ControlFlags,
-        list: GoalList,
+        members: Range<usize>,
     ) {
-        let count = entries.len().min(Self::CAPACITY);
-        let members = || {
-            entries
-                .iter()
-                .take(count)
-                .enumerate()
-                .filter(|(_, entry)| entry.list() == list)
-                .map(|(goal, _)| goal)
-        };
         self.release_stopped();
-        for goal in members() {
+        for goal in members.clone() {
             if !self.is_running(goal) {
                 continue;
             }
@@ -62,7 +56,7 @@ impl Selector {
                 self.stop(goals, goal, spec);
             }
         }
-        for goal in members() {
+        for goal in members.clone() {
             if self.is_running(goal) || !self.is_examined(entries, goal, disabled) {
                 continue;
             }
@@ -83,7 +77,7 @@ impl Selector {
             self.take(goal, spec.flags);
             goals.start(goal);
         }
-        for goal in members() {
+        for goal in members.clone() {
             if self.is_running(goal) {
                 goals.tick(goal);
             }

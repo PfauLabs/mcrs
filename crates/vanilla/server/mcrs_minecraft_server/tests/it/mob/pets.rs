@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::GoalKey;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
@@ -29,9 +30,12 @@ pub(crate) struct PetPlugin;
 
 impl Plugin for PetPlugin {
     fn build(&self, app: &mut App) {
-        app.add_mob_goal::<Pet>(FOLLOW_OWNER, GoalSpec::new(2, ControlFlags::MOVE))
-            .add_observer(take_over)
-            .add_systems(FixedUpdate, follow_owner.in_set(MobSet::Order));
+        app.add_mob_goal::<Pet>(
+            FOLLOW_OWNER,
+            GoalSpec::new(GoalList::Action, 2, ControlFlags::MOVE),
+        )
+        .add_observer(take_over)
+        .add_systems(FixedUpdate, follow_owner.in_set(MobSet::Order));
     }
 }
 

@@ -4,6 +4,7 @@ use mcrs_minecraft_mob_view::OrderId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GoalSpec {
+    pub list: GoalList,
     pub priority: u8,
     pub flags: ControlFlags,
     pub interrupt: Interrupt,
@@ -11,8 +12,9 @@ pub struct GoalSpec {
 
 impl GoalSpec {
     #[must_use]
-    pub const fn new(priority: u8, flags: ControlFlags) -> Self {
+    pub const fn new(list: GoalList, priority: u8, flags: ControlFlags) -> Self {
         Self {
+            list,
             priority,
             flags,
             interrupt: Interrupt::Permitted,
@@ -28,10 +30,10 @@ pub struct KeyedGoal {
 
 impl KeyedGoal {
     #[must_use]
-    pub const fn new(key: GoalKey, priority: u8, flags: ControlFlags) -> Self {
+    pub const fn new(key: GoalKey, list: GoalList, priority: u8, flags: ControlFlags) -> Self {
         Self {
             key,
-            spec: GoalSpec::new(priority, flags),
+            spec: GoalSpec::new(list, priority, flags),
         }
     }
 }
@@ -58,8 +60,8 @@ pub(crate) enum GoalBody {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum GoalList {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum GoalList {
     Target,
     Action,
 }
@@ -74,20 +76,12 @@ pub(crate) struct Rank {
 impl GoalEntry {
     pub(crate) fn rank(&self) -> Rank {
         Rank {
-            list: self.list(),
+            list: self.goal.spec.list,
             priority: self.goal.spec.priority,
             registration: match self.body {
                 GoalBody::Mind(_) => None,
                 GoalBody::System { registration, .. } => Some(registration),
             },
-        }
-    }
-
-    pub(crate) fn list(&self) -> GoalList {
-        if self.goal.spec.flags.contains(ControlFlags::TARGET) {
-            GoalList::Target
-        } else {
-            GoalList::Action
         }
     }
 

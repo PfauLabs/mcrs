@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
@@ -26,11 +27,17 @@ use crate::stroll::stroll_start_destination;
 use crate::stroll::walk_to;
 
 const PIG_GOALS: [KeyedGoal; 4] = [
-    KeyedGoal::new(goal_names::PANIC, 1, ControlFlags::MOVE),
-    KeyedGoal::new(goal_names::STROLL, 6, ControlFlags::MOVE),
-    KeyedGoal::new(goal_names::LOOK_AT_PLAYER, 7, ControlFlags::LOOK),
+    KeyedGoal::new(goal_names::PANIC, GoalList::Action, 1, ControlFlags::MOVE),
+    KeyedGoal::new(goal_names::STROLL, GoalList::Action, 6, ControlFlags::MOVE),
+    KeyedGoal::new(
+        goal_names::LOOK_AT_PLAYER,
+        GoalList::Action,
+        7,
+        ControlFlags::LOOK,
+    ),
     KeyedGoal::new(
         goal_names::LOOK_AROUND,
+        GoalList::Action,
         8,
         ControlFlags::MOVE.union(ControlFlags::LOOK),
     ),

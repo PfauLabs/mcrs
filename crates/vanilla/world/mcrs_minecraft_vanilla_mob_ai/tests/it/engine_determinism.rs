@@ -68,7 +68,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 9_351_244_367_200_494_313;
+const SHORT_GOLDEN: u64 = 2_885_003_431_261_612_055;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
