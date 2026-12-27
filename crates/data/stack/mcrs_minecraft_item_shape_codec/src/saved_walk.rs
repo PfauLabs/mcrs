@@ -76,6 +76,12 @@ pub trait SavedSink {
     fn rejected(&mut self, _key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
         Err(error)
     }
+
+    fn losses(&self) -> u64 {
+        0
+    }
+
+    fn forget_losses(&mut self, _since: u64) {}
 }
 
 struct Probe;
@@ -699,9 +705,13 @@ fn retain_checked<S: SavedSink>(
         if failed.is_some() {
             return true;
         }
+        let losses = sink.losses();
         let rejected = match check(name, child, sink) {
             Ok(Checked::Kept) => return true,
-            Ok(Checked::Failed { key, error }) => sink.rejected(key, error),
+            Ok(Checked::Failed { key, error }) => {
+                sink.forget_losses(losses);
+                sink.rejected(key, error)
+            }
             Err(error) => Err(error),
         };
         rejected.map_err(|error| failed = Some(error)).is_err()

@@ -967,6 +967,14 @@ impl SavedSink for Walker<'_> {
         self.lose(u64::from(key != Rejected::Removal));
         Ok(())
     }
+
+    fn losses(&self) -> u64 {
+        self.mapped.dropped
+    }
+
+    fn forget_losses(&mut self, since: u64) {
+        self.mapped.dropped = since;
+    }
 }
 
 fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
