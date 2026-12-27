@@ -12,10 +12,12 @@ use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_host::GamePauseHostPlugin;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -296,6 +298,7 @@ fn start(case: &Case) -> (PlayServer, Entity, Entity) {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
+        GamePauseHostPlugin,
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         VanillaEntityPhysicsPlugin,
@@ -385,6 +388,44 @@ fn a_dying_player_drops_what_the_rules_select() {
             case.name
         );
     }
+}
+
+#[test]
+fn a_player_killed_by_a_command_in_a_pause_drops_its_inventory() {
+    let case = &CASES[0];
+    let (mut server, anchor, player) = start(case);
+    set_host(&mut server, PauseWish::Pause);
+    server.ticks(anchor, 2);
+    server.queue(
+        anchor,
+        &ServerboundChatCommand {
+            command: Bounded("kill @s"),
+        },
+    );
+    server.ticks(anchor, 3);
+    set_host(&mut server, PauseWish::Run);
+    server.ticks(anchor, 3);
+
+    let world = server.world();
+    assert!(
+        host_app::health_view(world, player)
+            .unwrap()
+            .death_time
+            .is_some(),
+        "the player is dead"
+    );
+    assert_eq!(
+        (held(world, player), dropped(world)),
+        (case.held.to_vec(), sorted(case.dropped_at_death)),
+    );
+}
+
+fn set_host(server: &mut PlayServer, wish: PauseWish) {
+    server
+        .app
+        .world_mut()
+        .resource_mut::<PauseRequest>()
+        .set_host(wish);
 }
 
 #[test]

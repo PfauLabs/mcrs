@@ -149,8 +149,11 @@ impl Plugin for DamagePlugin {
             )
                 .chain()
                 .in_set(TickSet::WorldWrite)
-                .in_set(GameTickSystems)
                 .after(MotionPass),
+        );
+        app.configure_sets(
+            FixedUpdate,
+            (DamageSet::Collect, DamageSet::Filter, DamageSet::Apply).in_set(GameTickSystems),
         );
         app.configure_sets(
             FixedUpdate,
