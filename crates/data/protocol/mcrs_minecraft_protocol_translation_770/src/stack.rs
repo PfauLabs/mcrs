@@ -21,7 +21,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 use crate::body::HOVERS;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
 
-const ITEM: &str = "minecraft:item";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const SHEARING_SOUND: &str = "minecraft:item.shears.snip";
 const HIDDEN_DEFAULT: i32 = 0;
@@ -65,7 +64,6 @@ fn patch<'a>(
 enum Special {
     AttributeModifiers,
     Equippable,
-    UseCooldown,
     Holder,
 }
 
@@ -82,9 +80,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         match self.core.component_key(component)? {
             DataComponentType::AttributeModifiers => Some(Special::AttributeModifiers),
             DataComponentType::Equippable => Some(Special::Equippable),
-            DataComponentType::UseCooldown if self.core.direction() == Direction::Down => {
-                Some(Special::UseCooldown)
-            }
             DataComponentType::UseRemainder
             | DataComponentType::ChargedProjectiles
             | DataComponentType::BundleContents
@@ -269,22 +264,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         }
         self.core.replace(at, input, &RawBytes(&out)).map(drop)
     }
-
-    fn use_cooldown(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
-        let at = *input;
-        let seconds: f32 = self.read(input)?;
-        let Some(mut group) = self.read::<Option<String>>(input)? else {
-            return Ok(());
-        };
-        let Some(row) = KeySubstitute::of(&KEY_SUBSTITUTES, &group, ITEM) else {
-            return Ok(());
-        };
-        group.clear();
-        group.push_str(row.substitute);
-        self.core
-            .replace(at, input, &(seconds, Some(group)))
-            .map(drop)
-    }
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
@@ -314,7 +293,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters_debug_stick(component)
+        self.special(component).is_some() || self.core.filters(component)
     }
 
     fn value(
@@ -325,13 +304,14 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.filters_debug_stick(component) {
-            return self.core.debug_stick(&HOVERS, walk, root, input, level);
+        if self.core.filters(component) {
+            return self
+                .core
+                .filter(&HOVERS, walk, component, root, input, level);
         }
         match self.special(component) {
             Some(Special::AttributeModifiers) => self.attribute_modifiers(input, level),
             Some(Special::Equippable) => self.equippable(input),
-            Some(Special::UseCooldown) => self.use_cooldown(input),
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
             None => walk.value(root, input, level, self),
         }

@@ -1,13 +1,12 @@
 use alloc::string::ToString;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
-use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut, retain_counted};
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, child_mut};
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, substitute_key,
+    CompoundWalk, KeyWalk, ListSounds, SoundIdKey, SoundRule, substitute_key,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -28,7 +27,6 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
         ),
     ),
     field: |_, _, _| None,
-    predicates: |rules, predicates| predicates_down(rules.layouts, predicates),
 };
 
 const ANIMATION: &str = "animation";
@@ -54,17 +52,4 @@ fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) {
     if names.contains(&name.as_str()) {
         *name = renamed.to_string();
     }
-}
-
-fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) -> u64 {
-    let Some(pair) = layouts else {
-        return 0;
-    };
-    let older = pair.older.data_component_predicate_types;
-    let newer = pair.newer.data_component_types;
-    retain_counted(&mut predicates.child_tags, |(key, _)| {
-        let predicate = older.names().iter().any(|known| same_key(known, key));
-        let component = newer.names().iter().any(|known| same_key(known, key));
-        predicate || !component
-    })
 }

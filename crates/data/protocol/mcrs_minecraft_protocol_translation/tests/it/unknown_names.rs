@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::ops::RangeInclusive;
@@ -21,12 +22,14 @@ use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
 use mcrs_minecraft_protocol::frame::{
-    FrameTransform, PacketFrame, Subjects, TransformFault, Translated,
+    FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_layout::{Layouts, Walker, layouts};
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform, TranslationBuffers};
@@ -37,7 +40,8 @@ use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 
 use crate::allocation::{level_configuration, mixed_biome_chunk_with};
-use crate::capture::{records_of, split};
+use crate::capture::{CAPTURE, records_of, split};
+use crate::copies::LOGIN;
 use crate::pipeline::{Pipeline, var_int};
 use crate::prepared::older_profiles;
 use crate::shared_form::joined;
@@ -53,6 +57,7 @@ const ITEM_MODEL: &str = "minecraft:item_model";
 const CUSTOM_NAME: &str = "minecraft:custom_name";
 pub(crate) const CONTAINER: &str = "minecraft:container";
 const PREDICATE_TYPES: &str = "minecraft:data_component_predicate_type";
+const COMPONENT_TYPES: &str = "minecraft:data_component_type";
 const SUB_PREDICATE_TYPES: &str = "minecraft:item_sub_predicate_type";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1443,6 +1448,101 @@ fn run_older(pick: impl Fn(i32, NameTable) -> Vec<&'static str> + Sync) -> Repor
 fn no_name_that_an_older_client_lacks_leaves_the_translator() {
     let report = run_older(|client, table| boundary_name(client, table).into_iter().collect());
     report.check(false);
+}
+
+const TAKES_COMPONENT_TESTS: i32 = 774;
+
+fn configured(protocol: i32, entries: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)> {
+    let profile = older_profiles()
+        .find(|profile| profile.protocol() == protocol)
+        .unwrap();
+    let mut client = Client::new(protocol);
+    client.transform = Selector::default().select(profile).unwrap();
+    for record in CAPTURE.iter() {
+        if record.clientbound && record.state == LOGIN {
+            client.translate(&record.packet).unwrap();
+        }
+    }
+    let mut packet = Vec::new();
+    VarInt(configuration_clientbound::REGISTRY_DATA)
+        .encode(&mut packet)
+        .unwrap();
+    let data = ClientboundRegistryData {
+        registry: ResourceLocation::parse("minecraft:enchantment").unwrap(),
+        entries: entries
+            .iter()
+            .map(|(id, data)| Entry {
+                id: ResourceLocation::parse(id).unwrap(),
+                data: Some(Cow::Borrowed(data)),
+            })
+            .collect(),
+    };
+    data.encode(&mut packet).unwrap();
+    let mut records = client.translate(&packet).unwrap();
+    let mut finish = Vec::new();
+    VarInt(configuration_clientbound::FINISH_CONFIGURATION)
+        .encode(&mut finish)
+        .unwrap();
+    records.extend(client.translate(&finish).unwrap());
+    let schema = Schema::of(protocol).unwrap();
+    let names = &wire_names::of(schema, "packets.json")["configuration/clientbound"];
+    let body = records
+        .iter()
+        .map(|record| split(record))
+        .find(|(id, _)| names[usize::try_from(*id).unwrap()] == "minecraft:registry_data")
+        .unwrap()
+        .1;
+    without_nbt_budget(|| ClientboundRegistryData::decode(&mut &body[..]))
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|entry| (entry.id.to_string(), entry.data.unwrap().into_owned()))
+        .collect()
+}
+
+fn lacked_tests(client: i32) -> Vec<&'static str> {
+    let older: BTreeSet<&str> = registry(client, PREDICATE_TYPES)
+        .iter()
+        .chain(
+            (client >= TAKES_COMPONENT_TESTS)
+                .then(|| registry(client, COMPONENT_TYPES))
+                .into_iter()
+                .flatten(),
+        )
+        .map(String::as_str)
+        .collect();
+    let native: BTreeSet<&str> = registry(NATIVE, PREDICATE_TYPES)
+        .iter()
+        .chain(registry(NATIVE, COMPONENT_TYPES))
+        .map(String::as_str)
+        .filter(|name| !older.contains(name))
+        .collect();
+    native.into_iter().collect()
+}
+
+#[test]
+fn a_registry_body_loses_each_test_that_an_older_client_cannot_name() {
+    let damage = || {
+        let range = compound(vec![("durability", NbtTag::Int(3))]);
+        ("minecraft:damage", range)
+    };
+    for protocol in 769..NATIVE {
+        let lacked = lacked_tests(protocol);
+        let entries: Vec<(&str, NbtTag)> = lacked
+            .iter()
+            .map(|name| {
+                let tests = compound(vec![(*name, compound(Vec::new())), damage()]);
+                (*name, compound(vec![("predicates", tests)]))
+            })
+            .collect();
+        let got = configured(protocol, &entries);
+        let kept = compound(vec![("predicates", compound(vec![damage()]))]);
+        let expected: Vec<(String, NbtTag)> = lacked
+            .iter()
+            .map(|name| ((*name).to_owned(), kept.clone()))
+            .collect();
+        assert_eq!(got, expected, "client {protocol}");
+    }
 }
 
 mod exhaustive {

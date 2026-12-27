@@ -477,6 +477,53 @@ fn bodies_take_the_form_of_26_2() {
 }
 
 #[test]
+fn a_potion_predicate_of_an_enchantment_has_the_count_of_one_in_a_stack() {
+    let body = |predicates: Vec<NbtTag>| {
+        let tests = predicates.into_iter().map(|potion| {
+            compound(vec![(
+                "predicates",
+                compound(vec![("minecraft:potion_contents", potion)]),
+            )])
+        });
+        compound(vec![("requirements", list(tests.collect()))])
+    };
+    let water = || string("minecraft:water");
+    let effects = || ("effects", compound(vec![]));
+    let mut driver = Driver::configuration();
+    let input = packet(
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
+        &ClientboundRegistryData {
+            registry: location("minecraft:enchantment"),
+            entries: vec![Entry {
+                id: location("minecraft:entry"),
+                data: Some(Cow::Owned(body(vec![
+                    compound(vec![("potions", water()), effects()]),
+                    compound(vec![effects()]),
+                    compound(vec![("potions", water())]),
+                ]))),
+            }],
+        },
+    );
+    let (_, sent) = driver.send(&input).unwrap().pop().unwrap();
+    let mut sent = ClientboundRegistryData::decode(&mut sent.as_slice()).unwrap();
+    let emptied = compound(vec![("predicates", compound(vec![]))]);
+    let kept = |value: NbtTag| {
+        compound(vec![(
+            "predicates",
+            compound(vec![("minecraft:potion_contents", value)]),
+        )])
+    };
+    assert_eq!(
+        sent.entries.pop().unwrap().data.unwrap().into_owned(),
+        compound(vec![(
+            "requirements",
+            list(vec![kept(water()), emptied, kept(water())])
+        )])
+    );
+    assert_eq!(driver.degraded(), 2);
+}
+
+#[test]
 fn source_only_registries_send_no_packet() {
     for registry in [
         "minecraft:block_transformer",

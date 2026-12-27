@@ -2,7 +2,7 @@ use crate::chunk::BlockRule;
 use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{
     components_down, drop_attribute_modifiers, keeps_member, same_key, source_only_component,
-    source_only_in,
+    source_only_in, source_only_test,
 };
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -41,13 +41,14 @@ const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
 const HIDDEN_COMPONENTS: &str = "hidden_components";
+const COOLDOWN_GROUP: &str = "cooldown_group";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
 const LOCK: &str = "minecraft:lock";
 const PREDICATES: &str = "predicates";
 
 #[must_use]
-pub fn never_changes(name: &str) -> bool {
+fn never_changes(name: &str) -> bool {
     same_key(CUSTOM_DATA, name) || name == PAYLOAD || name == ADDITIONS
 }
 
@@ -58,6 +59,13 @@ const BLOCK: &str = "minecraft:block";
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
 const CHAT_DECORATIONS: usize = 2;
+
+fn bare_key(key: &[u8]) -> &[u8] {
+    match (key.strip_prefix(NAMESPACE.as_bytes()), key) {
+        (Some(bare), _) | (None, [b':', bare @ ..]) => bare,
+        (None, bare) => bare,
+    }
+}
 
 pub struct KeySubstitute {
     pub key: &'static str,
@@ -73,16 +81,16 @@ impl KeySubstitute {
         table.get(start..end).unwrap_or_default()
     }
 
-    fn named<'a>(table: &'a [Self], key: &str) -> &'a [Self] {
-        let Some(name) = ResourceLocation::parse(key) else {
-            return &[];
-        };
-        let (namespace, path) = (name.namespace().as_bytes(), name.path().as_bytes());
+    fn named<'a>(table: &'a [Self], bare: &[u8]) -> &'a [Self] {
         let order = |row: &Self| {
-            row.key
-                .bytes()
-                .cmp(namespace.iter().chain(b":").chain(path).copied())
+            let row = row.key.as_bytes().get(NAMESPACE.len()..);
+            row.unwrap_or_default().cmp(bare)
         };
+        if table.first().is_none_or(|row| order(row).is_gt())
+            || table.last().is_none_or(|row| order(row).is_lt())
+        {
+            return &[];
+        }
         let start = table.partition_point(|row| order(row).is_lt());
         let rows = table.get(start..).unwrap_or_default();
         let end = start.saturating_add(rows.iter().take_while(|row| order(row).is_eq()).count());
@@ -94,7 +102,7 @@ impl KeySubstitute {
     where
         R: PartialEq<&'static str>,
     {
-        let rows = Self::named(table, key);
+        let rows = Self::named(table, bare_key(key.as_bytes()));
         rows.iter()
             .find(|row| registry == row.registry)
             .or_else(|| {
@@ -102,6 +110,10 @@ impl KeySubstitute {
                     .find(|row| registry == ITEM && row.registry == BLOCK)
             })
     }
+}
+
+pub(crate) fn cooldown_group(keys: &[KeySubstitute], group: &str) -> Option<&'static str> {
+    KeySubstitute::of(keys, group, ITEM).map(|row| row.substitute)
 }
 
 #[must_use]
@@ -177,8 +189,10 @@ impl NbtRules {
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
         let mut rest = text.bytes();
-        split_wire_strings(&mut rest, |string| marked |= self.marks_rewrite(string))
-            .map_err(|_| MALFORMED)?;
+        split_wire_strings(&mut rest, |string| {
+            marked = marked || self.marks_rewrite(string);
+        })
+        .map_err(|_| MALFORMED)?;
         if !marked {
             return Ok(0);
         }
@@ -394,20 +408,14 @@ impl NbtRules {
             }
             WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
             WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
-            WireString::Value(value) => match value.strip_prefix(NAMESPACE.as_bytes()) {
-                Some(bare) => bare == SHOW_DIALOG.as_bytes() || self.substitutes_entity(value),
-                None => value == SHOW_DIALOG.as_bytes(),
-            },
+            WireString::Value(value) => {
+                let bare = bare_key(value);
+                bare == SHOW_DIALOG.as_bytes()
+                    || KeySubstitute::named(self.keys, bare)
+                        .iter()
+                        .any(|row| row.registry == ENTITY_TYPE)
+            }
         }
-    }
-
-    fn substitutes_entity(&self, key: &[u8]) -> bool {
-        !self.keys.is_empty()
-            && core::str::from_utf8(key).is_ok_and(|key| {
-                KeySubstitute::rows(self.keys, key)
-                    .iter()
-                    .any(|row| row.registry == ENTITY_TYPE)
-            })
     }
 
     fn hover(
@@ -484,11 +492,7 @@ impl NbtRules {
         };
         let source = walker.source;
         SavedSink::stack(&mut walker, Some(item), components);
-        let walked = walk_components(source.stacks, components, source, &mut walker);
-        if walked.is_err() {
-            let lost = retain_counted(&mut components.child_tags, |_| false);
-            return walker.lost.saturating_add(lost);
-        }
+        walk_components(source.stacks, components, source, &mut walker);
         walker.lost
     }
 
@@ -508,10 +512,10 @@ impl NbtRules {
         Ok(walker.lost)
     }
 
-    pub(crate) fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
+    pub fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
         let place = Some(Place::Component(DataComponentType::DebugStickState));
         let converted = self.convert(hop, place, state)?;
-        let filtered = filter_debug_stick(self.keys, self.blocks, hop, state, |_, _| {});
+        let filtered = filter_debug_stick(self.keys, self.blocks, hop, state);
         Ok(converted.saturating_add(filtered))
     }
 
@@ -525,6 +529,17 @@ impl NbtRules {
             .iter()
             .find(|conversion| Some(conversion.place) == place)
             .map_or(Ok(0), |conversion| (conversion.convert)(hop, value))
+    }
+
+    fn cooldown(&self, value: &mut NbtTag) {
+        let NbtTag::Compound(cooldown) = value else {
+            return;
+        };
+        if let Some(NbtTag::String(group)) = child_mut(cooldown, COOLDOWN_GROUP)
+            && let Some(substitute) = cooldown_group(self.keys, group)
+        {
+            *group = substitute.to_string();
+        }
     }
 
     fn hidden_components(&self, display: &mut NbtTag) {
@@ -585,7 +600,7 @@ impl NbtRules {
         let mut reacts = false;
         let mut rest = span;
         let read = split_wire_strings(&mut rest, |string| {
-            reacts |= self.reacts_to(hop, string);
+            reacts = reacts || self.reacts_to(hop, string);
         });
         reacts || read.is_err()
     }
@@ -614,7 +629,7 @@ impl NbtRules {
     }
 
     fn reacts_to_value(&self, value: &str) -> bool {
-        !KeySubstitute::named(self.keys, value).is_empty()
+        !KeySubstitute::named(self.keys, bare_key(value.as_bytes())).is_empty()
             || self
                 .layouts
                 .and_then(|pair| Schema::of(pair.older.protocol))
@@ -718,6 +733,20 @@ impl NbtRules {
         };
         *lost = lost.saturating_add(more);
         true
+    }
+
+    fn tests_down(&self, tests: &mut NbtCompound) -> u64 {
+        let mut converted = 0u64;
+        let removed = retain_counted(&mut tests.child_tags, |(key, value)| {
+            if source_only_test(self.layouts, key) {
+                return false;
+            }
+            let kind = DataComponentPredicateType::read(key).map(Place::Predicate);
+            let lost = self.convert(Direction::Down, kind, value);
+            lost.map(|lost| converted = converted.saturating_add(lost))
+                .is_ok()
+        });
+        removed.saturating_add(converted)
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, lost: &mut u64) {
@@ -976,6 +1005,9 @@ impl SavedSink for Walker<'_> {
         }
         let stick = component == Some(DataComponentType::DebugStickState);
         let place = component.map(Place::Component);
+        if self.hop == Direction::Down && component == Some(DataComponentType::UseCooldown) {
+            self.rules.cooldown(value);
+        }
         let converted = if stick {
             self.rules.debug_stick(self.hop, value)
         } else {
@@ -1288,7 +1320,6 @@ impl<H: Copy> KeyWalk<H> {
 pub struct CompoundWalk<H: Copy> {
     pub keys: KeyWalk<H>,
     pub field: fn(&NbtRules, &str, &mut NbtTag) -> Option<u64>,
-    pub predicates: fn(&NbtRules, &mut NbtCompound) -> u64,
 }
 
 impl<H: Copy> CompoundWalk<H> {
@@ -1325,7 +1356,7 @@ impl<H: Copy> CompoundWalk<H> {
             if let NbtTag::Compound(predicates) = child
                 && name == PREDICATES
             {
-                dropped = dropped.saturating_add((self.predicates)(rules, predicates));
+                dropped = dropped.saturating_add(rules.tests_down(predicates));
             }
             if let NbtTag::String(atlas) = child
                 && name == ATLAS
@@ -1348,18 +1379,16 @@ impl<H: Copy> CompoundWalk<H> {
     }
 }
 
-pub fn filter_debug_stick(
+fn filter_debug_stick(
     table: &[KeySubstitute],
     blocks: &[BlockRule],
     direction: Direction,
     state: &mut NbtTag,
-    mut rename: impl FnMut(&mut String, &mut NbtTag),
 ) -> u64 {
     let NbtTag::Compound(state) = state else {
         return 0;
     };
     retain_counted(&mut state.child_tags, |(block, property)| {
-        rename(block, property);
         direction == Direction::Up
             || !source_only_block(table, block) && !source_only_property(blocks, block, property)
     })

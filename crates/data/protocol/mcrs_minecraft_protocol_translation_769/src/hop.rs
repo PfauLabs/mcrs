@@ -9,9 +9,8 @@ use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
     BlockEntityTypes, ChunkRules, Handled, HookRow, Hooks, Hop, LevelEvents, NodeChecks,
     advancements_packet, award_stats_merged, bare_creative_slot_packet, block_entity_data,
-    command_tree, dropped, explode, item_cooldown, level_event, level_particles,
-    map_explosion_without_blocks, map_particle, section_blocks_update, sound, stop_sound,
-    suggestion_name, update_tags,
+    command_tree, dropped, explode, level_event, level_particles, map_explosion_without_blocks,
+    map_particle, section_blocks_update, sound, stop_sound, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
@@ -112,9 +111,6 @@ const DOWN: &[HookRow<State>] = &[
     }),
     HookRow::play(newer::STOP_SOUND, |c, f| {
         stop_sound(c, f, &KEY_SUBSTITUTES, identity)
-    }),
-    HookRow::play(newer::COOLDOWN, |c, f| {
-        item_cooldown(c, f, &KEY_SUBSTITUTES)
     }),
     HookRow::play(newer::AWARD_STATS, award_stats_merged),
     HookRow::play(newer::COMMANDS, |c, f| {

@@ -47,7 +47,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{NbtRules, Place, Refused};
+use crate::text::{KeySubstitute, NbtRules, Place, Refused, cooldown_group};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -941,19 +941,41 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     }
 
     #[must_use]
-    pub fn filters_debug_stick(&self, component: ComponentType) -> bool {
-        let key = self.component_key(component);
-        self.direction() == Direction::Down && key == Some(DataComponentType::DebugStickState)
+    pub fn filters(&self, component: ComponentType) -> bool {
+        self.direction() == Direction::Down
+            && matches!(
+                self.component_key(component),
+                Some(DataComponentType::DebugStickState | DataComponentType::UseCooldown)
+            )
     }
 
-    pub fn debug_stick(
+    pub fn use_cooldown(
+        &mut self,
+        keys: &[KeySubstitute],
+        input: &mut &'a [u8],
+    ) -> Result<(), ShapeError> {
+        let at = *input;
+        let (seconds, group) = <(f32, Option<&str>)>::decode(input)
+            .map_err(|_| self.fail(TranslateError::Malformed(Malformed::Stack)))?;
+        let Some(substitute) = group.and_then(|group| cooldown_group(keys, group)) else {
+            return Ok(());
+        };
+        self.replace(at, input, &(seconds, Some(substitute)))
+            .map(drop)
+    }
+
+    pub fn filter(
         &mut self,
         rules: &NbtRules,
         walk: WireCheck<'_>,
+        component: ComponentType,
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        if self.component_key(component) == Some(DataComponentType::UseCooldown) {
+            return self.use_cooldown(rules.keys, input);
+        }
         let at = *input;
         let mut rejected = false;
         self.rewrite_nbt(

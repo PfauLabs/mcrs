@@ -1,6 +1,7 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
@@ -11,14 +12,13 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, FieldRule, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused,
     SoundIdKey, SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut,
-    drop_source_only_effects, keeps_member, retain_counted, same_key,
+    drop_source_only_effects, keeps_member, retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
-use mcrs_minecraft_protocol_translation_rules::source_only_component;
 
 pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
     keys: KeyWalk::flat(
@@ -31,7 +31,6 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
         ),
     ),
     field: |_, _, _| None,
-    predicates: predicates_down,
 };
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
@@ -53,7 +52,16 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     key_renames: &[],
 };
 
-static CONVERSIONS: [ValueRule; 4] = [
+static CONVERSIONS: [ValueRule; 5] = [
+    ValueRule {
+        place: Place::Predicate(DataComponentPredicateType::AttributeModifiers),
+        convert: |hop, value| {
+            Ok(match hop {
+                Direction::Down => attribute_sets(value),
+                Direction::Up => 0,
+            })
+        },
+    },
     ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
         convert: |hop, value| attribute_modifiers(HOVERS.layouts, hop, value),
@@ -85,7 +93,6 @@ const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
 const ATTRIBUTE: &str = "attribute";
-const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const ID: &str = "id";
 
 const NAMESPACE: &str = "minecraft:";
@@ -153,18 +160,6 @@ fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused>
     } else {
         nbt_data(hop, value)
     }
-}
-
-fn predicates_down(rules: &NbtRules, predicates: &mut NbtCompound) -> u64 {
-    let mut dropped = retain_counted(&mut predicates.child_tags, |(key, _)| {
-        !source_only_component(rules.layouts, key)
-    });
-    for (key, predicate) in &mut predicates.child_tags {
-        if same_key(ATTRIBUTE_MODIFIERS, key) {
-            dropped = dropped.saturating_add(attribute_sets(predicate));
-        }
-    }
-    dropped
 }
 
 fn attribute_sets(tag: &mut NbtTag) -> u64 {

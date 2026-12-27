@@ -27,7 +27,6 @@ static WALK: CompoundWalk<()> = CompoundWalk {
         ),
     ),
     field: |_, _, _| None,
-    predicates: predicates_down,
 };
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
@@ -249,16 +248,6 @@ fn attributes(tag: &mut NbtTag) -> u64 {
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
     WALK.tag(&HOVERS, Direction::Down, tag, ())
-}
-
-fn predicates_down(_: &NbtRules, predicates: &mut NbtCompound) -> u64 {
-    retain_counted(&mut predicates.child_tags, |(key, _)| {
-        !source_only_predicate(key)
-    })
-}
-
-fn source_only_predicate(key: &str) -> bool {
-    source_only_in(HOVERS.layouts, KeyTable::DataComponentPredicateType, key)
 }
 
 fn source_only_attribute(name: &str) -> bool {

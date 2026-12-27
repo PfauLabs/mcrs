@@ -317,7 +317,7 @@ fn exact(protocol: i32, components: &[(&str, Vec<u8>)]) -> (&'static str, Vec<u8
 
 type LockCase = (&'static str, fn() -> Components, fn() -> Components, u64);
 
-const LOCK_CASES: [LockCase; 11] = [
+const LOCK_CASES: [LockCase; 12] = [
     (
         "an item takes its substitute",
         || vec![lock("{items:\"minecraft:nautilus_spawn_egg\"}")],
@@ -362,6 +362,20 @@ const LOCK_CASES: [LockCase; 11] = [
             )]
         },
         || vec![lock("{predicates:{\"minecraft:damage\":{durability:1}}}")],
+        1,
+    ),
+    (
+        "a predicate key that is no name leaves the predicates",
+        || {
+            vec![lock(
+                "{items:\"minecraft:stick\",predicates:{\"BAD KEY\":{},\"minecraft:damage\":{durability:1}}}",
+            )]
+        },
+        || {
+            vec![lock(
+                "{items:\"minecraft:stick\",predicates:{\"minecraft:damage\":{durability:1}}}",
+            )]
+        },
         1,
     ),
     (

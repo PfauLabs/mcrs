@@ -211,7 +211,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     fn takes(&self, component: ComponentType) -> bool {
         self.special(component).is_some()
             || self.core.nbt_component(&saved::HOVERS, component).is_some()
-            || self.core.filters_debug_stick(component)
+            || self.core.filters(component)
     }
 
     fn value(
@@ -222,10 +222,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.filters_debug_stick(component) {
+        if self.core.filters(component) {
             return self
                 .core
-                .debug_stick(&saved::HOVERS, walk, root, input, level);
+                .filter(&saved::HOVERS, walk, component, root, input, level);
         }
         match self.special(component) {
             Some(Special::BlockPredicates) => self.block_predicates(walk, root, input, level),
