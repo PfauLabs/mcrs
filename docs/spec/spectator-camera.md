@@ -27,18 +27,9 @@ the checks, the change of the camera and the packets that the player receives.
 - **Target**: the entity that has the requested id, in the dimension of the player (SPC-ACT-004).
 - **Multipart entity**: an entity that owns parts. A part is an entity with its own network id and
   its own box, and it has one owner. The ender dragon is a multipart entity.
-- **Aimable entity**: an entity that is not removed and that is in one of these groups:
-  - a living entity, except a spectator, an armor stand with the marker flag and the ender
-    dragon;
-  - a boat and a raft of each type, with or without a chest;
-  - a minecart of each type;
-  - an item frame, a glow item frame, a painting, a leash knot and a cushion;
-  - an end crystal, a shulker bullet, an `interaction` entity, a falling block and a primed TNT;
-  - a part of a multipart entity;
-  - a projectile whose type is in the tag `#minecraft:redirectable_projectile`.
-
-  No other entity is aimable. An item entity, an experience orb, an arrow and a display entity are
-  examples.
+- **Aimable entity**: an entity that is not removed and that the table of `client-block-breaking.md`,
+  CBK-TGT-011, names as aimable. On the server, the set has no exception for the dying state: a living
+  entity in the dying state is aimable.
 
 ### 0.2 Provenance
 

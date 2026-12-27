@@ -7,6 +7,8 @@ pub struct MobView {
     pub key: EntityUuid,
     pub position: DVec3,
     pub eye_height: f32,
+    pub water_height: f64,
+    pub jump_threshold: f64,
     pub flags: MobFlags,
     pub idle_time: u32,
     pub damage: Option<DamageRecord>,
@@ -25,6 +27,7 @@ impl MobFlags {
     pub const ON_FIRE: Self = Self(1 << 3);
     pub const CONTROLLED: Self = Self(1 << 4);
     pub const IN_PANIC: Self = Self(1 << 6);
+    pub const IN_LAVA: Self = Self(1 << 7);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

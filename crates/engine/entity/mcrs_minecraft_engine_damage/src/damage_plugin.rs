@@ -5,7 +5,7 @@ use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{on_message, resource_exists_and_changed};
 use bevy_ecs::system::IntoSystem;
-use mcrs_minecraft_damage::{Air, DamageTypeRules};
+use mcrs_minecraft_damage::{Air, DamageTypeRules, FireTicks};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
@@ -57,6 +57,9 @@ impl Plugin for HurtTimerCountPlugin {
     fn build(&self, app: &mut App) {
         if let Err(error) = app.try_register_required_components::<Player, Air>() {
             tracing::error!("a player does not require its air supply: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, FireTicks>() {
+            tracing::error!("a player does not require its fire ticks: {error}");
         }
         app.init_resource::<TimerWork>();
         app.configure_sets(
@@ -151,6 +154,10 @@ impl Plugin for DamagePlugin {
                 .in_set(TickSet::WorldWrite)
                 .in_set(GameTickSystems)
                 .after(MotionPass),
+        );
+        app.configure_sets(
+            FixedUpdate,
+            DamageSet::CollectCrowds.in_set(DamageSet::Collect),
         );
         app.configure_sets(
             FixedUpdate,

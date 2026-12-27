@@ -76,10 +76,10 @@ each animal type, for example its attributes, its food items, its love state and
   `b - clamp(wrap(b - a), -w, w)`. Thus `a` moves by the smallest amount that puts it within `w` of
   `b`.
 - **Head turn speed**: the largest change of the head yaw in one tick, toward a look target, in
-  degrees. The default is 10.
-- **Pitch limit**: the largest pitch, up or down. The default is 40.
-- **Head yaw limit**: the largest difference between the head yaw and the body yaw. The default is
-  75.
+  degrees. GOAL-CTL-011 gives the value of each type.
+- **Pitch limit**: the largest pitch, up or down. GOAL-CTL-011 gives the value of each type.
+- **Head yaw limit**: the largest difference between the head yaw and the body yaw. GOAL-CTL-011
+  gives the value of each type.
 - **Look hold**: the number of ticks that a look target stays after a goal sets it.
 - **Damage record**: the damage type and the game time of the last hit on a living entity. Only a
   hit that the cooldown accepts and that a shield does not block fully sets it (GOAL-PNC-001).
@@ -442,7 +442,7 @@ rotations: the yaw, the pitch, the head yaw and the body yaw. Each is an f32 val
 head yaw and the body yaw are not wrapped; a turn adds to them. When a mob enters the world, the
 head yaw and the body yaw are equal to the yaw. A mob of natural spawning gets a random yaw from 0
 to 360. A mob of `summon` gets the yaw 0, with or without the first spawn setup (TRK-LIFE-003,
-TRK-SUM-006). ANIM-SPAWN-001 states the spawn of each animal type.
+TRK-SUM-006). TRK-SUM-008 states the first spawn setup of each mob.
 
 The row of each mob holds the four rotations. The body yaw also needs two values of the body
 rotation: the stable head yaw and the stable count (GOAL-CTL-006). Both start at 0.
@@ -461,7 +461,7 @@ flat floor is proportional to `(m × v)²`. On grass, a mob with the speed `s = 
 
 **GOAL-CTL-003** (`source_suggested`, semantic, confidence: high, fidelity: exact). A goal sets a
 look target with three values: a point, a head turn speed and a pitch limit. A goal that names no
-speed and no limit uses the head turn speed and the pitch limit of the mob type (GOAL-ANI-006). A
+speed and no limit uses the head turn speed and the pitch limit of the mob type (GOAL-CTL-011). A
 look target at an entity uses the eye point of that entity. Each set starts a look hold of 2 ticks
 (AIT-VAN-013).
 
@@ -500,6 +500,33 @@ The mob clears the flag at the end of its tick, after the steps above. A command
 the tick of the mob in one server tick keeps the flag until the end of the next tick of the mob.
 Thus the rotation of a command lasts at least one full tick.
 
+**GOAL-CTL-011** (`source_suggested_black_box_confirmed` for the defaults of the types of TRK-TYPE-006
+and for the head yaw limit of the frog; `source_suggested` for the other values; client agreement,
+confidence: high, fidelity: exact). The table gives the head limits of each type, in degrees. A type
+that the table does not list has the defaults. The experiment is TRK-E8 of `entity-tracking.md`.
+
+| Type | Head turn speed | Pitch limit | Head yaw limit |
+|------|-----------------|-------------|----------------|
+| default | 10 | 40 | 75 |
+| `frog` | 35 | 40 | 5 |
+| `wolf` while the sitting pose is set | 10 | 20 | 75 |
+| `breeze` | 25 | 40 | 30 |
+| `dolphin`, `axolotl` | 10 | 1 | 1 |
+| `sniffer` | 10 | 40 | 50 |
+| `camel`, `camel_husk` | 10 | 40 | 30 |
+| `goat` | 10 | 40 | 15 |
+| `armadillo` | 10 | 40 | 32; 0 while it is rolled up |
+| `ravager` | 10 | 40 | 45 |
+| `slime`, `magma_cube`, `sulfur_cube` | 10 | 0 | 75 |
+| `guardian`, `elder_guardian` | 10 | 180 | 75 |
+| `shulker` | 10 | 180 | 180 |
+
+A goal can give another head turn speed and another pitch limit for its look target (GOAL-CTL-003).
+CENTS-DATA-008 of `client-entities.md` states when an armadillo is rolled up.
+The client uses only the head yaw limit (`client-entities.md`, CENTS-BODY-001). Some types also have a
+look control or a body rotation of their own, for example the dolphin and the shulker. The document
+of such a type states it.
+
 ### 2.3 The body rotation
 
 **GOAL-CTL-006** (`source_suggested`, semantic, confidence: high, fidelity: exact). The body
@@ -522,6 +549,10 @@ Thus a mob that walks keeps its body on its yaw. A mob that stands turns its bod
 goes past the head yaw limit. After the head stays still for 10 ticks, the body follows the head in
 the next 10 ticks, and then faces the same way as the head. GOAL-DEV-003 states the comparison of
 step 3.
+
+An armadillo that is rolled up does not do these steps. Its body yaw, its stable head yaw and its
+stable count do not change. At the end of its tick, its head yaw becomes its body yaw. The client does
+the same (CENTS-BODY-003 of `client-entities.md`).
 
 **GOAL-CTL-007** (`design`, semantic, confidence: medium, fidelity: exact). The look control and the
 body rotation are a part of the guidance, so they are reflexes (AIT-RFX-001). They read only the
@@ -1224,7 +1255,7 @@ Thus a chicken can pick a panic destination in water (GOAL-POS-002), but its str
 water (GOAL-POS-003, step 3).
 
 **GOAL-ANI-006** (`source_suggested`, semantic, confidence: high, fidelity: exact). The four types
-use the defaults: the head turn speed 10, the pitch limit 40 and the head yaw limit 75. The walk
+use the default head limits of GOAL-CTL-011. The walk
 value of the four types is GOAL-POS-004. ANIM-TYPE-005 calls it the stroll target value.
 
 **GOAL-ANI-007** (`source_suggested`, semantic, confidence: medium, fidelity: exact). A pig with a

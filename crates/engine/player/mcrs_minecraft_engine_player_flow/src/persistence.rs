@@ -6,7 +6,7 @@ use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSlice};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::{MaxViewDistance, VERSION};
-use mcrs_minecraft_damage::Air;
+use mcrs_minecraft_damage::{Air, FireTicks};
 use mcrs_minecraft_engine_damage::{
     Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
 };
@@ -61,6 +61,7 @@ const UUID_KEYS: &[&str] = &["UUID"];
 const ON_GROUND_KEYS: &[&str] = &["OnGround"];
 const ACTIVE_EFFECTS_KEYS: &[&str] = &["active_effects"];
 const AIR_KEYS: &[&str] = &["Air"];
+const FIRE_KEYS: &[&str] = &["Fire"];
 const HEALTH_KEY: &str = "Health";
 const HEALTH_KEYS: &[&str] = &[HEALTH_KEY, "AbsorptionAmount", "HurtTime", "DeathTime"];
 
@@ -128,6 +129,7 @@ impl Plugin for PlayerPersistencePlugin {
                 apply_health,
             ),
             app.register_persisted_as::<Air, SavedAir>(AIR_KEYS, PersistScope::Persisted),
+            app.register_persisted_as::<FireTicks, SavedFire>(FIRE_KEYS, PersistScope::Persisted),
             app.register_persisted::<PlayerSprinting>(SPRINTING_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ActiveEffects>(ACTIVE_EFFECTS_KEYS, PersistScope::Persisted),
             app.register_persisted::<ShiftKey>(SHIFT_KEY_KEYS, PersistScope::TravelOnly),
@@ -281,6 +283,19 @@ impl PersistedForm<Air> for SavedAir {
 
     fn into_value(self) -> Result<Air, String> {
         Ok(Air::new(self.0))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedFire(i16);
+
+impl PersistedForm<FireTicks> for SavedFire {
+    fn from_value(fire: &FireTicks) -> Self {
+        Self(fire.ticks())
+    }
+
+    fn into_value(self) -> Result<FireTicks, String> {
+        Ok(FireTicks::new(self.0))
     }
 }
 

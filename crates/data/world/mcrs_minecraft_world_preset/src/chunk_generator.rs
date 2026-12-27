@@ -19,6 +19,10 @@ pub struct FlatChunkGenerator {
     pub settings: NbtTag,
 }
 
+impl FlatChunkGenerator {
+    pub const SEA_LEVEL: i32 = -63;
+}
+
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NoiseChunkGenerator<M: Refs = Resolved> {

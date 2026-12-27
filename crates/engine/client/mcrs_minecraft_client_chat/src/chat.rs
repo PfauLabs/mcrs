@@ -13,7 +13,6 @@ use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -22,7 +21,7 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_text::{Color, IntoText};
 
 use mcrs_minecraft_client_player::PermissionLevel;
-use mcrs_minecraft_client_world::GuiTick;
+use mcrs_minecraft_client_world::{GuiTick, OnlinePlayers};
 
 #[derive(Message, Clone, Debug)]
 pub struct ChatMessage {
@@ -62,15 +61,6 @@ pub enum MessageOrigin {
 
 #[derive(Resource, Default)]
 pub struct CommandTree(pub ClientGraph);
-
-#[derive(Clone, Debug)]
-pub struct OnlinePlayer {
-    pub uuid: Uuid,
-    pub name: String,
-}
-
-#[derive(Resource, Default, Debug)]
-pub struct OnlinePlayers(pub Vec<OnlinePlayer>);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChatOptions {
@@ -220,7 +210,6 @@ impl CommandWorld<'_, '_> {
 
 pub(crate) fn clear_session_chat(
     mut chat: ResMut<Chat>,
-    mut players: ResMut<OnlinePlayers>,
     mut tree: ResMut<CommandTree>,
     screens: Query<Entity, With<ChatScreen>>,
     mut commands: Commands,
@@ -233,7 +222,6 @@ pub(crate) fn clear_session_chat(
     if chat.player_chats != 0 {
         chat.player_chats = 0;
     }
-    players.0.clear();
     *tree = CommandTree::default();
     for screen in &screens {
         commands.entity(screen).try_despawn();

@@ -2,6 +2,7 @@ use crate::{BodyFlags, ControlInput, PathEnd};
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_shape::normalized;
 use mcrs_minecraft_path::{Node, Path, PathStatus};
 use mcrs_voxel::BlockPos;
 
@@ -268,19 +269,13 @@ fn temporary_position(
 ) -> DVec3 {
     let position = input.position;
     let block = BlockPos::from(position);
-    let mut y = (position.y + 0.5).floor();
-    if input.flags.contains(BodyFlags::CAN_FLOAT) && has_floatable_fluid(block) {
-        y = f64::from(block.y);
-        for offset in 1..=16 {
-            let Some(next_y) = block.y.checked_add(offset) else {
-                break;
-            };
-            if !has_floatable_fluid(BlockPos::new(block.x, next_y, block.z)) {
-                y = f64::from(next_y);
-                break;
-            }
-        }
-    }
+    let y = if input.flags.contains(BodyFlags::FLOATS) {
+        let surface = (block.y..=block.y.saturating_add(16))
+            .find(|&y| !has_floatable_fluid(BlockPos::new(block.x, y, block.z)));
+        f64::from(surface.unwrap_or(block.y))
+    } else {
+        (position.y + 0.5).floor()
+    };
     DVec3::new(position.x, y, position.z)
 }
 
@@ -308,15 +303,6 @@ fn close_to_node(input: &ControlInput, node: BlockPos) -> bool {
     (position.x - (f64::from(node.x) + 0.5)).abs() < limit
         && (position.z - (f64::from(node.z) + 0.5)).abs() < limit
         && (position.y - f64::from(node.y)).abs() < 1.0
-}
-
-fn normalized(vector: DVec3) -> DVec3 {
-    let length = vector.length();
-    if length < f64::from(1.0e-5_f32) {
-        DVec3::ZERO
-    } else {
-        vector / length
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

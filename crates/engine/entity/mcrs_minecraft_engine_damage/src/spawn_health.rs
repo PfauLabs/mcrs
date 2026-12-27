@@ -96,5 +96,7 @@ pub(crate) fn give_start_health(
         return;
     };
     let health = HealthState::new(max_health(attributes.instances()));
-    commands.entity(entity).insert_if_new(Health::new(health));
+    commands
+        .entity(entity)
+        .try_insert_if_new(Health::new(health));
 }

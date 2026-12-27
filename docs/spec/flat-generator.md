@@ -6,7 +6,7 @@ This document states the flat generator and its settings. It states the blocks a
 a column that it makes, and the structures and the features that it places. `dimension-generator.md` states how
 a dimension gets the generator type `minecraft:flat`. These are outside this document:
 
-- the sea level and the spawn position of a flat dimension;
+- the spawn position of a flat dimension;
 - the presets of the flat world screen of the client;
 - the server property for the flat settings.
 
@@ -158,6 +158,15 @@ compares a top layer of `minecraft:torch` with a top layer of `minecraft:glass`.
 grow at the height of the torch layer at about the density of a world with no torch layer. In
 FLAT-E8, a feature of the step `top_layer_modification` places blocks into the cells of the torch
 layer. Kind: semantic. Confidence: high. FLAT-DEV-001 records the difference from the reference.
+
+### FLAT-COL-004: The sea level
+
+- **Observer:** the vanilla client, and a player in rain.
+- **Behavior:** the sea level of a flat dimension is -63. The layers and the dimension type do
+  not change it. The packets `login` and `respawn` send it (`dimension-change.md`, DIM-CHG-004).
+
+Provenance: `source_suggested_black_box_confirmed` by DIM-CHG-E1 of `dimension-change.md`.
+Kind: semantic. Confidence: high.
 
 ## 3. Structures
 

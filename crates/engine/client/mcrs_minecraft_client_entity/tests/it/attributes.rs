@@ -126,6 +126,7 @@ fn spawn_info() -> PlayerSpawnInfo {
         Id::checked(0, 1).expect("the dimension type id is in range"),
         OVERWORLD.into(),
         GameMode::Survival,
+        63,
     )
 }
 

@@ -9,6 +9,7 @@ pub enum DamageSet {
     PacketReport,
     Count,
     Collect,
+    CollectCrowds,
     Filter,
     Apply,
     PlayerTick,

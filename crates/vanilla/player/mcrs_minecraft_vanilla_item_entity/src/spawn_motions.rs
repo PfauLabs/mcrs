@@ -75,7 +75,7 @@ pub(crate) fn spawn_motions(
         .in_form(form.as_deref().copied().unwrap_or_default());
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
     for newcomer in &batch {
-        let Ok((stack, dropped, launching, requested)) = pending.get(newcomer.stack) else {
+        let Ok((stack, dropped, launching, uuid)) = pending.get(newcomer.stack) else {
             continue;
         };
         let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
@@ -92,8 +92,8 @@ pub(crate) fn spawn_motions(
                 }),
             ),
         };
-        let key = match requested {
-            Some(&key) => key,
+        let key = match uuid {
+            Some(&uuid) => uuid,
             None => births.born(&source, sequences.next(births.tick(), &source)),
         };
         let start = form.start(&KeyedStream::new(&key, births.tick()));

@@ -6,6 +6,8 @@ pub const NO_GRAVITY: u8 = 5;
 pub const POSE: u8 = 6;
 pub const TICKS_FROZEN: u8 = 7;
 pub const LIVING_FLAGS: u8 = 8;
+pub const CLIMB_FLAGS: u8 = 16;
+pub const CLIMB_FLAG: u8 = 1 << 0;
 pub const HEALTH: u8 = 9;
 pub const SLEEPING_POSITION: u8 = 14;
 pub const PLAYER_MAIN_ARM: u8 = 15;
@@ -62,6 +64,7 @@ pub const ARMOR_STAND_FLAG_ARMS: u8 = 1 << 2;
 pub const ARMOR_STAND_FLAG_NO_BASE_PLATE: u8 = 1 << 3;
 pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
 
+pub const SHARED_FLAG_ON_FIRE: u8 = 1 << 0;
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;

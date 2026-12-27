@@ -17,6 +17,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_dimension::EntityIndex;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_tick::GameTickSystems;
@@ -52,6 +53,7 @@ impl Plugin for MobNavigationPlugin {
         if !app.is_plugin_added::<MobPlugin>() {
             app.add_plugins(MobPlugin);
         }
+        app.init_resource::<EntityIndex>();
         app.init_resource::<PathBudget>();
         app.init_resource::<SearchQueue>();
         app.init_resource::<ShapeChanges>();
@@ -97,7 +99,7 @@ impl Plugin for MobNavigationPlugin {
 fn steer_navigated_mob(add: On<Add<Navigation>>, mut commands: Commands) {
     commands
         .entity(add.event().entity)
-        .queue(|mut mob: EntityWorldMut| {
+        .queue_silenced(|mut mob: EntityWorldMut| {
             let wanted = mob
                 .get::<Orientation>()
                 .map(|orientation| WantedRotation::from(*orientation.state()))

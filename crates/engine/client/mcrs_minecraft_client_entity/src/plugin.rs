@@ -17,7 +17,6 @@ use mcrs_minecraft_server_ticking::WorldTicks;
 
 use crate::fuse::burn_fuses;
 use crate::network_entities::{NetworkEntities, clear_network_entities};
-use crate::orb_interpolation::step_orb_turns;
 use crate::passengers::{seat_local_player, stop_local_passenger, stop_passengers};
 use crate::receive::{self, EntityDamaged, sync_scale};
 use crate::remembered_vehicle::RememberedVehicle;
@@ -72,7 +71,6 @@ impl Plugin for ClientEntityPlugin {
                         .after(LocalPlayerTick)
                         .after(ClientEntityTick)
                         .run_if(any_with_component::<Riding>),
-                    step_orb_turns.after(ClientEntityTick).before(MotionPass),
                     (burn_fuses, remove_spent_entities)
                         .chain()
                         .in_set(WorldTicks)

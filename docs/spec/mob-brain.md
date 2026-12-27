@@ -638,11 +638,11 @@ including a replacement. An entity point must be the feet point, unless the targ
 names the eye point. A fixed point from a block position must be the block centre. A fixed point
 from an exact position must be that position.
 
-GOAL-CTL-003, GOAL-CTL-004 and GOAL-CTL-008 define look hold and control timing.
-The default yaw limit must be 10 degrees per tick and pitch limit 40 degrees.
-Default pitch must reset to zero before the control aims. During navigation, the head/body limit must
-be +/-75 degrees. One residual aiming update can follow the last request; idle return starts
-two control updates after that request. Species controls and swimming variants stay hooks.
+GOAL-CTL-003, GOAL-CTL-004 and GOAL-CTL-008 define look hold and control timing. The head turn
+speed, the pitch limit and the head yaw limit must be those of GOAL-CTL-011. Default pitch must
+reset to zero before the control aims. One residual aiming update can follow the last request; idle
+return starts two control updates after that request. Species controls and swimming variants stay
+hooks.
 
 **BRAIN-VAN-038** (`source_suggested`, semantic, confidence: medium, fidelity: exact).
 Ordinary flotation must have no memory entry requirements. Start and continuation must require

@@ -1,9 +1,8 @@
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_pose::Dimensions;
-
-use crate::motion_row::motion_row;
 
 #[must_use]
 pub fn body_dimensions(

@@ -55,6 +55,12 @@ pub struct DimensionViewMut<'a> {
     random_ticks: Option<&'a mut RandomTickIndex>,
 }
 
+impl DimensionView<'_> {
+    pub fn section_entity(&self, at: SectionPos) -> Option<Entity> {
+        self.index.get(at)
+    }
+}
+
 impl DimensionViewMut<'_> {
     pub fn section_entity(&self, at: SectionPos) -> Option<Entity> {
         self.index.get(at)

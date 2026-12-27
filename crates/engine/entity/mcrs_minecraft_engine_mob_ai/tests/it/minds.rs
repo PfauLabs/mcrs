@@ -17,7 +17,6 @@ use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
-use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
@@ -243,7 +242,7 @@ fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() 
         });
         let start = BodyStart {
             travel,
-            ..mob_body(Errands::block([0, 0, 0]).bottom_centre())
+            ..BodyStart::at(Errands::block([0, 0, 0]).bottom_centre())
         };
         let key = EntityUuid::from_u128(1);
         let pig = errands

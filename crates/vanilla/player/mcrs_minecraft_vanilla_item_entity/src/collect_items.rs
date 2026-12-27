@@ -37,11 +37,11 @@ use mcrs_minecraft_item_stack::Damage;
 
 use crate::Collect;
 use crate::ItemCollector;
-use crate::Owner;
 use crate::PickedUp;
 use crate::max_count::max_count;
 use crate::merge_items::ITEM_SIZE;
 use crate::step_items::Stepped;
+use mcrs_minecraft_vanilla_item_launch::Owner;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct Claimed(Vec<Entity>);

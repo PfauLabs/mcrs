@@ -336,8 +336,9 @@ attribute. Let `s = f32(scale)`. When the dimensions are scalable and `s ≠ 1`,
 multiplies the width, the height and the eye height by `s` in f32. Fixed dimensions do not scale.
 
 The `sleeping` pose always has fixed dimensions with the width 0.2F, the height 0.2F and the eye
-height 0.2F. A baby of a living type has the dimensions of its type scaled by 0.5F. This scale
-applies before the scale attribute, unless the type states other baby dimensions.
+height 0.2F. `client-entities.md`, CENTS-RIDE-010, states the box and the eye height of a baby of
+each living type. The eye height of a baby is data of its type. It is not always the adult eye
+height times the scale of the box. These values apply before the scale attribute.
 
 The fixture `player_dimensions.json` agrees with this rule for `minecraft:player` at the scale 2. It
 does not show a baby, another type or a scale that is not a power of 2. Thus the label of this rule
@@ -1103,9 +1104,13 @@ Then the step action multiplies the horizontal velocity by `0.4 + |v.y| × 0.2`.
 **PHY-GRV-019** (`source_suggested`, client agreement, confidence: medium). A living entity is on a
 climbable block when all these conditions are true:
 
-- the entity is not a spectator;
+- the entity is not a spectator, and it is not a player with the flight state on;
 - the block at the floor of its position has the tag `climbable`, or it is a climbable trapdoor;
 - the entity is not in elytra flight, or the block does not have the tag `can_glide_through`.
+
+These conditions apply to a type whose flag `climb` of PHY-ORD-009 has the value `block`. With the value
+`never`, the entity is never on a climbable block. With the value `wall`, only the climb state of
+PHY-GRV-020 counts, and the block at the position has no effect.
 
 A trapdoor is climbable when it is open, a ladder is below it, and both face the same direction. On
 a climbable block, the travel step changes:
@@ -1118,6 +1123,37 @@ a climbable block, the travel step changes:
    0.2 when the entity has the jump input. This step occurs before gravity and drag.
 
 On a climbable block, the fall distance changes to 0 before the move.
+
+**PHY-GRV-020** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A `spider` and a
+`cave_spider` have the climb state, a Boolean that is false at the birth.
+
+1. At the end of each tick of the spider, after the travel step, the server sets the climb state to the
+   horizontal collision flag of that tick. No other event changes it. In a tick with no horizontal
+   collision, it becomes false.
+2. While the climb state is true, the spider is on a climbable block. All effects of PHY-GRV-019, step 5
+   of FLD-PHY-002 (`entity-fluids.md`) and PHY-ORD-012 then apply.
+3. The travel step reads the climb state before step 1 of this rule changes it. Thus a tick uses the
+   collision of the tick before it.
+4. A block with the tag `climbable` does nothing to a spider. A spider falls through vines that touch no
+   wall, with no limit on its speed.
+5. The entity data entry 16 (a byte, serializer 0; TRK-DATA-014 of `entity-tracking.md`) has the climb
+   state in the bit `0x01`. The other bits are 0. The server sends the entry when the state changes.
+6. The client keeps the state and does not move the spider with it. The position packets move the
+   spider (CENTS-INTERP-001 of `client-entities.md`). The state changes no model, no pose, no rotation
+   and no animation. The client uses it only in PHY-ORD-012: its own player does not push a spider that
+   climbs.
+
+While a spider moves against a wall, `v.y` after each tick is `(0.2 − 0.08) · 0.98F`, about 0.1176. The
+next tick moves the spider by that velocity. Thus the spider rises by about 0.1176 blocks in each tick,
+from the third tick of the contact.
+
+Example: the gravity is 0.08, and a spider stands on the ground and pushes against a wall in each tick.
+`v.y` is −0.0784 after the first tick and 0.1176 after each later tick. Then the spider moves away from
+the wall at 0.3. The clamp gives `v.x` = 0.15 for the first tick, because the climb state is still true.
+
+The record is
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`
+(CENTS-E15 of `client-entities.md`). It confirms items 1 to 5. Item 6 has the label `source_suggested`.
 
 ### 6.8 Attributes and effects of the motion
 
@@ -2062,13 +2098,15 @@ rule.
 | `travel_gate` | a condition that stops the travel step (PHY-ORD-002) | for a mob, the `NoAI` flag (PHY-ORD-016); else none | not used |
 | `pushable` | other entities can push the entity (PHY-ORD-012) | the condition of PHY-ORD-012 | false |
 | `push_targets` | the entities that the entity pushes in its own tick (PHY-PSH-001) | each candidate | none |
+| `climb` | what puts the entity on a climbable block (PHY-GRV-019) | `block` | not used |
+| `water_drag` | the horizontal drag in water outside the sprint state (FLD-PHY-002 of `entity-fluids.md`) | `0.8F` | not used |
 
 The exception list:
 
 | Type | Flag | Value |
 |------|------|-------|
 | `wither` | `stuck_ignore` | each block |
-| `spider` | `stuck_ignore` | the set with `cobweb` |
+| `spider`, `cave_spider` | `stuck_ignore` | the set with `cobweb` |
 | `frostbite` | `stuck_ignore` | the set with `powder_snow` |
 | `fox`, `bee` | `stuck_ignore` | the set with `sweet_berry_bush` |
 | `falling_block` | `powder_snow_solid` | true |
@@ -2082,6 +2120,10 @@ The exception list:
 | each boat and raft, each minecart | `pushable` | true |
 | `armor_stand`, `bat` | `push_targets` | none |
 | `parrot` | `push_targets` | each candidate that is not a player |
+| `spider`, `cave_spider` | `climb` | `wall` |
+| `horse`, `donkey`, `mule`, `skeleton_horse`, `zombie_horse`, `llama`, `trader_llama`, `camel`, `camel_husk`, `happy_ghast`, `ghast`, `phantom` | `climb` | `never` |
+| `polar_bear` | `water_drag` | `0.98F` |
+| `skeleton_horse` | `water_drag` | `0.96F` |
 
 A state of an entity, for example the flight state of a player or an effect, is not a flag of this
 table. The rules that use such a state name it.
@@ -3231,10 +3273,21 @@ hash. Each process with the same inputs gives the same UUID, at each thread coun
 The sequence of a source depends only on the order of the work of that source. Thus the new UUID
 does not depend on the layout, on the thread count or on the network id.
 
-A UUID that a save, a load or the `UUID` key of a summon gives stays as it is. A spawn with the
-UUID of an entity of the world is refused. An entity that the implementation loads keeps its
-saved UUID. A change of dimension keeps the UUID. A player keeps the UUID of its profile at each
-login and at each respawn, so it keeps its place in the order.
+A UUID that a save, a load or the `UUID` key of a summon gives stays as it is. A new entity with the
+UUID of an entity of its dimension does not appear, and the first entity does not change. This rule
+compares the entities of each kind with each other: a mob, an item, a display, a projectile, a vehicle
+and a player. The source of the new entity has no effect. The server writes a warning to its log, and no
+client sees the new entity.
+
+A player who joins or arrives is the one exception, because a player always enters. When an entity of
+the dimension has the UUID of the player, that entity leaves the dimension first, as TRK-LIFE-004 of
+`entity-tracking.md` states: with no death, no drop and no sound. Its passengers dismount, and it leaves
+its vehicle. Then the player enters. PHY-DEV-017 records the difference. `player-list.md`, PLIST-DEP-001,
+states the case of an online player with the same UUID.
+
+An entity that
+the implementation loads keeps its saved UUID. A change of dimension keeps the UUID. A player keeps
+the UUID of its profile at each login and at each respawn, so it keeps its place in the order.
 
 The birth clock is a counter of each world, shared by all its dimensions. It has these properties:
 
@@ -3466,11 +3519,10 @@ command lines of its players, in the order of the input of the tick.
 Two new UUIDs can thus be equal only when the hash collides. The probability for one pair is about
 `2^-122`, because the version and the variant fix 6 of the 128 bits.
 
-A spawn with a given UUID is refused when an entity of the world that applies the spawn has that
-UUID. The rules of PHY-CMP-013 compare only the entities
-of one world, so this check is sufficient for them while each entity stays in its world. Two
-dimensions can thus hold the same given UUID. A move of an entity to another world must check its
-UUID against that world again.
+An entity with a given UUID does not appear when an entity of its new world has that UUID. The rules
+of PHY-CMP-013 compare only the entities of one world, so this check is sufficient for them while
+each entity stays in its world. Two dimensions can thus hold the same given UUID. A move of an
+entity to another world must check its UUID against that world again.
 
 Thus no rule needs a second comparison after the UUID.
 
@@ -3551,8 +3603,8 @@ of an entity. Thus this document keeps these rules too.
 
 The rules PHY-CMP-006, PHY-CMP-008, PHY-CMP-009, PHY-CMP-012, PHY-CMP-014 to PHY-CMP-022 permit
 the deviations of this section for server-simulated entities. An implementation that uses one of them must state it.
-PHY-DEV-016 is different: each implementation has it. It is a deviation of the tick of a dying
-entity.
+PHY-DEV-016 and PHY-DEV-017 are different: each implementation has them. The first is a deviation of
+the tick of a dying entity, and the second of the entry of a player.
 
 ### PHY-DEV-001: Tolerance for server-simulated motion
 
@@ -3759,6 +3811,17 @@ entity.
 - **Test:** a differential test does not compare the position and the velocity of a dying entity
   of the list above.
 
+### PHY-DEV-017: A player with the UUID of an entity enters
+
+- **Rule:** PHY-CMP-013, the paragraph about a player who joins or arrives.
+- **Reference:** when the entity with the UUID is not a player, the join fails with an error. A
+  `summon` with a `UUID` key can thus lock a player out of the dimension.
+- **Reason:** a player expects to join with its own profile. No mob, no item and no command must prevent
+  this.
+- **Visible to the client:** yes. The player joins, and each viewer sees the other entity disappear.
+- **Bug reference:** none.
+- **Test:** a differential test gives no entity the UUID of a player.
+
 ### Known vanilla quirks
 
 The vanilla client does these things, and they look like accidents of its code. The rules keep them
@@ -3776,8 +3839,10 @@ for client agreement. A server that computes another result gives false setbacks
 - **U1**: the physics fixtures of the vanilla server under
   `crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/` predate the fall of PHY-ORD-001
   step 14 and PHY-FALL-004. A maintainer must record them again.
-- **U2**: no artefact gives the dimensions of each entity type and pose. The oracle task
-  `dumpPlayerDimensions` writes them for `minecraft:player` only. A `dumpDefinitions` task for
+- **U2**: no artefact gives the dimensions of each entity type in each pose and as a baby. The type
+  artefact (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`)
+  gives the adult width, height and eye height only. The oracle task `dumpPlayerDimensions` writes
+  each pose for `minecraft:player` only. A `dumpDefinitions` task for
   entity types could write the width, the height, the eye height, the fixed flag and the
   pose dimensions.
 - **U3**: the corpus does not give the speed factor, the jump factor, the bounce restitution and

@@ -58,6 +58,7 @@ impl Special {
                     Water => BlockFlags::WATER,
                     _ => BlockFlags::empty(),
                 },
+                fluid_amount: 0,
                 inside: InsideEffect::None,
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,

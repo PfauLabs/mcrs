@@ -8,7 +8,7 @@ use bevy_ecs::system::{Query, Res, ResMut, SystemParam};
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, SeaLevel};
 use mcrs_minecraft_engine_player_state::{
     Arrival, LevelLoad, PlayerRequest, SentAbilities, respawn_packet,
 };
@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, PlayerGameMode};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,7 +46,7 @@ type EnteringPlayer = (
 pub(crate) fn enter_levels(
     mut entries: ResMut<Messages<EnterLevel>>,
     level: LevelResources,
-    dimension: Query<(&ResourceKeyBuf<DimensionKey>, &DimensionTypeId), With<Dimension>>,
+    dimension: Query<(&ResourceKeyBuf<DimensionKey>, &DimensionTypeId, &SeaLevel), With<Dimension>>,
     ops: Res<OpList>,
     default_op_level: Res<DefaultOpLevel>,
     mut players: Query<EnteringPlayer>,
@@ -54,7 +55,7 @@ pub(crate) fn enter_levels(
     mut entered: MessageWriter<PlayerEnteredWorld>,
 ) {
     for EnterLevel { player, arrival } in entries.drain() {
-        let Ok((key, dimension_type)) = dimension.single() else {
+        let Ok((key, dimension_type, sea_level)) = dimension.single() else {
             tracing::error!(?player, "a player enters a world without one dimension");
             continue;
         };
@@ -79,7 +80,10 @@ pub(crate) fn enter_levels(
         sent.set_if_neq(SentAbilities::from(&abilities));
         packets.write(to(
             session,
-            respawn_packet(dimension_type.0, key.clone(), game_mode.0, arrival.kept),
+            respawn_packet(
+                PlayerSpawnInfo::new(dimension_type.0, key.clone(), game_mode.0, sea_level.0),
+                arrival.kept,
+            ),
         ));
         level.entry_packets(session, op_level, |packet| {
             packets.write(packet);

@@ -1,8 +1,52 @@
 use glam::DVec3;
 
-use crate::interpolation::{Interpolation, Start};
+use crate::interpolation::{Interpolation, LinearInterpolation, Start};
 use crate::path::PacketPath;
 use crate::placement::{Placement, Rotation};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InterpolationForm {
+    Path(u32),
+    Linear(u32),
+    None,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum MotionInterpolation {
+    Path(Interpolation),
+    Linear(LinearInterpolation),
+}
+
+impl Default for MotionInterpolation {
+    fn default() -> Self {
+        Self::Path(Interpolation::default())
+    }
+}
+
+impl MotionInterpolation {
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        match self {
+            Self::Path(path) => path.is_active(),
+            Self::Linear(linear) => linear.is_active(),
+        }
+    }
+
+    fn reference(&self, current: Placement) -> Placement {
+        match self {
+            Self::Path(path) => path.reference(current),
+            Self::Linear(linear) => linear.reference(current),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn step(&mut self, current: Placement, tick_speed: f32) -> Placement {
+        match self {
+            Self::Path(path) => path.step(current, tick_speed),
+            Self::Linear(linear) => linear.step(current),
+        }
+    }
+}
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, PartialEq)]
@@ -12,7 +56,7 @@ pub struct Motion {
     pub delta_base: DVec3,
     pub on_ground: bool,
     pub in_water: bool,
-    pub interpolation: Interpolation,
+    pub interpolation: MotionInterpolation,
 }
 
 impl Motion {
@@ -24,7 +68,7 @@ impl Motion {
             delta_base,
             on_ground: false,
             in_water: false,
-            interpolation: Interpolation::default(),
+            interpolation: MotionInterpolation::default(),
         }
     }
 
@@ -33,26 +77,45 @@ impl Motion {
         self.previous = placement;
     }
 
-    pub fn start(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>, length: u32) {
-        if let Start::Snap(placement) =
-            self.interpolation
-                .start(self.current, path, rotation, length)
-        {
-            self.snap(placement);
-        }
+    #[must_use]
+    pub fn reference(&self, current: Placement) -> Placement {
+        self.interpolation.reference(current)
     }
 
-    pub fn replace_target(
+    pub fn start(
         &mut self,
+        current: Placement,
         path: Option<PacketPath>,
         rotation: Option<Rotation>,
-        length: u32,
+        form: InterpolationForm,
     ) {
-        if let Start::Snap(placement) =
-            self.interpolation
-                .replace_target(self.current, path, rotation, length)
-        {
-            self.snap(placement);
+        let position = path.as_ref().and_then(PacketPath::end);
+        let end = self.reference(current).moved_to(position, rotation);
+        match form {
+            InterpolationForm::Path(length) => {
+                let mut along = match std::mem::take(&mut self.interpolation) {
+                    MotionInterpolation::Path(along) => along,
+                    MotionInterpolation::Linear(_) => Interpolation::default(),
+                };
+                let outcome = along.start(current, path, rotation, length);
+                self.interpolation = MotionInterpolation::Path(along);
+                if let Start::Snap(placement) = outcome {
+                    self.snap(placement);
+                }
+            }
+            InterpolationForm::Linear(0) => {
+                self.interpolation = MotionInterpolation::Linear(LinearInterpolation::default());
+                self.snap(end);
+            }
+            InterpolationForm::Linear(length) => {
+                let mut linear = match std::mem::take(&mut self.interpolation) {
+                    MotionInterpolation::Linear(linear) => linear,
+                    MotionInterpolation::Path(_) => LinearInterpolation::default(),
+                };
+                linear.start(current, end, length);
+                self.interpolation = MotionInterpolation::Linear(linear);
+            }
+            InterpolationForm::None => self.current = end,
         }
     }
 

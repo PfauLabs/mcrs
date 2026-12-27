@@ -172,6 +172,8 @@ impl SearchPass<'_> {
         );
         mob.on_ground = body.flags.on_ground;
         mob.step_height = walker.step_height;
+        mob.in_floatable_fluid = body.fluid.in_water();
+        mob.path.flags = walker.path_flags;
         if let Some(malus) = walker.malus {
             mob.path.malus = malus.clone();
         }

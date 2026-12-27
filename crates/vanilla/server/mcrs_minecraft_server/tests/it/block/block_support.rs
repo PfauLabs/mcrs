@@ -181,7 +181,7 @@ impl World {
     }
 }
 
-pub(super) fn block_at(server: &mut PlayServer, dimension: Entity, pos: BlockPos) -> BlockStateId {
+pub(crate) fn block_at(server: &mut PlayServer, dimension: Entity, pos: BlockPos) -> BlockStateId {
     server
         .world()
         .get::<SectionIndex>(dimension)

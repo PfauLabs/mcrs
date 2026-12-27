@@ -6,7 +6,7 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Motion, SyncedData};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::frame_target::FrameTargetSystems;
@@ -61,7 +61,16 @@ pub struct SpectatorTargets<'w, 's> {
     table: Res<'w, SpectatorBlocks>,
     blocks: Option<Res<'w, Blocks>>,
     store: Option<Res<'w, ColumnStore>>,
-    cats: Query<'w, 's, (&'static ClientEntity, &'static SyncedData, &'static Motion)>,
+    cats: Query<
+        'w,
+        's,
+        (
+            &'static ClientEntity,
+            &'static SyncedData,
+            &'static Motion,
+            &'static BodyTicks,
+        ),
+    >,
 }
 
 impl SpectatorTargets<'_, '_> {
@@ -127,18 +136,17 @@ impl SpectatorBlocks {
 }
 
 fn sitting_cat_in_box_above(
-    cats: &Query<(&ClientEntity, &SyncedData, &Motion)>,
+    cats: &Query<(&ClientEntity, &SyncedData, &Motion, &BodyTicks)>,
     pos: BlockPos,
 ) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(client, data, motion)| {
-        client.kind == EntityType::Cat
-            && data.is_sitting()
-            && client.dimensions(data).is_some_and(|size| {
-                Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
-            })
-    })
+    cats.iter()
+        .filter(|(client, data, ..)| client.kind == EntityType::Cat && data.is_sitting())
+        .any(|(client, data, motion, ticks)| {
+            let size = client.dimensions(data, *ticks);
+            Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
+        })
 }
 
 fn lid_blocked(
@@ -393,9 +401,11 @@ mod tests {
                 Motion::new(Placement::new(position, 0.0, 0.0), DVec3::ZERO),
             ));
             let found = world
-                .run_system_once(move |cats: Query<(&ClientEntity, &SyncedData, &Motion)>| {
-                    sitting_cat_in_box_above(&cats, lid)
-                })
+                .run_system_once(
+                    move |cats: Query<(&ClientEntity, &SyncedData, &Motion, &BodyTicks)>| {
+                        sitting_cat_in_box_above(&cats, lid)
+                    },
+                )
                 .unwrap();
             assert_eq!(found, expected, "{name}");
         }

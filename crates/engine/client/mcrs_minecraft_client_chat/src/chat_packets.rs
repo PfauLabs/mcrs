@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_chat_client::ChatScreen;
 use mcrs_minecraft_chat_client::Tag;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
-use mcrs_minecraft_client_world::GuiTick;
+use mcrs_minecraft_client_world::{GuiTick, OnlinePlayers};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_registries::chat_type::decorate;
@@ -11,17 +11,15 @@ use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommandSuggestions, ClientboundCommands, ClientboundCustomChatCompletions,
-    ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
-    ClientboundPlayerInfoUpdate, ClientboundSetActionBarText, ClientboundSystemChatPacket,
+    ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundSetActionBarText,
+    ClientboundSystemChatPacket,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{Color, IntoText};
 
-use crate::chat::{
-    Chat, ChatMessage, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer, OnlinePlayers,
-};
+use crate::chat::{Chat, ChatMessage, CommandTree, CommandWorld, MessageOrigin};
 
 const STATIC_REGISTRIES: [ResourceLocation<'static>; 5] = [
     mcrs_minecraft_worldgen_key::registry_keys::BIOME.location(),
@@ -281,36 +279,6 @@ pub(crate) fn on_custom_completions(
         CompletionAction::Remove => {
             completions.retain(|known| !packet.entries.iter().any(|entry| entry == known));
         }
-    }
-}
-
-pub(crate) fn on_player_info_update(
-    event: On<Received<ClientboundPlayerInfoUpdate<'static>>>,
-    mut players: ResMut<OnlinePlayers>,
-) {
-    let Some(packet) = event.packet() else {
-        return;
-    };
-    if !packet.actions.add_player() {
-        return;
-    }
-    for entry in packet.entries.iter() {
-        players.0.retain(|player| player.uuid != entry.player_uuid);
-        players.0.push(OnlinePlayer {
-            uuid: entry.player_uuid,
-            name: entry.username.to_string(),
-        });
-    }
-}
-
-pub(crate) fn on_player_info_remove(
-    event: On<Received<ClientboundPlayerInfoRemove>>,
-    mut players: ResMut<OnlinePlayers>,
-) {
-    if let Some(packet) = event.packet() {
-        players
-            .0
-            .retain(|player| !packet.players.contains(&player.uuid));
     }
 }
 

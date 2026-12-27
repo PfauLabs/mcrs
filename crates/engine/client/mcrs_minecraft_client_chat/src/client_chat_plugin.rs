@@ -5,8 +5,8 @@ use mcrs_minecraft_chat_client::{ChatScreen, History};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 
 use crate::chat::{
-    Chat, ChatLogSystems, ChatMessage, ClearChat, CommandTree, DebugFeedback, OnlinePlayers,
-    chat_arrived, clear_session_chat, log_messages, request_suggestions,
+    Chat, ChatLogSystems, ChatMessage, ClearChat, CommandTree, DebugFeedback, chat_arrived,
+    clear_session_chat, log_messages, request_suggestions,
 };
 use crate::chat_history::{self, CommandHistoryFile};
 use crate::chat_packets;
@@ -32,7 +32,6 @@ impl Plugin for ClientChatPlugin {
         }
         app.insert_resource(chat)
             .init_resource::<CommandTree>()
-            .init_resource::<OnlinePlayers>()
             .init_resource::<Titles>()
             .add_message::<TitleTextChanged>()
             .add_message::<ChatMessage>()
@@ -72,8 +71,6 @@ impl Plugin for ClientChatPlugin {
             .add_observer(chat_packets::on_disguised_chat)
             .add_observer(chat_packets::on_action_bar)
             .add_observer(chat_packets::on_custom_completions)
-            .add_observer(chat_packets::on_player_info_update)
-            .add_observer(chat_packets::on_player_info_remove)
             .add_observer(title_packets::on_title_text)
             .add_observer(title_packets::on_subtitle_text)
             .add_observer(title_packets::on_title_times)

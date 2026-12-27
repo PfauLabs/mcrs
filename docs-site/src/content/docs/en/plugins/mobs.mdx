@@ -91,7 +91,7 @@ The panic of a pig has the priority 1 and its stroll has 6. The pet goal above h
 | `LOOK_AT_PLAYER` | Looks at a player |
 | `LOOK_AROUND` | Looks around |
 
-<Example file="examples/pets/src/pets_plugin.rs" from="fn give_roles(" title="One pig follows, one does not stroll" />
+<Example file="examples/pets/src/pets_plugin.rs" from="fn spawn_pigs(" title="One pig follows, one does not stroll" />
 
 The removal acts at the next full evaluation: a goal that runs stops, and it does not start again. It also holds after a change of the mind. A save does not keep it. A goal of a plugin goes away with its component, not with `remove_goal`.
 
@@ -152,9 +152,9 @@ An explicit choice wins over the choice by type, whichever comes first, and the 
 
 A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity with the body of a living type can walk, such as one from `spawn_server_body`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
 
-The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
+The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire. The component `MobFlags` of `mcrs_minecraft_pathfind` with the flag `FLOAT` lets the path run at the surface of deep water. The vanilla farm animals have it, and their minds jump to stay afloat. That jump is not a goal, so `remove_goal` does not take it away.
 
-The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
+The search is for mobs that walk. Mobs that swim under water or fly and doors that a mob opens are not implemented.[^231]
 
 ## See what a mob does
 

@@ -646,9 +646,8 @@ block position for which all of these are true:
 - the box is inside the world border.
 
 The server searches in two passes over the same ordered candidates. In the first pass, the
-dangerous blocks are not allowed. In the second pass, they are allowed. A dangerous block has the tag `fire`,
-or is `lava`, `magma_block`, a lit `campfire`, `lava_cauldron`, `wither_rose`,
-`sweet_berry_bush`, `cactus` or `powder_snow`. The server tries the candidates in this order and takes the first
+dangerous blocks are not allowed. In the second pass, they are allowed. PLD-RSP-009 states the dangerous
+blocks for the type `player`. The server tries the candidates in this order and takes the first
 that is valid.
 
 For an anchor at `(x, y, z)`, the offsets `(dx, dy, dz)` are, in this order:
@@ -667,6 +666,43 @@ it, use these horizontal offsets in `(side, forward)` coordinates:
 then `(0,0)` and `(0,-1)`. All offsets have `dy = 0`. The server stops at the first valid
 position. For a bed with a bed block directly below it (a bunk), the order is different. Section
 12 (U7) lists the bunk order as unresolved.
+
+**PLD-RSP-009** (`source_suggested`, semantic, confidence: medium). A block is dangerous for an entity
+type when it obeys one of these conditions, and it is not in the block tag of the type:
+
+1. The type is not fire immune, and the block burns: it has the tag `fire`, or it is `lava`,
+   `magma_block`, a lit block with the tag `campfires`, or `lava_cauldron`.
+2. The block is `wither_rose`, `sweet_berry_bush`, `cactus` or `powder_snow`.
+
+Each entity type has one block tag of blocks that are not dangerous for it. The table gives the tags and
+their content in the vanilla data pack:
+
+| Types | Block tag | Blocks |
+|-------|-----------|--------|
+| each type, except the types below | `default_immune_to` | none |
+| `fox` | `fox_immune_to` | `sweet_berry_bush` |
+| `polar_bear` | `polar_bear_immune_to` | `powder_snow` |
+| `snow_golem` | `snow_golem_immune_to` | `powder_snow` |
+| `stray` | `stray_immune_to` | `powder_snow` |
+| `wither` | `wither_immune_to` | `wither_rose` |
+| `wither_skeleton` | `wither_skeleton_immune_to` | `wither_rose` |
+
+Source of the content: `data/minecraft/tags/block/*_immune_to.json` of the client jar. A data pack can
+change each tag. For example, `cactus` in `default_immune_to` makes a cactus a normal block for a player
+that respawns. The server reads the tags of the last reload.
+
+These procedures use the test:
+
+| Procedure | Blocks of the test | State in the specifications |
+|-----------|--------------------|-----------------------------|
+| the first pass of a stand-up position, for a player at a respawn and for a villager that leaves its bed | the block and the block below it | PLD-RSP-003 |
+| the spawn position of a natural spawn, a phantom and a patrol, and of an iron golem that villagers call | the block and the block above it | hook; `mob-animals.md`, ANIM-SPAWN-003 |
+| the target of the long jump of a `breeze` | the block below the target | hook; no specification states the breeze |
+
+The tags have no other effect. They give no immunity to damage, to fire, to frost or to the slow-down of
+a block. The search for a path does not read them. The damage of a `powder_snow` block reads the entity
+tag of ENV-FRZ-002 (`environment-damage.md`). Experiment: PLD-E10 (section 13), for the
+first procedure.
 
 **PLD-RSP-004** (`source_suggested`, semantic, confidence: medium). The adjusted world spawn is the
 respawn position when the player has no valid respawn point (PLD-RSP-002, steps 1 and 5). It has
@@ -1300,3 +1336,4 @@ maximum height of the overworld is 319.
 | PLD-E7 | In the End, run `worldborder set 50`, with its centre at `0 0`. Run `setworldspawn 100 70 100` in the End, and join a player. Then run `setworldspawn 30 70 30` in the End, and join another player. | The first player joins at `(100.5, 1.0, 100.5)`. The column is void, and the minimum height of the End is 0. The second player joins at `(31.5, 63.0, 29.5)`, a column of the square of radius 1 around `30 30`. | PLD-RSP-005, PLD-RSP-006; `persistence.md` SAVE-DEV-006 |
 | PLD-E8 | In survival, join a player. Run `kill <name>`. Run `kick <name>` before a respawn. Join the same player name again. Run `data get entity <name> Health`. | `Health` is `0.0f` before the kick and after the second join. The log has one death message, at the kill, and none at the second join. | PLD-SCR-005 |
 | PLD-E9 | Join a player in survival and leave. In its player file, set `walkSpeed` to 0.2 and `flySpeed` to 0.08. Join again. Move the player to the Nether and back. Run `kill <name>` and respawn. Leave, and join again. After each step, read `abilities`, the base value of `movement_speed` and the packets. After each leave, read the player file. Set the two keys again, and repeat with a death in the Nether, with a blocked respawn point, and with the exit portal of the End. Then run `attribute <name> minecraft:movement_speed base set 0.3`, leave and join. | The values are those of PLD-RST-006. `player_abilities` has 0.08 and 0.2 at the join and at each change of dimension. At each respawn it has 0.05 and 0.1, and it comes before `respawn`. With the blocked respawn point, it also comes before event 0. The first `update_attributes` after each respawn has the base value 0.2. After the base value 0.3, the next join gives 0.1. | PLD-RST-006, PLD-NET-001, PLD-NET-006 |
+| PLD-E10 | In the Nether, make a flat floor of `stone` with free space above it. Place `respawn_anchor` with `charges` 4 on the floor. Place `sweet_berry_bush` on the floor, one block north of the anchor. Use the anchor to set the respawn point. Run `kill <name>` and respawn. Repeat with a data pack that has `sweet_berry_bush` in `default_immune_to`. | The first player respawns on the west side of the anchor, the second candidate. With the data pack, the player respawns in the bush, the first candidate. | PLD-RSP-003, PLD-RSP-009 |

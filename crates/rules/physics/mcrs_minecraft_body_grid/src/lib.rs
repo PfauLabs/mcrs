@@ -9,7 +9,7 @@ mod tile_rows;
 pub use body_grid::BodyGrid;
 #[cfg(feature = "bevy")]
 pub use body_grid::BodyGridRequest;
-pub use grid_row_of::grid_row;
+pub use grid_row_of::{grid_row, pushable_flags};
 pub use grid_tile::GridTile;
 pub use push::CROWD_DAMAGE;
 pub use push::MIN_PUSH_DISTANCE;

@@ -1,3 +1,5 @@
+use core::mem;
+
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_voxel::BlockPos;
 
@@ -15,11 +17,16 @@ use crate::move_control::MoveControl;
 pub struct MobControl {
     movement: MoveControl,
     look: LookControl,
+    jump: bool,
 }
 
 impl MobControl {
     pub fn look(&mut self, intent: &LookIntent) {
         self.look.apply(intent);
+    }
+
+    pub fn jump(&mut self) {
+        self.jump = true;
     }
 
     pub fn before_travel(
@@ -48,7 +55,7 @@ impl MobControl {
                 sideways: input.sideways,
                 vertical: 0.0,
                 forward: moved.forward,
-                jump: moved.jump,
+                jump: mem::take(&mut self.jump) || moved.jump,
                 speed: moved.speed.unwrap_or(input.speed),
             }),
             yaw: moved.yaw.map(|_| yaw),

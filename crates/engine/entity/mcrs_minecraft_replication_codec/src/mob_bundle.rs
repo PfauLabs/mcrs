@@ -43,11 +43,13 @@ impl PartialEq for LivingEntries {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Entries {
-    Living(LivingEntries),
+    Living(LivingEntries, ReportedEntries),
     Item(WireStack),
     FallingBlock(BlockPos),
-    Custom(SortedVec<MetadataEntry<'static>, ByIndex>),
+    Custom(ReportedEntries),
 }
+
+pub(crate) type ReportedEntries = SortedVec<MetadataEntry<'static>, ByIndex>;
 
 pub(crate) struct ByIndex;
 
@@ -98,23 +100,31 @@ impl Entries {
         custom
     }
 
+    pub(crate) fn living(state: &MobState, entries: &[ReportedEntry]) -> Self {
+        let reported = SortedVec::from(Vec::with_capacity(entries.len()));
+        let mut living = Self::Living(LivingEntries::of(state), reported);
+        living.merge(entries);
+        living
+    }
+
     pub(crate) fn merge(&mut self, entries: &[ReportedEntry]) {
-        let Self::Custom(custom) = self else {
+        let (Self::Living(_, held) | Self::Custom(held)) = self else {
             return;
         };
         for reported in entries {
-            custom.insert(reported.entry.clone(), OnEqual::Replace);
+            held.insert(reported.entry.clone(), OnEqual::Replace);
         }
     }
 
     pub(crate) fn all(&self) -> Vec<MetadataEntry<'static>> {
         match self {
-            Self::Living(living) => {
+            Self::Living(living, reported) => {
                 let mut entries = Vec::new();
                 if living.dying {
                     entries.push(pose_entry(Pose::Dying));
                 }
                 entries.push(health_entry(living.health));
+                entries.extend(reported.iter().cloned());
                 entries
             }
             Self::Item(stack) => vec![item_entry(stack)],
@@ -129,7 +139,7 @@ impl Entries {
         restarting: EntryIndices,
     ) -> Vec<MetadataEntry<'static>> {
         match (self, sent) {
-            (Self::Living(now), Self::Living(sent)) => {
+            (Self::Living(now, reported), Self::Living(sent, sent_reported)) => {
                 let mut changed = Vec::new();
                 if now.dying != sent.dying {
                     changed.push(pose_entry(Pose::Dying));
@@ -137,21 +147,32 @@ impl Entries {
                 if now.health.to_bits() != sent.health.to_bits() {
                     changed.push(health_entry(now.health));
                 }
+                changed.extend(unsent(reported, sent_reported, restarting));
                 changed
             }
-            (Self::Custom(now), Self::Custom(sent)) => now
-                .iter()
-                .filter(|entry| restarting.contains(entry.index) || !sent.contains(entry))
-                .cloned()
-                .collect(),
+            (Self::Custom(now), Self::Custom(sent)) => unsent(now, sent, restarting).collect(),
             _ => self.all(),
         }
     }
 }
 
+fn unsent(
+    now: &ReportedEntries,
+    sent: &ReportedEntries,
+    restarting: EntryIndices,
+) -> impl Iterator<Item = MetadataEntry<'static>> {
+    now.iter()
+        .filter(move |entry| restarting.contains(entry.index) || !sent.contains(entry))
+        .cloned()
+}
+
 #[must_use]
-pub(crate) fn spawn_data(looks: &MobLooks, living: LivingEntries) -> Metadata<'static> {
-    let mut entries = Vec::with_capacity(3 + looks.type_entries.len());
+fn spawn_data(
+    looks: &MobLooks,
+    living: LivingEntries,
+    reported: &ReportedEntries,
+) -> Metadata<'static> {
+    let mut entries = Vec::with_capacity(3 + looks.type_entries.len() + reported.len());
     if living.dying {
         entries.push(pose_entry(Pose::Dying));
     }
@@ -169,6 +190,7 @@ pub(crate) fn spawn_data(looks: &MobLooks, living: LivingEntries) -> Metadata<'s
         });
     }
     entries.extend(looks.type_entries.iter().cloned());
+    entries.extend(reported.iter().cloned());
     Metadata(entries)
 }
 
@@ -192,8 +214,8 @@ pub(crate) fn spawn_extras(
     entries: &Entries,
     attributes: &SubjectAttributes,
 ) -> Result<Bytes> {
-    let living = match entries {
-        Entries::Living(living) => *living,
+    let (living, reported) = match entries {
+        Entries::Living(living, reported) => (*living, reported),
         Entries::Item(stack) => {
             return record(&ClientboundSetEntityData {
                 entity_id: id,
@@ -220,7 +242,7 @@ pub(crate) fn spawn_extras(
         &mut bytes,
         &ClientboundSetEntityData {
             entity_id: id,
-            metadata: spawn_data(looks, living),
+            metadata: spawn_data(looks, living, reported),
         },
     )?;
     attributes.write_spawn(id, &mut bytes)?;

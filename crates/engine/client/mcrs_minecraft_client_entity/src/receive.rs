@@ -15,11 +15,10 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
-use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{has_kind, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyData, ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
-    SyncedData,
+    BodyData, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, SyncedData,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -42,7 +41,7 @@ use crate::passengers::{on_set_passengers, remember_carried_player};
 use crate::receive_movement;
 use crate::remembered_vehicle::RememberedVehicle;
 use crate::tracked_velocity::TrackedVelocity;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, OrbTarget, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_body};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -103,12 +102,10 @@ fn on_add_entity(
         Motion::new(placement, packet.pos),
         Age::new(0),
         SyncedData {
-            body: BodyData::initial(client.kind),
+            body: BodyData::initial(client.kind).facing_id(packet.data.0),
             ..SyncedData::default()
         },
-        InSession(event.entity),
     ));
-    insert_kind(spawned.reborrow(), client.kind);
     let velocity = packet.movement.0;
     if client.is_simulated() {
         let start = BodyStart::new(BodyState {
@@ -118,9 +115,6 @@ fn on_add_entity(
         });
         spawn_body(spawned.reborrow(), client.kind, start);
         match client.kind {
-            EntityType::ExperienceOrb => {
-                spawned.insert((OrbTarget::default(), OrbTurn::default()));
-            }
             EntityType::Tnt => {
                 spawned.insert(Fuse::default());
             }
@@ -138,7 +132,7 @@ fn on_add_entity(
     if client.kind == EntityType::Player {
         spawned.insert(PlayerPoseTicks::default());
     }
-    if LivingKind::of(client.kind).is_some() {
+    if is_living(client.kind) {
         let head_yaw = match client.kind {
             EntityType::ArmorStand => packet.yaw,
             _ => packet.head_yaw,
@@ -150,9 +144,10 @@ fn on_add_entity(
     } else if !has_kind(client.kind) {
         tracing::debug!(
             kind = client.kind.as_static_str(),
-            "the entity type has no type data; the entity does not tick as a living entity"
+            "the entity type has no kind; the entity gets no kind component"
         );
     }
+    insert_kind(spawned.reborrow(), client.kind, InSession(event.entity));
     let spawned = spawned.id();
     if let Some(replaced) = entities.insert(client.network_id, spawned) {
         commands.entity(replaced).despawn();

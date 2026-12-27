@@ -6,8 +6,10 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
+use bevy_ecs::system::ParallelCommands;
 use bevy_ecs::system::Populated;
 use bevy_ecs::system::ReadOnlySystemParam;
 use bevy_ecs::system::Res;
@@ -26,6 +28,7 @@ use mcrs_minecraft_body_grid::PushOutcome;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_body_grid::push_entity;
+use mcrs_minecraft_body_grid::pushable_flags;
 use mcrs_minecraft_body_grid::pushes;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
@@ -43,16 +46,23 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_damage::Seat;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::Climbing;
+use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
+use mcrs_minecraft_entity_tick::FAST_LAVA_CURRENT;
+use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -62,11 +72,15 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_entity_tick::travel::climbable;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -74,10 +88,12 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
+use crate::BlockContacts;
 use crate::Body;
 use crate::CrowdCandidates;
 use crate::Expired;
@@ -89,16 +105,30 @@ use crate::Orientation;
 use crate::Rest;
 use crate::StirredTiles;
 use crate::Travel;
+use crate::block_contacts::ContactBody;
+use crate::block_contacts::ContactList;
 use crate::crowd_candidates::CrowdList;
-use crate::living_flags::{liveness, living_flags};
+use crate::liveness::liveness;
 use crate::motion_collection::MoverQueues;
-use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Crowding {
     pub rules: PushRules,
     pub damage_type: Option<u32>,
+}
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct LavaCurrent(pub f64);
+
+impl LavaCurrent {
+    pub const FAST: Self = Self(FAST_LAVA_CURRENT);
+}
+
+impl Default for LavaCurrent {
+    fn default() -> Self {
+        Self(LAVA_CURRENT)
+    }
 }
 
 pub trait BlockSource: ReadOnlySystemParam {
@@ -143,6 +173,7 @@ pub(crate) struct Stepped {
     id: Option<&'static MotionId>,
     timers: Option<&'static HurtTimers>,
     dying: Option<&'static Dying>,
+    marker: Option<Ref<'static, Marker>>,
 }
 
 #[derive(Default)]
@@ -164,7 +195,10 @@ pub(crate) struct PassParts<'w, 's> {
     drift: DriftParts<'w, 's>,
     grid: Res<'w, BodyGrid>,
     crowding: Res<'w, Crowding>,
+    lava_current: Res<'w, LavaCurrent>,
     crowds: ResMut<'w, CrowdCandidates>,
+    contacts: Option<ResMut<'w, BlockContacts>>,
+    commands: ParallelCommands<'w, 's>,
 }
 
 type ServerBodies<'w, 's> = Populated<
@@ -193,6 +227,48 @@ pub(crate) fn step_server_bodies<S: BlockSource>(
             tick: clock.0,
         },
     );
+}
+
+type ClimbingPlayers<'w, 's> = Populated<
+    'w,
+    's,
+    (
+        &'static Transform,
+        &'static PlayerGameMode,
+        Option<&'static PlayerFlying>,
+        &'static mut Gait,
+    ),
+    With<Player>,
+>;
+
+pub(crate) fn step_player_climb<S: BlockSource>(
+    source: StaticSystemParam<S>,
+    mut players: ClimbingPlayers,
+) {
+    S::lend(
+        &*source,
+        PlayerClimbPass {
+            players: &mut players,
+        },
+    );
+}
+
+struct PlayerClimbPass<'a, 'qw, 'qs> {
+    players: &'a mut ClimbingPlayers<'qw, 'qs>,
+}
+
+impl BlockPass for PlayerClimbPass<'_, '_, '_> {
+    fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables) {
+        let view = View::new(blocks, &NoBodies, tables);
+        for (transform, mode, flying, mut gait) in self.players.iter_mut() {
+            let climbing = mode.0 != GameMode::Spectator
+                && !flying.is_some_and(|flying| flying.0)
+                && climbable(view, transform.translation).is_some();
+            if gait.state().climbing != climbing {
+                gait.step().climbing = climbing;
+            }
+        }
+    }
 }
 
 pub(crate) fn step_viewer_bodies<S: BlockSource>(
@@ -314,8 +390,11 @@ impl PassParts<'_, '_> {
             drift,
             tick,
             crowding: &self.crowding,
+            lava_current: self.lava_current.0,
             grid: &self.grid,
             crowds: self.crowds.queues(),
+            contacts: self.contacts.as_deref().map(BlockContacts::queues),
+            commands: &self.commands,
         };
         (pass, buffers)
     }
@@ -323,6 +402,9 @@ impl PassParts<'_, '_> {
     fn recount(&mut self) {
         self.drift.recount();
         self.crowds.recount();
+        if let Some(contacts) = &mut self.contacts {
+            contacts.recount();
+        }
     }
 }
 
@@ -339,8 +421,11 @@ struct PassInput<'a, W> {
     drift: DriftInput<'a, W>,
     tick: u64,
     crowding: &'a Crowding,
+    lava_current: f64,
     grid: &'a BodyGrid,
     crowds: &'a PassQueue<CrowdList>,
+    contacts: Option<&'a PassQueue<ContactList>>,
+    commands: &'a ParallelCommands<'a, 'a>,
 }
 
 impl<'a, W> DriftInput<'a, W> {
@@ -416,6 +501,7 @@ fn step<W: CollisionWorld>(
         id,
         timers,
         dying,
+        marker,
     } = stepped;
     let Some((gait, orientation)) = living else {
         return drift(drifter, &step_body, age, &pass.drift, scratch, actions);
@@ -442,7 +528,9 @@ fn step<W: CollisionWorld>(
         awaken(rest.reborrow());
     }
     let start = *body.state();
-    let wake = written || reread || pass.drift.stirred.wakes(TileKey::at(start.position));
+    let remarked = marker.as_ref().is_some_and(DetectChanges::is_changed);
+    let wake =
+        written || reread || remarked || pass.drift.stirred.wakes(TileKey::at(start.position));
     let Some(cache) = pass.drift.section_cache(start.position, held) else {
         pass.drift.stay(entity, rest.reborrow(), wake, external);
         if id.is_some() {
@@ -453,7 +541,7 @@ fn step<W: CollisionWorld>(
     let attributes = attributes.map_or_else(MotionAttributes::default, |attributes| {
         MotionAttributes::of(attributes.instances())
     });
-    let flags = living_flags(liveness);
+    let flags = pushable_flags(row.pushable, liveness, gait.state());
     let path = outcome.path;
     let at = Stepping {
         entity,
@@ -467,7 +555,11 @@ fn step<W: CollisionWorld>(
         steering,
         attributes,
         no_gravity: no_gravity.get(),
-        travel: travel.state(),
+        travel: row.travel_gate.state(
+            travel.state(),
+            marker.is_some_and(|marker| marker.0),
+            no_gravity.get(),
+        ),
         wake,
         external,
     };
@@ -531,6 +623,12 @@ fn advance<W: CollisionWorld>(
     }
     if !gait.state().same_bits(&gait_before) {
         gait.set_changed();
+    }
+    let climbing = gait.state().climbing;
+    if at.kind.climb == ClimbRule::Wall && climbing != gait_before.climbing {
+        pass.commands.command_scope(|mut commands| {
+            commands.entity(at.entity).try_insert(Climbing(climbing));
+        });
     }
     if !rest.state().same_bits(&rest_before) {
         rest.set_changed();
@@ -676,9 +774,11 @@ fn simulate<W: CollisionWorld>(
             travel: at.travel,
             walks_on_powder_snow: false,
             liveness: at.liveness,
+            lava_current: pass.lava_current,
         }),
     };
     let kernel = tick_entity(view, pass.drift.side, moving, at.wake, actions, scratch);
+    record_contacts(at, cache, lent.body, pass, actions);
     actions.clear();
     if let Some(head_yaw_limit) = at.kind.head_yaw_limit {
         turn(at, lent, head_yaw_limit);
@@ -717,6 +817,31 @@ fn simulate<W: CollisionWorld>(
         pass.drift.moved(at.entity);
     }
     kernel
+}
+
+fn record_contacts<W: CollisionWorld>(
+    at: &Stepping<'_>,
+    cache: &SectionCache<'_, W>,
+    body: &BodyState,
+    pass: &PassInput<'_, W>,
+    actions: &[BlockAction],
+) {
+    let Some(contacts) = pass.contacts else {
+        return;
+    };
+    if actions.is_empty() && !body.fluid.path_lava {
+        return;
+    }
+    let contact = ContactBody {
+        entity: at.entity,
+        key: at.key,
+        path: MovePath {
+            start: at.start.position,
+            end: body.position,
+        },
+        fluid: body.fluid,
+    };
+    contacts.scope(|list| list.push(cache, contact, actions));
 }
 
 fn turn(at: &Stepping<'_>, lent: &mut Lent<'_, '_>, head_yaw_limit: f32) {

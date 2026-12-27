@@ -575,7 +575,8 @@ Press the key "forward". The player moves toward the camera.
   the pitch is 0, and the camera moves `0.15` blocks up along its up direction. A bed with no
   direction gives the yaw 0.
 - A passenger of a minecart that interpolates its own movement: the camera follows the
-  interpolated position of the minecart plus the seat offset and the eye filter value.
+  interpolated position of the minecart (CENTS-INTERP-007 of `client-entities.md`) plus the seat
+  offset and the eye filter value.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: low.
 

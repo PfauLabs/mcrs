@@ -440,7 +440,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium. Experiment: R3.
 
 ### RCH-TGT-002: The pick radius
 
-The client grows the box of each entity by its pick radius before the test. The pick radius is
+The client grows the box of each entity by its pick radius before the test (CBK-TGT-009 of
+`client-block-breaking.md`). The pick radius is
 1.0 for these entities:
 
 - an entity of the tag `#minecraft:redirectable_projectile`, except an arrow in the ground;

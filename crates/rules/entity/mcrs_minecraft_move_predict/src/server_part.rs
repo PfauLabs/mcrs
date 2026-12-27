@@ -58,6 +58,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
         flying: state.flight0,
         updates_fall: false,
         weaving: state.effects.weaving,
+        in_fluids: false,
     };
     let mut body = state.body;
     block_effects::apply(view, &context, &mut body, None, actions);

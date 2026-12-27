@@ -34,7 +34,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
+use mcrs_minecraft_client_world::frame_target::{Targets, pick};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_item_equipment::PiercingWeapon;
@@ -222,7 +222,7 @@ fn is_operator_block(blocks: &BlockDefinitions, state: BlockStateId) -> bool {
 }
 
 struct ClientWorld<'a, 'w, 's> {
-    targets: &'a Query<'w, 's, Targets, Pickable>,
+    targets: &'a Targets<'w, 's>,
     attacker: Option<Mut<'a, LocalMotion>>,
     attack_knockback: f32,
     counter: Option<Mut<'a, AttackCounter>>,
@@ -284,7 +284,7 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 sequence: VarInt(0),
             }),
             Outgoing::Attack(entity) => {
-                let Ok((_, target, ..)) = self.targets.get(entity) else {
+                let Ok((_, target, ..)) = self.targets.bodies.get(entity) else {
                     return;
                 };
                 self.connection.write_packet(&ServerboundAttack {
@@ -300,7 +300,7 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
             Outgoing::Spectate(entity) => {
                 let target = match entity {
                     None => 0,
-                    Some(entity) => match self.targets.get(entity) {
+                    Some(entity) => match self.targets.bodies.get(entity) {
                         Ok((_, target, ..)) => target.network_id.saturating_add(1),
                         Err(_) => return,
                     },
@@ -349,7 +349,7 @@ fn attack(
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
-    targets: Query<Targets, Pickable>,
+    targets: Targets,
 ) {
     let input = input.take().with(scripted.attack);
     let (transform, motion, attributes, mode, permission, counter, slots, selected, synced) =

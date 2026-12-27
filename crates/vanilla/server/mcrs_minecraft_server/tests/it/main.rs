@@ -19,7 +19,7 @@ mod block {
     mod block_entities;
     mod block_loot_addressing;
     mod block_place;
-    mod block_support;
+    pub(crate) mod block_support;
     mod falling_block;
     mod pick_block;
 }
@@ -70,15 +70,17 @@ mod mob {
     mod dead_targets;
     mod entity_replication;
     mod item_summon;
-    mod mob_ai;
+    pub(crate) mod mob_ai;
+    mod mob_kinds;
     pub(crate) mod mob_replication;
     pub(crate) mod pets;
     pub(crate) mod pig_watch;
 }
 mod player {
+    mod burning;
     mod death_drops;
     mod death_messages;
-    mod drowning;
+    pub(crate) mod drowning;
     mod flight;
     mod inventory;
     mod own_attributes;

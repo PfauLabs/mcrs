@@ -507,8 +507,9 @@ fn mouse(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_client_chat::{CommandTree, OnlinePlayers};
+    use mcrs_minecraft_client_chat::CommandTree;
     use mcrs_minecraft_client_session::JoinedGame;
+    use mcrs_minecraft_client_world::OnlinePlayers;
     use mcrs_minecraft_edit_box::Step;
     use mcrs_minecraft_gui_fixtures::gui_test_app::{hold, press};
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;

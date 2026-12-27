@@ -10,7 +10,8 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
-    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, SyncedData,
+    ClientEntityTick, InterpolationForm, Living, Motion, PacketPath, Placement, Rotation,
+    SyncedData,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::join::ServerProfile;
@@ -79,10 +80,12 @@ fn feed_local_player_tick(
     let yaw = transform.rotation.yaw();
     let pitch = transform.rotation.pitch();
     motion.snap(Placement::new(**previous, yaw, pitch));
+    let current = motion.current;
     motion.start(
+        current,
         Some(PacketPath::Linear(transform.translation)),
         Some(Rotation { yaw, pitch }),
-        1,
+        InterpolationForm::Path(1),
     );
     if living.head_yaw != yaw {
         living.head_yaw = yaw;

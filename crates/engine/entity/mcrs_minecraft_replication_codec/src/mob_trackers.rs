@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::delivery::Delivery;
 use crate::hold_set::HoldSet;
-use crate::mob_bundle::{Entries, LivingEntries};
+use crate::mob_bundle::Entries;
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
@@ -53,7 +53,7 @@ impl MobTrackers {
         let (looks, entries, spawn_data) = match &spawn.look {
             SpawnLook::Mob(looks) => (
                 looks.clone(),
-                Entries::Living(LivingEntries::of(&spawn.state)),
+                Entries::living(&spawn.state, &spawn.entries),
                 VarInt(0),
             ),
             SpawnLook::Item(stack) => {

@@ -15,13 +15,13 @@ use mcrs_minecraft_debug_value::PathCountdown;
 use mcrs_minecraft_debug_value::PathNode;
 use mcrs_minecraft_debug_value::PathRoute;
 use mcrs_minecraft_engine_dimension::DimensionPlugins;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
-use mcrs_minecraft_engine_mob::MobSpawned;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_mob_navigation::SearchTraces;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_player::Replicated;
 use mcrs_minecraft_engine_player::Visibility;
@@ -46,7 +46,7 @@ use mcrs_minecraft_wire::VarInt;
 use crate::pig_mind::pig_mind;
 
 const TYPES: [DebugType; 2] = [DebugType::GoalSelectors, DebugType::EntityPaths];
-const PIG: EntityId = EntityId(1);
+const PIG: EntityId = EntityId(2);
 
 fn scene() -> Errands {
     let mut errands = Errands::new(1);
@@ -69,7 +69,7 @@ fn scene() -> Errands {
 
 fn publish(errands: &mut Errands, entity: Entity) {
     let world = errands.scene.app.world_mut();
-    world.write_message(MobSpawned { entity });
+    world.entity_mut(entity).remove::<MotionId>();
 }
 
 fn subscribe(errands: &mut Errands, player: Entity, types: &[DebugType]) {
@@ -320,7 +320,7 @@ fn dbgv_plg_001_a_value_of_a_plugin_stays_until_the_plugin_changes_or_removes_it
     let entity = errands.scene.spawn(
         PIG,
         EntityUuid::from_u128(1),
-        mob_body(Errands::block([0, 0, 0]).bottom_centre()),
+        BodyStart::at(Errands::block([0, 0, 0]).bottom_centre()),
         EntityType::Cow,
     );
     for (case, act, expected) in cases {

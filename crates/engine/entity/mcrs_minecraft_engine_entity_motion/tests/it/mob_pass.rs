@@ -18,6 +18,7 @@ use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_body_grid::grid_row;
+use mcrs_minecraft_body_grid::pushable_flags;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageSource;
@@ -28,6 +29,9 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Body;
@@ -50,6 +54,8 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -57,14 +63,22 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Pushable;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_pose::Pose;
+use mcrs_voxel::BlockPos;
+use mcrs_voxel::BlockStateId;
 
 #[derive(Resource)]
 struct Ground(TestFixture);
@@ -117,17 +131,16 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
 }
 
 fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
+    spawn_kind(app, EntityType::Zombie, index, start)
+}
+
+fn spawn_kind(app: &mut App, entity_type: EntityType, index: u32, start: BodyStart) -> Entity {
     let key = EntityUuid::from_u128(u128::from(index));
     let id = MotionId(EntityId(index));
     let world = app.world_mut();
     let entity = world.spawn((id, Age::new(0))).id();
-    spawn_server_body(
-        world.commands().entity(entity),
-        key,
-        EntityType::Zombie,
-        start,
-    );
-    if let Some(bases) = mcrs_minecraft_entity::attribute_bases(EntityType::Zombie) {
+    spawn_server_body(world.commands().entity(entity), key, entity_type, start);
+    if let Some(bases) = mcrs_minecraft_entity::attribute_bases(entity_type) {
         spawn_attributes(
             world.commands().entity(entity),
             AttributeInstances::new(bases),
@@ -151,6 +164,95 @@ fn tick(app: &mut App) {
 
 fn body(app: &App, entity: Entity) -> BodyState {
     *app.world().get::<Body>(entity).expect("a mob").state()
+}
+
+#[test]
+fn phy_grv_020_a_spider_climbs_the_wall_it_touches_and_stops_when_the_wall_is_gone() {
+    let mut app = app(Crowding::default());
+    let wall = [BlockPos::new(-2, 64, 2), BlockPos::new(2, 80, 2)];
+    let mut ground = app.world_mut().resource_mut::<Ground>();
+    let stone = ground.0.blocks.stone;
+    ground
+        .0
+        .world
+        .fill(BlockPos::new(-2, 63, -2), BlockPos::new(2, 63, 4), stone);
+    ground.0.world.fill(wall[0], wall[1], stone);
+    let spider = spawn_kind(
+        &mut app,
+        EntityType::Spider,
+        1,
+        BodyStart::at(DVec3::new(0.5, 64.0, 1.2)),
+    );
+    app.world_mut().entity_mut(spider).insert(Steering {
+        input: MoveInput {
+            forward: 1.0,
+            ..MoveInput::default()
+        },
+        speed: 0.3,
+        ..Steering::default()
+    });
+    let ticks: Vec<BodyState> = (0..20)
+        .map(|_| {
+            tick(&mut app);
+            body(&app, spider)
+        })
+        .collect();
+    let contact = ticks
+        .iter()
+        .position(|body| body.flags.horizontal_collision)
+        .expect("the spider reaches the wall");
+    assert!(contact < 10, "{contact}");
+    let rise = (0.2 - 0.08) * f64::from(0.98_f32);
+    for pair in ticks[contact + 1..].windows(2) {
+        let [before, after] = pair else {
+            panic!("a window of two ticks");
+        };
+        assert!((after.velocity.y - rise).abs() < 1.0e-9, "{after:?}");
+        assert!(
+            (after.position.y - before.position.y - before.velocity.y).abs() < 1.0e-9,
+            "{before:?} {after:?}"
+        );
+    }
+    assert_eq!(app.world().get::<Climbing>(spider), Some(&Climbing(true)));
+    app.world_mut()
+        .resource_mut::<Ground>()
+        .0
+        .world
+        .fill(wall[0], wall[1], BlockStateId::AIR);
+    tick(&mut app);
+    assert_eq!(app.world().get::<Climbing>(spider), Some(&Climbing(false)));
+}
+
+#[test]
+fn phy_ord_012_a_body_on_a_climbable_block_is_not_pushed() {
+    let mut app = app(Crowding::default());
+    let mut ground = app.world_mut().resource_mut::<Ground>();
+    let scaffolding = ground.0.blocks.scaffolding;
+    ground.0.world.set(BlockPos::new(0, 64, 0), scaffolding);
+    let climber = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
+    let player = EntityUuid::from_u128(100);
+    app.world_mut().spawn((
+        Player,
+        Owner(PlayerSession(1)),
+        player,
+        Transform::from_translation(DVec3::new(0.5, 64.0, 0.5)),
+        PlayerGameMode(GameMode::Survival),
+        Pose::Standing,
+    ));
+    tick(&mut app);
+    let other = mob(&mut app, 2, DVec3::new(1.1, 64.0, 0.5));
+    tick(&mut app);
+    assert_eq!(body(&app, climber).velocity.x, 0.0);
+    assert!(body(&app, other).velocity.x > 0.0);
+    let grid = app.world().resource::<BodyGrid>();
+    let flags = grid
+        .tile(TileKey::new(0, 0, 0))
+        .rows()
+        .iter()
+        .find(|row| row.key == player)
+        .expect("the player is in the grid")
+        .flags;
+    assert!(!flags.contains(GridFlags::PUSHABLE), "{flags:?}");
 }
 
 #[test]
@@ -233,20 +335,20 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     ), (With<Gait>, With<EntityType>)>())
     .iter(world)
     .map(|(key, body, outcome, id, attributes, dying)| {
-        let flags = if dying {
-            GridFlags::empty()
+        let liveness = if dying {
+            Liveness::Dying
         } else {
-            GridFlags::PUSHABLE
+            Liveness::Alive
         };
         let scale = attributes.instances().value_or_default(Attribute::Scale);
         grid_row(
             *key,
             body.state(),
             outcome.path,
-            &MotionRow::zombie(),
+            &motion_row(EntityType::Zombie).expect("a zombie has a motion row"),
             scale,
             id.0,
-            flags,
+            pushable_flags(Pushable::Living, liveness, &GaitState::default()),
         )
     })
     .collect();
@@ -499,6 +601,7 @@ fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
 
 #[test]
 fn a_body_at_rest_for_a_step_shows_no_change() {
+    const TICKS_UNTIL_A_MOB_RESTS: u32 = 21;
     let mut app = app(Crowding::default());
     let still = DVec3::new(0.5, 64.0, 0.5);
     let zombie = mob(&mut app, 1, still);
@@ -517,7 +620,7 @@ fn a_body_at_rest_for_a_step_shows_no_change() {
         },
     );
     app.world_mut().flush();
-    for _ in 0..10 {
+    for _ in 0..TICKS_UNTIL_A_MOB_RESTS {
         tick(&mut app);
     }
     let changes = |app: &App, entity: Entity| {

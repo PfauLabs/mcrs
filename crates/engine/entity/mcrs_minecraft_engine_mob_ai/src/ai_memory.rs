@@ -16,6 +16,7 @@ use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_motion_state::fluid_jump_threshold;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AiStep {
@@ -64,6 +65,8 @@ impl AiMemory {
             (sensed.alive, MobFlags::ALIVE),
             (sensed.body.flags.on_ground, MobFlags::ON_GROUND),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
+            (sensed.body.fluid.in_water(), MobFlags::IN_WATER),
+            (sensed.body.fluid.in_lava(), MobFlags::IN_LAVA),
         ];
         let flags = marks
             .into_iter()
@@ -73,6 +76,8 @@ impl AiMemory {
             key: sensed.key,
             position,
             eye_height: sensed.eye_height,
+            water_height: sensed.body.fluid.water_height,
+            jump_threshold: fluid_jump_threshold(sensed.eye_height),
             flags,
             idle_time: self.idle_time,
             damage,

@@ -5,15 +5,11 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::on_message;
-use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
-use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
 use mcrs_minecraft_engine_entity_motion::{Body, Still};
-use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
@@ -22,16 +18,13 @@ use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Appearance;
+use crate::NetworkIdPlugin;
 use crate::PublishedTile;
 use crate::assign_ids::Assigned;
-use crate::assign_ids::assign_ids;
 use crate::departures::Departures;
 use crate::departures::depart;
 use crate::mob_news::MobNews;
 use crate::mob_news::take_mob_news;
-use crate::network_ids::NetworkIds;
-use crate::network_ids::forget_network_id;
-use crate::network_ids::remember_network_id;
 use crate::publish_entity_data::{
     ids_assigned, publish_entity_data, read_entry_components, read_spawn_entries,
 };
@@ -50,6 +43,9 @@ impl Plugin for EntityMotionReplicationPlugin {
         if !app.is_plugin_added::<EntityDataPlugin>() {
             app.add_plugins(EntityDataPlugin);
         }
+        if !app.is_plugin_added::<NetworkIdPlugin>() {
+            app.add_plugins(NetworkIdPlugin);
+        }
         app.register_required_components_with::<Still, Appearance>(|| Appearance {
             look: SpawnLook::Custom { data: 0 },
         });
@@ -58,15 +54,11 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
         app.init_resource::<MobNews>();
-        app.init_resource::<NetworkIds>();
-        app.add_message::<MobSpawned>();
         app.add_message::<MobSwung>();
         app.init_resource::<TileEvents>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
         app.add_observer(depart);
-        app.add_observer(remember_network_id);
-        app.add_observer(forget_network_id);
         app.configure_sets(
             FixedUpdate,
             MotionPublish.in_set(TickSet::Project).after(MobPublish),
@@ -75,18 +67,8 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.configure_sets(FixedUpdate, MobPublish.after(DamageSet::Clamp));
         app.add_systems(
             FixedUpdate,
-            assign_ids
-                .run_if(resource_exists::<EntityIdCounter>)
-                .in_set(MotionRelease),
-        );
-        app.add_systems(
-            FixedUpdate,
             take_mob_news
-                .run_if(
-                    on_message::<MobSpawned>
-                        .or_else(on_message::<MobSwung>)
-                        .or_else(on_message::<Damaged>),
-                )
+                .run_if(on_message::<MobSwung>.or_else(on_message::<Damaged>))
                 .in_set(MobPublish),
         );
         app.add_systems(

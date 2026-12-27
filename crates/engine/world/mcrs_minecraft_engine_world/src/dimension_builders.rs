@@ -13,6 +13,7 @@ pub struct DimensionBuild<'a> {
     pub dimension: &'a ResourceKeyBuf<Dimension>,
     pub type_config: DimensionTypeConfig,
     pub has_sky_light: bool,
+    pub has_fast_lava: bool,
 }
 
 pub type DimensionBuilder =

@@ -15,6 +15,7 @@ mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 glam = { workspace = true, features = ["std"] }
@@ -22,4 +23,5 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_trig.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true

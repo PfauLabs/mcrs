@@ -17,4 +17,5 @@ mod teleport;
 pub use damage::HitMob;
 pub use gamemode::SetGameMode;
 pub use plugin::VanillaCommandsPlugin;
+pub use summon::{SummonedMob, summon_mob};
 pub use teleport::{Facing, Teleport, TeleportPlayer};

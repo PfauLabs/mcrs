@@ -515,10 +515,10 @@ navigation sets `N` at the end of the tick of the mob, after the AI of the mob. 
 adds or removes the modifier, the navigation sets `N` at once. Between these times, `N` does not
 follow `L`. The times of `N` and the effect of an explicit `L` come from the reference only.
 
-The follow range of a zombified piglin is not constant. Its base value is 35. A spawn adds a random
-bonus to the base, and on a high local difficulty a second bonus can multiply the value by 2 to
-2.5 (`natural-spawning.md`). An experiment gives the values in the farm: from 31.1 to 94.3, so `B` is from
-498 to 1508. Only 1 % of the piglins have `B = 560`.
+The follow range of a zombified piglin is not constant. Its base value is 35. The first spawn setup adds
+a random bonus to the base (`entity-tracking.md`, TRK-SUM-008). On a high local difficulty, a second
+bonus can multiply the value by 2 to 2.5 (the zombie bonuses of TRK-DEV-001). An experiment gives the
+values in the farm: from 31.1 to 94.3, so `B` is from 498 to 1508. Only 1 % of the piglins have `B = 560`.
 
 **PATH-SRC-002** (`source_suggested`, semantic, confidence: medium). A search keeps one node for each
 block position that it reads. A node has these fields:
@@ -1435,11 +1435,6 @@ This server keeps these behaviours of the reference. A test must not report them
 
 ## 14. Unresolved
 
-- **U1**: the follow range of a spawned zombified piglin depends on the spawn bonuses. Step G3 must
-  state them in `natural-spawning.md`: a bonus of the base by a factor `1 + t`, with `t` from a
-  triangle distribution of width 0.11485 around 0, and a second factor `1 + u` when `u = r × 1.5 ×
-  m` is more than 1. Here `r` is a random value in `[0, 1)` and `m` is the special multiplier of the
-  local difficulty.
 - **U5**: no rule states the sun rule of a ground navigation. A mob that avoids the sun, and that is
   not under the open sky, cuts its path before the first node under the open sky. The reference
   applies this rule at each request, as it does the cauldron rule (PATH-DEV-007). A goal sets the

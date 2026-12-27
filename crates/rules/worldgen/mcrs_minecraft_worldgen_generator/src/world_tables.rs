@@ -2,7 +2,6 @@ use fixedbitset::FixedBitSet;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use mcrs_minecraft_biome::TemperatureModifier;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::{ParameterLists, parameter_lists_of};
 use mcrs_minecraft_biome::source::BiomeSource;
@@ -328,16 +327,7 @@ fn feature_sources(registries: &Registries) -> Option<FeatureSources> {
     let climate = registries
         .registry::<BiomeFile>()?
         .iter()
-        .map(|(_, name, biome)| {
-            (
-                name.clone(),
-                BiomeClimate {
-                    base_temperature: biome.temperature,
-                    frozen: biome.temperature_modifier == Some(TemperatureModifier::Frozen),
-                    has_precipitation: biome.has_precipitation,
-                },
-            )
-        })
+        .map(|(_, name, biome)| (name.clone(), BiomeClimate::from(biome)))
         .collect();
     Some(FeatureSources {
         loaded,

@@ -27,6 +27,7 @@ use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -34,18 +35,18 @@ use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::motion_row;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
-use mcrs_minecraft_physics_fixtures::item_row;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -175,22 +176,33 @@ fn bench_resolve(c: &mut Criterion) {
     }
 }
 
-fn bench_entities(c: &mut Criterion) {
-    let blocks = TestBlocks::new();
-    let tables = Tables::new(blocks.table.clone());
-    let floor = 20;
-    let world = DenseWorld::new(&tables.collision, |_, y, _| {
+fn flat_world(blocks: &TestBlocks, tables: &Tables, floor: i32) -> DenseWorld {
+    DenseWorld::new(&tables.collision, |_, y, _| {
         if y == floor {
             blocks.stone
         } else {
             BlockStateId::AIR
         }
-    });
+    })
+}
+
+fn bench_entities(c: &mut Criterion) {
+    let blocks = TestBlocks::new();
+    let tables = Tables::new(blocks.table.clone());
+    let floor = 20;
+    let world = flat_world(&blocks, &tables, floor);
     let view = View::new(&world, &NoBodies, &tables);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
     let key = EntityUuid::from_u128(0);
-    let walker_row = MotionRow::zombie();
+    let rows = [EntityType::Zombie, EntityType::Item].map(motion_row);
+    assert!(
+        rows.iter().all(Option::is_some),
+        "a zombie and an item move"
+    );
+    let [Some(walker_row), Some(item_row)] = rows else {
+        return;
+    };
     let walker = BodyState {
         position: DVec3::new(20.5, f64::from(floor + 1), 20.5),
         velocity: DVec3::new(0.1, -0.0784, 0.05),
@@ -230,6 +242,7 @@ fn bench_entities(c: &mut Criterion) {
                         travel: TravelState::default(),
                         walks_on_powder_snow: false,
                         liveness: Liveness::Alive,
+                        lava_current: LAVA_CURRENT,
                     }),
                 }),
                 true,
@@ -238,7 +251,6 @@ fn bench_entities(c: &mut Criterion) {
             )
         });
     });
-    let item_row = item_row();
     let item = BodyState {
         position: DVec3::new(32.5, 50.0, 32.5),
         velocity: DVec3::new(0.01, 0.2, -0.01),
@@ -276,13 +288,7 @@ fn bench_player(c: &mut Criterion) {
     let blocks = TestBlocks::new();
     let tables = Tables::new(blocks.table.clone());
     let floor = 20;
-    let world = DenseWorld::new(&tables.collision, |_, y, _| {
-        if y == floor {
-            blocks.stone
-        } else {
-            BlockStateId::AIR
-        }
-    });
+    let world = flat_world(&blocks, &tables, floor);
     let view = View::new(&world, &NoBodies, &tables);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();

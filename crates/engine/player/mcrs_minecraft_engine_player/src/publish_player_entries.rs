@@ -7,12 +7,15 @@ use bevy_ecs::system::{Local, Query, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{Dying, Health};
+use mcrs_minecraft_engine_entity_data::OnFire;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{Metadata, MetadataEntry};
-use mcrs_minecraft_protocol_field::entity_data_index::{SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT};
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    SHARED_FLAG_ON_FIRE, SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT,
+};
 use mcrs_minecraft_replication::{
     PlayerData, PlayerEntries, air_entry, health_entry, main_arm_entry, shared_flags_entry,
     skin_parts_entry,
@@ -32,6 +35,7 @@ pub struct PublishPlayerEntries;
 #[derive(QueryData)]
 pub(crate) struct EntrySources {
     pose: &'static Pose,
+    on_fire: Option<Ref<'static, OnFire>>,
     shift: Ref<'static, ShiftKey>,
     sprinting: Ref<'static, PlayerSprinting>,
     health: Option<Ref<'static, Health>>,
@@ -44,6 +48,7 @@ pub(crate) type EntrySourceChanged = (
     With<Owner>,
     Or<(
         Changed<Pose>,
+        Changed<OnFire>,
         Changed<ShiftKey>,
         Changed<PlayerSprinting>,
         Changed<Health>,
@@ -64,6 +69,9 @@ impl EntrySourcesItem<'_, '_> {
         if let Some(info) = &self.info {
             entries.main_arm = info.main_arm;
             entries.skin_parts = info.displayed_skin_parts;
+        }
+        if self.on_fire.as_ref().is_some_and(|on_fire| on_fire.0) {
+            entries.shared_flags |= SHARED_FLAG_ON_FIRE;
         }
         if self.shift.0 {
             entries.shared_flags |= SHARED_FLAG_SHIFT;
@@ -96,7 +104,9 @@ impl EntrySourcesItem<'_, '_> {
             skin_parts,
         } = self.entries();
         let owed = |changed: bool| changed || reason == Reason::Entered;
-        let flags_changed = self.shift.is_changed() || self.sprinting.is_changed();
+        let flags_changed = self.shift.is_changed()
+            || self.sprinting.is_changed()
+            || self.on_fire.as_ref().is_some_and(Ref::is_changed);
         let air_changed = self.air.as_ref().is_some_and(Ref::is_changed);
         let health_changed = self.health.as_ref().is_some_and(Ref::is_changed);
         let info_changed = self.info.as_ref().is_some_and(Ref::is_changed);

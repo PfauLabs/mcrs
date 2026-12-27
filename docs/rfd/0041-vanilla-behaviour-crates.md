@@ -158,7 +158,7 @@ each item from the file lists of RFD 36.
 | `forceload.rs`, `gamemode.rs`, `teleport.rs`, `data.rs`, `select.rs` | items of `engine_player` and `engine_world` | the floor |
 | `damage.rs`, `kill.rs`, `mob_hit.rs` | `PendingHits`, `DamageRequest` | the floor: `engine_damage` |
 | `attribute.rs` | `MobAttributes`, `AttributeEdit` | `engine_mob_attributes` |
-| `summon.rs` | `MobSpawnRequest`, `ItemSpawnRequest` | the floor, and `vanilla_item_entity` with 6 crates below it |
+| `summon.rs` | `mob_body`, `first_setup`, `ItemSpawnRequest` | the floor, `engine_physics`, and `vanilla_item_entity` with 6 crates below it |
 | `locate.rs` | the generator and the structures | the 16 crates of the feature `locate` |
 
 The floor is the tree of `vanilla_command_set`. After RFD 36 it loses `engine_host`,

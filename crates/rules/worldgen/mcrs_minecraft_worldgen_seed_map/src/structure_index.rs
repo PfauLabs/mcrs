@@ -9,7 +9,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use glam::IVec3;
-use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_biome::biome_climate::{BiomeClimate, is_warm_enough_to_rain};
 use mcrs_minecraft_biome::climate::TargetPoint;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
@@ -894,6 +894,6 @@ impl SiteWorld for View<'_> {
         self.index
             .climate
             .get(usize::from(biome))
-            .is_some_and(|climate| temperature(climate, pos.into(), sea_level) < RAIN_TEMPERATURE)
+            .is_some_and(|climate| !is_warm_enough_to_rain(climate, pos.into(), sea_level))
     }
 }

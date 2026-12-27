@@ -6,6 +6,7 @@ use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
 use crate::player_order::{OrderedPlayer, obey_orders};
+use crate::yield_uuid::yield_uuid;
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{
     any_component_removed, any_match_filter, on_message, resource_exists,
@@ -14,6 +15,7 @@ use bevy_ecs::schedule::common_conditions::{
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_columns::SaveRequest;
+use mcrs_minecraft_engine_dimension::EntityIndex;
 use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
@@ -35,6 +37,8 @@ impl Plugin for PlayerFlowPlugin {
         app.init_resource::<DefaultGameMode>();
         app.init_resource::<persistence::PlayerSaveQueue>();
         app.init_resource::<DimPlayerIndex>();
+        app.init_resource::<EntityIndex>();
+        app.add_observer(yield_uuid);
         app.add_message::<ChangeDimensionRequest>();
         app.add_message::<PlayerTransfer>();
         app.add_message::<EnterLevel>();

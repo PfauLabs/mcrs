@@ -194,14 +194,14 @@ These values are derived at each read, and no component holds them:
 
 - `MotionAttributes` and `MotionEffects`, which the kernel takes. The pass builds them for each
   step from `Attributes` and the active effects.
-- The motion row of a body: `motion_row` of `mcrs_minecraft_engine_entity_motion`, from the entity
+- The motion row of a body: `motion_row` of `mcrs_minecraft_motion_state`, from the entity
   type.
 - `HitGate` and `Defence`, which the builder `Defences` makes at each hit.
 - The max health: one function `max_health` over the attribute instances.
 - The step test `ticked` over `Ref<Age>`.
 
 These are temporal facts, which are messages: `Damaged`, `Died`, `AttributeChanged`,
-`EntityDamaged` on the client, `MobSpawned`, `MobSwung`, and `StepFact` with its feature.
+`EntityDamaged` on the client, `MobSwung`, and `StepFact` with its feature.
 
 These are requests: the hit lists `PendingHits` and `CommandHits`, `BodyRequest`, the player
 request, the health request, and the local request of the client. `AttributeEdit` is an event: its
@@ -438,7 +438,7 @@ the instance at the read, with no cache (PHY-ATT-001).
 - `AttributeChanged` is a fact for each edit. Two edits of one instance in a tick send two
   messages. A reader that needs a set of instances sorts and removes the duplicates once.
 
-**The motion row.** `motion_row` of `mcrs_minecraft_engine_entity_motion` is the one table of the
+**The motion row.** `motion_row` of `mcrs_minecraft_motion_state` is the one table of the
 motion facts of an entity type. It gives the row at each step, and no component holds it.
 
 - The dimensions of a row come from the type data table of `mcrs_minecraft_entity`. A row does

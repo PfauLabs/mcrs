@@ -16,6 +16,7 @@ use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_voxel::BlockPos;
 
+use crate::float::float_jumps;
 use crate::goal_names;
 use crate::look_around::LookAroundGoal;
 use crate::look_at_player::LookAtPlayerGoal;
@@ -112,6 +113,14 @@ impl MobAi for FarmAnimalGoals {
         } else {
             Panic::Calm
         });
+    }
+
+    fn holds_jump<W, P>(&self, turn: &Turn<'_, W, P>) -> bool
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        float_jumps(turn)
     }
 }
 

@@ -47,13 +47,13 @@ impl MobGoalAppExt for App {
         }
         let goal = KeyedGoal { key, spec };
         self.add_observer(move |insert: On<Insert<G>>, mut commands: Commands| {
-            commands
-                .entity(insert.event().entity)
-                .queue(move |mut mob: EntityWorldMut| {
+            commands.entity(insert.event().entity).queue_silenced(
+                move |mut mob: EntityWorldMut| {
                     if mob.contains::<G>() {
                         give_goal(&mut mob, goal, registration);
                     }
-                });
+                },
+            );
         })
         .add_observer(
             move |remove: On<Remove<G>>,

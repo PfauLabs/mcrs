@@ -1,6 +1,5 @@
 use std::sync::{Arc, OnceLock};
 
-use mcrs_minecraft_biome::TemperatureModifier;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_registries::{Registries, Registry, Resolver, Tags};
@@ -35,11 +34,7 @@ pub fn corpus_climate() -> Option<&'static Arc<[BiomeClimate]>> {
     }
     let climate: Arc<[BiomeClimate]> = corpus_biomes()?
         .iter()
-        .map(|(_, _, biome)| BiomeClimate {
-            base_temperature: biome.temperature,
-            frozen: biome.temperature_modifier == Some(TemperatureModifier::Frozen),
-            has_precipitation: biome.has_precipitation,
-        })
+        .map(|(_, _, biome)| BiomeClimate::from(biome))
         .collect();
     Some(CLIMATE.get_or_init(|| climate))
 }

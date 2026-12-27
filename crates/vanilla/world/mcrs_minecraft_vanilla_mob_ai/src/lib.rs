@@ -1,4 +1,5 @@
 mod farm_animal_goals;
+mod float;
 mod goal_names;
 mod look_around;
 mod look_at_player;

@@ -72,7 +72,7 @@ confidence, for example `(source_suggested, semantic, confidence: medium)`. The 
   this document uses.
 - The game rules `fire_damage`, `drowning_damage` and `freeze_damage` of
   `assets/mcrs/registry_definition/game_rule.json`. DMG-PLR-001 states what they do.
-- `entity-damage.md`, Appendix A: the fire-immune types.
+- `entity-damage.md`, DMG-ATT-004: the fire-immune property of an entity.
 - `entity-physics.md`: PHY-GRV-014 (the contact test), PHY-RCH-007 (the blocks with an inside
   action), PHY-INP-021 (the blocks that cause suffocation) and PHY-ORD-001, PHY-ORD-002 (the tick).
 - `command-weather.md`: the rain strength.
@@ -147,9 +147,8 @@ The tag `undead` contains the tags `skeletons` and `zombies`, `wither` and `phan
 `zombified_piglin`, `zoglin`, `drowned`, `husk`, `zombie_nautilus` and `frostbite`. Thus each of
 these types is immune to freezing. The item tag
 `freeze_immune_wearables` contains `leather_boots`, `leather_leggings`, `leather_chestplate`,
-`leather_helmet` and `leather_horse_armor`. The fire-immune property is not a tag. It is data of
-the entity type. `entity-damage.md`, Appendix A lists it, and U2 of that document records the
-gap.
+`leather_helmet` and `leather_horse_armor`. The fire-immune property is not a tag.
+`entity-damage.md`, DMG-ATT-004, states it.
 
 ## 2. Fire and lava
 
@@ -213,6 +212,9 @@ order:
 3. Do a hit of the type `in_fire` with the amount 1.0 for `fire` and 2.0 for `soul_fire`. A
    fire-immune entity does this step too, and the hit is rejected (DMG-HIT-001 step 3).
 
+An entity that touches `fire` and `soul_fire` in one tick takes a hit for each block. The cooldown
+(DMG-HIT-003) makes the health loss of the two hits equal to one hit of the larger amount.
+
 The ignition of step 2 sets the fire ticks to at least 160. Thus the random increase is visible
 only when the fire ticks were 160 or more before.
 
@@ -259,7 +261,7 @@ Rain at a block means all these conditions:
 
 - the dimension has weather, and its rain strength is more than 0.2 (`command-weather.md`);
 - the block can see the sky;
-- no block with the property "blocks motion" is above the block;
+- the block and each block above it do not have the property "blocks motion" and hold no fluid;
 - the biome gives rain, and not snow, at that position.
 
 A negative value stays unchanged, so the clear does not remove the grace of ENV-FIR-005. When the
@@ -278,7 +280,7 @@ and the entity can change that position. U8 records the rule of spawn protection
 **ENV-FIR-008** (`source_suggested`, semantic, confidence: high). Fire resistance and fire
 immunity act at the hit. They do not act at the ignition.
 
-- A fire-immune type is never burning (ENV-FIR-001, ENV-FIR-002). Its box can touch fire and lava
+- A fire-immune entity is never burning (ENV-FIR-001, ENV-FIR-002). Its box can touch fire and lava
   with no ignition. A hit with the tag `is_fire` is rejected (DMG-HIT-001 step 3).
 - An entity with the effect `fire_resistance` is not fire-immune. It ignites, burns, shows the
   burning flag and can be extinguished. Each hit with the tag `is_fire` is rejected
@@ -445,7 +447,8 @@ stuck multiplier of PHY-GRV-014. Then it does a hit of the type `sweet_berry_bus
 1.0, when both conditions are true:
 
 - the property `age` of the block is not 0;
-- in the last tick the entity moved by 0.003 or more along the x axis or the z axis.
+- in this tick, before the block effects step, the entity moved by 0.003 or more along the x axis or
+  the z axis.
 
 An entity that does not move in a bush takes no hit. A bush with `age` 0 never hits.
 
@@ -628,8 +631,6 @@ They give the entity data entry 1 (the air supply) and the entry 9 (the health) 
   No artefact lists it. The mob documents can extend it.
 - **U5.** The maximum air supply of a type is data of the entity type. No artefact gives it. The
   table of ENV-AIR-001 comes from the reference and covers the types in the corpus.
-- **U6.** The fire-immune property has no artefact (U2 of `entity-damage.md`). ENV-FIR-008 uses
-  its Appendix A.
 - **U7.** The age that sets the phase of ENV-FRZ-003 resets at a load. It is not known whether a
   player, a respawn or a change of dimension also resets it.
 - **U8.** The rule of spawn protection can stop a player from clearing `powder_snow` in

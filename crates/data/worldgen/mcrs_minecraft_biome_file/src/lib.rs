@@ -1,6 +1,7 @@
 use mcrs_minecraft_registries::IdSet;
 use serde::{Deserialize, Serialize, Serializer};
 
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::{BiomeEffects, DecorationStep, GrassColorModifier, TemperatureModifier};
 use mcrs_minecraft_codec::HexRgb;
 use mcrs_minecraft_environment_attribute::attribute_id::{self, Attribute};
@@ -95,6 +96,16 @@ impl From<&BiomeFile> for NetworkBiome {
             temperature_modifier: biome.temperature_modifier,
             attributes: biome.attributes.filter_syncable(),
             effects: biome.effects.clone(),
+        }
+    }
+}
+
+impl From<&BiomeFile> for BiomeClimate {
+    fn from(biome: &BiomeFile) -> Self {
+        BiomeClimate {
+            base_temperature: biome.temperature,
+            frozen: biome.temperature_modifier == Some(TemperatureModifier::Frozen),
+            has_precipitation: biome.has_precipitation,
         }
     }
 }

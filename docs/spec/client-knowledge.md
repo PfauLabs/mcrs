@@ -589,18 +589,19 @@ Provenance: `design`, third-party. Kind: semantic. Confidence: medium. Experimen
 ### CK-ENT-004: The interpolation length of each type
 
 Step 4 of CK-ENT-003 uses the interpolation length `N` of the type of the entity, from the table of
-CENTS-INTERP-005 of `client-entities.md`. For a type whose `N` that rule does not state, step 4 uses
-`entity_settle_ticks` (section 0.5). Without step 4, the box only grows. Thus a value larger than
-the true `N` gives a wider box, and it is never wrong (CK-UNC-004). The default of 20 is such a
-wider bound for each type whose true `N` is 20 or less.
+CENTS-INTERP-005 of `client-entities.md`. A type with the form "none" there has `N` = 0. When the
+reader does not know the `N` of a display, step 4 uses `entity_settle_ticks` (section 0.5). Without
+step 4, the box only grows. Thus a value larger than the true `N` gives a wider box, and it is never
+wrong (CK-UNC-004). The default of 20 is such a wider bound for each true `N` of 20 or less.
 
 The entity is not settled while the tick rate of the client is frozen. It is also not settled while
 the entity can be outside the ticking area of the client.
 
 The box of CK-ENT-003 contains the view only of a type that the client moves by the rules of
 section 4 of `client-entities.md` alone. The client also moves some types with their own step,
-for example the simulated entities of section 16 of that document and the projectiles. For such a
-type, each position in the entity view is an unknown value (CK-UNC-005).
+for example the simulated entities of section 16 of that document, the projectiles, and a minecart
+with the experimental movement (CENTS-INTERP-007). For such a type, each position in the entity view
+is an unknown value (CK-UNC-005).
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 

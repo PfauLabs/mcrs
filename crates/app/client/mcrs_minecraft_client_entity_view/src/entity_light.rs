@@ -1,7 +1,7 @@
 use bevy::ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_visual::{BodyTicks, ClientEntity, Motion, SyncedData};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos};
@@ -32,18 +32,24 @@ pub(crate) fn write_entity_light(
             &ClientEntity,
             &Motion,
             &SyncedData,
+            &BodyTicks,
             Option<&mut LightSampledAt>,
             Option<&mut EntityLight>,
         ),
         (
             Without<HostLight>,
-            Or<(Changed<Motion>, Changed<SyncedData>, Without<EntityLight>)>,
+            Or<(
+                Changed<Motion>,
+                Changed<SyncedData>,
+                Changed<BodyTicks>,
+                Without<EntityLight>,
+            )>,
         ),
     >,
     mut commands: Commands,
 ) {
-    for (entity, client, motion, data, sampled_at, light) in &mut entities {
-        let at = eye_block(motion.current.position, client.eye_height(data));
+    for (entity, client, motion, data, ticks, sampled_at, light) in &mut entities {
+        let at = eye_block(motion.current.position, client.eye_height(data, *ticks));
         match (sampled_at, light) {
             (Some(mut sampled_at), Some(mut light)) => {
                 if sampled_at.0 != at {

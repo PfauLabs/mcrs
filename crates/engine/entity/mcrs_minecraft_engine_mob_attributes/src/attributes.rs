@@ -8,7 +8,8 @@ pub struct Attributes {
 }
 
 impl Attributes {
-    pub(crate) const fn new(instances: AttributeInstances) -> Self {
+    #[must_use]
+    pub const fn new(instances: AttributeInstances) -> Self {
         Self { instances }
     }
 
