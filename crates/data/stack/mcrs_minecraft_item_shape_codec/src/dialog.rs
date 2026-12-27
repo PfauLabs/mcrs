@@ -1,3 +1,5 @@
+use core::marker::PhantomData;
+
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
 use alloc::format;
@@ -21,8 +23,6 @@ use serde::de::value::StrDeserializer;
 use serde::ser::{Error as _, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
-
-use crate::ComponentPatchFile;
 
 pub enum DialogPart<'a> {
     Text(&'a mut Text),
@@ -88,6 +88,27 @@ type Columns = Bounded<1, { i32::MAX }, 2>;
 type MaxLength = Bounded<1, { i32::MAX }, 32>;
 type Positive = Bounded<1, { i32::MAX }, 1>;
 type Height = Bounded<1, 512, 1>;
+
+macro_rules! validated_dialog {
+    ($name:ident) => {
+        impl<'de, C> Deserialize<'de> for $name<C>
+        where
+            C: Deserialize<'de>,
+        {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = <$name<C>>::deserialize(deserializer)?;
+                value.validate().map_err(D::Error::custom)?;
+                Ok(value)
+            }
+        }
+
+        impl<C: Serialize> Serialize for $name<C> {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                <$name<C>>::serialize(self, serializer)
+            }
+        }
+    };
+}
 
 macro_rules! validated_part {
     ($name:ident) => {
@@ -202,39 +223,62 @@ impl<'de> Deserialize<'de> for Description {
     }
 }
 
-fn item_template<'de, D: Deserializer<'de>>(d: D) -> Result<ItemHover, D::Error> {
-    #[derive(Deserialize)]
-    struct Template {
-        id: ResourceLocationBuf,
-        #[serde(default, deserialize_with = "cut_bounded")]
-        count: Bounded<1, 99, 1>,
-        #[serde(default)]
-        components: ComponentPatchFile,
-    }
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct BodyItem<C = NbtCompound> {
+    pub stack: ItemHover,
+    components: PhantomData<C>,
+}
 
-    let value = DataValue::deserialize(d)?;
-    if value.as_ref().as_str().is_some() {
-        return Ok(ItemHover {
-            id: value.read()?,
-            count: 1,
-            components: NbtCompound::new(),
-        });
+impl<'de, C> Deserialize<'de> for BodyItem<C>
+where
+    C: Deserialize<'de>,
+{
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Template {
+            id: ResourceLocationBuf,
+            #[serde(default, deserialize_with = "cut_bounded")]
+            count: Bounded<1, 99, 1>,
+            #[serde(default)]
+            components: Option<DataValue>,
+        }
+
+        let held = |stack| BodyItem {
+            stack,
+            components: PhantomData,
+        };
+        let value = DataValue::deserialize(d)?;
+        if value.as_ref().as_str().is_some() {
+            return Ok(held(ItemHover {
+                id: value.read()?,
+                count: 1,
+                components: NbtCompound::new(),
+            }));
+        }
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected an item id or an item stack"));
+        }
+        let template: Template = value.read()?;
+        let components = match template.components {
+            Some(components) => {
+                components.as_ref().read::<C, D::Error>()?;
+                components.read()?
+            }
+            None => NbtCompound::new(),
+        };
+        Ok(held(ItemHover {
+            id: template.id,
+            count: template.count.0,
+            components,
+        }))
     }
-    if value.as_ref().kind() != DataKind::Map {
-        return Err(D::Error::custom("expected an item id or an item stack"));
-    }
-    let template: Template = value.read()?;
-    Ok(ItemHover {
-        id: template.id,
-        count: template.count.0,
-        components: template.components.into_compound(),
-    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ItemBody {
-    #[serde(deserialize_with = "item_template")]
-    pub item: ItemHover,
+#[serde(bound(serialize = "C: Serialize", deserialize = "C: Deserialize<'de>"))]
+pub struct ItemBody<C = NbtCompound> {
+    pub item: BodyItem<C>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<Description>,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -257,8 +301,8 @@ pub struct ItemBody {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType)]
 #[derive(Debug, Clone, PartialEq)]
-pub enum DialogBody {
-    Item(ItemBody),
+pub enum DialogBody<C = NbtCompound> {
+    Item(ItemBody<C>),
     PlainMessage(PlainMessage),
 }
 
@@ -630,13 +674,23 @@ fn is_ok_button(button: &ActionButton) -> bool {
     *button == ok_button()
 }
 
+fn is_bare<T>(body: &CompactList<T>) -> bool {
+    body.0.is_empty()
+}
+
 macro_rules! dialog_type {
     ($name:ident { $($field:tt)* }) => {
-        validated_part!($name);
+        validated_dialog!($name);
 
                 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        #[serde(remote = "Self")]
-        pub struct $name {
+        #[serde(
+            remote = "Self",
+            bound(
+                serialize = "C: Serialize",
+                deserialize = "C: Deserialize<'de>"
+            )
+        )]
+        pub struct $name<C = NbtCompound> {
             pub title: Text,
             #[serde(default, skip_serializing_if = "Option::is_none")]
             pub external_title: Option<Text>,
@@ -646,14 +700,14 @@ macro_rules! dialog_type {
             pub pause: bool,
             #[serde(default, skip_serializing_if = "is_default")]
             pub after_action: AfterAction,
-            #[serde(default, skip_serializing_if = "is_default")]
-            pub body: CompactList<DialogBody>,
+            #[serde(default, skip_serializing_if = "is_bare")]
+            pub body: CompactList<DialogBody<C>>,
             #[serde(default, skip_serializing_if = "Vec::is_empty")]
             pub inputs: Vec<Input>,
             $($field)*
         }
 
-        impl Validate for $name {
+        impl<C> Validate for $name<C> {
             fn validate(&self) -> Result<(), String> {
                 if self.pause && !self.after_action.unpauses() {
                     return Err(
@@ -706,15 +760,15 @@ dialog_type!(DialogList {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::dialog_type_keys::DialogType)]
 #[derive(Debug, Clone, PartialEq)]
-pub enum Dialog {
-    Notice(Notice),
-    Confirmation(Confirmation),
-    MultiAction(MultiAction),
-    ServerLinks(ServerLinks),
-    DialogList(DialogList),
+pub enum Dialog<C = NbtCompound> {
+    Notice(Notice<C>),
+    Confirmation(Confirmation<C>),
+    MultiAction(MultiAction<C>),
+    ServerLinks(ServerLinks<C>),
+    DialogList(DialogList<C>),
 }
 
-impl Dialog {
+impl<C> Dialog<C> {
     pub fn try_for_each_part<E>(
         &mut self,
         visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
@@ -794,10 +848,10 @@ impl Dialog {
     }
 }
 
-fn walk_header<E>(
+fn walk_header<C, E>(
     title: &mut Text,
     external_title: &mut Option<Text>,
-    body: &mut CompactList<DialogBody>,
+    body: &mut CompactList<DialogBody<C>>,
     inputs: &mut [Input],
     visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
 ) -> Result<(), E> {
@@ -808,7 +862,7 @@ fn walk_header<E>(
     for element in &mut body.0 {
         match element {
             DialogBody::Item(body) => {
-                visit(DialogPart::Item(&mut body.item))?;
+                visit(DialogPart::Item(&mut body.item.stack))?;
                 if let Some(description) = &mut body.description {
                     visit(DialogPart::Text(&mut description.0.contents))?;
                 }

@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_item_shape_codec::{Dialog, DialogPart, check_dialog};
+use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, DialogPart, check_dialog};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
@@ -64,7 +64,7 @@ impl TextMap<ItemHover, ItemHover> for Canonical {
     }
 }
 
-fn canonicalize(dialog: &mut Dialog) -> Result<(), ResolveError> {
+fn canonicalize<C>(dialog: &mut Dialog<C>) -> Result<(), ResolveError> {
     dialog.try_for_each_part(&mut |part| {
         match part {
             DialogPart::Text(text) => *text = text.map(&Canonical)?,
@@ -78,7 +78,7 @@ fn canonicalize(dialog: &mut Dialog) -> Result<(), ResolveError> {
 }
 
 impl Resolve for ResolvedDialog {
-    type Named = Dialog;
+    type Named = Dialog<ComponentPatchFile>;
 
     fn resolve<C: Resolver>(mut named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
         canonicalize(&mut named)?;

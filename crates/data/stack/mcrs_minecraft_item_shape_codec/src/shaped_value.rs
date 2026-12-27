@@ -77,7 +77,7 @@ fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value:
     Ok(tape)
 }
 
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct ComponentPatchFile(NbtCompound);
 
 impl ComponentPatchFile {
