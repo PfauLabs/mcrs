@@ -48,8 +48,12 @@ CASES = {
     "colour in upper case": {**SIDE, "color": "BLUE"},
     "colour as an Int": {**SIDE, "color": 14},
     "glowing flag as a String": {**SIDE, "has_glowing_text": "x"},
+    "glowing flag as the Int 256": {**SIDE, "has_glowing_text": 256},
+    "glowing flag as the Double 0.5": {**SIDE, "has_glowing_text": 0.5},
     "3 filtered messages": {**SIDE, "filtered_messages": ["w", "x", "y"]},
+    "5 filtered messages": {**SIDE, "filtered_messages": ["w", "x", "y", "z", "v"]},
     "invalid filtered message": {**SIDE, "filtered_messages": ["w", 5, "y", "z"]},
+    "filtered message with an unknown text colour": {**SIDE, "filtered_messages": [{"text": "w", "color": "nope"}, "x", "y", "z"]},
     "no messages": {key: SIDE[key] for key in ("filtered_messages", "color", "has_glowing_text")},
     "3 messages": {**SIDE, "messages": ["a", "b", "c"]},
     "5 messages": {**SIDE, "messages": ["a", "b", "c", "d", "e"]},
@@ -69,6 +73,8 @@ SAVED = 10
 def tag(value):
     if isinstance(value, int):
         return 3, struct.pack(">i", value)
+    if isinstance(value, float):
+        return 6, struct.pack(">d", value)
     if isinstance(value, str):
         return 8, struct.pack(">H", len(value.encode())) + value.encode()
     if isinstance(value, list):

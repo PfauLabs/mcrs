@@ -3183,10 +3183,14 @@ The key `read` with the value `lenient` beside the shape of a field changes the 
 form. A value of the field that is not valid for its shape gives an absent field. The reader then
 takes the default of the field, or keeps no value when the field has no default. The map stays
 valid. This is an exception to STK-SHP-001. The key does not change the writer or the wire form.
-Two fields have this key:
+Three fields have this key:
 
 - `range` of an inline sound event, with no default (STK-SHP-029);
-- `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044).
+- `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044);
+- `filtered_messages` of a sign text, with the value of `messages` as the default (STK-SHP-071).
+
+The key applies to the full value of the field. When one element of a list is not valid, the full
+list is not valid.
 
 The shape `tag_name` holds the identifier of a tag. Its saved form is a String with the prefix `#`
 before the identifier.
@@ -3367,8 +3371,10 @@ form always writes `messages`, because it is necessary. The shape file gives `co
 `has_glowing_text` `write: always`, so the writer of the saved form always writes them too.
 
 An invalid `filtered_messages` in the saved form is not an error for any reader. The value then has
-filtered lines that are equal to `messages`. Experiment E5 of `block-entity-sync.md` shows it for a
-command argument and for a world file.
+filtered lines that are equal to `messages`. This applies also when only one of the 4 texts is not
+valid. An invalid `color` and an invalid `has_glowing_text` are errors (STK-SHP-001). Only the
+reader of a world file repairs these two fields (STK-SAV-006). Experiment E5 of
+`block-entity-sync.md` shows these results for a command argument and for a sign stack in a chest.
 
 For example, `{"messages":["a","b","",""]}` has the wire form
 `08 0001 61 08 0001 62 08 0000 08 0000 00 0F 00`. Each line is a String tag of network NBT. Limits:

@@ -313,7 +313,8 @@ agrees for each key.
     to the range of the width. Not a number gives 0.
   - a tag to a Float: the nearest Float.
   - a Boolean key: the load converts the tag to a Byte by the rules above. The value is true when
-    that Byte is not 0. Example: the Int 256 gives `0b`, and the Float 2.5 gives `1b`.
+    that Byte is not 0. Example: the Int 256 gives `0b`, and the Float 2.5 gives `1b`. BES-KEY-005
+    states the rule for `has_glowing_text` in a side text.
 - **Write of a spawner key:** a key of `minecraft:mob_spawner` with the load width Int is written
   as a Short, with the low 16 bits of the Int. Example: `MinSpawnDelay:40000.7f` gives the Int
   40000 and then `MinSpawnDelay:-25536s`.
@@ -442,11 +443,18 @@ vanilla server never writes the key to the save.
 | `messages` | a list with more than 4 texts, of which 4 or more are readable | the first 4 readable texts; each other field stays |
 
 - **Name of a colour:** the comparison is exact. Thus `"BLUE"` gives `"black"`.
+- **Number of the glowing flag:** each numeric tag is a valid `has_glowing_text`. The flag is `0b`
+  when the number is 0, and `1b` for each other number. The load does not convert the tag to a Byte
+  first, so the Boolean rule of BES-KEY-003 does not apply. Examples: the Int 256 and the Double 0.5
+  give `1b`.
 - **Readable text:** a readable text is a valid text, or a map with valid content and an invalid
   optional field. The load drops the invalid optional field and keeps each other field of the map.
   An optional field is a style field, for example `color`, `bold`, `font` or `click_event`. When an
   element of `extra` is not valid, the load drops that element only. Example:
   `{text:"a",bold:1b,color:"nope"}` gives `{text:"a",bold:1b}`.
+- **Filtered messages:** the load does not repair a text of `filtered_messages`. One text that is
+  not valid makes the full list invalid. This applies also to a readable text with an invalid
+  optional field, for example `{text:"w",color:"nope"}`.
 - **Unreadable text:** a text with no valid content is not readable. Examples: the Int `5`, and the
   map `{bold:1b}`. One such text in a list of 4 thus gives the default side text.
 - **Other side:** an invalid field of one side text does not change the other side text. It also does
