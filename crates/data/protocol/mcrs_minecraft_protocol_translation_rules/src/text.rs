@@ -6,7 +6,6 @@ use crate::item_rules::{
 };
 use alloc::format;
 use alloc::string::{String, ToString};
-use core::cmp::Ordering;
 use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
@@ -60,6 +59,13 @@ const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
 const CHAT_DECORATIONS: usize = 2;
 
+fn bare_key(key: &[u8]) -> &[u8] {
+    match (key.strip_prefix(NAMESPACE.as_bytes()), key) {
+        (Some(bare), _) | (None, [b':', bare @ ..]) => bare,
+        (None, bare) => bare,
+    }
+}
+
 pub struct KeySubstitute {
     pub key: &'static str,
     pub registry: &'static str,
@@ -74,19 +80,16 @@ impl KeySubstitute {
         table.get(start..end).unwrap_or_default()
     }
 
-    fn named<'a>(table: &'a [Self], key: &str) -> &'a [Self] {
-        let Some(name) = ResourceLocation::parse(key) else {
-            return &[];
-        };
-        let (namespace, path) = (name.namespace().as_bytes(), name.path().as_bytes());
+    fn named<'a>(table: &'a [Self], bare: &[u8]) -> &'a [Self] {
         let order = |row: &Self| {
-            let row = row.key.as_bytes();
-            let (head, tail) = row.split_at(row.len().min(namespace.len()));
-            head.cmp(namespace).then_with(|| match tail.split_first() {
-                Some((separator, tail)) => separator.cmp(&b':').then_with(|| tail.cmp(path)),
-                None => Ordering::Less,
-            })
+            let row = row.key.as_bytes().get(NAMESPACE.len()..);
+            row.unwrap_or_default().cmp(bare)
         };
+        if table.first().is_none_or(|row| order(row).is_gt())
+            || table.last().is_none_or(|row| order(row).is_lt())
+        {
+            return &[];
+        }
         let start = table.partition_point(|row| order(row).is_lt());
         let rows = table.get(start..).unwrap_or_default();
         let end = start.saturating_add(rows.iter().take_while(|row| order(row).is_eq()).count());
@@ -98,7 +101,7 @@ impl KeySubstitute {
     where
         R: PartialEq<&'static str>,
     {
-        let rows = Self::named(table, key);
+        let rows = Self::named(table, bare_key(key.as_bytes()));
         rows.iter()
             .find(|row| registry == row.registry)
             .or_else(|| {
@@ -400,12 +403,13 @@ impl NbtRules {
             }
             WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
             WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
-            WireString::Value(value) => core::str::from_utf8(value).is_ok_and(|value| {
-                value.strip_prefix(NAMESPACE).unwrap_or(value) == SHOW_DIALOG
-                    || KeySubstitute::named(self.keys, value)
+            WireString::Value(value) => {
+                let bare = bare_key(value);
+                bare == SHOW_DIALOG.as_bytes()
+                    || KeySubstitute::named(self.keys, bare)
                         .iter()
                         .any(|row| row.registry == ENTITY_TYPE)
-            }),
+            }
         }
     }
 
@@ -613,7 +617,7 @@ impl NbtRules {
     }
 
     fn reacts_to_value(&self, value: &str) -> bool {
-        !KeySubstitute::named(self.keys, value).is_empty()
+        !KeySubstitute::named(self.keys, bare_key(value.as_bytes())).is_empty()
             || self
                 .layouts
                 .and_then(|pair| Schema::of(pair.older.protocol))
