@@ -1,7 +1,6 @@
 # Texts with no registries
 
-The inputs of the experiment "no registry" of `docs/spec/login.md`, LOGIN-OTH-006, and of
-`docs/spec/translation-nbt.md`, TRN-EXP-002.
+The inputs of the experiment of `docs/spec/translation-nbt.md`, TRN-EXP-002.
 
     ./run.sh RELEASE cases.json OUT.jsonl [PROGRAM.java]
 

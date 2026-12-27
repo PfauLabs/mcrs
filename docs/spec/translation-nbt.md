@@ -231,17 +231,11 @@ Confidence: high.
 
 - **Block entity data:** the client writes an error to its log and loses the value. The other fields
   of the block entity stay. In a list of stacks, the other stacks stay.
-- **No registry:** the client decodes some packets with no registries, for example `disconnect`.
-  Each key that it must read through a registry then makes the packet fail, also when the key is
-  correct. This applies also to the key of a block or of an item. `login.md`, LOGIN-OTH-006, lists the
-  packets, the components and the work of the server. The client of each version has the same result,
-  so a hop has no more work there.
 
 Provenance: `black_box_confirmed` (TR775-SUB-015 and TR775-SUB-016, hover injection and carrier
 injection; TR776-SUB-013; TR777-SUB-011; `translation-772.md`, TR772-ITEM-005, lock injection) for
 the hover, the texts, the inline dialog and the lock. `black_box_confirmed` (`translation-771.md`,
-TR771-CFG-005, pot injection) for block entity data at 771. `black_box_confirmed` (LOGIN-OTH-006) for
-the packets with no registry. `source_suggested` for a dialog in the registry data and for block
+TR771-CFG-005, pot injection) for block entity data at 771. `source_suggested` for a dialog in the registry data and for block
 entity data at the other versions. Kind: semantic. Confidence: medium.
 
 ### TRN-CLS-002: Result for each registry
