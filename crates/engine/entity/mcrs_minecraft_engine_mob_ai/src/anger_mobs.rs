@@ -6,12 +6,14 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::HitRecord;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::AngerSenses;
@@ -30,6 +32,7 @@ const DURATION: AngerDuration = AngerDuration {
 pub(crate) fn update_anger(
     time: Res<GameTime>,
     difficulty: Option<Res<WorldDifficulty>>,
+    rules: Option<Res<GameRules>>,
     candidates: AiCandidates,
     mut mobs: Query<(
         Entity,
@@ -48,13 +51,17 @@ pub(crate) fn update_anger(
         .copied()
         .unwrap_or_default()
         .difficulty();
+    let forgives = rules.map_or_else(
+        || GameRules::default().is_on(GameRule::ForgiveDeadPlayers),
+        |rules| rules.is_on(GameRule::ForgiveDeadPlayers),
+    );
     for (mob, key, mut anger, target, hits) in &mut mobs {
         let stored = target.and_then(|target| target.get());
         let angry_at = anger.target.and_then(|key| candidates.candidate(key));
         let senses = AngerSenses {
-            dead_prey: angry_at
+            dead_target: angry_at
                 .filter(|target| {
-                    target.kind != EntityType::Player
+                    (target.kind != EntityType::Player || forgives)
                         && !target.flags.contains(CandidateFlags::ALIVE)
                 })
                 .map(|target| target.key),

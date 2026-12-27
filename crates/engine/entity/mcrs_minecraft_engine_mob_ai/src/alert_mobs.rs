@@ -1,12 +1,14 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::message::MessageWriter;
+use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use bevy_ecs::world::World;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -28,10 +30,10 @@ pub(crate) fn alert_mobs(
     mut alerts: MessageReader<TargetAlert>,
     candidates: AiCandidates,
     difficulty: Option<Res<WorldDifficulty>>,
-    mobs: Query<(&EntityUuid, &EntityType, &Body)>,
+    mobs: Query<(&EntityUuid, &EntityType, &Body, Option<&AttackTarget>)>,
     mut sorted: Local<Vec<(EntityUuid, TargetAlert)>>,
     mut alerted: Local<Vec<EntityUuid>>,
-    mut requests: MessageWriter<AttackTargetRequest>,
+    mut commands: Commands,
 ) {
     let difficulty = difficulty
         .as_deref()
@@ -46,9 +48,12 @@ pub(crate) fn alert_mobs(
     sorted.sort_by_key(|(proposer, _)| *proposer);
     alerted.clear();
     for (proposer, TargetAlert { mob, alert }) in sorted.drain(..) {
-        let Ok((_, &kind, body)) = mobs.get(mob) else {
+        let Ok((_, &kind, body, target)) = mobs.get(mob) else {
             continue;
         };
+        if target.and_then(|target| target.get()) != Some(alert.attacker) {
+            continue;
+        }
         let bounds = alert_box(body.state().position, alert.range);
         candidates.each_of_types(bounds, &[kind], |receiver| {
             if alerted.contains(&receiver.key)
@@ -65,10 +70,10 @@ pub(crate) fn alert_mobs(
                 target,
                 cause: TargetCause::Alert,
             };
-            if receiver.attack_target.is_some() {
-                requests.write(request(None));
+            let release = receiver.attack_target.map(|_| request(None));
+            for request in release.into_iter().chain([request(Some(alert.attacker))]) {
+                commands.queue(move |world: &mut World| request.apply(world));
             }
-            requests.write(request(Some(alert.attacker)));
         });
     }
 }

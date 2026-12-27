@@ -38,6 +38,7 @@ use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
 const ATTACKER: u128 = 100;
+const PREY: u128 = 101;
 const DAMAGE: u32 = 7;
 const SETTLE: u64 = 12;
 
@@ -51,11 +52,14 @@ enum Attacker {
 enum Fate {
     Stays,
     Dies,
+    Removed,
     TurnsCreative,
 }
 
+type Change = (Option<EntityUuid>, Option<EntityUuid>, bool);
+
 #[derive(Resource, Default)]
-struct Refused(u32);
+struct Changes(Vec<Change>);
 
 fn wolf_ai(entity_type: EntityType) -> Option<WolfGoals> {
     (entity_type == EntityType::Wolf).then(WolfGoals::default)
@@ -174,7 +178,10 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
     let cases = [
         (Attacker::Pig, Fate::Stays, true),
         (Attacker::Pig, Fate::Dies, false),
+        (Attacker::Pig, Fate::Removed, false),
         (Attacker::Player, Fate::Stays, true),
+        (Attacker::Player, Fate::Dies, false),
+        (Attacker::Player, Fate::Removed, false),
         (Attacker::Player, Fate::TurnsCreative, false),
     ];
     for (attacker, fate, kept) in cases {
@@ -189,16 +196,27 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
             [target, target, None],
             "{attacker:?} after the hit"
         );
-        match fate {
-            Fate::Stays => {}
-            Fate::Dies => {
+        match (attacker, fate) {
+            (_, Fate::Stays) => {}
+            (Attacker::Pig, Fate::Dies) => {
                 let hit = Hit::new(1000.0, DamageSource::of(DAMAGE));
                 scene
                     .scene
                     .hit(scene.attacker, hit)
                     .expect("a pig has a key and a body");
             }
-            Fate::TurnsCreative => {
+            (Attacker::Player, Fate::Dies) => {
+                let world = scene.scene.app.world_mut();
+                spawn_health(
+                    world.commands().entity(scene.attacker),
+                    InitialHealth::new(0.0),
+                );
+                world.flush();
+            }
+            (_, Fate::Removed) => {
+                scene.scene.app.world_mut().despawn(scene.attacker);
+            }
+            (_, Fate::TurnsCreative) => {
                 scene
                     .scene
                     .app
@@ -208,30 +226,81 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
             }
         }
         scene.run();
-        assert_eq!(
-            scene.targets()[0],
-            target.filter(|_| kept),
-            "{attacker:?} {fate:?}"
-        );
+        let held = |target: Option<EntityUuid>| target.filter(|_| kept);
+        let targets = scene.targets();
+        assert_eq!(targets[0], held(target), "{attacker:?} {fate:?}");
+        if !matches!(fate, Fate::Removed) {
+            assert_eq!(
+                targets[1],
+                held(target),
+                "the near wolf, {attacker:?} {fate:?}"
+            );
+        }
     }
 }
 
 #[test]
-fn a_refused_target_ends_the_goal_and_is_asked_for_once() {
-    let mut scene = Scene::new(Attacker::Pig);
-    let struck = scene.wolves[0];
-    scene.scene.app.init_resource::<Refused>().add_observer(
-        move |mut change: On<AttackTargetChange>, mut refused: ResMut<Refused>| {
-            if change.mob == struck {
-                change.event_mut().cancelled = true;
-                refused.0 += 1;
-            }
-        },
-    );
-    scene.run();
-    scene.strike_first_wolf();
-    scene.run();
-    scene.run();
-    assert_eq!(scene.targets()[0], None);
-    assert_eq!(scene.scene.app.world().resource::<Refused>().0, 1);
+fn a_refused_target_reaches_no_other_wolf_and_leaves_no_older_target() {
+    let attacker = Some(EntityUuid::from_u128(ATTACKER));
+    let prey = Some(EntityUuid::from_u128(PREY));
+    let cases = [
+        (false, false, vec![(None, attacker, false)], attacker),
+        (false, true, vec![(None, attacker, true)], None),
+        (
+            true,
+            false,
+            vec![
+                (None, prey, false),
+                (prey, None, false),
+                (None, attacker, false),
+            ],
+            prey,
+        ),
+        (
+            true,
+            true,
+            vec![
+                (None, prey, false),
+                (prey, None, false),
+                (None, attacker, true),
+            ],
+            prey,
+        ),
+    ];
+    for (hunting, refused, expected, neighbour) in cases {
+        let mut scene = Scene::new(Attacker::Pig);
+        if hunting {
+            let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
+            spawn_mob(&mut scene.scene, PREY, EntityType::Sheep, at);
+        }
+        let struck = scene.wolves[0];
+        scene.scene.app.init_resource::<Changes>().add_observer(
+            move |mut change: On<AttackTargetChange>, mut changes: ResMut<Changes>| {
+                if change.mob != struck {
+                    return;
+                }
+                if refused && change.to == Some(EntityUuid::from_u128(ATTACKER)) {
+                    change.event_mut().cancelled = true;
+                }
+                changes.0.push((change.from, change.to, change.cancelled));
+            },
+        );
+        scene.run();
+        scene.run();
+        scene.strike_first_wolf();
+        scene.run();
+        let changes = &scene.scene.app.world().resource::<Changes>().0;
+        let asked = changes.iter().filter(|change| change.1 == attacker).count();
+        assert_eq!(asked, 1, "hunting {hunting} refused {refused}");
+        assert_eq!(
+            changes.get(..expected.len()),
+            Some(expected.as_slice()),
+            "hunting {hunting} refused {refused}"
+        );
+        assert_eq!(
+            scene.targets()[1],
+            neighbour,
+            "hunting {hunting} refused {refused}"
+        );
+    }
 }

@@ -47,32 +47,34 @@ fn apply_target_requests(
     );
     sorted.sort_by_key(|(mob, _)| *mob);
     for (_, request) in sorted.drain(..) {
-        commands.queue(move |world: &mut World| change_target(world, request));
+        commands.queue(move |world: &mut World| request.apply(world));
     }
 }
 
-fn change_target(world: &mut World, request: AttackTargetRequest) {
-    let AttackTargetRequest { mob, target, cause } = request;
-    let from = world
-        .get::<AttackTarget>(mob)
-        .copied()
-        .unwrap_or_default()
-        .get();
-    let taken = cause == TargetCause::Alert && from.is_some() && target.is_some();
-    if from == target || taken {
-        return;
-    }
-    let mut change = AttackTargetChange {
-        mob,
-        from,
-        to: target,
-        cause,
-        cancelled: false,
-    };
-    world.trigger_ref(&mut change);
-    if !change.cancelled
-        && let Ok(mut mob) = world.get_entity_mut(mob)
-    {
-        mob.insert(AttackTarget::new(target));
+impl AttackTargetRequest {
+    pub fn apply(self, world: &mut World) {
+        let Self { mob, target, cause } = self;
+        let from = world
+            .get::<AttackTarget>(mob)
+            .copied()
+            .unwrap_or_default()
+            .get();
+        let taken = cause == TargetCause::Alert && from.is_some() && target.is_some();
+        if from == target || taken {
+            return;
+        }
+        let mut change = AttackTargetChange {
+            mob,
+            from,
+            to: target,
+            cause,
+            cancelled: false,
+        };
+        world.trigger_ref(&mut change);
+        if !change.cancelled
+            && let Ok(mut mob) = world.get_entity_mut(mob)
+        {
+            mob.insert(AttackTarget::new(target));
+        }
     }
 }

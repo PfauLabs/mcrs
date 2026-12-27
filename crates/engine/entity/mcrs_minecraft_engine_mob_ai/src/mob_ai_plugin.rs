@@ -116,8 +116,8 @@ where
                 (
                     alert_mobs
                         .run_if(on_message::<TargetAlert>)
-                        .after(MobSet::Think)
-                        .before(AttackTargetSet),
+                        .after(AttackTargetSet)
+                        .before(MobSet::Order),
                     request_body_grid
                         .run_if(any_with_component::<AttackTarget>)
                         .in_set(TickSet::Simulate)

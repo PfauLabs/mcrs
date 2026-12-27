@@ -26,7 +26,7 @@ impl AngerDuration {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AngerSenses {
-    pub dead_prey: Option<EntityUuid>,
+    pub dead_target: Option<EntityUuid>,
     pub attack_target: Option<EntityUuid>,
     pub unreachable_player: Option<EntityUuid>,
     pub difficulty: Difficulty,
@@ -52,7 +52,7 @@ impl Anger {
         stream: &KeyedStream,
     ) -> AngerUpdate {
         let before = self.target;
-        if before.is_some() && senses.dead_prey == before {
+        if before.is_some() && senses.dead_target == before {
             return self.stop();
         }
         if let Some(target) = senses.attack_target {

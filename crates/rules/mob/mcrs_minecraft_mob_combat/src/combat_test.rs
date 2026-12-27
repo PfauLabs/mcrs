@@ -48,6 +48,7 @@ pub(crate) fn combat_test(
 
 pub(crate) fn still_attackable(difficulty: Difficulty, candidate: &Candidate) -> bool {
     can_attack(difficulty, candidate)
+        && (candidate.kind != EntityType::Player || candidate.flags.contains(CandidateFlags::ALIVE))
 }
 
 pub(crate) fn eye_of(mob: &MobView) -> DVec3 {

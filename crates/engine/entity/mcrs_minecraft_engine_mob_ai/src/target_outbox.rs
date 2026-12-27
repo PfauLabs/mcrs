@@ -2,7 +2,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::TargetCause;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetIntent;
 
 use crate::alert_mobs::TargetAlert;
 
@@ -13,13 +15,19 @@ pub(crate) struct TargetOutbox {
 }
 
 impl TargetOutbox {
-    pub(crate) fn post(&mut self, mob: Entity, intents: &Intents) {
-        if let Some(target) = intents.target {
-            self.requests.push(AttackTargetRequest {
+    pub(crate) fn post(&mut self, mob: Entity, stored: Option<EntityUuid>, intents: &Intents) {
+        if let Some(intent) = intents.target {
+            let request = |target| AttackTargetRequest {
                 mob,
-                target: target.target(),
+                target,
                 cause: TargetCause::Goal,
-            });
+            };
+            if let TargetIntent::Replace(target) = intent
+                && stored != Some(target)
+            {
+                self.requests.push(request(None));
+            }
+            self.requests.push(request(intent.target()));
         }
         if let Some(alert) = intents.alert {
             self.alerts.push(TargetAlert { mob, alert });
