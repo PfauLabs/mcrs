@@ -113,6 +113,12 @@ pub struct AtlasSubstitute {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Older,
+    Newer,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Place {
     Component(DataComponentType),
     Predicate(DataComponentPredicateType),
@@ -150,6 +156,7 @@ pub(crate) enum WalkedNbt {
 
 pub struct NbtRules {
     pub layouts: Option<LayoutPair>,
+    pub down_source: Side,
     pub keys: &'static [KeySubstitute],
     pub texts: TextForm,
     pub finish: Option<fn(Direction, &mut NbtCompound) -> Step>,
@@ -540,6 +547,11 @@ impl NbtRules {
         })
     }
 
+    pub(crate) fn convert_debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Step {
+        let place = Some(Place::Component(DataComponentType::DebugStickState));
+        self.convert(hop, place, state)
+    }
+
     pub(crate) fn filter_debug_stick(&self, state: &mut NbtTag) -> u64 {
         filter_debug_stick(self.keys, self.blocks, Direction::Down, state, |_, _| {})
     }
@@ -775,9 +787,9 @@ struct Walker<'h> {
 impl<'h> Walker<'h> {
     fn new(rules: &'h NbtRules, hop: Direction) -> Option<Self> {
         let pair = rules.layouts?;
-        let source = match (hop, rules.finish) {
-            (Direction::Down, None) | (Direction::Up, Some(_)) => pair.older,
-            (Direction::Down, Some(_)) | (Direction::Up, None) => pair.newer,
+        let source = match (hop, rules.down_source) {
+            (Direction::Down, Side::Older) | (Direction::Up, Side::Newer) => pair.older,
+            (Direction::Down, Side::Newer) | (Direction::Up, Side::Older) => pair.newer,
         };
         Some(Self {
             rules,
@@ -868,10 +880,6 @@ impl SavedSink for Walker<'_> {
             self.lose(1);
         }
         kept
-    }
-
-    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
     }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {

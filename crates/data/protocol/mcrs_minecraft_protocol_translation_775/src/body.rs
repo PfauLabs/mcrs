@@ -9,9 +9,9 @@ use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey,
-    SoundRule, Step, TextForm, child_mut, drop_attribute_modifiers, drop_source_only_effects,
-    keeps_member, retain_counted, same_key,
+    CompoundWalk, KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side,
+    SoundIdKey, SoundRule, Step, TextForm, attribute_modifiers_step, child_mut,
+    drop_source_only_effects, keeps_member, retain_counted, same_key,
 };
 use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
@@ -37,6 +37,7 @@ pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_1),
+    down_source: Side::Older,
     keys: &KEY_SUBSTITUTES,
     texts: TextForm::Nbt,
     finish: None,
@@ -54,7 +55,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
 static CONVERSIONS: [NbtConversion; 4] = [
     NbtConversion {
         place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: attribute_modifiers,
+        convert: |hop, value| attribute_modifiers_step(HOVERS.layouts, hop, value),
     },
     NbtConversion {
         place: Place::Component(DataComponentType::EntityData),
@@ -153,16 +154,6 @@ fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Step {
         Step::Removed
     } else {
         nbt_data(hop, value)
-    }
-}
-
-fn attribute_modifiers(hop: Direction, value: &mut NbtTag) -> Step {
-    if hop == Direction::Up {
-        return Step::Kept;
-    }
-    match drop_attribute_modifiers(HOVERS.layouts, value) {
-        0 => Step::Kept,
-        lost => Step::Changed { lost },
     }
 }
 

@@ -129,10 +129,6 @@ impl SavedSink for Entries {
         true
     }
 
-    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
-    }
-
     fn stack(&mut self, _: &str, _: &mut NbtCompound) {}
 
     fn component_key(&mut self, _: &mut String) {}
@@ -1152,10 +1148,6 @@ struct Sink<'o, 'c>(&'o mut Output<'c>);
 impl SavedSink for Sink<'_, '_> {
     fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
         true
-    }
-
-    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
     }
 
     fn stack(&mut self, _: &str, _: &mut NbtCompound) {}

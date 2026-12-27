@@ -58,7 +58,9 @@ pub trait SavedSink {
 
     fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool;
 
-    fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError>;
+    fn tag_set(&mut self, _table: NameTable, _set: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError>;
 
@@ -95,10 +97,6 @@ impl SavedSink for Probe {
 
     fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
         true
-    }
-
-    fn tag_set(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
     }
 
     fn text(&mut self, _: &mut NbtTag) -> Result<(), ShapeError> {

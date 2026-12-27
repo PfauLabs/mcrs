@@ -6,8 +6,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, SoundIdKey, SoundRule,
-    Step, TextForm, apply_block_rules, substitute_key,
+    KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side, SoundIdKey,
+    SoundRule, Step, TextForm, apply_block_rules, substitute_key,
 };
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
@@ -35,6 +35,7 @@ static WALK: KeyWalk<()> = KeyWalk::flat(
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: PAIR,
+    down_source: Side::Newer,
     keys: &KEY_SUBSTITUTES,
     texts: TextForm::Json {
         components: &TEXT_COMPONENTS,

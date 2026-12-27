@@ -2,6 +2,7 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
+use mcrs_minecraft_protocol_translation_rules::Side;
 use mcrs_minecraft_protocol_translation_rules::{
     AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, Step, TextForm, child_mut,
 };
@@ -36,6 +37,7 @@ fn remove_components(_: Direction, item: &mut NbtCompound) -> Step {
 fn hovers(finish: fn(Direction, &mut NbtCompound) -> Step) -> NbtRules {
     NbtRules {
         layouts: LayoutPair::above(PROTOCOL_1_21_4),
+        down_source: Side::Newer,
         keys: &KEYS,
         texts: TextForm::Nbt,
         finish: Some(finish),

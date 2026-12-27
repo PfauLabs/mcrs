@@ -833,8 +833,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let mut rejected = false;
         self.rewrite_nbt(walk, root, input, level, |compound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-            let place = Some(Place::Component(DataComponentType::DebugStickState));
-            let converted = match rules.convert(Direction::Down, place, &mut tag) {
+            let converted = match rules.convert_debug_stick(Direction::Down, &mut tag) {
                 Step::Changed { lost } => lost,
                 Step::Kept => 0,
                 Step::Removed => {
@@ -897,8 +896,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let (from, to) = (self.remaps.from, self.remaps.to);
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
-            let place = Some(Place::Component(DataComponentType::DebugStickState));
-            match rules.convert(hop, place, &mut tag) {
+            match rules.convert_debug_stick(hop, &mut tag) {
                 Step::Kept => {}
                 Step::Changed { .. } => {
                     self.replace(nbt.at, nbt.rest, &tag)?;

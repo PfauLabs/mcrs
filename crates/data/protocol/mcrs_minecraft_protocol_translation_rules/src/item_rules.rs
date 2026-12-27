@@ -1,7 +1,9 @@
+use crate::text::Step;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
+use mcrs_minecraft_protocol_translation_core::Direction;
 
 use crate::chunk::{child_mut, retain_counted};
 
@@ -130,7 +132,22 @@ fn holds(value: &NbtTag, named: &impl Fn(&str) -> bool) -> bool {
     }
 }
 
-pub fn drop_attribute_modifiers(layouts: Option<LayoutPair>, modifiers: &mut NbtTag) -> u64 {
+#[must_use]
+pub fn attribute_modifiers_step(
+    layouts: Option<LayoutPair>,
+    hop: Direction,
+    modifiers: &mut NbtTag,
+) -> Step {
+    if hop == Direction::Up {
+        return Step::Kept;
+    }
+    match drop_attribute_modifiers(layouts, modifiers) {
+        0 => Step::Kept,
+        lost => Step::Changed { lost },
+    }
+}
+
+fn drop_attribute_modifiers(layouts: Option<LayoutPair>, modifiers: &mut NbtTag) -> u64 {
     let NbtTag::List(modifiers) = modifiers else {
         return 0;
     };
