@@ -1,26 +1,15 @@
-use crate::Candidate;
 use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
-use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::AlertIntent;
 use mcrs_minecraft_mob_view::Intents;
 
 use crate::Sight;
-use crate::TargetFlags;
 use crate::combat_test::combat_test;
 use crate::target_goal::TargetGoal;
 
 const UNSEEN_LIMIT: u32 = 150;
-
-const MEMORY_TICKS: u64 = 100;
-
-#[must_use]
-pub fn remembers_hurt_by(hit: HurtBy, attacker: Option<&Candidate>, at: u64) -> bool {
-    at.saturating_sub(hit.tick) <= MEMORY_TICKS
-        && attacker.is_some_and(|attacker| attacker.flags.contains(TargetFlags::ALIVE))
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HurtAlert {
