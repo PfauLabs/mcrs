@@ -3190,7 +3190,8 @@ Three fields have this key:
 - `filtered_messages` of a sign text, with the value of `messages` as the default (STK-SHP-071).
 
 The key applies to the full value of the field. When one element of a list is not valid, the full
-list is not valid.
+list is not valid. `translation-nbt.md`, TRN-NBT-004, states what a translation hop does with such a
+value.
 
 The shape `tag_name` holds the identifier of a tag. Its saved form is a String with the prefix `#`
 before the identifier.

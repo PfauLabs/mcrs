@@ -154,7 +154,17 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
   hop keeps such a value.
 - **Not tested:** the hop does not test a tag name or a key of a synchronized registry. A session
   with no translation gives the same result for such a key.
-- **Behavior:** the hop removes a value that is not valid, with the smallest holder of this list:
+- **Hover of an entity:** the `id` of `show_entity` is valid when it is a String with the form of an
+  identifier. The `uuid` is valid when it has a saved form of `text-component.md`, TXT-HOV-003. The
+  direction gives the places of the test:
+  - The up hop tests the two fields in each text of a stack from the client.
+  - The down hop tests them in each text of a component compound (TRN-NBT-001, item "Places"). It
+    also tests them in each text of an inline dialog, in `show_dialog` and in a click event.
+  - The down hop does not test them in another text. Examples are a chat message, a style, a text of
+    a stack in the network form and a text of a block entity. There, the hover stays as the server
+    sent it, and the maps of the hop apply to it.
+- **Behavior:** the hop removes a value that is not valid, with the smallest holder of this list. An
+  exception is a value in a lenient field, for which item "Lenient field" gives the result.
   1. **Component:** the hop removes the nearest key of a component compound that holds the value.
      For a nested stack, it is the key in the compound of the nested stack. The `id` and the `count`
      of a nested stack are in the value of the outer component.
@@ -170,18 +180,31 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
      element from `body`. When `body` is one element and not a list, it removes `body`.
   6. **Lock of a block entity:** a value of `lock` can have no key of step 1 or step 2 around it.
      The hop then removes the key `lock`.
+- **Lenient field:** `item-stack.md`, section 8.8, gives the fields with the key `read: lenient`.
+  When the value of such a field is not valid, the hop removes only that field. The map around the
+  field and its other fields stay. This applies in both directions. Examples are:
+  - a `filtered_messages` with three texts, or with one element that is not a text;
+  - a `range` of an inline sound event that is a String;
+  - a `duration` of a stew effect that is a String.
 - **Order:** the hop tests the inner value first. The holder stays when it is valid with no inner
-  value.
+  value. This applies also to a lenient field. An example is a component that is not valid in a hover
+  of a `filtered_messages`. The hop removes that component by step 1, and the field stays.
 - **Stack of a block entity:** a stack with an `id` or a `count` that is not valid stays. The
   receiver loses only that stack (TRN-CLS-001, TRN-EXP-003).
 - **Compound that stays:** TRN-HOP-001 marks some compounds with "stays". The rule applies there only
   to the values that the hop document names.
-- **Count:** each removal adds 1 to `degraded` in the down hop and 1 to `pruned` in the up hop. The
-  values that go away with the holder add nothing.
+- **Count:** each removal of steps 1 to 6 adds 1 to `degraded` in the down hop and 1 to `pruned` in
+  the up hop. The values that go away with the holder add nothing.
+- **Count of a lenient field:** the removal of a lenient field adds 0 to `degraded` and 0 to
+  `pruned`. It is case 1, "Implied value", of TR777-GEN-004, item "Same meaning". For the up hop, it
+  is an exception to step 3 of TR777-GEN-004.
 - **Session:** the hop delivers the packet and does not close the session. This rule is an exception
   to the item "Untranslatable value" of each hop document. For the up hop, it is an exception for a
   value in NBT only. A stack whose network form does not decode closes the session, as each hop
   document states.
+- **Result for a lenient field:** the receiver uses the default of the field, or no value when the
+  field has no default. It gives the same result for the value that is not valid. Thus a session with
+  no translation shows the same sign, plays the same sound and gives the same effect.
 - **Result in the down hop:** a tooltip does not show the removed value. A test with a removed entry
   is true for more stacks or more blocks. The server tests its own stack, so the result of the game
   does not change.
@@ -196,7 +219,18 @@ values, and one table of substitutes serves both. Kind: wire. Confidence: high.
 Provenance: `black_box_confirmed` (TRN-EXP-003) for the results of a server with no translation.
 `design` for the removal. Reason: an owner decision prefers a lost value to a closed session. The
 nearest key is the smallest part that the receiver can lose, and a lock keeps each other test. One
-rule for both directions gives one result for one value. Kind: wire. Confidence: high.
+rule for both directions gives one result for one value.
+
+`design` for the removal of a lenient field and its count. `item-stack.md`, STK-SHP-029, STK-SHP-044
+and STK-SHP-071, give the provenance of its reader. Reason: the reader of each version ignores the
+value, so no side loses a value. The hop removes the field because it cannot map the names in such a
+value. A counter of a loss must not show a removal that no side can see.
+
+`design` for the places of the hover of an entity. Reason: the writer of a text always writes a valid
+`id` and a valid `uuid` (`text-component.md`, TXT-HOV-001 and TXT-HOV-003). A component compound and an
+inline dialog can hold each NBT value, and one that is not valid closes the session (TRN-CLS-001). A
+text of a block entity costs only its own value. The client can send each value, so the up hop tests
+each text. Kind: wire. Confidence: high.
 
 ### TRN-NBT-005: State of a debug stick
 

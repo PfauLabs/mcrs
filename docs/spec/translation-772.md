@@ -1477,7 +1477,8 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   session with a protocol error.
 - **No 772 form:** `translation-nbt.md`, TRN-NBT-004, applies after items 1 to 5. The down hop
   removes each component and each hover with no valid value in 772. A lock of TR772-ITEM-005, item
-  "No 772 form", is an example.
+  "No 772 form", is an example. For the `id` and the `uuid` of `show_entity`, TRN-NBT-004, item
+  "Hover of an entity", gives the places of the test.
 - **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A removed skin patch
   adds to `degraded` as in TR772-ITEM-001. An object content adds as in TR772-TXT-001.
 - **Count of a removal:** as TRN-NBT-004. A key with the prefix `!` adds nothing, because the two
