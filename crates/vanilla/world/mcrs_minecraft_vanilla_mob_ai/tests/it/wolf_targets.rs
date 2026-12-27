@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
@@ -16,6 +17,7 @@ use mcrs_minecraft_engine_mob::AttackTargetChange;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
+use mcrs_minecraft_engine_mob::TargetSwitch;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -344,13 +346,14 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
         let struck = scene.wolves[0];
         scene.scene.app.init_resource::<Changes>().add_observer(
             move |mut change: On<AttackTargetChange>, mut changes: ResMut<Changes>| {
-                if change.mob != struck {
+                if change.event_target() != struck {
                     return;
                 }
-                if refused && change.to == Some(EntityUuid::from_u128(ATTACKER)) {
+                if refused && change.switch().to == Some(EntityUuid::from_u128(ATTACKER)) {
                     change.event_mut().cancelled = true;
                 }
-                changes.0.push((change.from, change.to, change.cancelled));
+                let TargetSwitch { from, to, .. } = change.switch();
+                changes.0.push((from, to, change.cancelled));
             },
         );
         scene.run();

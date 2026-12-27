@@ -136,7 +136,9 @@ commands.queue(EntityTeleportRequest {
 });
 ```
 
-`TeleportVelocity::Keep` keeps the velocity. The command returns `Err(TeleportRefusal::Player)` for a player and `Err(TeleportRefusal::NoMotion)` for an entity without motion. A position, a rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A queued command logs a refusal as a warning.
+`TeleportVelocity::Keep` keeps the velocity. The command returns `Err(TeleportRefusal::Player)` for a player, `Err(TeleportRefusal::NoMotion)` for an entity without motion and `Err(TeleportRefusal::NoEntity)` for an entity that does not exist. A position outside the world returns `Err(TeleportRefusal::OutOfWorld)`. A rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A queued command logs a refusal as a warning.
+
+A plugin cancels a teleport in an observer of `EntityTeleportChange`: it sets `change.event_mut().cancelled = true`. The observer reads the entity with `event_target()` and the two places with `ends()`. The command then returns `Err(TeleportRefusal::Cancelled)`, which a queued command logs at debug level only.
 
 ## Choose the phase of your system
 

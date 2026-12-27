@@ -17,7 +17,7 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_entity::{Rotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
-    EntityTeleportRequest, TeleportBodyYaw, TeleportVelocity, entity_dimensions,
+    EntityTeleportRequest, TeleportBodyYaw, TeleportRefusal, TeleportVelocity, entity_dimensions,
 };
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::Arrival;
@@ -571,7 +571,13 @@ pub(crate) fn apply_entity(worlds: &mut Worlds, TeleportEntity { entity, to }: T
         body_yaw,
         velocity: TeleportVelocity::Set(moved.velocity.with_y(0.0)),
     };
-    if let Err(refusal) = request.apply(world) {
-        tracing::error!(?entity, ?refusal, "a teleport did not move its victim");
+    match request.apply(world) {
+        Ok(()) => {}
+        Err(TeleportRefusal::Cancelled) => {
+            tracing::debug!(?entity, "an observer cancelled a teleport");
+        }
+        Err(refusal) => {
+            tracing::error!(?entity, ?refusal, "a teleport did not move its victim");
+        }
     }
 }

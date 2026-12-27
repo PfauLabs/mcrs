@@ -121,7 +121,9 @@ commands.queue(EntityTeleportRequest {
 });
 ```
 
-`TeleportVelocity::Keep` сохраняет скорость. Для игрока команда возвращает `Err(TeleportRefusal::Player)`, а для сущности без движения - `Err(TeleportRefusal::NoMotion)`. Если позиция, поворот или скорость не являются конечными числами, команда возвращает `Err(TeleportRefusal::NotFinite)`. Команда из очереди записывает отказ в журнал как предупреждение.
+`TeleportVelocity::Keep` сохраняет скорость. Для игрока команда возвращает `Err(TeleportRefusal::Player)`, для сущности без движения - `Err(TeleportRefusal::NoMotion)`, а для несуществующей сущности - `Err(TeleportRefusal::NoEntity)`. Если позиция находится за пределами мира, команда возвращает `Err(TeleportRefusal::OutOfWorld)`. Если поворот или скорость не являются конечными числами, она возвращает `Err(TeleportRefusal::NotFinite)`. Команда из очереди записывает отказ в журнал как предупреждение.
+
+Плагин отменяет телепортацию в наблюдателе `EntityTeleportChange`: он записывает `change.event_mut().cancelled = true`. Наблюдатель получает сущность через `event_target()`, а начальную и конечную позиции - через `ends()`. Тогда команда возвращает `Err(TeleportRefusal::Cancelled)`, и команда из очереди записывает это только на уровне отладки.
 
 ## Выбрать разум одного моба
 

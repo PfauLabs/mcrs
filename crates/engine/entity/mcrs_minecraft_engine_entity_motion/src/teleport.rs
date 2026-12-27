@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Rotation;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity::Velocity;
+use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_motion_state::OnGround;
 
 use crate::Contacts;
@@ -38,27 +39,45 @@ pub enum TeleportVelocity {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeleportRefusal {
+    NoEntity,
     Player,
     NoMotion,
+    OutOfWorld,
     NotFinite,
     Cancelled,
 }
 
-#[derive(EntityEvent, Clone, Copy, Debug, PartialEq)]
-pub struct EntityTeleportChange {
-    pub entity: Entity,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TeleportEnds {
     pub from: Transform,
     pub to: Transform,
+}
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq)]
+pub struct EntityTeleportChange {
+    entity: Entity,
+    ends: TeleportEnds,
     pub cancelled: bool,
+}
+
+impl EntityTeleportChange {
+    #[must_use]
+    pub const fn ends(&self) -> TeleportEnds {
+        self.ends
+    }
 }
 
 impl From<TeleportRefusal> for BevyError {
     fn from(refusal: TeleportRefusal) -> Self {
         BevyError::warning(match refusal {
+            TeleportRefusal::NoEntity => "a teleport names no entity",
             TeleportRefusal::Player => "a player is not moved by an entity teleport",
-            TeleportRefusal::NoMotion => "a teleport names no entity with motion",
+            TeleportRefusal::NoMotion => "a teleport names an entity without motion",
+            TeleportRefusal::OutOfWorld => "a teleport states a position outside the world",
             TeleportRefusal::NotFinite => "a teleport states a number that is not finite",
-            TeleportRefusal::Cancelled => "an observer cancelled the teleport",
+            TeleportRefusal::Cancelled => {
+                return BevyError::debug("an observer cancelled the teleport");
+            }
         })
     }
 }
@@ -78,15 +97,14 @@ impl Command for EntityTeleportRequest {
             TeleportVelocity::Keep => true,
             TeleportVelocity::Set(velocity) => velocity.is_finite(),
         };
-        if !(position.is_finite()
-            && rotation.yaw().is_finite()
-            && rotation.pitch().is_finite()
-            && speed_is_finite)
-        {
+        if !within_world_bounds(position) {
+            return Err(TeleportRefusal::OutOfWorld);
+        }
+        if !(rotation.yaw().is_finite() && rotation.pitch().is_finite() && speed_is_finite) {
             return Err(TeleportRefusal::NotFinite);
         }
         let Ok(moved) = world.get_entity(entity) else {
-            return Err(TeleportRefusal::NoMotion);
+            return Err(TeleportRefusal::NoEntity);
         };
         if moved.contains::<Player>() {
             return Err(TeleportRefusal::Player);
@@ -97,14 +115,15 @@ impl Command for EntityTeleportRequest {
         let Some(&from) = moved.get::<Transform>() else {
             return Err(TeleportRefusal::NoMotion);
         };
-        let to = Transform {
-            translation: position,
-            rotation,
-        };
         let mut change = EntityTeleportChange {
             entity,
-            from,
-            to,
+            ends: TeleportEnds {
+                from,
+                to: Transform {
+                    translation: position,
+                    rotation,
+                },
+            },
             cancelled: false,
         };
         world.trigger_ref(&mut change);
@@ -112,10 +131,10 @@ impl Command for EntityTeleportRequest {
             return Err(TeleportRefusal::Cancelled);
         }
         let Ok(mut moved) = world.get_entity_mut(entity) else {
-            return Err(TeleportRefusal::NoMotion);
+            return Err(TeleportRefusal::NoEntity);
         };
         if let Some(mut held) = moved.get_mut::<Transform>() {
-            held.set_if_neq(to);
+            held.set_if_neq(change.ends().to);
         }
         if let TeleportVelocity::Set(velocity) = velocity
             && let Some(mut held) = moved.get_mut::<Velocity>()

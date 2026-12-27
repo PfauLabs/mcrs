@@ -48,5 +48,6 @@ pub use stirred_tiles::StirredTiles;
 pub use teleport::EntityTeleportChange;
 pub use teleport::EntityTeleportRequest;
 pub use teleport::TeleportBodyYaw;
+pub use teleport::TeleportEnds;
 pub use teleport::TeleportRefusal;
 pub use teleport::TeleportVelocity;
