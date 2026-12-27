@@ -12,8 +12,8 @@ use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
     BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, JigsawFront,
-    Joint, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid, VaultConfig,
-    apply_load_defaults,
+    Joint, NoLootTable, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid,
+    VaultConfig, apply_load_defaults,
 };
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
@@ -301,10 +301,8 @@ fn at_pos(compound: &NbtCompound) -> NbtCompound {
 }
 
 fn decoded(compound: NbtCompound) -> Option<TypedBlockEntity> {
-    SavedBlockEntity::read(compound, JigsawFront::default())
-        .ok()?
-        .typed()
-        .cloned()
+    let saved = SavedBlockEntity::read(compound, |_| JigsawFront::default()).ok()?;
+    TypedBlockEntity::from_compound(saved.saved()).ok()
 }
 
 #[test]
@@ -478,7 +476,7 @@ fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:structure_block".to_owned());
     assert!(
-        SavedBlockEntity::read(nbt.clone(), JigsawFront::default())
+        SavedBlockEntity::read(nbt.clone(), |_| JigsawFront::default())
             .unwrap()
             .is_opaque()
     );
@@ -711,49 +709,89 @@ fn assert_same(actual: &NbtCompound, expected: &NbtCompound, id: &str) {
 }
 
 #[test]
-fn unknown_keys_of_every_typed_kind_survive_load_save_and_change() {
+fn unknown_keys_of_every_typed_kind_survive_load_save_and_a_move() {
     for entity in one_of_each() {
         let mut stored = to_nbt_compound(&entity).unwrap();
         apply_load_defaults(entity.kind(), &mut stored, JigsawFront::default());
         let mut input = stored;
         with_unknown_keys_in(&mut input);
         let id = input.get_string("id").unwrap().to_owned();
-        let mut saved = SavedBlockEntity::read(input.clone(), JigsawFront::default()).unwrap();
-        assert!(saved.typed().is_some(), "{id}");
+        let mut saved = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).unwrap();
+        assert!(!saved.is_opaque(), "{id}");
         assert_same(saved.saved(), &input, &id);
 
-        saved
-            .change(|typed| typed.set_position(BlockPos::new(POS.x + 1, POS.y, POS.z)))
-            .unwrap();
+        saved.set_position(BlockPos::new(POS.x + 1, POS.y, POS.z));
         let mut moved = input;
-        moved
-            .child_tags
-            .iter_mut()
-            .find(|(key, _)| key == "x")
-            .unwrap()
-            .1 = NbtTag::Int(POS.x + 1);
+        moved.put_int("x", POS.x + 1);
         assert_same(saved.saved(), &moved, &id);
     }
 }
 
 #[test]
-fn a_change_inside_a_sign_side_keeps_the_unknown_keys_of_the_side() {
-    let mut front = NbtCompound::new();
-    front.put_int("unmodelled", 7);
-    let line = NbtTag::String("a".to_owned());
-    front.put_list("messages", vec![line; 4]);
-    let mut input = NbtCompound::new();
-    input.put_string("id", "minecraft:sign".to_owned());
-    input.put_component("front_text", front);
-    let mut saved = SavedBlockEntity::read(at_pos(&input), JigsawFront::default()).unwrap();
-    saved
-        .change(|typed| {
-            if let TypedBlockEntity::Sign { front_text, .. } = typed {
-                front_text.has_glowing_text = true;
-            }
-        })
-        .unwrap();
-    let side = saved.saved().get_compound("front_text").unwrap();
-    assert_eq!(side.get_int("unmodelled"), Some(7));
-    assert_eq!(side.get("has_glowing_text"), Some(&NbtTag::Byte(1)));
+fn a_position_of_any_number_type_is_stored_as_ints() {
+    for id in ["minecraft:chest", "example:unknown"] {
+        for x in [
+            NbtTag::Byte(7),
+            NbtTag::Short(7),
+            NbtTag::Int(7),
+            NbtTag::Long(7),
+            NbtTag::Double(7.5),
+        ] {
+            let mut input = NbtCompound::new();
+            input.put_string("id", id.to_owned());
+            input.put("x", x.clone());
+            input.put_short("y", -2);
+            input.put_long("z", 3);
+            let saved = SavedBlockEntity::read(input, |_| JigsawFront::default()).unwrap();
+            assert_eq!(
+                saved.position(),
+                Some(BlockPos::new(7, -2, 3)),
+                "{id} {x:?}"
+            );
+            assert_eq!(saved.saved().get("x"), Some(&NbtTag::Int(7)), "{id} {x:?}");
+        }
+    }
+}
+
+#[test]
+fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
+    let cases = [
+        ("minecraft:chest", Some("Items"), Ok(())),
+        ("minecraft:hopper", Some("Items"), Ok(())),
+        ("minecraft:decorated_pot", Some("item"), Ok(())),
+        ("minecraft:brushable_block", None, Ok(())),
+        ("minecraft:furnace", None, Err(NoLootTable)),
+        ("minecraft:shulker_box", None, Err(NoLootTable)),
+        ("example:unknown", None, Err(NoLootTable)),
+    ];
+    for (id, stacks, want) in cases {
+        let mut input = NbtCompound::new();
+        input.put_string("id", id.to_owned());
+        input.put_int("unmodelled", 7);
+        input.put_long("LootTableSeed", 5);
+        if let Some(stacks @ "Items") = stacks {
+            input.put_list(stacks, Vec::new());
+        }
+        if let Some(stacks @ "item") = stacks {
+            let mut item = NbtCompound::new();
+            item.put_string("id", "minecraft:bread".to_owned());
+            item.put_int("count", 1);
+            input.put_component(stacks, item);
+        }
+        let mut saved = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default()).unwrap();
+        let before = saved.clone();
+        assert_eq!(saved.set_loot("example:table".to_owned(), 0), want, "{id}");
+        if want.is_err() {
+            assert_eq!(saved, before, "{id}");
+            continue;
+        }
+        assert_eq!(saved.saved().get_string("LootTable"), Some("example:table"));
+        assert_eq!(saved.saved().get("LootTableSeed"), None, "{id}");
+        assert_eq!(saved.saved().get_int("unmodelled"), Some(7), "{id}");
+        if let Some(stacks) = stacks {
+            assert_eq!(saved.saved().get(stacks), None, "{id}");
+        }
+        assert_eq!(saved.set_loot("example:table".to_owned(), 9), Ok(()));
+        assert_eq!(saved.saved().get_long("LootTableSeed"), Some(9), "{id}");
+    }
 }

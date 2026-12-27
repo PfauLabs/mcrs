@@ -358,6 +358,28 @@ fn row_of(entry: &SavedBlockEntity) -> Option<i32> {
     Some(entry.position()?.y >> SectionPos::BITS)
 }
 
+fn drop_unplaceable(
+    entries: &mut Vec<SavedBlockEntity>,
+    sections: &[Entity],
+    positions: &Query<&SectionPos>,
+) {
+    entries.retain(|entry| {
+        let has_section = row_of(entry).is_some_and(|row| {
+            sections
+                .iter()
+                .any(|&section| positions.get(section).is_ok_and(|pos| pos.y == row))
+        });
+        if !has_section {
+            tracing::warn!(
+                id = entry.saved().get_string("id"),
+                position = ?entry.position(),
+                "a stored block entity has no section to land in and is lost"
+            );
+        }
+        has_section
+    });
+}
+
 fn land_column(
     mut landing: Landing<'_>,
     stored: StoredColumn,
@@ -370,7 +392,7 @@ fn land_column(
     let StoredColumn {
         min_section_y,
         sections,
-        block_entities,
+        mut block_entities,
         heightmaps,
         structures,
         inhabited_time,
@@ -382,6 +404,7 @@ fn land_column(
         mut ticks,
         ..
     } = stored;
+    drop_unplaceable(&mut block_entities, landing.sections, positions);
     let (unknown_block_entities, mut block_entities): (Vec<_>, Vec<_>) = block_entities
         .into_iter()
         .partition(SavedBlockEntity::is_opaque);
