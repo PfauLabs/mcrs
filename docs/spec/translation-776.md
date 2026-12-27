@@ -458,6 +458,9 @@ Provenance: `black_box_confirmed` (body decode). Kind: client agreement. Confide
   9. **Modifier `append` of an environment attribute:** in 26.3, an attribute of a biome can be
      `{modifier: "append", argument: X}`. 26.2 does not have this modifier. The down hop writes X
      as the value of the attribute. Each other modifier has the same form in both versions.
+  10. **Potion predicate:** each `minecraft:potion_contents` predicate in a condition of an
+     enchantment changes by TR776-SUB-009, item 8. It adds to no counter in a body, because only the
+     server tests the conditions.
 - **Behavior:** each other body stays the same. A colour attribute of an environment has the same
   text form in both versions.
 - **Experiment:** in the body decode, the 26.2 decode fails on 20 enchantments, on 11 trim
@@ -543,6 +546,7 @@ sends `use_item_on` and `use_item`, and no `swing`.
 - **Scope:** each body of TR776-CFG-004, each NBT value of TR776-CHK-002 and each NBT compound of
   TR776-SUB-012. These values name an entry by a String key, not by a numeric id. The down hop finds a reference by its value, as
   TR777-CFG-006 states.
+- **Values that never change:** the values of `translation-nbt.md`, TRN-NBT-002, never change.
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event`, `minecraft:particle_type` and
   `minecraft:map_decoration_type`.
@@ -874,13 +878,47 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
      `minecraft:teleport_randomly` has a Boolean "directional particles" in 26.3. The down hop
      removes it.
   7. `minecraft:map_decorations`: each decoration type maps by TR776-SUB-007.
-  8. `minecraft:can_break` and `minecraft:can_place_on`: a block predicate can hold a
-     `minecraft:potion_contents` predicate as NBT. In 26.3, the value is a compound with an
+  8. A partial predicate `minecraft:potion_contents` changes, in each place of item "Places of a
+     potion predicate", in both directions (TR776-SB-005). In 26.3, the value is a compound with an
      optional `potions` holder set and an optional `effects` predicate. In 26.2, the value is the
      holder set alone, as a String or as a list of Strings. When `potions` is present, the down hop
-     writes its value. When `potions` is absent, the down hop removes this predicate from the block
-     predicate. The `effects` predicate is lost.
+     writes its value. When `potions` is absent, the down hop removes this predicate from its
+     holder. An example is the empty compound. The `effects` predicate is lost.
   9. Each other id of a static registry in a component maps by section 3.
+- **Places of a potion predicate:** item 8 applies to each compound `predicates` and to each list of
+  partial predicates, at each depth. One rule finds them all: a compound with the key `predicates`
+  and a Compound as its value is a test. A List with the key `predicates` is not a list of partial
+  predicates. The places are:
+  1. **Network form:** the list of partial predicates of a block predicate, in
+     `minecraft:can_break` and `minecraft:can_place_on`. The stack can be in a patch, in an exact
+     component list, or in another stack.
+  2. **Block predicate in NBT:** the compound `predicates` of each block predicate of
+     `minecraft:can_break` and `minecraft:can_place_on` in a compound `components`.
+  3. **Item predicate:** the compound `predicates` of the item predicate in `minecraft:lock`. The
+     value is NBT also in the network form of a stack.
+  4. **Item predicate in a partial predicate:** in 26.2 and in 26.3, only the partial predicates
+     `minecraft:container` and `minecraft:bundle_contents` hold item predicates. They are the
+     elements of `items.contains`, and the field `test` of each element of `items.count`. Each such
+     item predicate can hold the two partial predicates again.
+  5. **Exact components of a test:** the compound `components` of an item predicate or of a block
+     predicate can hold `minecraft:lock`, `minecraft:can_break` or a nested stack. Places 2 to 4
+     apply there again.
+  6. **Block entity:** the field `lock` of a block entity.
+  7. **Enchantment:** in a body of `minecraft:enchantment`, the conditions of `requirements` hold item
+     predicates, block predicates and entity predicates. An entity predicate has a compound
+     `minecraft:predicates` or `predicates`. It holds item predicates in `minecraft:equipment` and
+     `minecraft:slots`.
+- **Carriers of places 2 to 5:** the item of a hover in each text, the item of a dialog, a stack in
+  the NBT of a block entity, a stack in the NBT of an entity, and a stack in another component.
+- **Holder of a removed potion predicate:** the item predicate or the block predicate stays with its
+  other entries. An item predicate with no entry stays, and it is true for each stack. The lock and
+  the hover stay.
+- **No "any value" form:** 26.2 has no partial predicate that is true for each value of
+  `minecraft:potion_contents`. Thus the down hop writes nothing in place of a predicate with no
+  `potions`.
+- **26.2 client:** a potion predicate in the 26.3 form does not decode. In a stack in the network
+  form, in a hover and in a dialog, the client then closes the session. In block entity data, it
+  writes an error to its log and loses the lock or the component.
 - **Behavior:** the ids of the components map by a join by key.
 - **Count:** these changes add 1 to `degraded` (`translation-777.md`, TR777-GEN-004), at each
   depth. The same counts apply to the NBT form of a value (TR776-CFG-006).
@@ -892,7 +930,9 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
   - Item 6: each "directional particles" Boolean with the value `false`. The value `true` is the
     26.3 default (TR776-SB-005).
   - Item 8: each `minecraft:potion_contents` predicate that loses its `effects` predicate, and each
-    such predicate that the down hop removes.
+    such predicate that the down hop removes. A removed predicate adds 1 also when it is empty,
+    because it is an entry of a test. A predicate of an enchantment body adds nothing
+    (TR776-CFG-004, item 10).
 
   Items 2, 4, 7 and 9 add to no loss counter.
 - **Behavior:** the other components have the same network form in both versions. This applies
@@ -927,9 +967,11 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/item_defaults.json`,
 `assets/mcrs/protocol_translation/777/item_defaults.json`, and the two `registries.json`) for the types and the
-defaults, `black_box_confirmed` (component encode, trim forms) for the forms, `design` for the changes.
-Reason for item 8: no block of 26.2 or 26.3 has potion contents, so the predicate does not change
-what the client predicts. Kind: wire. Confidence: high.
+defaults, `black_box_confirmed` (component encode, trim forms) for the forms,
+`source_suggested` for the lost value in block entity data and for places 4 and 7 of a potion
+predicate, `design` for the changes. Reason for item 8: no block of 26.2 or 26.3 has potion contents, so the predicate does not change what the
+client predicts. The server tests each lock with its own stack. A lost entry costs less than a
+closed session. Kind: wire. Confidence: high.
 
 ### TR776-SUB-010: Slot displays
 
@@ -2042,8 +2084,12 @@ Provenance: `black_box_confirmed` (player actions, client capture). Kind: wire. 
   - a direct trim material with the asset name `<n>` gets the palette `minecraft:trim/<n>`. The map
     of overrides is removed;
   - `minecraft:teleport_randomly` in a consume effect gets "directional particles" = `true`;
-  - in `minecraft:can_break` and `minecraft:can_place_on`, the value of a
-    `minecraft:potion_contents` predicate becomes a compound with this value as `potions`.
+  - in each place of TR776-SUB-009, item "Places of a potion predicate", the value of a
+    `minecraft:potion_contents` predicate becomes a compound with this value as `potions`. The map
+    applies at each depth: in the network list, in each lock, in each hover of a text of the stack,
+    and in each stack or lock in the NBT of `minecraft:block_entity_data`, `minecraft:entity_data`,
+    `minecraft:bucket_entity_data` and `minecraft:bees`. A body of an enchantment never comes from
+    the client.
 - **Block entity data:** the `sherds` of a decorated pot change in the same way. Each side is
   the NBT compound of TR776-CHK-002, with the key `id` only.
 - **Block state fields:** in the NBT of `minecraft:block_entity_data`, `minecraft:entity_data`

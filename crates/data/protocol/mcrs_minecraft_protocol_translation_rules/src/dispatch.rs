@@ -28,7 +28,7 @@ use crate::item_packets::{
 };
 use crate::particles::{map_sound, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
-use crate::text::{Hovers, KeySubstitute, same_key};
+use crate::text::{Hovers, KeySubstitute};
 use crate::walk::walk;
 
 const STOPS_SOURCE: u8 = 1;
@@ -328,10 +328,7 @@ pub fn item_cooldown<S>(
     let target = c.target()?;
     let mut input = frame.body;
     let group = <&str>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let Some(row) = table
-        .iter()
-        .find(|row| row.registry == ITEM && same_key(row.key, group))
-    else {
+    let Some(row) = KeySubstitute::of(table, group, ITEM) else {
         return Ok(Handled::Pass);
     };
     c.out.edit(target, frame.body, |e| {

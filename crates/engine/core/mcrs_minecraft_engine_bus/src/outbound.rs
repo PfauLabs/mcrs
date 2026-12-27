@@ -17,11 +17,12 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundContainerSetSlot, ClientboundDisguisedChat, ClientboundEntityEvent,
     ClientboundEntityPositionSync, ClientboundForgetLevelChunk, ClientboundGameEvent,
     ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin,
-    ClientboundOpenScreen, ClientboundPlayerAbilities, ClientboundPlayerCombatKill,
-    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundRespawn,
-    ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter, ClientboundSetCursorItem,
-    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
-    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundOpenScreen, ClientboundPing, ClientboundPlayerAbilities,
+    ClientboundPlayerCombatKill, ClientboundPlayerLookAt, ClientboundPlayerPosition,
+    ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter,
+    ClientboundSetCursorItem, ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime,
+    ClientboundSystemChatPacket, ClientboundTabList, ClientboundTickingState,
+    ClientboundTickingStep,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -140,6 +141,11 @@ pub enum PacketPayload {
     PlayerLookAt(ClientboundPlayerLookAt),
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
+    Scenery {
+        column: ColumnPos,
+        packet: Bytes,
+    },
+    Ping(ClientboundPing),
     SystemChat(ClientboundSystemChatPacket<'static>),
     PlayerChat(Box<UnsignedPlayerChat>),
     DisguisedChat(ClientboundDisguisedChat<'static>),

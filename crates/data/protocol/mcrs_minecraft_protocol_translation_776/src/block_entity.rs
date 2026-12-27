@@ -1,13 +1,12 @@
 use alloc::string::ToString;
-use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol_translation_rules::never_changes;
 
-use crate::body::{Preferred, block_state, keys};
+use crate::body::{
+    Preferred, block_state, keys, newer_forms_up, older_forms_down, sherd_stacks, sherds,
+};
 
-pub(crate) const SHERD_SIDES: [&str; 4] = ["back", "left", "right", "front"];
-
-const BRICK: &str = "minecraft:brick";
 const SHERDS: &str = "sherds";
 const STATE_FIELDS: [&str; 6] = [
     "BlockState",
@@ -27,7 +26,8 @@ enum Way {
 pub(crate) fn down(root: &mut NbtCompound) -> u64 {
     walk_compound(root, Way::Down);
     let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
-    let dropped = keys(&mut tag, Preferred::Item);
+    let forms = older_forms_down(&mut tag).dropped;
+    let dropped = keys(&mut tag, Preferred::Item).saturating_add(forms);
     if let NbtTag::Compound(compound) = tag {
         *root = compound;
     }
@@ -36,6 +36,11 @@ pub(crate) fn down(root: &mut NbtCompound) -> u64 {
 
 pub(crate) fn up(root: &mut NbtCompound) {
     walk_compound(root, Way::Up);
+    let mut tag = NbtTag::Compound(core::mem::replace(root, NbtCompound::new()));
+    newer_forms_up(&mut tag);
+    if let NbtTag::Compound(compound) = tag {
+        *root = compound;
+    }
 }
 
 fn walk(tag: &mut NbtTag, way: Way) {
@@ -48,9 +53,14 @@ fn walk(tag: &mut NbtTag, way: Way) {
 
 fn walk_compound(compound: &mut NbtCompound, way: Way) {
     for (name, child) in &mut compound.child_tags {
+        if never_changes(name) {
+            continue;
+        }
         if name == SHERDS {
             match way {
-                Way::Down => sherds(child),
+                Way::Down => {
+                    sherds(child);
+                }
                 Way::Up => sherd_stacks(child),
             }
         } else if STATE_FIELDS.contains(&name.as_str()) {
@@ -64,23 +74,6 @@ fn walk_compound(compound: &mut NbtCompound, way: Way) {
     }
 }
 
-fn sherd_stacks(tag: &mut NbtTag) {
-    let NbtTag::List(items) = tag else {
-        return;
-    };
-    let mut stacks = NbtCompound::new();
-    for (index, side) in SHERD_SIDES.iter().enumerate() {
-        let id = match items.get(index) {
-            Some(NbtTag::String(id)) => id.clone(),
-            _ => BRICK.to_string(),
-        };
-        let mut stack = NbtCompound::new();
-        stack.put_string("id", id);
-        stacks.put_component(side, stack);
-    }
-    *tag = NbtTag::Compound(stacks);
-}
-
 fn state_up(tag: &mut NbtTag) {
     let NbtTag::Compound(compound) = tag else {
         return;
@@ -92,23 +85,6 @@ fn state_up(tag: &mut NbtTag) {
             _ => {}
         }
     }
-}
-
-fn sherds(tag: &mut NbtTag) {
-    let NbtTag::Compound(stacks) = tag else {
-        return;
-    };
-    let items: Vec<NbtTag> = SHERD_SIDES
-        .iter()
-        .map(|side| match stacks.get(side) {
-            Some(NbtTag::Compound(stack)) => match stack.get("id") {
-                Some(NbtTag::String(id)) => NbtTag::String(id.clone()),
-                _ => NbtTag::String(BRICK.to_string()),
-            },
-            _ => NbtTag::String(BRICK.to_string()),
-        })
-        .collect();
-    *tag = NbtTag::List(items);
 }
 
 fn state(tag: &mut NbtTag) {

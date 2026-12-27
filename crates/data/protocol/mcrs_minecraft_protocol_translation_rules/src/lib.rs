@@ -159,6 +159,7 @@ pub use text::direct_sound;
 pub use text::filter_debug_stick;
 pub use text::full_key;
 pub use text::literal_object;
+pub use text::never_changes;
 pub use text::same_key;
 pub use text::substitute_entry;
 pub use text::substitute_key;

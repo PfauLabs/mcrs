@@ -32,6 +32,7 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
 mcrs_minecraft_text.workspace = true
+mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_connection.workspace = true

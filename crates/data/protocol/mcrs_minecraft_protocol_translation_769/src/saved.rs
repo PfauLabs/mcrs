@@ -22,7 +22,6 @@ const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_4);
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const PREDICATES: &str = "predicates";
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
-const CUSTOM_DATA: [&str; 2] = ["custom_data", "minecraft:custom_data"];
 const COUNT: &str = "count";
 
 static WALK: KeyWalk<()> = KeyWalk::flat(
@@ -38,6 +37,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     atlases: &[],
     objects: ObjectContent::Keep,
     removed_clicks: &[],
+    saved_forms: None,
     events: Some(text::events_down),
 };
 
@@ -124,7 +124,6 @@ pub(crate) fn compound(compound: &mut NbtCompound) -> u64 {
     let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
         lost = lost.saturating_add(match name.as_str() {
-            name if CUSTOM_DATA.contains(&name) => 0,
             name if TEXTS.contains(&name) => HOVERS.tree(child),
             name => WALK.child(name, child, &mut self::compound),
         });

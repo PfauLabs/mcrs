@@ -526,6 +526,7 @@ change them. Kind: wire. Confidence: medium.
 - **Scope:** each body of TR777-CFG-004 and each NBT value of TR777-CHK-003. These values name an
   entry by a String key, not by a numeric id. The down hop does not know the field of each String,
   so it finds a reference by its value.
+- **Values that never change:** the values of `translation-nbt.md`, TRN-NBT-002, never change.
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event`, `minecraft:particle_type`,
   `minecraft:mob_effect` and `minecraft:potion`.
@@ -554,7 +555,9 @@ change them. Kind: wire. Confidence: medium.
   state. `Name` maps by TR777-SUB-002. The down hop removes each property that the 26.3 block does
   not have. A property that only 26.3 has stays absent, and the client takes its default.
 - **Postcondition:** no reference by key to a key of the mapped set reaches the 26.3 client. The
-  value of `sound_id` in a direct form is not a reference by key, and it can keep a 26.4 key.
+  value of `sound_id` in a direct form is not a reference by key, and it can keep a 26.4 key. A
+  String in a value of `translation-nbt.md`, TRN-NBT-002, is also not a reference by key. It can be
+  equal to a key of the mapped set, and it reaches the client with no change.
 
 Provenance: `source_suggested` for the sets (the two version reports) and for the forms of a sound
 and a block state, `design` for the map. Reason: a 26.3 client stops on a key that 26.3 does not
@@ -849,7 +852,7 @@ Confidence: medium.
   6. A sound in a component, also in a list of sounds, maps by TR777-SUB-005. A source-only sound
      with no substitute is sent in the direct form, with its 26.4 key.
   7. The NBT of entity data and of block entity data in a component maps by TR777-CFG-006. The
-     NBT of custom data stays. No client reads it as a reference.
+     NBT of custom data stays (`translation-nbt.md`, TRN-NBT-002).
 - **Removed entries:** the patch also has a list of removed component types. The down hop maps
   each type by a join by key, and removes `minecraft:dispense_behavior` from this list.
 - **Count:** these changes add 1 to `degraded` (TR777-GEN-004), at each depth:

@@ -10,6 +10,7 @@ pub(crate) struct BatchPacing {
     desired_columns_per_tick: f32,
     unacknowledged_batches: u32,
     max_unacknowledged_batches: u32,
+    sent_batches: u32,
 }
 
 impl Default for BatchPacing {
@@ -19,6 +20,7 @@ impl Default for BatchPacing {
             desired_columns_per_tick: START_COLUMNS_PER_TICK,
             unacknowledged_batches: 0,
             max_unacknowledged_batches: 1,
+            sent_batches: 0,
         }
     }
 }
@@ -41,9 +43,17 @@ impl BatchPacing {
         self.batch_quota as usize
     }
 
-    pub(crate) fn sent_batch(&mut self, columns: u32) {
+    #[must_use]
+    pub(crate) fn is_answered(&self, batch: u32) -> bool {
+        self.sent_batches.wrapping_sub(batch) > self.unacknowledged_batches
+    }
+
+    pub(crate) fn sent_batch(&mut self, columns: u32) -> u32 {
+        let batch = self.sent_batches;
+        self.sent_batches = batch.wrapping_add(1);
         self.unacknowledged_batches = self.unacknowledged_batches.saturating_add(1);
         self.batch_quota -= columns as f32;
+        batch
     }
 
     pub(crate) fn acknowledge(&mut self, desired_columns_per_tick: f32) {

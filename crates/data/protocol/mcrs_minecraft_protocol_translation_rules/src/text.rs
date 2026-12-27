@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Part, Schema, source_only_sound,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_text::field_name::{
     ACTION, ATLAS, CLICK_EVENT, COMPONENTS, EXTRA, HAT, HOVER_EVENT, ID, KEYBIND, NAME, NBT,
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
@@ -25,6 +25,14 @@ use mcrs_minecraft_text::field_name::{
 use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
 const SOUND_ID: &str = "sound_id";
+const CUSTOM_DATA: &str = "minecraft:custom_data";
+const PAYLOAD: &str = "payload";
+const ADDITIONS: &str = "additions";
+
+#[must_use]
+pub fn never_changes(name: &str) -> bool {
+    same_key(CUSTOM_DATA, name) || name == PAYLOAD || name == ADDITIONS
+}
 
 const ITEM: &str = "minecraft:item";
 const SIGNATURE_BYTES: usize = 256;
@@ -46,6 +54,37 @@ impl KeySubstitute {
         let start = table.partition_point(|row| row.key < key);
         let end = table.partition_point(|row| row.key <= key);
         table.get(start..end).unwrap_or_default()
+    }
+
+    fn named<'a>(table: &'a [Self], key: &str) -> &'a [Self] {
+        let Some(name) = ResourceLocation::parse(key) else {
+            return &[];
+        };
+        let order = |row: &Self| {
+            let full = name
+                .namespace()
+                .bytes()
+                .chain(*b":")
+                .chain(name.path().bytes());
+            row.key.bytes().cmp(full)
+        };
+        let start = table.partition_point(|row| order(row).is_lt());
+        let end = table.partition_point(|row| order(row).is_le());
+        table.get(start..end).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn of<'a, R>(table: &'a [Self], key: &str, registry: R) -> Option<&'a Self>
+    where
+        R: PartialEq<&'static str>,
+    {
+        let rows = Self::named(table, key);
+        rows.iter()
+            .find(|row| registry == row.registry)
+            .or_else(|| {
+                rows.iter()
+                    .find(|row| registry == ITEM && row.registry == BLOCK)
+            })
     }
 }
 
@@ -70,6 +109,7 @@ pub struct Hovers {
     pub objects: ObjectContent,
     pub removed_clicks: &'static [&'static str],
     pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
+    pub saved_forms: Option<fn(&mut NbtTag) -> Mapped>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -466,10 +506,7 @@ impl Hovers {
     }
 
     fn key(&self, registry: &str, key: &mut String, mapped: &mut Mapped) {
-        if let Some(row) = KeySubstitute::rows(self.keys, key)
-            .iter()
-            .find(|row| row.registry == registry)
-        {
+        if let Some(row) = KeySubstitute::of(self.keys, key, registry) {
             *key = row.substitute.to_string();
             mapped.changed = true;
         }
@@ -628,7 +665,21 @@ impl<H: Copy> KeyWalk<H> {
         child: &mut NbtTag,
         compound: &mut impl FnMut(&mut NbtCompound) -> u64,
     ) -> u64 {
+        if never_changes(name) {
+            return 0;
+        }
         let hint = (self.hint)(name);
+        match child {
+            NbtTag::String(_) if name == TEXT || name == TRANSLATE => return 0,
+            NbtTag::List(list) if name == WITH => {
+                return list
+                    .iter_mut()
+                    .filter(|child| !matches!(child, NbtTag::String(_)))
+                    .map(|child| self.tag(child, hint, compound))
+                    .fold(0, u64::saturating_add);
+            }
+            _ => {}
+        }
         let NbtTag::String(key) = child else {
             return self.tag(child, hint, compound);
         };
@@ -728,17 +779,16 @@ pub fn substitute_entry(
     let NbtTag::String(key) = name else {
         return EntryChange::Kept;
     };
-    let full = full_key(key);
-    if table == NameTable::SoundEvent && older.is_some_and(|older| source_only_sound(older, &full))
+    if table == NameTable::SoundEvent
+        && let Some(older) = older
     {
-        *name = direct_sound(full);
-        return EntryChange::Direct;
+        let full = full_key(key);
+        if source_only_sound(older, &full) {
+            *name = direct_sound(full);
+            return EntryChange::Direct;
+        }
     }
-    let registry = table.registry();
-    let row = KeySubstitute::rows(keys, &full)
-        .iter()
-        .find(|row| registry == row.registry);
-    let Some(row) = row else {
+    let Some(row) = KeySubstitute::of(keys, key, table.registry()) else {
         return EntryChange::Kept;
     };
     *key = row.substitute.to_string();

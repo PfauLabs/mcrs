@@ -20,7 +20,8 @@ edge of the inventory (`mcrs_minecraft_inventory_server` and its sync and decode
 client view crates. The engine still links the network crates today.
 [Loot validate](loot_validate/) checks the loot tables of a data pack without the engine.
 [Hologram](hologram/) is a server with one plugin that owns still entities: displays, an item
-frame, an armor stand, a static pig and an interaction.
+frame, an armor stand, a static pig and an interaction. A second armor stand is only a packet that
+each player gets as it enters.
 [Pets](pets/) is a server with one plugin that gives goals to single mobs: a pig that follows a
 player, a pig that does not stroll and an ordinary pig.
 [Homes](homes/) is a server with one plugin that adds commands: argument types of its own, homes

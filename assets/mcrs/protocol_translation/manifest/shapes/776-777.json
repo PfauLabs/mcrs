@@ -359,5 +359,10 @@
     "minecraft:map_color": {
       "fixed_int": "colour"
     }
+  },
+  "predicates": {
+    "minecraft:potion_contents": {
+      "entry_set": "potion"
+    }
   }
 }

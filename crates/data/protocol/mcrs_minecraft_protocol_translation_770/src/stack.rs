@@ -15,9 +15,9 @@ use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Malformed, RepeatedIds, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, debug_stick_node, mapped_component, names_source_only_attribute,
-    no_prelude, same_key, slot_display, substitute_key,
+    AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
+    StackForm, StackRules, StackSplice, Stacks, TagForm, debug_stick_node, mapped_component,
+    names_source_only_attribute, no_prelude, slot_display, substitute_key,
 };
 
 use crate::body::{self, HOVERS};
@@ -271,10 +271,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let Some(mut group) = self.read::<Option<String>>(input)? else {
             return Ok(());
         };
-        let Some(row) = KEY_SUBSTITUTES
-            .iter()
-            .find(|row| row.registry == ITEM && same_key(row.key, &group))
-        else {
+        let Some(row) = KeySubstitute::of(&KEY_SUBSTITUTES, &group, ITEM) else {
             return Ok(());
         };
         group.clear();

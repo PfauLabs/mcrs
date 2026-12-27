@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
@@ -44,6 +45,7 @@ pub struct ServerNetworkPlugin {
     pub selector: Selector,
     pub update_tags: UpdateTags,
     pub worker_threads: Option<NonZeroUsize>,
+    pub read_mode: ReadMode,
 }
 
 impl ServerNetworkPlugin {
@@ -80,6 +82,7 @@ impl Default for ServerNetworkPlugin {
             selector: Selector::default(),
             update_tags: UpdateTags::default(),
             worker_threads: None,
+            read_mode: ReadMode::default(),
         }
     }
 }
@@ -104,6 +107,7 @@ impl Plugin for ServerNetworkPlugin {
             disconnect: self.disconnect.clone(),
             selector: self.selector.clone().with_client_core_pack(),
             worker_threads: self.worker_threads,
+            read_mode: self.read_mode,
         });
         app.insert_resource(self.compression_threshold);
         app.add_plugins(LoginPlugin {
