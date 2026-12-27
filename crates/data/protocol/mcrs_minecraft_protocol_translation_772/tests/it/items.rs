@@ -134,24 +134,38 @@ fn pruned(count: u64) -> Counters {
     }
 }
 
+fn locked(bees: &str) -> String {
+    format!("{{components:{{\"minecraft:bees\":[{bees}]}}}}")
+}
+
+fn stand(bees: &str) -> String {
+    format!(
+        "{{id:\"minecraft:armor_stand\",equipment:{{head:{{id:\"minecraft:beehive\",count:1,components:{{\"minecraft:bees\":[{bees}]}}}}}}}}"
+    )
+}
+
+fn held(bees: &str) -> String {
+    format!(
+        "{{components:{{\"minecraft:entity_data\":{}}}}}",
+        stand(bees)
+    )
+}
+
+fn carried(bees: &str) -> String {
+    locked(&format!(
+        "{{entity_data:{},ticks_in_hive:5,min_ticks_in_hive:10}}",
+        stand(bees)
+    ))
+}
+
 #[test]
 fn a_bee_with_no_entity_id_leaves_the_nbt_going_up() {
     const TYPED: &str = "{entity_data:{id:\"minecraft:bee\"},ticks_in_hive:5,min_ticks_in_hive:10}";
     const NO_DATA: &str = "{ticks_in_hive:5,min_ticks_in_hive:10}";
     const NO_ID: &str = "{entity_data:{Health:1},ticks_in_hive:5,min_ticks_in_hive:10}";
-    let hive = |bees: &str| {
-        format!("{{id:\"minecraft:beehive\",count:1,components:{{\"minecraft:bees\":[{bees}]}}}}")
-    };
-    let locked = |bees: &str| format!("{{components:{{\"minecraft:bees\":[{bees}]}}}}");
     let named = |bees: &str| {
         format!(
             "{{text:\"a\",hover_event:{{action:\"show_item\",id:\"minecraft:beehive\",components:{{\"minecraft:bees\":[{bees}]}}}}}}"
-        )
-    };
-    let stand = |bees: &str| {
-        format!(
-            "{{id:\"minecraft:armor_stand\",equipment:{{head:{}}}}}",
-            hive(bees)
         )
     };
     let mixed = format!("{NO_DATA},{TYPED},{NO_ID}");
@@ -170,6 +184,20 @@ fn a_bee_with_no_entity_id_leaves_the_nbt_going_up() {
             "minecraft:custom_name",
             named(&mixed),
             named(TYPED),
+        ),
+        (
+            "entity data in a lock",
+            "minecraft:chest",
+            "minecraft:lock",
+            held(&mixed),
+            held(TYPED),
+        ),
+        (
+            "the data of a bee in a lock",
+            "minecraft:chest",
+            "minecraft:lock",
+            carried(&mixed),
+            carried(TYPED),
         ),
     ];
     for (case, item, key, sent, expected) in cases {

@@ -297,6 +297,11 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
     };
     let exact = [var(i32::from(sulfur)), nested_stack_of(apple(776), &[])].concat();
     let presence = [vec![0], var(i32::from(sulfur)), vec![10, 0]].concat();
+    let named_sulfur = typed_nbt(
+        776,
+        "minecraft:chest",
+        vec![("id", NbtTag::String("minecraft:potent_sulfur".to_owned()))],
+    );
     let cases = [
         (predicate(776, &[exact], &[]), predicate(775, &[], &[]), 1),
         (
@@ -308,6 +313,15 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
             stack_of(apple(776), &[], &[sulfur]),
             stack_of(apple(775), &[], &[]),
             0,
+        ),
+        (
+            stack_of(
+                apple(776),
+                &[(newer_id(DataComponentType::BlockEntityData), named_sulfur)],
+                &[],
+            ),
+            stack_of(apple(775), &[], &[]),
+            1,
         ),
     ];
     for (source, expected, dropped) in cases {

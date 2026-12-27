@@ -146,6 +146,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     fn block_entity(
         &mut self,
         walk: WireCheck<'_>,
+        component: ComponentType,
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
@@ -160,17 +161,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .and_then(|id| types.get(id))
             .is_some();
         if known {
-            return match self.hop() {
-                Direction::Down => self.core.rewrite_nbt(
-                    walk,
-                    root,
-                    input,
-                    level,
-                    |span| body::HOVERS.may_change(Direction::Down, span),
-                    |compound| Some(body::WALK.compound(&body::HOVERS, compound)),
-                ),
-                Direction::Up => walk.value(root, input, level, self),
+            let Some(rows) = self.core.nbt_component(&body::HOVERS, component) else {
+                return Err(self.core.fail(TranslateError::Internal));
             };
+            return self
+                .core
+                .convert_nbt(&body::HOVERS, rows, walk, root, input, level);
         }
         let Some(start) = self.taken else {
             return Err(self.core.fail(TranslateError::Internal));
@@ -230,7 +226,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
         match self.special(component) {
             Some(Special::Attributes) => self.attributes(walk, root, input, level),
-            Some(Special::BlockEntity) => self.block_entity(walk, root, input, level),
+            Some(Special::BlockEntity) => self.block_entity(walk, component, root, input, level),
             Some(Special::Holder) => self.core.holder(walk, root, input, level),
             None => match self.core.nbt_component(&body::HOVERS, component) {
                 Some(nbt) => self

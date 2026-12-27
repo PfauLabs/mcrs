@@ -1,7 +1,6 @@
 use crate::body;
 use crate::renames;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::{
     DataComponentType, MAP_COLOR_776,
 };
@@ -173,17 +172,12 @@ fn patch<'a>(
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Direction,
-    potion_predicate: bool,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     fn new(core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         let hop = core.direction();
-        Self {
-            core,
-            hop,
-            potion_predicate: false,
-        }
+        Self { core, hop }
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {
@@ -551,10 +545,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         _start: &'a [u8],
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
-        if self.core.predicate_key(id) == Some(DataComponentPredicateType::PotionContents) {
-            self.potion_predicate = true;
-            return Ok(Patch::Keep(id));
-        }
         self.core.predicate(id, token)
     }
 
@@ -614,10 +604,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        if core::mem::take(&mut self.potion_predicate) {
-            let kind = DataComponentPredicateType::PotionContents;
-            return self.core.saved_predicate(&body::HOVERS, kind, node, nbt);
-        }
         self.core.saved_nbt(&body::HOVERS, node, nbt)
     }
 

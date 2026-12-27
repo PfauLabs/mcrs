@@ -38,7 +38,15 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     reads: |_, _| false,
 };
 
-static CONVERSIONS: [ValueRule; 3] = [
+static CONVERSIONS: [ValueRule; 5] = [
+    ValueRule {
+        place: Place::Component(DataComponentType::EntityData),
+        convert: older_forms,
+    },
+    ValueRule {
+        place: Place::Component(DataComponentType::BlockEntityData),
+        convert: older_forms,
+    },
     ValueRule {
         place: Place::Component(DataComponentType::Profile),
         convert: skin_patch,
@@ -111,7 +119,18 @@ fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
             .get_compound(ENTITY_DATA)
             .is_some_and(|entity| entity.get_string(ID).is_some()))
     });
-    Ok(listed.saturating_sub(occupants.len()) as u64)
+    let mut lost = listed.saturating_sub(occupants.len()) as u64;
+    for occupant in occupants {
+        lost = lost.saturating_add(HOVERS.tree(hop, occupant));
+    }
+    Ok(lost)
+}
+
+fn older_forms(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+    Ok(match hop {
+        Direction::Down => 0,
+        Direction::Up => HOVERS.tree(hop, value),
+    })
 }
 
 fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {

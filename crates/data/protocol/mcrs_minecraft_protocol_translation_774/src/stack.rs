@@ -1,5 +1,4 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::CheckOnly;
 use mcrs_minecraft_item_shape::Cut;
@@ -454,11 +453,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         _start: &'a [u8],
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
-        if self.hop() == Direction::Down
-            && self.core.predicate_key(id) == Some(DataComponentPredicateType::VillagerVariant)
-        {
-            return Ok(Patch::Drop(id));
-        }
         self.core.predicate(id, token)
     }
 

@@ -2,13 +2,11 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{
     Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
 };
-use mcrs_minecraft_nbt::split_wire;
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
@@ -16,8 +14,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
-    StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component,
-    names_source_only_attribute, no_prelude, slot_display, substitute_key,
+    StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
+    slot_display, substitute_key,
 };
 
 use crate::body::HOVERS;
@@ -287,17 +285,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .replace(at, input, &(seconds, Some(group)))
             .map(drop)
     }
-
-    fn source_only_attribute_named(&mut self, mut nbt: &'a [u8]) -> Result<bool, ShapeError> {
-        let start = nbt;
-        split_wire(&mut nbt)
-            .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
-        let tag = self.core.saved_tag(Token {
-            at: start,
-            rest: nbt,
-        })?;
-        Ok(names_source_only_attribute(HOVERS.layouts, &tag))
-    }
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
@@ -319,12 +306,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         _start: &'a [u8],
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
-        if self.core.direction() == Direction::Down
-            && self.core.predicate_key(id) == Some(DataComponentPredicateType::AttributeModifiers)
-            && self.source_only_attribute_named(token.rest)?
-        {
-            return Ok(Patch::Drop(id));
-        }
         self.core.predicate(id, token)
     }
 

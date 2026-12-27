@@ -578,7 +578,7 @@ impl NbtRules {
     }
 
     #[must_use]
-    pub fn may_change(&self, hop: Direction, span: &[u8]) -> bool {
+    pub(crate) fn may_change(&self, hop: Direction, span: &[u8]) -> bool {
         let Some(walker) = Walker::new(self, hop) else {
             return true;
         };

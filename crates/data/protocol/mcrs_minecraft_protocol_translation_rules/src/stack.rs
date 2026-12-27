@@ -498,6 +498,7 @@ pub struct StackSplice<'c, 'a, 'e> {
     item: Option<u32>,
     defaults: Defaults<'a>,
     removal: Option<&'a [u8]>,
+    predicate: Option<DataComponentPredicateType>,
     dropped: Option<Token<'a>>,
     cuts: u32,
     held: Option<Held<'a>>,
@@ -521,6 +522,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             item: None,
             defaults: Defaults::default(),
             removal: None,
+            predicate: None,
             dropped: None,
             cuts: 0,
             held: None,
@@ -538,7 +540,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     }
 
     #[must_use]
-    pub fn predicate_key(&self, id: i32) -> Option<DataComponentPredicateType> {
+    pub(crate) fn predicate_key(&self, id: i32) -> Option<DataComponentPredicateType> {
         self.remaps
             .from
             .data_component_predicate_types
@@ -740,6 +742,15 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     }
 
     pub fn predicate(&mut self, id: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
+        self.predicate = self.predicate_key(id);
+        let targets = self.remaps.to.data_component_predicate_types;
+        if self
+            .predicate
+            .is_some_and(|kind| targets.id_u16(kind).is_none())
+        {
+            self.predicate = None;
+            return Ok(Patch::Drop(id));
+        }
         let table = NameTable::DataComponentPredicateType;
         self.entry(table, id, IdForm::Plain, token).map(Patch::Keep)
     }
@@ -905,6 +916,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         level: u32,
     ) -> Result<(), ShapeError> {
         let hop = self.direction();
+        let start = *input;
         let mut refused = false;
         let rewrite = |compound: &mut NbtCompound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
@@ -923,7 +935,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             NbtForm::Occupants => self.bee_data(walk, root, input, level, needed, rewrite)?,
         }
         if refused {
-            return Err(self.fail(TranslateError::Internal));
+            return self.remove_later(start);
         }
         Ok(())
     }
@@ -979,23 +991,14 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
     }
 
-    pub fn saved_predicate(
-        &mut self,
-        rules: &NbtRules,
-        kind: DataComponentPredicateType,
-        node: NodeId,
-        nbt: Token<'a>,
-    ) -> Result<SavedNbt, ShapeError> {
-        self.saved_in(rules, node, nbt, Some(Place::Predicate(kind)))
-    }
-
     pub fn saved_nbt(
         &mut self,
         rules: &NbtRules,
         node: NodeId,
         nbt: Token<'a>,
     ) -> Result<SavedNbt, ShapeError> {
-        self.saved_in(rules, node, nbt, None)
+        let kind = self.predicate.take().map(Place::Predicate);
+        self.saved_in(rules, node, nbt, kind)
     }
 
     fn saved_in(
@@ -1138,6 +1141,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             item: None,
             defaults: Defaults::default(),
             removal: None,
+            predicate: None,
             dropped: None,
             cuts: 0,
             held: None,
