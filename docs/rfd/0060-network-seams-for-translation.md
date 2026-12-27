@@ -229,7 +229,7 @@ block change during the compression goes to the log, and a player gets it one ti
 pool. All forms of one packet are in one task, so the task unpacks a column one time. A task clones
 the transform of one recipient for each translated form. The connection thus stays free. When a
 translation of a small packet makes an output that the threshold compresses, the frame moves to a
-task.
+task. The translated output and its tally go with it, so the task translates nothing again.
 
 **Batch of one connection.** The work of a batch is the bytes of the packets that the threshold
 compresses. With a cipher, all bytes of the batch are work, frames that are already made included.

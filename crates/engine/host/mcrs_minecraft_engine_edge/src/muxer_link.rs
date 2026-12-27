@@ -8,6 +8,7 @@ use mcrs_engine_link::{Link, Placement};
 use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_network::PoolWork;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChunkBatchReceived, ServerboundPong,
@@ -20,7 +21,6 @@ use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections}
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
 use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
-use crate::edge_stats::ColumnPack;
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use mcrs_minecraft_engine_connection::TickWake;
@@ -194,9 +194,9 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     world.write_message_batch(releases);
                 }
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
-                MuxerOutput::Packs(packs) => {
-                    if let Some(mut messages) = world.get_resource_mut::<Messages<ColumnPack>>() {
-                        messages.write_batch(packs);
+                MuxerOutput::Packs(works) => {
+                    if let Some(mut messages) = world.get_resource_mut::<Messages<PoolWork>>() {
+                        messages.write_batch(works);
                     }
                 }
                 MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),

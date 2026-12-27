@@ -1,4 +1,3 @@
-use std::time::Duration;
 use std::{mem, vec};
 
 use bytes::{BufMut, Bytes, BytesMut};
@@ -13,6 +12,7 @@ use crate::shared_frames::{
     FormEnd, FoundFrame, FrameTarget, MadeForm, NoFrame, PacketKey, Packets, SharedFrames,
     SharedRecords, SharedShape, WantedFrame, common_id,
 };
+use crate::traffic::{PoolWork, PoolWorkKind};
 
 struct FrameJob<T: FrameTransform> {
     wanted: WantedFrame<T::SharedForm>,
@@ -269,13 +269,13 @@ impl<T: FrameTransform> FrameTask<T> {
 
     #[must_use]
     pub fn run(mut self) -> MadeFrames<T> {
-        let started = Instant::now();
-        let wait = started.saturating_duration_since(self.planned);
-        self.make();
+        let work = PoolWork::measure(PoolWorkKind::Frames, self.planned, || {
+            self.make();
+            self.ends.len()
+        });
         MadeFrames {
             ends: self.ends,
-            run: started.elapsed(),
-            wait,
+            work,
         }
     }
 
@@ -317,15 +317,7 @@ impl<T: FrameTransform> FrameTask<T> {
 
 pub struct MadeFrames<T: FrameTransform> {
     pub(crate) ends: Vec<FormEnd<T::Tally>>,
-    pub run: Duration,
-    pub wait: Duration,
-}
-
-impl<T: FrameTransform> MadeFrames<T> {
-    #[must_use]
-    pub fn count(&self) -> usize {
-        self.ends.len()
-    }
+    pub work: PoolWork,
 }
 
 pub struct FrameJobs<T: FrameTransform> {

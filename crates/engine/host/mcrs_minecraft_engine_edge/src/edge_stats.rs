@@ -1,6 +1,4 @@
-use bevy_ecs::message::Message;
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_network::PoolWork;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EdgeStats {
@@ -11,6 +9,3 @@ pub struct EdgeStats {
     pub versions: usize,
     pub version_bytes: usize,
 }
-
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ColumnPack(pub PoolWork);

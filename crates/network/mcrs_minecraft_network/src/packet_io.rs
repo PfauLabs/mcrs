@@ -1,5 +1,5 @@
 use crate::frame_jobs::TransformRequest;
-use crate::frame_output::{POOLED_BYTES, packet_id};
+use crate::frame_output::{POOLED_BATCH_BYTES, packet_id};
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -1143,7 +1143,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         frames: Box<FrameWriter<T>>,
         batch: OutboundBatch,
     ) -> Result<FramedBatch<T>, EndReason> {
-        let start = start.filter(|_| frames.works_at_least(&batch, POOLED_BYTES));
+        let start = start.filter(|_| frames.works_at_least(&batch, POOLED_BATCH_BYTES));
         let (frames, batch) = if let Some(start) = start {
             let (job, answer) = FramingJob::new(frames, batch);
             let sent = Instant::now();
@@ -2722,7 +2722,7 @@ mod tests {
 
     #[test]
     fn a_large_batch_framed_by_the_pool_keeps_its_place_between_small_ones() {
-        let json = "a".repeat(POOLED_BYTES);
+        let json = "a".repeat(POOLED_BATCH_BYTES);
         let large = StatusResponse { json: &json };
         let ready = Bytes::from(plain_frame(1, json.as_bytes()));
         let [first, last] = [1, 2].map(|payload| PingRequest { payload });
@@ -2775,7 +2775,10 @@ mod tests {
         paused_runtime().block_on(async {
             let (mut connection, mut peer) = pooled();
             connection
-                .append_records(record_of(2 * POOLED_BYTES), &mut FrameBuffers::default())
+                .append_records(
+                    record_of(2 * POOLED_BATCH_BYTES),
+                    &mut FrameBuffers::default(),
+                )
                 .unwrap();
             connection.flush().unwrap();
             let job = held().await;

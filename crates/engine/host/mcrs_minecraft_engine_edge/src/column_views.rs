@@ -1208,7 +1208,7 @@ pub(crate) mod tests {
             packets,
         } = views.take_unpacked();
         let job = PackJob::new(packets, COMPRESSED);
-        views.take_packed(publications, Some(job.run().0));
+        views.take_packed(publications, Some(job.run().packets));
     }
 
     fn block_change(column: ColumnPos) -> ColumnChange {

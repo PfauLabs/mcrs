@@ -38,7 +38,7 @@ pub use crate::session_end::{
 pub use crate::shared_frames::{
     FrameUse, PacketKey, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedFramesSize,
 };
-pub use crate::traffic::{PoolWork, Traffic, TrafficMeter};
+pub use crate::traffic::{PoolWork, PoolWorkKind, Traffic, TrafficMeter};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
 

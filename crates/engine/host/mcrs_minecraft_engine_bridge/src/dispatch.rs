@@ -3,7 +3,7 @@ use std::task::Poll;
 
 use bevy_ecs::change_detection::{DetectChanges, Ref};
 use bevy_ecs::entity::{Entity, EntityHashSet, EntityIndexSet};
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
@@ -134,15 +134,12 @@ pub fn dispatch_pending(players: Writers, commands: Commands, mut dispatch: Disp
     dispatch.run(players, commands);
 }
 
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameWork(pub PoolWork);
-
 #[derive(SystemParam)]
 pub struct Dispatch<'w, 's> {
     telemetry: ResMut<'w, BridgeTelemetry>,
     pending: ResMut<'w, PendingConnections>,
     frames: ResMut<'w, BridgeFrames>,
-    works: Option<ResMut<'w, Messages<FrameWork>>>,
+    works: Option<ResMut<'w, Messages<PoolWork>>>,
     waker: Option<Res<'w, TickWake>>,
     runtime: Option<Res<'w, NetworkRuntime>>,
     buffers: Local<'s, DispatchBuffers>,
@@ -196,11 +193,7 @@ impl Dispatch<'_, '_> {
             };
             ended_sources.extend(forms.sources());
             if let (Some(made), Some(works)) = (&made, &mut self.works) {
-                works.write(FrameWork(PoolWork {
-                    count: made.count(),
-                    run: made.run,
-                    wait: made.wait,
-                }));
+                works.write(made.work);
             }
             self.frames.end_task(forms, made);
             false

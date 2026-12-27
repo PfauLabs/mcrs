@@ -5,10 +5,10 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_metrics::{Histogram, Page};
-use mcrs_minecraft_engine_bridge::{BridgeFrames, FrameWork, OutboundQueue};
+use mcrs_minecraft_engine_bridge::{BridgeFrames, OutboundQueue};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
-use mcrs_minecraft_engine_edge::{ColumnPack, EdgeStats, MuxerLink};
-use mcrs_minecraft_network::PoolWork;
+use mcrs_minecraft_engine_edge::{EdgeStats, MuxerLink};
+use mcrs_minecraft_network::{PoolWork, PoolWorkKind};
 
 use crate::exporter::{CollectMetrics, add_page};
 
@@ -17,15 +17,12 @@ pub struct PacketMetricsPlugin;
 impl Plugin for PacketMetricsPlugin {
     fn build(&self, app: &mut App) {
         add_page(app);
-        app.add_message::<ColumnPack>();
-        app.add_message::<FrameWork>();
+        app.add_message::<PoolWork>();
         app.init_resource::<PoolTimes>();
         app.add_systems(
             Last,
-            (
-                record_packs.run_if(on_message::<ColumnPack>),
-                record_frames.run_if(on_message::<FrameWork>),
-            )
+            record_pool_work
+                .run_if(on_message::<PoolWork>)
                 .before(CollectMetrics),
         );
         app.add_systems(
@@ -66,7 +63,9 @@ impl Default for WorkTimes {
 
 impl WorkTimes {
     fn observe(&mut self, work: PoolWork) {
-        let PoolWork { count, run, wait } = work;
+        let PoolWork {
+            count, run, wait, ..
+        } = work;
         self.count = self.count.saturating_add(count as u64);
         self.run.observe(run.as_secs_f64());
         self.wait.observe(wait.as_secs_f64());
@@ -79,15 +78,13 @@ struct PoolTimes {
     frames: WorkTimes,
 }
 
-fn record_packs(mut packs: MessageReader<ColumnPack>, mut times: ResMut<PoolTimes>) {
-    for &ColumnPack(work) in packs.read() {
-        times.columns.observe(work);
-    }
-}
-
-fn record_frames(mut works: MessageReader<FrameWork>, mut times: ResMut<PoolTimes>) {
-    for &FrameWork(work) in works.read() {
-        times.frames.observe(work);
+fn record_pool_work(mut works: MessageReader<PoolWork>, mut times: ResMut<PoolTimes>) {
+    for &work in works.read() {
+        let times = match work.kind {
+            PoolWorkKind::Columns => &mut times.columns,
+            PoolWorkKind::Frames => &mut times.frames,
+        };
+        times.observe(work);
     }
 }
 

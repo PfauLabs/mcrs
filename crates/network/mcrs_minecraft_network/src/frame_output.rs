@@ -8,7 +8,9 @@ use mcrs_minecraft_protocol::frame::{DeflatedBody, FrameError, MAX_FRAME_BODY, P
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, PacketEncoder, VarInt};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-pub(crate) const POOLED_BYTES: usize = 16 * 1024;
+pub(crate) const POOLED_BATCH_BYTES: usize = 16 * 1024;
+
+pub(crate) const POOLED_SOURCE_BYTES: usize = 16 * 1024;
 
 pub type FrameHook = fn(frame: &CompressedFrame<'_>, body: &mut FrameBody);
 

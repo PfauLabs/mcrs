@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
 use crate::frame_jobs::{MadeFrames, PlannedForm, PlannedForms};
-use crate::frame_output::{FrameIds, POOLED_BYTES, packet_id};
+use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
 use crate::session_end::EndReason;
 
 const KEPT_CHECKS_PER_DISPATCH: usize = 64;
@@ -156,7 +156,7 @@ impl<Form> WantedFrame<Form> {
             SharedShape::Packet => Packets::One(&self.source),
             SharedShape::Run(_) => Packets::Records(&self.source),
         };
-        self.source.len() >= POOLED_BYTES || packets.compress(self.target.compression)
+        self.source.len() >= POOLED_SOURCE_BYTES || packets.compress(self.target.compression)
     }
 }
 

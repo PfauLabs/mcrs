@@ -7,13 +7,14 @@ use mcrs_engine_link::{InFlight, Placement, Stage, Step, TaskOutcome};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::WorldOutput;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_network::PoolWork;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
 
 use crate::column_packing::{MeasuredPack, PackJob, job_count};
 use crate::column_views::{ColumnViews, DimColumns, DimRequests, Publication, UnpackedColumns};
-use crate::edge_stats::{ColumnPack, EdgeStats};
+use crate::edge_stats::EdgeStats;
 use mcrs_minecraft_engine_bridge::{SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 
@@ -48,7 +49,7 @@ pub enum MuxerOutput {
     Scenery(Vec<SceneryRelease>),
     Entities(WorldOutput),
     Stats(EdgeStats),
-    Packs(Vec<ColumnPack>),
+    Packs(Vec<PoolWork>),
     TicksSent(u32),
 }
 
@@ -62,7 +63,7 @@ pub struct MuxerStage {
     threshold: CompressionThreshold,
     placement: Placement,
     packs: InFlight<Vec<Publication>, Task<()>>,
-    ended_packs: Vec<ColumnPack>,
+    ended_packs: Vec<PoolWork>,
     due: Option<DueColumns>,
     entities: Muxers<EntityCodec>,
     calls: VecDeque<MuxerCall>,
@@ -166,9 +167,9 @@ impl MuxerStage {
         }
     }
 
-    fn take_packed(&mut self, publications: Vec<Publication>, (packets, pack): MeasuredPack) {
-        self.ended_packs.push(pack);
-        self.views.take_packed(publications, Some(packets));
+    fn take_packed(&mut self, publications: Vec<Publication>, packed: MeasuredPack) {
+        self.ended_packs.push(packed.work);
+        self.views.take_packed(publications, Some(packed.packets));
     }
 
     fn end_changes(&mut self) {
@@ -200,7 +201,7 @@ impl MuxerStage {
         if self.due.is_some() && self.packs.is_empty() && !self.is_dim_applied {
             self.send_due();
             self.flush_packets(step);
-            self.flush_releases(step);
+            self.flush_reports(step);
         }
     }
 
@@ -230,7 +231,7 @@ impl MuxerStage {
         if !self.changes_out.is_empty() {
             step.emit(MuxerOutput::Packets(mem::take(&mut self.changes_out)));
         }
-        self.flush_releases(step);
+        self.flush_reports(step);
     }
 
     fn flush_packets(&mut self, step: &mut Step<'_, Self>) {
@@ -239,7 +240,7 @@ impl MuxerStage {
         }
     }
 
-    fn flush_releases(&mut self, step: &mut Step<'_, Self>) {
+    fn flush_reports(&mut self, step: &mut Step<'_, Self>) {
         let releases = self.views.take_releases();
         if !releases.is_empty() {
             step.emit(MuxerOutput::Scenery(releases));

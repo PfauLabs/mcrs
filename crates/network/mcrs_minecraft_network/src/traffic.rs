@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
+use crate::Instant;
 use crate::keep_alive::{Answer, Challenge};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,10 +33,31 @@ impl Traffic {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::message::Message))]
 pub struct PoolWork {
+    pub kind: PoolWorkKind,
     pub count: usize,
     pub run: Duration,
     pub wait: Duration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PoolWorkKind {
+    Columns,
+    Frames,
+}
+
+impl PoolWork {
+    pub fn measure(kind: PoolWorkKind, planned: Instant, work: impl FnOnce() -> usize) -> Self {
+        let started = Instant::now();
+        let count = work();
+        Self {
+            kind,
+            count,
+            run: started.elapsed(),
+            wait: started.saturating_duration_since(planned),
+        }
+    }
 }
 
 #[derive(Default)]

@@ -1,11 +1,7 @@
-use std::time::Instant;
-
-use mcrs_minecraft_network::PoolWork;
+use mcrs_minecraft_network::{Instant, PoolWork, PoolWorkKind};
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::FrameError;
 use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
-
-use crate::edge_stats::ColumnPack;
 
 const MIN_COLUMNS_PER_JOB: usize = 4;
 
@@ -17,12 +13,15 @@ pub(crate) fn job_count(columns: usize, threads: usize) -> usize {
         .max((columns / MAX_COLUMNS_PER_JOB).saturating_add(1))
 }
 
-pub(crate) type MeasuredPack = (Vec<Result<PackedPacket, FrameError>>, ColumnPack);
+pub struct MeasuredPack {
+    pub(crate) packets: Vec<Result<PackedPacket, FrameError>>,
+    pub(crate) work: PoolWork,
+}
 
 pub(crate) struct PackJob {
     packets: Vec<Bytes>,
     threshold: CompressionThreshold,
-    started: Instant,
+    planned: Instant,
 }
 
 impl PackJob {
@@ -30,7 +29,7 @@ impl PackJob {
         Self {
             packets,
             threshold,
-            started: Instant::now(),
+            planned: Instant::now(),
         }
     }
 
@@ -38,20 +37,19 @@ impl PackJob {
         let Self {
             packets,
             threshold,
-            started,
+            planned,
         } = self;
-        let wait = started.elapsed();
-        let running = Instant::now();
         let mut encoder = PacketEncoder::default();
-        let packets: Vec<_> = packets
-            .into_iter()
-            .map(|packet| PackedPacket::pack(&packet, threshold, &mut encoder))
-            .collect();
-        let pack = ColumnPack(PoolWork {
-            count: packets.len(),
-            run: running.elapsed(),
-            wait,
+        let mut packed = Vec::with_capacity(packets.len());
+        let work = PoolWork::measure(PoolWorkKind::Columns, planned, || {
+            for packet in packets {
+                packed.push(PackedPacket::pack(&packet, threshold, &mut encoder));
+            }
+            packed.len()
         });
-        (packets, pack)
+        MeasuredPack {
+            packets: packed,
+            work,
+        }
     }
 }
