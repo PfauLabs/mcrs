@@ -34,8 +34,8 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
-    SavedTransform, SentAbilities, ShiftKey, TeleportSync, player_state_keys,
+    CarriedFileState, ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState,
+    PlayerSprinting, SavedTransform, SentAbilities, ShiftKey, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -81,7 +81,16 @@ impl Plugin for PlayerPersistencePlugin {
                 capture_uuid,
                 apply_uuid,
             ),
-            app.register_persisted::<PlayerFileState>(player_state_keys(), PersistScope::Persisted),
+            app.register_persisted::<PlayerFileState>(
+                state_keys::<PlayerFileState>(),
+                PersistScope::Persisted,
+            ),
+            app.register_persisted_codec(
+                state_keys::<CarriedFileState>(),
+                PersistScope::Persisted,
+                capture_carried_state,
+                apply_carried_state,
+            ),
             app.register_persisted::<ClientOnGround>(ON_GROUND_KEYS, PersistScope::Persisted),
             app.register_persisted_as::<PlayerGameMode, GameType>(
                 GAME_TYPE_KEYS,
@@ -183,6 +192,41 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?
         .insert(transform);
+    Ok(())
+}
+
+fn capture_carried_state(
+    world: &World,
+    player: Entity,
+    _: CaptureCause,
+) -> Result<Option<NbtTag>, PersistedError> {
+    if world.get::<PlayerFileState>(player).is_none() {
+        return Ok(None);
+    }
+    let absent = CarriedFileState::default();
+    let carried = world.get::<CarriedFileState>(player).unwrap_or(&absent);
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(carried)
+        .map(Some)
+        .map_err(|source| PersistedError::Encode {
+            key: std::any::type_name::<CarriedFileState>(),
+            source,
+        })
+}
+
+fn apply_carried_state(
+    world: &mut World,
+    player: Entity,
+    tag: &NbtTag,
+) -> Result<(), PersistedError> {
+    let carried: CarriedFileState = decode(std::any::type_name::<CarriedFileState>(), tag)?;
+    let mut entity = world
+        .get_entity_mut(player)
+        .map_err(|_| PersistedError::NoEntity(player))?;
+    if carried == CarriedFileState::default() {
+        entity.remove::<CarriedFileState>();
+    } else {
+        entity.insert(carried);
+    }
     Ok(())
 }
 

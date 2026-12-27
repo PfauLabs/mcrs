@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player_flow::load_player;
 use mcrs_minecraft_engine_player_flow::write_player;
-use mcrs_minecraft_engine_player_state::PlayerFileState;
+use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
@@ -359,7 +359,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     load_player(app.world_mut(), player);
     let world = app.world();
     assert!(world.get::<UnreadablePlayerDat>(player).is_none());
-    assert_eq!(world.get::<PlayerFileState>(player).unwrap().score, 12);
+    assert_eq!(world.get::<CarriedFileState>(player).unwrap().score, 12);
     assert_eq!(world.get::<Selected>(player), Some(&Selected(0)));
     assert_eq!(world.get::<Slots>(player).unwrap().occupied().count(), 5);
     assert_eq!(world.get::<EnderItems>(player).unwrap().0.len(), 1);
@@ -419,7 +419,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
     load_player(app.world_mut(), player);
     assert_eq!(
         app.world()
-            .get::<PlayerFileState>(player)
+            .get::<CarriedFileState>(player)
             .unwrap()
             .team
             .as_deref(),
