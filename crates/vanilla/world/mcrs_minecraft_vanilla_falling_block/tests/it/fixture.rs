@@ -36,10 +36,14 @@ use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_falling_block::AtLanding;
 use mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
+use mcrs_minecraft_falling_block::Fall;
+use mcrs_minecraft_falling_block::ItemDrop;
 use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;
+use mcrs_minecraft_falling_block::Start;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelEvent;
@@ -48,6 +52,7 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_regist
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
+use mcrs_minecraft_vanilla_falling_block::PendingFall;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
@@ -211,6 +216,23 @@ pub fn block(world: &mut World, pos: BlockPos) -> BlockStateId {
 pub fn drop_block(world: &mut World, pos: BlockPos, state: BlockStateId) {
     set_block(world, pos, state);
     world.write_message(FallRequest { pos, state });
+}
+
+pub fn start_fall(world: &mut World, cell: BlockPos, state: BlockStateId, position: DVec3) {
+    set_block(world, cell, state);
+    world.spawn(PendingFall {
+        start: Start {
+            leftover: BlockStateId::AIR,
+            position,
+            falling_block: Fall {
+                carried: state,
+                item_drop: ItemDrop::Allowed,
+                at_landing: AtLanding::Settle,
+                start: *cell,
+            },
+        },
+        expected: state,
+    });
 }
 
 pub fn falling_blocks(world: &mut World) -> Vec<(Entity, Falling)> {

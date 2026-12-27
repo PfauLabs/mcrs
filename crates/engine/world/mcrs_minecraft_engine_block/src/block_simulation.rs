@@ -31,7 +31,8 @@ use mcrs_minecraft_simulation::{Phase, StepAt, TileRun};
 use mcrs_minecraft_volume_paletted::PalettedSection;
 
 use crate::block_step::{
-    BlockDropRules, BlockRules, BlockSimulation, BlockSimulationConfig, BlockStep, StepScratch,
+    BlockDropRules, BlockRules, BlockSimulation, BlockSimulationConfig, BlockStep, Moment,
+    StepScratch, enter_tick,
 };
 use crate::block_turn::{BrokenBlocks, TurnRunner};
 use crate::block_update::BroadcastMarks;
@@ -167,6 +168,12 @@ where
         app.add_observer(drop_broken_blocks);
         app.add_systems(
             FixedUpdate,
+            enter_tick
+                .run_if(resource_exists_and_changed::<GameTime>)
+                .in_set(TickSet::DomainInput),
+        );
+        app.add_systems(
+            FixedUpdate,
             (
                 index_random_ticks.run_if(resource_exists_and_changed::<Baked<RandomTickTable>>),
                 run_block_simulation::<B, D>.run_if(tables_baked::<B>),
@@ -268,7 +275,7 @@ where
         random_listing,
     } = &mut *scratch;
     let now = random.now();
-    let moment = kernel.tick(now);
+    let moment = Moment::of_block_tick(now);
     let Some(view) = blocks.get_mut(dimension) else {
         return;
     };

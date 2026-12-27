@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::prelude::{Query, With};
+use bevy_ecs::prelude::{DetectChangesMut, Query, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, If, Local, Res, ResMut, SystemParam};
 use mcrs_minecraft_block::definition::Blocks;
@@ -10,7 +10,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{BlockDrops, BlockPlaced, DroppingBlock, ItemDropped};
 use mcrs_minecraft_engine_body_query::LiveBodies;
-use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::ScheduledTicks;
@@ -67,26 +67,33 @@ pub(crate) struct Moment {
     turn: u32,
 }
 
+impl Moment {
+    pub(crate) const fn of_block_tick(now: GameTick) -> Self {
+        Self { now, turn: 0 }
+    }
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
-    ticked: Option<GameTick>,
+    turn_time: Option<GameTick>,
     turns: u32,
 }
 
 impl BlockSimulation {
-    fn tick(&mut self, now: GameTick) -> Moment {
-        self.ticked = Some(now);
-        Moment { now, turn: 0 }
-    }
-
     fn turn(&mut self, time: i64) -> Moment {
         self.turns = self.turns.wrapping_add(1).max(1);
         Moment {
-            now: self.ticked.unwrap_or(GameTick(time.saturating_sub(1))),
+            now: self.turn_time.unwrap_or(GameTick(time.saturating_sub(1))),
             turn: self.turns,
         }
     }
+}
+
+pub(crate) fn enter_tick(time: Res<GameTime>, simulation: ResMut<BlockSimulation>) {
+    simulation
+        .map_unchanged(|simulation| &mut simulation.turn_time)
+        .set_if_neq(Some(GameTick(time.0)));
 }
 
 #[derive(Resource, Default)]
@@ -107,10 +114,6 @@ pub(crate) struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'stat
 }
 
 impl<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> Kernel<'_, B> {
-    pub(crate) fn tick(&mut self, now: GameTick) -> Moment {
-        self.simulation.tick(now)
-    }
-
     pub(crate) fn turn(&mut self, time: i64) -> Moment {
         self.simulation.turn(time)
     }

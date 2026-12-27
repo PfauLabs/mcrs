@@ -4,15 +4,10 @@ use bevy_ecs::world::World;
 use glam::DVec3;
 use glam::IVec3;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_falling_block::AtLanding;
-use mcrs_minecraft_falling_block::Fall;
-use mcrs_minecraft_falling_block::ItemDrop;
 use mcrs_minecraft_falling_block::Settings;
-use mcrs_minecraft_falling_block::Start;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
-use mcrs_minecraft_vanilla_falling_block::PendingFall;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -26,6 +21,7 @@ use crate::fixture::level_events;
 use crate::fixture::run;
 use crate::fixture::set_block;
 use crate::fixture::set_velocity;
+use crate::fixture::start_fall;
 use crate::fixture::state;
 use crate::fixture::state_with;
 
@@ -226,18 +222,9 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
         });
     }
     fn two_starts(world: &mut World) {
-        let start = Start {
-            leftover: state("air"),
-            position: DVec3::new(0.5, 5.0, 0.5),
-            falling_block: Fall {
-                carried: state("sand"),
-                item_drop: ItemDrop::Allowed,
-                at_landing: AtLanding::Settle,
-                start: *START,
-            },
-        };
-        world.spawn(PendingFall(start));
-        world.spawn(PendingFall(start));
+        for cell in [START, BlockPos::new(1, 5, 0)] {
+            start_fall(world, cell, state("sand"), DVec3::new(0.5, 5.0, 0.5));
+        }
     }
     let cases = [
         Case {
@@ -296,10 +283,8 @@ fn fbk_tck_001_a_falling_block_that_the_pass_does_not_step_takes_no_tick() {
         let mut app = app(Settings::new(NonZeroU32::new(5)));
         let world = app.world_mut();
         set_block(world, FLOOR, state(case.floor));
-        world.write_message(FallRequest {
-            pos: BlockPos::new(100, 5, 0),
-            state: state(case.carried),
-        });
+        let unloaded = DVec3::new(100.5, 5.0, 0.5);
+        start_fall(world, START, state(case.carried), unloaded);
         run(&mut app, 1);
         let world = app.world_mut();
         let [(entity, _)] = falling_blocks(world)[..] else {
