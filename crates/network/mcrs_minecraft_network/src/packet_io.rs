@@ -1695,7 +1695,8 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     pub fn serve(&mut self, request: TransformRequest<'_, T>) {
-        request.serve(self.queue.transform_mut());
+        self.queue
+            .lend_transform(|transform| request.serve(transform));
     }
 
     fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
@@ -2039,7 +2040,7 @@ mod tests {
         let mut jobs = FrameJobs::default();
         for mut task in jobs.start(&mut frames, 1, |_, request| lender.serve(request)) {
             let forms = task.take_forms();
-            frames.end_task(&forms, Some(task.run()));
+            forms.end(Some(task.run()), &mut frames);
         }
         frames
     }

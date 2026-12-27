@@ -610,7 +610,7 @@ fn made_frames(
     });
     for mut task in tasks {
         let forms = task.take_forms();
-        frames.end_task(&forms, Some(task.run()));
+        forms.end(Some(task.run()), &mut frames);
     }
     frames
 }

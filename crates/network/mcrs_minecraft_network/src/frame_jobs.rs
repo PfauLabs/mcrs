@@ -205,11 +205,11 @@ impl<T: FrameTransform> TransformRequest<'_, T> {
     }
 }
 
-pub struct PlannedForms<T: FrameTransform>(pub(crate) Vec<PlannedForm<T::SharedForm>>);
+pub struct PlannedForms<T: FrameTransform>(Vec<PlannedForm<T::SharedForm>>);
 
-pub(crate) struct PlannedForm<Form> {
-    pub(crate) key: PacketKey,
-    pub(crate) target: FrameTarget<Form>,
+struct PlannedForm<Form> {
+    key: PacketKey,
+    target: FrameTarget<Form>,
 }
 
 impl<T: FrameTransform> Default for PlannedForms<T> {
@@ -221,6 +221,14 @@ impl<T: FrameTransform> Default for PlannedForms<T> {
 impl<T: FrameTransform> PlannedForms<T> {
     pub fn sources(&self) -> impl Iterator<Item = PacketKey> {
         self.0.iter().map(|form| form.key)
+    }
+
+    pub fn end(&self, made: Option<MadeFrames<T>>, frames: &mut SharedFrames<T>) {
+        let mut ends = made.into_iter().flat_map(|made| made.ends);
+        for PlannedForm { key, target } in &self.0 {
+            let failed = Err(NoFrame::Failed(EndReason::Internal));
+            frames.end(*key, target, ends.next().unwrap_or(failed));
+        }
     }
 }
 
@@ -316,7 +324,7 @@ impl<T: FrameTransform> FrameTask<T> {
 }
 
 pub struct MadeFrames<T: FrameTransform> {
-    pub(crate) ends: Vec<FormEnd<T::Tally>>,
+    ends: Vec<FormEnd<T::Tally>>,
     pub work: PoolWork,
 }
 
@@ -389,9 +397,11 @@ impl<T: FrameTransform> FrameJobs<T> {
 
     fn group(&mut self, threads: usize) {
         let sources = self.pooled.chunk_by(FrameJob::has_source_of).count();
-        let sources_of_task = sources.div_ceil(threads.max(1));
         let mut taken = 0usize;
         let mut bytes = 0usize;
+        let has_room = |taken: usize, bytes: usize| {
+            taken.saturating_mul(threads) < sources || bytes < POOLED_SOURCE_BYTES
+        };
         for job in self.pooled.drain(..) {
             let source_bytes = job.wanted.source.len();
             let last = self.tasks.last_mut();
@@ -401,7 +411,7 @@ impl<T: FrameTransform> FrameJobs<T> {
                 .is_some_and(|last| last.has_source_of(&job));
             match last {
                 Some(task) if is_same => task.add(job),
-                Some(task) if taken < sources_of_task || bytes < POOLED_SOURCE_BYTES => {
+                Some(task) if has_room(taken, bytes) => {
                     taken = taken.saturating_add(1);
                     bytes = bytes.saturating_add(source_bytes);
                     task.add(job);

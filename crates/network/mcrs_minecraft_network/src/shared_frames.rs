@@ -8,7 +8,6 @@ use mcrs_minecraft_protocol::frame::{
 use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
-use crate::frame_jobs::{MadeFrames, PlannedForm, PlannedForms};
 use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
 use crate::session_end::EndReason;
 
@@ -415,14 +414,6 @@ impl<T: FrameTransform> SharedFrames<T> {
         }
         if is_shared {
             self.made = self.made.saturating_add(packets);
-        }
-    }
-
-    pub fn end_task(&mut self, forms: &PlannedForms<T>, frames: Option<MadeFrames<T>>) {
-        let mut ends = frames.into_iter().flat_map(|frames| frames.ends);
-        for PlannedForm { key, target } in &forms.0 {
-            let failed = Err(NoFrame::Failed(EndReason::Internal));
-            self.end(*key, target, ends.next().unwrap_or(failed));
         }
     }
 

@@ -287,8 +287,8 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.run_form(run, subjects)
     }
 
-    pub(crate) fn transform_mut(&mut self) -> &mut T {
-        &mut self.transform
+    pub(crate) fn lend_transform(&mut self, work: impl FnOnce(&mut T)) {
+        work(&mut self.transform);
     }
 
     pub(crate) fn add_tally(&mut self, change: &T::Tally) {

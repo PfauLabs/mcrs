@@ -192,7 +192,7 @@ impl Dispatch<'_> {
             if let (Some(made), Some(works)) = (&made, &mut self.works) {
                 works.write(made.work);
             }
-            self.frames.end_task(forms, made);
+            forms.end(made, &mut self.frames);
             false
         });
         if !ended_sources.is_empty() {
@@ -604,7 +604,7 @@ fn spawn(
     };
     match spawned {
         Ok(task) => open_frames.push(OpenFrames { forms, task }),
-        Err(run) => frames.end_task(&forms, Some(run())),
+        Err(run) => forms.end(Some(run()), frames),
     }
 }
 
