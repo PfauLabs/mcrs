@@ -13,7 +13,7 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_block_entity::{
     BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, JigsawFront,
     Joint, NoLootTable, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid,
-    VaultConfig, apply_load_defaults,
+    VaultConfig,
 };
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
@@ -711,12 +711,15 @@ fn assert_same(actual: &NbtCompound, expected: &NbtCompound, id: &str) {
 #[test]
 fn unknown_keys_of_every_typed_kind_survive_load_save_and_a_move() {
     for entity in one_of_each() {
-        let mut stored = to_nbt_compound(&entity).unwrap();
-        apply_load_defaults(entity.kind(), &mut stored, JigsawFront::default());
-        let mut input = stored;
+        let stored = to_nbt_compound(&entity).unwrap();
+        let mut input = SavedBlockEntity::read(stored, |_| JigsawFront::default())
+            .unwrap()
+            .saved()
+            .clone();
         with_unknown_keys_in(&mut input);
         let id = input.get_string("id").unwrap().to_owned();
-        let mut saved = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).unwrap();
+        let mut saved = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default())
+            .unwrap_or_else(|refused| refused.kept);
         assert!(!saved.is_opaque(), "{id}");
         assert_same(saved.saved(), &input, &id);
 

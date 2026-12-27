@@ -6,8 +6,10 @@ use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::BlockPos;
 
-use crate::client_data::{client_form, with_client_values};
-use crate::{JigsawFront, TypedBlockEntity, apply_load_defaults};
+use crate::client_data::{
+    TrialSpawnerPhase, apply_load_defaults, client_form, sent_data, with_client_values,
+};
+use crate::{JigsawFront, TypedBlockEntity};
 
 const AXES: [&str; 3] = ["x", "y", "z"];
 
@@ -49,42 +51,32 @@ impl SavedBlockEntity {
         let Some(kind) = compound.get_string("id").and_then(BlockEntityType::read) else {
             return Ok(Self::opaque(compound));
         };
-        let front = front(position_in(&compound));
         if TypedBlockEntity::kind_of(kind.as_static_str()).is_none() {
-            apply_load_defaults(kind, &mut compound, front);
             return Ok(Self::opaque(compound));
         }
         let mut loaded = compound.clone();
-        apply_load_defaults(kind, &mut loaded, front);
+        apply_load_defaults(kind, &mut loaded, front(position_in(&compound)));
         let mut entry = Self {
             saved: loaded,
             modelled: true,
             client: None,
         };
         let unread = entry.filter_for_client();
-        let decode = |saved: &NbtCompound| {
-            TypedBlockEntity::from_compound(saved).and_then(|_| check_loot(kind, &compound))
-        };
-        let error = match (decode(&entry.saved), unread) {
-            (Ok(()), None) => return Ok(entry),
-            (Ok(()), Some(key)) => {
-                let error = Error::SerdeError(format!("`{key}` has a value that does not read"));
-                return Err(Box::new(Undecodable { error, kept: entry }));
-            }
-            (Err(error), _) => error,
-        };
-        let sent_decodes = entry
+        let sent = entry
             .client
             .as_deref()
-            .is_some_and(|client| decode(&with_client_values(kind, &entry.saved, client)).is_ok());
-        Err(Box::new(Undecodable {
-            error,
-            kept: if sent_decodes {
-                entry
-            } else {
-                Self::opaque(compound)
-            },
-        }))
+            .map(|client| with_client_values(kind, &entry.saved, client));
+        let decoded = TypedBlockEntity::from_compound(sent.as_ref().unwrap_or(&entry.saved))
+            .and_then(|_| check_loot(kind, &compound));
+        let (error, kept) = match (decoded, unread) {
+            (Ok(()), None) => return Ok(entry),
+            (Ok(()), Some(key)) => (
+                Error::SerdeError(format!("`{key}` has a value that does not read")),
+                entry,
+            ),
+            (Err(error), _) => (error, Self::opaque(compound)),
+        };
+        Err(Box::new(Undecodable { error, kept }))
     }
 
     pub fn from_typed(typed: TypedBlockEntity) -> Result<Self, Error> {
@@ -92,12 +84,13 @@ impl SavedBlockEntity {
     }
 
     fn modelled(saved: NbtCompound) -> Self {
-        Self {
+        let mut entry = Self {
             saved,
             modelled: true,
             client: None,
-        }
-        .filtered()
+        };
+        entry.filter_for_client();
+        entry
     }
 
     fn opaque(saved: NbtCompound) -> Self {
@@ -106,16 +99,14 @@ impl SavedBlockEntity {
             modelled: false,
             client: None,
         }
-        .filtered()
     }
 
-    fn filtered(mut self) -> Self {
-        self.filter_for_client();
-        self
+    fn modelled_kind(&self) -> Option<BlockEntityType> {
+        self.kind().filter(|_| self.modelled)
     }
 
     fn filter_for_client(&mut self) -> Option<&'static str> {
-        let form = self.kind().map(|kind| client_form(kind, &self.saved))?;
+        let form = client_form(self.modelled_kind()?, &self.saved);
         self.client = form.differs;
         form.unread
     }
@@ -127,7 +118,7 @@ impl SavedBlockEntity {
     }
 
     pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
-        let stacks = match self.kind().filter(|_| self.modelled) {
+        let stacks = match self.modelled_kind() {
             Some(BlockEntityType::BrushableBlock) => None,
             kind => Some(kind.and_then(stacks_key).ok_or(NoLootTable)?),
         };
@@ -160,8 +151,12 @@ impl SavedBlockEntity {
         &self.saved
     }
 
-    pub fn client_saved(&self) -> &NbtCompound {
-        self.client.as_deref().unwrap_or(&self.saved)
+    #[must_use]
+    pub fn client_data(&self, phase: TrialSpawnerPhase) -> NbtCompound {
+        match self.modelled_kind() {
+            Some(kind) => sent_data(kind, self.client.as_deref().unwrap_or(&self.saved), phase),
+            None => NbtCompound::new(),
+        }
     }
 
     pub fn saved_with_components(&self) -> NbtCompound {

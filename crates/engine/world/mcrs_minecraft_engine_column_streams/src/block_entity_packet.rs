@@ -1,9 +1,7 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::{
-    SavedBlockEntity, TrialSpawnerPhase, client_data, has_update_packet,
-};
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TrialSpawnerPhase, has_update_packet};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_item_shape::{NameLookup, NoNames};
 use mcrs_minecraft_item_shape_codec::list_tag_members;
@@ -55,7 +53,7 @@ fn data_for_client(
         BlockEntityType::TrialSpawner => trial_spawner_phase(state, blocks),
         _ => TrialSpawnerPhase::Other,
     };
-    let mut data = client_data(kind, entry.client_saved(), phase);
+    let mut data = entry.client_data(phase);
     if let Some(names) = names {
         list_tag_members(&mut data, names);
     }

@@ -14,10 +14,7 @@ mod typed_block_entity;
 mod vault_config;
 
 pub use bee_occupant::{BEE_MIN_TICKS_IN_HIVE, BeeOccupant};
-pub use client_data::{
-    JigsawFront, TrialSpawnerPhase, apply_load_defaults, client_data, command_block_edit_data,
-    has_update_packet,
-};
+pub use client_data::{JigsawFront, TrialSpawnerPhase, has_update_packet};
 pub use container_data::ContainerData;
 pub use end_gateway_data::EndGatewayData;
 pub use furnace_data::FurnaceData;

@@ -1,7 +1,4 @@
-use mcrs_minecraft_block_entity::{
-    JigsawFront, SavedBlockEntity, TrialSpawnerPhase, apply_load_defaults, client_data,
-    command_block_edit_data,
-};
+use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TrialSpawnerPhase};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_test_alloc::allocations;
@@ -50,36 +47,6 @@ fn blank_sign_text() -> NbtTag {
     NbtTag::Compound(side)
 }
 
-fn structure_block(overrides: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)> {
-    let mut tags = vec![
-        ("name", text("")),
-        ("author", text("")),
-        ("metadata", text("")),
-        ("posX", NbtTag::Int(0)),
-        ("posY", NbtTag::Int(1)),
-        ("posZ", NbtTag::Int(0)),
-        ("sizeX", NbtTag::Int(0)),
-        ("sizeY", NbtTag::Int(0)),
-        ("sizeZ", NbtTag::Int(0)),
-        ("rotation", text("NONE")),
-        ("mirror", text("NONE")),
-        ("mode", text("DATA")),
-        ("ignoreEntities", byte(1)),
-        ("strict", byte(0)),
-        ("powered", byte(0)),
-        ("showair", byte(0)),
-        ("showboundingbox", byte(1)),
-        ("integrity", NbtTag::Float(1.0)),
-        ("seed", NbtTag::Long(0)),
-    ];
-    for (name, tag) in overrides {
-        if let Some(slot) = tags.iter_mut().find(|(known, _)| known == name) {
-            slot.1 = tag.clone();
-        }
-    }
-    expected(&tags)
-}
-
 fn jigsaw(name: &str, joint: &str) -> Vec<(String, NbtTag)> {
     expected(&[
         ("name", text(name)),
@@ -119,8 +86,11 @@ fn case(
 
 fn check(cases: Vec<Case>) {
     for mut case in cases {
-        apply_load_defaults(case.kind, &mut case.input, case.front);
-        let sent = sorted(client_data(case.kind, &case.input, case.phase));
+        case.input
+            .put_string("id", case.kind.as_static_str().to_owned());
+        let entry = SavedBlockEntity::read(case.input, |_| case.front)
+            .unwrap_or_else(|refused| refused.kept);
+        let sent = sorted(entry.client_data(case.phase));
         assert_eq!(sent, case.want, "{}", case.name);
     }
 }
@@ -210,12 +180,6 @@ fn a_spawner_sends_its_timers_and_the_trial_spawner_its_next_spawn_time() {
                 ("SpawnRange", NbtTag::Short(-3)),
             ]),
         ),
-        case(
-            "a beacon does not load its levels",
-            BlockEntityType::Beacon,
-            saved(&[("Levels", NbtTag::Int(3))]),
-            expected(&[("Levels", NbtTag::Int(0))]),
-        ),
     ]);
 }
 
@@ -250,7 +214,7 @@ fn a_sign_sends_its_texts_and_the_op_flag_only_when_true() {
 }
 
 #[test]
-fn a_structure_block_and_a_jigsaw_repair_what_they_load() {
+fn a_jigsaw_repairs_what_it_loads() {
     use BlockEntityType::*;
     let mut vertical = case(
         "a jigsaw with a vertical front defaults to a rollable joint",
@@ -260,46 +224,6 @@ fn a_structure_block_and_a_jigsaw_repair_what_they_load() {
     );
     vertical.front = JigsawFront::Vertical;
     check(vec![
-        case(
-            "a structure block converts to an int, rounding a fraction down, before the clamp",
-            StructureBlock,
-            saved(&[
-                ("posX", NbtTag::Long(2_147_483_648)),
-                ("posZ", NbtTag::Float(47.9)),
-                ("sizeX", NbtTag::Float(-0.5)),
-            ]),
-            structure_block(&[("posX", NbtTag::Int(-48)), ("posZ", NbtTag::Int(47))]),
-        ),
-        case(
-            "a structure block clamps its offsets and sizes and repairs its names",
-            StructureBlock,
-            saved(&[
-                ("posX", NbtTag::Int(100)),
-                ("sizeY", NbtTag::Int(-5)),
-                ("sizeZ", NbtTag::Int(60)),
-                ("rotation", text("bogus")),
-                ("mirror", text("LEFT_RIGHT")),
-                ("mode", text("bogus")),
-                ("author", NbtTag::Int(1)),
-            ]),
-            structure_block(&[
-                ("posX", NbtTag::Int(48)),
-                ("sizeZ", NbtTag::Int(48)),
-                ("mirror", text("LEFT_RIGHT")),
-            ]),
-        ),
-        case(
-            "a structure block name gets its namespace",
-            StructureBlock,
-            saved(&[("name", text("foo"))]),
-            structure_block(&[("name", text("minecraft:foo"))]),
-        ),
-        case(
-            "a structure block name that is no resource location becomes empty",
-            StructureBlock,
-            saved(&[("name", text("Not A Name"))]),
-            structure_block(&[]),
-        ),
         vertical,
         case(
             "a jigsaw with a horizontal front keeps a saved joint",
@@ -355,18 +279,6 @@ fn the_other_types_send_their_own_keys_and_no_others() {
             expected(&[("item", parse("{id:\"minecraft:stick\",count:1}").unwrap())]),
         ),
         case(
-            "a piston without saved values sends its defaults",
-            Piston,
-            saved(&[]),
-            expected(&[
-                ("blockState", text("minecraft:air")),
-                ("facing", byte(0)),
-                ("progress", NbtTag::Float(0.0)),
-                ("extending", byte(0)),
-                ("source", byte(0)),
-            ]),
-        ),
-        case(
             "a chest sends nothing",
             Chest,
             saved(&[("Items", NbtTag::List(Vec::new()))]),
@@ -376,102 +288,14 @@ fn the_other_types_send_their_own_keys_and_no_others() {
 }
 
 #[test]
-fn a_moved_block_loads_as_a_name_or_as_a_compound() {
-    let mut stone = NbtCompound::new();
-    stone.put_string("id", "minecraft:stone".to_owned());
-    for state in [text("minecraft:stone"), NbtTag::Compound(stone)] {
-        let mut piston = saved(&[("blockState", state.clone())]);
-        apply_load_defaults(BlockEntityType::Piston, &mut piston, JigsawFront::default());
-        assert_eq!(piston.get("blockState"), Some(&state));
-    }
-}
-
-#[test]
-fn a_game_master_gets_the_command_block_values() {
-    let cases = [
-        (
-            "output and execution are kept while tracked",
-            saved(&[
-                ("Command", text("say hi")),
-                ("TrackOutput", byte(1)),
-                ("UpdateLastExecution", byte(1)),
-                ("LastOutput", text("hi")),
-                ("LastExecution", NbtTag::Long(3)),
-                ("components", empty_compound()),
-                ("CustomName", parse(TEXT).unwrap()),
-                ("secret", byte(1)),
-            ]),
-            expected(&[
-                ("Command", text("say hi")),
-                ("TrackOutput", byte(1)),
-                ("UpdateLastExecution", byte(1)),
-                ("LastOutput", text("hi")),
-                ("LastExecution", NbtTag::Long(3)),
-                ("CustomName", parse(KNOWN_TEXT).unwrap()),
-                ("SuccessCount", NbtTag::Int(0)),
-                ("powered", byte(0)),
-                ("conditionMet", byte(0)),
-                ("auto", byte(0)),
-            ]),
-        ),
-        (
-            "output and execution go when not tracked",
-            saved(&[
-                ("Command", text("say hi")),
-                ("TrackOutput", byte(0)),
-                ("UpdateLastExecution", byte(0)),
-                ("LastOutput", text("hi")),
-                ("LastExecution", NbtTag::Long(3)),
-            ]),
-            expected(&[
-                ("Command", text("say hi")),
-                ("TrackOutput", byte(0)),
-                ("UpdateLastExecution", byte(0)),
-                ("SuccessCount", NbtTag::Int(0)),
-                ("powered", byte(0)),
-                ("conditionMet", byte(0)),
-                ("auto", byte(0)),
-            ]),
-        ),
-        (
-            "absent and wrong values count as the defaults",
-            saved(&[
-                ("auto", text("x")),
-                ("LastOutput", text("hi")),
-                ("LastExecution", NbtTag::Long(3)),
-            ]),
-            expected(&[
-                ("Command", text("")),
-                ("SuccessCount", NbtTag::Int(0)),
-                ("TrackOutput", byte(1)),
-                ("UpdateLastExecution", byte(1)),
-                ("powered", byte(0)),
-                ("conditionMet", byte(0)),
-                ("auto", byte(0)),
-                ("LastOutput", text("hi")),
-                ("LastExecution", NbtTag::Long(3)),
-            ]),
-        ),
-    ];
-    for (name, input, want) in cases {
-        let mut input = input;
-        input.put_string("id", "minecraft:command_block".to_owned());
-        let entry = SavedBlockEntity::read(input, |_| JigsawFront::default())
-            .unwrap_or_else(|refused| refused.kept);
-        let sent = command_block_edit_data(entry.client_saved().clone());
-        assert_eq!(sorted(sent), want, "{name}");
-    }
-}
-
-#[test]
 fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     let mut item = NbtCompound::new();
     item.put_string("id", "minecraft:bread".to_owned());
-    let mut chest = NbtCompound::new();
+    let mut chest = saved(&[("Items", NbtTag::List(vec![NbtTag::Compound(item); 27]))]);
     chest.put_string("id", "minecraft:chest".to_owned());
-    chest.put_list("Items", vec![NbtTag::Compound(item); 27]);
+    let entry = SavedBlockEntity::read(chest, |_| JigsawFront::default()).unwrap();
     let before = allocations();
-    let sent = client_data(BlockEntityType::Chest, &chest, TrialSpawnerPhase::Other);
+    let sent = entry.client_data(TrialSpawnerPhase::Other);
     assert_eq!(allocations() - before, 0);
     assert_eq!(sent, NbtCompound::new());
 }
@@ -504,7 +328,6 @@ const SPAWN: &str = r#"{secret:"x",entity:{id:"minecraft:zombie",secret:"x",raw:
 const KNOWN_SPAWN: &str = r#"{entity:{id:"minecraft:zombie",secret:"x",raw:[B;1b]},custom_spawn_rules:{block_light_limit:[0,5]},equipment:{loot_table:"minecraft:empty",slot_drop_chances:{head:0.5f}}}"#;
 const BLANK: &str = r#"{has_glowing_text:0b,color:"black",messages:["","","",""]}"#;
 const SPAWNER: &str = "Delay:20s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s,MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnRange:4s";
-const PISTON: &str = "facing:0b,progress:0.0f,extending:0b,source:0b";
 
 fn filled(template: &str) -> String {
     template
@@ -517,7 +340,6 @@ fn filled(template: &str) -> String {
         .replace("KNOWN_TEXT", KNOWN_TEXT)
         .replace("TEXT", TEXT)
         .replace("BLANK", BLANK)
-        .replace("PISTON", PISTON)
 }
 
 const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
@@ -547,18 +369,13 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r"{spawn_data:KNOWN_SPAWN}",
     ),
     (
-        "beacon",
-        r#"{id:"minecraft:beacon",secret:"x",CustomName:TEXT}"#,
-        r"{Levels:0,CustomName:KNOWN_TEXT}",
-    ),
-    (
         "skull",
         r#"{id:"minecraft:skull",secret:"x",custom_name:TEXT,profile:{name:"Nobody",id:[I;1,2,3,4],properties:[{name:"textures",value:"e30=",secret:"x"}],secret:"x"}}"#,
         r#"{custom_name:KNOWN_TEXT,profile:{name:"Nobody",id:[I;1,2,3,4],properties:[{name:"textures",value:"e30="}]}}"#,
     ),
     (
         "banner",
-        r#"{id:"minecraft:banner",secret:"x",CustomName:TEXT,patterns:[{pattern:"minecraft:stripe_top",color:"blue",secret:"x"}],components:{"minecraft:custom_data":{secret:"x"},"minecraft:item_name":TEXT,"mcrs:secret":{a:1}}}"#,
+        r#"{id:"minecraft:banner",secret:"x",CustomName:TEXT,patterns:[{pattern:"minecraft:stripe_top",color:"blue",secret:"x"}],components:{"minecraft:custom_data":{secret:"x"},"minecraft:item_name":TEXT,"mcrs:secret":{a:1},"!minecraft:lore":{}}}"#,
         r#"{CustomName:KNOWN_TEXT,patterns:[{pattern:"minecraft:stripe_top",color:"blue"}],components:{"minecraft:custom_data":{secret:"x"},"minecraft:item_name":KNOWN_TEXT}}"#,
     ),
     (
@@ -567,13 +384,8 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r"{Items:[{Slot:0b,KNOWN_STACK}]}",
     ),
     (
-        "shelf",
-        r#"{id:"minecraft:shelf",secret:"x",Items:[{Slot:1b,STACK}]}"#,
-        r"{align_items_to_bottom:0b,Items:[{Slot:1b,KNOWN_STACK}]}",
-    ),
-    (
         "brushable block",
-        r#"{id:"minecraft:brushable_block",secret:"x",item:{STACK}}"#,
+        r#"{id:"minecraft:brushable_block",secret:"x",item:{Slot:0b,STACK}}"#,
         r"{item:{KNOWN_STACK}}",
     ),
     (
@@ -587,19 +399,14 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r#"{shared_data:{connected_particles_range:5.0d,display_item:{id:"minecraft:apple",count:1,components:{"minecraft:custom_data":{secret:"x"}}}}}"#,
     ),
     (
-        "test instance block",
-        r#"{id:"minecraft:test_instance_block",secret:"x",data:{size:[I;1,1,1],rotation:"none",ignore_entities:0b,status:"cleared",error_message:TEXT,secret:"x"},errors:[{pos:[I;0,0,0],text:TEXT,secret:"x"}]}"#,
-        r#"{data:{size:[I;1,1,1],rotation:"none",ignore_entities:0b,status:"cleared",error_message:KNOWN_TEXT},errors:[{pos:[I;0,0,0],text:KNOWN_TEXT}]}"#,
-    ),
-    (
         "chest",
         r#"{id:"minecraft:chest",secret:"x",Items:[{Slot:0b,STACK}],components:{"minecraft:custom_data":{secret:"x"}}}"#,
         "{}",
     ),
     (
         "invalid style field of a name",
-        r#"{id:"minecraft:beacon",CustomName:{text:"t",bold:1b,color:"secret"}}"#,
-        r"{Levels:0,CustomName:KNOWN_TEXT}",
+        r#"{id:"minecraft:skull",custom_name:{text:"t",bold:1b,color:"secret"}}"#,
+        r"{custom_name:KNOWN_TEXT}",
     ),
     (
         "invalid component of a stack",
@@ -623,8 +430,8 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
     ),
     (
         "invalid item of a list",
-        r#"{id:"minecraft:shelf",Items:[{Slot:0b,id:"mcrs:secret",count:1},{Slot:1b,id:"minecraft:apple",count:1}]}"#,
-        r#"{align_items_to_bottom:0b,Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+        r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"mcrs:secret",count:1},{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
     ),
     (
         "invalid item",
@@ -646,31 +453,6 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{block_light_limit:{secret:"x"}},equipment:{secret:"x"}}}"#,
         r#"{SPAWNER,SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{}}}"#,
     ),
-    (
-        "invalid instance data",
-        r#"{id:"minecraft:test_instance_block",data:{secret:"x"},errors:[{secret:"x"},{pos:[I;0,0,0],text:"e"}]}"#,
-        r#"{data:{size:[I;0,0,0],ignore_entities:0b,rotation:"none",status:"cleared"},errors:[{pos:[I;0,0,0],text:"e"}]}"#,
-    ),
-    (
-        "piston with a stated block",
-        r#"{id:"minecraft:piston",secret:"x",blockState:{id:"minecraft:oak_stairs",properties:{facing:"east"},secret:"x"}}"#,
-        r#"{blockState:{id:"minecraft:oak_stairs",properties:{facing:"east"}},PISTON}"#,
-    ),
-    (
-        "piston with a block in its default state as a string",
-        r#"{id:"minecraft:piston",blockState:"minecraft:stone"}"#,
-        r#"{blockState:"minecraft:stone",PISTON}"#,
-    ),
-    (
-        "piston with a block in its default state as a compound",
-        r#"{id:"minecraft:piston",blockState:{id:"minecraft:stone"}}"#,
-        r#"{blockState:"minecraft:stone",PISTON}"#,
-    ),
-    (
-        "piston with an invalid moved state",
-        r#"{id:"minecraft:piston",blockState:{id:1}}"#,
-        r#"{blockState:"minecraft:air",PISTON}"#,
-    ),
 ];
 
 #[test]
@@ -688,11 +470,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
             let kept = loaded.saved().get(&name).cloned().map(ordered);
             assert_eq!(kept, Some(ordered(tag)), "{case}: the save of {name}");
         }
-        let sent = client_data(
-            loaded.kind().expect(case),
-            loaded.client_saved(),
-            TrialSpawnerPhase::Other,
-        );
+        let sent = loaded.client_data(TrialSpawnerPhase::Other);
         assert_eq!(
             ordered(NbtTag::Compound(sent)),
             ordered(parse(&filled(want)).expect(case)),
@@ -720,7 +498,7 @@ fn normal_data_keeps_no_second_form() {
             input.put_int(axis, 0);
         }
         let entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).expect(text);
-        assert!(std::ptr::eq(entry.client_saved(), entry.saved()), "{text}");
+        assert!(format!("{entry:?}").ends_with("client: None }"), "{text}");
     }
 }
 
@@ -733,7 +511,10 @@ fn a_loot_table_takes_the_stack_out_of_the_client_form() {
     };
     let mut entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).unwrap();
     entry.set_loot("example:table".to_owned(), 0).unwrap();
-    assert_eq!(entry.client_saved().get("item"), None);
+    assert_eq!(
+        entry.client_data(TrialSpawnerPhase::Other).get("item"),
+        None
+    );
 }
 
 const INVALID_VALUES: &[(&str, &str)] = &[
@@ -779,7 +560,73 @@ const INVALID_VALUES: &[(&str, &str)] = &[
         r#"{id:"minecraft:skull",custom_name:{text:"t",bold:1b,click_event:{action:"show_dialog",dialog:{type:"mcrs:secret",title:"n"}}}}"#,
         r#"{custom_name:{text:"t",bold:1b}}"#,
     ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"mcrs:x",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:0,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"mcrs:x":{}}}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"minecraft:apple",count:1,components:5}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        r#"{id:"minecraft:decorated_pot",sherds:{left:{id:"mcrs:x"}}}"#,
+        r"{sherds:{}}",
+    ),
+    (
+        r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{},custom_spawn_rules:{block_light_limit:"x"}}}"#,
+        r"{SPAWNER,SpawnData:{entity:{},custom_spawn_rules:{}}}",
+    ),
+    (
+        r#"{id:"minecraft:banner",components:{"mcrs:x":{}}}"#,
+        r"{components:{}}",
+    ),
+    (
+        r#"{id:"minecraft:skull",custom_name:{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",components:{"mcrs:x":{}}}}}"#,
+        r#"{custom_name:{text:"h",hover_event:{action:"show_item",id:"minecraft:apple"}}}"#,
+    ),
+    (
+        r#"{id:"minecraft:vault",shared_data:{connected_particles_range:"x"}}"#,
+        r"{shared_data:{}}",
+    ),
+    (
+        r#"{id:"minecraft:vault",shared_data:{display_item:{id:"minecraft:apple",count:1,components:{"mcrs:x":{}}}}}"#,
+        r"{shared_data:{}}",
+    ),
 ];
+
+const UNMODELLED: &[&str] = &[
+    r#"{id:"minecraft:shelf",Items:5}"#,
+    r#"{id:"minecraft:piston",blockState:{id:"minecraft:stone"}}"#,
+    r#"{id:"minecraft:command_block",Command:"say hi",LastOutput:{secret:"x"}}"#,
+    r#"{id:"minecraft:test_instance_block",data:{secret:"x"}}"#,
+];
+
+#[test]
+fn a_type_that_is_not_modelled_is_saved_as_it_was_and_sends_nothing() {
+    for &saved in UNMODELLED {
+        let Some(NbtTag::Compound(mut input)) = parse(saved) else {
+            panic!("{saved}");
+        };
+        for axis in ["x", "y", "z"] {
+            input.put_int(axis, 0);
+        }
+        let entry = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).expect(saved);
+        assert_eq!(entry.saved(), &input, "{saved}");
+        assert_eq!(
+            entry.client_data(TrialSpawnerPhase::Other),
+            NbtCompound::new(),
+            "{saved}"
+        );
+    }
+}
 
 #[test]
 fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
@@ -797,11 +644,7 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         for (name, tag) in input.child_tags {
             assert_eq!(entry.saved().get(&name), Some(&tag), "{saved}: {name}");
         }
-        let sent = client_data(
-            entry.kind().expect(saved),
-            entry.client_saved(),
-            TrialSpawnerPhase::Other,
-        );
+        let sent = entry.client_data(TrialSpawnerPhase::Other);
         assert_eq!(
             ordered(NbtTag::Compound(sent)),
             ordered(parse(&filled(want)).expect(want)),

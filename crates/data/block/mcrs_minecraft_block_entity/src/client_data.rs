@@ -4,10 +4,10 @@ use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::SignText;
-use crate::client_form::Form;
+use crate::client_form::{Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA};
 
 #[derive(Clone, Copy)]
-enum Fill {
+pub(crate) enum Fill {
     Str(&'static str),
     Byte(i8),
     Short(i16),
@@ -20,6 +20,7 @@ enum Fill {
     SignText,
     Air,
     InstanceData,
+    Size,
 }
 
 #[derive(Clone, Copy)]
@@ -133,7 +134,7 @@ const ROWS: &[(BlockEntityType, Row)] = &[
             always("MaxNearbyEntities", Fill::ShortOfInt(6)),
             always("RequiredPlayerRange", Fill::ShortOfInt(16)),
             always("SpawnRange", Fill::ShortOfInt(4)),
-            saved("SpawnData").holding(Form::SpawnData),
+            saved("SpawnData").holding(SPAWN_DATA),
         ]),
     ),
     (
@@ -162,7 +163,7 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     (
         BlockEntityType::Skull,
         row(&[
-            saved("profile").holding(Form::Profile),
+            saved("profile").holding(PROFILE),
             saved("note_block_sound").holding(Form::Location),
             saved("custom_name").holding(Form::Text),
         ]),
@@ -252,12 +253,12 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         BlockEntityType::TrialSpawner,
         row(&[
             key("next_mob_spawns_at", Rule::Active(Fill::Long(0))),
-            saved("spawn_data").holding(Form::SpawnData),
+            saved("spawn_data").holding(SPAWN_DATA),
         ]),
     ),
     (
         BlockEntityType::Vault,
-        row(&[always("shared_data", Fill::Compound).holding(Form::SharedData)]),
+        row(&[always("shared_data", Fill::Compound).holding(SHARED_DATA)]),
     ),
     (
         BlockEntityType::TestBlock,
@@ -270,8 +271,8 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     (
         BlockEntityType::TestInstanceBlock,
         row(&[
-            always("data", Fill::InstanceData).holding(Form::InstanceData),
-            saved("errors").holding(Form::Errors),
+            always("data", Fill::InstanceData).holding(INSTANCE_DATA),
+            saved("errors").holding(INSTANCE_ERRORS),
         ]),
     ),
     (BlockEntityType::CopperGolemStatue, row(&[])),
@@ -302,19 +303,6 @@ static TABLE: [Row; BlockEntityType::ALL.len()] = {
 fn row_of(kind: BlockEntityType) -> Row {
     TABLE.get(kind as usize).copied().unwrap_or(NONE)
 }
-
-const COMMAND_BLOCK: &[Key] = &[
-    always("Command", Fill::Str("")),
-    always("SuccessCount", Fill::Int(0)),
-    always("TrackOutput", Fill::Byte(1)),
-    always("UpdateLastExecution", Fill::Byte(1)),
-    always("powered", Fill::Byte(0)),
-    always("conditionMet", Fill::Byte(0)),
-    always("auto", Fill::Byte(0)),
-    saved("CustomName").holding(Form::Text),
-    saved("LastOutput").holding(Form::Text),
-    saved("LastExecution"),
-];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TrialSpawnerPhase {
@@ -402,7 +390,7 @@ impl Number {
 }
 
 impl Fill {
-    fn build(self) -> NbtTag {
+    pub(crate) fn build(self) -> NbtTag {
         match self {
             Fill::Str(value) => NbtTag::from(value),
             Fill::Byte(value) => NbtTag::Byte(value),
@@ -420,9 +408,10 @@ impl Fill {
                 NbtTag::Compound(text)
             }
             Fill::Air => NbtTag::from(Block::Air.as_static_str()),
+            Fill::Size => NbtTag::IntArray(vec![0; 3]),
             Fill::InstanceData => {
                 let mut data = NbtCompound::new();
-                data.put("size", NbtTag::IntArray(vec![0; 3]));
+                data.put("size", Fill::Size.build());
                 data.put_byte("ignore_entities", 0);
                 data.put("rotation", "none");
                 data.put("status", "cleared");
@@ -520,12 +509,12 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
     }
 }
 
-pub fn apply_load_defaults(kind: BlockEntityType, saved: &mut NbtCompound, front: JigsawFront) {
-    load_keys(row_of(kind).sent, saved, front);
-}
-
-fn load_keys(keys: &[Key], saved: &mut NbtCompound, front: JigsawFront) {
-    for key in keys {
+pub(crate) fn apply_load_defaults(
+    kind: BlockEntityType,
+    saved: &mut NbtCompound,
+    front: JigsawFront,
+) {
+    for key in row_of(kind).sent {
         let existing = saved
             .child_tags
             .extract_if(.., |(name, _)| name == key.name)
@@ -547,8 +536,7 @@ impl Rule {
     }
 }
 
-#[must_use]
-pub fn client_data(
+pub(crate) fn sent_data(
     kind: BlockEntityType,
     saved: &NbtCompound,
     phase: TrialSpawnerPhase,
@@ -576,31 +564,13 @@ pub fn client_data(
     data
 }
 
-#[must_use]
-pub fn command_block_edit_data(mut saved: NbtCompound) -> NbtCompound {
-    load_keys(COMMAND_BLOCK, &mut saved, JigsawFront::default());
-    let tracks_output = saved.get_byte("TrackOutput").is_some_and(|flag| flag != 0);
-    let tracks_execution = saved
-        .get_byte("UpdateLastExecution")
-        .is_some_and(|flag| flag != 0);
-    saved.child_tags.retain(|(name, _)| {
-        COMMAND_BLOCK.iter().any(|key| key.name == name)
-            && (name != "LastOutput" || tracks_output)
-            && (name != "LastExecution" || tracks_execution)
-    });
-    saved
-}
-
 pub(crate) struct ClientForm {
     pub(crate) differs: Option<Box<NbtCompound>>,
     pub(crate) unread: Option<&'static str>,
 }
 
 pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientForm {
-    let keys = match kind {
-        BlockEntityType::CommandBlock => COMMAND_BLOCK,
-        _ => row_of(kind).sent,
-    };
+    let keys = row_of(kind).sent;
     let mut differs = false;
     let mut unread = None;
     let mut filtered = NbtCompound::new();
@@ -610,7 +580,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
         };
         let mut lost = false;
         let read = key.form.client(tag, &mut lost);
-        if lost || read.is_none() {
+        if lost {
             unread.get_or_insert(key.name);
         }
         let value = read.or_else(|| match key.rule {

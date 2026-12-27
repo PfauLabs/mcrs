@@ -9,7 +9,7 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape_codec::InternedNames;
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::{from_tag, nbt_int_array, to_nbt_compound, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -18,6 +18,7 @@ use mcrs_minecraft_text::{DialogRef, ItemHover, Text as Component, TextMap};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::client_data::Fill;
 use crate::sign_text::readable;
 use crate::{SignText, Text, Uuid};
 
@@ -28,22 +29,105 @@ pub(crate) enum Form {
     Text,
     Side,
     BlockState,
-    SpawnData,
-    Profile,
+    Compound,
     Patterns,
     Sherds,
     Components,
     Stack,
     Stacks,
-    SharedData,
-    InstanceData,
-    Errors,
+    DisplayItem,
     Ints(usize),
+    Typed(fn(&NbtTag) -> Option<NbtTag>),
+    Record(&'static [Field]),
+    Records(&'static [Field]),
 }
+
+#[derive(Clone, Copy)]
+pub(crate) struct Field {
+    name: &'static str,
+    form: Form,
+    absent: Absent,
+}
+
+#[derive(Clone, Copy)]
+enum Absent {
+    Omitted,
+    Refused,
+    Filled(Fill),
+}
+
+const fn optional(name: &'static str, form: Form) -> Field {
+    Field {
+        name,
+        form,
+        absent: Absent::Omitted,
+    }
+}
+
+const fn required(name: &'static str, form: Form) -> Field {
+    Field {
+        name,
+        form,
+        absent: Absent::Refused,
+    }
+}
+
+const fn filled(name: &'static str, form: Form, fill: Fill) -> Field {
+    Field {
+        name,
+        form,
+        absent: Absent::Filled(fill),
+    }
+}
+
+const STRING: Form = Form::Typed(rewritten::<String>);
+const LIGHT_LIMIT: Form = Form::Typed(rewritten::<LightLimit>);
+
+pub(crate) const PROFILE: Form = Form::Typed(rewritten::<Profile>);
+
+pub(crate) const SPAWN_DATA: Form = Form::Record(&[
+    required("entity", Form::Compound),
+    optional(
+        "custom_spawn_rules",
+        Form::Record(&[
+            optional("block_light_limit", LIGHT_LIMIT),
+            optional("sky_light_limit", LIGHT_LIMIT),
+        ]),
+    ),
+    optional(
+        "equipment",
+        Form::Record(&[
+            required("loot_table", STRING),
+            optional("slot_drop_chances", Form::Typed(rewritten::<DropChances>)),
+        ]),
+    ),
+]);
+
+pub(crate) const SHARED_DATA: Form = Form::Record(&[
+    optional("display_item", Form::DisplayItem),
+    optional("connected_players", Form::Typed(rewritten::<Vec<Uuid>>)),
+    optional("connected_particles_range", Form::Typed(rewritten::<f64>)),
+]);
+
+pub(crate) const INSTANCE_DATA: Form = Form::Record(&[
+    optional("test", STRING),
+    filled("size", Form::Ints(3), Fill::Size),
+    filled("rotation", STRING, Fill::Str("none")),
+    filled(
+        "ignore_entities",
+        Form::Typed(rewritten::<bool>),
+        Fill::Byte(0),
+    ),
+    filled("status", STRING, Fill::Str("cleared")),
+    optional("error_message", Form::Text),
+]);
+
+pub(crate) const INSTANCE_ERRORS: Form =
+    Form::Records(&[required("pos", Form::Ints(3)), required("text", Form::Text)]);
 
 impl Form {
     pub(crate) fn client(self, tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
-        match (self, tag) {
+        let read = match (self, tag) {
             (Form::Scalar, NbtTag::Compound(_) | NbtTag::List(_)) => None,
             (Form::Scalar, _) => Some(tag.clone()),
             (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
@@ -51,33 +135,72 @@ impl Form {
             (Form::Side, NbtTag::Compound(held)) => side(held, lost),
             (Form::BlockState, NbtTag::String(_)) => Some(tag.clone()),
             (Form::BlockState, _) => rewritten::<BlockState>(tag),
-            (Form::SpawnData, _) => rewritten::<SpawnDataForm>(tag),
-            (Form::Profile, _) => rewritten::<Profile>(tag),
-            (Form::Patterns, NbtTag::List(layers)) => Some(NbtTag::List(
-                layers.iter().filter_map(pattern_layer).collect(),
-            )),
-            (Form::Sherds, NbtTag::Compound(sides)) => Some(NbtTag::Compound(sherds(sides))),
-            (Form::Sherds, _) => component(DataComponentType::PotDecorations, tag),
-            (Form::Components, NbtTag::Compound(held)) => Some(NbtTag::Compound(components(held))),
-            (Form::Stack, _) => stack(tag),
-            (Form::Stacks, NbtTag::List(stacks)) => {
-                Some(NbtTag::List(stacks.iter().filter_map(stack).collect()))
+            (Form::Compound, NbtTag::Compound(_)) => Some(tag.clone()),
+            (Form::Patterns, NbtTag::List(layers)) => {
+                Some(listed(layers, lost, |layer, _| pattern_layer(layer)))
             }
-            (Form::SharedData, _) => rewritten::<SharedData>(tag),
-            (Form::InstanceData, _) => rewritten::<InstanceData>(tag),
-            (Form::Errors, NbtTag::List(errors)) => Some(NbtTag::List(
-                errors
+            (Form::Sherds, NbtTag::Compound(sides)) => Some(NbtTag::Compound(sherds(sides, lost))),
+            (Form::Sherds, _) => component(DataComponentType::PotDecorations, tag),
+            (Form::Components, NbtTag::Compound(held)) => {
+                let kept = held
+                    .child_tags
                     .iter()
-                    .filter_map(rewritten::<InstanceError>)
-                    .collect(),
-            )),
+                    .filter(|(key, _)| !key.starts_with('!'));
+                Some(NbtTag::Compound(components(kept, lost)))
+            }
+            (Form::Stack, _) => stack(tag, lost).map(NbtTag::Compound),
+            (Form::Stacks, NbtTag::List(stacks)) => Some(listed(stacks, lost, slotted)),
+            (Form::DisplayItem, _) => display_item(tag, lost),
             (Form::Ints(len), _) => from_tag::<Vec<i32>>(tag.clone())
                 .ok()
                 .filter(|ints| ints.len() == len)
                 .map(NbtTag::IntArray),
+            (Form::Typed(read), _) => read(tag),
+            (Form::Record(fields), NbtTag::Compound(held)) => record(fields, held, lost),
+            (Form::Records(fields), NbtTag::List(items)) => {
+                Some(listed(items, lost, |item, lost| {
+                    Form::Record(fields).client(item, lost)
+                }))
+            }
             _ => None,
-        }
+        };
+        *lost |= read.is_none();
+        read
     }
+}
+
+fn listed(
+    items: &[NbtTag],
+    lost: &mut bool,
+    read: impl Fn(&NbtTag, &mut bool) -> Option<NbtTag>,
+) -> NbtTag {
+    NbtTag::List(
+        items
+            .iter()
+            .filter_map(|item| {
+                let read = read(item, lost);
+                *lost |= read.is_none();
+                read
+            })
+            .collect(),
+    )
+}
+
+fn record(fields: &[Field], held: &NbtCompound, lost: &mut bool) -> Option<NbtTag> {
+    let mut known = NbtCompound::new();
+    for field in fields {
+        let read = held
+            .get(field.name)
+            .and_then(|value| field.form.client(value, lost));
+        let value = match (read, field.absent) {
+            (Some(value), _) => value,
+            (None, Absent::Omitted) => continue,
+            (None, Absent::Refused) => return None,
+            (None, Absent::Filled(fill)) => fill.build(),
+        };
+        known.put(field.name, value);
+    }
+    Some(NbtTag::Compound(known))
 }
 
 fn rewritten<T: Serialize + DeserializeOwned>(tag: &NbtTag) -> Option<NbtTag> {
@@ -90,14 +213,21 @@ fn location(text: &str) -> Option<String> {
         .map(|location| location.to_string())
 }
 
-struct KnownHovers;
+struct KnownHovers {
+    strict: bool,
+}
 
 impl TextMap<ItemHover, ItemHover> for KnownHovers {
     fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
+        let mut lost = false;
+        let known = components(&item.components.child_tags, &mut lost);
+        if lost && self.strict {
+            return Err(ResolveError::new("not a component"));
+        }
         Ok(ItemHover {
             id: item.id.clone(),
             count: item.count,
-            components: components(&item.components),
+            components: known,
         })
     }
 
@@ -124,12 +254,20 @@ fn text(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
     if let NbtTag::String(_) = tag {
         return Some(tag.clone());
     }
-    let known = |tag| from_tag::<Component>(tag).ok()?.map(&KnownHovers).ok();
-    let component = known(tag.clone()).or_else(|| {
+    let known = |tag, strict| {
+        from_tag::<Component>(tag)
+            .ok()?
+            .map(&KnownHovers { strict })
+            .ok()
+    };
+    let component = known(tag.clone(), true).or_else(|| {
         *lost = true;
-        known(readable(tag.clone(), |text| {
-            text.map(&KnownHovers).is_ok()
-        })?)
+        known(tag.clone(), false).or_else(|| {
+            let shown = readable(tag.clone(), |text| {
+                text.map(&KnownHovers { strict: false }).is_ok()
+            })?;
+            known(shown, false)
+        })
     })?;
     to_nbt_tag(&component).ok()
 }
@@ -161,33 +299,38 @@ fn pattern_layer(layer: &NbtTag) -> Option<NbtTag> {
     }
 }
 
-fn sherds(sides: &NbtCompound) -> NbtCompound {
+fn sherds(sides: &NbtCompound, lost: &mut bool) -> NbtCompound {
     let mut known = NbtCompound::new();
     for (name, sherd) in &sides.child_tags {
         let mut alone = NbtCompound::new();
         alone.put(name, sherd.clone());
-        if let Some(NbtTag::Compound(written)) =
-            component(DataComponentType::PotDecorations, &NbtTag::Compound(alone))
-        {
-            for (name, sherd) in written.child_tags {
-                known.put(&name, sherd);
+        match component(DataComponentType::PotDecorations, &NbtTag::Compound(alone)) {
+            Some(NbtTag::Compound(written)) => {
+                for (name, sherd) in written.child_tags {
+                    known.put(&name, sherd);
+                }
             }
+            _ => *lost = true,
         }
     }
     known
 }
 
-fn components(held: &NbtCompound) -> NbtCompound {
+fn components<'a>(
+    held: impl IntoIterator<Item = &'a (String, NbtTag)>,
+    lost: &mut bool,
+) -> NbtCompound {
     let mut known = NbtCompound::new();
-    for (key, value) in &held.child_tags {
-        if let Some((key, value)) = canonical_component(key, value) {
-            known.put(&key, value);
+    for (key, value) in held {
+        match canonical_component(key, value) {
+            Some((key, value)) => known.put(&key, value),
+            None => *lost = true,
         }
     }
     known
 }
 
-fn stack(tag: &NbtTag) -> Option<NbtTag> {
+fn stack(tag: &NbtTag, lost: &mut bool) -> Option<NbtCompound> {
     let NbtTag::Compound(held) = tag else {
         return None;
     };
@@ -199,57 +342,44 @@ fn stack(tag: &NbtTag) -> Option<NbtTag> {
     }
     let names = InternedNames::default();
     let mut written = write_saved(&read_saved(&bare, &names).ok()?, &names).ok()?;
-    if let Some(NbtTag::Compound(patch)) = held.get("components") {
-        let patch = components(patch);
-        if !patch.is_empty() {
-            written.put_component("components", patch);
-        }
-    }
-    match held.get("Slot") {
+    match held.get("components") {
         None => {}
-        Some(slot @ NbtTag::Byte(_)) => written.put("Slot", slot.clone()),
+        Some(NbtTag::Compound(patch)) => {
+            let patch = components(&patch.child_tags, lost);
+            if !patch.is_empty() {
+                written.put_component("components", patch);
+            }
+        }
+        Some(_) => *lost = true,
+    }
+    Some(written)
+}
+
+fn slotted(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
+    let NbtTag::Compound(held) = tag else {
+        return None;
+    };
+    let slot = match held.get("Slot") {
+        None => None,
+        Some(slot @ NbtTag::Byte(_)) => Some(slot),
         Some(_) => return None,
+    };
+    let mut written = stack(tag, lost)?;
+    if let Some(slot) = slot {
+        written.put("Slot", slot.clone());
     }
     Some(NbtTag::Compound(written))
 }
 
-fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    <NbtTag as Deserialize>::deserialize(deserializer).map(|tag| from_tag(tag).ok())
-}
-
-#[derive(Serialize, Deserialize)]
-struct SpawnDataForm {
-    entity: NbtCompound,
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    custom_spawn_rules: Option<SpawnRules>,
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    equipment: Option<Equipment>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct SpawnRules {
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    block_light_limit: Option<LightLimit>,
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    sky_light_limit: Option<LightLimit>,
+fn display_item(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
+    let unknown_component = matches!(tag, NbtTag::Compound(held) if held
+    .get_compound("components")
+    .is_some_and(|patch| patch.child_tags.iter().any(|(key, _)| {
+        DataComponentType::read(key.strip_prefix('!').unwrap_or(key)).is_none()
+    })));
+    stack(tag, lost)
+        .filter(|_| !unknown_component)
+        .map(NbtTag::Compound)
 }
 
 #[data_value]
@@ -277,17 +407,6 @@ impl Serialize for LightLimit {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-struct Equipment {
-    loot_table: String,
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    slot_drop_chances: Option<DropChances>,
-}
-
 #[data_value]
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
@@ -302,84 +421,4 @@ fn known_slots<'de, D: Deserializer<'de>>(
     let mut chances = BTreeMap::<String, f32>::deserialize(deserializer)?;
     chances.retain(|slot, _| from_tag::<EquipmentSlot>(NbtTag::from(slot.as_str())).is_ok());
     Ok(chances)
-}
-
-#[derive(Serialize, Deserialize)]
-struct SharedData {
-    #[serde(
-        default,
-        deserialize_with = "display_item",
-        skip_serializing_if = "Option::is_none"
-    )]
-    display_item: Option<NbtTag>,
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    connected_players: Option<Vec<Uuid>>,
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    connected_particles_range: Option<f64>,
-}
-
-fn display_item<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NbtTag>, D::Error> {
-    let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
-    let unknown_component = matches!(&tag, NbtTag::Compound(held) if held
-    .get_compound("components")
-    .is_some_and(|patch| patch.child_tags.iter().any(|(key, _)| {
-        DataComponentType::read(key.strip_prefix('!').unwrap_or(key)).is_none()
-    })));
-    Ok(stack(&tag).filter(|_| !unknown_component))
-}
-
-#[derive(Serialize, Deserialize)]
-struct InstanceData {
-    #[serde(
-        default,
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    test: Option<String>,
-    #[serde(default, serialize_with = "nbt_int_array")]
-    size: [i32; 3],
-    #[serde(default = "no_rotation")]
-    rotation: String,
-    #[serde(default)]
-    ignore_entities: bool,
-    #[serde(default = "cleared")]
-    status: String,
-    #[serde(
-        default,
-        deserialize_with = "optional_text",
-        skip_serializing_if = "Option::is_none"
-    )]
-    error_message: Option<NbtTag>,
-}
-
-fn no_rotation() -> String {
-    "none".to_owned()
-}
-
-fn cleared() -> String {
-    "cleared".to_owned()
-}
-
-fn optional_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NbtTag>, D::Error> {
-    <NbtTag as Deserialize>::deserialize(deserializer).map(|tag| text(&tag, &mut false))
-}
-
-#[derive(Serialize, Deserialize)]
-struct InstanceError {
-    #[serde(serialize_with = "nbt_int_array")]
-    pos: [i32; 3],
-    #[serde(deserialize_with = "required_text")]
-    text: NbtTag,
-}
-
-fn required_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NbtTag, D::Error> {
-    optional_text(deserializer)?.ok_or_else(|| serde::de::Error::custom("not a text"))
 }
