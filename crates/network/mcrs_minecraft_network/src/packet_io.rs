@@ -1,4 +1,4 @@
-use crate::frame_output::{FrameHook, packet_id};
+use crate::frame_output::packet_id;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -7,8 +7,8 @@ use crate::keep_alive::{AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameBuffers, FrameWriter, FramedBatch, FramingJob, OutboundBatch, PhaseIds, Stop,
-    TransformLoan, WirePhase, WriterQueue,
+    AppendError, FrameBuffers, FrameWriter, FramedBatch, Framing, FramingJob, OutboundBatch,
+    PhaseIds, Stop, TransformLoan, WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -65,6 +65,8 @@ pub trait MaybeSend {}
 impl<T> MaybeSend for T {}
 
 const STALLED_WRITE: Duration = Duration::from_secs(30);
+
+const POOLED_DEFLATE_BYTES: usize = 4 * 1024;
 
 #[cfg(not(target_family = "wasm"))]
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -308,7 +310,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         inbound: Inbound,
         transform: T,
         own: Option<ConnectionPackets>,
-        frame_hook: Option<FrameHook>,
+        framing: Framing<T>,
     ) -> RawConnection<T>
     where
         S: ByteStream,
@@ -317,7 +319,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let (reader, writer) = stream.split_stream();
         let (_, io) = io.replace_stream(writer);
         let (connection, reading) =
-            io.start_writer(peer, profile, inbound, transform, own, frame_hook);
+            io.start_writer(peer, profile, inbound, transform, own, framing);
         spawn_reader(reader, reading);
         connection
     }
@@ -359,7 +361,7 @@ impl<S> PacketIo<S> {
         inbound: Inbound,
         transform: T,
         own: Option<ConnectionPackets>,
-        frame_hook: Option<FrameHook>,
+        framing: Framing<T>,
     ) -> (RawConnection<T>, Reading<T>)
     where
         S: AsyncWrite + Unpin + MaybeSend + 'static,
@@ -392,10 +394,11 @@ impl<S> PacketIo<S> {
             },
             signal: Arc::clone(&signal),
             heartbeat,
+            jobs: framing.jobs,
         };
         let frame_writer = FrameWriter::new(self.enc, self.outbound, transform.clone())
             .with_cipher(self.outbound_cipher)
-            .with_frame_hook(frame_hook)
+            .with_frame_hook(framing.hook)
             .with_disconnect(own.map(|own| own.disconnect), profile);
 
         let batches = Box::new(Batches {
@@ -960,14 +963,15 @@ impl EndReport {
     }
 }
 
-struct WriterTask<W> {
+struct WriterTask<W, T: FrameTransform> {
     writer: PacedWriter<W>,
     signal: Arc<Notify>,
     heartbeat: Option<Heartbeat>,
+    jobs: Option<flume::Sender<FramingJob<T>>>,
 }
 
 fn spawn_writer<W, T>(
-    mut task: WriterTask<W>,
+    mut task: WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
     end: oneshot::Sender<EndReason>,
@@ -999,7 +1003,7 @@ fn spawn_writer<W, T>(
 
 #[cfg(not(target_family = "wasm"))]
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: &mut WriterTask<W>,
+    task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
     end: &mut EndReport,
@@ -1019,7 +1023,7 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: &mut WriterTask<W>,
+    task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
     end: &mut EndReport,
@@ -1040,7 +1044,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: &mut WriterTask<W>,
+    task: &mut WriterTask<W, T>,
     mut frames: Box<FrameWriter<T>>,
     mut batches: Box<Batches>,
     end: &mut EndReport,
@@ -1049,6 +1053,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         writer,
         signal,
         heartbeat,
+        jobs,
     } = task;
     let mut idle = false;
     loop {
@@ -1074,15 +1079,9 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         idle = matches!(next, Err(flume::TryRecvError::Empty));
         match next {
             Ok(batch) => {
-                let started = Instant::now();
-                let (job, framed) = FramingJob::new(frames, batch);
-                job.run();
-                let FramedBatch {
-                    writer: returned,
-                    stop,
-                } = framed.await.map_err(|_| EndReason::Internal)?;
-                frames = returned;
-                writer.count_framing(started.elapsed());
+                let framed = writer.frame(jobs.as_ref(), frames, batch).await?;
+                frames = framed.writer;
+                let stop = framed.stop;
                 let stops = stop.is_some();
                 let ended = end.send_stop(stop);
                 let written = writer.write(&mut frames).await;
@@ -1141,9 +1140,56 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         in_time(self.stall, step).await
     }
 
-    fn count_framing(&self, spent: Duration) {
+    async fn frame<T: FrameTransform>(
+        &mut self,
+        jobs: Option<&flume::Sender<FramingJob<T>>>,
+        frames: Box<FrameWriter<T>>,
+        batch: OutboundBatch,
+    ) -> Result<FramedBatch<T>, EndReason> {
+        let deflated = frames.deflated_len(&batch);
+        let Some(jobs) = jobs.filter(|_| deflated >= POOLED_DEFLATE_BYTES) else {
+            let framed = FramedBatch::new(frames, batch);
+            self.count_framed_here(framed.spent, deflated);
+            return Ok(framed);
+        };
+        let (job, answer) = FramingJob::new(frames, batch);
+        let sent = Instant::now();
+        let refused = jobs.try_send(job).err();
+        let is_pooled = refused.is_none();
+        if let Some(refused) = refused {
+            refused.into_inner().run();
+        }
+        let framed = match self.stall {
+            Some(limit) => tokio::time::timeout(limit, answer)
+                .await
+                .map_err(|_| EndReason::Internal)?,
+            None => answer.await,
+        }
+        .map_err(|_| EndReason::Internal)?;
+        if is_pooled {
+            let wait = framed.started.saturating_duration_since(sent);
+            self.count_framed_in_pool(framed.spent, deflated, wait);
+        } else {
+            self.count_framed_here(framed.spent, deflated);
+        }
+        Ok(framed)
+    }
+
+    fn count_framed_here(&self, spent: Duration, deflated: usize) {
         count(&self.link, |traffic| {
             traffic.framing = traffic.framing.saturating_add(spent);
+            traffic.writer_deflate_bytes =
+                traffic.writer_deflate_bytes.saturating_add(deflated as u64);
+        });
+    }
+
+    fn count_framed_in_pool(&self, spent: Duration, deflated: usize, wait: Duration) {
+        count(&self.link, |traffic| {
+            traffic.framing = traffic.framing.saturating_add(spent);
+            traffic.pooled_batches = traffic.pooled_batches.saturating_add(1);
+            traffic.pooled_deflate_bytes =
+                traffic.pooled_deflate_bytes.saturating_add(deflated as u64);
+            traffic.pool_wait = traffic.pool_wait.saturating_add(wait);
         });
     }
 
@@ -1928,7 +1974,7 @@ mod tests {
     use super::*;
     use crate::DisconnectBodies;
     use crate::frame_jobs::{FrameJobs, FrameLane};
-    use crate::{CompressedFrame, FrameBody};
+    use crate::{CompressedFrame, FrameBody, FrameHook};
     use mcrs_minecraft_protocol::configuration;
     use mcrs_minecraft_protocol::frame::{
         FrameError, MAX_FRAME_BODY, PacketFrame, Subjects, TransformFault,
@@ -2048,7 +2094,7 @@ mod tests {
                 Inbound::FromClient,
                 Identity,
                 None,
-                hook,
+                Framing { hook, jobs: None },
             );
             connection.announce_compression(CompressionThreshold(64));
             connections.push((connection, peer));
@@ -2310,7 +2356,7 @@ mod tests {
                 Inbound::FromClient,
                 Identity,
                 own,
-                None,
+                Framing::default(),
             ),
             peer,
         )
@@ -2519,7 +2565,7 @@ mod tests {
             Inbound::FromClient,
             Identity,
             Some(own),
-            None,
+            Framing::default(),
         );
         (connection, peer)
     }
@@ -2644,6 +2690,85 @@ mod tests {
         });
     }
 
+    fn pooled() -> (
+        RawConnection,
+        tokio::io::DuplexStream,
+        flume::Receiver<FramingJob<Identity>>,
+    ) {
+        let (stream, peer) = tokio::io::duplex(64 * 1024);
+        let (jobs, framer) = flume::unbounded();
+        let mut connection = PacketIo::new(stream).into_raw_connection(
+            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
+            v26_3(),
+            Inbound::FromClient,
+            Identity,
+            Some(login_disconnect(CloseClass::Protocol)),
+            Framing {
+                hook: None,
+                jobs: Some(jobs),
+            },
+        );
+        connection.announce_compression(CompressionThreshold(256));
+        (connection, peer, framer)
+    }
+
+    #[test]
+    fn a_large_batch_framed_by_the_pool_keeps_its_place_between_small_ones() {
+        paused_runtime().block_on(async {
+            let (mut connection, mut peer, framer) = pooled();
+            let json = "a".repeat(2 * POOLED_DEFLATE_BYTES);
+            let large = StatusResponse { json: &json };
+            let [first, last] = [1, 2].map(|payload| PingRequest { payload });
+            connection.write_packet_fallible(&first).unwrap();
+            connection.flush().unwrap();
+            connection.write_packet_fallible(&large).unwrap();
+            connection.flush().unwrap();
+            connection.write_packet_fallible(&last).unwrap();
+            connection.flush().unwrap();
+
+            framer.recv_async().await.unwrap().run();
+
+            let mut wire = BytesMut::new();
+            let announced = next_frame(&mut peer, &mut wire).await;
+            assert_eq!(packet_id_of(&announced), LoginCompression::ID);
+            let before = next_frame(&mut peer, &mut wire).await;
+            assert_eq!(&before[2..], &body_of(&first)[..]);
+            let compressed = next_frame(&mut peer, &mut wire).await;
+            assert_eq!(
+                packet_id_of(&compressed) as usize,
+                1 + body_of(&large).len()
+            );
+            let after = next_frame(&mut peer, &mut wire).await;
+            assert_eq!(&after[2..], &body_of(&last)[..]);
+        });
+    }
+
+    #[test]
+    fn a_connection_released_during_a_framing_job_still_sends_its_closing_text() {
+        paused_runtime().block_on(async {
+            let (mut connection, mut peer, framer) = pooled();
+            connection
+                .append_records(
+                    record_of(2 * POOLED_DEFLATE_BYTES),
+                    &mut FrameBuffers::default(),
+                )
+                .unwrap();
+            connection.flush().unwrap();
+            let job = framer.recv_async().await.unwrap();
+            connection.close(CloseClass::Protocol);
+            Box::new(connection).release();
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            job.run();
+
+            let frames = frames_until_eof(&mut peer).await;
+            assert_eq!(frames.len(), 3);
+            let text = ClientboundLoginDisconnect {
+                reason: Bounded("\"bad\""),
+            };
+            assert_eq!(&frames[2][2..], &body_of(&text)[..]);
+        });
+    }
+
     #[derive(Default)]
     struct QueueState(Option<std::sync::mpsc::Sender<std::thread::ThreadId>>);
 
@@ -2726,7 +2851,7 @@ mod tests {
                 Inbound::FromClient,
                 QueueState::default(),
                 None,
-                None,
+                Framing::default(),
             ));
             connection
                 .append_prepared(|state, _| {

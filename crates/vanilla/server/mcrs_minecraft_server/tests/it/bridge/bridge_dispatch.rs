@@ -36,8 +36,8 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
-    FrameBuffers, FrameJobs, FrameLane, Inbound, Peer, RawConnection, Recipients, SharedAppend,
-    SharedFrames, TransformLoan,
+    FrameBuffers, FrameJobs, FrameLane, Framing, Inbound, Peer, RawConnection, Recipients,
+    SharedAppend, SharedFrames, TransformLoan,
 };
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -566,7 +566,7 @@ async fn playing_client(
         Inbound::FromClient,
         Selector::default().select(profile).unwrap(),
         None,
-        None,
+        Framing::default(),
     );
     connection.announce_compression(CompressionThreshold(64));
     connection.finish_login(

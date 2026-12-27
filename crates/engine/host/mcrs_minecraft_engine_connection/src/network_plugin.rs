@@ -6,9 +6,10 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::KeepAliveSource;
+use mcrs_minecraft_network::{FramingJob, KeepAliveSource};
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{
     AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
@@ -108,6 +109,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .get_resource_or_init::<TickWake>()
             .pre_game_waker(),
     );
+    let (framing_jobs, jobs) = flume::unbounded();
     let listening = listen(
         ListenSettings {
             address: plugin.address,
@@ -124,6 +126,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector.clone(),
             wake,
+            framing_jobs: Some(framing_jobs),
             read_mode: plugin.read_mode,
         },
         runtime.handle(),
@@ -145,10 +148,11 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
         app.insert_resource(webtransport);
     }
 
-    let mut pending = Some(listening.accept);
+    let mut pending = Some((listening.accept, jobs));
     let start_accept_loop = move || {
-        if let Some(pending) = pending.take() {
-            pending.start();
+        if let Some((accept, jobs)) = pending.take() {
+            start_framers(&jobs);
+            accept.start();
         }
     };
     app.add_systems(PostStartup, start_accept_loop);
@@ -160,6 +164,22 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     app.add_systems(PreGamePass, run_event_loop.in_set(NetworkSet::ReadPackets));
 
     Ok(())
+}
+
+fn start_framers(jobs: &flume::Receiver<FramingJob<Transform>>) {
+    let Some(pool) = AsyncComputeTaskPool::try_get() else {
+        return;
+    };
+    for _ in 0..pool.thread_num() {
+        let jobs = jobs.clone();
+        pool.spawn(async move {
+            while let Ok(job) = jobs.recv_async().await {
+                job.run();
+                tokio::task::yield_now().await;
+            }
+        })
+        .detach();
+    }
 }
 
 #[derive(Resource)]

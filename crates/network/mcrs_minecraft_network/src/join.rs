@@ -1,3 +1,4 @@
+use crate::Framing;
 use crate::JoinError;
 use crate::PacketIoError;
 use crate::RawConnection;
@@ -172,7 +173,7 @@ pub async fn configure<S: ByteStream>(
             Inbound::FromServer,
             Identity,
             None,
-            None,
+            Framing::default(),
         ),
         profile,
         configuration,

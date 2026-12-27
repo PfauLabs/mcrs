@@ -88,7 +88,7 @@ impl VersionRow {
 
 type Count = (&'static str, &'static str, fn(&VersionRow) -> u64);
 
-const COUNTS: [Count; 4] = [
+const COUNTS: [Count; 7] = [
     (
         "mcrs_sent_bytes_total",
         "Bytes written to the sockets after the handshake. Status requests are not in it.",
@@ -109,11 +109,26 @@ const COUNTS: [Count; 4] = [
         "Frames read from the sockets, before the translation from the version of the client.",
         |row| row.traffic.received_frames,
     ),
+    (
+        "mcrs_pooled_batches_total",
+        "Outbound batches that the background pool translated, compressed and encrypted.",
+        |row| row.traffic.pooled_batches,
+    ),
+    (
+        "mcrs_pooled_deflate_bytes_total",
+        "Bytes to compress in the outbound batches that went to the background pool, before the compression.",
+        |row| row.traffic.pooled_deflate_bytes,
+    ),
+    (
+        "mcrs_writer_deflate_bytes_total",
+        "Bytes to compress in the outbound batches that stayed in the network tasks, before the compression.",
+        |row| row.traffic.writer_deflate_bytes,
+    ),
 ];
 
 type Time = (&'static str, &'static str, fn(&VersionRow) -> Duration);
 
-const TIMES: [Time; 2] = [
+const TIMES: [Time; 3] = [
     (
         "mcrs_packet_write_seconds_total",
         "Time of the server loop to encode and translate the packets of the connections.",
@@ -121,8 +136,13 @@ const TIMES: [Time; 2] = [
     ),
     (
         "mcrs_framing_seconds_total",
-        "Time of the network tasks to translate, compress and encrypt the packets of the connections.",
+        "Time of the network tasks and the background pool to translate, compress and encrypt the packets of the connections.",
         |row| row.traffic.framing,
+    ),
+    (
+        "mcrs_pool_wait_seconds_total",
+        "Time that the outbound batches waited for the background pool.",
+        |row| row.traffic.pool_wait,
     ),
 ];
 

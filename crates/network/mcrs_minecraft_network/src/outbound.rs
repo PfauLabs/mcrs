@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::time::Duration;
 use std::{io, iter, mem};
 
 use bytes::{Bytes, BytesMut};
@@ -17,6 +18,7 @@ use tokio::io::AsyncWrite;
 use tokio::sync::oneshot;
 use tracing::warn;
 
+use crate::Instant;
 use crate::frame_output::{FrameChunks, FrameHook, FrameIds, Hooked, packet_id};
 use crate::session_end::{DisconnectBodies, EndReason};
 use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords};
@@ -807,6 +809,30 @@ impl<T: FrameTransform> FrameWriter<T> {
         })
     }
 
+    pub(crate) fn deflated_len(&self, batch: &OutboundBatch) -> usize {
+        let mut compression = self.compression;
+        let mut total = 0_usize;
+        for part in &batch.parts {
+            let deflated = match part {
+                OutboundPart::Packets(records) => record_packets(records)
+                    .flatten()
+                    .map(<[u8]>::len)
+                    .filter(|&len| compression.compresses(len))
+                    .sum(),
+                OutboundPart::Shared(packet) if compression.compresses(packet.len()) => {
+                    packet.len()
+                }
+                OutboundPart::Compression(threshold) => {
+                    compression = *threshold;
+                    0
+                }
+                _ => 0,
+            };
+            total = total.saturating_add(deflated);
+        }
+        total
+    }
+
     fn end_batch(&mut self) {
         self.chunks.end_batch();
         if let Some(hooked) = &mut self.hooked {
@@ -995,7 +1021,21 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 }
 
-pub(crate) struct FramingJob<T: FrameTransform> {
+pub struct Framing<T: FrameTransform> {
+    pub hook: Option<FrameHook>,
+    pub jobs: Option<flume::Sender<FramingJob<T>>>,
+}
+
+impl<T: FrameTransform> Default for Framing<T> {
+    fn default() -> Self {
+        Self {
+            hook: None,
+            jobs: None,
+        }
+    }
+}
+
+pub struct FramingJob<T: FrameTransform> {
     writer: Box<FrameWriter<T>>,
     batch: OutboundBatch,
     answer: oneshot::Sender<FramedBatch<T>>,
@@ -1004,6 +1044,21 @@ pub(crate) struct FramingJob<T: FrameTransform> {
 pub(crate) struct FramedBatch<T: FrameTransform> {
     pub(crate) writer: Box<FrameWriter<T>>,
     pub(crate) stop: Option<Stop>,
+    pub(crate) started: Instant,
+    pub(crate) spent: Duration,
+}
+
+impl<T: FrameTransform> FramedBatch<T> {
+    pub(crate) fn new(mut writer: Box<FrameWriter<T>>, batch: OutboundBatch) -> Self {
+        let started = Instant::now();
+        let stop = writer.frame(batch);
+        Self {
+            writer,
+            stop,
+            started,
+            spent: started.elapsed(),
+        }
+    }
 }
 
 impl<T: FrameTransform> FramingJob<T> {
@@ -1020,14 +1075,8 @@ impl<T: FrameTransform> FramingJob<T> {
         (job, framed)
     }
 
-    pub(crate) fn run(self) {
-        let Self {
-            mut writer,
-            batch,
-            answer,
-        } = self;
-        let stop = writer.frame(batch);
-        let _ = answer.send(FramedBatch { writer, stop });
+    pub fn run(self) {
+        let _ = self.answer.send(FramedBatch::new(self.writer, self.batch));
     }
 }
 
