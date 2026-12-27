@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use crate::chunk::{child_mut, retain_counted};
 
 const NAMESPACE: &str = "minecraft:";
+const NAMESPACE_LEN: usize = NAMESPACE.len();
 const REMOVED: char = '!';
 const ATTRIBUTE: &str = "attribute";
 const EFFECTS: &str = "effects";
@@ -28,8 +29,7 @@ pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -
 }
 
 fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
-    let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
-    named(newer) && !named(older)
+    holds_key(newer, key) && !holds_key(older, key)
 }
 
 #[must_use]
@@ -47,7 +47,7 @@ pub(crate) fn source_only_test(layouts: Option<LayoutPair>, key: &str) -> bool {
     let Some(pair) = layouts else {
         return false;
     };
-    let named = |names: &[&str]| names.iter().any(|known| same_key(known, key));
+    let named = |names: &[&str]| holds_key(names, key);
     if named(pair.older.data_component_predicate_types.names()) {
         return false;
     }
@@ -194,6 +194,13 @@ pub fn keeps_member(layouts: Option<LayoutPair>, table: NameTable, member: &NbtT
         return true;
     };
     table != NameTable::Attribute || !source_only_in(layouts, KeyTable::Attribute, key)
+}
+
+fn holds_key(known: &[&str], key: &str) -> bool {
+    let bare = key.strip_prefix(NAMESPACE).unwrap_or(key).len();
+    known.iter().any(|known| {
+        matches!(known.len().checked_sub(bare), Some(0 | NAMESPACE_LEN)) && same_key(known, key)
+    })
 }
 
 #[must_use]
