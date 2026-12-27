@@ -66,16 +66,16 @@ impl AiCandidates<'_, '_> {
         &self,
         key: EntityUuid,
         entity: Entity,
-        wanted: impl FnOnce(EntityType) -> bool,
-    ) -> Option<(Candidate, Aabb)> {
+        wanted: impl FnOnce(EntityType, Aabb) -> bool,
+    ) -> Option<Candidate> {
         let (&kind, body, attributes, target, dying, pose, effects, slots) =
             self.bodies.get(entity).ok()?;
-        if !wanted(kind) {
-            return None;
-        }
         let size = body_dimensions(kind, attributes)?;
         let position = body.state().position;
-        let candidate = Candidate {
+        if !wanted(kind, Aabb::of_body(position, size.width, size.height)) {
+            return None;
+        }
+        Some(Candidate {
             key,
             kind,
             position,
@@ -83,8 +83,7 @@ impl AiCandidates<'_, '_> {
             flags: candidate_flags(None, !dying),
             visibility: visibility(pose == Some(&Pose::Crouching), effects, slots),
             attack_target: target.and_then(|target| target.get()),
-        };
-        Some((candidate, Aabb::of_body(position, size.width, size.height)))
+        })
     }
 }
 
@@ -93,7 +92,7 @@ impl TargetCandidates for AiCandidates<'_, '_> {
         let entity = self.entity(key)?;
         match self.players.get(entity) {
             Ok(player) => Some(player_row(player).into()),
-            Err(_) => Some(self.mob(key, entity, |_| true)?.0),
+            Err(_) => self.mob(key, entity, |_, _| true),
         }
     }
 
@@ -109,9 +108,9 @@ impl TargetCandidates for AiCandidates<'_, '_> {
                 return;
             };
             if !self.players.contains(entity)
-                && let Some((candidate, body)) =
-                    self.mob(row.key, entity, |kind| types.contains(&kind))
-                && body.intersects(&bounds)
+                && let Some(candidate) = self.mob(row.key, entity, |kind, body| {
+                    types.contains(&kind) && body.intersects(&bounds)
+                })
             {
                 each(candidate);
             }
