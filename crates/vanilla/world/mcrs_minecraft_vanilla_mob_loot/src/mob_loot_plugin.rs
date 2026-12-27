@@ -3,7 +3,6 @@ use bevy_ecs::schedule::common_conditions::{on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_damage::{DamageSet, Died};
-use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_loot_table::BakedLoot;
 
 use crate::drop_mob_loot::drop_mob_loot;
@@ -22,8 +21,7 @@ impl Plugin for MobLootPlugin {
                         .and_then(resource_exists::<Baked<BakedLoot>>)
                         .and_then(on_message::<Died>),
                 )
-                .after(DamageSet::Report)
-                .in_set(TickSet::WorldWrite),
+                .in_set(DamageSet::Report),
         );
     }
 }
