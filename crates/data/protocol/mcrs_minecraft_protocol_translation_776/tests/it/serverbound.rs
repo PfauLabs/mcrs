@@ -1,9 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
+use mcrs_test_alloc::process_totals;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
@@ -604,4 +606,59 @@ fn a_creative_stack_maps_its_item_and_rewrites_its_patch() {
 
 fn layouts_777() -> &'static Layouts {
     layouts(777).unwrap()
+}
+
+const NESTED_PAYLOAD: usize = 2 << 20;
+
+fn nested_entity_data(depth: usize) -> NbtCompound {
+    let mut data = NbtCompound::new();
+    data.put_string("id", "minecraft:pig".into());
+    data.put("data", NbtTag::ByteArray(vec![7; NESTED_PAYLOAD].into()));
+    for _ in 0..depth {
+        let mut components = NbtCompound::new();
+        components.put_component("minecraft:entity_data", data);
+        data = NbtCompound::new();
+        data.put_string("id", "minecraft:pig".into());
+        data.put_component("components", components);
+    }
+    data
+}
+
+fn bytes_to_send_nested(depth: usize) -> u64 {
+    let pig = id(776, "minecraft:entity_type", "minecraft:pig");
+    let component = id(
+        776,
+        "minecraft:data_component_type",
+        "minecraft:entity_data",
+    );
+    let mut body = [
+        vec![0, 36],
+        var_int(1),
+        var_int(id(776, "minecraft:item", "minecraft:pig_spawn_egg")),
+        var_int(1),
+        var_int(0),
+        var_int(component),
+        var_int(pig),
+    ]
+    .concat();
+    nested_entity_data(depth).encode(&mut body).unwrap();
+    let mut inbound = Inbound::new();
+    let before = process_totals().bytes;
+    let sent = inbound.send(
+        serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+        &body,
+    );
+    let allocated = process_totals().bytes - before;
+    assert_eq!(sent.map(|packets| packets.len()), Ok(1));
+    allocated
+}
+
+#[test]
+fn nesting_does_not_multiply_the_memory_of_a_creative_stack() {
+    let flat = bytes_to_send_nested(1);
+    let deep = bytes_to_send_nested(200);
+    assert!(
+        deep < flat + NESTED_PAYLOAD as u64,
+        "depth 1 allocates {flat} bytes, depth 200 allocates {deep}"
+    );
 }

@@ -6,7 +6,6 @@ use mcrs_minecraft_item_shape::{
     WireCheck, WireSink,
 };
 use mcrs_minecraft_protocol::nbt::WireNbt;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, MALFORMED, Malformed, Part, Remap, Remaps, RepeatedIds, TranslateError,
@@ -331,10 +330,9 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return self.core.text(token);
         }
         let mut text = self.core.saved_tag(token)?;
-        let before = text.clone();
         let pruned = text_up(&mut text);
         self.core.count(pruned);
-        self.replace_changed(token, &before, &text)
+        self.core.replace_changed(token.at, token.rest, &text)
     }
 
     fn lock(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -342,7 +340,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
-        let before = lock.clone();
         let lost = match self.core.direction() {
             Direction::Down => HOVERS.lock(Direction::Down, &mut lock),
             Direction::Up => lock_up(&mut lock),
@@ -351,19 +348,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return self.core.remove_later(at);
         };
         self.core.count(lost);
-        self.replace_changed(token, &before, &lock)
-    }
-
-    fn replace_changed(
-        &mut self,
-        token: Token<'a>,
-        before: &NbtTag,
-        after: &NbtTag,
-    ) -> Result<(), ShapeError> {
-        if before != after {
-            self.core.replace(token.at, token.rest, after)?;
-        }
-        Ok(())
+        self.core.replace_changed(token.at, token.rest, &lock)
     }
 
     fn trim(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -582,10 +567,9 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut state = self.core.saved_tag(token)?;
-        let before = state.clone();
         let removed = debug_stick(self.core.direction(), &mut state);
         self.core.count(removed);
-        self.replace_changed(token, &before, &state)
+        self.core.replace_changed(token.at, token.rest, &state)
     }
 }
 

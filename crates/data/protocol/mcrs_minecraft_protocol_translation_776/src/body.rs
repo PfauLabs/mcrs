@@ -97,12 +97,6 @@ const STATE_FIELDS: [&str; 6] = [
     "blockState",
 ];
 
-#[derive(Clone, Copy)]
-pub(crate) enum Way {
-    Down,
-    Up,
-}
-
 const AIR: &str = "minecraft:air";
 const PREDICATES: &str = "predicates";
 const POTION_CONTENTS: &str = "minecraft:potion_contents";
@@ -166,7 +160,9 @@ pub(crate) struct Removed {
 pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
     let mut removed = Removed::default();
     match registry {
-        TRIM_MATERIAL => trim_material(body),
+        TRIM_MATERIAL => {
+            trim_material(body);
+        }
         INSTRUMENT => removed.degraded = instrument(body),
         BIOME => removed.pruned = biome(body),
         ENCHANTMENT => {
@@ -192,12 +188,12 @@ pub(crate) fn asset_name(palette: &str) -> &str {
     path.rsplit_once('/').map_or(path, |(_, name)| name)
 }
 
-fn trim_material(body: &mut NbtTag) {
+fn trim_material(body: &mut NbtTag) -> bool {
     let NbtTag::Compound(root) = body else {
-        return;
+        return false;
     };
     let Some(NbtTag::String(palette)) = take_child(root, PALETTE_ID) else {
-        return;
+        return false;
     };
     let name = asset_name(&palette).to_string();
     if DARKER_TRIM_ASSETS.contains(&name.as_str()) {
@@ -209,17 +205,19 @@ fn trim_material(body: &mut NbtTag) {
         root.put_component("override_armor_assets", overrides);
     }
     root.put_string(ASSET_NAME, name);
+    true
 }
 
-fn trim_material_up(body: &mut NbtTag) {
+fn trim_material_up(body: &mut NbtTag) -> bool {
     let NbtTag::Compound(root) = body else {
-        return;
+        return false;
     };
     let Some(NbtTag::String(asset)) = take_child(root, ASSET_NAME) else {
-        return;
+        return false;
     };
     take_child(root, "override_armor_assets");
     root.put_string(PALETTE_ID, alloc::format!("{TRIM_PALETTE_PREFIX}{asset}"));
+    true
 }
 
 fn instrument(body: &mut NbtTag) -> u64 {
@@ -364,12 +362,12 @@ static WALK: CompoundWalk<Preferred> = CompoundWalk {
 };
 
 pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
-    walk(tag, Way::Down).saturating_add(keys(hovers, tag, Preferred::Item))
+    walk(tag).saturating_add(keys(hovers, tag, Preferred::Item))
 }
 
-pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag) {
-    walk(tag, Way::Up);
-    hovers.up_forms(tag);
+pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag) -> bool {
+    let walked = walk_up(tag);
+    hovers.up_forms(tag) | walked
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
@@ -479,13 +477,15 @@ fn trim(hop: Direction, value: &mut NbtTag) -> Step {
 }
 
 fn provided_material(hop: Direction, value: &mut NbtTag) -> Step {
-    Step::compared(value, |value| {
-        match hop {
-            Direction::Down => trim_material(value),
-            Direction::Up => trim_material_up(value),
-        }
-        0
-    })
+    let changed = match hop {
+        Direction::Down => trim_material(value),
+        Direction::Up => trim_material_up(value),
+    };
+    if changed {
+        Step::Changed { lost: 0 }
+    } else {
+        Step::Kept
+    }
 }
 
 fn direct_instrument(hop: Direction, value: &mut NbtTag) -> Step {
@@ -495,13 +495,11 @@ fn direct_instrument(hop: Direction, value: &mut NbtTag) -> Step {
     let damaged = matches!(value, NbtTag::Compound(fields) if fields
         .get(DURABILITY_DAMAGE)
         .is_some_and(|damage| !matches!(damage, NbtTag::Int(0))));
-    let floored = Step::compared(value, instrument);
-    match floored {
-        Step::Changed { lost } => Step::Changed {
-            lost: lost.saturating_add(u64::from(damaged)),
-        },
-        _ if damaged => Step::Changed { lost: 1 },
-        _ => floored,
+    let lost = instrument(value).saturating_add(u64::from(damaged));
+    if lost == 0 {
+        Step::Kept
+    } else {
+        Step::Changed { lost }
     }
 }
 
@@ -538,13 +536,13 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Step {
 }
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
-    Step::compared(value, |value| match (hop, value) {
-        (Direction::Down, value) => down_tag(&HOVERS, value),
-        (Direction::Up, value) => {
-            up_tag(&HOVERS, value);
-            0
-        }
-    })
+    match hop {
+        Direction::Down => Step::Changed {
+            lost: down_tag(&HOVERS, value),
+        },
+        Direction::Up if up_tag(&HOVERS, value) => Step::Changed { lost: 0 },
+        Direction::Up => Step::Kept,
+    }
 }
 
 fn bucket_data(hop: Direction, value: &mut NbtTag) -> Step {
@@ -607,9 +605,9 @@ fn source_only_attribute(name: &str) -> bool {
     source_only_in(HOVERS.layouts, KeyTable::EnvironmentAttribute, name)
 }
 
-pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
+pub(crate) fn sherd_stacks(tag: &mut NbtTag) -> bool {
     let NbtTag::List(items) = tag else {
-        return;
+        return false;
     };
     let mut stacks = NbtCompound::new();
     for (index, side) in SHERD_SIDES.iter().enumerate() {
@@ -622,6 +620,7 @@ pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
         stacks.put_component(side, stack);
     }
     *tag = NbtTag::Compound(stacks);
+    true
 }
 
 pub(crate) fn sherds(tag: &mut NbtTag) -> u64 {
@@ -652,50 +651,74 @@ fn is_one_plain_item(stack: &NbtCompound) -> bool {
         && !matches!(stack.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty())
 }
 
-fn walk(tag: &mut NbtTag, way: Way) -> u64 {
+fn walk(tag: &mut NbtTag) -> u64 {
     match tag {
-        NbtTag::Compound(compound) => walk_compound(compound, way),
+        NbtTag::Compound(compound) => walk_compound(compound),
         NbtTag::List(list) => list
             .iter_mut()
-            .fold(0, |lost, child| lost.saturating_add(walk(child, way))),
+            .fold(0, |lost, child| lost.saturating_add(walk(child))),
         _ => 0,
     }
 }
 
-fn walk_compound(compound: &mut NbtCompound, way: Way) -> u64 {
+fn walk_compound(compound: &mut NbtCompound) -> u64 {
     let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
         if never_changes(name) {
             continue;
         }
         if name == SHERDS {
-            match way {
-                Way::Down => lost = lost.saturating_add(sherds(child)),
-                Way::Up => sherd_stacks(child),
-            }
+            lost = lost.saturating_add(sherds(child));
         } else if STATE_FIELDS.contains(&name.as_str()) {
-            match way {
-                Way::Down => state(child),
-                Way::Up => state_up(child),
-            }
+            state(child);
         } else {
-            lost = lost.saturating_add(walk(child, way));
+            lost = lost.saturating_add(walk(child));
         }
     }
     lost
 }
 
-fn state_up(tag: &mut NbtTag) {
+fn walk_up(tag: &mut NbtTag) -> bool {
+    let mut changed = false;
+    match tag {
+        NbtTag::List(list) => {
+            for child in list {
+                changed |= walk_up(child);
+            }
+        }
+        NbtTag::Compound(compound) => {
+            for (name, child) in &mut compound.child_tags {
+                if never_changes(name) {
+                    continue;
+                }
+                changed |= if name == SHERDS {
+                    sherd_stacks(child)
+                } else if STATE_FIELDS.contains(&name.as_str()) {
+                    state_up(child)
+                } else {
+                    walk_up(child)
+                };
+            }
+        }
+        _ => {}
+    }
+    changed
+}
+
+fn state_up(tag: &mut NbtTag) -> bool {
     let NbtTag::Compound(compound) = tag else {
-        return;
+        return false;
     };
+    let mut changed = false;
     for (name, _) in &mut compound.child_tags {
         match name.as_str() {
             "Name" => *name = "id".to_string(),
             "Properties" => *name = "properties".to_string(),
-            _ => {}
+            _ => continue,
         }
+        changed = true;
     }
+    changed
 }
 
 fn state(tag: &mut NbtTag) {

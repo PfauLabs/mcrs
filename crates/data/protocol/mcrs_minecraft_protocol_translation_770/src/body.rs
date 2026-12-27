@@ -142,9 +142,8 @@ fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Step {
     if hop == Direction::Up {
         return Step::Kept;
     }
-    Step::compared(sound, |sound| {
-        WALK.keys.child(SHEARING_SOUND, sound, &mut |inner| {
-            WALK.compound(&HOVERS, inner)
-        })
-    })
+    let lost = WALK.keys.child(SHEARING_SOUND, sound, &mut |inner| {
+        WALK.compound(&HOVERS, inner)
+    });
+    Step::Changed { lost }
 }

@@ -111,7 +111,7 @@ fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Step
 fn by_value(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
         Direction::Up => Step::Kept,
-        Direction::Down => Step::compared(value, saved),
+        Direction::Down => Step::Changed { lost: saved(value) },
     }
 }
 

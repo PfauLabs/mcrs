@@ -136,24 +136,6 @@ pub enum Step {
     Removed,
 }
 
-impl Step {
-    pub fn compared(value: &mut NbtTag, convert: impl FnOnce(&mut NbtTag) -> u64) -> Self {
-        let before = value.clone();
-        let lost = convert(value);
-        if *value == before {
-            Self::Kept
-        } else {
-            Self::Changed { lost }
-        }
-    }
-}
-
-pub(crate) enum WalkedNbt {
-    Kept,
-    Changed { tag: NbtTag, lost: u64 },
-    Removed,
-}
-
 pub struct NbtRules {
     pub layouts: Option<LayoutPair>,
     pub down_source: Side,
@@ -518,32 +500,27 @@ impl NbtRules {
         &self,
         hop: Direction,
         root: NodeId,
-        mut tag: NbtTag,
+        tag: &mut NbtTag,
         converted: Option<Place>,
-    ) -> Result<WalkedNbt, ShapeError> {
+    ) -> Result<Step, ShapeError> {
         let Some(mut walker) = Walker::new(self, hop) else {
-            return Ok(WalkedNbt::Kept);
+            return Ok(Step::Kept);
         };
         let source = walker.source;
-        match self.convert(hop, converted, &mut tag) {
+        match self.convert(hop, converted, tag) {
             Step::Kept => {}
             Step::Changed { lost } => walker.lose(lost),
-            Step::Removed => return Ok(WalkedNbt::Removed),
+            Step::Removed => return Ok(Step::Removed),
         }
-        if let Err(error) = walk_saved(source.stacks, root, &mut tag, source, &mut walker) {
+        if let Err(error) = walk_saved(source.stacks, root, tag, source, &mut walker) {
             return match hop {
                 Direction::Up => Err(error),
-                Direction::Down => Ok(WalkedNbt::Removed),
+                Direction::Down => Ok(Step::Removed),
             };
         }
-        let step = match &mut tag {
+        Ok(match tag {
             NbtTag::Compound(value) => walker.finish(value),
             _ => walker.step(),
-        };
-        Ok(match step {
-            Step::Kept => WalkedNbt::Kept,
-            Step::Changed { lost } => WalkedNbt::Changed { tag, lost },
-            Step::Removed => WalkedNbt::Removed,
         })
     }
 
@@ -620,9 +597,14 @@ impl NbtRules {
         true
     }
 
-    pub fn up_forms(&self, tag: &mut NbtTag) {
+    pub fn up_forms(&self, tag: &mut NbtTag) -> bool {
+        let mut changed = false;
         match tag {
-            NbtTag::List(list) => list.iter_mut().for_each(|child| self.up_forms(child)),
+            NbtTag::List(list) => {
+                for child in list {
+                    changed |= self.up_forms(child);
+                }
+            }
             NbtTag::Compound(compound) => {
                 let item = compound
                     .get(COMPONENTS)
@@ -634,55 +616,51 @@ impl NbtRules {
                         continue;
                     }
                     if same_key(LOCK, name) {
-                        let _ = self.lock(Direction::Up, child);
+                        changed |= self.lock_step(Direction::Up, child) != Step::Kept;
                     } else if let NbtTag::Compound(components) = child
                         && name == COMPONENTS
                     {
-                        self.components_up(&item, components);
+                        changed |= self.components_up(&item, components);
                     } else {
-                        self.up_forms(child);
+                        changed |= self.up_forms(child);
                     }
                 }
             }
             _ => {}
         }
+        changed
     }
 
-    fn components_up(&self, item: &str, components: &mut NbtCompound) {
+    fn components_up(&self, item: &str, components: &mut NbtCompound) -> bool {
         let Some(mut walker) = Walker::new(self, Direction::Up) else {
-            return;
+            return false;
         };
         let source = walker.source;
         SavedSink::stack(&mut walker, item, components);
+        let mut failed = false;
         for entry in core::mem::take(&mut components.child_tags) {
             let mut one = NbtCompound::new();
-            one.child_tags.push(entry.clone());
-            match walk_components(source.stacks, &mut one, source, &mut walker) {
-                Ok(()) => components.child_tags.append(&mut one.child_tags),
-                Err(_) => components.child_tags.push(entry),
-            }
+            one.child_tags.push(entry);
+            failed |= walk_components(source.stacks, &mut one, source, &mut walker).is_err();
+            components.child_tags.append(&mut one.child_tags);
         }
+        failed || walker.mapped.changed
     }
 
     #[must_use]
     pub fn lock(&self, hop: Direction, lock: &mut NbtTag) -> Option<u64> {
-        let source = Walker::new(self, hop)?.source;
-        let root = source.stacks.root_node(ITEM_PREDICATE_ROOT)?;
-        let tag = core::mem::replace(lock, NbtTag::End);
-        match self.saved_nbt(hop, root, tag.clone(), None) {
-            Ok(WalkedNbt::Kept) => {
-                *lock = tag;
-                Some(0)
-            }
-            Ok(WalkedNbt::Changed { tag, lost }) => {
-                *lock = tag;
-                Some(lost)
-            }
-            Ok(WalkedNbt::Removed) | Err(_) => {
-                *lock = tag;
-                None
-            }
+        match self.lock_step(hop, lock) {
+            Step::Kept => Some(0),
+            Step::Changed { lost } => Some(lost),
+            Step::Removed => None,
         }
+    }
+
+    fn lock_step(&self, hop: Direction, lock: &mut NbtTag) -> Step {
+        let root = Walker::new(self, hop)
+            .and_then(|walker| walker.source.stacks.root_node(ITEM_PREDICATE_ROOT));
+        root.and_then(|root| self.saved_nbt(hop, root, lock, None).ok())
+            .unwrap_or(Step::Removed)
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, mapped: &mut Mapped) {
@@ -906,9 +884,7 @@ impl SavedSink for Walker<'_> {
                 self.lose(lost);
             }
             (Direction::Up, TextForm::Nbt) => {
-                let before = text.clone();
-                self.rules.up_forms(text);
-                self.mapped.changed |= *text != before;
+                self.mapped.changed |= self.rules.up_forms(text);
             }
         }
         Ok(())

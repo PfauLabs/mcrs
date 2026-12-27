@@ -64,17 +64,19 @@ fn consumable(hop: Direction, value: &mut NbtTag) -> Step {
 fn named(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
         Direction::Up => Step::Kept,
-        Direction::Down => Step::compared(value, |value| keys(&HOVERS, value)),
+        Direction::Down => Step::Changed {
+            lost: keys(&HOVERS, value),
+        },
     }
 }
 
 fn entity_id(hop: Direction, value: &mut NbtTag) -> Step {
     match hop {
         Direction::Up => Step::Kept,
-        Direction::Down => Step::compared(value, |value| {
+        Direction::Down => {
             substitute_ids(value);
-            0
-        }),
+            Step::Changed { lost: 0 }
+        }
     }
 }
 

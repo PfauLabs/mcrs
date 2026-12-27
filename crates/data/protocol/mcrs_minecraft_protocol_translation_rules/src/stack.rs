@@ -47,7 +47,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{NbtRules, Place, Step, WalkedNbt};
+use crate::text::{NbtRules, Place, Step};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -604,6 +604,17 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         Ok(field)
     }
 
+    pub fn replace_changed(
+        &mut self,
+        at: &'a [u8],
+        rest: &'a [u8],
+        value: &impl Encode,
+    ) -> Result<(), ShapeError> {
+        let field = self.field(at, rest)?;
+        let replaced = self.editor.replace_changed(&field, value);
+        replaced.map_err(|error| self.fail(error))
+    }
+
     pub fn remove(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
         let field = self.field(at, rest)?;
         let removed = self.editor.remove(&field);
@@ -935,15 +946,15 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let Some((place, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
             return Ok(SavedNbt::Kept);
         };
-        let tag = self.saved_tag(nbt)?;
-        match rules.saved_nbt(hop, root, tag, kind) {
-            Ok(WalkedNbt::Kept) => Ok(SavedNbt::Kept),
-            Ok(WalkedNbt::Changed { tag, lost }) => {
+        let mut tag = self.saved_tag(nbt)?;
+        match rules.saved_nbt(hop, root, &mut tag, kind) {
+            Ok(Step::Kept) => Ok(SavedNbt::Kept),
+            Ok(Step::Changed { lost }) => {
                 self.count(lost);
-                self.replace(nbt.at, nbt.rest, &tag)?;
+                self.replace_changed(nbt.at, nbt.rest, &tag)?;
                 Ok(SavedNbt::Kept)
             }
-            Ok(WalkedNbt::Removed) => match place {
+            Ok(Step::Removed) => match place {
                 SavedPlace::Lock => self.remove_later(nbt.at).map(|()| SavedNbt::Kept),
                 SavedPlace::Predicate if self.edited(nbt)? => Ok(SavedNbt::Kept),
                 SavedPlace::Predicate => Ok(SavedNbt::Removed),

@@ -535,10 +535,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return Ok(());
         }
         let mut tag = self.core.saved_tag(text)?;
-        let before = tag.clone();
-        body::HOVERS.up_forms(&mut tag);
-        if tag != before {
-            self.core.replace(text.at, text.rest, &tag)?;
+        if body::HOVERS.up_forms(&mut tag) {
+            self.core.replace_changed(text.at, text.rest, &tag)?;
         }
         Ok(())
     }
