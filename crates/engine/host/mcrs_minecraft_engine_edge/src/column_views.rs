@@ -1243,6 +1243,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_failed_pack_asks_again_only_after_a_change_of_the_column() {
+        let dim = dim();
+        let column = ColumnPos::new(0, 0);
+        let mut views = ColumnViews::default();
+        look(&mut views, dim, PlayerSession(1), 0);
+        send(&mut views);
+        views.requests.clear();
+
+        publish(&mut views, dim, column, b"");
+        look(&mut views, dim, PlayerSession(2), 0);
+        assert_eq!(loaded(&send(&mut views)), []);
+        assert_eq!(wants(&views, dim), []);
+
+        views.take_change(dim, block_change(column));
+        assert_eq!(wanted(&wants(&views, dim)), [column]);
+        publish(&mut views, dim, column, b"column");
+        assert_eq!(
+            loaded(&send(&mut views)),
+            [packed(b"column"), packed(b"column")]
+        );
+    }
+
+    #[test]
     fn a_change_for_newcomers_reaches_only_the_clients_that_take_the_column_later() {
         let dim = dim();
         let (holder, newcomer) = (PlayerSession(1), PlayerSession(2));

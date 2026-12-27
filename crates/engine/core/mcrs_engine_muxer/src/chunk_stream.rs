@@ -5,7 +5,6 @@ use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 
 const MAX_LOGGED_CHANGES: usize = 256;
 const MAX_KEPT_CHANGES: usize = 32;
-const MAX_FAILURES: u8 = 3;
 
 #[derive(Clone, Debug)]
 pub struct ChunkStream<P, C> {
@@ -13,7 +12,6 @@ pub struct ChunkStream<P, C> {
     holders: SortedVec<ViewerId, Itself>,
     version: Version<P, C>,
     asked: Asked,
-    failures: u8,
 }
 
 impl<P, C> Default for ChunkStream<P, C> {
@@ -23,7 +21,6 @@ impl<P, C> Default for ChunkStream<P, C> {
             holders: SortedVec::new(),
             version: Version::None,
             asked: Asked::No,
-            failures: 0,
         }
     }
 }
@@ -119,8 +116,13 @@ impl<P, C> ChunkStream<P, C> {
     }
 
     pub fn wait(&mut self, viewer: ViewerId) -> StreamNeed {
+        let is_first = self.waiting.is_empty();
         self.waiting.insert(viewer, OnEqual::Keep);
-        self.ask()
+        if is_first {
+            self.ask()
+        } else {
+            StreamNeed::Nothing
+        }
     }
 
     fn ask(&mut self) -> StreamNeed {
@@ -202,17 +204,16 @@ impl<P, C> ChunkStream<P, C> {
                 held_len,
                 logged_bytes: *logged_bytes,
             });
-            self.failures = 0;
         }
     }
 
     pub fn fail(&mut self) -> StreamNeed {
-        if !matches!(self.version, Version::Open(_)) {
+        let Version::Open(StreamVersion { changes, .. }) = &self.version else {
             return StreamNeed::Nothing;
-        }
+        };
+        let is_outdated = !changes.is_empty();
         self.version = Version::None;
-        self.failures = self.failures.saturating_add(1);
-        if self.is_waited() && self.failures < MAX_FAILURES {
+        if is_outdated && self.is_waited() {
             self.ask()
         } else {
             StreamNeed::Nothing
@@ -229,7 +230,7 @@ impl<P, C: Clone> ChunkStream<P, C> {
             MAX_KEPT_CHANGES
         };
         let is_kept = match &mut self.version {
-            Version::None => true,
+            Version::None => false,
             Version::Open(version) => version.log(change, bytes, limit),
             Version::Filled(version) => version.log(change, bytes, limit),
         };
