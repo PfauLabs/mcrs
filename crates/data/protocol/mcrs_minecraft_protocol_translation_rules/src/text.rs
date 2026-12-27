@@ -597,12 +597,12 @@ impl NbtRules {
         true
     }
 
-    pub fn up_forms(&self, tag: &mut NbtTag) -> bool {
+    pub fn up_forms(&self, tag: &mut NbtTag, lost: &mut u64) -> bool {
         let mut changed = false;
         match tag {
             NbtTag::List(list) => {
                 for child in list {
-                    changed |= self.up_forms(child);
+                    changed |= self.up_forms(child, lost);
                 }
             }
             NbtTag::Compound(compound) => {
@@ -616,13 +616,19 @@ impl NbtRules {
                         continue;
                     }
                     if same_key(LOCK, name) {
-                        changed |= self.lock_step(Direction::Up, child) != Step::Kept;
+                        let step = self.lock_step(Direction::Up, child);
+                        if let Step::Changed { lost: dropped } = step {
+                            *lost = lost.saturating_add(dropped);
+                        } else if step == Step::Removed {
+                            *lost = lost.saturating_add(1);
+                        }
+                        changed |= step != Step::Kept;
                     } else if let NbtTag::Compound(components) = child
                         && name == COMPONENTS
                     {
-                        changed |= self.components_up(&item, components);
+                        changed |= self.components_up(&item, components, lost);
                     } else {
-                        changed |= self.up_forms(child);
+                        changed |= self.up_forms(child, lost);
                     }
                 }
             }
@@ -631,7 +637,7 @@ impl NbtRules {
         changed
     }
 
-    fn components_up(&self, item: &str, components: &mut NbtCompound) -> bool {
+    fn components_up(&self, item: &str, components: &mut NbtCompound, lost: &mut u64) -> bool {
         let Some(mut walker) = Walker::new(self, Direction::Up) else {
             return false;
         };
@@ -644,6 +650,7 @@ impl NbtRules {
             failed |= walk_components(source.stacks, &mut one, source, &mut walker).is_err();
             components.child_tags.append(&mut one.child_tags);
         }
+        *lost = lost.saturating_add(walker.mapped.dropped);
         failed || walker.mapped.changed
     }
 
@@ -763,6 +770,7 @@ struct Walker<'h> {
     source: &'static Layouts,
     older: &'static Layouts,
     json: bool,
+    older_only: bool,
     mapped: Mapped,
 }
 
@@ -779,6 +787,7 @@ impl<'h> Walker<'h> {
             source,
             older: pair.older,
             json: false,
+            older_only: false,
             mapped: Mapped::default(),
         })
     }
@@ -884,7 +893,9 @@ impl SavedSink for Walker<'_> {
                 self.lose(lost);
             }
             (Direction::Up, TextForm::Nbt) => {
-                self.mapped.changed |= self.rules.up_forms(text);
+                let mut lost = 0;
+                self.mapped.changed |= self.rules.up_forms(text, &mut lost);
+                self.mapped.dropped = self.mapped.dropped.saturating_add(lost);
             }
         }
         Ok(())
@@ -892,6 +903,12 @@ impl SavedSink for Walker<'_> {
 
     fn component_key(&mut self, name: &mut String) {
         self.mapped.changed |= self.rules.rename(self.hop, name);
+        let key = name.trim_start_matches('!');
+        let held = |layouts: &Layouts| {
+            let names = layouts.data_component_types.names();
+            names.iter().any(|held| same_key(held, key))
+        };
+        self.older_only = self.hop == Direction::Up && held(self.older) && !held(self.source);
     }
 
     fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
@@ -955,10 +972,11 @@ impl SavedSink for Walker<'_> {
     }
 
     fn rejected(&mut self, key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
-        if self.hop == Direction::Up && self.rules.finish.is_none() {
+        let older_only = self.older_only && !matches!(key, Rejected::Value(_));
+        if self.hop == Direction::Up && self.rules.finish.is_none() && !older_only {
             return Err(error);
         }
-        self.lose(u64::from(key != Rejected::Removal));
+        self.lose(u64::from(older_only || key != Rejected::Removal));
         Ok(())
     }
 

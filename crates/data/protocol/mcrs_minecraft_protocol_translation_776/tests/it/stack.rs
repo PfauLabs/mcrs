@@ -1388,3 +1388,69 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
         newer_session.templates.len()
     );
 }
+
+#[test]
+fn a_map_color_in_nbt_is_removed_going_up_and_each_one_is_counted() {
+    let compound = |fields: Vec<(&str, NbtTag)>| NbtTag::Compound(nbt_of(fields));
+    let components = |colored: bool, removed: bool| {
+        let mut fields = vec![("minecraft:max_stack_size", NbtTag::Int(16))];
+        if colored {
+            fields.push(("minecraft:map_color", NbtTag::Int(1)));
+        }
+        if removed {
+            fields.push(("!minecraft:map_color", compound(vec![])));
+        }
+        compound(fields)
+    };
+    let contains = |colored| {
+        compound(vec![(
+            "items",
+            compound(vec![(
+                "contains",
+                NbtTag::List(vec![compound(vec![(
+                    "components",
+                    components(colored, false),
+                )])]),
+            )]),
+        )])
+    };
+    let exact = |colored| compound(vec![("components", components(colored, colored))]);
+    let partial = |colored| {
+        compound(vec![(
+            "predicates",
+            compound(vec![("minecraft:container", contains(colored))]),
+        )])
+    };
+    let hover = |colored| {
+        compound(vec![
+            ("text", string("x")),
+            (
+                "hover_event",
+                compound(vec![
+                    ("action", string("show_item")),
+                    ("id", string("minecraft:apple")),
+                    ("components", components(colored, colored)),
+                ]),
+            ),
+        ])
+    };
+    let apple = |protocol| item(protocol, "minecraft:apple");
+    let table = [
+        (DataComponentType::Lock, exact(true), exact(false), 2),
+        (DataComponentType::Lock, partial(true), partial(false), 1),
+        (DataComponentType::CustomName, hover(true), hover(false), 2),
+    ];
+    for (kind, source, target, counted) in table {
+        let of = |protocol, kind, value: NbtTag| {
+            let NbtTag::Compound(value) = value else {
+                panic!("a compound");
+            };
+            stack_of(apple(protocol), &[(kind, nbt_bytes(&value))], &[])
+        };
+        assert_eq!(
+            walked(&hop(), &CREATIVE_SLOT, &of(776, older_id(kind), source)),
+            Ok((of(777, newer_id(kind), target), counted)),
+            "{kind:?}"
+        );
+    }
+}

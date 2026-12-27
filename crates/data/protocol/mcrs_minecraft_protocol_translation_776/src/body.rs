@@ -365,9 +365,9 @@ pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
     walk(tag).saturating_add(keys(hovers, tag, Preferred::Item))
 }
 
-pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag) -> bool {
+pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag, lost: &mut u64) -> bool {
     let walked = walk_up(tag);
-    hovers.up_forms(tag) | walked
+    hovers.up_forms(tag, lost) | walked
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
@@ -540,8 +540,14 @@ fn nbt_data(hop: Direction, value: &mut NbtTag) -> Step {
         Direction::Down => Step::Changed {
             lost: down_tag(&HOVERS, value),
         },
-        Direction::Up if up_tag(&HOVERS, value) => Step::Changed { lost: 0 },
-        Direction::Up => Step::Kept,
+        Direction::Up => {
+            let mut lost = 0;
+            if up_tag(&HOVERS, value, &mut lost) {
+                Step::Changed { lost }
+            } else {
+                Step::Kept
+            }
+        }
     }
 }
 

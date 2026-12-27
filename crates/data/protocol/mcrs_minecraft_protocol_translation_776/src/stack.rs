@@ -527,7 +527,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return Ok(());
         }
         let mut tag = self.core.saved_tag(text)?;
-        if body::HOVERS.up_forms(&mut tag) {
+        let mut lost = 0;
+        if body::HOVERS.up_forms(&mut tag, &mut lost) {
+            self.core.count(lost);
             self.core.replace_changed(text.at, text.rest, &tag)?;
         }
         Ok(())
