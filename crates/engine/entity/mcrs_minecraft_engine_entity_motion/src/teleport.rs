@@ -1,6 +1,7 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::error::BevyError;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use glam::DVec3;
@@ -40,6 +41,15 @@ pub enum TeleportRefusal {
     Player,
     NoMotion,
     NotFinite,
+    Cancelled,
+}
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq)]
+pub struct EntityTeleportChange {
+    pub entity: Entity,
+    pub from: Transform,
+    pub to: Transform,
+    pub cancelled: bool,
 }
 
 impl From<TeleportRefusal> for BevyError {
@@ -48,6 +58,7 @@ impl From<TeleportRefusal> for BevyError {
             TeleportRefusal::Player => "a player is not moved by an entity teleport",
             TeleportRefusal::NoMotion => "a teleport names no entity with motion",
             TeleportRefusal::NotFinite => "a teleport states a number that is not finite",
+            TeleportRefusal::Cancelled => "an observer cancelled the teleport",
         })
     }
 }
@@ -74,7 +85,7 @@ impl Command for EntityTeleportRequest {
         {
             return Err(TeleportRefusal::NotFinite);
         }
-        let Ok(mut moved) = world.get_entity_mut(entity) else {
+        let Ok(moved) = world.get_entity(entity) else {
             return Err(TeleportRefusal::NoMotion);
         };
         if moved.contains::<Player>() {
@@ -83,11 +94,28 @@ impl Command for EntityTeleportRequest {
         if !moved.contains::<Contacts>() {
             return Err(TeleportRefusal::NoMotion);
         }
+        let Some(&from) = moved.get::<Transform>() else {
+            return Err(TeleportRefusal::NoMotion);
+        };
+        let to = Transform {
+            translation: position,
+            rotation,
+        };
+        let mut change = EntityTeleportChange {
+            entity,
+            from,
+            to,
+            cancelled: false,
+        };
+        world.trigger_ref(&mut change);
+        if change.cancelled {
+            return Err(TeleportRefusal::Cancelled);
+        }
+        let Ok(mut moved) = world.get_entity_mut(entity) else {
+            return Err(TeleportRefusal::NoMotion);
+        };
         if let Some(mut held) = moved.get_mut::<Transform>() {
-            held.set_if_neq(Transform {
-                translation: position,
-                rotation,
-            });
+            held.set_if_neq(to);
         }
         if let TeleportVelocity::Set(velocity) = velocity
             && let Some(mut held) = moved.get_mut::<Velocity>()

@@ -630,7 +630,7 @@ A host changes the motion through the data of the game, not through a parallel m
 | the move of a mob | an order: `go` and `stop` of its `Navigation`, from a system in `MobSet::Order` or from a mind |
 | the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the mind of its type |
 | a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component. The body request is superseded |
-| a teleport of an entity that is not a player | the command `EntityTeleportRequest` |
+| a teleport of an entity that is not a player | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |
 

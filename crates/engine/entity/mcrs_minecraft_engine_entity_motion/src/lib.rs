@@ -45,6 +45,7 @@ pub use orb_target::OrbTarget;
 pub use still::Still;
 pub use still::still_entity;
 pub use stirred_tiles::StirredTiles;
+pub use teleport::EntityTeleportChange;
 pub use teleport::EntityTeleportRequest;
 pub use teleport::TeleportBodyYaw;
 pub use teleport::TeleportRefusal;

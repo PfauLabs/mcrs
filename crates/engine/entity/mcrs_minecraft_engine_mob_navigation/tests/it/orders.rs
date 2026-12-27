@@ -1,6 +1,7 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Command;
@@ -12,10 +13,14 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity::Rotation;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::EntityTeleportChange;
 use mcrs_minecraft_engine_entity_motion::EntityTeleportRequest;
 use mcrs_minecraft_engine_entity_motion::TeleportBodyYaw;
+use mcrs_minecraft_engine_entity_motion::TeleportRefusal;
 use mcrs_minecraft_engine_entity_motion::TeleportVelocity;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -596,6 +601,35 @@ fn a_teleport_moves_a_walking_mob_and_drops_its_order() {
     assert_eq!(order.and_then(Navigation::order), None);
     errands.steps(20);
     assert_eq!(errands.position(pig), Some(position));
+}
+
+#[test]
+fn a_cancelled_teleport_leaves_the_mob_where_it_was() {
+    #[derive(Resource, Default)]
+    struct Teleports(u32);
+
+    let mut errands = Errands::new(1);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(4);
+    errands
+        .scene
+        .app
+        .init_resource::<Teleports>()
+        .add_observer(|mut change: On<EntityTeleportChange>| change.event_mut().cancelled = true)
+        .add_observer(|_: On<EntityTeleported>, mut teleports: ResMut<Teleports>| teleports.0 += 1);
+    let before = errands.scene.app.world().get::<Transform>(pig).copied();
+    let outcome = EntityTeleportRequest {
+        entity: pig,
+        position: Errands::block([-3, 0, 2]).bottom_centre(),
+        rotation: Rotation::new(90.0, 0.0),
+        body_yaw: TeleportBodyYaw::FollowRotation,
+        velocity: TeleportVelocity::Set(DVec3::ZERO),
+    }
+    .apply(errands.scene.app.world_mut());
+    let world = errands.scene.app.world();
+    assert_eq!(outcome, Err(TeleportRefusal::Cancelled));
+    assert_eq!(world.get::<Transform>(pig).copied(), before);
+    assert_eq!(world.resource::<Teleports>().0, 0);
 }
 
 fn pig_without<T: Component>(errands: &mut Errands) -> Entity {
