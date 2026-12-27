@@ -468,6 +468,41 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
         component_id(777, "attack_animation"),
     );
     let never = never_matching(native_apple);
+    let unsafe_values = [
+        "use_remainder",
+        "charged_projectiles",
+        "bundle_contents",
+        "container",
+        "sulfur_cube_content",
+        "lock",
+        "can_break",
+        "can_place_on",
+        "entity_data",
+        "block_entity_data",
+        "bees",
+    ]
+    .map(|key| {
+        (
+            claim(apple, &[(component_id(776, key), 4)], &[]),
+            never.clone(),
+            1,
+        )
+    });
+    let safe_values = [
+        "pot_decorations",
+        "trim",
+        "provides_trim_material",
+        "instrument",
+        "bucket_entity_data",
+        "custom_data",
+    ]
+    .map(|key| {
+        (
+            claim(apple, &[(component_id(776, key), 4)], &[]),
+            claim(native_apple, &[(component_id(777, key), 4)], &[]),
+            0,
+        )
+    });
     let cases = [
         (
             claim(apple, &[(lore.0, 9)], &[]),
@@ -490,55 +525,17 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
             1,
         ),
         (
-            claim(apple, &[(component_id(776, "trim"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(
-                apple,
-                &[(component_id(776, "provides_trim_material"), 4)],
-                &[],
-            ),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[(component_id(776, "instrument"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
             claim(apple, &[], &[component_id(776, "trim")]),
             claim(native_apple, &[], &[component_id(777, "trim")]),
             0,
         ),
         (
-            claim(apple, &[(component_id(776, "block_entity_data"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[(component_id(776, "entity_data"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[(component_id(776, "bucket_entity_data"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[], &[component_id(776, "bucket_entity_data")]),
-            claim(
-                native_apple,
-                &[],
-                &[component_id(777, "bucket_entity_data")],
-            ),
+            claim(apple, &[], &[component_id(776, "bees")]),
+            claim(native_apple, &[], &[component_id(777, "bees")]),
             0,
         ),
     ];
-    for (carried, expected, resynced) in cases {
+    for (carried, expected, resynced) in cases.into_iter().chain(unsafe_values).chain(safe_values) {
         let mut inbound = Inbound::new();
         assert_eq!(
             inbound.send(

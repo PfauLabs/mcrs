@@ -377,7 +377,7 @@ fn the_up_hop_restores_a_stack_that_both_versions_have() {
 fn the_up_hop_maps_the_ids_of_a_hashed_stack() {
     let hash = [Byte(1), Byte(2), Byte(3), Byte(4)];
     let hashed = |item: Part| {
-        let mut parts = vec![item, Var(1), Var(1), Component("container")];
+        let mut parts = vec![item, Var(1), Var(1), Component("bucket_entity_data")];
         parts.extend(hash);
         parts.extend([Var(1), Component("lore")]);
         parts

@@ -98,6 +98,7 @@ pub use entity::map_entity_data_with;
 pub use entity::map_entity_value;
 pub use entity::native_type;
 pub use entity::update_attributes;
+pub use hashed::can_hold_unsafe_value;
 pub use hashed::container_click;
 pub use hashed::container_click_with;
 pub use hashed::entry_count;
