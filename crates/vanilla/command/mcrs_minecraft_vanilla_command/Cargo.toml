@@ -53,7 +53,6 @@ mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_entity.workspace = true
-mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["std"] }
 mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
