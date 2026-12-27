@@ -770,16 +770,12 @@ pub fn place_template<W: WorldGenVolume>(
             continue;
         }
         let pos = BlockPos::from(b.world_pos);
-        if let Some(jigsaw) = jigsaw_at(replaced_after_placement, b.template_pos) {
-            let state = jigsaw.final_state.unwrap_or(site.states.structure_void);
-            site.set(pos, state);
-            continue;
-        }
         let previous = (p.liquid == LiquidSettings::ApplyWaterlogging).then(|| site.get(pos));
         let world = site.states;
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         site.set(pos, state);
-        let holds_entity = world.has_block_entity.contains(state.0 as usize);
+        let holds_entity = world.has_block_entity.contains(state.0 as usize)
+            && jigsaw_at(replaced_after_placement, b.template_pos).is_none();
         if let Some(nbt) = b.nbt.as_ref().filter(|_| holds_entity) {
             let seed =
                 GeneratedBlockEntity::wants_loot_seed(nbt).then(|| site.rng.next_java_long());
@@ -806,6 +802,14 @@ pub fn place_template<W: WorldGenVolume>(
     }
 
     spread_waterlog(site, &mut to_fill, &locked);
+    for jigsaw in replaced_after_placement {
+        let template_pos = IVec3::from(jigsaw.pos.map(i32::from));
+        let world_pos = transform(template_pos, p.mirror, p.rotation, p.pivot) + p.position;
+        if inside(world_pos) {
+            let state = jigsaw.final_state.unwrap_or(site.states.structure_void);
+            site.set(BlockPos::from(world_pos), state);
+        }
+    }
 
     if p.entities == EntitySpawning::Skip {
         return true;
