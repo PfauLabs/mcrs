@@ -870,12 +870,13 @@ mod tests {
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placer::{
         BlockLayout, BoxRegion, DeniedAccesses, PropertyLayout, mask_of,
     };
     use mcrs_minecraft_worldgen_feature::template::{
-        FrozenBlock, FrozenPalette, ResolvedState, Template, TemplateBlock,
+        FrozenBlock, FrozenPalette, Template, TemplateBlock,
     };
 
     const AIR: VoxelId = VoxelId(0);
@@ -1262,16 +1263,22 @@ mod tests {
             palettes: None,
             data_version: VERSION.world_version,
         };
-        let (frozen, _) = template
-            .freeze(&rl!("minecraft:test").to_buf(), &|_| {
-                Some(ResolvedState {
-                    id: STONE,
-                    full_block: true,
-                    every_property_applies: true,
-                    orientation: None,
-                })
-            })
+        let (mut frozen, _) = template
+            .freeze(&rl!("minecraft:test").to_buf(), corpus())
             .unwrap();
+        let block_entities: Vec<_> = frozen.palettes[0]
+            .iter()
+            .filter_map(|(block, entity)| {
+                Some((
+                    FrozenBlock {
+                        state: STONE,
+                        ..block
+                    },
+                    entity?.clone(),
+                ))
+            })
+            .collect();
+        frozen.palettes = vec![FrozenPalette::new([], block_entities)];
 
         let mut region = new_region();
         let mut rng = WorldgenRandom::new(7);

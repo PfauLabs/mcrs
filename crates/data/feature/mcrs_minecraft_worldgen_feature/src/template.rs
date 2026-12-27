@@ -89,7 +89,6 @@ impl std::fmt::Display for PaletteState {
 pub struct ResolvedState {
     pub id: VoxelId,
     pub full_block: bool,
-    pub every_property_applies: bool,
     pub orientation: Option<(Direction, Direction)>,
 }
 
@@ -436,7 +435,7 @@ impl Template {
     pub fn freeze(
         &self,
         id: &ResourceLocationBuf,
-        resolve: &(impl Fn(&PaletteState) -> Option<ResolvedState> + ?Sized),
+        definitions: &BlockDefinitions,
     ) -> Result<(FrozenTemplate, TemplateManifest), TemplateError> {
         let err_id = || id.clone();
         if self.data_version != VERSION.world_version {
@@ -464,7 +463,7 @@ impl Template {
             let states = palette
                 .iter()
                 .map(|state| {
-                    resolve(state)
+                    resolve_palette_state(definitions, state)
                         .map(|resolved| (state, resolved))
                         .ok_or_else(|| TemplateError::UnknownState {
                             id: err_id(),
@@ -512,7 +511,13 @@ impl Template {
                 if entry.id.as_str() == Block::StructureBlock.as_static_str() {
                     palette_markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
                 } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
-                    palette_jigsaws.extend(jigsaw_block(report_as, pos, resolved, nbt, resolve));
+                    palette_jigsaws.extend(jigsaw_block(
+                        report_as,
+                        pos,
+                        resolved,
+                        nbt,
+                        definitions,
+                    ));
                 }
             }
             let entities = with_nbt.iter().map(|&(pos, _, ref resolved, nbt)| {
@@ -646,7 +651,7 @@ fn jigsaw_block(
     pos: [u16; 3],
     state: ResolvedState,
     nbt: Option<&NbtCompound>,
-    resolve: impl Fn(&PaletteState) -> Option<ResolvedState>,
+    blocks: &BlockDefinitions,
 ) -> Option<JigsawBlock> {
     let warn = |error: &str| {
         if let Some(id) = report_as {
@@ -674,8 +679,8 @@ fn jigsaw_block(
     let text = keys.final_state.as_str();
     let text = text.split_once('{').map_or(text, |(state, _)| state);
     let replacement = text.parse::<PaletteState>().ok().and_then(|state| {
-        let resolved = resolve(&state).filter(|resolved| resolved.every_property_applies)?;
-        Some((state, resolved.id))
+        let id = resolve_final_state(blocks, &state)?;
+        Some((state, id))
     });
     let final_state = match replacement {
         Some((state, _)) if state.id.as_str() == Block::StructureVoid.as_static_str() => None,
@@ -805,15 +810,27 @@ pub(crate) const DYNAMIC_SHAPE_BLOCKS: &[&str] = &[
     Block::SulfurSpike.as_static_str(),
 ];
 
+fn proto_state(state: &PaletteState) -> ProtoBlockState {
+    ProtoBlockState {
+        name: state.id.clone(),
+        properties: state.properties.clone(),
+    }
+}
+
+fn resolve_final_state(blocks: &BlockDefinitions, state: &PaletteState) -> Option<VoxelId> {
+    let id = try_resolve_state(blocks, &proto_state(state))?;
+    let block = blocks.owner(id)?;
+    let mut stated = state.properties.iter().flatten();
+    stated
+        .all(|(property, value)| block.with_text(id, property, value) == Some(id))
+        .then_some(VoxelId(id.number()))
+}
+
 pub fn resolve_palette_state(
     blocks: &BlockDefinitions,
     state: &PaletteState,
 ) -> Option<ResolvedState> {
-    let proto = ProtoBlockState {
-        name: state.id.clone(),
-        properties: state.properties.clone(),
-    };
-    let id = try_resolve_state(blocks, &proto)?;
+    let id = try_resolve_state(blocks, &proto_state(state))?;
     let full_block = blocks
         .state(id)
         .flags
@@ -823,14 +840,9 @@ pub fn resolve_palette_state(
         .owner(id)
         .and_then(|block| block.value_of(id, "orientation"))
         .and_then(|value| orientation(&value.to_text()));
-    let every_property_applies = blocks.owner(id).is_some_and(|block| {
-        let mut stated = state.properties.iter().flatten();
-        stated.all(|(property, value)| block.with_text(id, property, value) == Some(id))
-    });
     Some(ResolvedState {
         id: VoxelId(id.number()),
         full_block,
-        every_property_applies,
         orientation,
     })
 }
@@ -857,6 +869,7 @@ pub fn decode_template(bytes: &[u8]) -> Result<Template, TemplateFileError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
     use mcrs_voxel::BlockPos;
 
@@ -890,22 +903,7 @@ mod tests {
     }
 
     fn resolve(state: &PaletteState) -> Option<ResolvedState> {
-        if state.id.path().is_empty() || state.id.path().starts_with("unknown") {
-            return None;
-        }
-        let properties = state.properties.as_ref();
-        if properties.is_some_and(|p| p.values().any(|v| v == "bogus")) {
-            return None;
-        }
-        let id = state.id.as_str().len() + properties.map_or(0, BTreeMap::len);
-        Some(ResolvedState {
-            id: VoxelId(id as u16),
-            full_block: state.id.path().ends_with("_planks"),
-            every_property_applies: !properties.is_some_and(|p| p.values().any(|v| v == "odd")),
-            orientation: properties
-                .and_then(|p| p.get("orientation"))
-                .and_then(|name| orientation(name)),
-        })
+        resolve_palette_state(corpus(), state)
     }
 
     fn template(palette: Vec<PaletteState>, blocks: Vec<TemplateBlock>) -> Template {
@@ -947,7 +945,7 @@ mod tests {
                 block([0, 0, 0], 0, None),
             ],
         );
-        let (frozen, manifest) = t.freeze(&id(), &resolve).unwrap();
+        let (frozen, manifest) = t.freeze(&id(), corpus()).unwrap();
         assert_eq!(frozen.size, [2, 2, 2]);
         assert_eq!(manifest.size, [2, 2, 2]);
         assert!(manifest.jigsaws == vec![vec![]]);
@@ -996,7 +994,7 @@ mod tests {
                 vec![block([0, 0, 0], 1, None), block([1, 0, 0], 0, None)],
             )
         };
-        let (frozen, _) = t.freeze(&id(), &resolve).unwrap();
+        let (frozen, _) = t.freeze(&id(), corpus()).unwrap();
         let order = |p: usize| -> Vec<[u16; 3]> {
             frozen.palettes[p].blocks().iter().map(|b| b.pos).collect()
         };
@@ -1051,7 +1049,7 @@ mod tests {
                 ),
             ],
         );
-        let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+        let (_, manifest) = t.freeze(&id(), corpus()).unwrap();
         let jigsaws = &manifest.jigsaws[0];
         assert_eq!(jigsaws.len(), 4);
         assert_eq!(
@@ -1112,7 +1110,7 @@ mod tests {
     fn each_error_is_named() {
         let planks = state("minecraft:oak_planks", &[]);
         let ok = template(vec![planks.clone()], vec![block([0, 0, 0], 0, None)]);
-        let freeze = |t: &Template| t.freeze(&id(), &resolve).unwrap_err();
+        let freeze = |t: &Template| t.freeze(&id(), corpus()).unwrap_err();
 
         for found in [VERSION.world_version + 1, VERSION.world_version - 1] {
             let t = Template {
@@ -1192,7 +1190,7 @@ mod tests {
             vec![state("minecraft:oak_planks", &[])],
             vec![block([0, 0, 0], 0, None)],
         );
-        let freeze = |t: &Template| t.freeze(&id(), &resolve).unwrap_err();
+        let freeze = |t: &Template| t.freeze(&id(), corpus()).unwrap_err();
         let t = Template {
             blocks: vec![block([0, 0, 0], 1, None)],
             ..ok.clone()
@@ -1261,7 +1259,7 @@ mod tests {
             ("minecraft:stone[lit", None),
             ("minecraft:unknown_block", None),
             ("minecraft:stone[lit=bogus]", None),
-            ("minecraft:stone[lit=odd]", None),
+            ("minecraft:redstone_lamp[lit=odd]", None),
         ]
         .map(|(text, want)| (Some(jigsaw_nbt(&[("final_state", s(text))])), Some(want)));
         let mut wrong_id = jigsaw_nbt(&[("final_state", NbtTag::Int(1))]);
@@ -1272,7 +1270,7 @@ mod tests {
             .chain([(Some(wrong_id), Some(air)), (None, None)])
         {
             let t = template(vec![jigsaw.clone()], vec![block([0, 0, 0], 0, nbt.clone())]);
-            let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+            let (_, manifest) = t.freeze(&id(), corpus()).unwrap();
             let got = manifest.jigsaws[0].first().map(|block| block.final_state);
             assert_eq!(got, want, "{nbt:?}");
         }
@@ -1292,7 +1290,7 @@ mod tests {
                 ])),
             )],
         );
-        let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+        let (_, manifest) = t.freeze(&id(), corpus()).unwrap();
         let block = &manifest.jigsaws[0][0];
         assert_eq!(block.name, rl!("minecraft:a").to_buf());
         assert_eq!(
@@ -1331,7 +1329,7 @@ mod tests {
                 ],
             )
         };
-        let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+        let (_, manifest) = t.freeze(&id(), corpus()).unwrap();
         assert_eq!(
             manifest.markers,
             vec![
@@ -1388,7 +1386,7 @@ mod tests {
                 vec![state("minecraft:structure_block", &[])],
                 vec![structure_block([0, 0, 0], entries)],
             );
-            let (_, manifest) = t.freeze(&id(), &resolve).unwrap();
+            let (_, manifest) = t.freeze(&id(), corpus()).unwrap();
             assert_eq!(manifest.markers, [[]], "{entries:?}");
         }
     }
@@ -1426,7 +1424,7 @@ mod tests {
                 vec![block([0, 0, 0], 0, None)],
             )
         };
-        let (frozen, _) = t.freeze(&id(), &resolve).unwrap();
+        let (frozen, _) = t.freeze(&id(), corpus()).unwrap();
         assert_eq!(
             frozen.entities,
             [
@@ -1456,7 +1454,7 @@ mod tests {
             ..t
         };
         assert!(matches!(
-            t.freeze(&id(), &resolve).unwrap_err(),
+            t.freeze(&id(), corpus()).unwrap_err(),
             TemplateError::Entity { index: 0, .. }
         ));
     }

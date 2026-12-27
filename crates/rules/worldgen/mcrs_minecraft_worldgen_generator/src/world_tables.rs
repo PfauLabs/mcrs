@@ -21,7 +21,6 @@ use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, ProcessorList};
-use mcrs_minecraft_worldgen_feature::template::PaletteState;
 use mcrs_minecraft_worldgen_structure::frozen::{
     DimensionStructureTables, FrozenElement, FrozenStructures,
 };
@@ -32,7 +31,6 @@ use crate::features::decoration_steps;
 use crate::features::{biome_set, possible_biomes};
 use crate::structures::{SetResolveError, StructureFreezeError, Templates};
 use crate::structures::{StructureInputs, VariantInputs, freeze, live_sets, placed_structures};
-use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -243,7 +241,6 @@ where
     let pools = named_entries(pools);
     let placed = placed_structures(registries, &sets, &structures, dimensions)
         .map_err(WorldTablesError::StructureFreeze)?;
-    let resolve = |state: &PaletteState| resolve_palette_state(&blocks.0, state);
     let cats =
         spawn_selectors::<CatVariantFile>(registries).map_err(WorldTablesError::SpawnConditions)?;
     let chickens = spawn_selectors::<ChickenVariantFile>(registries)
@@ -258,7 +255,7 @@ where
         pools: &pools,
         placed: &placed,
         templates,
-        resolve: &resolve,
+        blocks: &blocks.0,
         registries,
         variants: &VariantInputs {
             cats: Some(&cats),

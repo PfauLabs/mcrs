@@ -123,7 +123,7 @@ pub fn freeze_placed(
         pools: &corpus_registries.pools,
         placed,
         templates,
-        resolve: &|state: &PaletteState| resolve_palette_state(corpus(), state),
+        blocks: corpus(),
         registries: test_registries(),
         variants: &variant_inputs(),
     })
@@ -172,7 +172,7 @@ pub fn freeze(
     let template: Template =
         from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}"));
     let (frozen, manifest) = template
-        .freeze(&id, &|state| resolve_palette_state(corpus(), state))
+        .freeze(&id, corpus())
         .unwrap_or_else(|e| panic!("{e}"));
     (template, frozen, manifest)
 }

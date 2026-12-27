@@ -21,7 +21,6 @@ use mcrs_minecraft_worldgen_feature::proto::{
     StructureProcessor, WeightedPlacedFeature, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 use mcrs_minecraft_worldgen_feature_place::blob::{
     CompiledBlockBlob, CompiledDelta, CompiledReplaceBlobs,
 };
@@ -990,7 +989,7 @@ fn freeze_feature_template(
         .get(id)
         .ok_or_else(|| FeatureCompileError::UnknownTemplate(id.clone()))?;
     let (frozen, _) = template
-        .freeze(id, &|state| resolve_palette_state(resolver.blocks(), state))
+        .freeze(id, resolver.blocks())
         .map_err(FeatureCompileError::Template)?;
     Ok(frozen)
 }
