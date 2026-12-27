@@ -78,9 +78,9 @@ fn run_and_take_swings(app: &mut App) -> Vec<EmittedSwing> {
 }
 
 #[test]
-fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire() {
+fn a_swing_dedups_same_tick_and_scales_cooldown_with_unscaled_wire() {
     let (mut app, player) = test_app();
-    app.world_mut().write_message(SwingPlayer::new(
+    app.world_mut().trigger(SwingPlayer::new(
         player,
         SwingSource::Punch,
         Hand::Off,
@@ -88,7 +88,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
         10,
     ));
     app.world_mut()
-        .write_message(SwingPlayer::default_main(player, SwingSource::Punch));
+        .trigger(SwingPlayer::default_main(player, SwingSource::Punch));
     assert_eq!(
         run_and_take_swings(&mut app),
         vec![EmittedSwing {
@@ -114,7 +114,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
     app.world_mut().entity_mut(player).insert(effects);
     app.world_mut().insert_resource(BirthClock(15));
     app.world_mut()
-        .write_message(SwingPlayer::default_main(player, SwingSource::Punch));
+        .trigger(SwingPlayer::default_main(player, SwingSource::Punch));
     assert!(
         run_and_take_swings(&mut app).is_empty(),
         "SWG-STA-005: D=10 blocks tick T+5"
@@ -122,7 +122,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
 
     app.world_mut().insert_resource(BirthClock(16));
     app.world_mut()
-        .write_message(SwingPlayer::default_main(player, SwingSource::Punch));
+        .trigger(SwingPlayer::default_main(player, SwingSource::Punch));
     assert_eq!(
         run_and_take_swings(&mut app),
         vec![EmittedSwing {
@@ -136,7 +136,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
 
     app.world_mut().insert_resource(BirthClock(21));
     app.world_mut()
-        .write_message(SwingPlayer::default_main(player, SwingSource::Punch));
+        .trigger(SwingPlayer::default_main(player, SwingSource::Punch));
     assert!(
         run_and_take_swings(&mut app).is_empty(),
         "SWG-STA-002/005: mining fatigue 1 expands B=6 to D=10 blocking T+5"
@@ -144,7 +144,7 @@ fn apply_player_swings_dedups_same_tick_and_scales_cooldown_with_unscaled_wire()
 
     app.world_mut().insert_resource(BirthClock(22));
     app.world_mut()
-        .write_message(SwingPlayer::default_main(player, SwingSource::Punch));
+        .trigger(SwingPlayer::default_main(player, SwingSource::Punch));
     assert_eq!(
         run_and_take_swings(&mut app),
         vec![EmittedSwing {
@@ -200,7 +200,7 @@ fn player_order_swing_wires_into_player_swing_pipeline_and_shares_cooldown() {
     );
 
     app.world_mut().insert_resource(BirthClock(14));
-    app.world_mut().write_message(SwingPlayer::new(
+    app.world_mut().trigger(SwingPlayer::new(
         player,
         SwingSource::Command,
         Hand::Main,

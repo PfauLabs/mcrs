@@ -1,9 +1,8 @@
-use mcrs_minecraft_collision_query::NoBodies;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, STATES, section};
+use crate::probe::{AIR, FACTS, Host, ProbeBlock, ProbeFluid, ProbeKinds, STATES, is_air, section};
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
@@ -13,8 +12,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, Env, KernelConfig, Phase, PhaseInput, StepAt, StepOutput, StepState,
-    TileRun, TileScratch, step,
+    BlockShard, BlockWrite, Env, KernelConfig, Phase, StepAt, StepOutput, StepState, TileRun,
+    TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
@@ -117,7 +116,7 @@ fn handle(
                 if let Some(there) = effects.read(pos) {
                     effects.queue(Item::Event(BlockEvent {
                         pos,
-                        block: ProbeFacts.block_of(there),
+                        block: FACTS.of(there).block,
                         a: acc as i32,
                         b: 0,
                     }));
@@ -349,7 +348,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     };
     let env = Env {
         partition: ShardId(0),
-        facts: &ProbeFacts,
+        facts: &FACTS,
         behaviour: rules,
         policy: &SemanticOrder,
         config: &config,
@@ -370,7 +369,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             footprints: &footprints,
             seed: seed(),
         };
-        mcrs_minecraft_simulation::random_step(
+        env.random_step(
             StepState {
                 shard: &mut shard,
                 block_ticks: &mut block_queue,
@@ -378,7 +377,6 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             },
             GameTick(now),
             &mut host,
-            &env,
             picks,
             &mut out,
             TileRun {
@@ -406,7 +404,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     };
     fluid_ticks.sort_by_key(|tick| tick.key);
     let mut delivered = StepOutput::default();
-    step(
+    env.step(
         StepState {
             shard: &mut shard,
             block_ticks: &mut block_queue,
@@ -417,12 +415,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             phase: Phase::BlockEvents,
         },
         &mut host,
-        &env,
-        PhaseInput {
-            inbound: &[],
-            places: &[],
-            bodies: &NoBodies,
-        },
+        &[],
         &mut delivered,
     )
     .expect("no inbound messages");
@@ -500,7 +493,7 @@ impl Reference<'_> {
         section
             .palette(&mut buffer)
             .iter()
-            .all(|(state, _)| ProbeFacts.is_air(state))
+            .all(|(state, _)| is_air(state))
     }
 
     fn pick(&mut self, at: BlockPos, random: &mut LegacyRandom) {
@@ -595,7 +588,7 @@ impl Reference<'_> {
                 Item::BlockTick(pos, block) => outcome.block_ticks.push((pos, block, due)),
                 Item::FluidTick(pos, fluid) => outcome.fluid_ticks.push((pos, fluid, due)),
                 Item::Event(event) => {
-                    if ProbeFacts.block_of(self.host.state(event.pos)) == event.block {
+                    if FACTS.of(self.host.state(event.pos)).block == event.block {
                         outcome.events.push(event);
                     }
                 }
@@ -612,7 +605,7 @@ impl Effects for Reference<'_> {
 
     fn write(&mut self, pos: BlockPos, new: BlockStateId) -> bool {
         if !self.reach_out(pos)
-            || (ProbeFacts.is_air(new) && self.section_is_air(pos))
+            || (is_air(new) && self.section_is_air(pos))
             || self.host.state(pos) == new
         {
             return false;

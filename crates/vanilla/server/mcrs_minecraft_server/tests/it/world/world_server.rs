@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
+use crate::support::write_block;
 use bevy_app::{App, PluginGroup};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
@@ -11,7 +11,6 @@ use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::MaxViewDistance;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
 use mcrs_minecraft_engine_columns::LandingPace;
@@ -189,12 +188,5 @@ pub fn place(
             .any(|owner| owner.0 == actor),
         "the actor is in the world"
     );
-    let dimension = dimension_of(world);
-    world
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            flags: BlockUpdateFlags::ALL,
-            recursion_left: BlockSetRequest::RECURSION_LIMIT,
-            ..BlockSetRequest::set(dimension, pos, state)
-        });
+    write_block(world, pos, state, BlockUpdateFlags::ALL);
 }

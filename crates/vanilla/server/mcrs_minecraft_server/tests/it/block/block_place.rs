@@ -10,10 +10,13 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_entity_kind::BlocksPlacement;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -33,6 +36,7 @@ use mcrs_minecraft_text::TextContent;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
+use crate::mob::mob_replication::mob_entities;
 use crate::support::{
     Captured, Out, WATCHER, add_placing_plugins, capture, chats, hears, placing_app_with,
     rows_hold, run_case, stone_items, ticks, write_block,
@@ -117,13 +121,7 @@ pub(super) fn placer_in(
         .insert(ColumnStreams::subscribed_to([ColumnPos::from(ground)]));
     add_section(&mut server, dimension, ground);
     let state = stone(&mut server);
-    write_block(
-        &mut server,
-        dimension,
-        ground,
-        state,
-        BlockUpdateFlags::all(),
-    );
+    write_block(server.world(), ground, state, BlockUpdateFlags::all());
     ticks(&mut server, 2);
     let world = server.world();
     world
@@ -241,9 +239,8 @@ fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
         (BlockUpdateFlags::empty(), ColumnAudience::Newcomers),
     ];
     for (flags, audience) in cases {
-        let (mut server, placer, ground) = placer_beside(|_| BlockPos::new(8, 64, 8));
-        let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
-        write_block(&mut server, dimension, ground, BlockStateId::AIR, flags);
+        let (mut server, _, ground) = placer_beside(|_| BlockPos::new(8, 64, 8));
+        write_block(server.world(), ground, BlockStateId::AIR, flags);
         let heard: Vec<ColumnAudience> = ticks(&mut server, 2)
             .iter()
             .filter_map(|out| match out {
@@ -338,6 +335,34 @@ fn plc_ent_002_the_placer_blocks_a_block_in_its_own_box() {
     assert_refused_with_a_refresh(&answer, stone, 9);
 }
 
+fn plc_ent_001_a_mob_blocks_a_block_only_while_it_has_the_marker() {
+    let (mut server, placer, ground) = placer_beside(on_the_ground);
+    let stone = stone(&mut server).number();
+    server.world().write_message(MobSpawnRequest {
+        entity_type: EntityType::Pig,
+        position: (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
+        uuid: 2,
+        setup: SpawnSetup::None,
+        extras: MobExtras {
+            no_ai: true,
+            on_ground: true,
+            ..MobExtras::default()
+        },
+    });
+    ticks(&mut server, 2);
+    let pig = mob_entities(&mut server)
+        .pop()
+        .expect("the request makes a pig")
+        .entity;
+
+    let refused = send(&mut server, &placer, &use_on(ground, Direction::Up, 13));
+    assert_refused_with_a_refresh(&refused, stone, 13);
+
+    server.world().entity_mut(pig).remove::<BlocksPlacement>();
+    let placed = send(&mut server, &placer, &use_on(ground, Direction::Up, 14));
+    assert_eq!(placed.watcher, [format!("block_update 65 {stone}")]);
+}
+
 fn plc_tel_001_an_open_teleport_refuses_with_a_refresh() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
@@ -428,14 +453,7 @@ fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     let refused = send(&mut server, &placer, &use_on(ground, Direction::Up, 3));
     assert_refused_with_a_refresh(&refused, stone, 3);
 
-    let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
-    write_block(
-        &mut server,
-        dimension,
-        ground,
-        dirt,
-        BlockUpdateFlags::all(),
-    );
+    write_block(server.world(), ground, dirt, BlockUpdateFlags::all());
     ticks(&mut server, 2);
     let placed = send(&mut server, &placer, &use_on(ground, Direction::Up, 4));
     assert_eq!(placed.watcher, [format!("block_update 65 {poppy}")]);
@@ -482,6 +500,10 @@ fn placement_answers() {
     run_case(
         &mut failed,
         plc_tel_001_an_open_teleport_refuses_with_a_refresh,
+    );
+    run_case(
+        &mut failed,
+        plc_ent_001_a_mob_blocks_a_block_only_while_it_has_the_marker,
     );
     run_case(
         &mut failed,

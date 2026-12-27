@@ -21,7 +21,6 @@ pub(crate) struct Clicked {
     pub(crate) dimension: Entity,
     pub(crate) pos: BlockPos,
     pub(crate) state: BlockStateId,
-    pub(crate) entity_current: bool,
 }
 
 impl AdventureRules<'_, '_> {
@@ -44,15 +43,8 @@ impl AdventureRules<'_, '_> {
         any_predicate_matches(
             bake_held_predicates(can_place_on.0, registries, definitions),
             clicked.state,
-            || self.block_entity(clicked),
+            || self.saved_block_entity(clicked.dimension, clicked.pos),
         )
-    }
-
-    fn block_entity(&self, clicked: Clicked) -> Option<NbtCompound> {
-        if !clicked.entity_current {
-            return None;
-        }
-        self.saved_block_entity(clicked.dimension, clicked.pos)
     }
 
     pub(crate) fn saved_block_entity(

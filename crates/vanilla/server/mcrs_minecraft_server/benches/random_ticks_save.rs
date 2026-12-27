@@ -17,7 +17,8 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+    BlockBehaviour, BlockFacts, FactFlags, StateFacts, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites,
 };
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
@@ -39,7 +40,7 @@ use mcrs_minecraft_region_file::{RegionError, RegionFile};
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -160,52 +161,17 @@ fn footprint(
     })
 }
 
-struct Facts;
-
-impl BlockFacts<Bench> for Facts {
-    fn block_of(&self, state: BlockStateId) -> u16 {
-        state.index() as u16
-    }
-
-    fn fluid_of(&self, _: BlockStateId) -> Option<u16> {
-        None
-    }
-
-    fn void_air(&self) -> BlockStateId {
-        BlockStateId::AIR
-    }
-
-    fn is_air(&self, state: BlockStateId) -> bool {
-        state == BlockStateId::AIR
-    }
-
-    fn is_rail(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn is_redstone_wire(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn wire_connects(&self, _: BlockStateId, _: mcrs_minecraft_core::Direction) -> bool {
-        false
-    }
-
-    fn is_comparator(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn is_redstone_conductor(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn has_analog_output(&self, _: BlockStateId) -> bool {
-        false
-    }
-
-    fn legacy_block_of_fluid(&self, state: BlockStateId) -> BlockStateId {
-        state
-    }
+fn facts(states: impl Iterator<Item = BlockStateId>) -> Option<BlockFacts<Bench>> {
+    let rows = states.map(|state| StateFacts {
+        flags: if state == BlockStateId::AIR {
+            FactFlags::AIR
+        } else {
+            FactFlags::empty()
+        },
+        block_of_fluid: state,
+        ..StateFacts::plain(state.number())
+    });
+    BlockFacts::from_rows(rows.collect(), Vec::new(), BlockStateId::AIR, 0)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -601,6 +567,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
         simulation: simulations.get(dimension).ok(),
     };
     let config = KernelConfig::default();
+    let facts = facts(states()).expect("the states fit the table");
     let seed = StreamSeed::new(4, &format!("minecraft:{}", area.dimension));
     let footprints = Footprints::new(states(), |state| reach(&rows, state));
     let mut listing = RandomListing::default();
@@ -618,7 +585,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
         };
         let env = Env {
             partition: ShardId(0),
-            facts: &Facts,
+            facts: &facts,
             behaviour: &behaviour,
             policy: &SemanticOrder,
             config: &config,
@@ -643,7 +610,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 scratch: &mut scratch,
                 spread,
             };
-            random_step(
+            env.random_step(
                 StepState {
                     shard: &mut shard,
                     block_ticks: &mut block_ticks,
@@ -651,7 +618,6 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 },
                 GameTick(now),
                 &mut volume,
-                &env,
                 picks,
                 &mut out,
                 tiles,

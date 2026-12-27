@@ -11,8 +11,8 @@ use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-const BREAK: u64 = 1;
-const REMOVAL: u64 = 2;
+const BREAK: u32 = 1;
+const REMOVAL: u32 = 2;
 
 #[derive(Clone, Debug)]
 pub struct VanillaBlockDrops {
@@ -61,6 +61,7 @@ impl BlockDrops for VanillaBlockDrops {
             table,
             origin: block.at,
             tick: block.tick,
+            turn: block.turn,
             cause: match block.breaker {
                 Some(_) => BREAK,
                 None => REMOVAL,

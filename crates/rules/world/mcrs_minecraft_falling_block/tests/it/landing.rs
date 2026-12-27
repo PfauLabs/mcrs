@@ -29,8 +29,16 @@ fn site(target: BlockStateId, below: BlockStateId) -> LandingSite {
     }
 }
 
-fn place(placed: BlockStateId, concrete: Option<BlockStateId>) -> LandingOutcome {
-    LandingOutcome::Place(Placement { placed, concrete })
+fn place(
+    replaced: BlockStateId,
+    placed: BlockStateId,
+    concrete: Option<BlockStateId>,
+) -> LandingOutcome {
+    LandingOutcome::Place(Placement {
+        replaced,
+        placed,
+        concrete,
+    })
 }
 
 pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
@@ -44,8 +52,8 @@ pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
     let anvil = state("minecraft:anvil", &[]);
     let powder = state("minecraft:white_concrete_powder", &[]);
     let concrete = state("minecraft:white_concrete", &[]);
-    let dry_slab = state("minecraft:oak_slab", &[("waterlogged", "false")]);
-    let wet_slab = state("minecraft:oak_slab", &[("waterlogged", "true")]);
+    let dry = state("minecraft:oak_slab", &[("waterlogged", "false")]);
+    let wet = state("minecraft:oak_slab", &[("waterlogged", "true")]);
     let on_stone = site(air, stone);
     let item = LandingOutcome::Item(Remains::Item);
     let cases: &[(BlockStateId, LandingSite, LandingOutcome, &[LandingEvent])] = &[
@@ -56,7 +64,7 @@ pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
             LandingOutcome::Break,
             &[LandingEvent::BlockBreak][..],
         ),
-        (sand, on_stone, place(sand, None), &[]),
+        (sand, on_stone, place(air, sand, None), &[]),
         (sand, site(air, air), item, &[]),
         (
             sand,
@@ -64,7 +72,7 @@ pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
                 water_contact: WaterContact::Wet,
                 ..site(air, air)
             },
-            place(sand, None),
+            place(air, sand, None),
             &[],
         ),
         (
@@ -85,18 +93,18 @@ pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
             item,
             &[],
         ),
-        (dry_slab, site(water, stone), place(wet_slab, None), &[]),
-        (dry_slab, site(flowing, stone), place(dry_slab, None), &[]),
+        (dry, site(water, stone), place(water, wet, None), &[]),
+        (dry, site(flowing, stone), place(flowing, dry, None), &[]),
         (
             powder,
             site(water, stone),
-            place(powder, Some(concrete)),
+            place(water, powder, Some(concrete)),
             &[],
         ),
         (
             powder,
             site(flowing, stone),
-            place(powder, Some(concrete)),
+            place(flowing, powder, Some(concrete)),
             &[],
         ),
         (
@@ -105,15 +113,15 @@ pub fn fbk_lnd_001_to_007_the_result_of_a_landing() {
                 water_beside: WaterBeside::Present,
                 ..on_stone
             },
-            place(powder, Some(concrete)),
+            place(air, powder, Some(concrete)),
             &[],
         ),
         (powder, site(air, water), item, &[]),
-        (powder, on_stone, place(powder, None), &[]),
+        (powder, on_stone, place(air, powder, None), &[]),
         (
             anvil,
             on_stone,
-            place(anvil, None),
+            place(air, anvil, None),
             &[LandingEvent::AnvilLand][..],
         ),
         (
@@ -170,6 +178,7 @@ pub fn fbk_lnd_005_006_007_the_game_rule_and_the_silence() {
             EntityDrops::On,
             Silence::Silent,
             LandingOutcome::Place(Placement {
+                replaced: air,
                 placed: anvil,
                 concrete: None,
             }),

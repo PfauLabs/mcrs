@@ -45,5 +45,7 @@ pub(crate) fn handle_use_item_on(
         sequence: p.sequence,
     };
     writer.write(request);
-    commands.trigger(request);
+    if request.sequence.0 >= 0 {
+        commands.trigger(request);
+    }
 }

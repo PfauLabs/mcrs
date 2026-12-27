@@ -75,19 +75,17 @@ Such a component uses sparse storage. Examples are `PreGame`, `Latency`, `Replic
 `InSlot` and `MenuDrag`. Use this rule when you add a component that not every player has from
 its spawn to its end.
 
-### 4. The body grid exists only for a reader
+### 4. The body grid exists only while living bodies move
 
-A tick builds the body grid only when the tick has a reader. These are the readers:
+The motion pass reads the grid for the pushes between bodies. `LiveBodies` of
+`mcrs_minecraft_engine_body_query` reads it for a placement and an attack, but only to find the
+bodies that are not players: it tests each player at its own position
+([RFD 58](0058-entity-physics-pass.md)). So a tick builds the grid only when the dimension has a
+living body that is not a player. A tick without one releases the grid and its buffers.
 
-- a body that moves;
-- a request to place a block;
-- a `BodyGridRequest` message.
-
-A plugin that reads the grid writes a `BodyGridRequest` before the motion pass in each tick that
-it needs the grid. The motion pass reads the message. The attack plugin writes it when PvP is on
-and two players exist. A message stays for one more tick after its writer stops.
-
-A tick without a reader releases the grid and its buffers.
+**Superseded**: an earlier version also built the grid for a request to place a block and for the
+message `BodyGridRequest`, which the attack plugin wrote when PvP was on. No reader of players uses
+the grid now, so the message is gone. A dimension with only players has no grid, also with PvP on.
 
 ### 5. An inventory stores only differences
 

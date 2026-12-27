@@ -1,5 +1,7 @@
 use bevy_ecs::query::QueryData;
+use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 
@@ -13,6 +15,12 @@ impl PlayerBodyItem<'_, '_> {
     #[must_use]
     pub fn dimensions(&self) -> Dimensions {
         player_dimensions(*self.pose, self.attributes)
+    }
+
+    #[must_use]
+    pub fn bounds(&self, position: DVec3) -> Aabb {
+        let size = self.dimensions();
+        Aabb::of_body(position, size.width, size.height)
     }
 }
 

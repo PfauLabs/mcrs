@@ -6,11 +6,9 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::not;
+use bevy_ecs::schedule::common_conditions::{any_match_filter, not};
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_body_grid::BodyGridRequest;
-use mcrs_minecraft_engine_block_update::BlockPlaceRequest;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
@@ -19,6 +17,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_engine_tick::SettleSet;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -30,9 +29,9 @@ use crate::Crowding;
 use crate::Expired;
 use crate::PendingBodies;
 use crate::StirredTiles;
+use crate::body_grid_rebuild::GridMovers;
 use crate::body_grid_rebuild::RebuildParts;
 use crate::body_grid_rebuild::grid_held;
-use crate::body_grid_rebuild::grid_read;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::release_body_grid;
 use crate::body_requests::CallPoint;
@@ -42,10 +41,15 @@ use crate::body_requests::clear_movers;
 use crate::body_requests::clear_pending_bodies;
 use crate::body_requests::movers_listed;
 use crate::motion_collection::MoverQueues;
+use crate::motion_collection::StrayQueues;
 use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
+use crate::motion_collection::collect_strays;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_collection::stray_rescaled;
+use crate::motion_collection::stray_spawned;
+use crate::motion_collection::strays_queued;
 use crate::motion_step::step_server_bodies;
 use crate::motion_step::step_viewer_bodies;
 use crate::orb_target::step_orb_targets;
@@ -58,13 +62,15 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<StirredTiles>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
+        app.init_resource::<StrayedBodies>();
+        app.init_resource::<StrayQueues>();
+        app.add_observer(stray_spawned);
+        app.add_observer(stray_rescaled);
         app.init_resource::<BodyGrid>();
         app.init_resource::<RebuildParts>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
         app.add_message::<BodyRequest>();
-        app.add_message::<BlockPlaceRequest>();
-        app.add_message::<BodyGridRequest>();
         app.configure_sets(
             FixedUpdate,
             (
@@ -79,8 +85,10 @@ impl Plugin for MotionPassPlugin {
             (
                 step_orb_targets.in_set(MotionPass).before(MotionRelease),
                 (
-                    rebuild_body_grid.run_if(grid_read),
-                    release_body_grid.run_if(grid_held).run_if(not(grid_read)),
+                    rebuild_body_grid.run_if(any_match_filter::<GridMovers>),
+                    release_body_grid
+                        .run_if(grid_held)
+                        .run_if(not(any_match_filter::<GridMovers>)),
                 )
                     .chain()
                     .in_set(MotionPass)
@@ -88,6 +96,7 @@ impl Plugin for MotionPassPlugin {
                     .before(MotionSteps),
                 (
                     collect_movers.run_if(movers_queued),
+                    collect_strays.run_if(strays_queued),
                     collect_step_effects.run_if(step_effects_pending),
                 )
                     .in_set(MotionEffects),
@@ -146,6 +155,7 @@ pub struct BodyRequestPlugin;
 impl Plugin for BodyRequestPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Movers>();
+        app.init_resource::<StrayedBodies>();
         app.init_resource::<PendingBodies>();
         app.add_message::<BodyRequest>();
         app.add_systems(

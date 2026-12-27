@@ -66,7 +66,7 @@ System sets, which are named groups of systems, fix the order between the groups
 
 One system can still have many entities to process. The motion pass splits its Bevy query into parallel batches:
 
-1. Before the pass, one owner system updates `BodyGrid`, the spatial lookup of bodies grouped by tile. It applies the changes from the previous pass and edits made outside it. The pass builds the grid only for moving bodies or a request. A plugin that reads the grid writes a `BodyGridRequest` message before the pass in each tick that it needs the grid.
+1. Before the pass, one owner system updates `BodyGrid`, the spatial lookup of bodies grouped by tile. It applies the changes from the previous pass and edits made outside it. The grid exists only while the dimension has a living body that is not a player. To find bodies near a point, a plugin uses `LiveBodies` of `mcrs_minecraft_engine_body_query`: it gives players and mobs, each at its current position.
 2. `MotionStep` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the grid and the blocks without changing them, and writes its own motion components.
 3. The pass collects movers, grid edits, crowd damage candidates and expiries. Later systems consume these results; damage produced by this pass applies after it.
 

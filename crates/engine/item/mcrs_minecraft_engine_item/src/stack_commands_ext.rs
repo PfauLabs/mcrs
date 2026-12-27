@@ -16,7 +16,6 @@ use mcrs_minecraft_item_table::ItemTable;
 use tracing::warn;
 
 use crate::Dropped;
-use crate::give::Overflow;
 use crate::give::put_in;
 use crate::placement::Placement;
 use crate::placement::put_at;
@@ -87,7 +86,7 @@ impl StackCommandsExt for EntityCommands<'_> {
     fn put_in(&mut self, holder: Entity) -> &mut Self {
         self.queue_silenced(move |entity: EntityWorldMut| {
             let stack = entity.id();
-            put_in(entity.into_world_mut(), holder, stack, Overflow::Keep);
+            put_in(entity.into_world_mut(), holder, stack);
         })
     }
 

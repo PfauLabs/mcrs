@@ -359,7 +359,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
     let chest = default_state(&mut server, CHEST);
     let turned = part_state(&mut server, CHEST, &[("facing", "south")]);
     let stone = default_state(&mut server, "minecraft:stone");
-    let breaker = breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
+    breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
 
     let mut spawns = NbtCompound::new();
     spawns.put_long("next_mob_spawns_at", 0);
@@ -389,7 +389,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
         (CHEST, chest, turned, clients, everyone, None),
     ];
     for (id, from, to, flags, audience, data) in cases {
-        write_block(&mut server, breaker.dimension, pos, from, clients);
+        write_block(server.world(), pos, from, clients);
         ticks(&mut server, 2);
         let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
         for entry in saved {
@@ -397,7 +397,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
         }
         ticks(&mut server, 2);
 
-        write_block(&mut server, breaker.dimension, pos, to, flags);
+        write_block(server.world(), pos, to, flags);
         let sent: Vec<(ColumnAudience, Sent)> = ticks(&mut server, 2)
             .into_iter()
             .filter_map(|out| match out {
@@ -420,13 +420,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
             .map(|sent| (audience, sent))
             .collect();
         assert_eq!(sent, expected, "{id} {from:?} -> {to:?} {flags:?}");
-        write_block(
-            &mut server,
-            breaker.dimension,
-            pos,
-            BlockStateId::AIR,
-            clients,
-        );
+        write_block(server.world(), pos, BlockStateId::AIR, clients);
         ticks(&mut server, 2);
     }
 }

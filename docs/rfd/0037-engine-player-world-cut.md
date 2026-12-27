@@ -447,7 +447,7 @@ that the step moves.
 The author did not build this step. The rules above apply to it.
 
 - **The swing.** `swing.rs` reads only the state: `PlayerFileState`.
-  `PlayerSwingPlugin` already registers `apply_player_swings`. The replication of a swing
+  `PlayerSwingPlugin` already registers the start of a swing, now the observer `start_swing`. The replication of a swing
   belongs to the remainder: only `player_tracker.rs` names `publish_player_swings` and
   `has_pending_player_swings`. The two functions move to the new file
   `publish_player_swings.rs` of the remainder, and `PlayerTrackerPlugin` registers them as it

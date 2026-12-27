@@ -33,8 +33,8 @@ pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
 mod tests {
     use bevy_ecs::world::World;
     use mcrs_minecraft_entity_kind::{
-        BabyScale, ClientMotion, EntitySize, FireImmune, HeadLimits, LivingKind, Tame,
-        TrackingRange, TracksVelocity, UpdateInterval, WalkTargetFactor, has_kind,
+        BabyScale, BlocksPlacement, ClientMotion, EntitySize, FireImmune, HeadLimits, LivingKind,
+        Tame, TrackingRange, TracksVelocity, UpdateInterval, WalkTargetFactor, has_kind,
     };
 
     use super::*;
@@ -78,6 +78,7 @@ mod tests {
                     entity.get().copied(),
                     entity.get().copied(),
                     entity.get().copied(),
+                    entity.get().copied(),
                 ),
                 (
                     living.then_some(BabyScale::of(entity_type)),
@@ -85,6 +86,8 @@ mod tests {
                     LivingKind::of(entity_type),
                     Tame::of(entity_type),
                     HeadLimits::of(entity_type),
+                    (living || matches!(entity_type, EntityType::FallingBlock | EntityType::Tnt))
+                        .then_some(BlocksPlacement),
                 ),
                 "{entity_type:?}"
             );

@@ -35,7 +35,6 @@ impl Plugin for VanillaCommandsPlugin {
         fill::add(app);
         forceload::add(app);
         app.add_dimension_plugin(ForcedColumnsPlugin);
-        app.add_dimension_plugin(fill::FillAnswerPlugin);
         app.add_dimension_plugin(SummonOrderPlugin);
     }
 }

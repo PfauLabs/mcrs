@@ -1,14 +1,13 @@
 use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use crate::support::write_block;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -21,37 +20,36 @@ use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::label_of;
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, cell_worlds, dimension_of, lockstep_tick, spawn_viewer,
+    OVERWORLD, WorldServer, block_state, cell_worlds, lockstep_tick, spawn_viewer,
     wait_for_generation,
 };
 
 const SHORT_TICKS: usize = 46;
 
 struct Scenario {
-    dimension: Entity,
     player: Entity,
     glowstone: BlockStateId,
     stone: BlockStateId,
 }
 
 impl Scenario {
-    fn place(&self, world: &mut World, pos: BlockPos, new_state: BlockStateId) {
-        world
-            .resource_mut::<Messages<BlockSetRequest>>()
-            .write(BlockSetRequest {
-                flags: BlockUpdateFlags::all(),
-                recursion_left: BlockSetRequest::RECURSION_LIMIT,
-                ..BlockSetRequest::set(self.dimension, pos, new_state)
-            });
-    }
-
     fn script(&self, world: &mut World, at: usize) {
         match at {
             30 => {
                 for x in 0..4 {
-                    self.place(world, BlockPos::new(x * 5, 90, 3), self.glowstone);
+                    write_block(
+                        world,
+                        BlockPos::new(x * 5, 90, 3),
+                        self.glowstone,
+                        BlockUpdateFlags::all(),
+                    );
                 }
-                self.place(world, BlockPos::new(8, 95, 8), self.stone);
+                write_block(
+                    world,
+                    BlockPos::new(8, 95, 8),
+                    self.stone,
+                    BlockUpdateFlags::all(),
+                );
             }
             34 => {
                 let mut transform = world
@@ -60,9 +58,19 @@ impl Scenario {
                 transform.translation.x += 48.0;
             }
             45 => {
-                self.place(world, BlockPos::new(5, 90, 3), BlockStateId::AIR);
+                write_block(
+                    world,
+                    BlockPos::new(5, 90, 3),
+                    BlockStateId::AIR,
+                    BlockUpdateFlags::all(),
+                );
                 for z in 0..3 {
-                    self.place(world, BlockPos::new(56, 92, z * 7), self.glowstone);
+                    write_block(
+                        world,
+                        BlockPos::new(56, 92, z * 7),
+                        self.glowstone,
+                        BlockUpdateFlags::all(),
+                    );
                 }
             }
             _ => {}
@@ -177,7 +185,6 @@ fn run(worlds: WorldPlacement, ticks: usize) -> Vec<u64> {
     let stone = block_state(&app, "minecraft:stone");
     let world = first_cell(&mut app, label);
     let scenario = Scenario {
-        dimension: dimension_of(world),
         player: spawn_viewer(world, PlayerSession(1), DVec3::new(8.5, 100.0, 8.5), 2),
         glowstone,
         stone,

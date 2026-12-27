@@ -154,7 +154,7 @@ each item from the file lists of RFD 36.
 | `gamerule.rs`, `tick.rs`, `weather.rs`, `server_change.rs` | `ServerEdit`, `edit_server`, `GameRules`, `TickPace` | `engine_shared`, `engine_channel`, `engine_world` |
 | `list.rs` | `JoinLimits`, `DimensionBuild` | `engine_login`, `engine_world` |
 | `world/plugin.rs` | `send_online_count`, `announce_tick_state`, `system_message` | `engine_bridge`, `engine_host`, `engine_bus` |
-| `fill.rs` | `CommandHandoff`, `DimMail`, `BlockSetRequest` | `engine_channel`, `engine_world` |
+| `fill.rs` | `CommandHandoff`, `DimMail`, `BlockCommandsExt`, `BlockTurn`, `GameRules` | `engine_channel`, `engine_block`, `engine_world` |
 | `forceload.rs`, `gamemode.rs`, `teleport.rs`, `data.rs`, `select.rs` | items of `engine_player` and `engine_world` | the floor |
 | `damage.rs`, `kill.rs`, `mob_hit.rs` | `PendingHits`, `DamageRequest` | the floor: `engine_damage` |
 | `attribute.rs` | `MobAttributes`, `AttributeEdit` | `engine_mob_attributes` |
