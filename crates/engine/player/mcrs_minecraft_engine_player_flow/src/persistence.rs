@@ -156,6 +156,12 @@ fn decode<T: serde::de::DeserializeOwned>(
         .map_err(|source| PersistedError::Decode { key, source })
 }
 
+fn encode<T: Serialize>(key: &'static str, value: &T) -> Result<Option<NbtTag>, PersistedError> {
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(value)
+        .map(Some)
+        .map_err(|source| PersistedError::Encode { key, source })
+}
+
 fn capture_pose(
     world: &World,
     player: Entity,
@@ -164,9 +170,7 @@ fn capture_pose(
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedTransform::from_value(transform))
-        .map(Some)
-        .map_err(|source| PersistedError::Encode { key: "Pos", source })
+    encode("Pos", &SavedTransform::from_value(transform))
 }
 
 fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
@@ -205,12 +209,7 @@ fn capture_carried_state(
     }
     let absent = CarriedFileState::default();
     let carried = world.get::<CarriedFileState>(player).unwrap_or(&absent);
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(carried)
-        .map(Some)
-        .map_err(|source| PersistedError::Encode {
-            key: std::any::type_name::<CarriedFileState>(),
-            source,
-        })
+    encode(std::any::type_name::<CarriedFileState>(), carried)
 }
 
 fn apply_carried_state(
@@ -238,12 +237,7 @@ fn capture_uuid(
     let Some(profile) = world.get::<GameProfile>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&Ints(uuid_to_int_array(profile.id)))
-        .map(Some)
-        .map_err(|source| PersistedError::Encode {
-            key: "UUID",
-            source,
-        })
+    encode("UUID", &Ints(uuid_to_int_array(profile.id)))
 }
 
 fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
@@ -277,17 +271,15 @@ fn capture_health(
     };
     let timers = world.get::<HurtTimers>(player).map(HurtTimers::state);
     let dying = world.get::<Dying>(player).map(Dying::state);
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedHealth {
-        health: Some(health.health),
-        absorption: health.absorption,
-        hurt_time: timers.map_or(0, |timers| i16::from(timers.hurt_time)),
-        death_time: dying.map_or(0, |dying| i16::from(dying.death_time)),
-    })
-    .map(Some)
-    .map_err(|source| PersistedError::Encode {
-        key: HEALTH_KEY,
-        source,
-    })
+    encode(
+        HEALTH_KEY,
+        &SavedHealth {
+            health: Some(health.health),
+            absorption: health.absorption,
+            hurt_time: timers.map_or(0, |timers| i16::from(timers.hurt_time)),
+            death_time: dying.map_or(0, |dying| i16::from(dying.death_time)),
+        },
+    )
 }
 
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
@@ -403,20 +395,18 @@ fn capture_abilities(
         .get::<AbilitySpeeds>(player)
         .copied()
         .unwrap_or_default();
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedAbilities {
-        invulnerable: abilities.invulnerable,
-        flying: mode.flying_after_change(flying.0),
-        mayfly: abilities.may_fly,
-        instabuild: abilities.instant_build,
-        may_build: abilities.may_build,
-        fly_speed: speeds.flying,
-        walk_speed: speeds.walking,
-    })
-    .map(Some)
-    .map_err(|source| PersistedError::Encode {
-        key: ABILITIES_KEY,
-        source,
-    })
+    encode(
+        ABILITIES_KEY,
+        &SavedAbilities {
+            invulnerable: abilities.invulnerable,
+            flying: mode.flying_after_change(flying.0),
+            mayfly: abilities.may_fly,
+            instabuild: abilities.instant_build,
+            may_build: abilities.may_build,
+            fly_speed: speeds.flying,
+            walk_speed: speeds.walking,
+        },
+    )
 }
 
 fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
