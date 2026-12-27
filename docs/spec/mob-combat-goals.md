@@ -944,6 +944,15 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Visible to the client:** yes. For example, a player who leaves the game mode `creative` is not
   the target again by itself.
 
+### CGOAL-DEV-012: The hurt-by record does not test the causing entity or the wind charge
+
+- **Rule:** CGOAL-HURT-001.
+- **Reference:** the record needs a living causing entity. A wind charge sets no record on a hit
+  entity of the tag `no_anger_from_wind_charge`.
+- **Deviation:** the server implements neither condition. Today only the attack of a player sets a
+  causing entity. Both conditions come with projectiles.
+- **Visible to the client:** no.
+
 ## 9. Unresolved
 
 - **U1**: the knockback of a melee hit, and the extra knockback of the attribute
