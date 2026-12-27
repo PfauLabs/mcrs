@@ -1,14 +1,14 @@
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_item_shape_codec::{Dialog, DialogPart};
+use mcrs_minecraft_item_shape_codec::{Dialog, check_dialog};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
-    FromWire, Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
+    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames,
 };
 use mcrs_minecraft_resource::RegistryValue;
 
-use crate::{ItemValue, Text};
-type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;
+use crate::ItemValue;
+use crate::resolved_item::ResolverNames;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedDialog(pub NbtCompound);
@@ -25,26 +25,17 @@ impl<M: Refs> mcrs_minecraft_text::TextTypes for ItemValue<M> {
     type Dialog = DialogRef<M>;
 }
 
-fn check<C: Resolver>(part: DialogPart<'_, ItemValue<Named>>, ctx: &C) -> Result<(), ResolveError> {
-    match part {
-        DialogPart::Text(text) => Text::resolve(text.clone(), ctx).map(drop),
-        DialogPart::Item(item) => ItemValue::<Resolved>::resolve(item.clone(), ctx).map(drop),
-        DialogPart::Click(event) => ClickEvent::<Resolved>::resolve(event.clone(), ctx).map(drop),
-        DialogPart::Dialog(dialog) => DialogRef::resolve(dialog.clone(), ctx).map(drop),
-        DialogPart::Tag(tag) => ctx.tag(tag).map(drop),
-    }
-}
-
 fn not_a_dialog(error: impl ToString) -> ResolveError {
     ResolveError::new(error.to_string())
 }
 
 impl Resolve for ResolvedDialog {
-    type Named = Dialog<ItemValue<Named>>;
+    type Named = Dialog;
 
     fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        named.try_for_each_part(&mut |part| check(part, ctx))?;
-        to_nbt_compound(&named).map(Self).map_err(not_a_dialog)
+        let written = to_nbt_compound(&named).map_err(not_a_dialog)?;
+        check_dialog(&written, &ResolverNames::new(ctx)).map_err(not_a_dialog)?;
+        Ok(Self(written))
     }
 
     fn name<C: Namer>(&self, _: &C) -> Result<Self::Named, ResolveError> {

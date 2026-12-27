@@ -2,16 +2,14 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item::canonical_component;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
-use mcrs_minecraft_item_shape_codec::{Dialog, InternedNames};
+use mcrs_minecraft_item_shape_codec::{Dialog, DialogPart, InternedNames};
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
-use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::ResolveError;
 use mcrs_minecraft_text::{DialogRef, ItemHover, Text as Component, TextMap};
@@ -239,11 +237,23 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
         match dialog {
             DialogRef::Reference(id) => Ok(DialogRef::Reference(id.clone())),
             DialogRef::Inline(held) => {
-                from_tag::<Dialog<ItemValue<Named>>>(NbtTag::Compound(held.clone()))
-                    .and_then(|dialog| to_nbt_compound(&dialog))
+                let not_a_dialog = || ResolveError::new("not a dialog");
+                let mut dialog = from_tag::<Dialog>(NbtTag::Compound(held.clone()))
+                    .map_err(|_| not_a_dialog())?;
+                let known = KnownHovers { strict: true };
+                dialog.try_for_each_part(&mut |part| {
+                    match part {
+                        DialogPart::Text(text) => *text = text.map(&known)?,
+                        DialogPart::Item(item) => *item = known.item(item)?,
+                        DialogPart::Click(event) => *event = event.map(&known)?,
+                        DialogPart::Dialog(nested) => *nested = known.dialog(nested)?,
+                        DialogPart::Tag(_) => {}
+                    }
+                    Ok::<_, ResolveError>(())
+                })?;
+                to_nbt_compound(&dialog)
                     .map(DialogRef::Inline)
-                    .ok()
-                    .ok_or_else(|| ResolveError::new("not a dialog"))
+                    .map_err(|_| not_a_dialog())
             }
         }
     }

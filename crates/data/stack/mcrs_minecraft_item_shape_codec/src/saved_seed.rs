@@ -1615,7 +1615,8 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn dialog(self, inline: &NbtCompound) -> Result<(), ShapeError> {
-        let dialog: Dialog = from_tag(NbtTag::Compound(inline.clone())).map_err(|_| self.bad())?;
+        let mut dialog: Dialog =
+            from_tag(NbtTag::Compound(inline.clone())).map_err(|_| self.bad())?;
         dialog.try_for_each_part(&mut |part| match part {
             DialogPart::Text(text) => self.events(text),
             DialogPart::Item(item) => self.hover_stack(item),
