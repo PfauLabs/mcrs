@@ -1936,14 +1936,16 @@ and its data is an empty compound. Kind: wire. Confidence: high.
 - **Behavior:** the up hop changes each claim as `translation-claims.md`, TRC-CLM-002 to
   TRC-CLM-004, states. It maps the item id and each component type id by a join by key, from 26.1
   to 26.2. It keeps each hash and each count.
-- **Equal forms:** each component type of 26.1 has the same persistent form and the same hash in
-  26.2. Thus no type is unsafe at this hop (TRC-HOP-001).
+- **No unsafe value:** each component type of 26.1 has the same persistent form and the same hash
+  in 26.2. In the NBT of `minecraft:entity_data`, `minecraft:block_entity_data` and
+  `minecraft:bees`, the down hop makes only changes of a name (TR775-CFG-007,
+  `translation-claims.md`, TRC-CLM-008). Thus no type is unsafe at this hop.
 - **Hashes that differ:** the down hop can change the persistent form of a stack. Then the 26.1
   hash of the slot differs from the 26.2 hash of the stack of the server, with the result of
   TRC-CLM-005. These are the cases:
   1. the stack has `minecraft:sulfur_cube_content`, which 26.1 does not have (TR775-SUB-009);
   2. a component names a source-only key at some depth, for example a source-only item in a
-     bundle, or a source-only block in a block predicate;
+     bundle, a source-only block in a block predicate, or a source-only passenger in entity data;
   3. `minecraft:attribute_modifiers` has a modifier of TR775-SUB-007;
   4. the item is a source-only item, and the claim names its substitute;
   5. the patch has a value of TR775-SUB-013.

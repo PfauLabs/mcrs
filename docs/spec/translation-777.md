@@ -1594,11 +1594,14 @@ closes the session on wire that does not decode. Kind: wire. Confidence: medium.
   to 26.4. It keeps each hash and the count. A substitute stays the 26.3 item (TR777-SB-002).
 - **Behavior:** the server compares the claim with its own stack as for a client of 26.4
   (TRC-CLM-001).
-- **Unsafe types:** `minecraft:consumable` and `minecraft:equippable` (TRC-HOP-001). A claim with a
-  value entry of one of these types becomes a never-matching claim. In 26.3, an absent sound means
-  the default sound. TR777-SUB-009 writes `minecraft:intentionally_empty` for an absent sound of
-  26.4.
+- **Unsafe values:** a `minecraft:consumable` with no sound, and a `minecraft:equippable` with no
+  equip sound or no shearing sound. In 26.3, the same persistent form means the default sound.
+  TR777-SUB-009 writes `minecraft:intentionally_empty` for the absent sound of 26.4.
+- **Unsafe value inside another value:** `translation-claims.md`, TRC-CLM-009, adds the types that
+  can hold such a value. In 26.3 and in 26.4, `minecraft:pot_decorations` has the same form with
+  four stacks, so it is one of them.
 - **Safe types:** `minecraft:tooltip_display` keeps its hash. The down hop only removes a Boolean.
+  The value `true` has no field and has the 26.3 meaning, and 26.3 never writes the value `false`.
   A type of 26.4 only, for example `minecraft:dispense_behavior`, follows TRC-CLM-005.
 - **Substitute values:** a value with a substitute, for example potion contents with
   `minecraft:slowness` for `minecraft:freezing`, keeps its hash. No 26.3 value has the form of a
@@ -1609,10 +1612,10 @@ closes the session on wire that does not decode. Kind: wire. Confidence: medium.
   `minecraft:dispense_behavior` (26.4 only), `minecraft:tooltip_display`, `minecraft:consumable`
   and `minecraft:equippable`. The new field of `minecraft:tooltip_display` is absent from the
   persistent form when it has its default, `true`.
-- **Inner forms:** the persistent forms of the values inside a component are the same in both
-  versions. Examples are a status effect, a consume effect, a tool rule, a trim, potion contents
-  and an item predicate. Thus no other type needs the test of `translation-claims.md`,
-  TRC-CLM-003.
+- **Inner forms:** apart from these four types, the persistent forms of the values inside a
+  component are the same in both versions. Examples are a status effect, a consume effect, a tool
+  rule, a trim and potion contents. Thus these are the only unsafe values. No other absent field
+  has another meaning in 26.4.
 - **Experiment, component encode:** of 165 rows, 161 have the same JSON, NBT and hash in 26.3 and
   26.4. The other rows are three rows of `minecraft:dispense_behavior`, which 26.3 does not have,
   and one row with the same NBT and hash and another order of the keys in the JSON. The five rows
@@ -1626,9 +1629,11 @@ closes the session on wire that does not decode. Kind: wire. Confidence: medium.
   always has a translation. TRC-CLM-003, case 3, applies only to an id that has no key in 26.4.
 
 Provenance: `source_suggested_black_box_confirmed` (component encode) for the hash form and the
-persistent forms of the sampled values, `source_suggested` for the other values, `design` for the
-rest. Reason: an owner decision makes an untranslatable claim a never-matching claim, and a kept hash
-with an unsafe type can give a false match. Kind: semantic. Confidence: medium.
+persistent forms of the sampled values, `black_box_confirmed` (saved sounds,
+`docs/spec/fixtures/item-component-absent-fields.json`) for the absent sounds and for the other
+absent fields, `source_suggested` for the other values, `design` for the rest. Reason: an owner
+decision makes an untranslatable claim a never-matching claim, and a kept hash with an unsafe type
+can give a false match. Kind: semantic. Confidence: medium.
 
 ### TR777-SB-004: Custom payload of the mod list
 
