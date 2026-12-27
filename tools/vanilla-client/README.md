@@ -96,6 +96,23 @@ draws 10 frames each second; it still runs 20 client ticks each second. `MAX_FPS
 window open and sets `maxFps` with vsync off. `inactivityFpsLimit:minimized` keeps the frame
 rate when nobody touches the keyboard.
 
-`VANILLA_CLIENT_HIDDEN=true` keeps the window hidden from the start to the end: the agent removes the
-call that shows it. Use it for an experiment that reads packets and takes no screenshot. It needs a
-release without `client_mappings`.
+`VANILLA_CLIENT_HIDDEN=true` keeps the window hidden from the start to the end. Use it for an
+experiment that reads packets and takes no screenshot. It needs a release without `client_mappings`.
+For a release with GLFW, the agent creates the window as not visible and not focused. For a release
+that has a separate call to show the window, such as 26.4, the agent removes that call. A 26.3
+client has no such call and no GLFW, so the agent does not hide its window.
+
+The client never moves the cursor, grabs the mouse or starts an input method. This applies to a
+hidden window, to a minimised window and to an open window. The class `Mute` in `agent-common/` is
+part of both agents. It makes these LWJGL methods return at once, and each method that has a result
+reports success:
+
+- SDL mouse: `SDL_WarpMouseInWindow`, `SDL_WarpMouseGlobal`, `SDL_SetWindowRelativeMouseMode`,
+  `SDL_CaptureMouse`, `SDL_SetWindowMouseGrab` and `SDL_SetWindowKeyboardGrab`.
+- SDL text input: `SDL_StartTextInput`, `SDL_StartTextInputWithProperties`, `SDL_StopTextInput`,
+  `SDL_ClearComposition` and `nSDL_SetTextInputArea`.
+- GLFW: `glfwSetCursorPos`, `glfwSetInputMode` and, if LWJGL has it, `glfwResetPreeditText`.
+
+A script does not need these methods. A `type` line sends each character directly to the open
+screen. If LWJGL does not have one of the other methods, the client stops with exit status 9 when
+it loads the class.
