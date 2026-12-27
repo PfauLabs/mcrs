@@ -94,10 +94,11 @@ impl Client {
             .get(network_id)
     }
 
-    pub fn motion(&self, network_id: i32) -> BodyState {
+    pub fn motion(&mut self, network_id: i32) -> BodyState {
         let entity = self.entity(network_id).expect("the entity was added");
-        (self.app.world().entity(entity))
-            .get_components::<Kinematics>()
+        let mut query = self.app.world_mut().query::<Kinematics>();
+        query
+            .get(self.app.world(), entity)
             .expect("a simulated entity has a motion")
             .state()
     }
