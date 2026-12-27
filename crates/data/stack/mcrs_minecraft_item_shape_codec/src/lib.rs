@@ -19,10 +19,10 @@ mod wire_writer;
 mod written;
 
 pub use dialog::{
-    Action, ActionButton, AfterAction, BooleanInput, CommandTemplate, Confirmation, Description,
-    Dialog, DialogBody, DialogList, DialogPart, DialogSet, DynamicAction, Input, InputKey,
-    ItemBody, MultiAction, Multiline, Notice, NumberRangeInput, OptionEntry, PlainMessage,
-    ServerLinks, SingleOptionInput, TextInput,
+    Action, ActionButton, AfterAction, BodyItem, BooleanInput, CommandTemplate, Confirmation,
+    Description, Dialog, DialogBody, DialogList, DialogPart, DialogSet, DynamicAction, Input,
+    InputKey, ItemBody, MultiAction, Multiline, Notice, NumberRangeInput, OptionEntry,
+    PlainMessage, ServerLinks, SingleOptionInput, TextInput,
 };
 pub use interned_names::InternedNames;
 pub use saved::Saved;

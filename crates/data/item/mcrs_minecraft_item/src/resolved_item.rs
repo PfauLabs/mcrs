@@ -76,6 +76,12 @@ impl<C: Namer> NameLookup for NamerNames<'_, C> {
 
 pub(crate) struct ResolverNames<'a, C>(&'a C);
 
+impl<'a, C> ResolverNames<'a, C> {
+    pub(crate) fn new(resolver: &'a C) -> Self {
+        Self(resolver)
+    }
+}
+
 impl<C: Resolver> NameLookup for ResolverNames<'_, C> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.0.number_in(table.registry(), name)

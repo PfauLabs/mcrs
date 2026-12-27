@@ -1,3 +1,5 @@
+use core::marker::PhantomData;
+
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
 use alloc::format;
@@ -14,29 +16,29 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
-use mcrs_minecraft_text::{ClickEvent, ItemHover, Text, TextSerde, field_name};
+use mcrs_minecraft_text::{ClickEvent, DialogRef, ItemHover, Text, field_name};
 use serde::de::Error as _;
 use serde::de::SeqAccess;
-use serde::de::value::{MapDeserializer, StrDeserializer};
+use serde::de::value::StrDeserializer;
 use serde::ser::{Error as _, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
-pub enum DialogPart<'a, I: TextSerde> {
-    Text(&'a Text<I>),
-    Item(&'a I),
-    Click(&'a ClickEvent<I>),
-    Dialog(&'a I::Dialog),
+pub enum DialogPart<'a> {
+    Text(&'a mut Text),
+    Item(&'a mut ItemHover),
+    Click(&'a mut ClickEvent),
+    Dialog(&'a mut DialogRef),
     Tag(&'a TagKeyBuf<registry_keys::Dialog>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum DialogSet<I: TextSerde = ItemHover> {
+pub enum DialogSet {
     Tag(TagKeyBuf<registry_keys::Dialog>),
-    List(Box<[I::Dialog]>),
+    List(Box<[DialogRef]>),
 }
 
-impl<I: TextSerde> Serialize for DialogSet<I> {
+impl Serialize for DialogSet {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             DialogSet::Tag(tag) => serializer.collect_str(&format_args!("#{}", tag.as_str())),
@@ -54,13 +56,13 @@ impl<I: TextSerde> Serialize for DialogSet<I> {
     }
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for DialogSet<I> {
+impl<'de> Deserialize<'de> for DialogSet {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         read_held(deserializer)
     }
 }
 
-impl<'de, I: TextSerde> ReadHeld<'de> for DialogSet<I> {
+impl<'de> ReadHeld<'de> for DialogSet {
     fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
         let one = |dialog| DialogSet::List(Box::new([dialog]));
         match held.kind() {
@@ -71,7 +73,7 @@ impl<'de, I: TextSerde> ReadHeld<'de> for DialogSet<I> {
                     Some(tag) => ResourceLocationBuf::read(tag)
                         .map(|tag| DialogSet::Tag(TagKeyBuf::from_location(tag)))
                         .map_err(A::Error::custom),
-                    None => I::Dialog::deserialize(StrDeserializer::new(&text)).map(one),
+                    None => DialogRef::deserialize(StrDeserializer::new(&text)).map(one),
                 }
             }
             _ => held.read().map(DialogSet::List),
@@ -87,19 +89,40 @@ type MaxLength = Bounded<1, { i32::MAX }, 32>;
 type Positive = Bounded<1, { i32::MAX }, 1>;
 type Height = Bounded<1, 512, 1>;
 
-macro_rules! validated_part {
+macro_rules! validated_dialog {
     ($name:ident) => {
-        impl<'de, I: TextSerde> Deserialize<'de> for $name<I> {
+        impl<'de, C> Deserialize<'de> for $name<C>
+        where
+            C: Deserialize<'de>,
+        {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let value = <$name<I>>::deserialize(deserializer)?;
+                let value = <$name<C>>::deserialize(deserializer)?;
                 value.validate().map_err(D::Error::custom)?;
                 Ok(value)
             }
         }
 
-        impl<I: TextSerde> Serialize for $name<I> {
+        impl<C: Serialize> Serialize for $name<C> {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                <$name<I>>::serialize(self, serializer)
+                <$name<C>>::serialize(self, serializer)
+            }
+        }
+    };
+}
+
+macro_rules! validated_part {
+    ($name:ident) => {
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let value = <$name>::deserialize(deserializer)?;
+                value.validate().map_err(D::Error::custom)?;
+                Ok(value)
+            }
+        }
+
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                <$name>::serialize(self, serializer)
             }
         }
     };
@@ -166,9 +189,8 @@ impl AfterAction {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct PlainMessage<I: TextSerde = ItemHover> {
-    pub contents: Text<I>,
+pub struct PlainMessage {
+    pub contents: Text,
     #[serde(
         default,
         skip_serializing_if = "is_default",
@@ -179,20 +201,19 @@ pub struct PlainMessage<I: TextSerde = ItemHover> {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(transparent)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct Description<I: TextSerde = ItemHover>(pub PlainMessage<I>);
+pub struct Description(pub PlainMessage);
 
-impl<'de, I: TextSerde> Deserialize<'de> for Description<I> {
+impl<'de> Deserialize<'de> for Description {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         #[data_value]
         #[derive(Deserialize)]
-        #[serde(untagged, bound(deserialize = "I: TextSerde"))]
-        enum Repr<I: TextSerde> {
-            Message(PlainMessage<I>),
-            Contents(Text<I>),
+        #[serde(untagged)]
+        enum Repr {
+            Message(PlainMessage),
+            Contents(Text),
         }
 
-        Ok(Description(match Repr::<I>::deserialize(d)? {
+        Ok(Description(match Repr::deserialize(d)? {
             Repr::Message(message) => message,
             Repr::Contents(contents) => PlainMessage {
                 contents,
@@ -202,22 +223,64 @@ impl<'de, I: TextSerde> Deserialize<'de> for Description<I> {
     }
 }
 
-fn item_template<'de, I: TextSerde, D: Deserializer<'de>>(d: D) -> Result<I, D::Error> {
-    let value = DataValue::deserialize(d)?;
-    if let Some(id) = value.as_ref().as_str() {
-        let map = MapDeserializer::<_, serde::de::value::Error>::new(core::iter::once(("id", id)));
-        return I::deserialize(map).map_err(D::Error::custom);
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct BodyItem<C = NbtCompound> {
+    pub stack: ItemHover,
+    components: PhantomData<C>,
+}
+
+impl<'de, C> Deserialize<'de> for BodyItem<C>
+where
+    C: Deserialize<'de>,
+{
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Template {
+            id: ResourceLocationBuf,
+            #[serde(default, deserialize_with = "cut_bounded")]
+            count: Bounded<1, 99, 1>,
+            #[serde(default)]
+            components: Option<DataValue>,
+        }
+
+        let held = |stack| BodyItem {
+            stack,
+            components: PhantomData,
+        };
+        let value = DataValue::deserialize(d)?;
+        if value.as_ref().as_str().is_some() {
+            return Ok(held(ItemHover {
+                id: value.read()?,
+                count: 1,
+                components: NbtCompound::new(),
+            }));
+        }
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected an item id or an item stack"));
+        }
+        let template: Template = value.read()?;
+        let components = match template.components {
+            Some(components) => {
+                components.as_ref().read::<C, D::Error>()?;
+                components.read()?
+            }
+            None => NbtCompound::new(),
+        };
+        Ok(held(ItemHover {
+            id: template.id,
+            count: template.count.0,
+            components,
+        }))
     }
-    I::deserialize(value.as_ref().into_deserializer()).map_err(D::Error::custom)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct ItemBody<I: TextSerde = ItemHover> {
-    #[serde(deserialize_with = "item_template")]
-    pub item: I,
+#[serde(bound(serialize = "C: Serialize", deserialize = "C: Deserialize<'de>"))]
+pub struct ItemBody<C = NbtCompound> {
+    pub item: BodyItem<C>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<Description<I>>,
+    pub description: Option<Description>,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub show_decorations: bool,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -238,10 +301,9 @@ pub struct ItemBody<I: TextSerde = ItemHover> {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub enum DialogBody<I: TextSerde = ItemHover> {
-    Item(ItemBody<I>),
-    PlainMessage(PlainMessage<I>),
+pub enum DialogBody<C = NbtCompound> {
+    Item(ItemBody<C>),
+    PlainMessage(PlainMessage),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -261,10 +323,9 @@ impl<'de> Deserialize<'de> for InputKey {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct BooleanInput<I: TextSerde = ItemHover> {
+pub struct BooleanInput {
     pub key: InputKey,
-    pub label: Text<I>,
+    pub label: Text,
     #[serde(default, skip_serializing_if = "is_default")]
     pub initial: bool,
     #[serde(default = "true_text", skip_serializing_if = "is_true_text")]
@@ -277,8 +338,7 @@ validated_part!(NumberRangeInput);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct NumberRangeInput<I: TextSerde = ItemHover> {
+pub struct NumberRangeInput {
     pub key: InputKey,
     #[serde(
         default,
@@ -286,7 +346,7 @@ pub struct NumberRangeInput<I: TextSerde = ItemHover> {
         deserialize_with = "cut_bounded"
     )]
     pub width: ControlWidth,
-    pub label: Text<I>,
+    pub label: Text,
     #[serde(default = "generic_value", skip_serializing_if = "is_generic_value")]
     pub label_format: String,
     pub start: f32,
@@ -317,7 +377,7 @@ fn positive_float<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
     }
 }
 
-impl<I: TextSerde> Validate for NumberRangeInput<I> {
+impl Validate for NumberRangeInput {
     fn validate(&self) -> Result<(), String> {
         let values = [Some(self.start), Some(self.end), self.initial];
         if let Some(value) = values
@@ -343,22 +403,21 @@ impl<I: TextSerde> Validate for NumberRangeInput<I> {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct OptionEntry<I: TextSerde = ItemHover> {
+pub struct OptionEntry {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub display: Option<Text<I>>,
+    pub display: Option<Text>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub initial: bool,
 }
 
-impl<I: TextSerde> Serialize for OptionEntry<I> {
+impl Serialize for OptionEntry {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         OptionEntry::serialize(self, s)
     }
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for OptionEntry<I> {
+impl<'de> Deserialize<'de> for OptionEntry {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = DataValue::deserialize(d)?;
         if let Some(id) = value.as_ref().as_str() {
@@ -379,8 +438,7 @@ validated_part!(SingleOptionInput);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct SingleOptionInput<I: TextSerde = ItemHover> {
+pub struct SingleOptionInput {
     pub key: InputKey,
     #[serde(
         default,
@@ -388,13 +446,13 @@ pub struct SingleOptionInput<I: TextSerde = ItemHover> {
         deserialize_with = "cut_bounded"
     )]
     pub width: ControlWidth,
-    pub options: NonEmpty<OptionEntry<I>>,
-    pub label: Text<I>,
+    pub options: NonEmpty<OptionEntry>,
+    pub label: Text,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub label_visible: bool,
 }
 
-impl<I: TextSerde> Validate for SingleOptionInput<I> {
+impl Validate for SingleOptionInput {
     fn validate(&self) -> Result<(), String> {
         if self
             .options
@@ -430,8 +488,7 @@ validated_part!(TextInput);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct TextInput<I: TextSerde = ItemHover> {
+pub struct TextInput {
     pub key: InputKey,
     #[serde(
         default,
@@ -439,7 +496,7 @@ pub struct TextInput<I: TextSerde = ItemHover> {
         deserialize_with = "cut_bounded"
     )]
     pub width: ControlWidth,
-    pub label: Text<I>,
+    pub label: Text,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub label_visible: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -454,7 +511,7 @@ pub struct TextInput<I: TextSerde = ItemHover> {
     pub multiline: Option<Multiline>,
 }
 
-impl<I: TextSerde> Validate for TextInput<I> {
+impl Validate for TextInput {
     fn validate(&self) -> Result<(), String> {
         let length = self.initial.encode_utf16().count();
         if i64::try_from(length).is_ok_and(|length| length > i64::from(self.max_length.0)) {
@@ -466,12 +523,11 @@ impl<I: TextSerde> Validate for TextInput<I> {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::input_control_type_keys::InputControlType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub enum Input<I: TextSerde = ItemHover> {
-    Boolean(BooleanInput<I>),
-    NumberRange(NumberRangeInput<I>),
-    SingleOption(SingleOptionInput<I>),
-    Text(TextInput<I>),
+pub enum Input {
+    Boolean(BooleanInput),
+    NumberRange(NumberRangeInput),
+    SingleOption(SingleOptionInput),
+    Text(TextInput),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -479,24 +535,24 @@ pub enum Input<I: TextSerde = ItemHover> {
 pub struct CommandTemplate(String);
 
 fn check_template(input: &str) -> Result<(), String> {
-    let mut start = 0;
-    let mut cursor = 0;
-    while let Some(found) = input[cursor..].find('$').map(|at| at + cursor) {
-        if input.as_bytes().get(found + 1) == Some(&b'(') {
-            let Some(end) = input[found + 1..].find(')').map(|at| at + found + 1) else {
-                return Err("Unterminated macro variable".into());
-            };
-            let name = &input[found + 2..end];
-            if !is_variable_name(name) {
-                return Err(format!("Invalid macro variable name '{name}'"));
+    let mut rest = input;
+    let mut variables = false;
+    while let Some((_, after)) = rest.split_once('$') {
+        rest = match after.strip_prefix('(') {
+            Some(macro_body) => {
+                let Some((name, tail)) = macro_body.split_once(')') else {
+                    return Err("Unterminated macro variable".into());
+                };
+                if !is_variable_name(name) {
+                    return Err(format!("Invalid macro variable name '{name}'"));
+                }
+                variables = true;
+                tail
             }
-            start = end + 1;
-            cursor = start;
-        } else {
-            cursor = found + 1;
-        }
+            None => after,
+        };
     }
-    if start == 0 {
+    if !variables {
         return Err("No variables in macro".into());
     }
     Ok(())
@@ -528,12 +584,12 @@ pub enum DynamicAction {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Action<I: TextSerde = ItemHover> {
-    Static(ClickEvent<I>),
+pub enum Action {
+    Static(ClickEvent),
     Dynamic(DynamicAction),
 }
 
-impl<I: TextSerde> Serialize for Action<I> {
+impl Serialize for Action {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         match self {
             Action::Dynamic(action) => action.serialize(s),
@@ -560,7 +616,7 @@ impl<I: TextSerde> Serialize for Action<I> {
     }
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for Action<I> {
+impl<'de> Deserialize<'de> for Action {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let mut value = DataValue::deserialize(d)?;
         let kind = value
@@ -591,11 +647,10 @@ impl<'de, I: TextSerde> Deserialize<'de> for Action<I> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub struct ActionButton<I: TextSerde = ItemHover> {
-    pub label: Text<I>,
+pub struct ActionButton {
+    pub label: Text,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tooltip: Option<Text<I>>,
+    pub tooltip: Option<Text>,
     #[serde(
         default,
         skip_serializing_if = "is_default",
@@ -603,10 +658,10 @@ pub struct ActionButton<I: TextSerde = ItemHover> {
     )]
     pub width: ButtonWidth,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action: Option<Action<I>>,
+    pub action: Option<Action>,
 }
 
-fn ok_button<I: TextSerde>() -> ActionButton<I> {
+fn ok_button() -> ActionButton {
     ActionButton {
         label: Text::translate("gui.ok", Vec::new()),
         tooltip: None,
@@ -615,35 +670,44 @@ fn ok_button<I: TextSerde>() -> ActionButton<I> {
     }
 }
 
-fn is_ok_button<I: TextSerde>(button: &ActionButton<I>) -> bool {
+fn is_ok_button(button: &ActionButton) -> bool {
     *button == ok_button()
+}
+
+fn is_bare<T>(body: &CompactList<T>) -> bool {
+    body.0.is_empty()
 }
 
 macro_rules! dialog_type {
     ($name:ident { $($field:tt)* }) => {
-        validated_part!($name);
+        validated_dialog!($name);
 
                 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        #[serde(remote = "Self")]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-        pub struct $name<I: TextSerde = ItemHover> {
-            pub title: Text<I>,
+        #[serde(
+            remote = "Self",
+            bound(
+                serialize = "C: Serialize",
+                deserialize = "C: Deserialize<'de>"
+            )
+        )]
+        pub struct $name<C = NbtCompound> {
+            pub title: Text,
             #[serde(default, skip_serializing_if = "Option::is_none")]
-            pub external_title: Option<Text<I>>,
+            pub external_title: Option<Text>,
             #[serde(default = "default_true", skip_serializing_if = "is_true")]
             pub can_close_with_escape: bool,
             #[serde(default = "default_true", skip_serializing_if = "is_true")]
             pub pause: bool,
             #[serde(default, skip_serializing_if = "is_default")]
             pub after_action: AfterAction,
-            #[serde(default, skip_serializing_if = "is_default")]
-            pub body: CompactList<DialogBody<I>>,
+            #[serde(default, skip_serializing_if = "is_bare")]
+            pub body: CompactList<DialogBody<C>>,
             #[serde(default, skip_serializing_if = "Vec::is_empty")]
-            pub inputs: Vec<Input<I>>,
+            pub inputs: Vec<Input>,
             $($field)*
         }
 
-        impl<I: TextSerde> Validate for $name<I> {
+        impl<C> Validate for $name<C> {
             fn validate(&self) -> Result<(), String> {
                 if self.pause && !self.after_action.unpauses() {
                     return Err(
@@ -659,25 +723,25 @@ macro_rules! dialog_type {
 
 dialog_type!(Notice {
     #[serde(default = "ok_button", skip_serializing_if = "is_ok_button")]
-    pub action: ActionButton<I>,
+    pub action: ActionButton,
 });
 
 dialog_type!(Confirmation {
-    pub yes: ActionButton<I>,
-    pub no: ActionButton<I>,
+    pub yes: ActionButton,
+    pub no: ActionButton,
 });
 
 dialog_type!(MultiAction {
-    pub actions: NonEmpty<ActionButton<I>>,
+    pub actions: NonEmpty<ActionButton>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exit_action: Option<ActionButton<I>>,
+    pub exit_action: Option<ActionButton>,
     #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub columns: Columns,
 });
 
 dialog_type!(ServerLinks {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exit_action: Option<ActionButton<I>>,
+    pub exit_action: Option<ActionButton>,
     #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub columns: Columns,
     #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
@@ -685,9 +749,9 @@ dialog_type!(ServerLinks {
 });
 
 dialog_type!(DialogList {
-    pub dialogs: DialogSet<I>,
+    pub dialogs: DialogSet,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exit_action: Option<ActionButton<I>>,
+    pub exit_action: Option<ActionButton>,
     #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
     pub columns: Columns,
     #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
@@ -696,37 +760,36 @@ dialog_type!(DialogList {
 
 #[data_value(registry = mcrs_minecraft_item_component_key::dialog_type_keys::DialogType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(bound(serialize = "I: TextSerde", deserialize = "I: TextSerde"))]
-pub enum Dialog<I: TextSerde = ItemHover> {
-    Notice(Notice<I>),
-    Confirmation(Confirmation<I>),
-    MultiAction(MultiAction<I>),
-    ServerLinks(ServerLinks<I>),
-    DialogList(DialogList<I>),
+pub enum Dialog<C = NbtCompound> {
+    Notice(Notice<C>),
+    Confirmation(Confirmation<C>),
+    MultiAction(MultiAction<C>),
+    ServerLinks(ServerLinks<C>),
+    DialogList(DialogList<C>),
 }
 
-impl<I: TextSerde> Dialog<I> {
+impl<C> Dialog<C> {
     pub fn try_for_each_part<E>(
-        &self,
-        visit: &mut impl FnMut(DialogPart<'_, I>) -> Result<(), E>,
+        &mut self,
+        visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
     ) -> Result<(), E> {
         match self {
             Dialog::Notice(dialog) => {
                 walk_header(
-                    &dialog.title,
-                    &dialog.external_title,
-                    &dialog.body,
-                    &dialog.inputs,
+                    &mut dialog.title,
+                    &mut dialog.external_title,
+                    &mut dialog.body,
+                    &mut dialog.inputs,
                     visit,
                 )?;
                 dialog.action.walk(visit)
             }
             Dialog::Confirmation(dialog) => {
                 walk_header(
-                    &dialog.title,
-                    &dialog.external_title,
-                    &dialog.body,
-                    &dialog.inputs,
+                    &mut dialog.title,
+                    &mut dialog.external_title,
+                    &mut dialog.body,
+                    &mut dialog.inputs,
                     visit,
                 )?;
                 dialog.yes.walk(visit)?;
@@ -734,41 +797,41 @@ impl<I: TextSerde> Dialog<I> {
             }
             Dialog::MultiAction(dialog) => {
                 walk_header(
-                    &dialog.title,
-                    &dialog.external_title,
-                    &dialog.body,
-                    &dialog.inputs,
+                    &mut dialog.title,
+                    &mut dialog.external_title,
+                    &mut dialog.body,
+                    &mut dialog.inputs,
                     visit,
                 )?;
                 dialog
                     .actions
                     .0
-                    .iter()
-                    .chain(&dialog.exit_action)
+                    .iter_mut()
+                    .chain(&mut dialog.exit_action)
                     .try_for_each(|button| button.walk(visit))
             }
             Dialog::ServerLinks(dialog) => {
                 walk_header(
-                    &dialog.title,
-                    &dialog.external_title,
-                    &dialog.body,
-                    &dialog.inputs,
+                    &mut dialog.title,
+                    &mut dialog.external_title,
+                    &mut dialog.body,
+                    &mut dialog.inputs,
                     visit,
                 )?;
                 dialog
                     .exit_action
-                    .iter()
+                    .iter_mut()
                     .try_for_each(|button| button.walk(visit))
             }
             Dialog::DialogList(dialog) => {
                 walk_header(
-                    &dialog.title,
-                    &dialog.external_title,
-                    &dialog.body,
-                    &dialog.inputs,
+                    &mut dialog.title,
+                    &mut dialog.external_title,
+                    &mut dialog.body,
+                    &mut dialog.inputs,
                     visit,
                 )?;
-                match &dialog.dialogs {
+                match &mut dialog.dialogs {
                     DialogSet::Tag(tag) => visit(DialogPart::Tag(tag))?,
                     DialogSet::List(dialogs) => {
                         for dialog in dialogs {
@@ -778,63 +841,66 @@ impl<I: TextSerde> Dialog<I> {
                 }
                 dialog
                     .exit_action
-                    .iter()
+                    .iter_mut()
                     .try_for_each(|button| button.walk(visit))
             }
         }
     }
 }
 
-fn walk_header<I: TextSerde, E>(
-    title: &Text<I>,
-    external_title: &Option<Text<I>>,
-    body: &CompactList<DialogBody<I>>,
-    inputs: &[Input<I>],
-    visit: &mut impl FnMut(DialogPart<'_, I>) -> Result<(), E>,
+fn walk_header<C, E>(
+    title: &mut Text,
+    external_title: &mut Option<Text>,
+    body: &mut CompactList<DialogBody<C>>,
+    inputs: &mut [Input],
+    visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
 ) -> Result<(), E> {
     visit(DialogPart::Text(title))?;
     if let Some(title) = external_title {
         visit(DialogPart::Text(title))?;
     }
-    for element in &body.0 {
+    for element in &mut body.0 {
         match element {
             DialogBody::Item(body) => {
-                visit(DialogPart::Item(&body.item))?;
-                if let Some(description) = &body.description {
-                    visit(DialogPart::Text(&description.0.contents))?;
+                visit(DialogPart::Item(&mut body.item.stack))?;
+                if let Some(description) = &mut body.description {
+                    visit(DialogPart::Text(&mut description.0.contents))?;
                 }
             }
-            DialogBody::PlainMessage(message) => visit(DialogPart::Text(&message.contents))?,
+            DialogBody::PlainMessage(message) => visit(DialogPart::Text(&mut message.contents))?,
         }
     }
     for input in inputs {
         match input {
-            Input::Boolean(input) => visit(DialogPart::Text(&input.label))?,
-            Input::NumberRange(input) => visit(DialogPart::Text(&input.label))?,
+            Input::Boolean(input) => visit(DialogPart::Text(&mut input.label))?,
+            Input::NumberRange(input) => visit(DialogPart::Text(&mut input.label))?,
             Input::SingleOption(input) => {
-                visit(DialogPart::Text(&input.label))?;
+                visit(DialogPart::Text(&mut input.label))?;
                 for display in input
                     .options
                     .0
-                    .iter()
-                    .filter_map(|option| option.display.as_ref())
+                    .iter_mut()
+                    .filter_map(|option| option.display.as_mut())
                 {
                     visit(DialogPart::Text(display))?;
                 }
             }
-            Input::Text(input) => visit(DialogPart::Text(&input.label))?,
+            Input::Text(input) => visit(DialogPart::Text(&mut input.label))?,
         }
     }
     Ok(())
 }
 
-impl<I: TextSerde> ActionButton<I> {
-    fn walk<E>(&self, visit: &mut impl FnMut(DialogPart<'_, I>) -> Result<(), E>) -> Result<(), E> {
-        visit(DialogPart::Text(&self.label))?;
-        if let Some(tooltip) = &self.tooltip {
+impl ActionButton {
+    fn walk<E>(
+        &mut self,
+        visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
+    ) -> Result<(), E> {
+        visit(DialogPart::Text(&mut self.label))?;
+        if let Some(tooltip) = &mut self.tooltip {
             visit(DialogPart::Text(tooltip))?;
         }
-        match &self.action {
+        match &mut self.action {
             Some(Action::Static(event)) => visit(DialogPart::Click(event)),
             Some(Action::Dynamic(_)) | None => Ok(()),
         }

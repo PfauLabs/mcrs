@@ -13,12 +13,10 @@ use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
 use mcrs_minecraft_instrument::InstrumentValue;
-use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::ResolvedDialog;
 use mcrs_minecraft_item_shape_codec::{Action, DialogBody, Input};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{
     ClientPacks, Declaration, Diagnostic, IdSet, Registries, Resolve, Resolver, Stage,
 };
@@ -649,17 +647,17 @@ fn every_dialog_type_round_trips() {
     );
     assert_samples_round_trip(
         "minecraft:dialog_body_type",
-        round_trip_read::<DialogBody<ItemValue<Named>>>,
+        round_trip_read::<DialogBody>,
         BODY_SAMPLES,
     );
     assert_samples_round_trip(
         "minecraft:input_control_type",
-        round_trip_read::<Input<ItemValue<Named>>>,
+        round_trip_read::<Input>,
         INPUT_SAMPLES,
     );
     assert_samples_round_trip(
         "minecraft:dialog_action_type",
-        round_trip_read::<Action<ItemValue<Named>>>,
+        round_trip_read::<Action>,
         ACTION_SAMPLES,
     );
 
