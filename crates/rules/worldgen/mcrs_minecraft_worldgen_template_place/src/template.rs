@@ -62,13 +62,7 @@ impl AppendLoot {
     fn apply(&self, rng: &mut LegacyRandom, pos: IVec3, held: &mut Option<SavedBlockEntity>) {
         let seed = rng.next_java_long();
         if let Some(entity) = held {
-            let appended = entity.change(|typed| {
-                if let Some((table, held)) = typed.loot_mut() {
-                    *table = Some(self.loot_table.clone());
-                    *held = seed;
-                }
-            });
-            if let Err(error) = appended {
+            if let Err(error) = entity.set_loot(self.loot_table.clone(), seed) {
                 tracing::warn!(%error, "a loot table was not appended");
             }
             return;
@@ -81,7 +75,7 @@ impl AppendLoot {
         compound.put_string("LootTable", self.loot_table.clone());
         compound.put_long("LootTableSeed", seed);
         *held = Some(
-            SavedBlockEntity::read(compound, JigsawFront::default())
+            SavedBlockEntity::read(compound, |_| JigsawFront::default())
                 .unwrap_or_else(|undecodable| undecodable.kept),
         );
     }
@@ -784,16 +778,14 @@ pub fn place_template<W: WorldGenVolume>(
                 .then(|| site.rng.next_java_long());
             if !entity.is_opaque() {
                 let mut placed = entity.clone();
-                let moved = placed.change(|typed| {
-                    typed.set_position(pos);
-                    if let (Some(seed), Some((Some(_), held))) = (seed, typed.loot_mut()) {
-                        *held = seed;
-                    }
-                });
-                match moved {
-                    Ok(()) => site.place_block_entity(pos, placed),
-                    Err(error) => tracing::warn!(%error, "a block entity was not placed"),
+                placed.set_position(pos);
+                let table = placed.saved().get_string("LootTable").map(str::to_owned);
+                if let (Some(seed), Some(table)) = (seed, table)
+                    && let Err(error) = placed.set_loot(table, seed)
+                {
+                    tracing::warn!(%error, "a loot table seed was not set");
                 }
+                site.place_block_entity(pos, placed);
             }
         }
         if let Some(previous) = previous {
@@ -1002,7 +994,7 @@ mod tests {
             nbt.put_int(axis, i32::from(at));
         }
         let entity =
-            SavedBlockEntity::read(nbt, mcrs_minecraft_block_entity::JigsawFront::default())
+            SavedBlockEntity::read(nbt, |_| mcrs_minecraft_block_entity::JigsawFront::default())
                 .unwrap();
         (block, entity)
     }
@@ -1066,7 +1058,7 @@ mod tests {
         let placed = place_into(p, &mut region, &mut rng, &mut Vec::new());
         let block_entities = std::mem::take(&mut region.block_entities)
             .iter()
-            .map(|entity| entity.typed().unwrap().clone())
+            .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
             .collect();
         (region, block_entities, rng, placed)
     }

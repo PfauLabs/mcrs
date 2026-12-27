@@ -548,18 +548,18 @@ mod tests {
         let typed: Vec<_> = volume
             .block_entities
             .iter()
-            .map(|held| held.typed())
+            .map(|held| TypedBlockEntity::from_compound(held.saved()).unwrap())
             .collect();
         assert_eq!(
             typed,
-            vec![Some(&TypedBlockEntity::EndGateway(EndGatewayData {
+            vec![TypedBlockEntity::EndGateway(EndGatewayData {
                 x: 0,
                 y: 0,
                 z: 0,
                 age: 0,
                 exit_portal: Some([100, 50, 0]),
                 exact_teleport: true,
-            }))]
+            })]
         );
     }
 

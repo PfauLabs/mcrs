@@ -164,7 +164,7 @@ fn template_entity(
         Some((Direction::Up | Direction::Down, _)) => JigsawFront::Vertical,
         _ => JigsawFront::Horizontal,
     };
-    let entity = SavedBlockEntity::read(compound, front).map_err(|undecodable| {
+    let entity = SavedBlockEntity::read(compound, |_| front).map_err(|undecodable| {
         TemplateError::BlockEntity {
             id: id.clone(),
             pos,

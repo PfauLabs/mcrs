@@ -491,6 +491,8 @@ Confidence: medium.
 - **Block items:** `minecraft:golden_dandelion` maps to `minecraft:dandelion`, the item of the
   substitute block.
 - **Components:** as TR777-SUB-003. The default components of the two items have the same types.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 
 Provenance: `black_box_confirmed` for the defaults (`assets/mcrs/protocol_translation/775/item_defaults.json`,
 `assets/mcrs/protocol_translation/774/item_defaults.json`), `design` for the map. Kind: semantic. Confidence:

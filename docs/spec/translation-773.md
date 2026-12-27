@@ -882,6 +882,8 @@ Kind: semantic. Confidence: low.
 
 - **Components:** the client takes the default components from the substitute item. The patch of
   the stack maps by section 8.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Spear:** the client of 773 starts a use when the player holds the use key with a trident. It
   sends `player_action` with the action "release use item" when the player releases the key. A
   spear of 774 also charges while the player holds the use key.

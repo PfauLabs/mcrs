@@ -575,8 +575,8 @@ progress. Kind: semantic. Confidence: medium.
   substitute. An example is the stack size 1 of a harness and of a disc.
 - **Where:** the items "Nested stacks", "Other stacks" and "No default values" of TR775-SUB-013
   apply. A stack in NBT gets only the key of the substitute and TR770-ITEM-006.
-- **Cooldown group:** the String key of `cooldown` maps by the first table when it is a source-only
-  item key.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Experiment, client join, 770 form:** the 1.21.5 client stays with a leather horse armour that
   has a value of `minecraft:equippable` with the model of a harness and a colour. It stays with a
   stack that names its song by key.
@@ -864,7 +864,7 @@ Provenance: `black_box_confirmed` (packet sweeps, `registries.json` of both fold
 |--------|------|
 | `registry_data`, `update_tags`, `select_known_packs` | section 2 |
 | `show_dialog`, `clear_dialog` | section 3 |
-| `cooldown` | TR770-SUB-002 |
+| `cooldown` | TR770-SUB-002; `translation-nbt.md`, TRN-NBT-006 |
 | `sound`, `sound_entity`, `stop_sound` | TR770-SUB-004, TR770-SUB-005 |
 | `update_attributes` | TR770-SUB-006, TR770-ENT-004 |
 | `award_stats` | TR770-SUB-007 |

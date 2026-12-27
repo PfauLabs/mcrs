@@ -13,7 +13,6 @@ use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_region_file::{RecordRead, RegionError, RegionErrorKind, StoredRecord};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
@@ -164,8 +163,8 @@ pub(crate) fn stored(
     column.last_update = chunk.last_update;
     column.sections = dense_sections(sections, layout, absent_biome)?;
     for compound in chunk.block_entities {
-        let front = jigsaw_front(&column, chunk.pos, blocks, &compound);
-        let mut entity = SavedBlockEntity::read(compound, front).unwrap_or_else(|undecodable| {
+        let front = |at| jigsaw_front(&column, chunk.pos, blocks, at);
+        let entity = SavedBlockEntity::read(compound, front).unwrap_or_else(|undecodable| {
             let Undecodable { error, kept } = *undecodable;
             tracing::warn!(
                 id = kept.saved().get_string("id"),
@@ -177,7 +176,6 @@ pub(crate) fn stored(
             );
             kept
         });
-        entity.release();
         column.block_entities.push(entity);
     }
     column.retrogen = chunk.retrogen;
@@ -193,16 +191,9 @@ fn jigsaw_front(
     column: &StoredColumn,
     pos: ColumnPos,
     blocks: &Blocks,
-    compound: &NbtCompound,
+    at: Option<BlockPos>,
 ) -> JigsawFront {
-    let (Some(x), Some(y), Some(z)) = (
-        compound.get_int("x"),
-        compound.get_int("y"),
-        compound.get_int("z"),
-    ) else {
-        return JigsawFront::default();
-    };
-    let Some(state) = column.block_state(pos, BlockPos::new(x, y, z)) else {
+    let Some(state) = at.and_then(|at| column.block_state(pos, at)) else {
         return JigsawFront::default();
     };
     match blocks

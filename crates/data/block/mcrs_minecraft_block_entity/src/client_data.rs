@@ -541,25 +541,30 @@ impl Rule {
 #[must_use]
 pub fn client_data(
     kind: BlockEntityType,
-    mut saved: NbtCompound,
+    saved: &NbtCompound,
     phase: TrialSpawnerPhase,
 ) -> NbtCompound {
     let sent = row_of(kind).sent;
-    saved.child_tags.retain(|(name, tag)| {
-        sent.iter()
+    let mut data = NbtCompound::new();
+    for (name, tag) in &saved.child_tags {
+        if sent
+            .iter()
             .any(|key| key.name == name && key.rule.sends(tag, phase))
-    });
+        {
+            data.put(name, tag.clone());
+        }
+    }
     for key in sent {
         let tag = match key.rule {
             Rule::Always(Fill::Compound) => NbtTag::Compound(NbtCompound::new()),
             Rule::Active(_) if phase == TrialSpawnerPhase::Active => NbtTag::Long(0),
             _ => continue,
         };
-        if saved.get(key.name).is_none() {
-            saved.child_tags.push((key.name.into(), tag));
+        if data.get(key.name).is_none() {
+            data.put(key.name, tag);
         }
     }
-    saved
+    data
 }
 
 #[must_use]

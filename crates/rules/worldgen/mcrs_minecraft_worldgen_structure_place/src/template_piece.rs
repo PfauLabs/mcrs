@@ -45,13 +45,7 @@ pub fn seed_container_loot<W: WorldGenVolume>(
         return;
     }
     let seed = site.rng.next_java_long();
-    let seeded = entity.change(|typed| {
-        if let Some((table, held)) = typed.loot_mut() {
-            *table = Some(loot_table.to_string());
-            *held = seed;
-        }
-    });
-    if let Err(error) = seeded {
+    if let Err(error) = entity.set_loot(loot_table.to_string(), seed) {
         tracing::warn!(%error, "the loot table of a container was not set");
     }
 }

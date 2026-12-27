@@ -895,7 +895,7 @@ mod exhaustive {
                 );
                 let entities = std::mem::take(&mut region.block_entities)
                     .iter()
-                    .map(|entity| entity.typed().unwrap().clone())
+                    .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
                     .collect::<Vec<_>>();
                 let outcome = Outcome {
                     placed,
@@ -974,7 +974,7 @@ mod exhaustive {
                 );
                 let entities = std::mem::take(&mut region.block_entities)
                     .iter()
-                    .map(|entity| entity.typed().unwrap().clone())
+                    .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
                     .collect::<Vec<_>>();
                 let outcome = Outcome {
                     placed,
@@ -1067,7 +1067,7 @@ mod exhaustive {
                     placed,
                     entities: std::mem::take(&mut region.block_entities)
                         .iter()
-                        .map(|entity| entity.typed().unwrap().clone())
+                        .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
                         .collect::<Vec<_>>(),
                     writes: region.writes,
                     rng: [rng.next_java_long(), rng.next_java_long()],

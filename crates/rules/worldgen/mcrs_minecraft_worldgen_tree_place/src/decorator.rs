@@ -777,7 +777,7 @@ mod tests {
         assert_eq!(actual, replay, "draw sequence");
         let block_entities = std::mem::take(&mut volume.block_entities)
             .iter()
-            .map(|entity| entity.typed().unwrap().clone())
+            .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
             .collect();
         Placed {
             volume,

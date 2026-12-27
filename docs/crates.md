@@ -63,7 +63,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
-- `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, object-only values, values of either of two forms and the default checks
+- `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, object-only values, values of either of two forms, a registry reference or inline value and the default checks
 - `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, a look, the point that it starts from and the relative flags of a teleport, heightmap names, the main arm, the limit of a view distance, the difficulty and its settings, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version, and what a test or a tool needs from its machine: the workspace root and a free port
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
@@ -98,7 +98,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### block
 
 - `mcrs_minecraft_block`: Block and fluid definitions, block tags, map colours and the side height of a wall side
-- `mcrs_minecraft_block_entity`: Block entities in the typed shape the save, the chunk packet and the anvil reader share
+- `mcrs_minecraft_block_entity`: Block entities as the saved compound with a typed view of it, which the save, the chunk packet and the anvil reader share
 - `mcrs_minecraft_block_key`: The keys of the block, fluid, block entity and game event registries and of their tags
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
 
@@ -155,8 +155,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
 - `mcrs_minecraft_item_predicate`: The item predicate and the data component predicates, baked from their saved form and matched against an item stack
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
-- `mcrs_minecraft_item_shape`: The shape of each item component type as data, and the check of a wire value by its shape
-- `mcrs_minecraft_item_shape_codec`: The saved and the wire codecs of an item component value, read and written by its shape
+- `mcrs_minecraft_item_shape`: The shape of each item component type as data for the native protocol and each older one, and the check of a wire value by its shape
+- `mcrs_minecraft_item_shape_codec`: The saved and the wire codecs of an item component value, read and written by its shape, and the walk that rewrites a saved value in place
 - `mcrs_minecraft_item_stack`: The kind, count, patch and prototype of an item stack, and the typed views of its components
 - `mcrs_minecraft_item_stack_hash`: The hash of an item stack and of each item component, and the match of a hashed stack
 - `mcrs_minecraft_item_stack_saved`: The saved form of an item stack and of each item component
@@ -195,7 +195,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_protocol_translation_776`: The translation hop between protocol 777 and protocol 776 of Minecraft: Java Edition: the rules of each changed packet in both directions, configuration, chunks, commands, entities, particles, item stacks and the data of the hop
 - `mcrs_minecraft_protocol_translation_777`: The translation hop between protocol 778 and protocol 777 of Minecraft: Java Edition: the rules of each changed packet in both directions, chunks, configuration, item stacks and the data of the hop
 - `mcrs_minecraft_protocol_translation_core`: The engine of the translation between the protocol schemas of Minecraft: Java Edition: schema identity, id remaps, translation plans, the sink and its budget and the session state
-- `mcrs_minecraft_protocol_translation_rules`: The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, object text content, particles, saved entries, chunk sections, sound holders, tag joins and the item stack walks
+- `mcrs_minecraft_protocol_translation_rules`: The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, the NBT rule table with its walks over texts and saved values, particles, chunk sections, sound holders, tag joins and the item stack walks
 
 ### recipe
 

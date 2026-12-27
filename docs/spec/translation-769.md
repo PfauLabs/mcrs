@@ -465,8 +465,9 @@ the substitute block has no block entity. Kind: wire. Confidence: high.
 | `minecraft:blue_egg`, `minecraft:brown_egg` | `minecraft:egg` |
 
 - **Places:** each item stack (TR769-ITEM-001), each id set of items, each slot display, the
-  property sets of `update_recipes`, and the group of `cooldown`. The group is a String. It maps
-  only when it is the key of a source-only item.
+  property sets of `update_recipes`, and each cooldown group.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Repeated id:** when two ids of one id set or one list map to the same id, the hop keeps the
   first one only.
 - **Up hop:** the up hop never makes a source-only item. The item of a creative stack stays the
@@ -638,7 +639,7 @@ Provenance: `black_box_confirmed` (base capture, packet sweeps). Kind: wire. Con
 | `block_entity_data` | TR769-SUB-002, TR769-NBT-001 |
 | `sound`, `sound_entity`, `stop_sound` | TR769-SUB-005 |
 | `level_particles`, `explode` | TR769-SUB-005, TR769-SUB-006 |
-| `cooldown` | TR769-SUB-003 |
+| `cooldown` | TR769-SUB-003; `translation-nbt.md`, TRN-NBT-006 |
 | `container_set_content`, `container_set_slot`, `set_cursor_item`, `set_player_inventory`, `merchant_offers` | section 8 |
 | `boss_event`, `command_suggestions`, `disconnect`, `disguised_chat`, `map_item_data`, `open_screen`, `player_combat_kill`, `player_info_update`, `resource_pack_push`, `server_data`, `server_links`, `set_action_bar_text`, `set_objective`, `set_score`, `set_subtitle_text`, `set_title_text`, `system_chat`, `tab_list` | TR769-TXT-001 |
 | `commands` | TR769-CMD-001 |
@@ -1058,6 +1059,7 @@ Kind: wire. Confidence: high.
 | `use_remainder`, `charged_projectiles`, `bundle_contents`, `container` | each stack, by this section |
 | `consumable`, `death_protection` | the holder of each sound, by TR769-SUB-005 |
 | `repairable`, `pot_decorations` | each item id, by TR769-SUB-003 |
+| `use_cooldown` | the group, by `translation-nbt.md`, TRN-NBT-006 |
 | `debug_stick_state` | by `translation-nbt.md`, TRN-NBT-005. The one rename of this hop: for `minecraft:creaking_heart`, the property `creaking_heart_state` becomes `active`. |
 | `block_state` | the entry `creaking_heart_state` becomes `active`: `awake` gives `true`, and each other value gives `false` |
 | `lock` | an item predicate in NBT, by TR769-ITEM-008 |

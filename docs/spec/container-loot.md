@@ -134,8 +134,8 @@ A failure of the decode has this result for each carrier of the compound:
 
 | Carrier | Result |
 |---------|--------|
-| a block entity of a saved chunk | the column cannot be decoded. Its region is quarantined, and the column reads as missing (SAVE-QUARANTINE-001) |
-| a block entity of a template | the template does not load. `place template` that names it fails with `commands.place.template.invalid`. The load mode of a structure block that names it shows `structure_block.load_not_found`. No block changes |
+| a block entity of a saved chunk | the column loads. The compound is a kept entry: it gives no block entity, and the next save has it (`persistence.md`, SAVE-CHUNK-001) |
+| a block entity of a template | the template loads, and each placement puts the block. The compound is a kept entry at the position of the block (CTL-GEN-004) |
 | the compound of a command, for example `data merge`, `setblock`, `fill` or `summon` | the command fails with an error. No block and no entity changes |
 | `minecraft:block_entity_data` of a stack (CTL-HLD-003, CTL-GEN-003) | the player places the block, and the block entity does not get the data of the component. The other components of the stack apply as PLC-INV-008 of `block-placing.md` states |
 
@@ -401,14 +401,15 @@ its blocks in this order:
 In each group, the order is ascending by `y`, then by `x`, then by `z`, in the coordinates of the
 template before the rotation. The block entity of a block with a compound can be a loot container.
 For each such block that the placement puts, the placement takes one 64-bit draw from its
-generator. The draw replaces the field `LootTableSeed` of the compound. Then the block entity loads
-the compound (CTL-HLD-002). Thus:
+generator. In a compound with `LootTable`, the draw replaces the field `LootTableSeed`. Then the block
+entity loads the compound (CTL-HLD-002, CTL-GEN-004). Thus:
 
 - a compound with `LootTable` gives an unrolled container with the table of the compound and a new
   seed. The vanilla templates give tables to chests, barrels, dispensers and decorated pots
   (section 0.3);
 - a compound without `LootTable` gives no table, but it still takes its draw. That draw changes
   the seeds of the later containers of the placement;
+- a compound that does not decode also takes its draw;
 - a block that the placement does not put takes no draw. Such a block is outside the bounding box
   of the placement, or outside the build height, or a processor removes it.
 
@@ -440,6 +441,35 @@ table reference and a seed directly, with the fields of CTL-HLD-002:
 A compound with `LootTable` and without `LootTableSeed` gives the seed 0. Thus each chest that
 `setblock` places with only `LootTable` rolls from a keyed stream (CTL-ROL-007).
 
+**CTL-GEN-004** (`black_box_confirmed` for the type and the file with no template, `design` for the
+kept entry, semantic, confidence high). A template can come from a data pack, and its compounds can
+hold each NBT value. No compound of a block fails the template or stops the start of the server.
+
+- **Type:** the block that the placement puts gives the block entity type. The fields `id`, `x`, `y`
+  and `z` of the compound have no effect. Thus a compound with no `id`, or with an unknown `id`, loads
+  as each other compound of that block.
+- **Block with no block entity:** the compound has no effect.
+- **Kept entry:** the server puts the block, and the compound is a kept entry of `persistence.md`,
+  SAVE-CHUNK-001, in two cases. The compound does not decode for the type, or the server does not
+  support the type. The kept entry has the `id` of the type and the position of the placed block.
+  Each other key is as in the template, with the seed of CTL-GEN-002.
+- **Log:** the server logs one warning for each compound that does not decode, when it reads the
+  template. The warning has the key of the template, the type, the position in the template and the
+  error.
+- **File with no template:** when the server cannot read the file, it logs an error with the key.
+  The template then does not exist.
+  - `place template` fails with `commands.place.template.invalid`. The load mode of a structure block
+    shows `structure_block.load_not_found`.
+  - An element of a template pool that names it places nothing. The structure keeps its other pieces,
+    and the server starts.
+  - A structure type can name a template itself, and not through a pool. `docs/structures.md`, T6,
+    gives the result for such a template.
+
+Reason for one rule: a compound that does not decode has the same result in a template and in a saved
+chunk. The owner of the data finds the value in the log and in the save, and the world loads.
+SAVE-DEV-022 records the reference. Evidence:
+`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`.
+
 ## 5. Intentional deviations, unresolved items
 
 ### 5.1 Intentional deviations
@@ -466,10 +496,13 @@ A compound with `LootTable` and without `LootTableSeed` gives the seed 0. Thus e
 - **Reference**: the load ignores the stacks of a compound with `LootTable` and a non-empty `Items`
   list or a stack in `item`. The container rolls its table, and the stacks are lost. The load also
   ignores `LootTableSeed` without `LootTable`, and the next save does not write it. The vanilla
-  server never writes either form.
-- **Visible to the client**: yes, only through a command, a custom template or a custom stack. A
-  `data merge`, `setblock`, `fill`, `summon` or `place template` with such a compound gives an
-  error in place of a container (CTL-HLD-002).
+  server never writes either form. It logs nothing for either form. The result is the same in a saved
+  chunk and in a template
+  (`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`).
+- **Visible to the client**: yes, only through a command, a custom template, a custom stack or a save
+  that a tool changed. A `data merge`, `setblock`, `fill` or `summon` with such a compound gives an
+  error in place of a container. In a template and in a saved chunk, the block has no block entity
+  (CTL-HLD-002).
 - **Test**: a differential test does not use such a compound.
 
 **CTL-DEV-003.**

@@ -672,6 +672,8 @@ two new families. The dripstone blocks have the look of sulfur. Kind: semantic. 
 
 - **Components:** as TR777-SUB-003. The client takes the default components from the substitute
   item. The patch maps by TR775-SUB-009 and TR775-SUB-013.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Count:** the substitutes cover each of the 31 source-only items.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registries.json`,
