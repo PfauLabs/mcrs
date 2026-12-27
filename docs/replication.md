@@ -507,7 +507,8 @@ Tracker candidates come from a per-column list of the players within view (techn
 removal pass runs only when the change counter of that list moved. Tracking ranges follow the
 category, capped by the view distance.
 
-Encryption and the socket write run on the network threads, never on the Muxer or the tick.
+The socket write runs on the network threads. Encryption runs there too, or on the background pool
+for a large batch. Neither runs on the Muxer or the tick.
 CFB8 at ~125 MB/s per core (an assumption until measured): 24–95 MB/s of egress with spread
 players needs 0.2–0.8 cores; 315–512 MB/s with all players in one crowd needs 2.5–4 cores. A
 connection gets at most one flush per tick, and none when it has nothing to send (technique).

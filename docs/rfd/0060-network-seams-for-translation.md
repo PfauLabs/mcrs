@@ -97,14 +97,17 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   another slice of the buffer counts as an owner. The bridge removes all frames when no connection
   is left.
 
-  The cache makes a frame for each form and threshold that two or more recipients want. A dispatch
-  frames at most 512 KiB of packets for translated forms and for pairs with one recipient in the
-  dispatch. The writer task frames all other packets.
+  The cache makes a frame for each form and threshold that two or more recipients want. It also
+  makes a frame of a column for one recipient. All other packets go unframed to the writer task.
+  "Compression on the background pool" says where a frame is made. Superseded on 2026-12-27: a
+  dispatch framed at most 512 KiB of packets for translated forms and for forms with one recipient.
+  That limit is gone, because the tick no longer pays for the compression.
+
   Between two ticks, no dispatch starts after the deadline of the next tick, except the one that
   each pass does first. Thus such work delays a tick by one dispatch at most.
 
   When a packet has an error that each recipient of the form meets, the cache keeps the reason of
-  the end. A frame task that stops without a result is such an error. `append_shared` ends the
+  the end. A frame task that stops without a result is such an error. The append ends the
   session with this reason and returns `FrameFailed`. The bridge counts the failure. When only the
   translation for all recipients is not possible, the packet goes unframed to its connection, and
   the transform of that connection translates it.
@@ -117,16 +120,23 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   output is the unchanged packet for each head.
   RFD 59, "A broadcast on translated connections", says which results connections share.
 
-- **Dispatch.** A dispatch has four phases, and each phase uses the compute pool.
+- **Dispatch.** A dispatch has four phases. The visit phase, the row phase and the write phase use
+  the compute pool.
   1. The visit phase counts the recipients of each form. Each lane has its own counts, and the main
      thread adds them to the cache.
   2. The row phase translates the record tables of the crowds, one time for each version. The
      lanes share the rows of one table. See "Batches of rows".
-  3. The frame phase makes all frames of the dispatch. A lane borrows the transform of a recipient
-     for each translated form, and returns it before the write phase. The first 16 recipients of the
-     forms lend in turn, thus one connection does not lend for all forms.
+  3. The frame phase runs on the main thread. It makes the small frames, and it starts a background
+     task for the others. The main thread borrows the transform of a recipient for a small
+     translated frame and returns it at once. A background task gets a clone of that transform.
   4. The write phase appends the queues of the connections. It reads the cache and does not change
-     it. A packet without a frame goes to the writer task.
+     it. A packet without a form or a second recipient
+     goes unframed to the writer task. A queue stops at a packet whose frame is
+     not made yet.
+
+  Superseded on 2026-12-27: the frame phase made all frames of the dispatch on the compute pool. The
+  first 16 recipients of the forms lent their transforms in turn. The main thread waited for the
+  slowest frame, and the compression was thus work of the tick.
 
   The main thread splits the listed connections into contiguous parts of equal work, one for each
   lane. A lane has its own buffers, telemetry and list of writer tasks to wake. The main thread adds
@@ -155,12 +165,11 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   costs 0.5 microseconds. The count does not know that a lane already holds a block, so a block
   that many viewers share has too many units.
 
-  The frame phase uses the pool for two or more frames with a cost of 32 KiB or more. The cost of a
-  frame is the size of its packets plus 64 bytes.
-
   The dispatch of a tick visits only these connections:
 
   - a connection with packets in its queue. A write that empties the queue is not a reason for a visit;
+  - a connection that waits for a shared frame, when the task of that frame ended. Such a connection
+    gets no visit for its queue before that end;
   - a connection whose last dispatch left unsent bytes or found an end;
   - a connection that is not in play, or that enters play;
   - one twentieth of all connections in each tick, by the entity index.
@@ -172,8 +181,84 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
 - **Prepared frames.** `append_prepared` queues a list of `PreparedPart`: a finished frame or records.
   Each frame is one part, because the frame hook reads one frame at a time. RFD 59, "The prepared
   configuration", states who makes them.
-- **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
-  off the tick.
+- **Outbound, stage 2.** The writer of a connection frames the packets in their wire order. Stage 2
+  runs there, off the tick. The writer runs in its network task, or in a job of the background pool
+  for a large batch.
+
+### Compression on the background pool
+
+Status on 2026-12-27: built.
+
+The dimension tick compresses nothing. The main thread compresses nothing when it has a background
+pool. The background pool is the one pool of RFD 71, section 7. Three kinds of work go to it.
+
+| Work | Goes to the background pool | Stays |
+|---|---|---|
+| Columns | all columns that the Muxer gets, in batches | nothing |
+| Shared frames | a column, a player chat message, a packet of 4 KiB or more, and each packet that the threshold compresses | other frames, on the main thread |
+| Batch of one connection | a batch with 4 KiB of work or more | smaller batches, in the network task |
+
+A small job stays, because the start of a task has a cost of its own.
+
+**Columns.** The dimension sends the encoded packet of a column. The Muxer opens the version of the
+column at once, so the log keeps each change from that moment. The Muxer divides the columns of a
+tick evenly between the threads of the pool. A task has at most 16 columns. The Muxer sends the
+columns of a tick when all tasks of that tick end. At the next send or departure, it sends the
+columns that are ready and does not wait for the others. Entity packets, block changes and
+departures never wait for a column. A block change during the compression goes to the log, and a
+player gets it one time, after the column.
+
+**Shared frames.** The main thread divides the packets of a dispatch between the threads of the
+pool. All forms of one packet are in one task, so the task unpacks a column one time. A task clones
+the transform of one recipient for each translated form. The connection thus stays free. When a
+translation of a small packet makes an output that the threshold compresses, the frame moves to a
+task.
+
+**Batch of one connection.** The work of a batch is the bytes of the packets that the threshold
+compresses. With a cipher, all bytes of the batch are work, frames that are already made included.
+The writer goes with the batch to the job. The job runs stage 2, the compression, the frame hook and
+the cipher, and gives the writer back.
+
+#### The order and the waits
+
+- A queue stops at the first packet whose frame is in work. The packets behind it stay in the queue,
+  and a disconnect also stays. The queues of other connections go on.
+- The end of a frame task wakes the main loop. The next dispatch visits only the connections that
+  wait for a frame of that task.
+- A connection has one framing job at a time. Its writer waits for the job before it takes the next
+  batch. No network thread waits.
+- The main thread never waits for a background task. It waits only for the lanes of the compute pool.
+- The wait for the pool is not a stalled socket, because the peer did not cause it.
+
+#### The failures
+
+- **The compression of a column fails.** The stream has no version. The Muxer asks the dimension
+  again only after a change of the column, because an equal column fails again. When a change arrived
+  during the compression, the Muxer asks at once. A task that ends without a result has the same
+  effect and writes an error to the log. A column that gets a first player again also causes one
+  request. The players that wait for the column continue to wait.
+- **A result is late.** A result fills only the version that it was made for. The Muxer drops the
+  result of a version that is gone.
+- **A shared frame fails, or its task ends without a result.** The session of each recipient ends
+  with the reason, as "Shared frames" says.
+- **A framing job ends without a result.** The connection of that job ends with an internal reason,
+  because the job had its writer. Other connections do not change.
+- **A connection closes during its job.** The writer has 30 s for its last packets, the disconnect
+  text included. After that time, the result of the job is dropped.
+
+#### The memory of a queue that waits
+
+A queue counts the bytes of its entries behind the frame. When these bytes and the unsent bytes of
+the connection are larger than 256 MiB, the bridge ends the connection. This is the limit of a slow
+socket. When the peer left, the queue goes.
+
+A cached entry stays while its frame is in work. The batches of rows that the queue names also stay.
+
+#### Without a background pool
+
+Each kind of work also runs without the pool. The Muxer compresses the columns at once, the main
+thread makes all frames, and the network task frames each batch. The Muxer also compresses at once
+when it runs inline.
 
 ### The life of a shared frame
 
@@ -188,6 +273,8 @@ new player. The cache keeps the frames of such a packet:
   without a use. At 20 dispatches in a second, this is one minute.
 - The cache does not keep a packet of less than 1024 bytes that had one recipient for each form,
   unless the sender declared it as held. Its frame costs less than its entry.
+- A frame with one recipient goes at the end of the dispatch in which the recipient took it.
+- An entry with a frame in work does not end.
 - A dispatch examines at most 64 kept entries. The cost of the check does not grow with the cache.
 
 ### Equal packets
@@ -208,9 +295,12 @@ The Muxer gives the bridge one batch for each world in a tick. A batch holds the
 table and one list of row numbers for all viewers. The queue entry of a viewer has the number of
 the batch and a range of that list. The entry thus copies no row.
 
-The bridge owns the batches in `PendingConnections`. It releases them at the end of the dispatch
-that follows `bridge_outbound`. That dispatch writes or drops each queue that has an entry of a
-batch. When no connection is left, the bridge releases the batches with the shared frames. An entry
+The bridge owns the batches in `PendingConnections`. At the end of a dispatch, it releases each batch
+that no queue names. A queue that waits for a shared frame can name a batch for more than one
+dispatch. The translated rows of that batch also stay. Superseded on 2026-12-27: the bridge released
+all batches at the end of the dispatch that follows `bridge_outbound`.
+
+When no connection is left, the bridge releases the batches with the shared frames. An entry
 without its batch writes nothing, and the bridge counts it as undelivered.
 
 The row phase translates a table one time for each version when both conditions hold:
@@ -261,8 +351,8 @@ Some proxies use their own layout of a compressed frame toward a server. `Upstre
 `fn` pointer that lays out each compressed frame for that proxy. FRAME-012 of
 `docs/spec/compression.md` states the result.
 
-- The hook runs in the writer task, after compression and before the cipher. The shared frames and
-  the tick do not know it.
+- The hook runs in the writer of the connection, after compression and before the cipher. The shared
+  frames and the tick do not know it.
 - The hook places the zlib stream and does not get a buffer to copy it to. A shared frame thus stays
   one allocation for all recipients. With a cipher, each connection has its own copy, as before.
 - `into_raw_connection` takes the hook. `PacketIo` does not hold it, because the packets that
@@ -347,10 +437,12 @@ the light of the version to the holders.
 
 The 64 MiB limit and the limit of a column batch count the column packets and the logged changes.
 They do not count the frames. Superseded in part by RFD 84, section 7: the 64 MiB limit counts the
-form that the edge holds, and the limit of a batch counts the unpacked packet.
+form that the edge holds, and the limit of a batch counts the unpacked packet. A column that waits
+for its compression counts with its unpacked packet.
 
 When a column does not encode, the dimension keeps it as unavailable. It tries again when the
 column enters the loaded area again, or when a player needs the column after all players left it.
+"Compression on the background pool" says what the edge does when the compression fails.
 
 ### End of a connection
 
@@ -465,3 +557,7 @@ first.
 2026-12-25: adds the runs of broadcasts, the batches of rows, the release of an ended connection and
 the phases of a dispatch. Corrects the rows of `EndpointProfile` and two objections that the code no
 longer matches. Adds the life of a shared frame and the equal packets.
+
+2026-12-27: adds "Compression on the background pool". The compression leaves the tick and the
+dispatch. The limit of 512 KiB for each dispatch and the frame phase on the compute pool are
+superseded.

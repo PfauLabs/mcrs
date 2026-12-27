@@ -130,12 +130,19 @@ The edge holds a column version as a `PackedPacket`, one frame of the newest pro
 compressed when the server uses compression. It is plain when the server does not. The edge holds
 only this copy. A client without compression thus gets the plain frame as it is.
 
-A client of that protocol gets the held frame when its compression threshold permits the frame. For
-each other form, a frame job or the writer of the connection unpacks the frame. Each of them
-releases its unpack buffers at the end of the dispatch.
+The dimension sends the plain packet and does not know the compression threshold. The Muxer makes
+the held frame in tasks of the background pool, outside the tick. Each task drops its buffers when
+it ends.
 
-The 64 MiB limit of the held versions counts the bytes that the edge holds. The limit of a column
-batch counts the unpacked bytes.
+A client of that protocol gets the held frame when its compression threshold permits the frame. For
+the other forms, a background task unpacks the frame one time and makes each form. The task drops
+its unpack buffers when it ends. A connection with no form unpacks the frame in the write phase of
+the dispatch. Those buffers go at the end of the dispatch. RFD 60, "Compression on the background
+pool", gives the rules.
+
+The 64 MiB limit of the held versions counts the bytes that the edge holds. A column that waits for
+its compression counts with its unpacked bytes. The limit of a column batch counts the unpacked
+bytes.
 
 The address and the length of the frame are still the key of the frame cache. The cache entry holds
 the frame, so no other frame can have the same key while the entry exists.
@@ -159,7 +166,8 @@ This measurement also includes the writer state of section 2 and the two compone
 lobby hub had 75 players that stayed. Then 2000 players joined, left, and joined again. The hub used
 the `release` build, `dirty_decay_ms:0`, and a release of its program pages each 10 seconds. Each
 value is one run. Two runs of one build differ by about 2 MB
-and by about 20 ms. The difference of the times is thus not a result.
+and by about 20 ms. The difference of the times is thus not a result. In this measurement, the
+dimension still compressed the columns in its tick.
 
 | Value | Before | After |
 |---|---|---|
@@ -224,6 +232,7 @@ changed after the light was stored. A specification must first say when stored l
 ## Objections
 
 A second agent read sections 2, 3, 7 and 8 against the code. No second agent read the other sections.
+Section 7 changed after that pass: the compression moved from the dimension to the background pool.
 
 1. **The body grid is released and built again when its readers come and go.** This stands. Such
    ticks allocate.
