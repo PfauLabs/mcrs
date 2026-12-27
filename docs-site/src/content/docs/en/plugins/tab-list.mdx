@@ -72,7 +72,7 @@ The look of a row is a set of components. `TabPrefix` puts a text in front of th
 
 <Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn toggle_vanish(" title="/vanish" />
 
-`Unlisted(reason)` hides only the row, and `HiddenBody(reason)` hides only the body. You register nothing for a reason: the insert of the component is all. The reasons stay with the player at a change of dimension and are not saved.
+`Unlisted(reason)` hides only the row, and `HiddenEntity(reason)` hides only the body. You register nothing for a reason: the insert of the component is all. The reasons stay with the player at a change of dimension and are not saved.
 
 ## Write a row for one viewer
 
@@ -100,7 +100,7 @@ A list of a dimension ends for a player who leaves the dimension. A list for sev
 
 ## Components
 
-The `Tab*` components, `OnlyFor` and `ViewsList` are in `mcrs_minecraft_engine_tab_list`. `Hidden`, `Unlisted`, `HiddenBody` and `Sees` are in `mcrs_minecraft_engine_shared`.
+The `Tab*` components, `OnlyFor` and `ViewsList` are in `mcrs_minecraft_engine_tab_list`. `Hidden`, `Unlisted`, `HiddenEntity` and `Sees` are in `mcrs_minecraft_engine_shared`.
 
 | Component | Goes on | What it does |
 |---|---|---|
@@ -120,7 +120,7 @@ The `Tab*` components, `OnlyFor` and `ViewsList` are in `mcrs_minecraft_engine_t
 | `TabPing` | a player, a child, a column or a list | The value of the latency icon. |
 | `TabGameMode` | a player or a child | The game mode of the row only, such as the spectator style. |
 | `TabHeader`, `TabFooter` | a list or a player | The text above and below the list. |
-| `Hidden`, `Unlisted`, `HiddenBody` | a player | Hides the row and the body, the row, or the body. |
+| `Hidden`, `Unlisted`, `HiddenEntity` | a player | Hides the row and the body, the row, or the body. |
 | `Sees` | a player | Lets this viewer see through one reason. |
 
 ## Limits

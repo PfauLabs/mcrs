@@ -51,7 +51,7 @@ cargo run -p mcrs_minecraft_tab_menu -- 25565
 
 <Example file="examples/tab_menu/src/tab_menu_plugin.rs" from="fn toggle_vanish(" title="/vanish" />
 
-`Unlisted(причина)` прячет только строку, а `HiddenBody(причина)` только тело. Регистрировать причину не нужно: достаточно вставить компонент. Причины остаются у игрока при смене измерения и не сохраняются.
+`Unlisted(причина)` прячет только строку, а `HiddenEntity(причина)` только тело. Регистрировать причину не нужно: достаточно вставить компонент. Причины остаются у игрока при смене измерения и не сохраняются.
 
 ## Написать строку для одного зрителя
 
@@ -79,7 +79,7 @@ cargo run -p mcrs_minecraft_tab_menu -- 25565
 
 ## Компоненты
 
-Компоненты `Tab*`, `OnlyFor` и `ViewsList` лежат в `mcrs_minecraft_engine_tab_list`. `Hidden`, `Unlisted`, `HiddenBody` и `Sees` лежат в `mcrs_minecraft_engine_shared`.
+Компоненты `Tab*`, `OnlyFor` и `ViewsList` лежат в `mcrs_minecraft_engine_tab_list`. `Hidden`, `Unlisted`, `HiddenEntity` и `Sees` лежат в `mcrs_minecraft_engine_shared`.
 
 | Компонент | Куда ставится | Что делает |
 |---|---|---|
@@ -99,7 +99,7 @@ cargo run -p mcrs_minecraft_tab_menu -- 25565
 | `TabPing` | на игрока, ребенка, колонку или список | Значение значка задержки. |
 | `TabGameMode` | на игрока или ребенка | Игровой режим только для строки, например стиль наблюдателя. |
 | `TabHeader`, `TabFooter` | на список или игрока | Текст над списком и под ним. |
-| `Hidden`, `Unlisted`, `HiddenBody` | на игрока | Прячет строку и тело, строку или тело. |
+| `Hidden`, `Unlisted`, `HiddenEntity` | на игрока | Прячет строку и тело, строку или тело. |
 | `Sees` | на игрока | Дает этому зрителю видеть сквозь одну причину. |
 
 ## Ограничения
