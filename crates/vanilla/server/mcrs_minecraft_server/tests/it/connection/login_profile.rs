@@ -94,6 +94,7 @@ fn server(host: Option<WorldHost>) -> App {
     app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<DimInputs>();
     app.init_resource::<BridgeFrames>();
+    app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     app.init_resource::<PendingConnections>();
     app.register_required_components::<ServerSideConnection, OutboundQueue>();
     app.add_plugins(DisconnectProtocolPlugin);

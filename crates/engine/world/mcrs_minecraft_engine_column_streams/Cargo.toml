@@ -17,7 +17,6 @@ mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_tasks.workspace = true
-bytes.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_entity.workspace = true

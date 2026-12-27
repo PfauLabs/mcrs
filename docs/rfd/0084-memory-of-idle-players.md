@@ -65,6 +65,10 @@ The sender of the entity packets encodes the profile entry of an unlisted player
 
 The column queues of a view also go when they are empty.
 
+The writer of a connection allocates the state of its frame hook when a batch arrives. It releases
+that state when its queue is empty. The sessions of all connections share one copy
+of the default registry facts. A session makes its own copy only when it changes a value.
+
 ### 3. Late and early state uses sparse storage
 
 A component that a player gets after its spawn, or loses before its end, moves the player to
@@ -74,6 +78,11 @@ in two wide tables.
 Such a component uses sparse storage. Examples are `PreGame`, `Latency`, `Replicated`, `Slots`,
 `InSlot` and `MenuDrag`. Use this rule when you add a component that not every player has from
 its spawn to its end.
+
+A component that a server can remove before the player leaves also uses sparse storage. `GameProfile`
+is an example. `PlayerFileState` holds only the values that the server reads or changes. The
+other values that were in `PlayerFileState` are in `CarriedFileState`. A player has this component only when one of
+these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move
 
@@ -115,6 +124,59 @@ the grid now, so the message is gone. A dimension with only players has no grid,
 
 CI checks the server library with all three features off.
 
+### 7. A column version is held as one frame
+
+The edge holds a column version as a `PackedPacket`, one frame of the newest protocol. The frame is
+compressed when the server uses compression. It is plain when the server does not. The edge holds
+only this copy. A client without compression thus gets the plain frame as it is.
+
+The dimension sends the plain packet and does not know the compression threshold. The Muxer makes
+the held frame in tasks of the background pool, outside the tick. Each task drops its buffers when
+it ends.
+
+A client of that protocol gets the held frame when its compression threshold permits the frame. For
+the other forms, a background task unpacks the frame one time and makes each form. The task drops
+its unpack buffers when it ends. A connection with no form unpacks the frame in the write phase of
+the dispatch. Those buffers go at the end of the dispatch. RFD 60, "Compression on the background
+pool", gives the rules.
+
+The 64 MiB limit of the held versions counts the bytes that the edge holds. A column that waits for
+its compression counts with its unpacked bytes. The limit of a column batch counts the unpacked
+bytes.
+
+The address and the length of the frame are still the key of the frame cache. The cache entry holds
+the frame, so no other frame can have the same key while the entry exists.
+
+### 8. A queue gives the room of a wave back
+
+A container that holds its content releases the spare room when it uses less than a quarter of its
+capacity. It keeps room for twice the use, and at least for 64 elements. An equal load in the next
+tick thus does not allocate. `kept_capacity` of `mcrs_minecraft_numeric` is this rule.
+
+A scratch buffer holds the load of one tick. One quiet tick between two loaded ticks must not release
+all its room. When the use is below a quarter of the capacity, the buffer shrinks. It keeps the
+largest of half the capacity, twice the use and 64 elements. `clear_scratch` of the same crate is
+this rule.
+
+A message buffer of Bevy keeps the size of its peak, because Bevy has no function that releases it.
+
+### Result of decisions 7 and 8
+
+This measurement also includes the writer state of section 2 and the two components of section 3. The
+lobby hub had 75 players that stayed. Then 2000 players joined, left, and joined again. The hub used
+the `release` build, `dirty_decay_ms:0`, and a release of its program pages each 10 seconds. Each
+value is one run. Two runs of one build differ by about 2 MB
+and by about 20 ms. The difference of the times is thus not a result. In this measurement, the
+dimension still compressed the columns in its tick.
+
+| Value | Before | After |
+|---|---|---|
+| Resident, first wave | 125.8 MB | 116.8 MB |
+| Resident, the first wave left | 103.7 MB | 95.7 MB |
+| Resident, second wave | 133.9 MB | 122.2 MB |
+| Resident peak, from the kernel | 140.9 MB | 128.8 MB |
+| Time to the first 25 columns, p50 | 243 ms | 224 ms |
+
 ### Smaller changes
 
 The same branch removes second copies and spare capacity. Examples are the player name in the tab
@@ -150,6 +212,8 @@ changed after the light was stored. A specification must first say when stored l
 - **Keep only the encoded tab row.** A plugin then cannot read the skin.
 - **Send the profile into a dimension through NBT.** A later step must then join equal copies.
 - **Keep a slice of the login frame.** The slice holds the full frame in memory.
+- **No held packet, with the version of the column as the key.** A client form without a frame must
+  then ask the dimension for the packet and wait for it.
 - **A periodic pass that shrinks all buffers.** The work is in proportion to the population, not to
   the change. A buffer also stays large until the next pass.
 - **One feature for each plugin.** It gives many combinations that nothing checks.
@@ -167,7 +231,8 @@ changed after the light was stored. A specification must first say when stored l
 
 ## Objections
 
-No second agent read this text.
+A second agent read sections 2, 3, 7 and 8 against the code. No second agent read the other sections.
+Section 7 changed after that pass: the compression moved from the dimension to the background pool.
 
 1. **The body grid is released and built again when its readers come and go.** This stands. Such
    ticks allocate.

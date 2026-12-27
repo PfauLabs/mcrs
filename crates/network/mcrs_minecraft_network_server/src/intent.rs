@@ -5,7 +5,9 @@ use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
 use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
-use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
+use mcrs_minecraft_network::{
+    ConnectionPackets, DisconnectBodies, FrameHook, Framing, Peer, RawConnection, StartFraming,
+};
 use mcrs_minecraft_network_readers::Readers;
 use mcrs_minecraft_protocol::frame::{CloseClass, FrameTransform, TransformSelector};
 use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, ServerboundHandshake};
@@ -30,6 +32,7 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) own: ConnectionPackets,
     pub(crate) selector: S,
     pub(crate) wake: Option<flume::Sender<()>>,
+    pub(crate) start_framing: Option<StartFraming<S::Transform>>,
     pub(crate) bungeecord: Option<BungeeCordTrust>,
     pub(crate) readers: Readers<S::Transform>,
 }
@@ -208,7 +211,10 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 profile,
                 transform,
                 settings.own,
-                frame_hook,
+                Framing {
+                    hook: frame_hook,
+                    start: settings.start_framing,
+                },
             )?;
             settings
                 .connections

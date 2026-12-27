@@ -969,7 +969,7 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
 
 #[test]
 fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
-    use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerFileState};
+    use mcrs_minecraft_engine_player_state::{CarriedFileState, ClientOnGround};
 
     let mut arena = Arena::start();
     arena
@@ -1001,9 +1001,11 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
     arena
         .server
         .world()
-        .get_mut::<PlayerFileState>(arena.bob_player)
-        .unwrap()
-        .motion = saved_motion;
+        .entity_mut(arena.bob_player)
+        .insert(CarriedFileState {
+            motion: saved_motion,
+            ..CarriedFileState::default()
+        });
     let bob_id = mcrs_minecraft_engine_player_state::player_network_id(
         arena.server.session_of(arena.bob).unwrap(),
     );
@@ -1028,7 +1030,7 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
         arena
             .server
             .world()
-            .get::<PlayerFileState>(arena.bob_player)
+            .get::<CarriedFileState>(arena.bob_player)
             .unwrap()
             .motion,
         saved_motion,

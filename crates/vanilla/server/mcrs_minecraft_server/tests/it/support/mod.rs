@@ -57,6 +57,7 @@ use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -553,4 +554,13 @@ pub(crate) fn dropped(world: &mut World) -> Vec<StackValue> {
         .collect();
     dropped.sort_unstable();
     dropped
+}
+
+pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
+    PackedPacket::pack(
+        packet,
+        CompressionThreshold(0),
+        &mut PacketEncoder::default(),
+    )
+    .expect("the packet packs")
 }

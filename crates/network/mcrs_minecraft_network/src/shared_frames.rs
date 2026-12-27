@@ -3,18 +3,16 @@ use std::mem;
 
 use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
-    DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Subjects,
+    DeflatedBody, FrameTransform, Identity, PacketLife, Subjects,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
-use crate::frame_output::{FrameIds, packet_id};
+use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
+use crate::session_end::EndReason;
 
-const LENDERS: usize = 16;
-
-const LONE_BYTES_PER_DISPATCH: usize = 512 * 1024;
 const KEPT_CHECKS_PER_DISPATCH: usize = 64;
-const IDLE_DISPATCHES: u32 = 1200;
+const IDLE_TICKS: u32 = 1200;
 const MIN_LONE_BYTES_KEPT: usize = 1024;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
@@ -22,28 +20,22 @@ pub struct SharedFrames<T: FrameTransform = Identity> {
     packets: FxHashMap<PacketKey, SharedPacket<T>>,
     dispatched: Vec<PacketKey>,
     kept: VecDeque<PacketKey>,
+    passing: Vec<PacketKey>,
     turn: u32,
-}
-
-#[derive(Default)]
-pub(crate) struct LoneBudget(usize);
-
-impl LoneBudget {
-    pub(crate) fn admits(&mut self, source: &Bytes, recipients: usize) -> bool {
-        let bytes = self.0.saturating_add(source.len() / recipients.max(1));
-        let admitted = bytes <= LONE_BYTES_PER_DISPATCH;
-        if admitted {
-            self.0 = bytes;
-        }
-        admitted
-    }
+    made: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use = "a packet that waits for its frame is not in the queue"]
 pub enum SharedAppend {
+    Appended(FrameUse),
+    Waits,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameUse {
     Unframed,
     Framed,
-    FrameFailed,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -54,14 +46,15 @@ pub struct SharedFramesSize {
     pub frame_bytes: usize,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct PacketKey {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PacketKey {
     address: usize,
     len: usize,
 }
 
 impl PacketKey {
-    pub(crate) fn of(packet: &Bytes) -> Self {
+    #[must_use]
+    pub fn of(packet: &Bytes) -> Self {
         Self {
             address: packet.as_ptr().addr(),
             len: packet.len(),
@@ -80,8 +73,13 @@ struct SharedPacket<T: FrameTransform> {
 
 impl<T: FrameTransform> SharedPacket<T> {
     fn is_over(&self, turn: u32) -> bool {
-        let is_idle = || turn.wrapping_sub(self.used) > IDLE_DISPATCHES;
-        self.packet.is_unique() || (self.life == PacketLife::Dispatch && is_idle())
+        let is_idle = || turn.wrapping_sub(self.used) > IDLE_TICKS;
+        let is_making = || {
+            let mut forms = self.forms.iter();
+            forms.any(|form| matches!(form.state, FormState::Making))
+        };
+        (self.packet.is_unique() || (self.life == PacketLife::Dispatch && is_idle()))
+            && !is_making()
     }
 
     fn is_worth_keeping(&self) -> bool {
@@ -96,7 +94,31 @@ struct FormFrame<T: FrameTransform> {
     recipients: usize,
     recipients_in_dispatch: usize,
     lender: u64,
-    made: Option<Result<MadeForm<T::Tally>, FrameError>>,
+    state: FormState<T::Tally>,
+}
+
+impl<T: FrameTransform> FormFrame<T> {
+    fn is_failed(&self) -> bool {
+        matches!(self.state, FormState::Ended(Err(_)))
+    }
+
+    fn is_lone_frame(&self) -> bool {
+        self.recipients == 1 && matches!(self.state, FormState::Ended(Ok(_)))
+    }
+}
+
+pub(crate) enum FormState<Tally> {
+    Unmade,
+    Making,
+    Ended(FormEnd<Tally>),
+}
+
+pub(crate) type FormEnd<Tally> = Result<MadeForm<Tally>, NoFrame>;
+
+#[derive(Clone, Copy)]
+pub(crate) enum NoFrame {
+    Refused,
+    Failed(EndReason),
 }
 
 pub(crate) enum MadeForm<Tally> {
@@ -118,17 +140,28 @@ pub(crate) struct FoundFrame<Tally> {
     pub(crate) change: Tally,
 }
 
-pub(crate) struct WantedFrame<'a, Form> {
-    pub(crate) source: &'a Bytes,
+pub(crate) struct WantedFrame<Form> {
+    pub(crate) source: Bytes,
     pub(crate) shape: SharedShape,
-    pub(crate) target: &'a FrameTarget<Form>,
-    pub(crate) recipients: usize,
+    pub(crate) target: FrameTarget<Form>,
     pub(crate) lender: u64,
+}
+
+impl<Form> WantedFrame<Form> {
+    pub(crate) fn is_large(&self) -> bool {
+        let packets = match self.shape {
+            SharedShape::Packed { .. } | SharedShape::Body => return true,
+            SharedShape::Packet => Packets::One(&self.source),
+            SharedShape::Run(_) => Packets::Records(&self.source),
+        };
+        self.source.len() >= POOLED_SOURCE_BYTES || packets.compress(self.target.compression)
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum SharedShape {
     Packet,
+    Packed { packed_at: CompressionThreshold },
     Run(Subjects),
     Body,
 }
@@ -147,6 +180,14 @@ impl<'a> Packets<'a> {
         };
         one.into_iter().chain(record_packets(records).flatten())
     }
+
+    pub(crate) fn compress(self, compression: CompressionThreshold) -> bool {
+        let (Self::One(bytes) | Self::Records(bytes)) = self;
+        compression.compresses(bytes.len())
+            && self
+                .iter()
+                .any(|packet| compression.compresses(packet.len()))
+    }
 }
 
 impl<T: FrameTransform> Default for SharedFrames<T> {
@@ -155,7 +196,9 @@ impl<T: FrameTransform> Default for SharedFrames<T> {
             packets: FxHashMap::default(),
             dispatched: Vec::new(),
             kept: VecDeque::new(),
+            passing: Vec::new(),
             turn: 0,
+            made: 0,
         }
     }
 }
@@ -208,7 +251,7 @@ impl<T: FrameTransform> SharedFrames<T> {
                 recipients: count,
                 recipients_in_dispatch: count,
                 lender,
-                made: None,
+                state: FormState::Unmade,
             }),
         }
     }
@@ -220,7 +263,7 @@ impl<T: FrameTransform> SharedFrames<T> {
             size.packets = size.packets.saturating_add(1);
             size.packet_bytes = size.packet_bytes.saturating_add(entry.packet.len());
             for form in &entry.forms {
-                let Some(Ok(MadeForm::Frames(made))) = &form.made else {
+                let FormState::Ended(Ok(MadeForm::Frames(made))) = &form.state else {
                     continue;
                 };
                 size.frames = size.frames.saturating_add(1);
@@ -241,7 +284,21 @@ impl<T: FrameTransform> SharedFrames<T> {
         self.packets.is_empty()
     }
 
-    pub fn end_dispatch(&mut self) {
+    pub fn end_dispatch(&mut self, is_waiting: impl Fn(u64) -> bool) {
+        let packets = &mut self.packets;
+        self.passing.retain(|key| {
+            let entry = packets.get_mut(key);
+            let mut waits = false;
+            for form in entry.into_iter().flat_map(|entry| &mut entry.forms) {
+                let is_lone = form.is_lone_frame();
+                if is_lone && is_waiting(form.lender) {
+                    waits = true;
+                } else if is_lone || form.is_failed() {
+                    form.state = FormState::Unmade;
+                }
+            }
+            waits
+        });
         let checks = self
             .dispatched
             .len()
@@ -266,15 +323,15 @@ impl<T: FrameTransform> SharedFrames<T> {
             }
             for form in &mut entry.forms {
                 form.recipients_in_dispatch = 0;
-                if matches!(form.made, Some(Err(_))) {
-                    form.made = None;
-                }
             }
             if mem::replace(&mut entry.kept, true) || self.remove_over(key) {
                 continue;
             }
             self.kept.push_back(key);
         }
+    }
+
+    pub fn end_tick(&mut self) {
         self.turn = self.turn.wrapping_add(1);
     }
 
@@ -294,43 +351,79 @@ impl<T: FrameTransform> SharedFrames<T> {
         &self,
         packet: &Bytes,
         target: &FrameTarget<T::SharedForm>,
-    ) -> Option<Result<&MadeForm<T::Tally>, FrameError>> {
+    ) -> Option<&FormState<T::Tally>> {
         let entry = self.packets.get(&PacketKey::of(packet))?;
-        let form = entry.forms.iter().find(|form| form.target == *target)?;
-        let made = form.made.as_ref()?;
-        Some(made.as_ref().map_err(|&error| error))
+        let mut forms = entry.forms.iter();
+        let form = forms.find(|form| form.target == *target)?;
+        Some(&form.state)
     }
 
-    pub(crate) fn wanted(&self) -> impl Iterator<Item = WantedFrame<'_, T::SharedForm>> {
+    pub(crate) fn wanted(&self) -> impl Iterator<Item = WantedFrame<T::SharedForm>> {
         let entries = self
             .dispatched
             .iter()
             .filter_map(|key| self.packets.get(key));
         entries.flat_map(|entry| {
-            let unmade = entry.forms.iter().filter(|form| {
-                form.recipients > 1 && form.recipients_in_dispatch > 0 && form.made.is_none()
+            let is_packed = matches!(entry.shape, SharedShape::Packed { .. });
+            let unmade = entry.forms.iter().filter(move |form| {
+                (form.recipients > 1 || is_packed)
+                    && form.recipients_in_dispatch > 0
+                    && matches!(form.state, FormState::Unmade)
             });
             unmade.map(|form| WantedFrame {
-                source: &entry.packet,
+                source: entry.packet.clone(),
                 shape: entry.shape,
-                target: &form.target,
-                recipients: form.recipients_in_dispatch,
+                target: form.target.clone(),
                 lender: form.lender,
             })
         })
     }
 
-    pub(crate) fn hold(
+    fn form_mut(
         &mut self,
-        packet: &Bytes,
+        key: PacketKey,
         target: &FrameTarget<T::SharedForm>,
-        made: Result<MadeForm<T::Tally>, FrameError>,
-    ) {
-        let entry = self.packets.get_mut(&PacketKey::of(packet));
-        let mut forms = entry.into_iter().flat_map(|entry| &mut entry.forms);
-        if let Some(form) = forms.find(|form| form.target == *target) {
-            form.made = Some(made);
+    ) -> Option<&mut FormFrame<T>> {
+        let entry = self.packets.get_mut(&key)?;
+        entry.forms.iter_mut().find(|form| form.target == *target)
+    }
+
+    pub(crate) fn begin(&mut self, key: PacketKey, target: &FrameTarget<T::SharedForm>) {
+        if let Some(form) = self.form_mut(key, target) {
+            form.state = FormState::Making;
         }
+    }
+
+    pub(crate) fn end(
+        &mut self,
+        key: PacketKey,
+        target: &FrameTarget<T::SharedForm>,
+        end: FormEnd<T::Tally>,
+    ) {
+        let Some(entry) = self.packets.get_mut(&key) else {
+            return;
+        };
+        let packets = match entry.shape {
+            _ if end.is_err() => 0,
+            SharedShape::Run(_) => record_packets(&entry.packet).count(),
+            SharedShape::Packet | SharedShape::Packed { .. } | SharedShape::Body => 1,
+        };
+        let Some(form) = entry.forms.iter_mut().find(|form| form.target == *target) else {
+            return;
+        };
+        form.state = FormState::Ended(end);
+        let passes = form.is_lone_frame() || form.is_failed();
+        let is_shared = form.recipients > 1;
+        if passes {
+            self.passing.push(key);
+        }
+        if is_shared {
+            self.made = self.made.saturating_add(packets as u64);
+        }
+    }
+
+    pub fn take_made(&mut self) -> u64 {
+        mem::take(&mut self.made)
     }
 }
 
@@ -338,6 +431,7 @@ pub struct Recipients<T: FrameTransform = Identity> {
     forms: Vec<CountedForm<T::SharedForm>>,
     first_forms: FxHashMap<PacketKey, usize>,
     connection: u64,
+    most_forms: usize,
 }
 
 pub(crate) struct CountedForm<Form> {
@@ -356,6 +450,7 @@ impl<T: FrameTransform> Default for Recipients<T> {
             forms: Vec::new(),
             first_forms: FxHashMap::default(),
             connection: 0,
+            most_forms: 0,
         }
     }
 }
@@ -379,9 +474,6 @@ impl<T: FrameTransform> Recipients<T> {
             .or_insert(added);
         while let Some(form) = self.forms.get_mut(at) {
             if form.target == target {
-                if form.count <= at % LENDERS {
-                    form.lender = self.connection;
-                }
                 form.count = form.count.saturating_add(1);
                 return;
             }
@@ -399,8 +491,16 @@ impl<T: FrameTransform> Recipients<T> {
     }
 
     pub(crate) fn drain(&mut self) -> impl Iterator<Item = CountedForm<T::SharedForm>> {
+        self.most_forms = self.most_forms.max(self.forms.len());
         self.first_forms.clear();
         self.forms.drain(..)
+    }
+
+    pub fn release_spare(&mut self, kept: impl Fn(usize, usize) -> usize) {
+        let used = mem::take(&mut self.most_forms);
+        self.forms.shrink_to(kept(used, self.forms.capacity()));
+        let places = self.first_forms.capacity();
+        self.first_forms.shrink_to(kept(used, places));
     }
 }
 
@@ -488,6 +588,17 @@ mod tests {
         frames.count(&mut recipients);
     }
 
+    fn make(frames: &mut SharedFrames, packet: &Bytes) {
+        let made = MadeForm::Frames(FoundFrame {
+            facts: Bytes::new(),
+            frames: Bytes::new(),
+            ids: FrameIds::Same(7),
+            count: 1,
+            change: (),
+        });
+        frames.end(PacketKey::of(packet), &COMPRESSED, Ok(made));
+    }
+
     #[test]
     fn a_recipient_of_another_threshold_does_not_make_a_frame_shared() {
         let packet = Bytes::from(vec![7; 1000]);
@@ -515,7 +626,7 @@ mod tests {
             );
         }
         drop(buffer);
-        frames.end_dispatch();
+        frames.end_dispatch(|_| false);
         assert!(frames.is_empty());
     }
 
@@ -524,24 +635,17 @@ mod tests {
         let packet = Bytes::from(vec![7; 1000]);
         let mut frames = SharedFrames::<Identity>::default();
         count(&mut frames, &packet, PacketLife::Held, COMPRESSED);
-        frames.end_dispatch();
+        frames.end_dispatch(|_| false);
         count(&mut frames, &packet, PacketLife::Held, COMPRESSED);
-        let made = Ok(MadeForm::Frames(FoundFrame {
-            facts: Bytes::new(),
-            frames: Bytes::new(),
-            ids: FrameIds::Same(7),
-            count: 1,
-            change: (),
-        }));
-        frames.hold(&packet, &COMPRESSED, made);
-        frames.end_dispatch();
+        make(&mut frames, &packet);
+        frames.end_dispatch(|_| false);
         assert!(matches!(
             frames.find(&packet, &COMPRESSED),
-            Some(Ok(MadeForm::Frames(_)))
+            Some(FormState::Ended(Ok(MadeForm::Frames(_))))
         ));
 
         drop(packet);
-        frames.end_dispatch();
+        frames.end_dispatch(|_| false);
         assert!(frames.packets.is_empty());
     }
 
@@ -558,16 +662,9 @@ mod tests {
             for _ in 0..2 {
                 count(&mut frames, &packet, PacketLife::Dispatch, COMPRESSED);
             }
-            let made = Ok(MadeForm::Frames(FoundFrame {
-                facts: Bytes::new(),
-                frames: Bytes::new(),
-                ids: FrameIds::Same(7),
-                count: 1,
-                change: (),
-            }));
-            frames.hold(&packet, &COMPRESSED, made);
+            make(&mut frames, &packet);
             for _ in 0..3 {
-                frames.end_dispatch();
+                frames.end_dispatch(|_| false);
                 count(&mut frames, &packet, PacketLife::Dispatch, COMPRESSED);
                 assert_eq!(frames.wanted().count(), 0, "{end:?}");
             }
@@ -578,9 +675,10 @@ mod tests {
                 }
                 End::NoRecipient => Some(packet),
             };
-            let dispatches = owned.as_ref().map_or(1, |_| IDLE_DISPATCHES + 2);
-            for _ in 0..dispatches {
-                frames.end_dispatch();
+            let ticks = owned.as_ref().map_or(1, |_| IDLE_TICKS + 2);
+            for _ in 0..ticks {
+                frames.end_dispatch(|_| false);
+                frames.end_tick();
             }
             assert!(frames.is_empty(), "{end:?}");
         }

@@ -10,7 +10,7 @@ use bytes::{BufMut, Bytes, BytesMut};
 use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
+use mcrs_minecraft_protocol::{Encode, PackedPacket, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEntityData,
     ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundChangeDifficulty,
@@ -35,7 +35,7 @@ pub struct OutboundPlayerPacket {
     pub data: PacketPayload,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BatchNumber(pub u64);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,8 +121,7 @@ pub enum PacketPayload {
     },
     ChunkLoad {
         column: ColumnPos,
-        packet: Bytes,
-        life: PacketLife,
+        packet: PackedPacket,
     },
     ChunkUnload(ClientboundForgetLevelChunk),
     ChunkBatchStart(ClientboundChunkBatchStart),

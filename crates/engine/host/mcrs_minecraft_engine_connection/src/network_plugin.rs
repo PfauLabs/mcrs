@@ -6,9 +6,10 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::KeepAliveSource;
+use mcrs_minecraft_network::{FramingJob, KeepAliveSource};
 use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{
     AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
@@ -124,6 +125,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector.clone(),
             wake,
+            start_framing: Some(start_framing),
             read_mode: plugin.read_mode,
         },
         runtime.handle(),
@@ -159,6 +161,14 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     app.init_resource::<BridgeTelemetry>();
     app.add_systems(PreGamePass, run_event_loop.in_set(NetworkSet::ReadPackets));
 
+    Ok(())
+}
+
+fn start_framing(job: FramingJob<Transform>) -> Result<(), FramingJob<Transform>> {
+    let Some(pool) = AsyncComputeTaskPool::try_get() else {
+        return Err(job);
+    };
+    pool.spawn(async move { job.run() }).detach();
     Ok(())
 }
 

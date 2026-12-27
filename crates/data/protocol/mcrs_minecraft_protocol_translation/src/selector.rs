@@ -13,7 +13,7 @@ use crate::transform::Transform;
 
 #[derive(Clone, Debug)]
 pub struct Selector {
-    settings: Settings,
+    template: SessionState,
     tables: Vec<(Hop, Baked<RouteTable>)>,
 }
 
@@ -26,7 +26,7 @@ impl Default for Selector {
 impl From<Settings> for Selector {
     fn from(settings: Settings) -> Self {
         Self {
-            settings,
+            template: SessionState::new(settings),
             tables: Hop::compiled()
                 .filter_map(|hop| Some((hop, Baked::new(RouteTable::of(hop)?))))
                 .collect(),
@@ -36,36 +36,27 @@ impl From<Settings> for Selector {
 
 impl Selector {
     #[must_use]
-    pub fn with_hashed_seed(self, hashed_seed: i64) -> Self {
-        Self {
-            settings: self.settings.with_hashed_seed(hashed_seed),
-            ..self
-        }
+    pub fn with_hashed_seed(mut self, hashed_seed: i64) -> Self {
+        self.template.settings = self.template.settings.with_hashed_seed(hashed_seed);
+        self
     }
 
     #[must_use]
-    pub fn with_entity_cap(self, entity_cap: usize) -> Self {
-        Self {
-            settings: self.settings.with_entity_cap(entity_cap),
-            ..self
-        }
+    pub fn with_entity_cap(mut self, entity_cap: usize) -> Self {
+        self.template.settings = self.template.settings.with_entity_cap(entity_cap);
+        self
     }
 
     #[must_use]
-    pub fn with_client_core_pack(self) -> Self {
-        Self {
-            settings: self.settings.with_core_pack(CorePack::OfClient),
-            ..self
-        }
+    pub fn with_client_core_pack(mut self) -> Self {
+        self.template.settings = self.template.settings.with_core_pack(CorePack::OfClient);
+        self
     }
 
     #[must_use]
     pub fn session(&self, hop: Hop) -> Option<Session> {
         let (_, table) = self.tables.iter().find(|(own, _)| *own == hop)?;
-        Some(Session::new(
-            SessionState::new(self.settings),
-            table.clone(),
-        ))
+        Some(Session::new(self.template.clone(), table.clone()))
     }
 }
 

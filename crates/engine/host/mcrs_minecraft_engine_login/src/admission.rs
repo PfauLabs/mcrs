@@ -23,21 +23,6 @@ use crate::session_state::{LoginState, SessionsById, duplicate_login_reason};
 #[derive(Resource, Clone, Copy, Debug)]
 pub(crate) struct ChatSessionId(pub(crate) uuid::Uuid);
 
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct NetworkCompressionThreshold(pub i32);
-
-impl Default for NetworkCompressionThreshold {
-    fn default() -> Self {
-        Self(256)
-    }
-}
-
-impl NetworkCompressionThreshold {
-    pub(crate) fn announced(self) -> Option<CompressionThreshold> {
-        Some(CompressionThreshold(self.0)).filter(|threshold| threshold.is_on())
-    }
-}
-
 fn server_full_reason() -> Text {
     Text::translate("multiplayer.disconnect.server_full", Vec::new())
 }
@@ -107,13 +92,13 @@ pub(crate) fn admit_login(
 #[derive(SystemParam)]
 pub(crate) struct LoginReplies<'w> {
     session_id: Res<'w, ChatSessionId>,
-    compression: Res<'w, NetworkCompressionThreshold>,
+    compression: Res<'w, CompressionThreshold>,
 }
 
 impl LoginReplies<'_> {
     fn announce_compression(&self, con: &mut ServerSideConnection) {
-        if let Some(threshold) = self.compression.announced() {
-            con.raw.announce_compression(threshold);
+        if self.compression.is_on() {
+            con.raw.announce_compression(*self.compression);
         }
     }
 

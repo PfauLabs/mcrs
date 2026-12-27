@@ -4,12 +4,12 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockEvent, ClientboundBlockUpdate,
 };
 
-use crate::support::sand_as_tag_and_as_members;
+use crate::support::{packed, sand_as_tag_and_as_members};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use bevy_tasks::{ComputeTaskPool, TaskPool, TaskPoolBuilder};
+use bevy_tasks::{AsyncComputeTaskPool, ComputeTaskPool, TaskPool, TaskPoolBuilder};
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_engine_tile_delta::{
     CrowdTable, EntityEvent, ReplicationCodec, RowBatch, RowTable, SubjectEvent, TileDelta,
@@ -17,6 +17,7 @@ use mcrs_engine_tile_delta::{
 };
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::{
     DimInputs, EncodedPacket, OutboundQueue, PendingConnections, QueuedPacket, bridge_inbound,
     bridge_outbound, dispatch_encode, run_pending_flush,
@@ -25,19 +26,20 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, TickWake, Woken};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::AttributeSet;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
-    FrameBuffers, FrameJobs, FrameLane, Inbound, Peer, RawConnection, Recipients, SharedAppend,
-    SharedFrames, TransformLoan,
+    FrameBuffers, FrameJobs, FrameUse, Framing, Inbound, Peer, RawConnection, Recipients,
+    SharedAppend, SharedFrames, TransformLoan,
 };
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -49,12 +51,15 @@ use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
-use mcrs_minecraft_protocol::{ConnectionState, Packet};
+use mcrs_minecraft_protocol::{ConnectionState, PackedPacket, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
+use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundLevelChunkWithLight, ClientboundRespawn, ClientboundSystemChatPacket,
+};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
@@ -62,20 +67,28 @@ use mcrs_minecraft_replication::{
     AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 use std::io;
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Runtime;
 
-fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
-    let column = ColumnPos::new(0, 0);
+fn one_thread_runtime() -> Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+fn column_packet(chunk_bytes: &[u8]) -> PackedPacket {
     let mut packet = Vec::new();
     ClientboundLevelChunkWithLight {
-        pos: column,
+        pos: ColumnPos::new(0, 0),
         chunk_data: ChunkData {
             heightmaps: Vec::new(),
             data: chunk_bytes,
@@ -85,11 +98,7 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     }
     .encode_with_id(&mut packet)
     .unwrap();
-    PacketPayload::ChunkLoad {
-        column,
-        packet: Bytes::from(packet),
-        life: PacketLife::Held,
-    }
+    packed(&packet)
 }
 
 fn enqueue(world: &mut World, entity: Entity, count: usize) {
@@ -304,11 +313,9 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
             .id();
         sockets.push((entity, rx, threshold));
     }
-    let column = chunk_load(&[0x80u8; 2000]);
-    let PacketPayload::ChunkLoad { packet, .. } = &column else {
-        unreachable!("chunk_load makes a ChunkLoad");
-    };
-    let mut expected = &packet[..];
+    let packet = column_packet(&[0x80u8; 2000]);
+    let mut unpacker = PacketUnpacker::default();
+    let mut expected = packet.unpack(&mut unpacker).expect("the packet unpacks");
     let expected_id = VarInt::decode(&mut expected).unwrap().0;
     let expected_body = expected.to_vec();
     let dim = world.spawn_empty().id();
@@ -318,7 +325,10 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     }
     world.write_message(OutboundPlayerPacket {
         target: PacketTarget::AllPlayers,
-        data: column.clone(),
+        data: PacketPayload::ChunkLoad {
+            column: ColumnPos::new(0, 0),
+            packet: packet.clone(),
+        },
     });
     mock_connection::run_system(&mut world, bridge_outbound);
 
@@ -326,8 +336,8 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
 
     let telemetry = *world.resource::<BridgeTelemetry>();
     assert_eq!(
-        telemetry.shared_frames_total, 2,
-        "one frame for each threshold"
+        telemetry.shared_frames_total, 1,
+        "the packed frame serves the compressed connections, so only the plain ones need a frame"
     );
     assert_eq!(telemetry.framed_appends_total, 4);
     for (_, rx, threshold) in &mut sockets {
@@ -566,7 +576,7 @@ async fn playing_client(
         Inbound::FromClient,
         Selector::default().select(profile).unwrap(),
         None,
-        None,
+        Framing::default(),
     );
     connection.announce_compression(CompressionThreshold(64));
     connection.finish_login(
@@ -593,20 +603,14 @@ fn made_frames(
 ) -> SharedFrames<Transform> {
     let mut frames = SharedFrames::default();
     frames.count(recipients);
-    let mut lane = FrameLane::default();
-    FrameJobs::default().plan(&frames, std::slice::from_mut(&mut lane));
-    let mut each_loan =
-        |lane: &mut FrameLane<Transform>,
-         turn: fn(&mut RawConnection<Transform>, &mut TransformLoan<Transform>)| {
-            for loan in lane.loans() {
-                let lender = usize::try_from(loan.lender()).unwrap();
-                turn(&mut connections[lender].0, loan);
-            }
-        };
-    each_loan(&mut lane, RawConnection::lend_transform);
-    lane.run();
-    each_loan(&mut lane, RawConnection::end_loan);
-    lane.finish(&mut frames);
+    let mut jobs = FrameJobs::default();
+    let tasks = jobs.start(&mut frames, 1, |lender, request| {
+        let lender = usize::try_from(lender).unwrap();
+        connections[lender].0.serve(request);
+    });
+    for (forms, task) in tasks {
+        forms.end(Some(task.run()), &mut frames);
+    }
     frames
 }
 
@@ -646,13 +650,12 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
     let mut appends = Vec::new();
     for (connection, _) in &mut connections {
         if as_run {
-            let append = connection.append_run(run.clone(), Subjects::Any, &frames, &mut buffers);
+            let append = connection.append_run(&run, Subjects::Any, &frames, &mut buffers);
             appends.push(append.unwrap());
         } else {
             for packet in &packets {
-                connection
-                    .append_shared(packet.clone(), &frames, &mut buffers)
-                    .unwrap();
+                let append = connection.append_shared(packet, &frames, &mut buffers);
+                assert_ne!(append.unwrap(), SharedAppend::Waits);
             }
         }
         connection.flush().unwrap();
@@ -669,17 +672,21 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
 }
 
 fn last_body(wire: &[u8]) -> Vec<u8> {
+    bodies(wire).pop().unwrap_or_default()
+}
+
+fn bodies(wire: &[u8]) -> Vec<Vec<u8>> {
     let mut decoder = PacketDecoder::new();
     decoder.queue_bytes(BytesMut::from(wire));
     let mut compression = CompressionThreshold::default();
-    let mut body = Vec::new();
+    let mut bodies = Vec::new();
     while let Some(frame) = decoder.try_next_packet(compression).unwrap() {
         if frame.id == LoginCompression::ID && compression == CompressionThreshold::default() {
             compression = CompressionThreshold(64);
         }
-        body = frame.body.to_vec();
+        bodies.push(frame.body.to_vec());
     }
-    body
+    bodies
 }
 
 fn holds(bytes: &[u8], needle: &[u8]) -> bool {
@@ -688,7 +695,8 @@ fn holds(bytes: &[u8], needle: &[u8]) -> bool {
 
 #[test]
 fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
-    use SharedAppend::{Framed, Unframed};
+    const FRAMED: SharedAppend = SharedAppend::Appended(FrameUse::Framed);
+    const UNFRAMED: SharedAppend = SharedAppend::Appended(FrameUse::Unframed);
 
     struct Case {
         name: &'static str,
@@ -697,8 +705,8 @@ fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
         dropped: u64,
         hover_key_of_769: Option<&'static str>,
     }
-    let shared = [Framed, Framed, Framed, Framed, Framed, Framed, Unframed];
-    let alone = [Unframed; 7];
+    let shared = [FRAMED, FRAMED, FRAMED, FRAMED, FRAMED, FRAMED, UNFRAMED];
+    let alone = [UNFRAMED; 7];
     let cases = [
         Case {
             name: "chat that no hop rewrites",
@@ -806,10 +814,7 @@ const SESSION_ENDED: &str = "translated session ended";
 
 #[test]
 fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
     enqueue(&mut world, connection, 3);
@@ -834,10 +839,7 @@ fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
 
 #[test]
 fn a_kick_reaches_a_client_without_the_tag_as_the_members() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     world.insert_resource(SetForm::Members);
     world.insert_resource(CurrentRegistries::new(test_registries().clone()));
@@ -868,10 +870,7 @@ fn a_kick_reaches_a_client_without_the_tag_as_the_members() {
 
 #[test]
 fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, PROTOCOL_26_3);
     world.entity_mut(connection).insert(ConnectionState::Game);
@@ -903,10 +902,7 @@ fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
 
 #[test]
 fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     for kicked in [false, true] {
         let (connection, peer) = spawn_playing_client(&mut world, &runtime, 769);
@@ -1080,10 +1076,7 @@ fn gained_by_each(viewers: usize) -> Vec<Vec<Bytes>> {
 }
 
 fn dispatched_broadcasts() -> Dispatched {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(700).unwrap();
     let mut sessions = Vec::new();
@@ -1271,10 +1264,7 @@ fn picks_of(viewer: usize, rows: u32) -> Vec<u32> {
 }
 
 fn dispatched_crowd(crowd: &[i32], table: RowTable, is_batched: bool) -> Dispatched {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(700).unwrap();
     let native = EndpointProfile::NATIVE.protocol();
@@ -1428,10 +1418,7 @@ fn forms_made_on_the_pool_give_the_same_dispatch() {
 
 fn dispatched_uneven() -> Dispatched {
     const BUSY: usize = 7;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let native = EndpointProfile::NATIVE.protocol();
     let clients: Vec<_> = [769, 775, native]
@@ -1512,10 +1499,7 @@ fn gained(codec: &mut EntityCodec) -> Bytes {
 const GAINING: [i32; 6] = [769, 769, 775, 775, PROTOCOL_26_3, PROTOCOL_26_3];
 
 fn delivered(gained: [Bytes; GAINING.len()]) -> (Vec<Vec<u8>>, Vec<String>) {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let mut clients = Vec::new();
     for (protocol, bundle) in GAINING.into_iter().zip(gained) {
@@ -1619,10 +1603,7 @@ struct PlayingClients {
 }
 
 fn six_playing_clients() -> PlayingClients {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let native = EndpointProfile::NATIVE.protocol();
     let clients: Vec<_> = [769, 774, native, 769, 774, native]
@@ -1661,8 +1642,8 @@ fn dispatched_own_packets(
 
 fn queue_apart(world: &mut World, packets: &[(Entity, Bytes)]) {
     for (connection, packet) in packets {
-        let mut queue = world.get_mut::<OutboundQueue>(*connection).unwrap();
-        queue.push_queued(queued(PacketPayload::OwnEntityState(packet.clone())));
+        let packet = queued(PacketPayload::OwnEntityState(packet.clone()));
+        push(world, *connection, packet);
     }
 }
 
@@ -1808,4 +1789,255 @@ fn the_entities_of_a_plugin_are_framed_once_for_each_version_that_keeps_only_the
     assert_eq!(in_passes.telemetry.shared_frames_total, 2 * 4);
     assert_eq!(in_passes.telemetry.framed_appends_total, 2 * 4);
     assert_eq!(in_passes.wires, apart.wires);
+}
+
+fn closed_pool() -> mpsc::Sender<()> {
+    let pool = AsyncComputeTaskPool::get_or_init(|| -> TaskPool {
+        TaskPoolBuilder::new().num_threads(1).build()
+    });
+    let (open, gate) = mpsc::channel();
+    pool.spawn(async move {
+        let _ = gate.recv();
+    })
+    .detach();
+    open
+}
+
+fn flush_made_frame(world: &mut World) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let woken = world.resource::<TickWake>().wait(deadline);
+    assert_eq!(woken, Some(Woken::Muxer));
+    run_pending_flush(world);
+}
+
+fn long_chat() -> QueuedPacket {
+    let packet = plain_chat(&"long ".repeat(100));
+    queued(PacketPayload::OwnEntityState(packet.into()))
+}
+
+fn push(world: &mut World, connection: Entity, packet: QueuedPacket) {
+    let mut queue = world.get_mut::<OutboundQueue>(connection).unwrap();
+    queue.push_queued(packet);
+}
+
+#[test]
+fn packets_behind_a_waiting_frame_keep_their_order_while_another_connection_goes_on() {
+    let mut world = build_bridge_world();
+    world.init_resource::<TickWake>();
+    let gate = closed_pool();
+    let (waiting, mut waiting_rx) = spawn_mock_connection(&mut world);
+    let (other, mut other_rx) = spawn_mock_connection(&mut world);
+    let packet = column_packet(&[0x80; 2000]);
+    let event = |x| QueuedPacket::Payload(payload_of(&Wire::Event(x)));
+    push(&mut world, waiting, event(1));
+    push(&mut world, waiting, QueuedPacket::Column(packet));
+    push(&mut world, waiting, event(2));
+
+    for tick in 0..3 {
+        push(&mut world, waiting, event(3 + tick));
+        push(&mut world, other, event(tick));
+        world.run_system_cached(dispatch_encode).unwrap();
+        assert_eq!(
+            wire_of(&received_frames(&mut other_rx)),
+            [Wire::Event(tick)]
+        );
+    }
+    assert_eq!(wire_of(&received_frames(&mut waiting_rx)), [Wire::Event(1)]);
+    drop(gate);
+    flush_made_frame(&mut world);
+
+    let mut frames = received_frames(&mut waiting_rx);
+    assert_eq!(frames.remove(0).id, ClientboundLevelChunkWithLight::ID);
+    assert_eq!(
+        wire_of(&frames),
+        (2..6).map(Wire::Event).collect::<Vec<_>>()
+    );
+    let telemetry = world.resource::<BridgeTelemetry>();
+    assert_eq!(telemetry.packets.get(PacketKind::Chunk), 1);
+    assert_eq!(telemetry.framed_appends_total, 1);
+    assert_eq!(telemetry.frame_waits_total, 1);
+}
+
+#[test]
+fn a_finished_frame_visits_only_the_connection_that_waits_for_it() {
+    let mut world = build_bridge_world();
+    world.init_resource::<TickWake>();
+    let mut waiting = Vec::new();
+    for data in [[0x80; 2000], [0x81; 2000]] {
+        let gate = closed_pool();
+        let (connection, frames) = spawn_mock_connection(&mut world);
+        let packet = column_packet(&data);
+        push(&mut world, connection, QueuedPacket::Column(packet));
+        world.run_system_cached(dispatch_encode).unwrap();
+        waiting.push((gate, connection, frames));
+    }
+    let state = |world: &World, connection| {
+        let queue = world.get::<OutboundQueue>(connection).unwrap();
+        (queue.total_len(), queue.write_time())
+    };
+    let (gate, second, mut second_frames) = waiting.pop().unwrap();
+    let (first_gate, first, mut first_frames) = waiting.pop().unwrap();
+    let before = state(&world, second);
+
+    drop(first_gate);
+    flush_made_frame(&mut world);
+    assert_eq!(state(&world, first).0, 0);
+    assert_eq!(received_frames(&mut first_frames).len(), 1);
+    assert_eq!(state(&world, second), before);
+
+    drop(gate);
+    flush_made_frame(&mut world);
+    assert_eq!(received_frames(&mut second_frames).len(), 1);
+}
+
+fn enter_level_of_two_heights(world: &mut World, connection: Entity, heights: [i32; 2]) {
+    let mut types = Vec::new();
+    ("minecraft:dimension_type", VarInt(2))
+        .encode(&mut types)
+        .unwrap();
+    for height in heights {
+        ("minecraft:level", true).encode(&mut types).unwrap();
+        types.push(10);
+        for (key, value) in [("min_y", 0), ("height", height)] {
+            types.push(3);
+            types.put_u16(key.len() as u16);
+            types.put_slice(key.as_bytes());
+            types.put_i32(value);
+        }
+        types.push(0);
+    }
+    let mut connection = world.get_mut::<ServerSideConnection>(connection).unwrap();
+    let mut loan = TransformLoan::of(0);
+    connection.raw.lend_transform(&mut loan);
+    let Transform::Translated(_, session, _) = loan.transform() else {
+        unreachable!("an older client has a translated session");
+    };
+    session
+        .shared
+        .registries
+        .read_dimension_types(&types)
+        .unwrap();
+    session.shared.registries.biome_count = Some(1);
+    session.shared.level_min_y = Some(0);
+    session.shared.level_height = Some(heights[0]);
+    connection.raw.end_loan(&mut loan);
+}
+
+#[test]
+fn a_column_behind_a_respawn_is_framed_in_order_for_the_new_level() {
+    let runtime = one_thread_runtime();
+    let mut world = build_bridge_world();
+    let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
+    enter_level_of_two_heights(&mut world, connection, [256, 0]);
+    let packet = column_packet(&[]);
+    let respawn = PacketPayload::Respawn(Box::new(ClientboundRespawn {
+        player_spawn_info: PlayerSpawnInfo::new(
+            Id::checked(1, 2).unwrap(),
+            OVERWORLD.into(),
+            GameMode::Survival,
+        ),
+        data_to_keep: KeptPlayerData::new(),
+    }));
+    push(&mut world, connection, QueuedPacket::Payload(respawn));
+    push(&mut world, connection, QueuedPacket::Column(packet));
+    push(&mut world, connection, long_chat());
+
+    run_dispatch(&mut world);
+
+    let telemetry = *world.resource::<BridgeTelemetry>();
+    assert_eq!(telemetry.framed_appends_total, 1);
+    world.despawn(connection);
+    let mut wire = Vec::new();
+    runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+    let bodies = bodies(&wire);
+    let [.., respawn, column, chat] = &bodies[..] else {
+        panic!("{} packets reached the client", bodies.len());
+    };
+    assert!(holds(respawn, b"minecraft:overworld"));
+    assert!(column.starts_with(&[0; 8]));
+    assert!(holds(chat, b"long long"));
+}
+
+#[test]
+fn a_kick_behind_a_waiting_frame_still_sends_its_text() {
+    let runtime = one_thread_runtime();
+    let mut world = build_bridge_world();
+    world.init_resource::<TickWake>();
+    let gate = closed_pool();
+    let clients = [(); 2].map(|()| spawn_playing_client(&mut world, &runtime, 769));
+    let chat = long_chat();
+    for &(connection, _) in &clients {
+        push(&mut world, connection, chat.clone());
+        push(&mut world, connection, queued_kick());
+    }
+
+    world.run_system_cached(dispatch_encode).unwrap();
+    assert_eq!(ends(&world), []);
+    drop(gate);
+    flush_made_frame(&mut world);
+
+    assert_eq!(ends(&world), [(DisconnectCause::Kicked, 2)]);
+    for (connection, mut peer) in clients {
+        assert!(world.get_entity(connection).is_err());
+        let mut wire = Vec::new();
+        runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+        assert!(holds(&last_body(&wire), b"Goodbye."));
+    }
+    let telemetry = world.resource::<BridgeTelemetry>();
+    assert_eq!(telemetry.framed_appends_total, 2);
+}
+
+#[test]
+fn crowd_rows_reach_a_connection_that_waited_over_a_later_dispatch() {
+    let runtime = one_thread_runtime();
+    let mut world = build_bridge_world();
+    world.init_resource::<TickWake>();
+    let gate = closed_pool();
+    let [waiting, chatting, prompt, later_client] =
+        [(); 4].map(|()| spawn_playing_client(&mut world, &runtime, 769));
+    let chat = long_chat();
+    push(&mut world, waiting.0, chat.clone());
+    push(&mut world, chatting.0, chat);
+    let table = crowd_rows();
+    let rows = table.rows().len() as u32;
+    let batch = RowBatch {
+        table,
+        picks: (0..rows).collect(),
+    };
+    let hold = |world: &mut World, connections: &[Entity]| {
+        let mut pending = world.resource_mut::<PendingConnections>();
+        let number = pending.batches.hold(batch.clone());
+        for &connection in connections {
+            let picks = CrowdPicks {
+                batch: number,
+                picks: 0..rows,
+            };
+            push(world, connection, QueuedPacket::Crowd(picks));
+        }
+        world.run_system_cached(dispatch_encode).unwrap();
+        number
+    };
+    let is_held = |world: &World, number| {
+        let pending = world.resource::<PendingConnections>();
+        pending.batches.get(number).is_some()
+    };
+
+    let named = hold(&mut world, &[waiting.0, prompt.0]);
+    let later = hold(&mut world, &[later_client.0]);
+    assert!(is_held(&world, named));
+    assert!(!is_held(&world, later));
+    drop(gate);
+    flush_made_frame(&mut world);
+    assert!(!is_held(&world, named));
+
+    let [waited, prompt] = [waiting, prompt].map(|(connection, mut peer)| {
+        world.despawn(connection);
+        let mut wire = Vec::new();
+        runtime.block_on(peer.read_to_end(&mut wire)).unwrap();
+        bodies(&wire)
+    });
+    let is_chat = |body: &Vec<u8>| holds(body, b"long long");
+    assert_eq!(waited.iter().filter(|body| is_chat(body)).count(), 1);
+    let waited: Vec<_> = waited.into_iter().filter(|body| !is_chat(body)).collect();
+    assert_eq!(waited, prompt);
 }
