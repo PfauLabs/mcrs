@@ -1,7 +1,7 @@
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_resource_id::Id;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HitRecordState {
     last_tick: u64,
     last_damage_type: Option<Id<DamageType>>,
@@ -14,16 +14,6 @@ const _: () = assert!(size_of::<HitRecordState>() <= 16);
 pub struct LastHit {
     pub tick: u64,
     pub damage_type: Id<DamageType>,
-}
-
-impl Default for HitRecordState {
-    fn default() -> Self {
-        Self {
-            last_tick: 0,
-            last_damage_type: None,
-            strikes: 0,
-        }
-    }
 }
 
 impl HitRecordState {
