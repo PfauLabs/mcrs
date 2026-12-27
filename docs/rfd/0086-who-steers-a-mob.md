@@ -85,9 +85,11 @@ because other code reads it and writes it: an attack goal, the navigation, a plu
 another mob. A mind that does not use the selector has the same target.
 
 The component has one writer, the command `AttackTargetRequest`. A goal, an alert, the anger state
-and a plugin each queue it. The minds queue their requests in the order of the mob UUIDs.
-A request can state the target that it replaces. The command does nothing when the component has a
-different value. An alert uses this.
+and a plugin each queue it. The minds of one type queue their requests in the order of the mob UUIDs.
+The mind types run in the order of their registration. Thus the order of the requests is
+deterministic. Each request of a mind changes only its own mob, so the server does not sort the
+requests of all types together. A request can state the target that it replaces. The command does
+nothing when the component has a different value. An alert uses this.
 One system asks for no target when the stored target of a mob fails the valid target test: the
 entity does not exist, is dead, or the mob cannot attack it. It runs directly after the anger update,
 which reads the anger state and keeps it. It states the target that it replaces. Thus a reader can

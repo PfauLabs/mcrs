@@ -4,7 +4,7 @@ use bevy_ecs::{
     system::{Query, Res, SystemParam},
 };
 use glam::DVec3;
-use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::{BodyGrid, STALE_ROW_MARGIN};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
 use mcrs_minecraft_engine_entity::Transform;
@@ -17,8 +17,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_replication::wire_id;
-
-const STALE_ROW_MARGIN: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TargetClass {

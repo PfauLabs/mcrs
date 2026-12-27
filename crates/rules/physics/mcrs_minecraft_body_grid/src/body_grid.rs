@@ -16,6 +16,8 @@ use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 
+pub const STALE_ROW_MARGIN: f64 = 4.0;
+
 #[cfg(feature = "bevy")]
 #[derive(bevy_ecs::message::Message, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BodyGridRequest;

@@ -87,6 +87,18 @@ fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
 }
 
 #[test]
+fn a_goal_of_one_list_does_not_hold_a_flag_of_the_other_list() {
+    let mut goals = of_mind(&[
+        GoalSpec::new(GoalList::Target, 4, ControlFlags::TARGET),
+        GoalSpec::new(GoalList::Action, 4, ControlFlags::TARGET),
+    ]);
+    let mut script = Script::new(2);
+    script.startable = vec![true, true];
+    goals.evaluate(&mut script, ControlFlags::NONE);
+    assert_eq!(running(&goals), [true, true]);
+}
+
+#[test]
 fn a_smaller_priority_number_interrupts_after_the_stop_of_the_holder() {
     let mut goals = of_mind(&[
         GoalSpec::new(GoalList::Action, 1, ControlFlags::MOVE),

@@ -9,6 +9,7 @@ mod tile_rows;
 pub use body_grid::BodyGrid;
 #[cfg(feature = "bevy")]
 pub use body_grid::BodyGridRequest;
+pub use body_grid::STALE_ROW_MARGIN;
 pub use grid_row_of::grid_row;
 pub use grid_tile::GridTile;
 pub use push::CROWD_DAMAGE;

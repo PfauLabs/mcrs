@@ -97,15 +97,13 @@ impl NearestTarget {
                         found.push((candidate.position.distance_squared(eye), candidate));
                     }
                 });
-                loop {
-                    let &(_, nearest) = found.iter().min_by(|(near, a), (far, b)| {
-                        near.total_cmp(far).then(a.key.cmp(&b.key))
-                    })?;
-                    if sees(turn, &nearest) {
-                        return Some(nearest.key);
-                    }
-                    found.retain(|(_, candidate)| candidate.key != nearest.key);
-                }
+                found.sort_unstable_by(|(near, a), (far, b)| {
+                    near.total_cmp(far).then(a.key.cmp(&b.key))
+                });
+                found
+                    .iter()
+                    .find(|(_, candidate)| sees(turn, candidate))
+                    .map(|(_, candidate)| candidate.key)
             }
         }
     }
