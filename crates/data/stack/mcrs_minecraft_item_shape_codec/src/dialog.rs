@@ -491,24 +491,24 @@ pub enum Input {
 pub struct CommandTemplate(String);
 
 fn check_template(input: &str) -> Result<(), String> {
-    let mut start = 0;
-    let mut cursor = 0;
-    while let Some(found) = input[cursor..].find('$').map(|at| at + cursor) {
-        if input.as_bytes().get(found + 1) == Some(&b'(') {
-            let Some(end) = input[found + 1..].find(')').map(|at| at + found + 1) else {
-                return Err("Unterminated macro variable".into());
-            };
-            let name = &input[found + 2..end];
-            if !is_variable_name(name) {
-                return Err(format!("Invalid macro variable name '{name}'"));
+    let mut rest = input;
+    let mut variables = false;
+    while let Some((_, after)) = rest.split_once('$') {
+        rest = match after.strip_prefix('(') {
+            Some(macro_body) => {
+                let Some((name, tail)) = macro_body.split_once(')') else {
+                    return Err("Unterminated macro variable".into());
+                };
+                if !is_variable_name(name) {
+                    return Err(format!("Invalid macro variable name '{name}'"));
+                }
+                variables = true;
+                tail
             }
-            start = end + 1;
-            cursor = start;
-        } else {
-            cursor = found + 1;
-        }
+            None => after,
+        };
     }
-    if start == 0 {
+    if !variables {
         return Err("No variables in macro".into());
     }
     Ok(())
