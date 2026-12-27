@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_goals::{GoalKey, GoalSpec, MobGoals};
+use mcrs_minecraft_goals::{GoalKey, GoalList, GoalSpec, MobGoals};
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{ControlFlags, OrderId, PathOrder, PathTarget, Progress};
 use mcrs_minecraft_vanilla_mob_ai::STROLL;
@@ -55,7 +55,7 @@ impl Plugin for DimensionPetsPlugin {
         // with the component.
         app.add_mob_goal::<Pet>(
             FOLLOW_PLAYER,
-            GoalSpec::new(FOLLOW_PRIORITY, ControlFlags::MOVE),
+            GoalSpec::new(GoalList::Action, FOLLOW_PRIORITY, ControlFlags::MOVE),
         )
         .add_message::<MobSpawned>()
         .insert_resource(Origin(self.origin))
