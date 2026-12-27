@@ -1440,10 +1440,6 @@ This server keeps these behaviours of the reference. A test must not report them
   triangle distribution of width 0.11485 around 0, and a second factor `1 + u` when `u = r × 1.5 ×
   m` is more than 1. Here `r` is a random value in `[0, 1)` and `m` is the special multiplier of the
   local difficulty.
-- **U5**: no rule states the sun rule of a ground navigation. A mob that avoids the sun, and that is
-  not under the open sky, cuts its path before the first node under the open sky. The reference
-  applies this rule at each request, as it does the cauldron rule (PATH-DEV-007). A goal sets the
-  flag. The rule and its place in PATH-REQ-004 need an experiment.
 - **U6**: a recording of positions did not decide these rules with the label `source_suggested`.
   PATH-FOL-003: the timeout of PATH-FOL-004 ends a blocked path first, and the goal asks again in the same
   tick. PATH-REQ-001 and PATH-REQ-004: their results differ only inside the server, or need a goal that

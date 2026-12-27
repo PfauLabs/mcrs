@@ -119,7 +119,8 @@ One document owns each test, for example the test that an entity is in water. Ot
 refer to its rule id and do not repeat the test.
 
 `mob-land-goals.md` owns the goals of the spider, the cave spider, the creeper, the polar bear, the
-mooshroom and the iron golem that no shared document states.
+mooshroom, the iron golem, the zombie, the husk, the drowned, the skeleton, the stray and the
+zombified piglin that no shared document states.
 
 ## One home for each shared translation rule
 
