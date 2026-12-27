@@ -3,7 +3,6 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::lifecycle::Add;
-use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
@@ -20,16 +19,12 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_body_grid::BodyGridRequest;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_mob::AttackTarget;
-use mcrs_minecraft_engine_mob::AttackTargetPlugin;
-use mcrs_minecraft_engine_mob::AttackTargetSet;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -88,9 +83,6 @@ where
         }
         app.init_resource::<WorldSeed>();
         app.init_resource::<WorldDifficulty>();
-        if !app.is_plugin_added::<AttackTargetPlugin>() {
-            app.add_plugins(AttackTargetPlugin);
-        }
         app.init_resource::<BodyGrid>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
@@ -109,21 +101,13 @@ where
             app.add_observer(forget_orders);
             app.add_observer(end_orders);
             app.add_message::<TargetAlert>();
-            app.configure_sets(
-                FixedUpdate,
-                AttackTargetSet.after(MobSet::Think).before(MobSet::Order),
-            );
             app.add_systems(
                 FixedUpdate,
                 (
                     alert_mobs
                         .run_if(on_message::<TargetAlert>)
-                        .after(AttackTargetSet)
+                        .after(MobSet::Think)
                         .before(MobSet::Order),
-                    request_body_grid
-                        .run_if(any_with_component::<AttackTarget>)
-                        .in_set(TickSet::Simulate)
-                        .before(MotionPass),
                     update_anger
                         .run_if(any_with_component::<Anger>.and_then(resource_exists::<GameTime>))
                         .after(MotionPass)
@@ -150,10 +134,6 @@ where
             app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
         }
     }
-}
-
-fn request_body_grid(mut requests: MessageWriter<BodyGridRequest>) {
-    requests.write(BodyGridRequest);
 }
 
 fn admit_ai<A>(

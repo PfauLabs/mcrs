@@ -1,5 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
@@ -15,8 +14,6 @@ use mcrs_minecraft_mob_ai::NearestTarget;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetFilter;
-use mcrs_minecraft_mob_ai::TargetGoal;
 use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::TargetSet;
 use mcrs_minecraft_mob_ai::Temperament;
@@ -76,41 +73,42 @@ const SKELETON_TYPES: &[EntityType] = &[
     EntityType::Parched,
 ];
 
-const ANGRY_PLAYER_GOAL: NearestTarget = NearestTarget {
-    targets: TargetSet::Players,
-    interval: TARGET_INTERVAL,
-    filter: TargetFilter::AngryAt,
-    keep: Keep::Unseen(Sight::Required),
-    gate: ANGRY_PLAYER_WAIT,
-};
-const PREY_GOAL: NearestTarget = NearestTarget {
-    targets: TargetSet::Types(PREY_TYPES),
-    interval: TARGET_INTERVAL,
-    filter: TargetFilter::Any,
-    keep: Keep::Retest,
-    gate: PREY_WAIT,
-};
-const SKELETON_GOAL: NearestTarget = NearestTarget {
-    targets: TargetSet::Types(SKELETON_TYPES),
-    interval: TARGET_INTERVAL,
-    filter: TargetFilter::Any,
-    keep: Keep::Unseen(Sight::Ignored),
-    gate: SKELETON_WAIT,
-};
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct WolfGoals {
     goals: GoalStates,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct GoalStates {
     hurt_by: HurtByTarget,
-    angry_player: TargetGoal,
-    prey: TargetGoal,
-    skeleton: TargetGoal,
+    angry_player: NearestTarget,
+    prey: NearestTarget,
+    skeleton: NearestTarget,
     look_at_player: LookAtPlayerGoal,
     look_around: LookAroundGoal,
+}
+
+impl Default for GoalStates {
+    fn default() -> Self {
+        let nearest =
+            |targets, keep, gate| NearestTarget::new(targets, TARGET_INTERVAL, keep, gate);
+        Self {
+            hurt_by: HurtByTarget::default(),
+            angry_player: nearest(
+                TargetSet::AngryPlayer,
+                Keep::Unseen(Sight::Required),
+                ANGRY_PLAYER_WAIT,
+            ),
+            prey: nearest(TargetSet::Types(PREY_TYPES), Keep::Retest, PREY_WAIT),
+            skeleton: nearest(
+                TargetSet::Types(SKELETON_TYPES),
+                Keep::Unseen(Sight::Ignored),
+                SKELETON_WAIT,
+            ),
+            look_at_player: LookAtPlayerGoal::default(),
+            look_around: LookAroundGoal::default(),
+        }
+    }
 }
 
 impl MobAi for WolfGoals {
@@ -144,7 +142,6 @@ impl MobAi for WolfGoals {
             intents,
             scratch,
             destination: None,
-            found: None,
         };
         goals.evaluate(&mut mind, turn.view.disabled);
     }
@@ -156,15 +153,14 @@ struct WolfTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     intents: &'s mut Intents,
     scratch: &'s mut TargetScratch,
     destination: Option<DVec3>,
-    found: Option<EntityUuid>,
 }
 
 impl GoalStates {
-    fn nearest(&mut self, goal: usize) -> Option<(&'static NearestTarget, &mut TargetGoal)> {
+    fn nearest(&mut self, goal: usize) -> Option<&mut NearestTarget> {
         match goal {
-            ANGRY_PLAYER => Some((&ANGRY_PLAYER_GOAL, &mut self.angry_player)),
-            PREY => Some((&PREY_GOAL, &mut self.prey)),
-            SKELETON => Some((&SKELETON_GOAL, &mut self.skeleton)),
+            ANGRY_PLAYER => Some(&mut self.angry_player),
+            PREY => Some(&mut self.prey),
+            SKELETON => Some(&mut self.skeleton),
             _ => None,
         }
     }
@@ -187,11 +183,9 @@ where
             LOOK_AROUND => LookAroundGoal::can_start(turn),
             _ => {
                 let scratch = &mut *self.scratch;
-                self.found = self
-                    .goals
+                self.goals
                     .nearest(goal)
-                    .and_then(|(nearest, _)| nearest.find(turn, scratch));
-                self.found.is_some()
+                    .is_some_and(|nearest| nearest.can_start(turn, scratch))
             }
         }
     }
@@ -206,7 +200,7 @@ where
             _ => self
                 .goals
                 .nearest(goal)
-                .is_some_and(|(nearest, state)| nearest.can_continue(turn, state)),
+                .is_some_and(|nearest| nearest.can_continue(turn)),
         }
     }
 
@@ -225,10 +219,8 @@ where
             LOOK_AT_PLAYER => self.goals.look_at_player.start(turn),
             LOOK_AROUND => self.goals.look_around.start(turn, self.intents),
             _ => {
-                if let Some((_, state)) = self.goals.nearest(goal)
-                    && let Some(target) = self.found.take()
-                {
-                    state.start(target, self.intents);
+                if let Some(nearest) = self.goals.nearest(goal) {
+                    nearest.start(self.intents);
                 }
             }
         }
@@ -242,8 +234,8 @@ where
             LOOK_AT_PLAYER => self.goals.look_at_player.stop(),
             LOOK_AROUND => self.goals.look_around.stop(self.intents),
             _ => {
-                if let Some((_, state)) = self.goals.nearest(goal) {
-                    state.stop(turn, self.intents);
+                if let Some(nearest) = self.goals.nearest(goal) {
+                    nearest.stop(turn, self.intents);
                 }
             }
         }

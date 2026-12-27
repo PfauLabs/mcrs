@@ -4,7 +4,6 @@ mod mob_plugin;
 mod mob_spawn_request;
 mod mobs;
 mod targets;
-mod targets_plugin;
 
 pub use entity_index::EntityIndex;
 pub use mob_messages::MobSpawned;
@@ -21,5 +20,3 @@ pub use targets::AttackTargetChange;
 pub use targets::AttackTargetRequest;
 pub use targets::ExpectedTarget;
 pub use targets::TargetCause;
-pub use targets_plugin::AttackTargetPlugin;
-pub use targets_plugin::AttackTargetSet;

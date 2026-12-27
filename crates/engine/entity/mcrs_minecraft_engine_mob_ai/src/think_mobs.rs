@@ -8,11 +8,14 @@ use crate::ai_players::Players;
 use crate::alert_mobs::TargetAlert;
 use crate::block_goal_world::BlockGoalWorld;
 use crate::senses::Senses;
+use crate::target_outbox::OrderedRequest;
 use crate::target_outbox::TargetOutbox;
+use crate::target_outbox::queue_in_order;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::With;
 use bevy_ecs::query::QueryData;
+use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -25,7 +28,6 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_goals::MobGoals;
@@ -55,7 +57,8 @@ pub(crate) struct Targeting<'w, 's> {
     candidates: AiCandidates<'w, 's>,
     difficulty: Res<'w, WorldDifficulty>,
     buffers: Local<'s, Parallel<(TargetOutbox, TargetScratch)>>,
-    requests: MessageWriter<'w, AttackTargetRequest>,
+    requests: Local<'s, Vec<OrderedRequest>>,
+    commands: Commands<'w, 's>,
     alerts: MessageWriter<'w, TargetAlert>,
 }
 
@@ -106,6 +109,7 @@ pub(crate) fn think_mobs<A>(
         difficulty,
         buffers,
         requests,
+        commands,
         alerts,
     } = &mut targeting;
     let pass = ThinkPass {
@@ -129,8 +133,9 @@ pub(crate) fn think_mobs<A>(
         },
     );
     for (outbox, _) in buffers.iter_mut() {
-        outbox.send(requests, alerts);
+        outbox.drain_into(requests, alerts);
     }
+    queue_in_order(requests, commands.reborrow());
 }
 
 impl<A> ThinkPass<'_, A>
@@ -195,7 +200,7 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
-        outbox.post(entity, turn.combat.attack_target, &intents);
+        outbox.post(entity, sensed.key, turn.combat.attack_target, &intents);
         goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(look) = &intents.look {
             control.into_inner().look(look);

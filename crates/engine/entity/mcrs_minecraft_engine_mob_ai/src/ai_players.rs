@@ -42,7 +42,7 @@ pub(crate) type PlayerItem<'a> = <PlayerData as QueryData>::Item<'a, 'a>;
 impl AiPlayers<'_, '_, '_> {
     pub(crate) fn qualified_within(&self, position: DVec3, reach: f64) -> bool {
         self.0.iter().any(|(_, _, transform, mode, health, ..)| {
-            player_flags(mode, health).is_qualified()
+            candidate_flags(mode, player_alive(health)).is_qualified()
                 && transform.translation.distance_squared(position) < reach * reach
         })
     }
@@ -62,32 +62,39 @@ pub(crate) fn player_row(
         key: *uuid,
         position: transform.translation,
         eye_height: body.dimensions().eye_height,
-        flags: player_flags(mode, health),
-        visibility: visibility_factor(Concealment {
-            sneaking: *body.pose == Pose::Crouching,
-            invisible_armor: effects
-                .is_some_and(|effects| effects.contains(MobEffect::Invisibility))
-                .then(|| armor_pieces(slots)),
-        }),
+        flags: candidate_flags(mode, player_alive(health)),
+        visibility: visibility(Some(body.pose), effects, slots),
         vehicle: None,
     }
 }
 
+pub(crate) fn visibility(
+    pose: Option<&Pose>,
+    effects: Option<&ActiveEffects>,
+    slots: Option<&Slots>,
+) -> f32 {
+    visibility_factor(Concealment {
+        sneaking: pose == Some(&Pose::Crouching),
+        invisible_armor: effects
+            .is_some_and(|effects| effects.contains(MobEffect::Invisibility))
+            .then(|| armor_pieces(slots)),
+    })
+}
+
 fn armor_pieces(slots: Option<&Slots>) -> u8 {
-    let worn = [
-        ArmourSlot::Feet,
-        ArmourSlot::Legs,
-        ArmourSlot::Chest,
-        ArmourSlot::Head,
-    ]
-    .into_iter()
-    .filter(|slot| slots.is_some_and(|slots| slots.get(usize::from(slot.index())).is_some()))
-    .count();
+    let worn = ArmourSlot::ALL
+        .into_iter()
+        .filter(|slot| slots.is_some_and(|slots| slots.get(usize::from(slot.index())).is_some()))
+        .count();
     u8::try_from(worn).unwrap_or(u8::MAX)
 }
 
-fn player_flags(mode: Option<&PlayerGameMode>, health: Option<&Health>) -> PlayerFlags {
-    let alive = if health.is_none_or(Health::has_health) {
+fn player_alive(health: Option<&Health>) -> bool {
+    health.is_none_or(Health::has_health)
+}
+
+pub(crate) fn candidate_flags(mode: Option<&PlayerGameMode>, alive: bool) -> PlayerFlags {
+    let alive = if alive {
         PlayerFlags::ALIVE
     } else {
         PlayerFlags::NONE

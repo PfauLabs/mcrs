@@ -6,7 +6,6 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use bevy_ecs::world::World;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::AttackTarget;
@@ -64,13 +63,12 @@ pub(crate) fn alert_mobs(
                 return;
             }
             alerted.insert(mob);
-            let request = AttackTargetRequest {
+            commands.queue(AttackTargetRequest {
                 mob,
                 target: Some(alert.attacker),
                 expected: ExpectedTarget::Stored(receiver.attack_target),
                 cause: TargetCause::Alert,
-            };
-            commands.queue(move |world: &mut World| request.apply(world));
+            });
         });
     }
 }

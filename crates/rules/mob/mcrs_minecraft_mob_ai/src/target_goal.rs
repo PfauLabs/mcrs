@@ -17,7 +17,7 @@ pub enum Sight {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct TargetGoal {
+pub(crate) struct TargetGoal {
     unseen: u32,
     target: Option<EntityUuid>,
 }
@@ -27,7 +27,7 @@ impl TargetGoal {
         self.target
     }
 
-    pub fn start(&mut self, target: EntityUuid, intents: &mut Intents) {
+    pub(crate) fn start(&mut self, target: EntityUuid, intents: &mut Intents) {
         self.unseen = 0;
         self.target = Some(target);
         intents.target = Some(match intents.target {
@@ -76,7 +76,11 @@ impl TargetGoal {
         self.unseen <= unseen_limit
     }
 
-    pub fn stop<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents) {
+    pub(crate) fn stop<W: ?Sized, P: ?Sized>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        intents: &mut Intents,
+    ) {
         if self.holds(turn) {
             intents.target = Some(TargetIntent::Clear);
         }

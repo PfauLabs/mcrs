@@ -113,10 +113,6 @@ impl HitRecord {
     pub const fn hurt_by(&self) -> Option<HurtBy> {
         self.hurt_by
     }
-
-    pub fn clear_hurt_by(&mut self) {
-        self.hurt_by = None;
-    }
 }
 
 pub(crate) fn follow_health(

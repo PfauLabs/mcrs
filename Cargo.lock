@@ -13390,6 +13390,8 @@ dependencies = [
  "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_control",
+ "mcrs_minecraft_mob_effect",
+ "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_mob_fixtures",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_motion_state",

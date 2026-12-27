@@ -1,15 +1,31 @@
+use crate::Anger;
 use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
+use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::AlertIntent;
 use mcrs_minecraft_mob_view::Intents;
 
 use crate::Sight;
-use crate::TargetGoal;
 use crate::combat_test::combat_test;
+use crate::target_goal::TargetGoal;
 
 const UNSEEN_LIMIT: u32 = 150;
+
+const MEMORY_TICKS: u64 = 100;
+
+#[must_use]
+pub fn remembered_hurt_by(
+    record: Option<HurtBy>,
+    anger: Option<&Anger>,
+    now: u64,
+) -> Option<HurtBy> {
+    record.filter(|&hit| {
+        now.saturating_sub(hit.tick) <= MEMORY_TICKS
+            && !anger.is_some_and(|anger| anger.forgives(hit))
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HurtAlert {

@@ -3,6 +3,8 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
+use mcrs_minecraft_core::Difficulty;
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -27,6 +29,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_mob_effect::Effect;
+use mcrs_minecraft_mob_effect::EffectDuration;
+use mcrs_minecraft_mob_effect::EffectFlags;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
@@ -115,6 +122,13 @@ impl Scene {
             self.scene.step();
             self.time += 1;
         }
+    }
+
+    fn set_difficulty(&mut self, difficulty: Difficulty) {
+        self.scene
+            .app
+            .world_mut()
+            .insert_resource(WorldDifficulty::new(difficulty));
     }
 
     fn strike_first_wolf(&mut self) {
@@ -219,6 +233,47 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
                 "the near wolf, {attacker:?} {fate:?}"
             );
         }
+    }
+}
+
+#[test]
+fn a_hit_in_peaceful_is_forgiven_for_good() {
+    let mut scene = Scene::new(Attacker::Pig);
+    scene.set_difficulty(Difficulty::Peaceful);
+    scene.run();
+    scene.strike_first_wolf();
+    scene.run();
+    scene.set_difficulty(Difficulty::Normal);
+    scene.run();
+    assert_eq!(scene.targets(), [None; 3]);
+}
+
+#[test]
+fn a_wolf_does_not_see_invisible_prey_beyond_two_blocks() {
+    let prey = Some(EntityUuid::from_u128(PREY));
+    for (invisible, expected) in [(false, prey), (true, None)] {
+        let mut scene = Scene::new(Attacker::Pig);
+        let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
+        let sheep = spawn_mob(&mut scene.scene, PREY, EntityType::Sheep, at);
+        if invisible {
+            let effect = Effect::new(
+                MobEffect::Invisibility,
+                0,
+                EffectDuration::Infinite,
+                EffectFlags::default(),
+            );
+            let mut effects = ActiveEffects::default();
+            let _ = effects.add(effect, |_| true, &mut Vec::new());
+            scene
+                .scene
+                .app
+                .world_mut()
+                .entity_mut(sheep)
+                .insert(effects);
+        }
+        scene.run();
+        scene.run();
+        assert_eq!(scene.targets()[0], expected, "invisible {invisible}");
     }
 }
 

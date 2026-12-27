@@ -16,12 +16,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::CombatFacts;
+use mcrs_minecraft_mob_ai::remembered_hurt_by;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
-
-const HURT_BY_TICKS: u64 = 100;
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
@@ -88,10 +87,7 @@ impl SensesItem<'_, '_> {
             ),
             difficulty,
             attack_target: self.attack_target.and_then(|target| target.get()),
-            hurt_by: self
-                .hits
-                .and_then(HitRecord::hurt_by)
-                .filter(|hurt_by| now.saturating_sub(hurt_by.tick) <= HURT_BY_TICKS),
+            hurt_by: remembered_hurt_by(self.hits.and_then(HitRecord::hurt_by), self.anger, now),
             angry_at: self.anger.and_then(|anger| anger.target),
         }
     }

@@ -83,9 +83,9 @@ the component with the mind. A neutral mob also gets the anger state. The target
 because other code reads it and writes it: an attack goal, the navigation, a plugin, an alert of
 another mob. A mind that does not use the selector has the same target.
 
-The component has one writer. A goal, an alert, the anger state and a plugin each send an
-`AttackTargetRequest`. One system applies the requests after the minds, in the order of the mob UUIDs.
-A request can state the target that it replaces. The writer refuses it when the component has a
+The component has one writer, the command `AttackTargetRequest`. A goal, an alert, the anger state
+and a plugin each queue it. The minds queue their requests in the order of the mob UUIDs.
+A request can state the target that it replaces. The command does nothing when the component has a
 different value. An alert uses this.
 Each change triggers the event `AttackTargetChange`, and an observer can cancel it.
 

@@ -1,7 +1,8 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::Event;
-use bevy_ecs::message::Message;
+use bevy_ecs::system::Command;
+use bevy_ecs::world::World;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,7 +33,7 @@ pub enum ExpectedTarget {
     Stored(Option<EntityUuid>),
 }
 
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AttackTargetRequest {
     pub mob: Entity,
     pub target: Option<EntityUuid>,
@@ -47,4 +48,39 @@ pub struct AttackTargetChange {
     pub to: Option<EntityUuid>,
     pub cause: TargetCause,
     pub cancelled: bool,
+}
+
+impl Command for AttackTargetRequest {
+    type Out = ();
+
+    fn apply(self, world: &mut World) {
+        let Self {
+            mob,
+            target,
+            expected,
+            cause,
+        } = self;
+        let from = world
+            .get::<AttackTarget>(mob)
+            .copied()
+            .unwrap_or_default()
+            .get();
+        let outdated = matches!(expected, ExpectedTarget::Stored(stored) if stored != from);
+        if from == target || outdated {
+            return;
+        }
+        let mut change = AttackTargetChange {
+            mob,
+            from,
+            to: target,
+            cause,
+            cancelled: false,
+        };
+        world.trigger_ref(&mut change);
+        if !change.cancelled
+            && let Ok(mut mob) = world.get_entity_mut(mob)
+        {
+            mob.insert(AttackTarget::new(target));
+        }
+    }
 }

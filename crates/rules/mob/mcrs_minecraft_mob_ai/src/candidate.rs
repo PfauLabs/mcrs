@@ -18,8 +18,7 @@ pub struct Candidate {
 }
 
 impl Candidate {
-    #[must_use]
-    pub fn eye(&self) -> DVec3 {
+    pub(crate) fn eye(&self) -> DVec3 {
         self.position + DVec3::Y * f64::from(self.eye_height)
     }
 }

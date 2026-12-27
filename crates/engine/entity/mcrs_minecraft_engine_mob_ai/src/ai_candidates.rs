@@ -11,14 +11,18 @@ use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Candidate;
-use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_pose::Pose;
 
 use crate::ai_players::Players;
+use crate::ai_players::candidate_flags;
 use crate::ai_players::player_row;
+use crate::ai_players::visibility;
 
 #[derive(SystemParam)]
 pub(crate) struct AiCandidates<'w, 's> {
@@ -34,6 +38,9 @@ pub(crate) struct AiCandidates<'w, 's> {
             Option<&'static Attributes>,
             Option<&'static AttackTarget>,
             Has<Dying>,
+            Option<&'static Pose>,
+            Option<&'static ActiveEffects>,
+            Option<&'static Slots>,
         ),
     >,
 }
@@ -49,7 +56,8 @@ impl AiCandidates<'_, '_> {
         entity: Entity,
         wanted: impl FnOnce(EntityType) -> bool,
     ) -> Option<Candidate> {
-        let (&kind, body, attributes, target, dying) = self.bodies.get(entity).ok()?;
+        let (&kind, body, attributes, target, dying, pose, effects, slots) =
+            self.bodies.get(entity).ok()?;
         if !wanted(kind) {
             return None;
         }
@@ -58,12 +66,8 @@ impl AiCandidates<'_, '_> {
             kind,
             position: body.state().position,
             eye_height: body_dimensions(kind, attributes)?.eye_height,
-            flags: if dying {
-                PlayerFlags::NONE
-            } else {
-                PlayerFlags::ALIVE
-            },
-            visibility: 1.0,
+            flags: candidate_flags(None, !dying),
+            visibility: visibility(pose, effects, slots),
             attack_target: target.and_then(|target| target.get()),
         })
     }

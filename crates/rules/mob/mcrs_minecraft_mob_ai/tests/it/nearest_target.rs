@@ -3,9 +3,10 @@ use core::ops::RangeInclusive;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
-use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::Part;
+use mcrs_minecraft_mob_ai::Candidate;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_mob_ai::Concealment;
@@ -14,24 +15,28 @@ use mcrs_minecraft_mob_ai::GroundCell;
 use mcrs_minecraft_mob_ai::Keep;
 use mcrs_minecraft_mob_ai::NearestTarget;
 use mcrs_minecraft_mob_ai::PlayerFlags;
-use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetFilter;
 use mcrs_minecraft_mob_ai::TargetScratch;
 use mcrs_minecraft_mob_ai::TargetSet;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_view::ControlFlags;
+use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_mob_view::TargetIntent;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
-struct WallBelowZero;
+struct WallBelowZero(Vec<Candidate>);
 
-impl TargetCandidates for WallBelowZero {}
+impl TargetCandidates for WallBelowZero {
+    fn each_of_types(&self, _: Aabb, _: &[EntityType], each: impl FnMut(Candidate)) {
+        self.0.iter().copied().for_each(each);
+    }
+}
 
 impl GoalWorld for WallBelowZero {
     fn build_height(&self) -> RangeInclusive<i32> {
@@ -69,18 +74,19 @@ fn at(key: u128, x: f64) -> Seen {
 }
 
 fn found(seen: &[Seen]) -> Option<u128> {
-    let players: Vec<PlayerRow> = seen
+    let candidates = seen
         .iter()
-        .map(|seen| PlayerRow {
-            player: EntityId(1),
+        .map(|seen| Candidate {
             key: EntityUuid::from_u128(seen.key),
+            kind: EntityType::Sheep,
             position: DVec3::new(seen.x, 0.0, 0.0),
             eye_height: 1.6,
             flags: seen.flags,
             visibility: seen.visibility,
-            vehicle: None,
+            attack_target: None,
         })
         .collect();
+    let world = WallBelowZero(candidates);
     let view = MobView {
         key: EntityUuid::from_u128(u128::MAX),
         position: DVec3::ZERO,
@@ -91,20 +97,19 @@ fn found(seen: &[Seen]) -> Option<u128> {
         disabled: ControlFlags::NONE,
         path: Progress::Idle,
     };
-    let goal = NearestTarget {
-        targets: TargetSet::Players,
-        interval: 0,
-        filter: TargetFilter::Any,
-        keep: Keep::Unseen(Sight::Required),
-        gate: Part(0),
-    };
+    let mut goal = NearestTarget::new(
+        TargetSet::Types(&[EntityType::Sheep]),
+        0,
+        Keep::Unseen(Sight::Required),
+        Part(0),
+    );
     let turn = Turn {
         tick: 1,
         tick_count: 1,
         seed: WorldSeed(1),
         view: &view,
-        players: players.as_slice(),
-        world: &WallBelowZero,
+        players: &(),
+        world: &world,
         combat: CombatFacts {
             bounds: Aabb::of_body(DVec3::ZERO, 0.6, 0.85),
             follow_range: 16.0,
@@ -114,7 +119,12 @@ fn found(seen: &[Seen]) -> Option<u128> {
             angry_at: None,
         },
     };
-    goal.find(&turn, &mut TargetScratch::default())
+    goal.can_start(&turn, &mut TargetScratch::default());
+    let mut intents = Intents::default();
+    goal.start(&mut intents);
+    intents
+        .target
+        .and_then(TargetIntent::target)
         .map(|key| key.as_u128())
 }
 
