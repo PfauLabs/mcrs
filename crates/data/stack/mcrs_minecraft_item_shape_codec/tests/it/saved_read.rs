@@ -267,13 +267,67 @@ fn stk_shp_065_a_root_reads_the_same_value_from_json_and_from_its_nbt_tag() {
             false,
         ),
     ];
+    assert_accepted(&cases);
+}
+
+fn assert_accepted(cases: &[(RootId, impl AsRef<str>, bool)]) {
     for (root, json, accepted) in cases {
-        let from_json = root_read(root, &mut serde_json::Deserializer::from_str(json));
+        let json = json.as_ref();
+        let from_json = root_read(*root, &mut serde_json::Deserializer::from_str(json));
         let tag: NbtTag = serde_json::from_str(json).expect(json);
-        let from_tag = root_read(root, TagDeserializer(tag));
-        assert_eq!(from_json.is_some(), accepted, "{json}");
+        let from_tag = root_read(*root, TagDeserializer(tag));
+        assert_eq!(from_json.is_some(), *accepted, "{json}");
         assert_eq!(from_tag, from_json, "{json}");
     }
+}
+
+#[test]
+fn txt_hov_001_a_text_of_a_stack_reads_only_with_a_hover_that_a_client_reads() {
+    let cases = [
+        (
+            r#"{"action": "show_item", "id": "minecraft:stone", "count": 2, "components": {"minecraft:custom_name": "y"}}"#,
+            true,
+        ),
+        (
+            r#"{"action": "show_item", "id": "minecraft:no_such_item"}"#,
+            false,
+        ),
+        (
+            r#"{"action": "show_item", "id": "minecraft:air"}"#,
+            false,
+        ),
+        (
+            r#"{"action": "show_item", "id": "minecraft:stone", "count": 100}"#,
+            false,
+        ),
+        (
+            r#"{"action": "show_item", "id": "minecraft:stone", "components": {"minecraft:no_such_component": {}}}"#,
+            false,
+        ),
+        (
+            r#"{"action": "show_entity", "id": "minecraft:pig", "uuid": [1, 2, 3, 4]}"#,
+            true,
+        ),
+        (
+            r#"{"action": "show_entity", "id": "minecraft:no_such_entity", "uuid": [1, 2, 3, 4]}"#,
+            false,
+        ),
+        (
+            r#"{"action": "show_text", "value": {"text": "y", "hover_event": {"action": "show_item", "id": "minecraft:no_such_item"}}}"#,
+            false,
+        ),
+        (
+            r#"{"action": "show_item", "id": "minecraft:stone", "components": {"minecraft:lore": [{"text": "y", "extra": [{"text": "z", "hover_event": {"action": "show_item", "id": "minecraft:no_such_item"}}]}]}}"#,
+            false,
+        ),
+    ]
+    .map(|(hover, accepted)| {
+        let name = format!(
+            r#"{{"minecraft:custom_name": {{"text": "x", "hover_event": {hover}}}}}"#
+        );
+        (ENTITY_COMPONENTS_ROOT, name, accepted)
+    });
+    assert_accepted(&cases);
 }
 
 fn page_read<L: NameLookup>(names: &L, page: &str) -> Option<Vec<u8>> {

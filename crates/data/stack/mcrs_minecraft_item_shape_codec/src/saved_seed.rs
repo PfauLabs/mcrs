@@ -12,7 +12,10 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::HoverEvent;
+use mcrs_minecraft_text::ItemHover;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
@@ -159,6 +162,44 @@ impl<L: NameLookup> SavedSeed<'_, L> {
             out.truncate(start);
         }
         read
+    }
+}
+
+pub(crate) fn check_hovers<L: NameLookup>(
+    table: ShapeTable<'_>,
+    root: RootId,
+    names: &L,
+    text: &Text,
+) -> Result<(), ShapeError> {
+    let reader = SavedReader {
+        table,
+        root,
+        names,
+        entries: EntryMode::Name,
+    };
+    text.try_for_each_hover(&mut |hover| match hover {
+        HoverEvent::ShowText { .. } => Ok(()),
+        HoverEvent::ShowItem(item) => reader.hover_stack(item),
+        HoverEvent::ShowEntity { id, .. } => reader
+            .entry_id(NameTable::EntityType, id.as_str())
+            .map(drop),
+    })
+}
+
+struct HoverStack<'t, 'o, L> {
+    reader: SavedReader<'t, L>,
+    out: &'o mut Vec<u8>,
+}
+
+impl<'de, L: NameLookup> Visitor<'de> for HoverStack<'_, '_, L> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("an item stack")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<(), A::Error> {
+        self.reader.stack(map, self.out)
     }
 }
 
@@ -1521,6 +1562,18 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self.entry_id(NameTable::Item, text)
     }
 
+    fn hover_stack(self, item: &ItemHover) -> Result<(), ShapeError> {
+        let tag = to_nbt_tag(item).map_err(|_| self.bad())?;
+        let mut out = Vec::new();
+        let visitor = HoverStack {
+            reader: self,
+            out: &mut out,
+        };
+        TagDeserializer(tag)
+            .deserialize_map(visitor)
+            .map_err(|_| self.bad())
+    }
+
     fn item_only(self, text: &str, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         let item = self.item(text)?;
         self.finish_stack(Some(item), None, out.len(), out)
@@ -1796,6 +1849,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
         match shape {
             Shape::Text => {
                 let text = <Text>::deserialize(deserializer)?;
+                check_hovers(reader.table, reader.root, reader.names, &text).map_err(fail)?;
                 if page_bound::has_pages(reader.root) && !page_bound::within_page_bound(&text) {
                     return Err(fail(reader.bad()));
                 }

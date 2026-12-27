@@ -9,6 +9,7 @@ use mcrs_minecraft_wire::VarInt;
 use serde::de::DeserializeSeed;
 
 use crate::saved_seed::SavedSeed;
+use crate::saved_seed::check_hovers;
 use crate::stack_key::MAX_COUNT;
 use crate::written::Earlier;
 use crate::written::Written;
@@ -653,6 +654,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         let mut tag = self.splitter().split_nbt(input)?;
         let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
             .map_err(|_| self.bad())?;
+        check_hovers(self.table, self.root, self.names, &text)?;
         TextTape::record(&text, output).map_err(|_| self.bad())
     }
 

@@ -13,6 +13,7 @@ mod data_source;
 pub mod field_name;
 mod format_code;
 mod held_fields;
+mod hover_walk;
 mod into_text;
 mod item_hover;
 mod json_text;
