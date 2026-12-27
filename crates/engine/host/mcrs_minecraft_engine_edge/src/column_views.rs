@@ -4,14 +4,14 @@ use std::mem;
 
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
-use bytes::Bytes;
 use mcrs_engine_muxer::{ChunkStream, StreamNeed, StreamVersion};
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_column_lifecycle::MAX_SPAWNS_PER_TICK;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, VIEW_MARGIN};
-use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
-use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::frame::PacketLife;
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec, clear_scratch, kept_capacity};
+use mcrs_minecraft_protocol::bytes::Bytes;
+use mcrs_minecraft_protocol::frame::FrameError;
+use mcrs_minecraft_protocol::{PackedPacket, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
     ClientboundChunkCacheRadius, ClientboundForgetLevelChunk, ClientboundPing,
@@ -20,6 +20,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
+use tracing::warn;
 
 use crate::batch_pacing::BatchPacing;
 use crate::edge_stats::EdgeStats;
@@ -56,6 +57,12 @@ const MAX_BATCH_BYTES: usize = 4 * mcrs_minecraft_network::MAX_QUEUED_BYTES_PER_
 const VERSION_LIFE_TICKS: u64 = 600;
 
 const MAX_VERSION_BYTES: usize = 64 * 1024 * 1024;
+
+#[derive(Default)]
+pub(crate) struct UnpackedColumns {
+    pub(crate) publications: Vec<Publication>,
+    pub(crate) packets: Vec<Bytes>,
+}
 
 #[derive(Default)]
 pub struct ColumnViews {
@@ -135,13 +142,27 @@ struct DimColumn {
 
 #[derive(Default)]
 struct Feed {
-    stream: ChunkStream<ColumnChange>,
+    stream: ChunkStream<PackedPacket, ColumnChange>,
     subscription: SubscriptionId,
-    publication: u64,
+}
+
+impl Feed {
+    fn change<R>(
+        &mut self,
+        bytes: &mut usize,
+        change: impl FnOnce(&mut ChunkStream<PackedPacket, ColumnChange>) -> R,
+    ) -> R {
+        let before = self.stream.version_len();
+        let result = change(&mut self.stream);
+        *bytes = bytes
+            .saturating_sub(before)
+            .saturating_add(self.stream.version_len());
+        result
+    }
 }
 
 #[derive(Clone, Copy)]
-struct Publication {
+pub(crate) struct Publication {
     at: DimColumn,
     serial: u64,
     tick: u64,
@@ -157,7 +178,7 @@ struct Feeds {
 }
 
 impl Feeds {
-    fn get(&self, at: DimColumn) -> Option<&ChunkStream<ColumnChange>> {
+    fn get(&self, at: DimColumn) -> Option<&ChunkStream<PackedPacket, ColumnChange>> {
         self.streams.get(&at).map(|feed| &feed.stream)
     }
 
@@ -178,43 +199,41 @@ impl Feeds {
     fn update<R>(
         &mut self,
         at: DimColumn,
-        change: impl FnOnce(&mut ChunkStream<ColumnChange>) -> R,
+        change: impl FnOnce(&mut ChunkStream<PackedPacket, ColumnChange>) -> R,
     ) -> Option<R> {
         let feed = self.streams.get_mut(&at)?;
-        let before = feed.stream.version_len();
-        let result = change(&mut feed.stream);
-        self.bytes = self
-            .bytes
-            .saturating_sub(before)
-            .saturating_add(feed.stream.version_len());
-        Some(result)
+        Some(feed.change(&mut self.bytes, change))
     }
 
-    fn publish(&mut self, at: DimColumn, subscription: SubscriptionId, bytes: Bytes) {
-        let Some(feed) = self
+    fn begin(
+        &mut self,
+        at: DimColumn,
+        subscription: SubscriptionId,
+        unpacked_len: usize,
+    ) -> Option<Publication> {
+        let feed = self
             .streams
             .get_mut(&at)
-            .filter(|feed| feed.subscription == subscription)
-        else {
-            return;
-        };
-        if feed.stream.is_waited() {
-            self.serial = self.serial.wrapping_add(1);
-            feed.publication = self.serial;
-            self.ages.push_back(Publication {
-                at,
-                serial: self.serial,
-                tick: self.now,
-            });
+            .filter(|feed| feed.subscription == subscription)?;
+        let serial = self.serial.wrapping_add(1);
+        if !feed.change(&mut self.bytes, |stream| stream.begin(serial, unpacked_len)) {
+            return None;
         }
-        self.update(at, |stream| stream.publish(bytes));
+        self.serial = serial;
+        let publication = Publication {
+            at,
+            serial,
+            tick: self.now,
+        };
+        self.ages.push_back(publication);
+        Some(publication)
     }
 
     fn hand_over(
         &mut self,
         at: DimColumn,
         viewer: ViewerId,
-        send: impl FnOnce(&StreamVersion<ColumnChange>),
+        send: impl FnOnce(&PackedPacket, &StreamVersion<PackedPacket, ColumnChange>),
     ) -> bool {
         self.update(at, |stream| stream.hand_over(viewer, send)) == Some(true)
     }
@@ -244,22 +263,19 @@ impl Feeds {
             if !aged && self.bytes <= MAX_VERSION_BYTES {
                 return;
             }
-            let published = self.is_published(at, serial);
-            if published && self.get(at).is_some_and(ChunkStream::is_waited) {
+            let is_waited = self
+                .get(at)
+                .filter(|stream| stream.has_version(serial))
+                .map(ChunkStream::is_waited);
+            if is_waited == Some(true) {
                 waited = waited.saturating_add(1);
                 continue;
             }
             self.ages.remove(waited);
-            if published {
+            if is_waited == Some(false) {
                 self.update(at, ChunkStream::evict);
             }
         }
-    }
-
-    fn is_published(&self, at: DimColumn, serial: u64) -> bool {
-        self.streams
-            .get(&at)
-            .is_some_and(|feed| feed.publication == serial)
     }
 }
 
@@ -431,7 +447,11 @@ impl ColumnViews {
         }
     }
 
-    pub fn acknowledge_batch(&mut self, session: PlayerSession, desired_columns_per_tick: f32) {
+    pub(crate) fn acknowledge_batch(
+        &mut self,
+        session: PlayerSession,
+        desired_columns_per_tick: f32,
+    ) {
         if let Some(player) = self.players.get_mut(&session) {
             player.pacing.acknowledge(desired_columns_per_tick);
         }
@@ -553,7 +573,7 @@ impl ColumnViews {
     fn change_stream(
         &mut self,
         at: DimColumn,
-        change: impl FnOnce(&mut ChunkStream<ColumnChange>) -> StreamNeed,
+        change: impl FnOnce(&mut ChunkStream<PackedPacket, ColumnChange>) -> StreamNeed,
     ) {
         if let Some(need) = self.feeds.update(at, change) {
             self.need(at, need);
@@ -589,18 +609,22 @@ impl ColumnViews {
             self.change_stream(at, |stream| stream.leave_all(&closed));
         }
         self.left = left;
+        let kept = kept_capacity(self.players.len(), self.players.capacity());
+        self.players.shrink_to(kept);
     }
 
-    pub fn close_dim(&mut self, dim: Entity) {
-        let players = &self.players;
-        self.window.forget(|session| {
-            players
-                .get(&session)
-                .is_some_and(|player| player.dim == dim)
+    pub(crate) fn close_dim(&mut self, dim: Entity) {
+        let closed = &mut self.closed;
+        self.players.retain(|&session, player| {
+            let stays = player.dim != dim;
+            if !stays {
+                closed.insert(viewer(session), OnEqual::Keep);
+            }
+            stays
         });
-        self.players.retain(|_, player| player.dim != dim);
         self.feeds.remove_dim(dim);
         self.requests.remove(&dim);
+        self.leave_closed();
     }
 
     fn apply_view(
@@ -664,12 +688,53 @@ impl ColumnViews {
         }
     }
 
-    fn take_version(&mut self, dim: Entity, version: ColumnVersion) {
+    fn take_version(
+        &mut self,
+        dim: Entity,
+        version: ColumnVersion,
+        unpacked: &mut UnpackedColumns,
+    ) {
         let at = DimColumn {
             dim,
             column: version.column,
         };
-        self.feeds.publish(at, version.subscription, version.packet);
+        let unpacked_len = version.packet.len();
+        let publication = self.feeds.begin(at, version.subscription, unpacked_len);
+        if let Some(publication) = publication {
+            unpacked.publications.push(publication);
+            unpacked.packets.push(version.packet);
+        }
+    }
+
+    pub(crate) fn take_packed(
+        &mut self,
+        publications: Vec<Publication>,
+        packed: Vec<Result<PackedPacket, FrameError>>,
+    ) {
+        let mut packed = packed.into_iter();
+        for Publication { at, serial, .. } in publications {
+            let packet = packed.next().and_then(|packet| {
+                let DimColumn { column, .. } = at;
+                packet
+                    .inspect_err(|err| {
+                        warn!(
+                            %err,
+                            col_x = column.x,
+                            col_z = column.z,
+                            "packing a column for the wire"
+                        );
+                    })
+                    .ok()
+            });
+            self.change_stream(at, |stream| match packet {
+                Some(packet) => {
+                    let held_len = packet.bytes().len();
+                    stream.fill(serial, packet, held_len);
+                    StreamNeed::Nothing
+                }
+                None => stream.fail(serial),
+            });
+        }
     }
 
     fn take_change(&mut self, dim: Entity, change: ColumnChange) {
@@ -726,12 +791,12 @@ impl ColumnViews {
         }
     }
 
-    pub fn take_dim(
+    pub(crate) fn take_dim(
         &mut self,
         dim: Entity,
         published: DimColumns,
         views_out: &mut Vec<OutboundPlayerPacket>,
-    ) {
+    ) -> UnpackedColumns {
         let DimColumns {
             views,
             versions,
@@ -748,24 +813,20 @@ impl ColumnViews {
                 player.position = Some(position);
             }
         }
+        let mut unpacked = UnpackedColumns::default();
         for version in versions {
-            self.take_version(dim, version);
+            self.take_version(dim, version, &mut unpacked);
         }
         for change in changes {
             self.take_change(dim, change);
         }
         self.acks.extend(acks);
+        unpacked
     }
 
-    pub fn send(
-        &mut self,
-        blocked: &FxHashSet<PlayerSession>,
-        ticks: u32,
-        out: &mut Vec<OutboundPlayerPacket>,
-    ) {
+    pub(crate) fn begin_ticks(&mut self, blocked: &FxHashSet<PlayerSession>, ticks: u32) {
         let mut sessions = mem::take(&mut self.sessions);
         let mut nearest = mem::take(&mut self.nearest);
-        let mut picks = mem::take(&mut self.picks);
         let players = &self.players;
         self.window.begin_ticks(ticks, |session, sent, tick| {
             players
@@ -782,6 +843,21 @@ impl ColumnViews {
         self.feeds.sweep();
         for &session in &sessions {
             self.raise_queued(session, &mut nearest);
+        }
+        self.sessions = sessions;
+        self.nearest = nearest;
+    }
+
+    pub(crate) fn send(
+        &mut self,
+        blocked: &FxHashSet<PlayerSession>,
+        ticks: u32,
+        out: &mut Vec<OutboundPlayerPacket>,
+    ) {
+        let mut sessions = mem::take(&mut self.sessions);
+        let mut nearest = mem::take(&mut self.nearest);
+        let mut picks = mem::take(&mut self.picks);
+        for &session in sessions.iter().filter(|session| !blocked.contains(session)) {
             self.pick(session, &mut nearest, &mut picks);
         }
         self.send_batches(&picks.near, Limit::Unlimited, out);
@@ -792,16 +868,16 @@ impl ColumnViews {
         self.release_scenery(Turn::Far, blocked);
         self.release_scenery(Turn::FarMaps, blocked);
         self.end_joins(blocked);
-        sessions.clear();
-        picks.near.clear();
-        picks.late.clear();
-        picks.far.clear();
+        clear_scratch(&mut sessions);
+        for lane in [&mut picks.near, &mut picks.late, &mut picks.far] {
+            clear_scratch(lane);
+        }
         self.sessions = sessions;
         self.nearest = nearest;
         self.picks = picks;
     }
 
-    pub fn take_requests(&mut self) -> impl Iterator<Item = DimRequests> + '_ {
+    pub(crate) fn take_requests(&mut self) -> impl Iterator<Item = DimRequests> + '_ {
         self.requests
             .drain()
             .map(|(dim, requests)| DimRequests { dim, requests })
@@ -883,11 +959,14 @@ impl ColumnViews {
                     break;
                 }
                 let first = sends == 0;
-                let handed = self.feeds.hand_over(picked.at, viewer(session), |version| {
-                    let column = picked.at.column;
-                    batch_bytes = batch_bytes.saturating_add(version.byte_len());
-                    send_version(session, column, version, first, out);
-                });
+                let handed = self
+                    .feeds
+                    .hand_over(picked.at, viewer(session), |packet, version| {
+                        let column = picked.at.column;
+                        let sent_len = packet.unpacked_len().saturating_add(version.logged_bytes());
+                        batch_bytes = batch_bytes.saturating_add(sent_len);
+                        send_version(session, column, packet, &version.changes, first, out);
+                    });
                 if !handed {
                     continue;
                 }
@@ -938,7 +1017,8 @@ fn logged_bytes(change: &ColumnChange) -> usize {
 fn send_version(
     session: PlayerSession,
     column: ColumnPos,
-    version: &StreamVersion<ColumnChange>,
+    packet: &PackedPacket,
+    changes: &[ColumnChange],
     first_of_batch: bool,
     out: &mut Vec<OutboundPlayerPacket>,
 ) {
@@ -952,11 +1032,10 @@ fn send_version(
         session,
         PacketPayload::ChunkLoad {
             column,
-            packet: version.bytes.clone(),
-            life: PacketLife::Held,
+            packet: packet.clone(),
         },
     ));
-    for change in &version.changes {
+    for change in changes {
         out.push(to(session, change.payload.clone()));
     }
 }
@@ -1012,16 +1091,21 @@ impl DimColumns {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::borrow::Cow;
     use std::hash::BuildHasher;
 
     use super::*;
+    use crate::column_packing::PackJob;
     use bevy_ecs::world::World as EcsWorld;
     use mcrs_minecraft_engine_bus::ColumnAudience;
+    use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
+    use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundLevelEvent,
+        ClientboundSectionBlocksUpdate,
     };
-    use mcrs_voxel::BlockPos;
+    use mcrs_voxel::{BlockPos, SectionPos};
     use rustc_hash::FxBuildHasher;
 
     fn dim() -> Entity {
@@ -1085,15 +1169,49 @@ mod tests {
             .collect()
     }
 
+    const COMPRESSED: CompressionThreshold = CompressionThreshold(0);
+
+    pub(crate) fn packed(packet: &[u8], threshold: CompressionThreshold) -> PackedPacket {
+        PackedPacket::pack(packet, threshold, &mut PacketEncoder::default())
+            .expect("the packet packs")
+    }
+
+    pub(crate) fn version(
+        column: ColumnPos,
+        subscription: SubscriptionId,
+        packet: &'static [u8],
+    ) -> ColumnVersion {
+        ColumnVersion {
+            column,
+            subscription,
+            packet: Bytes::from_static(packet),
+        }
+    }
+
     fn publish(views: &mut ColumnViews, dim: Entity, column: ColumnPos, packet: &'static [u8]) {
-        views.take_version(
-            dim,
-            ColumnVersion {
-                column,
-                subscription: subscription(views, dim, column),
-                packet: Bytes::from_static(packet),
-            },
-        );
+        let version = version(column, subscription(views, dim, column), packet);
+        land(views, dim, version);
+    }
+
+    fn send_to_unblocked(
+        views: &mut ColumnViews,
+        blocked: &FxHashSet<PlayerSession>,
+    ) -> Vec<OutboundPlayerPacket> {
+        let mut out = Vec::new();
+        views.begin_ticks(blocked, 1);
+        views.send(blocked, 1, &mut out);
+        out
+    }
+
+    fn land(views: &mut ColumnViews, dim: Entity, version: ColumnVersion) {
+        let mut unpacked = UnpackedColumns::default();
+        views.take_version(dim, version, &mut unpacked);
+        let UnpackedColumns {
+            publications,
+            packets,
+        } = unpacked;
+        let job = PackJob::new(packets, COMPRESSED);
+        views.take_packed(publications, job.run().0);
     }
 
     fn block_change(column: ColumnPos) -> ColumnChange {
@@ -1108,9 +1226,7 @@ mod tests {
     }
 
     fn send(views: &mut ColumnViews) -> Vec<OutboundPlayerPacket> {
-        let mut out = Vec::new();
-        views.send(&FxHashSet::default(), 1, &mut out);
-        out
+        send_to_unblocked(views, &FxHashSet::default())
     }
 
     fn wants(views: &ColumnViews, dim: Entity) -> Vec<ColumnRequest> {
@@ -1149,6 +1265,29 @@ mod tests {
         assert!(
             matches!(&out[..], [packet] if matches!(&packet.target, PacketTarget::PlayerSet(set) if set.as_slice() == [session])),
             "a change after the send goes to the holder: {out:?}"
+        );
+    }
+
+    #[test]
+    fn a_failed_pack_asks_again_only_after_a_change_of_the_column() {
+        let dim = dim();
+        let column = ColumnPos::new(0, 0);
+        let mut views = ColumnViews::default();
+        look(&mut views, dim, PlayerSession(1), 0);
+        send(&mut views);
+        views.requests.clear();
+
+        publish(&mut views, dim, column, b"");
+        look(&mut views, dim, PlayerSession(2), 0);
+        assert_eq!(loaded(&send(&mut views)), []);
+        assert_eq!(wants(&views, dim), []);
+
+        views.take_change(dim, block_change(column));
+        assert_eq!(wanted(&wants(&views, dim)), [column]);
+        publish(&mut views, dim, column, b"column");
+        assert_eq!(
+            loaded(&send(&mut views)),
+            [packed(b"column", COMPRESSED), packed(b"column", COMPRESSED)]
         );
     }
 
@@ -1350,7 +1489,7 @@ mod tests {
 
         publish(&mut views, dim, far, b"far");
         publish(&mut views, dim, near, b"near");
-        let loads: Vec<(PlayerSession, ColumnPos, Bytes)> = send(&mut views)
+        let loads: Vec<(PlayerSession, ColumnPos, PackedPacket)> = send(&mut views)
             .into_iter()
             .filter_map(|packet| match (packet.target, packet.data) {
                 (
@@ -1374,13 +1513,13 @@ mod tests {
             ]
         );
         assert_eq!(
-            loads[0].2.as_ptr(),
-            loads[2].2.as_ptr(),
+            loads[0].2.bytes().as_ptr(),
+            loads[2].2.bytes().as_ptr(),
             "both clients get the same bytes of the column"
         );
     }
 
-    fn loaded(packets: &[OutboundPlayerPacket]) -> Vec<Bytes> {
+    fn loaded(packets: &[OutboundPlayerPacket]) -> Vec<PackedPacket> {
         packets
             .iter()
             .filter_map(|packet| match &packet.data {
@@ -1400,7 +1539,12 @@ mod tests {
         publish(&mut views, dim, column, b"column");
         let first = loaded(&send(&mut views));
         views.requests.clear();
-        let pointers = |loads: &[Bytes]| loads.iter().map(|load| load.as_ptr()).collect::<Vec<_>>();
+        let pointers = |loads: &[PackedPacket]| {
+            loads
+                .iter()
+                .map(|load| load.bytes().as_ptr())
+                .collect::<Vec<_>>()
+        };
 
         for age in 2..=VERSION_LIFE_TICKS {
             let session = PlayerSession(age as u32);
@@ -1429,7 +1573,7 @@ mod tests {
         publish(&mut views, dim, column, b"column");
         let blocked: FxHashSet<PlayerSession> = [session].into_iter().collect();
         for _ in 0..VERSION_LIFE_TICKS {
-            views.send(&blocked, 1, &mut Vec::new());
+            send_to_unblocked(&mut views, &blocked);
         }
 
         assert_eq!(loaded(&send(&mut views)).len(), 1);
@@ -1455,19 +1599,30 @@ mod tests {
         send(&mut views);
         views.requests.clear();
         let ids = [waited, old, young].map(|column| (column, subscription(&views, dim, column)));
-        let version = |wanted| ColumnVersion {
-            column: wanted,
-            subscription: ids.iter().find(|(column, _)| *column == wanted).unwrap().1,
-            packet: Bytes::from(vec![0; MAX_VERSION_BYTES * 3 / 8]),
+        let version = |wanted| {
+            let (_, id) = ids.iter().find(|(column, _)| *column == wanted).unwrap();
+            version(wanted, *id, b"column")
+        };
+        let blocks =
+            vec![ChunkBlockUpdateEntry::new(); MAX_VERSION_BYTES * 3 / 8 / size_of::<u64>()];
+        let large_change = |column: ColumnPos| ColumnChange {
+            column,
+            payload: PacketPayload::SectionBlocksUpdate(ClientboundSectionBlocksUpdate {
+                chunk_pos: SectionPos::new(column.x, 0, column.z),
+                blocks: Cow::Owned(blocks.clone()),
+            }),
+            audience: ColumnAudience::Everyone,
         };
 
-        views.take_version(dim, version(waited));
+        land(&mut views, dim, version(waited));
+        views.take_change(dim, large_change(waited));
         for column in [old, young] {
-            views.take_version(dim, version(column));
-            views.send(&blocked, 1, &mut Vec::new());
+            land(&mut views, dim, version(column));
+            views.take_change(dim, large_change(column));
+            send_to_unblocked(&mut views, &blocked);
             views.acknowledge_batch(taker, 9.0);
         }
-        views.send(&blocked, 1, &mut Vec::new());
+        send_to_unblocked(&mut views, &blocked);
 
         let ready = [waited, old, young].map(|column| {
             views
@@ -1490,21 +1645,17 @@ mod tests {
         let mut views = ColumnViews::default();
         look(&mut views, dim, session, 0);
         send(&mut views);
-        let late = ColumnVersion {
-            column,
-            subscription: subscription(&views, dim, column),
-            packet: Bytes::from_static(b"old"),
-        };
+        let late = version(column, subscription(&views, dim, column), b"old");
         look(&mut views, dim, session, 1);
         look(&mut views, dim, session, 0);
         send(&mut views);
 
-        views.take_version(dim, late);
+        land(&mut views, dim, late);
         publish(&mut views, dim, column, b"new");
 
         assert_eq!(
             loaded(&send(&mut views)),
-            [Bytes::from_static(b"new")],
+            [packed(b"new", COMPRESSED)],
             "the version from before the drop misses the changes of the gap"
         );
     }

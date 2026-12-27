@@ -23,9 +23,7 @@ use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::configuration::ServerBrand;
-use mcrs_minecraft_engine_login::login::{
-    JoinLimits, JoinRate, LoginSettings, NetworkCompressionThreshold,
-};
+use mcrs_minecraft_engine_login::login::{JoinLimits, JoinRate, LoginSettings};
 use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
@@ -317,10 +315,9 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
     Ok(ServerNetworkPlugin {
         bind_address,
         announce_on_lan: settings.lan_announce,
-        compression_threshold: settings.compression_threshold.map_or_else(
-            NetworkCompressionThreshold::default,
-            NetworkCompressionThreshold,
-        ),
+        compression_threshold: settings
+            .compression_threshold
+            .map_or(defaults.compression_threshold, Into::into),
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         join_limits: join_limits(settings),

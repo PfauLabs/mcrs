@@ -76,7 +76,7 @@ impl KnownPacks {
     ) -> Result<(), TranslateError> {
         let ClientboundSelectKnownPacks { known_packs } = decode_whole(body)?;
         let (native, client) = (Schema::native().releases(), self.client.releases());
-        let known_packs = match session.core_pack {
+        let known_packs = match session.settings.core_pack {
             CorePack::Refused => known_packs,
             CorePack::OfClient => rename_core(known_packs, native, client),
         };
@@ -99,7 +99,7 @@ impl KnownPacks {
             return Err(MALFORMED);
         }
         let (native, client) = (Schema::native().releases(), self.client.releases());
-        let known_packs = match session.core_pack {
+        let known_packs = match session.settings.core_pack {
             CorePack::Refused => Vec::new(),
             CorePack::OfClient => rename_core(known_packs, client, native),
         };

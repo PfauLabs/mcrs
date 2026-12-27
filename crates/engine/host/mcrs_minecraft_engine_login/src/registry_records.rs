@@ -2,7 +2,7 @@ use std::mem;
 use std::task::Poll;
 
 use bevy_ecs::prelude::Resource;
-use mcrs_minecraft_engine_connection::{PreGameTask, TickWake};
+use mcrs_minecraft_engine_connection::{TickWake, WakingTask};
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::frame::{PreparedPart, TransformFault};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, EncodedBody};
@@ -16,7 +16,7 @@ use tracing::{error, warn};
 struct Preparing {
     packs: ClientPacks,
     hop: Hop,
-    work: PreGameTask<PreparedVersion>,
+    work: WakingTask<PreparedVersion>,
 }
 
 #[derive(Resource)]
@@ -83,7 +83,7 @@ impl RegistryRecords {
             Installed::Start(job) => job,
         };
         let hop = job.hop();
-        match PreGameTask::spawn(wake, move || job.run()) {
+        match WakingTask::spawn(wake.pre_game_waker(), move || job.run()) {
             Ok(work) => {
                 self.preparing.push(Preparing { packs, hop, work });
                 Ok(None)

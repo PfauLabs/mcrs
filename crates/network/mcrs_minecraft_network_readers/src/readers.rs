@@ -4,9 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo, Reading};
-use mcrs_minecraft_network::{
-    ConnectionPackets, EndReason, FrameHook, Inbound, Peer, RawConnection,
-};
+use mcrs_minecraft_network::{ConnectionPackets, EndReason, Framing, Inbound, Peer, RawConnection};
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::frame::FrameTransform;
 use mcrs_socket_recv::{Backend, ReadHalf, Receiver, Wake};
@@ -60,12 +58,12 @@ impl<T: FrameTransform + Send> Readers<T> {
         profile: &'static EndpointProfile,
         transform: T,
         own: ConnectionPackets,
-        frame_hook: Option<FrameHook>,
+        framing: Framing<T>,
     ) -> io::Result<RawConnection<T>> {
         let inbound = Inbound::FromClient;
         let own = Some(own);
         let Some(admissions) = &self.0 else {
-            return Ok(io.into_raw_connection(peer, profile, inbound, transform, own, frame_hook));
+            return Ok(io.into_raw_connection(peer, profile, inbound, transform, own, framing));
         };
         let (stream, io) = io.replace_stream(());
         match stream.into_tcp() {
@@ -73,13 +71,13 @@ impl<T: FrameTransform + Send> Readers<T> {
                 let (socket, writer) = mcrs_socket_recv::split(stream)?;
                 let (_, io) = io.replace_stream(writer);
                 let (connection, reading) =
-                    io.start_writer(peer, profile, inbound, transform, own, frame_hook);
+                    io.start_writer(peer, profile, inbound, transform, own, framing);
                 admissions.admit(socket, reading);
                 Ok(connection)
             }
             Err(stream) => {
                 let (_, io) = io.replace_stream(stream);
-                Ok(io.into_raw_connection(peer, profile, inbound, transform, own, frame_hook))
+                Ok(io.into_raw_connection(peer, profile, inbound, transform, own, framing))
             }
         }
     }

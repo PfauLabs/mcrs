@@ -84,6 +84,14 @@ impl RowBatch {
             .get(picks.start as usize..picks.end as usize)
             .unwrap_or_default()
     }
+
+    #[must_use]
+    pub fn picked_bytes(&self, picks: &Range<u32>) -> usize {
+        let rows = self.picks(picks).iter();
+        rows.filter_map(|&row| self.table.range(row))
+            .map(|row| row.len())
+            .sum()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

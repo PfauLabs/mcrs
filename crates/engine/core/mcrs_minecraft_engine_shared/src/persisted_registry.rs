@@ -115,7 +115,7 @@ impl PersistedSnapshot {
         let Some(tag) = self.joined(keys) else {
             return Ok(None);
         };
-        decode(keys.first().copied().unwrap_or_default(), tag).map(Some)
+        decode_persisted(keys.first().copied().unwrap_or_default(), tag).map(Some)
     }
 
     pub fn put<T: Serialize>(
@@ -124,7 +124,7 @@ impl PersistedSnapshot {
         value: &T,
     ) -> Result<(), PersistedError> {
         let key = keys.first().copied().unwrap_or_default();
-        let tag = to_nbt_tag(value).map_err(|source| PersistedError::Encode { key, source })?;
+        let tag = encode_persisted(key, value)?;
         self.put_tag(keys, tag)
     }
 
@@ -165,8 +165,18 @@ impl PersistedSnapshot {
     }
 }
 
-fn decode<T: DeserializeOwned>(key: &'static str, tag: NbtTag) -> Result<T, PersistedError> {
+pub fn decode_persisted<T: DeserializeOwned>(
+    key: &'static str,
+    tag: NbtTag,
+) -> Result<T, PersistedError> {
     from_tag(tag).map_err(|source| PersistedError::Decode { key, source })
+}
+
+pub fn encode_persisted<T: Serialize>(
+    key: &'static str,
+    value: &T,
+) -> Result<NbtTag, PersistedError> {
+    to_nbt_tag(value).map_err(|source| PersistedError::Encode { key, source })
 }
 
 pub trait PersistedForm<T>: Serialize + DeserializeOwned {
@@ -373,19 +383,14 @@ where
     let Some(component) = world.get::<T>(entity) else {
         return Ok(None);
     };
-    to_nbt_tag(component)
-        .map(Some)
-        .map_err(|source| PersistedError::Encode {
-            key: std::any::type_name::<T>(),
-            source,
-        })
+    encode_persisted(std::any::type_name::<T>(), component).map(Some)
 }
 
 fn apply_component<T>(world: &mut World, entity: Entity, tag: &NbtTag) -> Result<(), PersistedError>
 where
     T: Component + DeserializeOwned,
 {
-    let component: T = decode(std::any::type_name::<T>(), tag.clone())?;
+    let component: T = decode_persisted(std::any::type_name::<T>(), tag.clone())?;
     insert(world, entity, component)
 }
 
@@ -401,12 +406,7 @@ where
     let Some(component) = world.get::<T>(entity) else {
         return Ok(None);
     };
-    to_nbt_tag(&F::from_value(component))
-        .map(Some)
-        .map_err(|source| PersistedError::Encode {
-            key: std::any::type_name::<T>(),
-            source,
-        })
+    encode_persisted(std::any::type_name::<T>(), &F::from_value(component)).map(Some)
 }
 
 fn apply_form<T, F>(world: &mut World, entity: Entity, tag: &NbtTag) -> Result<(), PersistedError>
@@ -415,7 +415,7 @@ where
     F: PersistedForm<T>,
 {
     let key = std::any::type_name::<T>();
-    let form: F = decode(key, tag.clone())?;
+    let form: F = decode_persisted(key, tag.clone())?;
     let component = form
         .into_value()
         .map_err(|message| PersistedError::Decode {

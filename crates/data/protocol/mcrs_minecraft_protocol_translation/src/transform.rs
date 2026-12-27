@@ -1,5 +1,6 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+use core::mem;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
@@ -115,11 +116,6 @@ impl FrameTransform for Transform {
     type InboundFact = ReaderFacts;
 
     #[inline]
-    fn capacity(buffers: &TranslationBuffers) -> usize {
-        buffers.capacity()
-    }
-
-    #[inline]
     fn inbound(
         &mut self,
         frame: &PacketFrame,
@@ -228,14 +224,13 @@ impl FrameTransform for Transform {
         })
     }
 
-    fn shared_form(&self, packet: &[u8]) -> Option<SharedForm> {
+    fn shared_form(&self, id: i32) -> Option<SharedForm> {
         let Self::Translated(hop, session, _) = self else {
             return Some(SharedForm::Native);
         };
         if !session.shares_versions() {
             return None;
         }
-        let id = split_id(packet).ok()?.id;
         let protocol = hop.profile()?.protocol();
         if session.play_scope(id, Subjects::Any) == Some(DownScope::Version) {
             return Some(SharedForm::Packet { protocol });
@@ -246,7 +241,7 @@ impl FrameTransform for Transform {
         let shared = &session.shared;
         Some(SharedForm::Chunk {
             protocol,
-            hashed_seed: shared.hashed_seed,
+            hashed_seed: shared.settings.hashed_seed,
             level_min_y: shared.level_min_y?,
             level_height: shared.level_height?,
             biome_count: shared.registries.biome_count?,
@@ -255,7 +250,8 @@ impl FrameTransform for Transform {
 
     fn run_form(&self, run: &[u8], subjects: Subjects) -> Option<SharedForm> {
         if subjects != Subjects::Introduced {
-            return self.shared_form(record_packets(run).next()?.ok()?);
+            let first = record_packets(run).next()?.ok()?;
+            return self.shared_form(split_id(first).ok()?.id);
         }
         let Self::Translated(_, session, _) = self else {
             return Some(SharedForm::Native);
@@ -269,6 +265,20 @@ impl FrameTransform for Transform {
     #[inline]
     fn translates(form: &SharedForm) -> bool {
         *form != SharedForm::Native
+    }
+
+    fn release_spare(buffers: &mut TranslationBuffers, kept: impl Fn(usize) -> usize) {
+        buffers.release_spare(kept);
+    }
+
+    fn clone_for_frames(&mut self) -> Self {
+        let Self::Translated(hop, session, role) = self else {
+            return Self::Native;
+        };
+        let entities = mem::take(&mut session.shared.entities);
+        let copy = Self::Translated(*hop, session.clone(), *role);
+        session.shared.entities = entities;
+        copy
     }
 
     #[inline]

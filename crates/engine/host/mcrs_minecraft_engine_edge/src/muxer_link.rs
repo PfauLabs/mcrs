@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Query, ResMut, Resource};
 use bevy_ecs::world::{FromWorld, Mut, World};
@@ -7,6 +8,7 @@ use mcrs_engine_link::{Link, Placement};
 use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_network::PoolWork;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChunkBatchReceived, ServerboundPong,
 };
@@ -14,13 +16,13 @@ use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections, report_scenery};
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections};
 use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
 use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
-use mcrs_minecraft_engine_connection::TickWake;
+use mcrs_minecraft_engine_connection::{TickWake, compression_threshold};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MuxerPlacement(pub Placement);
@@ -55,9 +57,10 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
-        let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
+        let threshold = compression_threshold(world);
+        let wake = world.get_resource_or_init::<TickWake>();
         Self {
-            link: Link::new_with_wake(MuxerStage::default(), placement, wake),
+            link: MuxerStage::link(threshold, placement, &wake),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,
@@ -130,10 +133,13 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    report_scenery(world, |world, session, report| {
+    let reports = world
+        .get_resource_mut::<PendingConnections>()
+        .and_then(|mut pending| pending.take_scenery());
+    if let Some(reports) = reports {
         let mut muxer = world.get_resource_or_init::<MuxerLink>();
-        muxer.link.send(MuxerCall::Scenery { session, report });
-    });
+        muxer.link.send(MuxerCall::Scenery(reports));
+    }
     let mut blocked = FxHashSet::default();
     if let Some(link) = world.get_resource::<MuxerLink>()
         && let Some(anchors) = world.get_resource::<SessionAnchors>()
@@ -184,6 +190,11 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                     world.write_message_batch(releases);
                 }
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
+                MuxerOutput::Packs(works) => {
+                    if let Some(mut messages) = world.get_resource_mut::<Messages<PoolWork>>() {
+                        messages.write_batch(works);
+                    }
+                }
                 MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),
             }
         }

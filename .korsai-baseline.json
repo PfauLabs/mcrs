@@ -1263,31 +1263,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::column_views::ColumnViews::acknowledge_batch",
-      "fingerprint": "ce56a4607a2fd7db"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::column_views::ColumnViews::close_dim",
-      "fingerprint": "c47140191128a071"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::column_views::ColumnViews::send",
-      "fingerprint": "1331cafbb4c48a82"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::column_views::ColumnViews::take_dim",
-      "fingerprint": "3db8710a9f576da6"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_edge::column_views::ColumnViews::take_requests",
-      "fingerprint": "fa48e792a39feba6"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_edge::column_views::DimColumns",
       "fingerprint": "f62a8a00bd02d4dd"
     },

@@ -141,11 +141,12 @@ supported range.
 3. Outbound, a writer appends a native packet to the writer queue. Stage 1 of the transform runs at
    the append and writes the records of the client protocol.
 4. A broadcast encodes a shared packet once. The transform can give a client form for the packet.
-   One connection then translates and frames it. Each connection with the same form and
+   The transform of one connection then translates it for all. Each connection with the same form and
    compression threshold reuses the frame. RFD 60 gives the life of a frame. A connection that
    gets no form translates the packet for itself. Section "A broadcast on translated
    connections" says which packets have a form.
-5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
+5. Stage 2 runs in the writer of the connection, where the frames have their final order. The writer
+   runs in its network task, or in a job of the background pool for a large batch. It holds the rules
    that read state of the session in wire order.
 6. A close sends a disconnect body. The transform takes the native body and renumbers only its
    packet id through the hops, in the configuration and play phases. A close in the login phase
@@ -350,7 +351,7 @@ state, and no copy reads the state of another copy.
 | Copy | Owner | Method | Input |
 |---|---|---|---|
 | Queue copy | the connection, in the application | `outbound` | each native clientbound packet, at the append |
-| Writer copy | the writer task | `frame` | each record of the queue, in wire order |
+| Writer copy | the writer of the connection | `frame` | each record of the queue, in wire order |
 | Reader copy | the reader task | `inbound` | each serverbound frame of the client |
 
 A fact is a value that a rule writes in one copy and that a rule reads in another copy. The reading

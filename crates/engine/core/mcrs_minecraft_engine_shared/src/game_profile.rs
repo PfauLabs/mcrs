@@ -11,6 +11,7 @@ use std::borrow::Cow;
 pub struct OnlineMode(pub bool);
 
 #[derive(Debug, Clone, PartialEq, Eq, Component)]
+#[component(storage = "SparseSet")]
 pub struct GameProfile {
     pub id: uuid::Uuid,
     pub username: String,

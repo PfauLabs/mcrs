@@ -104,7 +104,7 @@ In a plugin you write the query as a system parameter, for example `Query<(&Game
 
 `GameProfile` is the profile that the client logged in with:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component)]\npub struct GameProfile"} title="GameProfile" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component)]\n#[component(storage = \"SparseSet\")]\npub struct GameProfile"} title="GameProfile" />
 
 `properties` holds the skin and the other profile properties as one immutable buffer. Its `iter()` method gives each property without a copy. To build the value, call `ProfileProperties::encode`.
 

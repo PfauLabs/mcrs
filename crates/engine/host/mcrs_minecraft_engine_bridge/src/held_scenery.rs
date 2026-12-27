@@ -116,8 +116,8 @@ impl HeldScenery {
             .any(|held| matches!(held.place, SceneryPlace::Column(_)))
     }
 
-    pub(crate) fn hold(&mut self, place: SceneryPlace, packet: QueuedPacket) {
-        self.bytes = self.bytes.saturating_add(packet.byte_len());
+    pub(crate) fn hold(&mut self, place: SceneryPlace, packet: QueuedPacket, bytes: usize) {
+        self.bytes = self.bytes.saturating_add(bytes);
         self.packets.push(HeldPacket { place, packet });
     }
 

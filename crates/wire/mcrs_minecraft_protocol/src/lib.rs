@@ -33,9 +33,9 @@ mod packet_error;
 pub mod status;
 pub mod table;
 
-pub use decode::PacketDecoder;
+pub use decode::{PacketDecoder, PacketUnpacker};
 pub use encode::{
-    PacketEncoder, RECORD_LENGTH_BYTES, TruncatedRecord, WritePacket, record_packets,
+    PackedPacket, PacketEncoder, RECORD_LENGTH_BYTES, TruncatedRecord, WritePacket, record_packets,
     translate_records, write_headed_record, write_raw_record, write_record,
 };
 pub use endpoint_profile::{

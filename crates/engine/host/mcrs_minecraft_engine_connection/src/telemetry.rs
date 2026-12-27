@@ -31,6 +31,7 @@ pub struct BridgeTelemetry {
     pub shared_frames_total: u64,
     pub shared_frame_failures_total: u64,
     pub framed_appends_total: u64,
+    pub frame_waits_total: u64,
     pub replication_bytes_total: u64,
     pub packets: Tally<PacketKind, 5>,
 }

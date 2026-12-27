@@ -1,11 +1,11 @@
 use std::borrow::Cow;
 
-use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
+use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
     CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, SectionDirectBits, encode_section,
@@ -43,6 +43,8 @@ fn cell_kind(blocks: &Blocks, state: BlockStateId) -> CellKind {
     }
 }
 
+pub(crate) const SECTION_DATA_BYTES: usize = 16 * 1024;
+
 const WIRE_LIGHT_ARRAY_BYTES: usize = size_of::<LightChunk>() + 3;
 
 const PACKET_SLACK_BYTES: usize = 4 * 1024;
@@ -53,22 +55,34 @@ pub(crate) enum StoredLight {
     Fullbright,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct ColumnWire<'a> {
+    pub(crate) direct_bits: SectionDirectBits,
+    pub(crate) blocks: &'a Blocks,
+    pub(crate) light: StoredLight,
+    pub(crate) names: Option<&'a RegistryNames<'a>>,
+}
+
 pub(crate) fn encode_stored_column(
     column: ColumnPos,
     stored: &StoredColumn,
-    direct_bits: SectionDirectBits,
-    blocks: &Blocks,
-    light: StoredLight,
-    names: Option<&RegistryNames<'_>>,
+    wire: ColumnWire<'_>,
+    sections: &mut Vec<u8>,
 ) -> Option<Bytes> {
-    let mut data = Vec::with_capacity(16 * 1024);
+    let ColumnWire {
+        direct_bits,
+        blocks,
+        light,
+        names,
+    } = wire;
+    sections.clear();
     for section in &stored.sections {
         if let Err(err) = encode_section(
             &section.blocks.0.0,
             &section.biomes.0,
             direct_bits,
             |state| cell_kind(blocks, state),
-            &mut data,
+            &mut *sections,
         ) {
             warn!(
                 %err,
@@ -108,13 +122,13 @@ pub(crate) fn encode_stored_column(
     let heightmaps = client_heightmaps(surface, motion, no_leaves);
     let light_arrays = light_data.sky_light_arrays.len() + light_data.block_light_arrays.len();
     let mut packet = BytesMut::with_capacity(
-        data.len() + light_arrays * WIRE_LIGHT_ARRAY_BYTES + PACKET_SLACK_BYTES,
+        sections.len() + light_arrays * WIRE_LIGHT_ARRAY_BYTES + PACKET_SLACK_BYTES,
     );
     let encoded = ClientboundLevelChunkWithLight {
         pos: column,
         chunk_data: ChunkData {
             heightmaps,
-            data: &data,
+            data: sections,
             block_entities: Cow::Owned(block_entities),
         },
         light_data,
@@ -248,10 +262,13 @@ mod tests {
         let packet = encode_stored_column(
             ColumnPos::new(0, 0),
             &stored,
-            direct_bits,
-            blocks,
-            StoredLight::Fullbright,
-            None,
+            ColumnWire {
+                direct_bits,
+                blocks,
+                light: StoredLight::Fullbright,
+                names: None,
+            },
+            &mut Vec::new(),
         )
         .expect("the column encodes");
 

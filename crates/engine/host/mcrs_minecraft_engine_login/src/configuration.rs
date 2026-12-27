@@ -1,6 +1,5 @@
 use crate::admission_request::request_entry;
 use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
-use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
 use bevy_app::{App, AppExit, Plugin, Update};
@@ -21,7 +20,7 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
-    add_pre_game_pass,
+    add_pre_game_pass, compression_threshold,
 };
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -30,6 +29,7 @@ use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network::identity;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::KnownPack;
@@ -53,7 +53,6 @@ pub struct ConfigurationStatePlugin;
 
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<ServerBrand>();
         add_pre_game_pass(app);
         app.add_systems(
@@ -79,10 +78,7 @@ impl Plugin for ConfigurationStatePlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world_mut();
-        let threshold = world
-            .resource::<NetworkCompressionThreshold>()
-            .announced()
-            .unwrap_or_default();
+        let threshold = compression_threshold(world);
         let update_tags = world
             .get_resource::<UpdateTags>()
             .cloned()
@@ -191,6 +187,7 @@ fn on_configuration_enter(
             .entity(entity)
             .try_insert(ConfigurationStep::KnownPacks(offered));
     }
+    buffers.release_spare(scratch_capacity);
 }
 
 fn on_known_packs_response(
@@ -291,6 +288,7 @@ fn finish_prepared_joins(
         }
         commands.trigger(EntryDue { connection });
     }
+    buffers.release_spare(scratch_capacity);
 }
 
 fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {

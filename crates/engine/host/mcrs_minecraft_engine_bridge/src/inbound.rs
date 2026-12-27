@@ -1,3 +1,5 @@
+use std::mem;
+
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Commands, Local, Populated, Query, Res, ResMut};
@@ -12,6 +14,7 @@ use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacem
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
+use mcrs_minecraft_numeric::clear_scratch_to_peak;
 use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 use mcrs_minecraft_text::Text;
 
@@ -28,6 +31,7 @@ type Sessions<'w, 's> = Query<'w, 's, (&'static Session, &'static SessionPlaceme
 #[derive(Default)]
 pub struct InboundLane {
     outcomes: Vec<Outcome>,
+    peak: usize,
 }
 
 enum Outcome {
@@ -115,6 +119,9 @@ pub fn bridge_inbound(
             |_| READ_WORK,
             |visit, lane| reader.visit(visit, &mut lane.outcomes),
         );
+        for lane in &mut lanes {
+            lane.peak = lane.peak.max(lane.outcomes.len());
+        }
         let mut outcomes = lanes.iter_mut().flat_map(|lane| lane.outcomes.drain(..));
         for visit in round.iter_mut().flatten() {
             for outcome in outcomes.by_ref().take(visit.outcomes) {
@@ -129,6 +136,9 @@ pub fn bridge_inbound(
             }
         }
     });
+    for InboundLane { outcomes, peak } in &mut lanes {
+        clear_scratch_to_peak(outcomes, mem::take(peak));
+    }
 }
 
 impl Reader<'_, '_, '_> {
