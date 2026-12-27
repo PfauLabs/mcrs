@@ -17,14 +17,13 @@ pub(crate) fn death_loot_table(
     chosen: Option<&DeathLootTable>,
     name: &mut String,
 ) -> Option<Id<LootTable>> {
-    let location = match chosen {
-        Some(DeathLootTable(key)) => key.location().as_location(),
-        None => {
-            let kind = ResourceLocation::parse(entity_type.as_static_str())?;
-            name.clear();
-            write!(name, "{}:entities/{}", kind.namespace(), kind.path()).ok()?;
-            ResourceLocation::parse(name)?
-        }
+    let location = if let Some(DeathLootTable(key)) = chosen {
+        key.location().as_location()
+    } else {
+        let kind = ResourceLocation::parse(entity_type.as_static_str())?;
+        name.clear();
+        write!(name, "{}:entities/{}", kind.namespace(), kind.path()).ok()?;
+        ResourceLocation::parse(name)?
     };
     let table = tables.by_name(location);
     if table.is_none() {
