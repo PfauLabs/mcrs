@@ -1709,6 +1709,7 @@ Each row is a result that a player of 773 sees, and the rule that states it.
 | nautilus armour looks like horse armour | TR773-SUB-003 |
 | the tooltip of a spawner item with a new entity type names the substitute entity | TR773-ITEM-006 |
 | a creative player who moves a spawner item with a new entity type puts the substitute on the server | TR773-ITEM-006 |
+| a creative player who moves an item with stacks in its block entity data removes the component types that only 774 has from these stacks | TR773-ITEM-001, TR773-ITEM-006 |
 | some new sounds do not play | TR773-SUB-004 |
 | breath of the nautilus shows as water breathing | TR773-SUB-005 |
 | the distance on a nautilus is not in the statistics | TR773-SUB-006 |
