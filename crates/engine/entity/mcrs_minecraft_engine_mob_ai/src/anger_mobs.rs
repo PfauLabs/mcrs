@@ -69,11 +69,18 @@ pub(crate) fn update_anger(
         let mut next = *anger;
         let update = next.update(now, senses, duration, &KeyedStream::new(key, now));
         anger.set_if_neq(next);
-        if update == AngerUpdate::Stop && stored.is_some() {
+        let expected = if update == AngerUpdate::Stop {
+            Some(ExpectedTarget::Any)
+        } else {
+            held.is_none().then_some(ExpectedTarget::Stored(stored))
+        };
+        if let Some(expected) = expected
+            && stored.is_some()
+        {
             commands.queue(AttackTargetRequest {
                 mob,
                 target: None,
-                expected: ExpectedTarget::Any,
+                expected,
                 cause: TargetCause::Anger,
             });
         }

@@ -193,13 +193,11 @@ fn a_struck_wolf_and_the_wolves_near_it_target_the_attacker_until_it_is_gone() {
         let held = |target: Option<EntityUuid>| target.filter(|_| kept);
         let targets = scene.targets();
         assert_eq!(targets[0], held(target), "{attacker:?} {fate:?}");
-        if !matches!(fate, Fate::Removed) {
-            assert_eq!(
-                targets[1],
-                held(target),
-                "the near wolf, {attacker:?} {fate:?}"
-            );
-        }
+        assert_eq!(
+            targets[1],
+            held(target),
+            "the near wolf, {attacker:?} {fate:?}"
+        );
     }
 }
 

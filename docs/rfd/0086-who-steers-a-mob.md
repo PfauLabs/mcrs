@@ -88,6 +88,8 @@ The component has one writer, the command `AttackTargetRequest`. A goal, an aler
 and a plugin each queue it. The minds queue their requests in the order of the mob UUIDs.
 A request can state the target that it replaces. The command does nothing when the component has a
 different value. An alert uses this.
+The anger state asks for no target when the target entity of a neutral mob does not exist. It states
+the target that it replaces and keeps the anger.
 Each change triggers the event `AttackTargetChange`, and an observer can cancel it.
 
 A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
