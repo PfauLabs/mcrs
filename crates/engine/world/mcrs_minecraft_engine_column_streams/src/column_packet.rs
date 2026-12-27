@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::mem;
 
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
@@ -150,7 +151,7 @@ pub(crate) fn encode_stored_column(
         );
         return None;
     }
-    Some(Bytes::copy_from_slice(packet))
+    Some(Bytes::from(mem::take(packet)))
 }
 
 const WORLD_SURFACE: i32 = 1;
