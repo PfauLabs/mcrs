@@ -13,38 +13,39 @@ use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_text::{ClickEvent, ItemHover, Text, TextSerde, field_name};
 use serde::de::Error as _;
 use serde::de::SeqAccess;
 use serde::de::value::StrDeserializer;
 use serde::ser::{Error as _, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
 pub enum DialogPart<'a, I: TextSerde> {
     Text(&'a Text<I>),
     Item(&'a I),
     Click(&'a ClickEvent<I>),
-    Entry(&'a ResourceKeyBuf<registry_keys::Dialog>),
+    Dialog(&'a I::Dialog),
     Tag(&'a TagKeyBuf<registry_keys::Dialog>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum DialogSet {
+pub enum DialogSet<I: TextSerde = ItemHover> {
     Tag(TagKeyBuf<registry_keys::Dialog>),
-    List(Box<[ResourceKeyBuf<registry_keys::Dialog>]>),
+    List(Box<[I::Dialog]>),
 }
 
-impl Serialize for DialogSet {
+impl<I: TextSerde> Serialize for DialogSet<I> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             DialogSet::Tag(tag) => serializer.collect_str(&format_args!("#{}", tag.as_str())),
-            DialogSet::List(keys) => match &**keys {
-                [key] => key.serialize(serializer),
-                keys => {
-                    let mut seq = serializer.serialize_seq(Some(keys.len()))?;
-                    for key in keys {
-                        seq.serialize_element(key)?;
+            DialogSet::List(dialogs) => match &**dialogs {
+                [dialog] => dialog.serialize(serializer),
+                dialogs => {
+                    let mut seq = serializer.serialize_seq(Some(dialogs.len()))?;
+                    for dialog in dialogs {
+                        seq.serialize_element(dialog)?;
                     }
                     seq.end()
                 }
@@ -53,23 +54,27 @@ impl Serialize for DialogSet {
     }
 }
 
-impl<'de> Deserialize<'de> for DialogSet {
+impl<'de, I: TextSerde> Deserialize<'de> for DialogSet<I> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         read_held(deserializer)
     }
 }
 
-impl<'de> ReadHeld<'de> for DialogSet {
+impl<'de, I: TextSerde> ReadHeld<'de> for DialogSet<I> {
     fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
-        if held.kind() != DataKind::String {
-            return held.read().map(DialogSet::List);
-        }
-        let location = |text: &str| ResourceLocationBuf::read(text).map_err(A::Error::custom);
-        let text = held.read::<String>()?;
-        match text.strip_prefix('#') {
-            Some(tag) => location(tag).map(|tag| DialogSet::Tag(TagKeyBuf::from_location(tag))),
-            None => location(&text)
-                .map(|key| DialogSet::List(Box::new([ResourceKeyBuf::from_location(key)]))),
+        let one = |dialog| DialogSet::List(Box::new([dialog]));
+        match held.kind() {
+            DataKind::Map => held.read().map(one),
+            DataKind::String => {
+                let text = held.read::<String>()?;
+                match text.strip_prefix('#') {
+                    Some(tag) => ResourceLocationBuf::read(tag)
+                        .map(|tag| DialogSet::Tag(TagKeyBuf::from_location(tag)))
+                        .map_err(A::Error::custom),
+                    None => I::Dialog::deserialize(StrDeserializer::new(&text)).map(one),
+                }
+            }
+            _ => held.read().map(DialogSet::List),
         }
     }
 }
@@ -128,8 +133,21 @@ fn some_cut_bounded<
     cut_bounded(d).map(Some)
 }
 
+fn is_letter_or_digit(c: char) -> bool {
+    matches!(
+        c.general_category(),
+        GeneralCategory::UppercaseLetter
+            | GeneralCategory::LowercaseLetter
+            | GeneralCategory::TitlecaseLetter
+            | GeneralCategory::ModifierLetter
+            | GeneralCategory::OtherLetter
+            | GeneralCategory::DecimalNumber
+    )
+}
+
 fn is_variable_name(name: &str) -> bool {
-    name.chars().all(|c| c.is_alphanumeric() || c == '_')
+    name.chars()
+        .all(|c| c == '_' || (c.len_utf16() == 1 && is_letter_or_digit(c)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -291,6 +309,15 @@ fn positive_float<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
 
 impl<I: TextSerde> Validate for NumberRangeInput<I> {
     fn validate(&self) -> Result<(), String> {
+        let values = [Some(self.start), Some(self.end), self.initial];
+        if let Some(value) = values
+            .into_iter()
+            .flatten()
+            .find(|value| !value.is_finite())
+        {
+            let value = mcrs_minecraft_snbt::java_float(value);
+            return Err(format!("Value must be finite: {value}"));
+        }
         if let Some(initial) = self.initial {
             let low = self.start.min(self.end);
             let high = self.start.max(self.end);
@@ -648,7 +675,7 @@ dialog_type!(ServerLinks {
 });
 
 dialog_type!(DialogList {
-    pub dialogs: DialogSet,
+    pub dialogs: DialogSet<I>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_action: Option<ActionButton<I>>,
     #[serde(default, skip_serializing_if = "is_default", deserialize_with = "cut_bounded")]
@@ -733,9 +760,9 @@ impl<I: TextSerde> Dialog<I> {
                 )?;
                 match &dialog.dialogs {
                     DialogSet::Tag(tag) => visit(DialogPart::Tag(tag))?,
-                    DialogSet::List(keys) => {
-                        for key in keys {
-                            visit(DialogPart::Entry(key))?;
+                    DialogSet::List(dialogs) => {
+                        for dialog in dialogs {
+                            visit(DialogPart::Dialog(dialog))?;
                         }
                     }
                 }

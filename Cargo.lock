@@ -9852,6 +9852,7 @@ dependencies = [
  "mcrs_test_alloc",
  "serde",
  "serde_json",
+ "unicode-properties",
 ]
 
 [[package]]

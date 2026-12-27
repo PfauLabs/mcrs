@@ -30,7 +30,7 @@ fn check<C: Resolver>(part: DialogPart<'_, ItemValue<Named>>, ctx: &C) -> Result
         DialogPart::Text(text) => Text::resolve(text.clone(), ctx).map(drop),
         DialogPart::Item(item) => ItemValue::<Resolved>::resolve(item.clone(), ctx).map(drop),
         DialogPart::Click(event) => ClickEvent::<Resolved>::resolve(event.clone(), ctx).map(drop),
-        DialogPart::Entry(key) => ctx.id(key).map(drop),
+        DialogPart::Dialog(dialog) => DialogRef::resolve(dialog.clone(), ctx).map(drop),
         DialogPart::Tag(tag) => ctx.tag(tag).map(drop),
     }
 }

@@ -558,6 +558,11 @@ const DIALOG_SAMPLES: &[(&str, &str)] = &[
             "dialogs":["minecraft:server_links","minecraft:custom_options"],
             "columns":1,"button_width":310}"#,
     ),
+    (
+        "minecraft:dialog_list",
+        r#"{"type":"minecraft:dialog_list","title":"Mixed",
+            "dialogs":["minecraft:server_links",{"type":"minecraft:notice","title":"inline"}]}"#,
+    ),
 ];
 
 const BODY_SAMPLES: &[(&str, &str)] = &[
@@ -714,6 +719,18 @@ fn a_dialog_value_outside_its_range_fails() {
         (
             input(r#""type":"minecraft:number_range","start":0.0,"end":1.0,"initial":2.0"#),
             "outside of range",
+        ),
+        (
+            input(r#""type":"minecraft:number_range","start":1e40,"end":1.0"#),
+            "Value must be finite: Infinity",
+        ),
+        (
+            notice(r#""inputs":[{"type":"minecraft:boolean","key":"\u00bd","label":"L"}]"#),
+            "not a valid input name",
+        ),
+        (
+            action(r#"{"type":"minecraft:dynamic/run_command","template":"say $(\ud835\udc00)"}"#),
+            "Invalid macro variable name",
         ),
         (
             input(r#""type":"minecraft:text","max_length":0"#),
