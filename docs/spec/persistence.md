@@ -1118,24 +1118,35 @@ An entry in one of these cases is a **kept entry**. It gives no block entity in 
 2. A coordinate is absent, is not a number, or is out of the range of an int.
 3. The `y` is outside the dimension.
 4. The block at the position has no block entity of this type.
-5. The server cannot decode the keys of the type. An example is a chest with `LootTable` and a stack
-   (`container-loot.md`, CTL-HLD-002).
+5. The server cannot decode a key of the type that it never sends to a client
+   (`block-entity-sync.md`, BES-KEY-001 and BES-KEY-002). An example is a chest with `LootTable` and
+   a stack. A `LootTable` with a stack in `item` is also this case (`container-loot.md`,
+   CTL-HLD-002).
 6. The server does not support the block entity type.
 
 The server keeps the compound, and the writer writes that compound again. In the cases 1 to 5, the
-server logs a warning with the `id` and the position, as far as the entry has them. A kept entry with
-a position leaves when another block replaces the block at that position, or when a block entity
-comes there. An entry of case 2 or 3 stays in the column.
+server logs a warning with the `id` and the position, as far as the entry has them. A kept entry
+with a position leaves when another block replaces the block at that position, or when a block
+entity comes there. An entry of case 2 or 3 stays in the column. The server never sends a key of a
+kept entry to a client. `block-entity-sync.md`, BES-NET-003, states what the client gets for its
+block.
+
+An invalid value of a key that the server sends makes no kept entry. An example is `SpawnData` of a
+spawner or `profile` of a skull. The block entity is in the world without the parts that BES-KEY-006
+of `block-entity-sync.md` makes absent. The server logs one warning with the `id`, the position and
+the key. The writer writes the invalid value again, until the server changes the value of that key.
+A key of the table of BES-KEY-003 with a wrong type is different: the next save has its default.
+BES-KEY-005 states the save of a side text.
 
 The compounds of the block entities are the one exception to the typed layout. All other keys of a
 column are typed.
 
 Provenance: `source_suggested` for the layout. `black_box_confirmed`
 (`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`) for the number types, for an
-entry of another column and for two entries with one position. `design` for the kept entry
-(SAVE-DEV-022). Reason: an entry that does not decode must not cost the other blocks of the column,
-and the owner of the save can repair a compound that stays in the file. Kind: file format. Confidence:
-high.
+entry of another column and for two entries with one position. `design` for the kept entry and for
+an invalid value that stays in the save (SAVE-DEV-022). Reason: an entry that does not decode must
+not cost the other blocks of the column, and the owner of the save can repair a compound that stays
+in the file. Kind: file format. Confidence: high.
 
 ## SAVE-TICK-001: Scheduled ticks
 
@@ -2604,11 +2615,13 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   - A coordinate that is absent or is not a number reads as 0. The entry then belongs to another
     block, or it is lost.
   - A Long coordinate keeps its low 32 bits, and a Double coordinate rounds down.
-  - A key of the type that is not valid gets its default, and the game logs a warning. The other keys
-    load, and the next save has the default. The same is true for a compound of a template.
+  - A key of the type that is not valid gets its default, and the game logs a warning. The other
+    keys load, and the next save has the default. The same is true for a compound of a template. For
+    a key that the server sends, mcrs differs only in the save: the next save has the invalid value.
 - **Reason:** a save must not lose data because one key is not valid. A default value in place of a
   value that does not decode removes that value at the next save.
 - **Visible to the client:** yes, only for a compound that a tool, a data pack or another version
-  wrote. The game shows a chest with default values, and mcrs shows a chest with no block entity.
+  wrote. The client shows the block of a kept entry with default values, as in the game. A player
+  cannot use that block, because it has no block entity in the world.
 - **Bug reference:** `none`.
 - **Test:** a differential test uses only entries that the game wrote.

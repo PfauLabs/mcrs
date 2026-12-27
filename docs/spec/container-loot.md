@@ -449,13 +449,13 @@ hold each NBT value. No compound of a block fails the template or stops the star
   and `z` of the compound have no effect. Thus a compound with no `id`, or with an unknown `id`, loads
   as each other compound of that block.
 - **Block with no block entity:** the compound has no effect.
-- **Kept entry:** the server puts the block, and the compound is a kept entry of `persistence.md`,
-  SAVE-CHUNK-001, in two cases. The compound does not decode for the type, or the server does not
-  support the type. The kept entry has the `id` of the type and the position of the placed block.
-  Each other key is as in the template, with the seed of CTL-GEN-002.
-- **Log:** the server logs one warning for each compound that does not decode, when it reads the
-  template. The warning has the key of the template, the type, the position in the template and the
-  error.
+- **Kept entry:** the server puts the block, and the compound is a kept entry in the cases 5 and 6
+  of `persistence.md`, SAVE-CHUNK-001. The kept entry has the `id` of the type and the position of
+  the placed block. Each other key is as in the template, with the seed of CTL-GEN-002.
+- **Invalid value of a sent key:** the block gets its block entity, as SAVE-CHUNK-001 states.
+- **Log:** when the server reads the template, it logs one warning for each compound of case 5 and
+  for each invalid value of a sent key. The warning has the key of the template, the type, the
+  position in the template and the error.
 - **File with no template:** when the server cannot read the file, it logs an error with the key.
   The template then does not exist.
   - `place template` fails with `commands.place.template.invalid`. The load mode of a structure block
