@@ -658,8 +658,8 @@ The two places give the same count of chunks each second. Before the compression
 tick p99 was 43.4 ms, 21.6 ms and 20.9 ms in the three scenarios.
 
 The one pool has the shorter tick in all three scenarios. The separate pool has the shorter wait in
-two of them. The code uses the one pool. The choice between the two is open, and the maintainer
-decides it (section "Open questions").
+two of them. The maintainer selected the one pool on 2026-12-27, because its ticks are shorter and the
+engine has one pool to size. The cost is a longer wait for a column while generation is busy.
 
 ## Build defaults
 
@@ -1002,8 +1002,6 @@ The options:
    `MAX_SPAWNS_PER_TICK` stays as a count per tick. Should the want come from the ticket, and the
    entities come with the column? The maintainer decides after the measure commit shows the cost
    of the spawns.
-2. **The pool of the compression.** Should the compression stay on the one pool or go to a separate
-   pool? Section 7 gives the measurement. The maintainer decides.
 
 ## What would reopen this
 
@@ -1055,4 +1053,4 @@ generator and the batched light epochs are not built. Section "Result" gives the
 2026-12-26: RFD 84 widens the use of determination 2. The properties of a profile are one
 immutable value with shared ownership, and connections and dimension worlds hold it.
 
-2026-12-27: adds the section "The compression on the pool" and an open question.
+2026-12-27: adds the section "The compression on the pool".
