@@ -2,6 +2,8 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 
+use crate::SignText;
+
 #[derive(Clone, Copy)]
 enum Fill {
     Str(&'static str),
@@ -442,7 +444,8 @@ impl Fill {
             (Fill::Float(_), Some(value)) => NbtTag::Float(value.fraction() as f32),
             (Fill::Str(_), None) if matches!(tag, NbtTag::String(_)) => tag,
             (Fill::List, None) if matches!(tag, NbtTag::List(_)) => tag,
-            (Fill::Compound | Fill::SignText | Fill::AirState | Fill::InstanceData, None)
+            (Fill::SignText, None) => SignText::repaired(tag).unwrap_or_else(|| self.build()),
+            (Fill::Compound | Fill::AirState | Fill::InstanceData, None)
                 if matches!(tag, NbtTag::Compound(_)) =>
             {
                 tag
@@ -472,7 +475,8 @@ fn located(tag: Option<&NbtTag>) -> NbtTag {
 
 fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<NbtTag> {
     match rule {
-        Rule::Saved | Rule::SavedTrue => existing,
+        Rule::Saved => existing,
+        Rule::SavedTrue => existing.map(|tag| Fill::Byte(0).adopt(tag)),
         Rule::Unread(fill) => Some(fill.build()),
         Rule::Always(fill) | Rule::Active(fill) => {
             Some(existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag)))

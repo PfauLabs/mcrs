@@ -136,12 +136,11 @@ pub(crate) fn chunk_of(
             })
         })
         .collect::<Result<Vec<_>, RegionDiskError>>()?;
-    let mut block_entities = column
+    let block_entities = column
         .block_entities
         .iter()
-        .map(mcrs_minecraft_nbt_serde::to_nbt_compound)
-        .collect::<Result<Vec<_>, _>>()?;
-    block_entities.extend(column.unknown_block_entities.iter().cloned());
+        .map(|entity| entity.saved().clone())
+        .collect();
     let (block_ticks, fluid_ticks) = saved_ticks(&column.ticks)?;
     Ok(Chunk {
         pos,

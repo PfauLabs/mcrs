@@ -545,16 +545,21 @@ mod tests {
             "a corner of the cap"
         );
         assert_eq!(volume.writes.len(), 3 * 5 * 3);
+        let typed: Vec<_> = volume
+            .block_entities
+            .iter()
+            .map(|held| held.typed())
+            .collect();
         assert_eq!(
-            volume.block_entities,
-            vec![TypedBlockEntity::EndGateway(EndGatewayData {
+            typed,
+            vec![Some(&TypedBlockEntity::EndGateway(EndGatewayData {
                 x: 0,
                 y: 0,
                 z: 0,
                 age: 0,
                 exit_portal: Some([100, 50, 0]),
                 exact_teleport: true,
-            })]
+            }))]
         );
     }
 

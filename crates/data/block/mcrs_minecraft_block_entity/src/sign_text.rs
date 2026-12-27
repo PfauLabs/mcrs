@@ -51,6 +51,25 @@ impl From<NbtTag> for SignText {
     }
 }
 
+impl SignText {
+    pub(crate) fn repaired(tag: NbtTag) -> Option<NbtTag> {
+        let NbtTag::Compound(ref held) = tag else {
+            return None;
+        };
+        first_readable(held.get("messages"))?;
+        let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&Self::from(tag.clone())).ok()?;
+        let NbtTag::Compound(mut side) = tag else {
+            return None;
+        };
+        side.child_tags
+            .retain(|(key, _)| key != "filtered_messages");
+        for (key, value) in loaded.child_tags {
+            side.put(&key, value);
+        }
+        Some(NbtTag::Compound(side))
+    }
+}
+
 fn first_readable(tag: Option<&NbtTag>) -> Option<Box<[Text; 4]>> {
     let Some(NbtTag::List(lines)) = tag else {
         return None;

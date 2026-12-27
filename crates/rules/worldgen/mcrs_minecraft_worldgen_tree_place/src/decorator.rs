@@ -775,7 +775,10 @@ mod tests {
         let mut replay = rng();
         expected(&mut replay);
         assert_eq!(actual, replay, "draw sequence");
-        let block_entities = std::mem::take(&mut volume.block_entities);
+        let block_entities = std::mem::take(&mut volume.block_entities)
+            .iter()
+            .map(|entity| entity.typed().unwrap().clone())
+            .collect();
         Placed {
             volume,
             block_entities,

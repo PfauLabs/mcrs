@@ -5,8 +5,7 @@ use mcrs_minecraft_anvil::{
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_block_entity::{JigsawFront, TypedBlockEntity, apply_load_defaults};
-use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, Undecodable};
 use mcrs_minecraft_chunk::{
     BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
 };
@@ -164,33 +163,22 @@ pub(crate) fn stored(
     column.inhabited_time = chunk.inhabited_time;
     column.last_update = chunk.last_update;
     column.sections = dense_sections(sections, layout, absent_biome)?;
-    for mut compound in chunk.block_entities {
-        let Some(kind) = compound.get_string("id").and_then(BlockEntityType::read) else {
-            column.unknown_block_entities.push(compound);
-            continue;
-        };
+    for compound in chunk.block_entities {
         let front = jigsaw_front(&column, chunk.pos, blocks, &compound);
-        if TypedBlockEntity::kind_of(kind.as_static_str()).is_none() {
-            apply_load_defaults(kind, &mut compound, front);
-            column.unknown_block_entities.push(compound);
-            continue;
-        }
-        let mut loaded = compound.clone();
-        apply_load_defaults(kind, &mut loaded, front);
-        match TypedBlockEntity::from_compound(&loaded) {
-            Ok(entity) => column.block_entities.push(entity),
-            Err(error) => {
-                tracing::warn!(
-                    id = kind.as_static_str(),
-                    x = compound.get_int("x"),
-                    y = compound.get_int("y"),
-                    z = compound.get_int("z"),
-                    %error,
-                    "a block entity did not decode and is kept as it was saved"
-                );
-                column.unknown_block_entities.push(compound);
-            }
-        }
+        let mut entity = SavedBlockEntity::read(compound, front).unwrap_or_else(|undecodable| {
+            let Undecodable { error, kept } = *undecodable;
+            tracing::warn!(
+                id = kept.saved().get_string("id"),
+                x = kept.saved().get_int("x"),
+                y = kept.saved().get_int("y"),
+                z = kept.saved().get_int("z"),
+                %error,
+                "a block entity did not decode and is kept as it was saved"
+            );
+            kept
+        });
+        entity.release();
+        column.block_entities.push(entity);
     }
     column.retrogen = chunk.retrogen;
     column.ticks = ticks;

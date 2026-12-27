@@ -366,7 +366,7 @@ impl DropOutlet<'_> {
         reason = "the broadcast marks allocate only for a section whose blocks change in this tick: the block update entries, and the simulation shard steps that grow their scheduling queues in the simulation crate, and the update entries and the data of a changed block entity move into the outbound packets"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 fn run_block_simulation<B, D>(
     mut requests: MessageReader<BlockSetRequest>,
     mut place_requests: MessageReader<BlockPlaceRequest>,

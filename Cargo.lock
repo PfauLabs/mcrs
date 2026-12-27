@@ -6784,7 +6784,6 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_registries",
@@ -6816,7 +6815,6 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_heightmap",
- "mcrs_minecraft_nbt",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
@@ -12832,7 +12830,6 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_location_predicate",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_registries",
@@ -12891,7 +12888,6 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_behaviour",
- "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
@@ -12936,7 +12932,6 @@ dependencies = [
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_player_motion_state",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
@@ -14240,7 +14235,6 @@ dependencies = [
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_heightmap",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
@@ -14375,6 +14369,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_template_place",
  "mcrs_voxel",
+ "tracing",
 ]
 
 [[package]]
@@ -14436,6 +14431,7 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]

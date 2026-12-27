@@ -17,7 +17,10 @@ use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
-use mcrs_minecraft_block_entity::{EMPTY_LABEL, Joint};
+use mcrs_minecraft_block_entity::{
+    EMPTY_LABEL, JigsawFront, Joint, SavedBlockEntity, TypedBlockEntity,
+};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::{
     BlockState as ProtoBlockState, try_resolve_state,
@@ -98,19 +101,19 @@ pub struct FrozenBlock {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FrozenPalette {
     blocks: Box<[FrozenBlock]>,
-    nbt: Box<[NbtCompound]>,
+    entities: Box<[SavedBlockEntity]>,
 }
 
 impl FrozenPalette {
     #[must_use]
     pub fn new(
         plain: impl IntoIterator<Item = FrozenBlock>,
-        with_nbt: impl IntoIterator<Item = (FrozenBlock, NbtCompound)>,
+        with_entity: impl IntoIterator<Item = (FrozenBlock, SavedBlockEntity)>,
     ) -> Self {
-        let (tail, nbt): (Vec<_>, Vec<_>) = with_nbt.into_iter().unzip();
+        let (tail, entities): (Vec<_>, Vec<_>) = with_entity.into_iter().unzip();
         Self {
             blocks: plain.into_iter().chain(tail).collect(),
-            nbt: nbt.into_boxed_slice(),
+            entities: entities.into_boxed_slice(),
         }
     }
 
@@ -119,11 +122,56 @@ impl FrozenPalette {
         &self.blocks
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (FrozenBlock, Option<&NbtCompound>)> {
-        let plain = self.blocks.len().saturating_sub(self.nbt.len());
-        let nbt = std::iter::repeat_n(None, plain).chain(self.nbt.iter().map(Some));
-        self.blocks.iter().copied().zip(nbt)
+    pub fn iter(&self) -> impl Iterator<Item = (FrozenBlock, Option<&SavedBlockEntity>)> {
+        let plain = self.blocks.len().saturating_sub(self.entities.len());
+        let entities = std::iter::repeat_n(None, plain).chain(self.entities.iter().map(Some));
+        self.blocks.iter().copied().zip(entities)
     }
+}
+
+fn frozen_block(pos: [u16; 3], resolved: &ResolvedState) -> FrozenBlock {
+    FrozenBlock {
+        pos,
+        state: resolved.id,
+    }
+}
+
+fn template_entity(
+    id: &ResourceLocationBuf,
+    pos: [u16; 3],
+    resolved: &ResolvedState,
+    nbt: &NbtCompound,
+) -> Result<(FrozenBlock, SavedBlockEntity), TemplateError> {
+    let kind = nbt.get_string("id");
+    if !kind.is_some_and(|kind| {
+        TypedBlockEntity::kind_of(kind).is_some()
+            || kind == BlockEntityType::StructureBlock.as_static_str()
+    }) {
+        return Err(TemplateError::UnmodelledBlockEntity {
+            id: id.clone(),
+            pos: pos.map(i32::from),
+            block_entity: kind.map(str::to_owned),
+        });
+    }
+    let mut compound = nbt.clone();
+    compound
+        .child_tags
+        .retain(|(key, _)| !matches!(key.as_str(), "x" | "y" | "z"));
+    for (axis, at) in ["x", "y", "z"].into_iter().zip(pos) {
+        compound.put_int(axis, i32::from(at));
+    }
+    let front = match resolved.orientation {
+        Some((Direction::Up | Direction::Down, _)) => JigsawFront::Vertical,
+        _ => JigsawFront::Horizontal,
+    };
+    let entity = SavedBlockEntity::read(compound, front).map_err(|undecodable| {
+        TemplateError::BlockEntity {
+            id: id.clone(),
+            pos,
+            what: undecodable.error.to_string(),
+        }
+    })?;
+    Ok((frozen_block(pos, resolved), entity))
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -503,15 +551,13 @@ impl Template {
                     palette_jigsaws.push(jigsaw_block(id, pos, resolved, nbt, resolve)?);
                 }
             }
-            let block = |pos, resolved: &ResolvedState| FrozenBlock {
-                pos,
-                state: resolved.id,
-            };
+            let entities = with_nbt
+                .iter()
+                .map(|&(pos, _, ref resolved, nbt)| template_entity(id, pos, resolved, nbt))
+                .collect::<Result<Vec<_>, TemplateError>>()?;
             frozen.push(FrozenPalette::new(
-                plain.map(|(pos, _, resolved)| block(*pos, resolved)),
-                with_nbt
-                    .iter()
-                    .map(|&(pos, _, ref resolved, nbt)| (block(pos, resolved), nbt.clone())),
+                plain.map(|(pos, _, resolved)| frozen_block(*pos, resolved)),
+                entities,
             ));
             jigsaws.push(palette_jigsaws);
             markers.push(palette_markers);
@@ -859,6 +905,7 @@ mod tests {
 
     fn jigsaw_nbt(entries: &[(&str, NbtTag)]) -> NbtCompound {
         let mut nbt = NbtCompound::new();
+        nbt.put_string("id", "minecraft:jigsaw".to_owned());
         for (k, v) in entries {
             nbt.put(k, v.clone());
         }
@@ -902,6 +949,12 @@ mod tests {
         rl!("minecraft:test").to_buf()
     }
 
+    fn chest_nbt() -> NbtCompound {
+        let mut nbt = NbtCompound::new();
+        nbt.put_string("id", "minecraft:chest".to_owned());
+        nbt
+    }
+
     #[test]
     fn blocks_are_ordered_full_then_other_then_nbt_by_y_x_z() {
         let planks = state("minecraft:oak_planks", &[]);
@@ -911,7 +964,7 @@ mod tests {
             vec![planks, torch, chest],
             vec![
                 block([1, 1, 1], 0, None),
-                block([1, 0, 0], 2, Some(NbtCompound::new())),
+                block([1, 0, 0], 2, Some(chest_nbt())),
                 block([0, 0, 1], 1, None),
                 block([1, 1, 0], 0, None),
                 block([1, 0, 1], 0, None),
@@ -939,7 +992,11 @@ mod tests {
             ]
         );
         let last = frozen.palettes[0].iter().nth(7).and_then(|(_, nbt)| nbt);
-        assert_eq!(last, Some(&NbtCompound::new()));
+        let mut saved = chest_nbt();
+        for (axis, at) in [("x", 1), ("y", 0), ("z", 0)] {
+            saved.put_int(axis, at);
+        }
+        assert_eq!(last.map(SavedBlockEntity::saved), Some(&saved));
         assert_eq!(
             frozen.palettes[0].blocks()[0].state,
             resolve(&state("minecraft:oak_planks", &[])).unwrap().id
@@ -1262,7 +1319,9 @@ mod tests {
     }
 
     fn structure_block(pos: [i32; 3], entries: &[(&str, NbtTag)]) -> TemplateBlock {
-        block(pos, 0, Some(jigsaw_nbt(entries)))
+        let mut nbt = jigsaw_nbt(entries);
+        nbt.put("id", NbtTag::String("minecraft:structure_block".to_owned()));
+        block(pos, 0, Some(nbt))
     }
 
     #[test]

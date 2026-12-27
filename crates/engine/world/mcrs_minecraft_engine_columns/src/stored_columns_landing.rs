@@ -7,6 +7,7 @@ use bevy_ecs::prelude::{
 };
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_column_lifecycle::{LoadCentres, SectionSimulation};
 use mcrs_minecraft_engine_dimension::Dimension;
@@ -353,6 +354,10 @@ fn ticking(simulation: Option<&SectionSimulation>, pos: SectionPos) -> Ticking {
     }
 }
 
+fn row_of(entry: &SavedBlockEntity) -> Option<i32> {
+    Some(entry.position()?.y >> SectionPos::BITS)
+}
+
 fn land_column(
     mut landing: Landing<'_>,
     stored: StoredColumn,
@@ -365,8 +370,7 @@ fn land_column(
     let StoredColumn {
         min_section_y,
         sections,
-        mut block_entities,
-        unknown_block_entities,
+        block_entities,
         heightmaps,
         structures,
         inhabited_time,
@@ -378,6 +382,9 @@ fn land_column(
         mut ticks,
         ..
     } = stored;
+    let (unknown_block_entities, mut block_entities): (Vec<_>, Vec<_>) = block_entities
+        .into_iter()
+        .partition(SavedBlockEntity::is_opaque);
     let mut contents: Vec<Option<StoredSection>> = sections.into_iter().map(Some).collect();
     let mut landed_rows: Vec<i32> = Vec::new();
     for &section in landing.sections {
@@ -406,8 +413,7 @@ fn land_column(
             stages.set(section, SectionStage::Loading);
             continue;
         }
-        let held =
-            block_entities.extract_if(.., |entry| entry.position().y >> SectionPos::BITS == pos.y);
+        let held = block_entities.extract_if(.., |entry| row_of(entry) == Some(pos.y));
         spawn_block_entities(commands.reborrow(), section, held);
         let mut entity = commands.entity(section);
         entity.try_insert((content.biomes, SectionEdits::Saved));
@@ -419,11 +425,8 @@ fn land_column(
     }
     let mut raw_by_row: std::collections::BTreeMap<i32, Vec<_>> = std::collections::BTreeMap::new();
     for entry in unknown_block_entities {
-        if let Some(y) = entry.get_int("y") {
-            raw_by_row
-                .entry(y >> SectionPos::BITS)
-                .or_default()
-                .push(entry);
+        if let Some(row) = row_of(&entry) {
+            raw_by_row.entry(row).or_default().push(entry);
         }
     }
     for &section in landing.sections {

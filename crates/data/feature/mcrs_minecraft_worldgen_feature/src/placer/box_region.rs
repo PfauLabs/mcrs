@@ -14,7 +14,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_value_provider::HeightContext;
 
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 
 use std::collections::HashMap;
 
@@ -41,7 +41,7 @@ pub struct BoxRegion {
     pub column_heights: HashMap<(i32, i32), i32>,
     pub writes: Vec<(BlockPos, VoxelId)>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
-    pub block_entities: Vec<TypedBlockEntity>,
+    pub block_entities: Vec<SavedBlockEntity>,
 }
 
 impl BoxRegion {
@@ -174,16 +174,16 @@ impl ScheduleTicks<GenerationKinds> for BoxRegion {
 }
 
 impl BlockEntityVolume for BoxRegion {
-    type BlockEntity = TypedBlockEntity;
+    type BlockEntity = SavedBlockEntity;
 
-    fn block_entity(&self, at: BlockPos) -> Result<Option<&TypedBlockEntity>, Unavailable> {
+    fn block_entity(&self, at: BlockPos) -> Result<Option<&SavedBlockEntity>, Unavailable> {
         if !self.contains(at) {
             return Err(Unavailable::Outside);
         }
         Ok(self
             .block_entities
             .iter()
-            .find(|held| held.position() == at))
+            .find(|held| held.position() == Some(at)))
     }
 }
 
@@ -191,22 +191,22 @@ impl BlockEntityVolumeMut for BoxRegion {
     fn set_block_entity(
         &mut self,
         at: BlockPos,
-        entity: TypedBlockEntity,
-    ) -> Result<Option<TypedBlockEntity>, Denied> {
+        entity: SavedBlockEntity,
+    ) -> Result<Option<SavedBlockEntity>, Denied> {
         if !self.contains(at) {
             return Err(Denied::Outside);
         }
         Ok(set_held(&mut self.block_entities, at, entity))
     }
 
-    fn block_entity_mut(&mut self, at: BlockPos) -> Result<Option<&mut TypedBlockEntity>, Denied> {
+    fn block_entity_mut(&mut self, at: BlockPos) -> Result<Option<&mut SavedBlockEntity>, Denied> {
         if !self.contains(at) {
             return Err(Denied::Outside);
         }
         Ok(self
             .block_entities
             .iter_mut()
-            .find(|held| held.position() == at))
+            .find(|held| held.position() == Some(at)))
     }
 }
 
