@@ -1574,6 +1574,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn hover_stack(self, item: &ItemHover) -> Result<(), ShapeError> {
+        self.item(item.id.as_str())?;
         let tag = to_nbt_tag(item).map_err(|_| self.bad())?;
         let mut out = Vec::new();
         let visitor = HoverStack {
