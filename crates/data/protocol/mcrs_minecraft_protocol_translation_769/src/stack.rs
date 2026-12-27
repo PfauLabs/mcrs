@@ -20,7 +20,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::component_form::{debug_stick, ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
-use crate::saved::{HOVERS, lock_up, text_up};
+use crate::saved::{HOVERS, text_up};
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
 };
@@ -340,11 +340,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
-        let lost = match self.core.direction() {
-            Direction::Down => HOVERS.lock(Direction::Down, &mut lock),
-            Direction::Up => lock_up(&mut lock),
-        };
-        let Some(lost) = lost else {
+        let Some(lost) = HOVERS.lock(self.core.direction(), &mut lock) else {
             return self.core.remove_later(at);
         };
         self.core.count(lost);

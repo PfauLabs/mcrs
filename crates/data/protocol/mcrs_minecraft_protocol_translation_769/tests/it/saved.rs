@@ -130,6 +130,28 @@ fn shared() -> Vec<Case> {
             }}]}"#,
         ),
         same(
+            r#"{"minecraft:container": [{"slot": 0, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:lock": {
+                    "predicates": {"minecraft:damage": {"durability": 3}}
+                }}
+            }}]}"#,
+            r#"{"minecraft:container": [{"slot": 0, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:lock": {
+                    "predicates": {"minecraft:damage": {"durability": 3}}
+                }}
+            }}]}"#,
+        ),
+        same(
+            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
+                "predicates": {"minecraft:damage": {"durability": 3}}
+            }}}}"#,
+            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
+                "predicates": {"minecraft:damage": {"durability": 3}}
+            }}}}"#,
+        ),
+        same(
             r#"{"minecraft:trim": {
                 "material": {
                     "asset_name": "gold", "description": "m",

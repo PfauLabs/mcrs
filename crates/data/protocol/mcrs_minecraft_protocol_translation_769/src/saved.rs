@@ -1,5 +1,3 @@
-use alloc::string::ToString;
-
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -7,18 +5,17 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     KeyWalk, ListSounds, NbtConversion, NbtRules, ObjectContent, Place, Side, SoundIdKey,
-    SoundRule, Step, TextForm, apply_block_rules, child_mut, substitute_key,
+    SoundRule, Step, TextForm, apply_block_rules, substitute_key,
 };
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::component_form;
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
-use crate::text::{self, take};
+use crate::text;
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_4);
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
-const PREDICATES: &str = "predicates";
 const SHEARING_SOUND: &str = "shearing_sound";
 const COUNT: &str = "count";
 const TEXT_COMPONENTS: [DataComponentType; 4] = [
@@ -78,7 +75,7 @@ fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Step {
 }
 
 pub(crate) fn text_up(text: &mut NbtTag) -> u64 {
-    text::up(text, item_up)
+    text::up(text, |item| HOVERS.stack(Direction::Up, item))
 }
 
 pub(crate) fn json(text: &mut NbtTag) -> u64 {
@@ -86,55 +83,6 @@ pub(crate) fn json(text: &mut NbtTag) -> u64 {
         Some(lost) => lost,
         None => 1,
     }
-}
-
-fn item_up(item: &mut NbtCompound) -> Step {
-    let tests = lock_of(item).and_then(take_tests);
-    let step = HOVERS.stack(Direction::Up, item);
-    if let (Some(tests), Some(lock)) = (tests, lock_of(item)) {
-        put_tests(lock, tests);
-    }
-    step
-}
-
-fn lock_of(item: &mut NbtCompound) -> Option<&mut NbtTag> {
-    match child_mut(item, COMPONENTS)? {
-        NbtTag::Compound(components) => {
-            child_mut(components, DataComponentType::Lock.as_static_str())
-        }
-        _ => None,
-    }
-}
-
-fn take_tests(lock: &mut NbtTag) -> Option<(usize, NbtTag)> {
-    let NbtTag::Compound(predicate) = lock else {
-        return None;
-    };
-    let at = predicate
-        .child_tags
-        .iter()
-        .position(|(name, _)| name == PREDICATES);
-    at.zip(take(predicate, PREDICATES))
-}
-
-fn put_tests(lock: &mut NbtTag, (at, tests): (usize, NbtTag)) {
-    let NbtTag::Compound(predicate) = lock else {
-        return;
-    };
-    let mut walked = core::mem::take(&mut predicate.child_tags).into_iter();
-    let fields = &mut predicate.child_tags;
-    fields.extend(walked.by_ref().take(at));
-    fields.push((PREDICATES.to_string(), tests));
-    fields.extend(walked);
-}
-
-pub(crate) fn lock_up(lock: &mut NbtTag) -> Option<u64> {
-    let tests = take_tests(lock);
-    let lost = HOVERS.lock(Direction::Up, lock)?;
-    if let Some(tests) = tests {
-        put_tests(lock, tests);
-    }
-    Some(lost)
 }
 
 pub(crate) fn compound(compound: &mut NbtCompound) -> u64 {
