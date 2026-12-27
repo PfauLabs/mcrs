@@ -157,7 +157,6 @@ pub use text::TextForm;
 pub use text::ValueRule;
 pub use text::attribute_modifiers;
 pub use text::direct_sound;
-pub use text::filter_debug_stick;
 pub use text::full_key;
 pub use text::holds_text;
 pub use text::never_changes;

@@ -124,6 +124,10 @@ fn shared() -> Vec<Case> {
     };
     let components = vec![
         same(
+            r#"{"minecraft:debug_stick_state": {"minecraft:creaking_heart": "creaking_heart_state"}}"#,
+            r#"{"minecraft:debug_stick_state": {"minecraft:creaking_heart": "active"}}"#,
+        ),
+        same(
             r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
             r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
         ),

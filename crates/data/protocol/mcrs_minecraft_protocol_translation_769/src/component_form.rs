@@ -9,14 +9,12 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{
-    Place, Refused, ValueRule, child_mut, filter_debug_stick, same_key,
-};
+use mcrs_minecraft_protocol_translation_rules::{Place, Refused, ValueRule, child_mut, same_key};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID, TYPE};
 
-use crate::data::{BLOCK_RULES, HIDDEN_DEFAULTS, KEY_SUBSTITUTES, TRIM_INGREDIENTS};
+use crate::data::{HIDDEN_DEFAULTS, TRIM_INGREDIENTS};
 use crate::text::take;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenValue, Modifier,
@@ -59,7 +57,11 @@ const ACTIVE: &str = "active";
 const AWAKE: &str = "awake";
 const UPROOTED: &str = "uprooted";
 
-pub(crate) static CONVERSIONS: [ValueRule; 9] = [
+pub(crate) static CONVERSIONS: [ValueRule; 10] = [
+    ValueRule {
+        place: Place::Component(DataComponentType::DebugStickState),
+        convert: debug_stick_state,
+    },
     ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
         convert: modifiers,
@@ -548,21 +550,19 @@ pub(crate) fn property(direction: Direction, name: &str, value: &str) -> Option<
     Some(Property { name, value })
 }
 
-pub(crate) fn debug_stick(direction: Direction, state: &mut NbtTag) -> u64 {
-    filter_debug_stick(
-        &KEY_SUBSTITUTES,
-        &BLOCK_RULES,
-        direction,
-        state,
-        |block, property| {
-            if same_key(block, CREAKING_HEART)
-                && let NbtTag::String(property) = property
-                && let Some(name) = renamed(direction, property)
-            {
-                *property = name.to_string();
-            }
-        },
-    )
+fn debug_stick_state(direction: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
+    let NbtTag::Compound(state) = state else {
+        return Ok(0);
+    };
+    for (block, property) in &mut state.child_tags {
+        if same_key(block, CREAKING_HEART)
+            && let NbtTag::String(property) = property
+            && let Some(name) = renamed(direction, property)
+        {
+            *property = name.to_string();
+        }
+    }
+    Ok(0)
 }
 
 fn path(key: &str) -> &str {

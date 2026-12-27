@@ -508,10 +508,10 @@ impl NbtRules {
         Ok(walker.lost)
     }
 
-    pub(crate) fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
+    pub fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
         let place = Some(Place::Component(DataComponentType::DebugStickState));
         let converted = self.convert(hop, place, state)?;
-        let filtered = filter_debug_stick(self.keys, self.blocks, hop, state, |_, _| {});
+        let filtered = filter_debug_stick(self.keys, self.blocks, hop, state);
         Ok(converted.saturating_add(filtered))
     }
 
@@ -1348,18 +1348,16 @@ impl<H: Copy> CompoundWalk<H> {
     }
 }
 
-pub fn filter_debug_stick(
+fn filter_debug_stick(
     table: &[KeySubstitute],
     blocks: &[BlockRule],
     direction: Direction,
     state: &mut NbtTag,
-    mut rename: impl FnMut(&mut String, &mut NbtTag),
 ) -> u64 {
     let NbtTag::Compound(state) = state else {
         return 0;
     };
     retain_counted(&mut state.child_tags, |(block, property)| {
-        rename(block, property);
         direction == Direction::Up
             || !source_only_block(table, block) && !source_only_property(blocks, block, property)
     })

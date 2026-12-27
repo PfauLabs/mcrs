@@ -18,7 +18,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::component_form::{debug_stick, ingredient, property, template};
+use crate::component_form::{ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
 use crate::saved::HOVERS;
 use crate::tooltip::{
@@ -563,7 +563,9 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut state = self.core.saved_tag(token)?;
-        let removed = debug_stick(self.core.direction(), &mut state);
+        let removed = HOVERS
+            .debug_stick(self.core.direction(), &mut state)
+            .map_err(|_| ShapeError::Malformed)?;
         self.core.count(removed);
         self.core.replace_changed(token.at, token.rest, &state)
     }
