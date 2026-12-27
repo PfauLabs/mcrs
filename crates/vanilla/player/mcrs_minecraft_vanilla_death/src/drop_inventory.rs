@@ -28,14 +28,6 @@ use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::Launch;
 
-const EQUIPMENT_ORDER: [u16; 5] = [
-    OFF_HAND,
-    ArmourSlot::Feet.index(),
-    ArmourSlot::Legs.index(),
-    ArmourSlot::Chest.index(),
-    ArmourSlot::Head.index(),
-];
-
 pub(crate) fn drop_inventory(
     mut deaths: MessageReader<Died>,
     rules: Option<Res<GameRules>>,
@@ -73,7 +65,8 @@ pub(crate) fn drop_inventory(
             },
             values: ItemEntity::with_pickup_delay(Cause::PlayerDeath.pickup_delay()),
         };
-        let order = MAIN.chain(EQUIPMENT_ORDER);
+        let equipment = ArmourSlot::ALL.map(ArmourSlot::index);
+        let order = MAIN.chain([OFF_HAND]).chain(equipment);
         for stack in order.filter_map(|index| slots.get(usize::from(index))) {
             let view = stacks.view(stack);
             let held: Option<Enchantments<'_>> = view.as_ref().and_then(Holds::get);

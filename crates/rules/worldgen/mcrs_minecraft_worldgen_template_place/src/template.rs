@@ -20,7 +20,9 @@ use mcrs_minecraft_worldgen_feature::proto::{
     LinearPos, PosRuleTest, ProcessorRule, RuleBlockEntityModifier, StructureProcessor,
 };
 use mcrs_minecraft_worldgen_feature::template::Projection;
-use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, transform};
+use mcrs_minecraft_worldgen_feature::template::{
+    FinalState, FrozenTemplate, JigsawBlock, transform,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
@@ -505,6 +507,16 @@ pub struct Placement<'a> {
     pub entities: EntitySpawning,
 }
 
+impl<'a> Placement<'a> {
+    fn jigsaws_after_placement(&self) -> &'a [JigsawBlock] {
+        let replaced_by_chain = self
+            .chain
+            .iter()
+            .any(|p| matches!(p, CompiledProcessor::JigsawReplacement { .. }));
+        if replaced_by_chain { &[] } else { self.jigsaws }
+    }
+}
+
 fn run_processor<W: WorldGenVolume>(
     processor: &CompiledProcessor,
     site: &mut Site<'_, W>,
@@ -528,22 +540,24 @@ pub struct Processed {
     pub entity: Option<SavedBlockEntity>,
 }
 
+fn jigsaw_at(jigsaws: &[JigsawBlock], template_pos: IVec3) -> Option<&JigsawBlock> {
+    jigsaws
+        .iter()
+        .find(|j| IVec3::from(j.pos.map(i32::from)) == template_pos)
+}
+
 fn replace_jigsaw(jigsaw: &StateMask, p: &Placement<'_>, b: &mut Processed) -> bool {
     if !jigsaw.contains(b.state.0 as usize) || b.entity.is_none() {
         return true;
     }
-    let template_pos = b.template_pos;
-    match p
-        .jigsaws
-        .iter()
-        .find(|j| IVec3::from(j.pos.map(i32::from)) == template_pos)
-    {
+    match jigsaw_at(p.jigsaws, b.template_pos) {
         None => true,
         Some(JigsawBlock {
-            final_state: None, ..
+            final_state: FinalState::StructureVoid | FinalState::NoState,
+            ..
         }) => false,
         Some(JigsawBlock {
-            final_state: Some(state),
+            final_state: FinalState::State(state),
             ..
         }) => {
             b.state = *state;
@@ -736,6 +750,7 @@ pub fn place_template<W: WorldGenVolume>(
         .chain
         .iter()
         .any(|p| matches!(p, CompiledProcessor::Capped { .. }));
+    let replaced_after_placement = p.jigsaws_after_placement();
 
     let mut processed = Vec::with_capacity(palette.blocks().len());
     for (block, entity) in palette.iter() {
@@ -772,7 +787,8 @@ pub fn place_template<W: WorldGenVolume>(
         let world = site.states;
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         site.set(pos, state);
-        let holds_entity = world.has_block_entity.contains(state.0 as usize);
+        let holds_entity = world.has_block_entity.contains(state.0 as usize)
+            && jigsaw_at(replaced_after_placement, b.template_pos).is_none();
         if let Some(entity) = b.entity.as_ref().filter(|_| holds_entity) {
             let seed = TypedBlockEntity::wants_loot_seed(entity.saved())
                 .then(|| site.rng.next_java_long());
@@ -796,6 +812,18 @@ pub fn place_template<W: WorldGenVolume>(
     }
 
     spread_waterlog(site, &mut to_fill, &locked);
+    for jigsaw in replaced_after_placement {
+        let template_pos = IVec3::from(jigsaw.pos.map(i32::from));
+        let world_pos = transform(template_pos, p.mirror, p.rotation, p.pivot) + p.position;
+        if inside(world_pos) {
+            let state = match jigsaw.final_state {
+                FinalState::State(state) => state,
+                FinalState::StructureVoid => site.states.structure_void,
+                FinalState::NoState => site.states.air,
+            };
+            site.set(BlockPos::from(world_pos), state);
+        }
+    }
 
     if p.entities == EntitySpawning::Skip {
         return true;
@@ -885,6 +913,7 @@ mod tests {
     const WATER: VoxelId = VoxelId(3);
     const DIRT: VoxelId = VoxelId(4);
     const STONE: VoxelId = VoxelId(5);
+    const STRUCTURE_VOID: VoxelId = VoxelId(6);
     const FENCE: VoxelId = VoxelId(32);
     const CANDLE: VoxelId = VoxelId(64);
     const SLAB: VoxelId = VoxelId(96);
@@ -941,6 +970,7 @@ mod tests {
         }
         WorldStates {
             air: AIR,
+            structure_void: STRUCTURE_VOID,
             air_states: mask_of([AIR.0]),
             water: WATER,
             water_states: mask_of([WATER.0]),
@@ -1152,51 +1182,59 @@ mod tests {
     }
 
     #[test]
-    fn legacy_ignore_drops_air_and_jigsaws_take_their_final_state() {
-        let mut template = template();
-        let mut jigsaw = with_nbt([1, 1, 1], JIGSAW, "minecraft:jigsaw");
-        jigsaw
-            .1
-            .put_string("final_state", "minecraft:stone".to_owned());
-        let mut void = with_nbt([0, 1, 0], JIGSAW, "minecraft:jigsaw");
-        void.1
-            .put_string("final_state", "minecraft:structure_void".to_owned());
-        template.palettes[0] = FrozenPalette::new(
-            [
-                block([0, 0, 0], AIR),
-                block([1, 0, 0], STRUCTURE_BLOCK),
-                block([2, 1, 2], DIRT),
-            ],
-            [saved(void), saved(jigsaw)],
-        );
-        let jigsaws = vec![
-            JigsawBlock {
-                pos: [1, 1, 1],
-                final_state: Some(STONE),
-                ..jigsaws_template()
-            },
-            JigsawBlock {
-                pos: [0, 1, 0],
-                ..jigsaws_template()
-            },
+    fn a_jigsaw_takes_the_result_of_its_final_state() {
+        let cases: [(_, &[VoxelId], &[VoxelId]); 4] = [
+            (
+                Some(FinalState::State(STONE)),
+                &[DIRT, STONE],
+                &[DIRT, JIGSAW, STONE],
+            ),
+            (
+                Some(FinalState::StructureVoid),
+                &[DIRT],
+                &[DIRT, JIGSAW, STRUCTURE_VOID],
+            ),
+            (Some(FinalState::NoState), &[DIRT], &[DIRT, JIGSAW, AIR]),
+            (None, &[DIRT, JIGSAW], &[DIRT, JIGSAW]),
         ];
-        let chain = vec![
-            CompiledProcessor::JigsawReplacement {
+        for (final_state, in_pool_element, in_fixed_type) in cases {
+            let jigsaw = with_nbt([1, 1, 1], JIGSAW, "minecraft:jigsaw");
+            let bare = final_state.is_none().then_some(jigsaw.0);
+            let mut template = template();
+            template.palettes[0] = FrozenPalette::new(
+                [
+                    block([0, 0, 0], AIR),
+                    block([1, 0, 0], STRUCTURE_BLOCK),
+                    block([2, 1, 2], DIRT),
+                ]
+                .into_iter()
+                .chain(bare),
+                final_state.map(|_| saved(jigsaw)),
+            );
+            let jigsaws: Vec<_> = final_state
+                .map(|final_state| JigsawBlock {
+                    pos: [1, 1, 1],
+                    final_state,
+                    ..jigsaws_template()
+                })
+                .into_iter()
+                .collect();
+            let ignore = CompiledProcessor::BlockIgnore(mask_of([AIR.0, STRUCTURE_BLOCK.0]));
+            let replacement = CompiledProcessor::JigsawReplacement {
                 jigsaw: mask_of([JIGSAW.0]),
-            },
-            CompiledProcessor::BlockIgnore(mask_of([AIR.0, STRUCTURE_BLOCK.0])),
-        ];
-        let mut p = placement(&template, &chain, Rotation::None, None);
-        p.jigsaws = &jigsaws;
-        let (region, entities, ..) = place(&p);
-        assert_eq!(
-            region.writes,
-            vec![
-                (BlockPos::new(6, 6, 6), DIRT),
-                (BlockPos::new(5, 6, 5), STONE)
-            ]
-        );
-        assert!(entities.is_empty(), "a replaced jigsaw keeps no nbt");
+            };
+            for (chain, want) in [
+                (vec![replacement, ignore.clone()], in_pool_element),
+                (vec![ignore.clone()], in_fixed_type),
+            ] {
+                let mut p = placement(&template, &chain, Rotation::None, None);
+                p.jigsaws = &jigsaws;
+                let (region, entities, ..) = place(&p);
+                let written: Vec<_> = region.writes.iter().map(|&(_, state)| state).collect();
+                assert_eq!(written, want, "{final_state:?}");
+                assert!(entities.is_empty(), "{final_state:?} keeps no nbt");
+            }
+        }
     }
 
     fn jigsaws_template() -> JigsawBlock {
@@ -1210,7 +1248,7 @@ mod tests {
             target: rl!("minecraft:empty").to_buf(),
             placement_priority: 0,
             selection_priority: 0,
-            final_state: None,
+            final_state: FinalState::NoState,
         }
     }
 

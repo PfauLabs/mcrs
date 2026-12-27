@@ -256,7 +256,14 @@ pub struct JigsawBlock {
     pub target: ResourceLocationBuf,
     pub placement_priority: i32,
     pub selection_priority: i32,
-    pub final_state: Option<VoxelId>,
+    pub final_state: FinalState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FinalState {
+    State(VoxelId),
+    StructureVoid,
+    NoState,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -686,14 +693,16 @@ fn jigsaw_block(
         Some((state, id))
     });
     let final_state = match replacement {
-        Some((state, _)) if state.id.as_str() == Block::StructureVoid.as_static_str() => None,
-        Some((_, id)) => Some(id),
+        Some((state, _)) if state.id.as_str() == Block::StructureVoid.as_static_str() => {
+            FinalState::StructureVoid
+        }
+        Some((_, id)) => FinalState::State(id),
         None => {
             warn(&format!(
                 "`final_state` {:?} gives no block state",
                 keys.final_state
             ));
-            None
+            FinalState::NoState
         }
     };
     Some(JigsawBlock {
@@ -1075,7 +1084,7 @@ mod tests {
                 target: empty.clone(),
                 placement_priority: 0,
                 selection_priority: 0,
-                final_state: Some(resolve(&state("minecraft:air", &[])).unwrap().id),
+                final_state: FinalState::State(resolve(&state("minecraft:air", &[])).unwrap().id),
             }
         );
         assert_eq!(
@@ -1090,7 +1099,7 @@ mod tests {
                 target: rl!("minecraft:c").to_buf(),
                 placement_priority: 2,
                 selection_priority: 3,
-                final_state: Some(
+                final_state: FinalState::State(
                     resolve(&state(
                         "minecraft:acacia_fence",
                         &[("east", "false"), ("north", "false")]
@@ -1106,7 +1115,7 @@ mod tests {
             (Direction::Up, Direction::East)
         );
         assert_eq!(jigsaws[3].joint, Joint::Rollable);
-        assert_eq!(jigsaws[3].final_state, None);
+        assert_eq!(jigsaws[3].final_state, FinalState::StructureVoid);
     }
 
     #[test]
@@ -1252,17 +1261,23 @@ mod tests {
     fn no_jigsaw_compound_fails_the_template() {
         let jigsaw = state("minecraft:jigsaw", &[("orientation", "north_up")]);
         let id_of = |text: &str| resolve(&state(text, &[])).unwrap().id;
-        let air = Some(id_of("minecraft:air"));
+        let air = FinalState::State(id_of("minecraft:air"));
         let cases = [
-            ("minecraft:stone", Some(id_of("minecraft:stone"))),
-            ("minecraft:stone{a:1}", Some(id_of("minecraft:stone"))),
-            ("minecraft:structure_void", None),
-            ("", None),
-            ("Stone", None),
-            ("minecraft:stone[lit", None),
-            ("minecraft:unknown_block", None),
-            ("minecraft:stone[lit=bogus]", None),
-            ("minecraft:redstone_lamp[lit=odd]", None),
+            (
+                "minecraft:stone",
+                FinalState::State(id_of("minecraft:stone")),
+            ),
+            (
+                "minecraft:stone{a:1}",
+                FinalState::State(id_of("minecraft:stone")),
+            ),
+            ("minecraft:structure_void", FinalState::StructureVoid),
+            ("", FinalState::NoState),
+            ("Stone", FinalState::NoState),
+            ("minecraft:stone[lit", FinalState::NoState),
+            ("minecraft:unknown_block", FinalState::NoState),
+            ("minecraft:stone[lit=bogus]", FinalState::NoState),
+            ("minecraft:redstone_lamp[lit=odd]", FinalState::NoState),
         ]
         .map(|(text, want)| (Some(jigsaw_nbt(&[("final_state", s(text))])), Some(want)));
         let mut wrong_id = jigsaw_nbt(&[("final_state", NbtTag::Int(1))]);

@@ -117,6 +117,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
     };
     let posed = PosedTemplate {
         template,
+        jigsaws: &manifest.jigsaws,
         position,
         rotation: piece.rotation,
         mirror: Mirror::None,

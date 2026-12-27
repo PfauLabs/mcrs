@@ -1,3 +1,4 @@
+use crate::fall_limit::SAFE_FALL;
 use crate::region_world::RegionWorld;
 use crate::{MobFlags, PathInputs, PathQueries, SearchRegion, SearchScratch, SectionCache};
 use glam::DVec3;
@@ -384,7 +385,7 @@ impl MobInputs {
             on_ground: false,
             in_floatable_fluid: false,
             step_height: 0.6,
-            fall_limit: 3,
+            fall_limit: SAFE_FALL,
         }
     }
 }

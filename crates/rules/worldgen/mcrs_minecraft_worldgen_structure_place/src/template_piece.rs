@@ -70,6 +70,7 @@ pub fn paint_shipwreck<W: WorldGenVolume>(
 ) {
     let posed = PosedTemplate {
         template,
+        jigsaws: &manifest.jigsaws,
         position: piece.placed_position(),
         rotation: piece.rotation,
         mirror: Mirror::None,
@@ -123,6 +124,7 @@ pub fn paint_igloo<W: WorldGenVolume>(
     }
     let posed = PosedTemplate {
         template,
+        jigsaws: &manifest.jigsaws,
         position: piece.placed_position(),
         rotation: piece.rotation,
         mirror: Mirror::None,

@@ -7,7 +7,10 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
@@ -16,13 +19,18 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
+use mcrs_minecraft_engine_entity_motion_state::BodySet;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_engine_player_state::PlayerMotionSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_random::WorldSeed;
@@ -32,6 +40,11 @@ use mcrs_minecraft_resource::TagKey;
 use crate::ai_memory::end_orders;
 use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
+use crate::alert_mobs::TargetAlert;
+use crate::alert_mobs::alert_mobs;
+use crate::anger_mobs::drop_lost_targets;
+use crate::anger_mobs::holds_a_target;
+use crate::anger_mobs::update_anger;
 use crate::mind_commands::AiSlot;
 use crate::mind_commands::give_type_mind;
 use crate::think_mobs::think_mobs;
@@ -86,6 +99,28 @@ where
         if slot == 0 {
             app.add_observer(forget_orders);
             app.add_observer(end_orders);
+            app.add_message::<TargetAlert>();
+            app.add_systems(
+                FixedUpdate,
+                (
+                    alert_mobs
+                        .run_if(on_message::<TargetAlert>)
+                        .after(MobSet::Think)
+                        .before(MobSet::Order),
+                    (
+                        update_anger.run_if(
+                            any_with_component::<Anger>.and_then(resource_exists::<GameTime>),
+                        ),
+                        drop_lost_targets.run_if(holds_a_target),
+                    )
+                        .chain()
+                        .after(MotionPass)
+                        .after(DamageSet::Requests)
+                        .after(BodySet::Requests)
+                        .after(PlayerMotionSet::Requests)
+                        .in_set(TickSet::WorldWrite),
+                ),
+            );
         }
         app.add_systems(
             FixedUpdate,
@@ -101,7 +136,10 @@ where
             ),
         );
         if let Some(previous) = slot.checked_sub(1) {
-            app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
+            app.configure_sets(
+                FixedUpdate,
+                ThinkSlot(slot).after_ignore_deferred(ThinkSlot(previous)),
+            );
         }
     }
 }

@@ -139,7 +139,8 @@ to the dying player, in addition to DMG-DTH-001:
 - a neutral mob within 32 blocks horizontally and 10 blocks vertically of the death position
   is told that the player died. This occurs when the game rule `forgive_dead_players` is true.
 
-Neutral mobs are out of scope. This rule is a hook.
+CGOAL-RESET-ANGER-004 (`mob-combat-goals.md`) states what a neutral mob does with this
+information. The shoulder entity is a hook.
 
 **PLD-DTH-005** (`design`, deviation, confidence: high). The server treats the client of a dead
 player as "not loaded" (PLD-DTH-003) for all the time of the dead state. The state starts at the

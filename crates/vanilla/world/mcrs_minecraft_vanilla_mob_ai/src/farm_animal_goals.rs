@@ -1,35 +1,39 @@
 use glam::DVec3;
+use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Panic;
-use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::PathOrder;
-use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_voxel::BlockPos;
 
 use crate::goal_names;
-use crate::look_around::LookAroundGoal;
-use crate::look_at_player::LookAtPlayerGoal;
+use crate::idle_goals::IdleGoal;
+use crate::idle_goals::IdleGoals;
 use crate::panic;
 use crate::stroll::IDLE_RESET_RANGE;
-use crate::stroll::stroll_can_continue;
-use crate::stroll::stroll_start_destination;
+use crate::stroll::walk_to;
 
 const PIG_GOALS: [KeyedGoal; 4] = [
-    KeyedGoal::new(goal_names::PANIC, 1, ControlFlags::MOVE),
-    KeyedGoal::new(goal_names::STROLL, 6, ControlFlags::MOVE),
-    KeyedGoal::new(goal_names::LOOK_AT_PLAYER, 7, ControlFlags::LOOK),
+    KeyedGoal::new(goal_names::PANIC, GoalList::Action, 1, ControlFlags::MOVE),
+    KeyedGoal::new(goal_names::STROLL, GoalList::Action, 6, ControlFlags::MOVE),
+    KeyedGoal::new(
+        goal_names::LOOK_AT_PLAYER,
+        GoalList::Action,
+        7,
+        ControlFlags::LOOK,
+    ),
     KeyedGoal::new(
         goal_names::LOOK_AROUND,
+        GoalList::Action,
         8,
         ControlFlags::MOVE.union(ControlFlags::LOOK),
     ),
@@ -54,23 +58,14 @@ impl FarmAnimal {
 }
 
 const PANIC: usize = 0;
-const STROLL: usize = 1;
-const LOOK_AT_PLAYER: usize = 2;
-const LOOK_AROUND: usize = 3;
+const IDLE: usize = 1;
 
-const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FarmAnimalGoals {
     pub animal: FarmAnimal,
-    goals: GoalStates,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-struct GoalStates {
-    look_at_player: LookAtPlayerGoal,
-    look_around: LookAroundGoal,
+    idle: IdleGoals,
 }
 
 impl FarmAnimalGoals {
@@ -78,7 +73,7 @@ impl FarmAnimalGoals {
     pub fn new(animal: FarmAnimal) -> Self {
         Self {
             animal,
-            goals: GoalStates::default(),
+            idle: IdleGoals::default(),
         }
     }
 }
@@ -94,15 +89,20 @@ impl MobAi for FarmAnimalGoals {
         &PIG_GOALS
     }
 
-    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
-    where
-        W: GoalWorld + ?Sized,
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
         let mut mind = PigTurn {
             animal: self.animal,
             turn,
-            goals: &mut self.goals,
+            idle: &mut self.idle,
             intents,
             destination: None,
         };
@@ -117,73 +117,60 @@ impl MobAi for FarmAnimalGoals {
 
 struct PigTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     turn: &'t Turn<'a, W, P>,
-    goals: &'s mut GoalStates,
+    idle: &'s mut IdleGoals,
     intents: &'s mut Intents,
     destination: Option<DVec3>,
     animal: FarmAnimal,
 }
 
+fn idle_goal(goal: usize) -> Option<IdleGoal> {
+    goal.checked_sub(IDLE).and_then(IdleGoal::at)
+}
+
 impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PigTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
         let turn = self.turn;
-        self.destination = match goal {
-            PANIC if panic::panic_record_fresh(turn.view, turn.tick) => {
-                panic::panic_destination(turn)
-            }
-            STROLL => stroll_start_destination(turn),
-            LOOK_AT_PLAYER => return self.goals.look_at_player.can_start(turn, LOOK_RANGE),
-            LOOK_AROUND => return LookAroundGoal::can_start(turn),
-            _ => None,
-        };
-        self.destination.is_some()
+        if goal == PANIC {
+            self.destination = panic::panic_record_fresh(turn.view, turn.tick)
+                .then(|| panic::panic_destination(turn))
+                .flatten();
+            return self.destination.is_some();
+        }
+        idle_goal(goal).is_some_and(|idle| {
+            self.idle
+                .can_start(idle, turn, LOOK_RANGE, &mut self.destination)
+        })
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
         let turn = self.turn;
-        let path_running = turn.view.path == Progress::Running;
-        match goal {
-            PANIC => path_running,
-            STROLL => stroll_can_continue(turn, path_running),
-            LOOK_AT_PLAYER => self.goals.look_at_player.can_continue(turn, LOOK_RANGE),
-            LOOK_AROUND => self.goals.look_around.can_continue(turn),
-            _ => false,
+        if goal == PANIC {
+            return turn.view.path == Progress::Running;
         }
+        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, turn, LOOK_RANGE))
     }
 
     fn start(&mut self, goal: usize) {
         let turn = self.turn;
-        match goal {
-            PANIC | STROLL => {
-                let speed = if goal == PANIC {
-                    self.animal.panic_speed()
-                } else {
-                    STROLL_SPEED
-                };
-                if let Some(destination) = self.destination.take() {
-                    let target = PathTarget::Block(BlockPos::from(destination));
-                    let mut order = PathOrder::to(target);
-                    order.speed_modifier = speed;
-                    self.intents.path = Some(PathIntent::Go(order));
-                }
+        if goal == PANIC {
+            if let Some(destination) = self.destination.take() {
+                walk_to(self.intents, destination, self.animal.panic_speed());
             }
-            LOOK_AT_PLAYER => self.goals.look_at_player.start(turn),
-            LOOK_AROUND => self.goals.look_around.start(turn, self.intents),
-            _ => {}
+        } else if let Some(idle) = idle_goal(goal) {
+            self.idle
+                .start(idle, turn, &mut self.destination, self.intents);
         }
     }
 
     fn stop(&mut self, goal: usize) {
-        match goal {
-            STROLL => self.intents.path = Some(PathIntent::Stop),
-            LOOK_AT_PLAYER => self.goals.look_at_player.stop(),
-            LOOK_AROUND => self.goals.look_around.stop(self.intents),
-            _ => {}
+        if let Some(idle) = idle_goal(goal) {
+            self.idle.stop(idle, self.intents);
         }
     }
 
     fn tick(&mut self, goal: usize) {
-        if goal == LOOK_AT_PLAYER {
-            self.goals.look_at_player.tick(self.turn, self.intents);
+        if let Some(idle) = idle_goal(goal) {
+            self.idle.tick(idle, self.turn, self.intents);
         }
     }
 }

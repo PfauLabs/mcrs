@@ -456,10 +456,9 @@ the server.
   the placed block. Each other key is as in the template, with the seed of CTL-GEN-002.
 - **Invalid value of a sent key:** the block gets its block entity, as SAVE-CHUNK-001 states.
 - **Jigsaw block:** a structure replaces a `minecraft:jigsaw` of its template by the block state of
-  `final_state`. The table below gives the result. A fixed type is a structure type that names its
-  templates itself, for example `minecraft:igloo`. The shipped templates of
-  `minecraft:ruined_portal` have jigsaw blocks. In a fixed type, the replacement comes after the
-  placement of all blocks of the piece. No processor of the structure changes the result.
+  `final_state`. For a template of a pool element, the table below gives the result. A fixed type is a
+  structure type that names its templates itself, for example `minecraft:igloo`. For a template of a
+  fixed type, `worldgen-jigsaw.md`, JIG-GEN-002, gives the result.
 - **Other keys of a jigsaw block:** a value of `name`, `target`, `pool`, `joint`,
   `placement_priority` or `selection_priority` that is not valid gives the default of
   `block-entity-sync.md`, BES-KEY-003. The structure then uses the jigsaw block with that default.
@@ -486,13 +485,13 @@ the server.
   - A structure type can name a template itself, and not through a pool. `docs/structures.md`, T6,
     gives the result for such a template.
 
-| Jigsaw block | Template of a pool element | Template of a fixed type |
-|--------------|----------------------------|--------------------------|
-| `final_state` gives a block state | that block state, with no compound | that block state, with no compound |
-| `final_state` is `minecraft:structure_void` | no block; the world keeps its block | `minecraft:structure_void` |
-| no `final_state`, or a tag that is not a String | `minecraft:air` | `minecraft:air` |
-| `final_state` gives no block state | no block; the world keeps its block | `minecraft:air` |
-| no compound | the jigsaw block stays; it is not in the list of `docs/structures.md`, J4 (CTL-DEV-005) | the jigsaw block stays |
+| Jigsaw block of a pool element | Result |
+|--------------------------------|--------|
+| `final_state` gives a block state | that block state, with no compound |
+| `final_state` is `minecraft:structure_void` | no block; the world keeps its block |
+| no `final_state`, or a tag that is not a String | `minecraft:air` |
+| `final_state` gives no block state | no block; the world keeps its block |
+| no compound | the jigsaw block stays; it is not in the list of `docs/structures.md`, J4 (CTL-DEV-005) |
 
 A `final_state` gives no block state in these cases: the empty string, an invalid name, an unknown
 block, an unknown property and an invalid value of a property. A compound after the block state has
@@ -501,9 +500,7 @@ no effect.
 Reason for one rule: a compound that does not decode has the same result in a template and in a saved
 chunk. The owner of the data finds the value in the log and in the save, and the world loads.
 SAVE-DEV-022 records the reference. Evidence: `record.jsonl` and, for a jigsaw block and a structure
-block, `jigsaw.jsonl` in `tools/vanilla-server/experiments/block-entity-invalid/`. The row
-`minecraft:structure_void` of a fixed type and the order of its replacement are `source_suggested`,
-confidence medium.
+block, `jigsaw.jsonl` in `tools/vanilla-server/experiments/block-entity-invalid/`.
 
 ## 5. Intentional deviations, unresolved items
 

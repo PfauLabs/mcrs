@@ -8,7 +8,7 @@ pub struct PlayerRow {
     pub key: EntityUuid,
     pub position: DVec3,
     pub eye_height: f32,
-    pub flags: PlayerFlags,
+    pub flags: TargetFlags,
     pub visibility: f32,
     pub vehicle: Option<EntityUuid>,
 }
@@ -30,12 +30,13 @@ impl PlayerRow {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct PlayerFlags(u8);
+pub struct TargetFlags(u8);
 
-impl PlayerFlags {
+impl TargetFlags {
     pub const NONE: Self = Self(0);
     pub const ALIVE: Self = Self(1);
     pub const SPECTATOR: Self = Self(1 << 1);
+    pub const INVULNERABLE: Self = Self(1 << 2);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
@@ -50,5 +51,15 @@ impl PlayerFlags {
     #[must_use]
     pub const fn is_qualified(self) -> bool {
         self.contains(Self::ALIVE) && !self.contains(Self::SPECTATOR)
+    }
+}
+
+pub trait PlayerRows {
+    fn players(&self) -> impl Iterator<Item = PlayerRow>;
+}
+
+impl PlayerRows for [PlayerRow] {
+    fn players(&self) -> impl Iterator<Item = PlayerRow> {
+        self.iter().copied()
     }
 }

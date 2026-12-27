@@ -18,7 +18,8 @@ The rules state results, not algorithms. Each rule has a fidelity class (GOAL se
   **qualified player**, **visibility factor**, **line of sight check**, **feet point**,
   **eye point**, **feet distance**, **order key**, **world query**, **keyed random value**.
 - **Stored target**: the one entity that a mob keeps as its target, or none.
-- **Valid target test**: a test of an entity for one mob. It is false for a player in the game mode
+- **Valid target test**: a test of an entity for one mob. It is false for an entity that is dead or
+  in the dying state. It is false for a `ghast`. It is false for a player in the game mode
   `creative` or `spectator`. It is false when the mob cannot attack the entity (CGOAL-NEAR-002,
   step 4, first part). Else it is true.
 - **Attack target**: the stored target when it passes the valid target test now, else none. A goal
@@ -145,7 +146,7 @@ value. The base gives these parts:
 - Continue condition: let `T` be the attack target. When it is none, let `T` be the goal target.
   The condition is true when all these conditions are true:
   - `T` exists;
-  - `M` can attack `T` (CGOAL-NEAR-002, step 4, first part);
+  - `T` passes the valid target test for `M` (section 0.1), as an attack target must;
   - `M` and `T` are not on the same team;
   - the feet distance from `M` to `T` is at most the follow distance;
   - when the goal must see: the line of sight check to `T` is true, or the unseen count after an
@@ -675,8 +676,8 @@ present". The update does these steps:
    2. When the target is new, or the option is true: start the anger timer.
 3. When the anger target existed before step 2, the mob is not angry, and one of these is true:
    `T` is none; `T` is not a valid player target; the option is false: stop the anger.
-4. When the anger target of before step 2 refers to a loaded player in the game mode `creative` or
-   `spectator`, or the difficulty is `peaceful`: stop the anger.
+4. When the anger target of before step 2 refers to a loaded player, and (this player is in the
+   game mode `creative` or `spectator`, or the difficulty is `peaceful`): stop the anger.
 
 A valid player target is a player who is not in the game mode `creative` or `spectator`, while the
 difficulty is not `peaceful`. Steps 3 and 4 read the anger target of before step 2.
@@ -694,7 +695,8 @@ these is true:
 - the anger target refers to `C`.
 
 When a player dies and the game rule `forgive_dead_players` is true, each neutral mob whose anger
-target refers to that player stops the anger.
+target refers to that player stops the anger. The mob must be within 32 blocks horizontally and 10
+blocks vertically of the death position (PLD-DTH-004).
 
 **CGOAL-RESET-ANGER-005** (`source_suggested`, semantic, confidence: high, fidelity: exact). The
 reset of universal anger is a target goal that holds no flag (GOAL-FRM-003). It has the option
@@ -878,6 +880,78 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Reference:** the first entity of the enumeration order wins a tie. GOAL-DEV-001 states the
   same deviation.
 - **Visible to the client:** rarely.
+
+### CGOAL-DEV-004: The anger state and the hurt-by record are not saved
+
+- **Rule:** CGOAL-HURT-001, CGOAL-RESET-ANGER-002.
+- **Reference:** the save keeps both. A load restores them.
+- **Visible to the client:** yes. A mob that was angry is calm after a load.
+
+### CGOAL-DEV-005: No universal anger
+
+- **Rule:** CGOAL-HURT-002, CGOAL-RESET-ANGER-004, CGOAL-RESET-ANGER-005.
+- **Reference:** the game rule `universal_anger` changes the start of the hurt-by goal and the
+  "angry at" test. A target goal resets the anger of mobs.
+- **Deviation:** the server does not read the game rule. The reset goal is absent.
+- **Visible to the client:** yes, when the game rule is true.
+
+### CGOAL-DEV-006: A goal drops a target that another writer set
+
+- **Rule:** CGOAL-NEAR-003.
+- **Reference:** the continue condition reads the attack target. Thus a goal continues with a target
+  that another writer set.
+- **Deviation:** a goal stops when the stored target is not the target that the goal set. The
+  non-tame variant (CGOAL-NEAR-007) is the exception: it does not read the stored target. The stop
+  action of each goal clears only its own target (RFD 86).
+- **Visible to the client:** yes. A mob can select a different target.
+
+### CGOAL-DEV-007: No head item that lowers the visibility
+
+- **Rule:** GOAL-QRY-002 in CGOAL-NEAR-002.
+- **Reference:** a head item can lower the visibility of its wearer for one kind of observer.
+- **Deviation:** the visibility factor ignores the head item.
+- **Visible to the client:** yes. A mob sees such a wearer from farther away.
+
+### CGOAL-DEV-008: A wild wolf does not hunt baby turtles
+
+- **Rule:** WOLF-TGT-001, priority 6.
+- **Deviation:** the target list of the wolf does not have this goal.
+- **Visible to the client:** yes.
+
+### CGOAL-DEV-009: The death of a player ends the anger of a mob that arrives later
+
+- **Rule:** CGOAL-RESET-ANGER-004.
+- **Reference:** only the mobs in the box at the time of the death stop the anger.
+- **Deviation:** a mob that enters the box while the player is dead also stops the anger.
+- **Visible to the client:** rarely.
+
+### CGOAL-DEV-010: The anger update tests the anger target for a death
+
+- **Rule:** CGOAL-RESET-ANGER-003, step 1.
+- **Reference:** the update tests the stored target.
+- **Deviation:** our goals drop a dead target before the anger update. Thus the update tests the
+  anger target. A dead anger target that is not a player stops the anger when the mob has no attack
+  target.
+- **Visible to the client:** rarely. The anger also stops when the mob lost the target before the
+  death of the target.
+
+### CGOAL-DEV-011: The server clears an invalid stored target
+
+- **Rule:** CGOAL-NEAR-001 and the term "attack target".
+- **Reference:** the mob keeps the stored target. The attack target reads it as none while it fails
+  the valid target test.
+- **Deviation:** the server clears the stored target.
+- **Visible to the client:** yes. For example, a player who leaves the game mode `creative` is not
+  the target again by itself.
+
+### CGOAL-DEV-012: The hurt-by record does not test the causing entity or the wind charge
+
+- **Rule:** CGOAL-HURT-001.
+- **Reference:** the record needs a living causing entity. A wind charge sets no record on a hit
+  entity of the tag `no_anger_from_wind_charge`.
+- **Deviation:** the server implements neither condition. Today only the attack of a player sets a
+  causing entity. Both conditions come with projectiles.
+- **Visible to the client:** no.
 
 ## 9. Unresolved
 

@@ -35,6 +35,7 @@ use super::template_parity::program;
 use super::template_parity::state_named;
 use super::template_parity::written;
 use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
@@ -44,6 +45,7 @@ use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_feature::placer::FeatureBuffers;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 use mcrs_minecraft_worldgen_generator::structure_place::{column_clip, place_start};
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::resolve;
@@ -460,19 +462,37 @@ fn projected(expected: &NbtCompound, ours: &NbtCompound) -> NbtCompound {
     canonical(&out)
 }
 
+fn jigsaw_the_oracle_keeps_after_its_block_is_gone(
+    pos: [i32; 3],
+    type_id: &str,
+    written: &[(BlockPos, VoxelId)],
+) -> bool {
+    type_id == BlockEntityType::Jigsaw.as_static_str()
+        && written.iter().any(|(at, state)| {
+            at.to_array() == pos && !world_states().has_block_entity.contains(state.0 as usize)
+        })
+}
+
 fn block_entity_fault(
     label: &str,
     expected: &DumpChunk,
+    written: &[(BlockPos, VoxelId)],
     block_entities: &[TypedBlockEntity],
 ) -> Option<String> {
+    let wanted: Vec<_> = expected
+        .block_entities
+        .iter()
+        .filter(|(pos, type_id, _)| {
+            !jigsaw_the_oracle_keeps_after_its_block_is_gone(*pos, type_id, written)
+        })
+        .collect();
     let mut ours: Vec<_> = block_entities.iter().collect();
     ours.sort_by_key(|entity| entity.position().to_array());
-    if ours.len() != expected.block_entities.len() {
+    if ours.len() != wanted.len() {
         return Some(format!(
             "block entities: want {} ({}), got {}",
-            expected.block_entities.len(),
-            expected
-                .block_entities
+            wanted.len(),
+            wanted
                 .iter()
                 .map(|(pos, type_id, _)| format!("{type_id} at {pos:?}"))
                 .collect::<Vec<_>>()
@@ -480,7 +500,7 @@ fn block_entity_fault(
             ours.len()
         ));
     }
-    for ((pos, type_id, want), mine) in expected.block_entities.iter().zip(&ours) {
+    for ((pos, type_id, want), mine) in wanted.into_iter().zip(&ours) {
         let got = match to_nbt_compound(mine) {
             Ok(got) => got,
             Err(error) => {
@@ -604,7 +624,7 @@ fn compare_chunk(
         fault(&mut faults, "hash differs with the same count".to_owned());
     }
 
-    if let Some(what) = block_entity_fault(label, expected, block_entities) {
+    if let Some(what) = block_entity_fault(label, expected, &written, block_entities) {
         fault(&mut faults, what);
     }
     if let Some(what) = entity_fault(expected, spawns) {
