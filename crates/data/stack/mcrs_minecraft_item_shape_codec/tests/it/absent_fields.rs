@@ -145,7 +145,7 @@ fn the_default_components_of_every_item_pass_the_walk_of_their_release_unchanged
                 panic!("the components of {item} are a map");
             };
             let mut walked = components.clone();
-            walk_components(table, &mut walked, &names, &mut Strict).unwrap();
+            walk_components(table, &mut walked, &names, &mut Strict);
             if walked != components {
                 let removed: Vec<&str> = components
                     .child_tags

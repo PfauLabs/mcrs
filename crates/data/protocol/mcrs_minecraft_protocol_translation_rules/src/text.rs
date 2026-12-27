@@ -492,11 +492,7 @@ impl NbtRules {
         };
         let source = walker.source;
         SavedSink::stack(&mut walker, Some(item), components);
-        let walked = walk_components(source.stacks, components, source, &mut walker);
-        if walked.is_err() {
-            let lost = retain_counted(&mut components.child_tags, |_| false);
-            return walker.lost.saturating_add(lost);
-        }
+        walk_components(source.stacks, components, source, &mut walker);
         walker.lost
     }
 

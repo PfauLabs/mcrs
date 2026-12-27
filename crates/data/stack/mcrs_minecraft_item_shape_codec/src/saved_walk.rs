@@ -73,7 +73,10 @@ pub trait SavedSink {
     fn set_losses(&mut self, _losses: u64) {}
 }
 
-struct Probe;
+#[derive(Default)]
+struct Probe {
+    losses: u64,
+}
 
 impl SavedSink for Probe {
     const REWRITES: bool = false;
@@ -105,6 +108,19 @@ impl SavedSink for Probe {
     fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }
+
+    fn losses(&self) -> u64 {
+        self.losses
+    }
+
+    fn set_losses(&mut self, losses: u64) {
+        self.losses = losses;
+    }
+}
+
+fn probes(read: impl FnOnce(&mut Probe) -> Result<(), ShapeError>) -> bool {
+    let mut probe = Probe::default();
+    read(&mut probe).is_ok() && probe.losses == 0
 }
 
 pub fn walk_saved<L: NameLookup, S: SavedSink>(
@@ -131,13 +147,13 @@ pub fn walk_components<L: NameLookup, S: SavedSink>(
     components: &mut NbtCompound,
     names: &L,
     sink: &mut S,
-) -> Result<(), ShapeError> {
-    Walk::new(table, names).components(components, Removals::Allowed, sink)
+) {
+    Walk::new(table, names).components(components, Removals::Allowed, sink);
 }
 
 enum Checked {
     Kept,
-    Failed { counted: bool, error: ShapeError },
+    Failed { counted: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -275,7 +291,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
     }
 
     fn accepts(self, node: NodeId, tag: &mut NbtTag) -> bool {
-        self.value(node, tag, &mut Probe).is_ok()
+        probes(|probe| self.value(node, tag, probe))
     }
 
     fn rewrite<S: SavedSink>(
@@ -333,7 +349,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
     ) -> Result<usize, ShapeError> {
         let mut count: usize = 0;
         for mut element in elements {
-            self.value(item, &mut element, &mut Probe)?;
+            check(probes(|probe| self.value(item, &mut element, probe)))?;
             count = count.saturating_add(1);
         }
         Ok(count)
@@ -381,22 +397,18 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
                 if S::REWRITES {
                     sink.stack(None, map);
                 }
-                self.components(map, Removals::Refused, sink)
+                self.components(map, Removals::Refused, sink);
             }
             Roots::Predicate | Roots::PredicateOnly => self.predicates(roots, map, sink),
         }
+        Ok(())
     }
 
-    fn predicates<S: SavedSink>(
-        self,
-        roots: Roots,
-        map: &mut NbtCompound,
-        sink: &mut S,
-    ) -> Result<(), ShapeError> {
+    fn predicates<S: SavedSink>(self, roots: Roots, map: &mut NbtCompound, sink: &mut S) {
         retain_checked(map, sink, |name, child, sink| {
             sink.component_key(name);
             self.predicate(roots, name, child, sink)
-        })
+        });
     }
 
     fn predicate<S: SavedSink>(
@@ -406,48 +418,38 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
         child: &mut NbtTag,
         sink: &mut S,
     ) -> Checked {
-        let failed = |error| Checked::Failed {
-            counted: true,
-            error,
-        };
+        let failed = Checked::Failed { counted: true };
         let text = name;
         let name = match location(name) {
             Ok(name) => name,
-            Err(error) => return failed(error),
+            Err(_) => return failed,
         };
         if let Some(id) = self.names.id(NameTable::DataComponentPredicateType, name) {
             if !sink.predicate(id, child) {
-                return failed(ShapeError::Malformed);
+                return failed;
             }
             let Some(root) = self.table.predicate_root(id) else {
-                return failed(ShapeError::Malformed);
+                return failed;
             };
             return self
                 .value(root, child, sink)
-                .map_or_else(failed, |()| Checked::Kept);
+                .map_or(failed, |()| Checked::Kept);
         }
         let component = self.names.id(NameTable::DataComponentType, name);
         match (roots, component) {
             (Roots::Predicate, Some(_)) if sink.component_predicate(text, child) => Checked::Kept,
-            (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => {
-                failed(ShapeError::Malformed)
-            }
+            (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => failed,
         }
     }
 
-    fn components<S: SavedSink>(
-        self,
-        map: &mut NbtCompound,
-        removals: Removals,
-        sink: &mut S,
-    ) -> Result<(), ShapeError> {
+    fn components<S: SavedSink>(self, map: &mut NbtCompound, removals: Removals, sink: &mut S) {
         let within = Self {
             place: TextPlace::Compound,
             ..self
         };
         retain_checked(map, sink, |name, child, sink| {
             within.component(name, child, removals, sink)
-        })
+        });
     }
 
     fn component<S: SavedSink>(
@@ -468,10 +470,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
             .map(ComponentType)
             .and_then(|component| Some((component, self.table.component_root(component)?)));
         let Some((component, root)) = resolved else {
-            return Checked::Failed {
-                counted: !removal,
-                error: ShapeError::Malformed,
-            };
+            return Checked::Failed { counted: !removal };
         };
         if removal {
             return Checked::Kept;
@@ -481,10 +480,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
             .and_then(|()| self.value(root, child, sink));
         match walked {
             Ok(()) => Checked::Kept,
-            Err(error) => Checked::Failed {
-                counted: true,
-                error,
-            },
+            Err(_) => Checked::Failed { counted: true },
         }
     }
 
@@ -562,7 +558,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
             if !self.table.bare_is_compound(fields, bare) {
                 return self.fields(fields, map, sink);
             }
-            if self.fields(fields, map, &mut Probe).is_ok() {
+            if probes(|probe| self.fields(fields, map, probe)) {
                 return if S::REWRITES {
                     self.fields(fields, map, sink)
                 } else {
@@ -666,7 +662,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
                     check((1..=MAX_COUNT).contains(&count))?;
                 }
                 (COMPONENTS, NbtTag::Compound(components)) => {
-                    self.components(components, Removals::Allowed, sink)?;
+                    self.components(components, Removals::Allowed, sink);
                 }
                 (COMPONENTS, _) => return Err(ShapeError::Malformed),
                 _ => {}
@@ -707,26 +703,15 @@ fn retain_checked<S: SavedSink>(
     map: &mut NbtCompound,
     sink: &mut S,
     mut check: impl FnMut(&mut String, &mut NbtTag, &mut S) -> Checked,
-) -> Result<(), ShapeError> {
-    let mut failed = None;
+) {
     map.child_tags.retain_mut(|(name, child)| {
-        if failed.is_some() {
-            return true;
-        }
         let losses = sink.losses();
-        match check(name, child, sink) {
-            Checked::Kept => true,
-            Checked::Failed { counted, .. } if S::REWRITES => {
-                sink.set_losses(losses.saturating_add(u64::from(counted)));
-                false
-            }
-            Checked::Failed { error, .. } => {
-                failed = Some(error);
-                true
-            }
-        }
+        let Checked::Failed { counted } = check(name, child, sink) else {
+            return true;
+        };
+        sink.set_losses(losses.saturating_add(u64::from(counted || !S::REWRITES)));
+        !S::REWRITES
     });
-    failed.map_or(Ok(()), Err)
 }
 
 fn check(holds: bool) -> Result<(), ShapeError> {
