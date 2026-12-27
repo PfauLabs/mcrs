@@ -1,6 +1,8 @@
 use core::cmp::Ordering;
+use core::ops::Range;
 
 use crate::GoalEntry;
+use crate::GoalList;
 use crate::GoalSpec;
 use crate::Interrupt;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -29,8 +31,25 @@ impl Selector {
         disabled: ControlFlags,
     ) {
         let count = entries.len().min(Self::CAPACITY);
+        let targets = entries
+            .iter()
+            .take(count)
+            .take_while(|entry| entry.list() == GoalList::Target)
+            .count();
+        for list in [0..targets, targets..count] {
+            self.evaluate_list(entries, goals, disabled, list);
+        }
+    }
+
+    fn evaluate_list<G: Goals>(
+        &mut self,
+        entries: &[GoalEntry],
+        goals: &mut G,
+        disabled: ControlFlags,
+        list: Range<usize>,
+    ) {
         self.release_stopped();
-        for goal in 0..count {
+        for goal in list.clone() {
             if !self.is_running(goal) {
                 continue;
             }
@@ -41,7 +60,7 @@ impl Selector {
                 self.stop(goals, goal, spec);
             }
         }
-        for goal in 0..count {
+        for goal in list.clone() {
             if self.is_running(goal) || !self.is_examined(entries, goal, disabled) {
                 continue;
             }
@@ -62,7 +81,7 @@ impl Selector {
             self.take(goal, spec.flags);
             goals.start(goal);
         }
-        for goal in 0..count {
+        for goal in list {
             if self.is_running(goal) {
                 goals.tick(goal);
             }

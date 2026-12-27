@@ -6,7 +6,9 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
-use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
+use mcrs_minecraft_damage::{
+    DamageSource, DyingState, HealthState, HitRecordState, HurtBy, HurtTimersState,
+};
 use mcrs_minecraft_engine_entity::Player;
 
 #[derive(Component, Debug, PartialEq)]
@@ -91,16 +93,29 @@ impl Dying {
 #[derive(Component, Debug, PartialEq, Eq)]
 pub struct HitRecord {
     state: HitRecordState,
+    hurt_by: Option<HurtBy>,
 }
 
 impl HitRecord {
     pub(crate) const fn new(state: HitRecordState) -> Self {
-        Self { state }
+        Self {
+            state,
+            hurt_by: None,
+        }
     }
 
     #[must_use]
     pub const fn state(&self) -> &HitRecordState {
         &self.state
+    }
+
+    #[must_use]
+    pub const fn hurt_by(&self) -> Option<HurtBy> {
+        self.hurt_by
+    }
+
+    pub fn clear_hurt_by(&mut self) {
+        self.hurt_by = None;
     }
 }
 
@@ -194,10 +209,23 @@ impl HealthPartsItem<'_, '_> {
         }
     }
 
+    pub(crate) fn note_attacker(&mut self, source: &DamageSource, tick: u64) {
+        let hurt_by = source
+            .cause
+            .causing
+            .map(|attacker| HurtBy { attacker, tick });
+        if hurt_by.is_some() {
+            let _ = (hurt_by, &mut self.record);
+        }
+    }
+
     pub(crate) fn store(&mut self, next: &HealthSnapshot) {
         self.health.set_if_neq(Health::new(next.health));
         self.timers.set_if_neq(HurtTimers::new(next.timers));
-        self.record.set_if_neq(HitRecord::new(next.record));
+        self.record
+            .reborrow()
+            .map_unchanged(|record| &mut record.state)
+            .set_if_neq(next.record);
     }
 }
 

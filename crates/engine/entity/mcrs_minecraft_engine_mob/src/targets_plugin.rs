@@ -1,0 +1,78 @@
+use bevy_app::App;
+use bevy_app::FixedUpdate;
+use bevy_app::Plugin;
+use bevy_ecs::message::MessageReader;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::system::Commands;
+use bevy_ecs::system::Local;
+use bevy_ecs::system::Query;
+use bevy_ecs::world::World;
+use mcrs_minecraft_entity_key::EntityUuid;
+
+use crate::AttackTarget;
+use crate::AttackTargetChange;
+use crate::AttackTargetRequest;
+use crate::TargetCause;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AttackTargetPlugin;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AttackTargetSet;
+
+impl Plugin for AttackTargetPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<AttackTargetRequest>();
+        app.add_systems(
+            FixedUpdate,
+            apply_target_requests
+                .run_if(on_message::<AttackTargetRequest>)
+                .in_set(AttackTargetSet),
+        );
+    }
+}
+
+fn apply_target_requests(
+    mut requests: MessageReader<AttackTargetRequest>,
+    mobs: Query<&EntityUuid>,
+    mut sorted: Local<Vec<(EntityUuid, AttackTargetRequest)>>,
+    mut commands: Commands,
+) {
+    sorted.extend(
+        requests
+            .read()
+            .filter_map(|&request| Some((*mobs.get(request.mob).ok()?, request))),
+    );
+    sorted.sort_by_key(|(mob, _)| *mob);
+    for (_, request) in sorted.drain(..) {
+        commands.queue(move |world: &mut World| change_target(world, request));
+    }
+}
+
+fn change_target(world: &mut World, request: AttackTargetRequest) {
+    let AttackTargetRequest { mob, target, cause } = request;
+    let from = world
+        .get::<AttackTarget>(mob)
+        .copied()
+        .unwrap_or_default()
+        .get();
+    let taken = cause == TargetCause::Alert && from.is_some();
+    if from == target || taken {
+        return;
+    }
+    let mut change = AttackTargetChange {
+        mob,
+        from,
+        to: target,
+        cause,
+        cancelled: false,
+    };
+    world.trigger_ref(&mut change);
+    if !change.cancelled
+        && let Ok(mut mob) = world.get_entity_mut(mob)
+    {
+        mob.insert(AttackTarget::new(target));
+    }
+}

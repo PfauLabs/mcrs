@@ -59,7 +59,14 @@ pub(crate) enum GoalBody {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum GoalList {
+    Target,
+    Action,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Rank {
+    list: GoalList,
     priority: u8,
     registration: Option<u32>,
 }
@@ -67,11 +74,20 @@ pub(crate) struct Rank {
 impl GoalEntry {
     pub(crate) fn rank(&self) -> Rank {
         Rank {
+            list: self.list(),
             priority: self.goal.spec.priority,
             registration: match self.body {
                 GoalBody::Mind(_) => None,
                 GoalBody::System { registration, .. } => Some(registration),
             },
+        }
+    }
+
+    pub(crate) fn list(&self) -> GoalList {
+        if self.goal.spec.flags.contains(ControlFlags::TARGET) {
+            GoalList::Target
+        } else {
+            GoalList::Action
         }
     }
 

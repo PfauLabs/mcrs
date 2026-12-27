@@ -36,6 +36,7 @@ impl PlayerFlags {
     pub const NONE: Self = Self(0);
     pub const ALIVE: Self = Self(1);
     pub const SPECTATOR: Self = Self(1 << 1);
+    pub const INVULNERABLE: Self = Self(1 << 2);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

@@ -8,6 +8,8 @@ use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
@@ -15,14 +17,19 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
+use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity_motion::Travel;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_mob::AttackTargetPlugin;
+use mcrs_minecraft_engine_mob::AttackTargetSet;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_random::WorldSeed;
@@ -32,6 +39,9 @@ use mcrs_minecraft_resource::TagKey;
 use crate::ai_memory::end_orders;
 use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
+use crate::alert_mobs::TargetAlert;
+use crate::alert_mobs::alert_mobs;
+use crate::anger_mobs::update_anger;
 use crate::mind_commands::AiSlot;
 use crate::mind_commands::give_type_mind;
 use crate::think_mobs::think_mobs;
@@ -70,6 +80,10 @@ where
             app.add_plugins(MobNavigationPlugin);
         }
         app.init_resource::<WorldSeed>();
+        if !app.is_plugin_added::<AttackTargetPlugin>() {
+            app.add_plugins(AttackTargetPlugin);
+        }
+        app.init_resource::<BodyGrid>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
         let Some(next) = slot.checked_add(1) else {
@@ -86,6 +100,25 @@ where
         if slot == 0 {
             app.add_observer(forget_orders);
             app.add_observer(end_orders);
+            app.add_message::<TargetAlert>();
+            app.configure_sets(
+                FixedUpdate,
+                AttackTargetSet.after(MobSet::Think).before(MobSet::Order),
+            );
+            app.add_systems(
+                FixedUpdate,
+                (
+                    alert_mobs
+                        .run_if(on_message::<TargetAlert>)
+                        .after(MobSet::Think)
+                        .before(AttackTargetSet),
+                    update_anger
+                        .run_if(any_with_component::<Anger>)
+                        .run_if(resource_exists::<GameTime>)
+                        .after(MotionPass)
+                        .in_set(TickSet::WorldWrite),
+                ),
+            );
         }
         app.add_systems(
             FixedUpdate,

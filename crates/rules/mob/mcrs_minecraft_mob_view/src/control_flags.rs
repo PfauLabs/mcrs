@@ -2,10 +2,11 @@
 pub struct ControlFlags(u8);
 
 impl ControlFlags {
-    pub const COUNT: usize = 2;
+    pub const COUNT: usize = 3;
     pub const NONE: Self = Self(0);
     pub const MOVE: Self = Self(1);
     pub const LOOK: Self = Self(2);
+    pub const TARGET: Self = Self(4);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

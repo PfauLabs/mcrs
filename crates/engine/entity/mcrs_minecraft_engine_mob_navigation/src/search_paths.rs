@@ -14,6 +14,8 @@ use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_core::Difficulty;
+use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_section::DimensionView;
@@ -24,6 +26,7 @@ use mcrs_minecraft_pathfind::MobInputs;
 use mcrs_minecraft_pathfind::SearchLimits;
 use mcrs_minecraft_pathfind::SearchRegion;
 use mcrs_minecraft_pathfind::SearchScratch;
+use mcrs_minecraft_pathfind::fall_limit;
 use mcrs_minecraft_pathfind::find_path;
 
 use crate::MobBlocks;
@@ -45,6 +48,7 @@ pub(crate) struct SearchBuffers {
 }
 
 struct SearchPass<'a> {
+    difficulty: Difficulty,
     tick: u64,
     blocks: &'a DimensionView<'a>,
     tables: &'a Tables,
@@ -67,6 +71,7 @@ pub(crate) fn search_paths(
     mut walkers: Query<Walker>,
     mut turns: Local<EntityHashMap<Option<QueuedSearch>>>,
     mut buffers: Local<Parallel<SearchBuffers>>,
+    difficulty: Option<Res<WorldDifficulty>>,
     traces: Option<ResMut<SearchTraces>>,
 ) {
     turns.clear();
@@ -83,6 +88,11 @@ pub(crate) fn search_paths(
     };
     let pass = SearchPass {
         tick,
+        difficulty: difficulty
+            .as_deref()
+            .copied()
+            .unwrap_or_default()
+            .difficulty(),
         blocks: &blocks,
         tables: &tables,
         tracing: if traces.is_some() {
@@ -175,6 +185,7 @@ impl SearchPass<'_> {
         if let Some(malus) = walker.malus {
             mob.path.malus = malus.clone();
         }
+        mob.fall_limit = fall_limit(walker.health_above_third, self.difficulty);
         let region = SearchRegion::new(
             mob.path.block_position,
             search.length,

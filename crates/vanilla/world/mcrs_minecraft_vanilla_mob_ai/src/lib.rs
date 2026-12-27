@@ -8,11 +8,18 @@ mod path_costs;
 mod random_position;
 mod stroll;
 mod vanilla_mob_ai_plugin;
+mod wolf_goals;
+mod wolf_plugin;
 
 pub use farm_animal_goals::FarmAnimal;
 pub use farm_animal_goals::FarmAnimalGoals;
+pub use goal_names::ANGRY_PLAYER_TARGET;
+pub use goal_names::HURT_BY_TARGET;
 pub use goal_names::LOOK_AROUND;
 pub use goal_names::LOOK_AT_PLAYER;
 pub use goal_names::PANIC;
+pub use goal_names::PREY_TARGET;
+pub use goal_names::SKELETON_TARGET;
 pub use goal_names::STROLL;
 pub use vanilla_mob_ai_plugin::VanillaMobAiPlugin;
+pub use wolf_goals::WolfGoals;

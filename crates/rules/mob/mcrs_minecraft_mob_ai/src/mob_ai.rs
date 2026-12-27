@@ -1,4 +1,4 @@
-use crate::{GoalWorld, PlayerRows};
+use crate::{Combat, GoalWorld, PlayerRows, TargetCandidates, TargetScratch};
 use mcrs_minecraft_goals::{KeyedGoal, KeyedRandom, MobGoals, Part};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
@@ -8,6 +8,22 @@ pub trait MobAi {
 
     fn goals(&self) -> &'static [KeyedGoal] {
         &[]
+    }
+
+    fn evaluate_combat<W, P, C>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        combat: &Combat<'_, C>,
+        scratch: &mut TargetScratch,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+    ) where
+        W: GoalWorld + ?Sized,
+        P: PlayerRows + ?Sized,
+        C: TargetCandidates + ?Sized,
+    {
+        let _ = (combat, scratch);
+        self.evaluate(turn, goals, intents);
     }
 
     fn evaluate<W, P>(

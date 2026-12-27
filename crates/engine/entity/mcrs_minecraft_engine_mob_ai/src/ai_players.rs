@@ -10,9 +10,12 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_mob_ai::Concealment;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::visibility_factor;
+use mcrs_minecraft_pose::Pose;
 
 pub(crate) type Players<'w, 's> = Query<
     'w,
@@ -49,7 +52,10 @@ impl PlayerRows for AiPlayers<'_, '_, '_> {
                 position: transform.translation,
                 eye_height: body.dimensions().eye_height,
                 flags: player_flags(mode, health),
-                visibility: 1.0,
+                visibility: visibility_factor(Concealment {
+                    sneaking: *body.pose == Pose::Crouching,
+                    invisible_armor: None,
+                }),
                 vehicle: None,
             })
     }
@@ -61,9 +67,11 @@ fn player_flags(mode: Option<&PlayerGameMode>, health: Option<&Health>) -> Playe
     } else {
         PlayerFlags::NONE
     };
-    if mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
-        alive.union(PlayerFlags::SPECTATOR)
-    } else {
-        alive
+    match mode.map(|mode| mode.0) {
+        Some(GameMode::Spectator) => alive
+            .union(PlayerFlags::SPECTATOR)
+            .union(PlayerFlags::INVULNERABLE),
+        Some(GameMode::Creative) => alive.union(PlayerFlags::INVULNERABLE),
+        _ => alive,
     }
 }

@@ -5,11 +5,13 @@ use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::HeadLimits;
@@ -39,6 +41,8 @@ pub(crate) struct Walker {
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
+    health: Option<&'static Health>,
+    attack_target: Option<&'static AttackTarget>,
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
     body: Option<&'static Body>,
@@ -62,6 +66,7 @@ fn part<T>(held: Option<T>) -> Result<T, MissingPart> {
 pub(crate) struct WalkerBody<'a> {
     pub(crate) key: EntityUuid,
     pub(crate) size: Dimensions,
+    pub(crate) health_above_third: Option<f32>,
     pub(crate) head_limits: HeadLimits,
     pub(crate) body: &'a BodyState,
     pub(crate) orientation: OrientationState,
@@ -84,6 +89,13 @@ impl SensesItem<'_, '_> {
         Ok(WalkerBody {
             key: *part(self.key)?,
             size: part(body_dimensions(*part(self.kind)?, self.attributes))?,
+            health_above_third: self
+                .attack_target
+                .and_then(|target| target.get())
+                .and(self.health)
+                .map(|health| {
+                    health.state().health - attribute(Attribute::MaxHealth) as f32 * 0.33
+                }),
             head_limits: self.head_limits.copied().unwrap_or_default(),
             body: part(self.body)?.state(),
             orientation: *part(self.orientation)?.state(),

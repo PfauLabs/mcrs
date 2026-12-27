@@ -1,15 +1,19 @@
 use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::HitRecordState;
+use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::TravelState;
@@ -26,6 +30,8 @@ pub(crate) struct Senses {
     dying: Has<Dying>,
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
+    attack_target: Option<&'static AttackTarget>,
+    anger: Option<&'static Anger>,
     malus: Option<&'static MalusTable>,
 }
 
@@ -37,6 +43,16 @@ pub(crate) struct Sensed<'a> {
     pub(crate) held: bool,
     pub(crate) hits: Option<&'a HitRecordState>,
     pub(crate) malus: Option<&'a MalusTable>,
+    pub(crate) combat: CombatSenses,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct CombatSenses {
+    pub(crate) kind: EntityType,
+    pub(crate) follow_range: f64,
+    pub(crate) attack_target: Option<EntityUuid>,
+    pub(crate) hurt_by: Option<HurtBy>,
+    pub(crate) anger: Option<Anger>,
 }
 
 impl SensesItem<'_, '_> {
@@ -52,6 +68,20 @@ impl SensesItem<'_, '_> {
                     .is_some_and(|travel| travel.state() == TravelState::Closed),
             hits: self.hits.map(HitRecord::state),
             malus: self.malus,
+            combat: CombatSenses {
+                kind: *self.kind,
+                follow_range: self.attributes.map_or(
+                    Attribute::FollowRange.definition().default,
+                    |attributes| {
+                        attributes
+                            .instances()
+                            .value_or_default(Attribute::FollowRange)
+                    },
+                ),
+                attack_target: self.attack_target.and_then(|target| target.get()),
+                hurt_by: self.hits.and_then(HitRecord::hurt_by),
+                anger: self.anger.copied(),
+            },
         })
     }
 }
