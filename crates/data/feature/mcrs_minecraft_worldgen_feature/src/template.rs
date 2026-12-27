@@ -482,54 +482,11 @@ impl Template {
         let mut jigsaws = Vec::with_capacity(palettes.len());
         let mut markers = Vec::with_capacity(palettes.len());
         for states in &resolved {
-            let mut full = Vec::new();
-            let mut other = Vec::new();
-            let mut with_nbt = Vec::new();
-            for &(pos, state, nbt) in &blocks {
-                let Some(&(entry, resolved)) = states.get(state) else {
-                    continue;
-                };
-                match nbt {
-                    Some(nbt) => with_nbt.push((pos, entry, resolved, nbt)),
-                    None if resolved.full_block => full.push((pos, entry, resolved)),
-                    None => other.push((pos, entry, resolved)),
-                }
-            }
             let report_as = frozen.is_empty().then_some(id);
-            let mut palette_jigsaws = Vec::new();
-            let mut palette_markers = Vec::new();
-            let plain = full.iter().chain(&other);
-            let ordered = plain
-                .clone()
-                .map(|&(pos, entry, resolved)| (pos, entry, resolved, None))
-                .chain(
-                    with_nbt
-                        .iter()
-                        .map(|&(pos, entry, resolved, nbt)| (pos, entry, resolved, Some(nbt))),
-                );
-            for (pos, entry, resolved, nbt) in ordered {
-                if entry.id.as_str() == Block::StructureBlock.as_static_str() {
-                    palette_markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
-                } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
-                    palette_jigsaws.extend(jigsaw_block(
-                        report_as,
-                        pos,
-                        resolved,
-                        nbt,
-                        definitions,
-                    ));
-                }
-            }
-            let entities = with_nbt.iter().map(|&(pos, _, ref resolved, nbt)| {
-                let entity = template_entity(report_as, pos, resolved, nbt);
-                (frozen_block(pos, resolved), entity)
-            });
-            frozen.push(FrozenPalette::new(
-                plain.map(|(pos, _, resolved)| frozen_block(*pos, resolved)),
-                entities,
-            ));
-            jigsaws.push(palette_jigsaws);
-            markers.push(palette_markers);
+            let palette = freeze_palette(report_as, &blocks, states, definitions);
+            frozen.push(palette.blocks);
+            jigsaws.push(palette.jigsaws);
+            markers.push(palette.markers);
         }
         Ok((
             FrozenTemplate {
@@ -625,6 +582,52 @@ impl Template {
             });
         }
         Ok(entities)
+    }
+}
+
+struct PaletteFreeze {
+    blocks: FrozenPalette,
+    jigsaws: Vec<JigsawBlock>,
+    markers: Vec<DataMarker>,
+}
+
+fn freeze_palette(
+    report_as: Option<&ResourceLocationBuf>,
+    blocks: &[([u16; 3], usize, Option<&NbtCompound>)],
+    states: &[(&PaletteState, ResolvedState)],
+    definitions: &BlockDefinitions,
+) -> PaletteFreeze {
+    let mut placed: Vec<_> = blocks
+        .iter()
+        .filter_map(|&(pos, state, nbt)| {
+            let &(entry, resolved) = states.get(state)?;
+            Some((pos, entry, resolved, nbt))
+        })
+        .collect();
+    placed.sort_by_key(|&(_, _, resolved, nbt)| {
+        (nbt.is_some(), nbt.is_none() && !resolved.full_block)
+    });
+    let mut jigsaws = Vec::new();
+    let mut markers = Vec::new();
+    for &(pos, entry, resolved, nbt) in &placed {
+        if entry.id.as_str() == Block::StructureBlock.as_static_str() {
+            markers.extend(nbt.and_then(|nbt| data_marker(pos, nbt)));
+        } else if entry.id.as_str() == Block::Jigsaw.as_static_str() {
+            jigsaws.extend(jigsaw_block(report_as, pos, resolved, nbt, definitions));
+        }
+    }
+    let plain = placed
+        .iter()
+        .filter(|(.., nbt)| nbt.is_none())
+        .map(|&(pos, _, resolved, _)| frozen_block(pos, &resolved));
+    let entities = placed.iter().filter_map(|&(pos, _, resolved, nbt)| {
+        let entity = template_entity(report_as, pos, &resolved, nbt?);
+        Some((frozen_block(pos, &resolved), entity))
+    });
+    PaletteFreeze {
+        blocks: FrozenPalette::new(plain, entities),
+        jigsaws,
+        markers,
     }
 }
 
