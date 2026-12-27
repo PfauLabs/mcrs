@@ -53,6 +53,7 @@ fn hovers(finish: fn(Direction, &mut NbtCompound) -> Step) -> NbtRules {
         blocks: &[],
         renames: &[],
         key_renames: &[],
+        reads: |_, _| false,
     }
 }
 

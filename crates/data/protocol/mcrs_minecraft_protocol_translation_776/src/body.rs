@@ -3,6 +3,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
+use mcrs_minecraft_protocol::nbt::WireString;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
@@ -38,6 +39,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     blocks: &BLOCK_RULES,
     renames: &renames::COMPONENTS,
     key_renames: &[],
+    reads: read_names,
 };
 
 static CONVERSIONS: [NbtConversion; 11] = [
@@ -738,5 +740,19 @@ fn state(tag: &mut NbtTag) {
             *compound = block_state(core::mem::replace(compound, NbtCompound::new()));
         }
         _ => {}
+    }
+}
+
+fn read_names(hop: Direction, string: WireString<'_>) -> bool {
+    match string {
+        WireString::Key(key) => core::iter::once(SHERDS)
+            .chain(STATE_FIELDS)
+            .any(|field| key == field.as_bytes()),
+        WireString::Value(value) => {
+            hop == Direction::Down
+                && POPLAR_LEAVES
+                    .iter()
+                    .any(|leaves| value == leaves.key.as_bytes())
+        }
     }
 }

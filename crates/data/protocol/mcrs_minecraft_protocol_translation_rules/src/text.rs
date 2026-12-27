@@ -3,6 +3,7 @@ use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{components_down, drop_attribute_modifiers, keeps_member, same_key};
 use alloc::format;
 use alloc::string::{String, ToString};
+use core::cmp::Ordering;
 use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
@@ -14,6 +15,10 @@ use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
 use mcrs_minecraft_item_shape_codec::{
     Rejected, SavedSink, walk_components, walk_saved, walk_stack,
+};
+use mcrs_minecraft_nbt::{
+    BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ID, LIST_ID, LONG_ID, SHORT_ID,
+    STRING_ID, split_wire_payload,
 };
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
@@ -72,16 +77,18 @@ impl KeySubstitute {
         let Some(name) = ResourceLocation::parse(key) else {
             return &[];
         };
+        let (namespace, path) = (name.namespace().as_bytes(), name.path().as_bytes());
         let order = |row: &Self| {
-            let full = name
-                .namespace()
-                .bytes()
-                .chain(*b":")
-                .chain(name.path().bytes());
-            row.key.bytes().cmp(full)
+            let row = row.key.as_bytes();
+            let (head, tail) = row.split_at(row.len().min(namespace.len()));
+            head.cmp(namespace).then_with(|| match tail.split_first() {
+                Some((separator, rest)) => separator.cmp(&b':').then_with(|| rest.cmp(path)),
+                None => Ordering::Less,
+            })
         };
         let start = table.partition_point(|row| order(row).is_lt());
-        let end = table.partition_point(|row| order(row).is_le());
+        let rows = table.get(start..).unwrap_or_default();
+        let end = start.saturating_add(rows.iter().take_while(|row| order(row).is_eq()).count());
         table.get(start..end).unwrap_or_default()
     }
 
@@ -152,6 +159,7 @@ pub struct NbtRules {
     pub blocks: &'static [BlockRule],
     pub renames: &'static [(DataComponentType, &'static str)],
     pub key_renames: &'static [KeySubstitute],
+    pub reads: fn(Direction, WireString<'_>) -> bool,
 }
 
 #[derive(Clone, Copy)]
@@ -608,14 +616,25 @@ impl NbtRules {
     }
 
     pub(crate) fn up_text(&self, span: &[u8]) -> bool {
-        let holds = |key: &str| {
-            (0..span.len()).any(|at| {
-                span.get(at..)
-                    .is_some_and(|rest| rest.starts_with(key.as_bytes()))
-            })
-        };
         !(self.conversions.is_empty() && self.key_renames.is_empty())
-            && (holds(COMPONENTS) || holds(LOCK))
+            && self.may_change(Direction::Up, span)
+    }
+
+    #[must_use]
+    pub fn may_change(&self, hop: Direction, span: &[u8]) -> bool {
+        let Some(walker) = Walker::new(self, hop) else {
+            return true;
+        };
+        let scan = Scan {
+            rules: self,
+            hop,
+            source: walker.source,
+            older: walker.older,
+        };
+        let Some((&kind, mut payload)) = span.split_first() else {
+            return true;
+        };
+        scan.value(&mut payload, kind).is_none()
     }
 
     pub fn up_forms(&self, tag: &mut NbtTag, lost: &mut u64) -> bool {
@@ -783,6 +802,169 @@ impl NbtRules {
             mapped.changed = true;
         }
     }
+}
+
+struct Scan<'h> {
+    rules: &'h NbtRules,
+    hop: Direction,
+    source: &'static Layouts,
+    older: &'static Layouts,
+}
+
+impl Scan<'_> {
+    fn value(&self, input: &mut &[u8], kind: u8) -> Option<()> {
+        match kind {
+            STRING_ID => {
+                let value = take_string(input)?;
+                self.clears(WireString::Value(value))
+            }
+            LIST_ID => {
+                let (&element, rest) = input.split_first()?;
+                let (count, rest) = rest.split_first_chunk()?;
+                *input = rest;
+                for _ in 0..i32::from_be_bytes(*count) {
+                    self.value(input, element)?;
+                }
+                Some(())
+            }
+            COMPOUND_ID => loop {
+                let (kind, name) = take_entry(input)?;
+                if kind == END_ID {
+                    return Some(());
+                }
+                self.entry(input, kind, name)?;
+            },
+            _ => skip(input, kind),
+        }
+    }
+
+    fn entry(&self, input: &mut &[u8], kind: u8, name: &[u8]) -> Option<()> {
+        let text = core::str::from_utf8(name).ok();
+        if text.is_some_and(|name| same_key(LOCK, name)) {
+            return None;
+        }
+        self.clears(WireString::Key(name))?;
+        if text.is_some_and(never_changes) {
+            return skip(input, kind);
+        }
+        if kind == COMPOUND_ID && name == COMPONENTS.as_bytes() {
+            return self.components(input);
+        }
+        self.value(input, kind)
+    }
+
+    fn clears(&self, string: WireString<'_>) -> Option<()> {
+        let rules = self.rules;
+        let generic = self.hop == Direction::Down
+            && (rules.marks_rewrite(string)
+                || match string {
+                    WireString::Key(key) => key == PREDICATES.as_bytes(),
+                    WireString::Value(value) => {
+                        core::str::from_utf8(value).is_ok_and(|value| self.substitutes(value))
+                    }
+                });
+        (!generic && !(rules.reads)(self.hop, string)).then_some(())
+    }
+
+    fn substitutes(&self, value: &str) -> bool {
+        !KeySubstitute::named(self.rules.keys, value).is_empty()
+            || Schema::of(self.older.protocol).is_some_and(|older| source_only_sound(older, value))
+            || self
+                .rules
+                .blocks
+                .binary_search_by_key(&value, |rule| rule.block)
+                .is_ok()
+    }
+
+    fn components(&self, input: &mut &[u8]) -> Option<()> {
+        loop {
+            let (kind, name) = take_entry(input)?;
+            if kind == END_ID {
+                return Some(());
+            }
+            self.component(input, kind, core::str::from_utf8(name).ok()?)?;
+        }
+    }
+
+    fn component(&self, input: &mut &[u8], kind: u8, name: &str) -> Option<()> {
+        let bare = name.strip_prefix('!');
+        let removal = bare.is_some();
+        let name = bare.unwrap_or(name);
+        let component = DataComponentType::read(name)?;
+        let id = ComponentType(self.source.component_id(component)?);
+        let renames = self.rules.renames.iter().any(|row| match self.hop {
+            Direction::Down => row.0 == component,
+            Direction::Up => same_key(row.1, name),
+        });
+        let converts = self
+            .rules
+            .conversions
+            .iter()
+            .any(|conversion| conversion.place == Place::Component(component));
+        let source_only =
+            self.hop == Direction::Down && self.older.component_id(component).is_none();
+        if renames || source_only {
+            return None;
+        }
+        if removal {
+            return skip(input, kind);
+        }
+        if converts || component == DataComponentType::DebugStickState {
+            return None;
+        }
+        match kind {
+            COMPOUND_ID if never_changes(component.as_static_str()) => skip(input, kind),
+            _ => self.number(input, kind, id),
+        }
+    }
+
+    fn number(&self, input: &mut &[u8], kind: u8, component: ComponentType) -> Option<()> {
+        let mut number = match kind {
+            BYTE_ID => NbtTag::Byte(i8::from_be_bytes(*take_chunk(input)?)),
+            SHORT_ID => NbtTag::Short(i16::from_be_bytes(*take_chunk(input)?)),
+            INT_ID => NbtTag::Int(i32::from_be_bytes(*take_chunk(input)?)),
+            LONG_ID => NbtTag::Long(i64::from_be_bytes(*take_chunk(input)?)),
+            FLOAT_ID => NbtTag::Float(f32::from_be_bytes(*take_chunk(input)?)),
+            DOUBLE_ID => NbtTag::Double(f64::from_be_bytes(*take_chunk(input)?)),
+            _ => return None,
+        };
+        let mut walker = Walker::new(self.rules, self.hop)?;
+        let root = self.source.stacks.component_root(component)?;
+        walk_saved(
+            self.source.stacks,
+            root,
+            &mut number,
+            self.source,
+            &mut walker,
+        )
+        .ok()?;
+        (!walker.mapped.changed).then_some(())
+    }
+}
+
+fn take_chunk<'a, const N: usize>(input: &mut &'a [u8]) -> Option<&'a [u8; N]> {
+    let (chunk, rest) = input.split_first_chunk()?;
+    *input = rest;
+    Some(chunk)
+}
+
+fn take_string<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let length = u16::from_be_bytes(*take_chunk(input)?);
+    let (string, rest) = input.split_at_checked(usize::from(length))?;
+    *input = rest;
+    Some(string)
+}
+
+fn take_entry<'a>(input: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
+    let [kind] = *take_chunk(input)?;
+    if kind == END_ID {
+        return Some((kind, &[]));
+    }
+    Some((kind, take_string(input)?))
+}
+
+fn skip(input: &mut &[u8], kind: u8) -> Option<()> {
+    split_wire_payload(input, kind, 0).ok().map(drop)
 }
 
 struct Walker<'h> {

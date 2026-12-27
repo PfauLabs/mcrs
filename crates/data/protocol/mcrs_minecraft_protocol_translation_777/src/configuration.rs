@@ -2,6 +2,7 @@ use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_protocol::nbt::WireString;
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -29,6 +30,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 
+const FLUIDS: &str = "fluids";
+
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_3),
     down_source: Side::Older,
@@ -44,6 +47,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     blocks: &crate::data::BLOCK_RULES,
     renames: &[],
     key_renames: &[],
+    reads: read_names,
 };
 
 static CONVERSIONS: [NbtConversion; 6] = [
@@ -423,7 +427,7 @@ fn substitute(field: KeyField, key: &mut String) {
 }
 
 fn fluid_predicate(compound: &mut NbtCompound) {
-    if compound.get("fluids").is_none() {
+    if compound.get(FLUIDS).is_none() {
         return;
     }
     let Some(NbtTag::Compound(state)) = child_mut(compound, "state") else {
@@ -448,7 +452,7 @@ fn fluid_predicate(compound: &mut NbtCompound) {
     if still {
         return;
     }
-    match child_mut(compound, "fluids") {
+    match child_mut(compound, FLUIDS) {
         Some(NbtTag::String(key)) => flow(key),
         Some(NbtTag::List(keys)) => {
             for key in keys {
@@ -501,4 +505,16 @@ fn source_only_attribute(name: &str) -> bool {
         return false;
     };
     EnvironmentAttribute::read(name).is_some_and(|key| older.id(key).is_none())
+}
+
+fn read_names(hop: Direction, string: WireString<'_>) -> bool {
+    let WireString::Key(key) = string else {
+        return false;
+    };
+    hop == Direction::Down
+        && core::str::from_utf8(key).is_ok_and(|key| {
+            key == FLUIDS
+                || source_only_attribute(key)
+                || source_only_component(HOVERS.layouts, key.strip_prefix('!').unwrap_or(key))
+        })
 }

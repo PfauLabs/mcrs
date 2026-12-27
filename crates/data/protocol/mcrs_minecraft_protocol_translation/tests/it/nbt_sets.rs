@@ -1,10 +1,10 @@
 use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects};
+use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, EndpointProfile, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
-use mcrs_minecraft_protocol_translation::TranslationBuffers;
+use mcrs_minecraft_protocol_translation::{Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::Schema;
 
 use crate::capture::{records_of, split};
@@ -196,4 +196,200 @@ fn an_older_client_gets_no_name_that_it_lacks_in_an_nbt_set() {
         lock(&["minecraft:stone"], none()),
         "hover"
     );
+}
+
+const DATA_COMPONENTS: [(&str, &str, &str); 3] = [
+    (
+        "minecraft:entity_data",
+        "minecraft:entity_type",
+        "minecraft:pig",
+    ),
+    (
+        "minecraft:block_entity_data",
+        "minecraft:block_entity_type",
+        "minecraft:chest",
+    ),
+    ("minecraft:bees", "minecraft:entity_type", "minecraft:bee"),
+];
+
+struct Skips {
+    client: &'static EndpointProfile,
+    transform: Transform,
+}
+
+impl Skips {
+    fn new(client: &'static EndpointProfile) -> Self {
+        Self {
+            client,
+            transform: joined(client, 0),
+        }
+    }
+
+    fn translated(&mut self, component: usize, data: &NbtTag) -> Option<Vec<u8>> {
+        let (component, registry, entry) = DATA_COMPONENTS[component];
+        let mut packet = Vec::new();
+        for value in [
+            play_clientbound::SET_CURSOR_ITEM,
+            1,
+            id(778, "minecraft:item", "minecraft:stick"),
+            1,
+            0,
+            id(778, "minecraft:data_component_type", component),
+        ] {
+            VarInt(value).encode(&mut packet).unwrap();
+        }
+        let bees = component == "minecraft:bees";
+        if bees {
+            VarInt(1).encode(&mut packet).unwrap();
+        }
+        VarInt(id(778, registry, entry))
+            .encode(&mut packet)
+            .unwrap();
+        data.encode(&mut packet).unwrap();
+        if bees {
+            packet.extend([1, 5]);
+        }
+
+        let mut records = BytesMut::new();
+        let translated = self.transform.outbound(
+            &packet,
+            Subjects::Any,
+            &mut records,
+            &mut TranslationBuffers::default(),
+        );
+        self.transform.take_outbound_fact();
+        match translated.ok()? {
+            Translated::Unchanged => Some(packet),
+            Translated::Written => Some(
+                record_packets(&records)
+                    .flat_map(|record| record.expect("a whole record").to_vec())
+                    .collect(),
+            ),
+        }
+    }
+
+    fn matches_the_full_walk(&mut self, component: usize, data: &NbtCompound) {
+        let mut walked = data.clone();
+        walked.put("lock", NbtTag::Compound(NbtCompound::new()));
+        let data = NbtTag::Compound(data.clone());
+        let skipped = self.translated(component, &data);
+        let full = self.translated(component, &NbtTag::Compound(walked));
+        let full = full.map(|sent| without_the_empty_lock(&sent));
+        assert_eq!(
+            skipped,
+            full,
+            "client {} {} {data:?}",
+            self.client.protocol(),
+            DATA_COMPONENTS[component].0,
+        );
+    }
+}
+
+fn without_the_empty_lock(sent: &[u8]) -> Vec<u8> {
+    const LOCK: &[u8] = b"\x0a\x00\x04lock\x00";
+    let at = sent
+        .windows(LOCK.len())
+        .rposition(|window| window == LOCK)
+        .expect("the walk keeps the empty lock");
+    [&sent[..at], &sent[at + LOCK.len()..]].concat()
+}
+
+fn shapes(name: &str) -> Vec<NbtCompound> {
+    let string = |value: &str| NbtTag::String(value.to_owned());
+    let in_a_stack = |value: NbtTag| {
+        let item = compound(vec![
+            ("id", string("minecraft:stone")),
+            ("count", NbtTag::Int(1)),
+            ("components", compound(vec![(name, value)])),
+        ]);
+        compound(vec![("Items", NbtTag::List(vec![item]))])
+    };
+    [
+        compound(vec![("value", string(name))]),
+        compound(vec![(name, NbtTag::Byte(1))]),
+        compound(vec![("values", strings(&[name]))]),
+        in_a_stack(NbtTag::Byte(1)),
+        in_a_stack(NbtTag::Int(3)),
+        in_a_stack(NbtTag::Long(3)),
+        in_a_stack(NbtTag::Float(1.0)),
+        in_a_stack(NbtTag::Double(1.0)),
+        in_a_stack(compound(Vec::new())),
+    ]
+    .into_iter()
+    .filter_map(|shape| match shape {
+        NbtTag::Compound(shape) => Some(shape),
+        _ => None,
+    })
+    .collect()
+}
+
+const EVERY_SHAPE: usize = 9;
+
+const NAME_SHAPES: usize = 4;
+
+fn walks_like_the_skip(client: &'static EndpointProfile, names: &[String], count: usize) {
+    let mut skips = Skips::new(client);
+    for name in names {
+        let bare = name.strip_prefix("minecraft:").unwrap_or(name);
+        for name in [name.as_str(), bare] {
+            for data in shapes(name).into_iter().take(count) {
+                for component in 0..DATA_COMPONENTS.len() {
+                    skips.matches_the_full_walk(component, &data);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_skipped_nbt_walk_changes_nothing() {
+    let names = [
+        "minecraft:damage",
+        "minecraft:custom_data",
+        "minecraft:stone",
+        "minecraft:ice_ball",
+        "minecraft:attribute_modifiers",
+    ];
+    let names = names.map(str::to_owned);
+    for client in older_profiles() {
+        walks_like_the_skip(client, &names, EVERY_SHAPE);
+    }
+}
+
+mod exhaustive {
+    use super::*;
+
+    #[test]
+    fn a_skipped_nbt_walk_changes_nothing_for_any_name() {
+        const COMPONENT_REGISTRIES: [&str; 2] = [
+            "minecraft:data_component_type",
+            "minecraft:data_component_predicate_type",
+        ];
+        const KEY_REGISTRIES: [&str; 5] = [
+            "minecraft:item",
+            "minecraft:block",
+            "minecraft:sound_event",
+            "minecraft:entity_type",
+            "minecraft:block_entity_type",
+        ];
+        let newest = wire_names::of(Schema::of(778).unwrap(), "registries.json");
+        for client in older_profiles() {
+            let older = wire_names::of(Schema::of(client.protocol()).unwrap(), "registries.json");
+            let components = COMPONENT_REGISTRIES
+                .into_iter()
+                .flat_map(|registry| newest.get(registry).into_iter().flatten().cloned())
+                .collect::<Vec<_>>();
+            let source_only = KEY_REGISTRIES.into_iter().flat_map(|registry| {
+                let held = older.get(registry);
+                newest
+                    .get(registry)
+                    .into_iter()
+                    .flatten()
+                    .filter(move |name| held.is_none_or(|held| !held.contains(*name)))
+                    .cloned()
+            });
+            walks_like_the_skip(client, &components, EVERY_SHAPE);
+            walks_like_the_skip(client, &source_only.collect::<Vec<_>>(), NAME_SHAPES);
+        }
+    }
 }

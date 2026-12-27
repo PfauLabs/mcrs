@@ -817,7 +817,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        rewrite: impl FnOnce(&mut NbtCompound) -> u64,
+        needed: impl FnOnce(&[u8]) -> bool,
+        rewrite: impl FnOnce(&mut NbtCompound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
         if let Some(Shape::TypedNbt(table)) = walk.node(root) {
             let at = *input;
@@ -830,9 +831,14 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         if span.first() != Some(&NBT_COMPOUND) {
             return Err(self.fail(malformed()));
         }
+        if !needed(span) {
+            return Ok(());
+        }
         let mut compound = without_nbt_budget(|| NbtCompound::decode(&mut &*span))
             .map_err(|_| self.fail(malformed()))?;
-        let dropped = rewrite(&mut compound);
+        let Some(dropped) = rewrite(&mut compound) else {
+            return Ok(());
+        };
         self.count(dropped);
         let field = self.field(at, input)?;
         let replaced = self.editor.replace_changed(&field, &compound);
@@ -845,7 +851,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        mut rewrite: impl FnMut(&mut NbtCompound) -> u64,
+        needed: impl Fn(&[u8]) -> bool,
+        mut rewrite: impl FnMut(&mut NbtCompound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
         let Some(Shape::List { item, .. }) = walk.node(root) else {
             return Err(self.fail(TranslateError::Internal));
@@ -860,7 +867,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let count = VarInt::decode(input).map_err(|_| self.fail(MALFORMED))?.0;
         let count = u32::try_from(count).map_err(|_| self.fail(malformed()))?;
         for _ in 0..count {
-            self.rewrite_nbt(walk, data.shape, input, inner, &mut rewrite)?;
+            self.rewrite_nbt(walk, data.shape, input, inner, &needed, &mut rewrite)?;
             walk.fields(rest, input, inner, &mut CheckOnly)?;
         }
         Ok(())
@@ -902,11 +909,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let rewrite = |compound: &mut NbtCompound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
             let lost = match rules.convert(hop, Some(component.place), &mut tag) {
-                Step::Changed { lost } => lost,
-                Step::Kept => 0,
+                Step::Changed { lost } => Some(lost),
+                Step::Kept => None,
                 Step::Removed => {
                     refused = true;
-                    0
+                    None
                 }
             };
             if let NbtTag::Compound(converted) = tag {
@@ -914,9 +921,12 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             }
             lost
         };
+        let needed = |span: &[u8]| rules.may_change(hop, span);
         match component.form {
-            NbtForm::Compound => self.rewrite_nbt(walk, root, input, level, rewrite)?,
-            NbtForm::Occupants => self.bee_data(walk, root, input, level, rewrite)?,
+            NbtForm::Compound => {
+                self.rewrite_nbt(walk, root, input, level, needed, rewrite)?;
+            }
+            NbtForm::Occupants => self.bee_data(walk, root, input, level, needed, rewrite)?,
         }
         if refused {
             return Err(self.fail(TranslateError::Internal));
@@ -939,22 +949,29 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         level: u32,
     ) -> Result<(), ShapeError> {
         let mut rejected = false;
-        self.rewrite_nbt(walk, root, input, level, |compound| {
-            let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-            let converted = match rules.convert_debug_stick(Direction::Down, &mut tag) {
-                Step::Changed { lost } => lost,
-                Step::Kept => 0,
-                Step::Removed => {
-                    rejected = true;
-                    0
+        self.rewrite_nbt(
+            walk,
+            root,
+            input,
+            level,
+            |_| true,
+            |compound| {
+                let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
+                let converted = match rules.convert_debug_stick(Direction::Down, &mut tag) {
+                    Step::Changed { lost } => lost,
+                    Step::Kept => 0,
+                    Step::Removed => {
+                        rejected = true;
+                        0
+                    }
+                };
+                let lost = converted.saturating_add(rules.filter_debug_stick(&mut tag));
+                if let NbtTag::Compound(state) = tag {
+                    *compound = state;
                 }
-            };
-            let lost = converted.saturating_add(rules.filter_debug_stick(&mut tag));
-            if let NbtTag::Compound(state) = tag {
-                *compound = state;
-            }
-            lost
-        })?;
+                Some(lost)
+            },
+        )?;
         if rejected {
             return Err(self.fail(TranslateError::Internal));
         }

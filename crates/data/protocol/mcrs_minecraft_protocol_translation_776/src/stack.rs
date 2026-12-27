@@ -588,12 +588,17 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             (Some(Special::TrimMaterial), _) => self.provided_material(walk, root, input, level),
             (Some(Special::Instrument), _) => self.instrument(walk, root, input, level),
             (Some(Special::ConsumeEffects), _) => self.consume_effects(walk, root, input, level),
-            (Some(Special::MapDecorations), _) => {
-                self.core.rewrite_nbt(walk, root, input, level, |compound| {
+            (Some(Special::MapDecorations), _) => self.core.rewrite_nbt(
+                walk,
+                root,
+                input,
+                level,
+                |_| true,
+                |compound| {
                     body::map_decorations(compound);
-                    0
-                })
-            }
+                    Some(0)
+                },
+            ),
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
             (None, _) => match self.core.nbt_component(&body::HOVERS, component) {
                 Some(nbt) => self

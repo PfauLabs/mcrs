@@ -161,9 +161,14 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .is_some();
         if known {
             return match self.hop() {
-                Direction::Down => self.core.rewrite_nbt(walk, root, input, level, |compound| {
-                    body::WALK.compound(&body::HOVERS, compound)
-                }),
+                Direction::Down => self.core.rewrite_nbt(
+                    walk,
+                    root,
+                    input,
+                    level,
+                    |span| body::HOVERS.may_change(Direction::Down, span),
+                    |compound| Some(body::WALK.compound(&body::HOVERS, compound)),
+                ),
                 Direction::Up => walk.value(root, input, level, self),
             };
         }
