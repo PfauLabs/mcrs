@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
-use mcrs_minecraft_mob_view::TargetIntent;
 
 use crate::alert_mobs::TargetAlert;
 
@@ -19,19 +18,8 @@ pub(crate) struct TargetOutbox {
 }
 
 impl TargetOutbox {
-    pub(crate) fn post(
-        &mut self,
-        mob: Entity,
-        key: EntityUuid,
-        stored: Option<EntityUuid>,
-        intents: &Intents,
-    ) {
+    pub(crate) fn post(&mut self, mob: Entity, key: EntityUuid, intents: &Intents) {
         if let Some(intent) = intents.target {
-            if let TargetIntent::Replace(target) = intent
-                && stored != Some(target)
-            {
-                self.request(mob, key, None);
-            }
             self.request(mob, key, intent.target());
         }
         if let Some(alert) = intents.alert {

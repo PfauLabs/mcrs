@@ -21,6 +21,7 @@ pub struct WorldStates {
     pub air: VoxelId,
     pub cave_air: VoxelId,
     pub void_air: VoxelId,
+    pub structure_void: VoxelId,
     pub water: VoxelId,
     pub lava: VoxelId,
     pub air_states: StateMask,

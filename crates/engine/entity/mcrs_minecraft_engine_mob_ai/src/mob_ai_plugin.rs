@@ -18,7 +18,6 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::Travel;
@@ -109,9 +108,7 @@ where
                         .before(MobSet::Order),
                     (
                         update_anger.run_if(
-                            any_with_component::<Anger>
-                                .or_else(any_with_component::<HurtBy>)
-                                .and_then(resource_exists::<GameTime>),
+                            any_with_component::<Anger>.and_then(resource_exists::<GameTime>),
                         ),
                         drop_lost_targets.run_if(holds_a_target),
                     )

@@ -14,7 +14,6 @@ pub struct Intents {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TargetIntent {
     Set(EntityUuid),
-    Replace(EntityUuid),
     Clear,
 }
 
@@ -22,7 +21,7 @@ impl TargetIntent {
     #[must_use]
     pub const fn target(self) -> Option<EntityUuid> {
         match self {
-            Self::Set(target) | Self::Replace(target) => Some(target),
+            Self::Set(target) => Some(target),
             Self::Clear => None,
         }
     }

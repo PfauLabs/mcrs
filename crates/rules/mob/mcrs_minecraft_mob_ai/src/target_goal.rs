@@ -28,10 +28,7 @@ impl TargetGoal {
     pub(crate) fn start(&mut self, target: EntityUuid, intents: &mut Intents) {
         self.unseen = 0;
         self.target = Some(target);
-        intents.target = Some(match intents.target {
-            Some(TargetIntent::Clear | TargetIntent::Replace(_)) => TargetIntent::Replace(target),
-            Some(TargetIntent::Set(_)) | None => TargetIntent::Set(target),
-        });
+        intents.target = Some(TargetIntent::Set(target));
     }
 
     pub(crate) fn holds<W: ?Sized, P: ?Sized>(&self, turn: &Turn<'_, W, P>) -> bool {

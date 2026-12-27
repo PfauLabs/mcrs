@@ -3,12 +3,15 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::{on_message, resource_exists_and_changed};
+use bevy_ecs::schedule::common_conditions::{
+    any_with_component, on_message, resource_exists_and_changed,
+};
 use bevy_ecs::system::IntoSystem;
-use mcrs_minecraft_damage::{Air, DamageTypeRules};
+use mcrs_minecraft_damage::{Air, DamageTypeRules, HurtBy};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin};
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
@@ -27,6 +30,7 @@ use crate::bake_damage_types::{ImmunityTable, bake_damage_types, bake_immunity};
 use crate::count_timers::{
     cool_players, count_player_timers, count_timers, has_other_timers, has_player_timers,
 };
+use crate::forget_attackers::forget_attackers;
 use crate::health::TimerWork;
 use crate::health_request::{ClampCursor, apply_health_requests, clamp_health};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
@@ -102,6 +106,9 @@ impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<MobAttributesPlugin>() {
             app.add_plugins(MobAttributesPlugin);
+        }
+        if !app.is_plugin_added::<MobPlugin>() {
+            app.add_plugins(MobPlugin);
         }
         app.add_observer(give_start_health);
         app.init_resource::<GameTime>();
@@ -190,6 +197,10 @@ impl Plugin for DamagePlugin {
                 apply_health_requests
                     .run_if(messages_pending::<HealthRequest>)
                     .in_set(DamageSet::Requests),
+                forget_attackers
+                    .run_if(any_with_component::<HurtBy>)
+                    .after(DamageSet::Requests)
+                    .in_set(TickSet::WorldWrite),
             ),
         );
     }

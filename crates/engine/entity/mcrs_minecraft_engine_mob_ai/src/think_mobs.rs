@@ -201,7 +201,7 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
-        outbox.post(entity, sensed.key, turn.combat.attack_target, &intents);
+        outbox.post(entity, sensed.key, &intents);
         goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(look) = &intents.look {
             control.into_inner().look(look);

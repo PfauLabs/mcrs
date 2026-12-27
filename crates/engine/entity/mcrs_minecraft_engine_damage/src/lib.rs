@@ -7,6 +7,7 @@ mod damage_request;
 mod damage_set;
 mod damaged;
 mod died;
+mod forget_attackers;
 mod health;
 mod health_request;
 mod pending_hits;

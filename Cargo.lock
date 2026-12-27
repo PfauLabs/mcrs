@@ -6869,6 +6869,7 @@ dependencies = [
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity",

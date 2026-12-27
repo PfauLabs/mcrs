@@ -121,18 +121,15 @@ impl NearestTarget {
     {
         match self.keep {
             Keep::Unseen(sight) => self.base.can_continue(turn, sight, UNSEEN_LIMIT),
-            Keep::Retest => {
-                self.base.holds(turn)
-                    && self
-                        .base
-                        .target()
-                        .and_then(|key| turn.world.candidate(key))
-                        .is_some_and(|target| {
-                            let range = Some(turn.combat.follow_range);
-                            combat_test(turn.view, turn.combat.difficulty, &target, range)
-                                && sees(turn, &target)
-                        })
-            }
+            Keep::Retest => self
+                .base
+                .target()
+                .and_then(|key| turn.world.candidate(key))
+                .is_some_and(|target| {
+                    let range = Some(turn.combat.follow_range);
+                    combat_test(turn.view, turn.combat.difficulty, &target, range)
+                        && sees(turn, &target)
+                }),
         }
     }
 

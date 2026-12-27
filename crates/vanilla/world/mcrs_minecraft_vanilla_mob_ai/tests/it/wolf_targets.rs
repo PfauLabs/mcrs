@@ -311,34 +311,31 @@ fn a_wolf_does_not_see_invisible_prey_beyond_two_blocks() {
 }
 
 #[test]
-fn a_refused_target_reaches_no_other_wolf_and_leaves_no_older_target() {
+fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
     let attacker = Some(EntityUuid::from_u128(ATTACKER));
     let prey = Some(EntityUuid::from_u128(PREY));
     let cases = [
-        (false, false, vec![(None, attacker, false)], attacker),
-        (false, true, vec![(None, attacker, true)], None),
+        (
+            false,
+            false,
+            vec![(None, attacker, false)],
+            [attacker, attacker],
+        ),
+        (false, true, vec![(None, attacker, true)], [None, None]),
         (
             true,
             false,
-            vec![
-                (None, prey, false),
-                (prey, None, false),
-                (None, attacker, false),
-            ],
-            prey,
+            vec![(None, prey, false), (prey, attacker, false)],
+            [attacker, prey],
         ),
         (
             true,
             true,
-            vec![
-                (None, prey, false),
-                (prey, None, false),
-                (None, attacker, true),
-            ],
-            prey,
+            vec![(None, prey, false), (prey, attacker, true)],
+            [prey, prey],
         ),
     ];
-    for (hunting, refused, expected, neighbour) in cases {
+    for (hunting, refused, expected, held) in cases {
         let mut scene = Scene::new(Attacker::Pig);
         if hunting {
             let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
@@ -361,16 +358,14 @@ fn a_refused_target_reaches_no_other_wolf_and_leaves_no_older_target() {
         scene.strike_first_wolf();
         scene.run();
         let changes = &scene.scene.app.world().resource::<Changes>().0;
-        let asked = changes.iter().filter(|change| change.1 == attacker).count();
-        assert_eq!(asked, 1, "hunting {hunting} refused {refused}");
         assert_eq!(
-            changes.get(..expected.len()),
-            Some(expected.as_slice()),
+            changes.as_slice(),
+            expected.as_slice(),
             "hunting {hunting} refused {refused}"
         );
         assert_eq!(
-            scene.targets()[1],
-            neighbour,
+            scene.targets().get(..2),
+            Some(held.as_slice()),
             "hunting {hunting} refused {refused}"
         );
     }

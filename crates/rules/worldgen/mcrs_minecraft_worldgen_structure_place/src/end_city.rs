@@ -48,6 +48,7 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
     };
     let posed = PosedTemplate {
         template,
+        jigsaws: &manifest.jigsaws,
         position: piece.position,
         rotation: piece.rotation,
         mirror: Mirror::None,

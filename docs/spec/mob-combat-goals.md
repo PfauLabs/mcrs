@@ -900,8 +900,9 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Rule:** CGOAL-NEAR-003.
 - **Reference:** the continue condition reads the attack target. Thus a goal continues with a target
   that another writer set.
-- **Deviation:** a goal stops when the stored target is not the target that the goal set. It clears
-  only its own target (RFD 86).
+- **Deviation:** a goal stops when the stored target is not the target that the goal set. The
+  non-tame variant (CGOAL-NEAR-007) is the exception: it does not read the stored target. The stop
+  action of each goal clears only its own target (RFD 86).
 - **Visible to the client:** yes. A mob can select a different target.
 
 ### CGOAL-DEV-007: No head item that lowers the visibility
@@ -942,6 +943,15 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Deviation:** the server clears the stored target.
 - **Visible to the client:** yes. For example, a player who leaves the game mode `creative` is not
   the target again by itself.
+
+### CGOAL-DEV-012: The hurt-by record does not test the causing entity or the wind charge
+
+- **Rule:** CGOAL-HURT-001.
+- **Reference:** the record needs a living causing entity. A wind charge sets no record on a hit
+  entity of the tag `no_anger_from_wind_charge`.
+- **Deviation:** the server implements neither condition. Today only the attack of a player sets a
+  causing entity. Both conditions come with projectiles.
+- **Visible to the client:** no.
 
 ## 9. Unresolved
 

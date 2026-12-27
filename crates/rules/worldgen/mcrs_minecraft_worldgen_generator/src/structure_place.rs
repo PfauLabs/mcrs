@@ -311,10 +311,12 @@ pub fn place_start<W: WorldGenVolume>(
                     continue;
                 };
                 let template = frozen_template(frozen, piece.template)?;
+                let manifest = frozen_manifest(frozen, piece.template)?;
                 place_ruined_portal(
                     blocks,
                     piece,
                     template,
+                    manifest,
                     &mut PieceTarget {
                         site: site.reborrow(),
                         spawns: &mut run.spawns,
@@ -376,9 +378,11 @@ pub fn place_start<W: WorldGenVolume>(
                     continue;
                 };
                 let template = frozen_template(frozen, piece.template)?;
+                let manifest = frozen_manifest(frozen, piece.template)?;
                 paint_nether_fossil(
                     blocks,
                     template,
+                    manifest,
                     piece,
                     &mut PieceTarget {
                         site: site.reborrow(),
