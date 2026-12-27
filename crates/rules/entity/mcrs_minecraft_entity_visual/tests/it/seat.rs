@@ -225,7 +225,7 @@ fn the_entity_data_changes_the_box_and_the_points() {
         (
             "a phantom of the size 4 scales its point",
             with(EntityType::Phantom, |data| {
-                data.kind_data = KindData::Size(4)
+                data.kind_data = KindData::Size(4);
             }),
             0.0,
             stand.clone(),
