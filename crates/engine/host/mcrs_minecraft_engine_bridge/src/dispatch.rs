@@ -8,7 +8,6 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{AsyncComputeTaskPool, ComputeTaskPool, TaskPool};
-use bytes::BytesMut;
 use mcrs_minecraft_engine_bus::{CrowdPicks, DisconnectCause, PacketPayload};
 use mcrs_minecraft_engine_connection::{
     BridgeTelemetry, ConnectionBuffers, NetworkRuntime, PacketKind, ServerSideConnection, TickWake,
@@ -16,10 +15,10 @@ use mcrs_minecraft_engine_connection::{
 };
 use mcrs_minecraft_network::{
     EndReason, FrameJobs, FrameTask, FrameUse, Instant, PlannedForms, PoolWork, RawConnection,
-    Recipients, SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
+    Recipients, SendError, SharedAppend, SharedBlocks, SharedFrames, TransformLoan, WriterWakes,
 };
 use mcrs_minecraft_numeric::kept_capacity;
-use mcrs_minecraft_protocol::frame::{FrameTransform, PacketHead, PacketLife};
+use mcrs_minecraft_protocol::frame::{PacketHead, PacketLife};
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, EndpointProfile, PacketUnpacker, RECORD_LENGTH_BYTES, record_packets,
 };
@@ -30,7 +29,7 @@ use tracing::{trace, warn};
 use crate::bridge::{
     BridgeFrames, OpenFrames, PendingConnections, bridge_outbound, release_scenery,
 };
-use crate::bridge_queue::{OutboundQueue, PacketCost, QueueEntry};
+use crate::bridge_queue::{OutboundQueue, QueueEntry};
 use crate::crowd_batches::{CrowdBatches, Lenders, RowDemand, RowDemands, RowForms, write_picks};
 use crate::payload_text::write_payload;
 use crate::queued_packet::{EncodedPacket, QueuedPacket, payload_kind};
@@ -102,7 +101,7 @@ pub fn dispatch_encode(
     let due = due.map(|(entity, ..)| entity);
     dispatch.pending.visiting.extend(due);
     dispatch.run(players.p1(), commands);
-    dispatch.end_tick();
+    dispatch.end_tick(&players.p0());
 }
 
 fn is_joining(state: Option<&Ref<'_, ConnectionState>>) -> bool {
@@ -128,7 +127,6 @@ pub fn release_frames(mut frames: ResMut<BridgeFrames>, mut pending: ResMut<Pend
     *frames = BridgeFrames::default();
     pending.batches.release();
     pending.rows = RowForms::default();
-    pending.open_frames.clear();
     pending.waiting.clear();
     pending.scratch = DispatchScratch::default();
 }
@@ -143,7 +141,7 @@ pub struct Dispatch<'w> {
     pending: ResMut<'w, PendingConnections>,
     frames: ResMut<'w, BridgeFrames>,
     works: Option<ResMut<'w, Messages<PoolWork>>>,
-    waker: Option<Res<'w, TickWake>>,
+    waker: Res<'w, TickWake>,
     runtime: Option<Res<'w, NetworkRuntime>>,
 }
 
@@ -157,33 +155,40 @@ impl Dispatch<'_> {
         leave_in_order(&mut pending.visiting, &pending.leaving);
         let lanes = &mut pending.scratch.lanes;
         lanes.resize_with(lane_count(pool), DispatchLane::default);
+        let wakes = pending.scratch.wakes.take();
+        let mut wakes = wakes.unwrap_or_else(|| writer_wakes(self.runtime.as_deref()));
         while !self.pending.visiting.is_empty() {
             self.prepare_listed(players.reborrow(), commands.reborrow(), pool);
             self.make_rows(players.reborrow(), pool);
             self.make_frames(players.reborrow());
-            self.write_listed(players.reborrow(), commands.reborrow(), pool);
+            self.write_listed(players.reborrow(), commands.reborrow(), pool, &mut wakes);
         }
-        self.end_lanes();
-        let pending = &mut *self.pending;
-        release_batches(&players, pending);
+        self.end_lanes(&mut wakes);
+        self.pending.scratch.wakes = Some(wakes);
         let PendingConnections {
-            leaving, waiting, ..
-        } = pending;
+            leaving,
+            waiting,
+            batches,
+            ..
+        } = &mut *self.pending;
+        if waiting.is_empty() {
+            batches.release();
+        }
         leaving.retain(|connection| waiting.contains_key(connection));
-        self.frames.end_dispatch(|connection| {
+        self.frames.shared.end_dispatch(|connection| {
             Entity::try_from_bits(connection).is_some_and(|entity| waiting.contains_key(&entity))
         });
     }
 
     fn take_made_frames(&mut self) {
         let PendingConnections {
-            open_frames,
             waiting,
             visiting,
             ended_sources,
             ..
         } = &mut *self.pending;
-        open_frames.retain_mut(|OpenFrames { forms, task }| {
+        let BridgeFrames { shared, open } = &mut *self.frames;
+        open.retain_mut(|OpenFrames { forms, task }| {
             let made = match task.poll() {
                 Poll::Pending => return true,
                 Poll::Ready(made) => made,
@@ -192,7 +197,7 @@ impl Dispatch<'_> {
             if let (Some(made), Some(works)) = (&made, &mut self.works) {
                 works.write(made.work);
             }
-            forms.end(made, &mut self.frames);
+            forms.end(made, shared);
             false
         });
         if !ended_sources.is_empty() {
@@ -268,23 +273,19 @@ impl Dispatch<'_> {
 
     fn make_frames(&mut self, mut players: Writers<'_, '_>) {
         let PendingConnections {
-            open_frames,
             scratch: DispatchScratch { lanes, jobs, .. },
             ..
         } = &mut *self.pending;
         let frames = &mut *self.frames;
         for lane in lanes {
-            frames.count(&mut lane.recipients);
+            frames.shared.count(&mut lane.recipients);
         }
         let threads = AsyncComputeTaskPool::try_get().map_or(1, |pool| pool.thread_num());
-        let tasks = jobs.start(frames, threads, |lender, request| {
-            let lender = Entity::try_from_bits(lender);
-            if let Some(Ok((.., mut conn))) = lender.map(|lender| players.get_mut(lender)) {
-                conn.raw.serve(request);
-            }
+        let tasks = jobs.start(&mut frames.shared, threads, |lender, request| {
+            with_lender(players.reborrow(), lender, |raw| raw.serve(request));
         });
         for (forms, task) in tasks {
-            spawn(forms, task, self.waker.as_deref(), open_frames, frames);
+            spawn(forms, task, &self.waker, frames);
         }
     }
 
@@ -293,6 +294,7 @@ impl Dispatch<'_> {
         players: Writers<'_, '_>,
         mut commands: Commands<'_, '_>,
         pool: Option<&TaskPool>,
+        wakes: &mut WriterWakes,
     ) {
         let PendingConnections {
             connections: left_behind,
@@ -300,19 +302,14 @@ impl Dispatch<'_> {
             waiting,
             rows,
             batches,
-            scratch:
-                DispatchScratch {
-                    lanes,
-                    at_barrier,
-                    wakes,
-                    ..
-                },
+            scratch: DispatchScratch {
+                lanes, at_barrier, ..
+            },
             ..
         } = &mut *self.pending;
-        let wakes = wakes.get_or_insert_with(|| writer_wakes(self.runtime.as_deref()));
         let waits = &mut self.telemetry.frame_waits_total;
         let shared = Shared {
-            frames: &self.frames,
+            frames: &self.frames.shared,
             batches,
             rows,
         };
@@ -348,11 +345,9 @@ impl Dispatch<'_> {
         mem::swap(at_barrier, listed);
     }
 
-    fn end_lanes(&mut self) {
-        let DispatchScratch { lanes, wakes, .. } = &mut self.pending.scratch;
-        let wakes = wakes.get_or_insert_with(|| writer_wakes(self.runtime.as_deref()));
+    fn end_lanes(&mut self, wakes: &mut WriterWakes) {
         let telemetry = &mut *self.telemetry;
-        for lane in lanes {
+        for lane in &mut self.pending.scratch.lanes {
             lane.blocks.clear();
             lane.unpacker = PacketUnpacker::default();
             wakes.absorb(&mut lane.wakes);
@@ -361,25 +356,26 @@ impl Dispatch<'_> {
         wakes.wake_all();
         telemetry.shared_frames_total = telemetry
             .shared_frames_total
-            .saturating_add(self.frames.take_made());
+            .saturating_add(self.frames.shared.take_made());
     }
 
-    fn end_tick(&mut self) {
-        self.frames.end_tick();
+    fn end_tick(&mut self, connections: &Connections<'_, '_>) {
+        release_batches(connections, &mut self.pending);
+        self.frames.shared.end_tick();
         for lane in &mut self.pending.scratch.lanes {
             lane.release_spare();
         }
     }
 }
 
-fn release_batches(players: &Writers<'_, '_>, pending: &mut PendingConnections) {
+fn release_batches(connections: &Connections<'_, '_>, pending: &mut PendingConnections) {
     let PendingConnections {
         batches, waiting, ..
     } = pending;
     if batches.is_empty() {
         return;
     }
-    for (_, queue, _) in players.iter_many(waiting.keys()).flatten() {
+    for (_, queue, _) in connections.iter_many(waiting.keys()).flatten() {
         for packet in queue.iter() {
             if let QueuedPacket::Crowd(picks) = packet {
                 batches.name(picks.batch);
@@ -421,8 +417,6 @@ struct DispatchLane {
     recipients: Recipients<Transform>,
     blocks: SharedBlocks<Transform>,
     demands: RowDemands,
-    written: BytesMut,
-    most_written: usize,
     telemetry: BridgeTelemetry,
     wakes: WriterWakes,
 }
@@ -435,8 +429,6 @@ impl Default for DispatchLane {
             recipients: Recipients::default(),
             blocks: SharedBlocks::default(),
             demands: RowDemands::default(),
-            written: BytesMut::new(),
-            most_written: 0,
             telemetry: BridgeTelemetry::default(),
             wakes: WriterWakes::on_this_thread(),
         }
@@ -447,17 +439,12 @@ impl DispatchLane {
     fn release_spare(&mut self) {
         let kept = |used, capacity| kept_capacity(used, capacity).max(capacity / 2);
         self.recipients.release_spare(kept);
-        let capacity = self.written.capacity();
-        let kept = kept(mem::take(&mut self.most_written), capacity);
-        if kept < capacity {
-            self.written = BytesMut::with_capacity(kept);
-        }
     }
 }
 
 #[derive(Clone, Copy)]
 struct Shared<'a> {
-    frames: &'a BridgeFrames,
+    frames: &'a SharedFrames<Transform>,
     batches: &'a CrowdBatches,
     rows: &'a RowForms,
 }
@@ -593,18 +580,24 @@ fn run_all<Work: FnOnce() + Send>(pool: Option<&TaskPool>, lanes: impl Iterator<
 fn spawn(
     forms: PlannedForms<Transform>,
     task: FrameTask<Transform>,
-    waker: Option<&TickWake>,
-    open_frames: &mut Vec<OpenFrames>,
+    waker: &TickWake,
     frames: &mut BridgeFrames,
 ) {
-    let run = move || task.run();
-    let spawned = match waker {
-        Some(waker) => WakingTask::spawn(waker.muxer_waker(), run),
-        None => Err(run),
-    };
-    match spawned {
-        Ok(task) => open_frames.push(OpenFrames { forms, task }),
-        Err(run) => forms.end(Some(run()), frames),
+    match WakingTask::spawn(waker.muxer_waker(), move || task.run()) {
+        Ok(task) => frames.open.push(OpenFrames { forms, task }),
+        Err(run) => forms.end(Some(run()), &mut frames.shared),
+    }
+}
+
+fn with_lender(
+    mut players: Writers<'_, '_>,
+    lender: u64,
+    work: impl FnOnce(&mut RawConnection<Transform>),
+) {
+    if let Some(lender) = Entity::try_from_bits(lender)
+        && let Ok((.., mut conn)) = players.get_mut(lender)
+    {
+        work(&mut conn.raw);
     }
 }
 
@@ -614,10 +607,7 @@ fn each_loan<'a>(
     turn: impl Fn(&mut RawConnection<Transform>, &mut TransformLoan<Transform>),
 ) {
     for loan in loans {
-        let lender = Entity::try_from_bits(loan.lender());
-        if let Some(Ok((.., mut conn))) = lender.map(|lender| players.get_mut(lender)) {
-            turn(&mut conn.raw, loan);
-        }
+        with_lender(players.reborrow(), loan.lender(), |raw| turn(raw, loan));
     }
 }
 
@@ -633,8 +623,8 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane, batches: &CrowdBatche
         return;
     }
     conn.raw.flush_unsent_deferred(&mut lane.wakes);
-    let held_bytes = queue.held_bytes(|packet| batches.byte_len(packet));
-    let unsent_bytes = conn.raw.unsent_bytes().saturating_add(held_bytes);
+    queue.measure(|packet| packet.byte_len(batches));
+    let unsent_bytes = conn.raw.unsent_bytes().saturating_add(queue.held_bytes());
     if unsent_bytes > MAX_UNSENT_BYTES {
         warn!(
             conn = ?entity,
@@ -650,7 +640,7 @@ fn prepare(visit: &mut Visit<'_>, lane: &mut DispatchLane, batches: &CrowdBatche
         return;
     }
     lane.recipients.visit(entity.to_bits());
-    plan_queue(queue, &conn.raw, *entity, lane, batches);
+    plan_queue(queue, &conn.raw, *entity, lane);
 }
 
 fn plan_queue(
@@ -658,7 +648,6 @@ fn plan_queue(
     raw: &RawConnection<Transform>,
     lender: Entity,
     lane: &mut DispatchLane,
-    batches: &CrowdBatches,
 ) {
     let DispatchLane {
         recipients,
@@ -716,10 +705,7 @@ fn plan_queue(
             }
             QueuedPacket::Payload(_) => translates.then_some(TRANSLATED_PACKET_WORK),
         };
-        PacketCost::new(
-            added.unwrap_or_default().saturating_add(1),
-            batches.byte_len(queued),
-        )
+        added.unwrap_or_default().saturating_add(1)
     });
 }
 
@@ -749,33 +735,20 @@ fn write(visit: &mut Visit<'_>, lane: &mut DispatchLane, shared: Shared<'_>) {
         queue,
         conn,
         turn,
-        ..
     } = visit;
     if !queue.is_empty() {
         let started = Instant::now();
-        let progress = write_queue(*entity, queue, &mut conn.raw, lane, shared);
+        let stopped = write_queue(*entity, queue, &mut conn.raw, lane, shared);
         queue.count_write(started.elapsed());
-        match progress {
-            Progress::Drained => queue.finish_write(),
-            Progress::Kicked => {
-                *turn = Turn::Kicked;
-                return;
-            }
-            Progress::Barrier => {
-                *turn = Turn::Barrier;
-                return;
-            }
-            Progress::Waiting => {}
+        if let Some(stopped) = stopped {
+            *turn = stopped;
+            return;
+        }
+        if queue.is_empty() {
+            queue.finish_write();
         }
     }
     *turn = send(conn, &mut lane.wakes);
-}
-
-enum Progress {
-    Drained,
-    Kicked,
-    Barrier,
-    Waiting,
 }
 
 fn send(conn: &mut ServerSideConnection, wakes: &mut WriterWakes) -> Turn {
@@ -884,117 +857,111 @@ fn write_queue(
     raw: &mut RawConnection<Transform>,
     lane: &mut DispatchLane,
     shared: Shared<'_>,
-) -> Progress {
-    let Shared { frames, .. } = shared;
-    let DispatchLane {
-        buffers,
-        unpacker,
-        blocks,
-        written,
-        most_written,
-        telemetry,
-        ..
-    } = lane;
+) -> Option<Turn> {
     while let Some(queued) = queue.next_planned() {
         trace!(
             conn = ?entity,
             kind = ?queued.kind(),
             "dispatch_encode"
         );
-        if let Some(appended) =
-            append_shared(queued, queue.chat_head(), raw, frames, buffers, unpacker)
-        {
-            let used = match appended {
-                Ok(SharedAppend::Waits) => return Progress::Waiting,
-                Ok(SharedAppend::Appended(used)) => Some(used),
-                Err(error) => {
-                    warn!(conn = ?entity, "a shared packet could not be queued: {error}");
-                    if matches!(error, SendError::Ended(_)) {
-                        let failed = queued.count() as u64;
-                        telemetry.shared_frame_failures_total =
-                            telemetry.shared_frame_failures_total.saturating_add(failed);
-                        drop_planned(queue, telemetry);
-                        break;
-                    }
-                    None
-                }
-            };
-            let is_chat = matches!(queued, QueuedPacket::PlayerChat(_)) && used.is_some();
-            count_shared(queued, used, telemetry);
-            queue.pop_packet();
-            if is_chat {
-                queue.advance_chat();
-            }
-            continue;
+        let shared_append = append_shared(
+            queued,
+            queue.chat_head(),
+            raw,
+            shared.frames,
+            &mut lane.buffers,
+            &mut lane.unpacker,
+        );
+        if matches!(shared_append, Some(Ok(SharedAppend::Waits))) {
+            return None;
         }
-        let Some(QueueEntry {
-            packet: queued,
-            cost,
-        }) = queue.pop_packet()
-        else {
+        let Some(entry) = queue.pop_packet() else {
             break;
         };
-        if queued.begins_level() {
-            raw.fence();
-        }
-        let appended = match queued {
-            QueuedPacket::Payload(payload) => {
-                if matches!(payload, PacketPayload::PlayerLogin(_)) {
-                    queue.start_play();
+        let appended = match shared_append {
+            Some(appended) => {
+                if appended.is_ok() && matches!(entry.packet, QueuedPacket::PlayerChat(_)) {
+                    queue.advance_chat();
                 }
-                telemetry.packets.count(payload_kind(&payload));
-                write_payload(&mut raw.writer(buffers), payload).inspect(|()| {
-                    telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
-                })
+                count_shared(&entry, &appended, &mut lane.telemetry);
+                appended.map(|_| ())
             }
-            QueuedPacket::Crowd(picks) => {
-                count_replicated(cost, telemetry);
-                let appended = append_picks(raw, &picks, shared, written, buffers, telemetry);
-                *most_written = written.len().max(*most_written);
-                appended
-            }
-            QueuedPacket::Records(chunks) => {
-                count_replicated(cost, telemetry);
-                chunks.into_iter().try_for_each(|records| {
-                    let packets = raw.append_deferred(records, blocks, buffers)?;
-                    telemetry
-                        .packets
-                        .add(PacketKind::Replication, packets as u64);
-                    Ok(())
-                })
-            }
-            QueuedPacket::PlayerChat(_)
-            | QueuedPacket::Encoded(_)
-            | QueuedPacket::Column(_)
-            | QueuedPacket::Run(_)
-            | QueuedPacket::Disconnect { .. } => Ok(()),
+            None => append_unshared(entry, queue, raw, lane, shared),
         };
         if let Err(error) = appended {
             warn!(conn = ?entity, "an outbound packet could not be queued: {error}");
             if matches!(error, SendError::Ended(_)) {
-                drop_planned(queue, telemetry);
+                drop_planned(queue, &mut lane.telemetry);
                 break;
             }
         }
     }
-    match queue.iter().next() {
-        None => Progress::Drained,
-        Some(QueuedPacket::Disconnect { .. }) => Progress::Kicked,
-        Some(_) => Progress::Barrier,
+    match queue.iter().next()? {
+        QueuedPacket::Disconnect { .. } => Some(Turn::Kicked),
+        _ => Some(Turn::Barrier),
     }
 }
 
-fn count_replicated(cost: PacketCost, telemetry: &mut BridgeTelemetry) {
+fn append_unshared(
+    entry: QueueEntry,
+    queue: &mut OutboundQueue,
+    raw: &mut RawConnection<Transform>,
+    lane: &mut DispatchLane,
+    shared: Shared<'_>,
+) -> Result<(), SendError> {
+    let DispatchLane {
+        buffers,
+        blocks,
+        telemetry,
+        ..
+    } = lane;
+    let QueueEntry { packet, bytes, .. } = entry;
+    let bytes = bytes as usize;
+    if packet.begins_level() {
+        raw.fence();
+    }
+    match packet {
+        QueuedPacket::Payload(payload) => {
+            if matches!(payload, PacketPayload::PlayerLogin(_)) {
+                queue.start_play();
+            }
+            telemetry.packets.count(payload_kind(&payload));
+            write_payload(&mut raw.writer(buffers), payload)?;
+            telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
+        }
+        QueuedPacket::Crowd(picks) => {
+            count_replicated(bytes, telemetry);
+            append_picks(raw, &picks, bytes, shared, buffers, telemetry)?;
+        }
+        QueuedPacket::Records(chunks) => {
+            count_replicated(bytes, telemetry);
+            for records in chunks {
+                let packets = raw.append_deferred(records, blocks, buffers)?;
+                telemetry
+                    .packets
+                    .add(PacketKind::Replication, packets as u64);
+            }
+        }
+        QueuedPacket::PlayerChat(_)
+        | QueuedPacket::Encoded(_)
+        | QueuedPacket::Column(_)
+        | QueuedPacket::Run(_)
+        | QueuedPacket::Disconnect { .. } => {}
+    }
+    Ok(())
+}
+
+fn count_replicated(bytes: usize, telemetry: &mut BridgeTelemetry) {
     telemetry.replication_bytes_total = telemetry
         .replication_bytes_total
-        .saturating_add(u64::from(cost.bytes));
+        .saturating_add(bytes as u64);
 }
 
 fn append_picks(
     raw: &mut RawConnection<Transform>,
     picks: &CrowdPicks,
+    bytes: usize,
     shared: Shared<'_>,
-    written: &mut BytesMut,
     buffers: &mut ConnectionBuffers,
     telemetry: &mut BridgeTelemetry,
 ) -> Result<(), SendError> {
@@ -1005,9 +972,10 @@ fn append_picks(
     };
     let source = &batch.table;
     let rows = batch.picks(&picks.picks);
-    let packets = raw.append_deferred_with(written, |transform, out| {
-        let form = transform.records_form();
-        let made = form.and_then(|form| shared.rows.find(&form, picks.batch));
+    let form = raw.records_form();
+    let made = form.and_then(|form| shared.rows.find(&form, picks.batch));
+    let capacity = made.map_or(bytes, |made| made.picked_bytes(source, rows));
+    let packets = raw.append_deferred_with(capacity, |transform, out| {
         write_picks(source, rows, made, transform, buffers, out)
     })?;
     telemetry
@@ -1020,7 +988,7 @@ fn append_shared(
     queued: &QueuedPacket,
     chat_head: PacketHead,
     raw: &mut RawConnection<Transform>,
-    frames: &BridgeFrames,
+    frames: &SharedFrames<Transform>,
     buffers: &mut ConnectionBuffers,
     unpacker: &mut PacketUnpacker,
 ) -> Option<Result<SharedAppend, SendError>> {
@@ -1037,23 +1005,32 @@ fn append_shared(
     Some(appended)
 }
 
-fn count_shared(queued: &QueuedPacket, used: Option<FrameUse>, telemetry: &mut BridgeTelemetry) {
-    let count = queued.count();
+fn count_shared(
+    QueueEntry { packet, bytes, .. }: &QueueEntry,
+    appended: &Result<SharedAppend, SendError>,
+    telemetry: &mut BridgeTelemetry,
+) {
+    let count = packet.count();
     let packets = count as u64;
-    telemetry.packets.add(queued.kind(), packets);
-    let Some(used) = used else {
-        return;
+    telemetry.packets.add(packet.kind(), packets);
+    let used = match appended {
+        Ok(SharedAppend::Appended(used)) => used,
+        Err(SendError::Ended(_)) => {
+            telemetry.shared_frame_failures_total = telemetry
+                .shared_frame_failures_total
+                .saturating_add(packets);
+            return;
+        }
+        Ok(SharedAppend::Waits) | Err(SendError::Encode(_)) => return,
     };
-    let headers = match queued {
+    let headers = match packet {
         QueuedPacket::Run(_) => count.saturating_mul(RECORD_LENGTH_BYTES),
         _ => 0,
     };
-    let bytes = queued.byte_len().saturating_sub(headers) as u64;
+    let bytes = (*bytes as usize).saturating_sub(headers) as u64;
     telemetry.shared_appends_total = telemetry.shared_appends_total.saturating_add(packets);
     telemetry.shared_bytes_total = telemetry.shared_bytes_total.saturating_add(bytes);
-    let total = match used {
-        FrameUse::Unframed => return,
-        FrameUse::Framed => &mut telemetry.framed_appends_total,
-    };
-    *total = total.saturating_add(packets);
+    if *used == FrameUse::Framed {
+        telemetry.framed_appends_total = telemetry.framed_appends_total.saturating_add(packets);
+    }
 }

@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol::PackedPacket;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use tracing::warn;
 
+use crate::crowd_batches::CrowdBatches;
 use crate::payload_text::{PacketBuffer, Texts};
 
 #[derive(Clone, Debug)]
@@ -71,7 +72,7 @@ impl QueuedPacket {
         }
     }
 
-    pub(crate) fn byte_len(&self) -> usize {
+    pub(crate) fn byte_len(&self, batches: &CrowdBatches) -> usize {
         match self {
             Self::Encoded(encoded) => encoded.packet.len(),
             Self::Column(packet) => packet.unpacked_len(),
@@ -79,7 +80,10 @@ impl QueuedPacket {
             Self::Records(chunks) => chunks.iter().map(Bytes::len).sum(),
             Self::PlayerChat(body) => body.len(),
             Self::Disconnect { reason, .. } => reason.as_ref().map_or(0, Bytes::len),
-            Self::Payload(_) | Self::Crowd(_) => 0,
+            Self::Crowd(CrowdPicks { batch, picks }) => batches
+                .get(*batch)
+                .map_or(0, |batch| batch.picked_bytes(picks)),
+            Self::Payload(_) => 0,
         }
     }
 

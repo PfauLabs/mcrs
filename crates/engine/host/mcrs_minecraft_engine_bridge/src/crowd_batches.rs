@@ -4,13 +4,11 @@ use std::ops::Range;
 use bevy_ecs::entity::Entity;
 use bytes::BytesMut;
 use mcrs_engine_tile_delta::{RowBatch, RowTable};
-use mcrs_minecraft_engine_bus::{BatchNumber, CrowdPicks};
+use mcrs_minecraft_engine_bus::BatchNumber;
 use mcrs_minecraft_engine_connection::ConnectionBuffers;
 use mcrs_minecraft_network::TransformLoan;
 use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformFault};
 use mcrs_minecraft_protocol_translation::{SharedForm, Transform};
-
-use crate::queued_packet::QueuedPacket;
 
 type Tally = <Transform as FrameTransform>::Tally;
 
@@ -49,15 +47,6 @@ impl CrowdBatches {
     pub fn get(&self, number: BatchNumber) -> Option<&RowBatch> {
         let place = self.place(number)?;
         self.held.get(place).map(|held| &held.batch)
-    }
-
-    pub(crate) fn byte_len(&self, packet: &QueuedPacket) -> usize {
-        match packet {
-            QueuedPacket::Crowd(CrowdPicks { batch, picks }) => self
-                .get(*batch)
-                .map_or(0, |batch| batch.picked_bytes(picks)),
-            _ => packet.byte_len(),
-        }
     }
 
     fn place(&self, number: BatchNumber) -> Option<usize> {
@@ -402,6 +391,15 @@ impl MadeRows {
             self.changes.push(change);
         }
         u8::try_from(index).ok()
+    }
+
+    pub(crate) fn picked_bytes(&self, source: &RowTable, picks: &[u32]) -> usize {
+        let ranges = picks.iter().filter_map(|&pick| {
+            let is_marked = self.marks.get(pick as usize).copied().flatten().is_some();
+            let table = if is_marked { &self.table } else { source };
+            table.range(pick)
+        });
+        ranges.map(|range| range.len()).sum()
     }
 
     fn write_picks(

@@ -433,12 +433,12 @@ impl<T: FrameTransform> WriterQueue<T> {
 
     pub(crate) fn append_deferred_with(
         &mut self,
-        written: &mut BytesMut,
+        capacity: usize,
         write: impl FnOnce(&mut T, &mut BytesMut) -> Result<(), TransformFault>,
     ) -> Result<usize, TransformFault> {
-        written.clear();
-        write(&mut self.transform, written)?;
-        Ok(self.defer(Bytes::copy_from_slice(written)))
+        let mut records = BytesMut::with_capacity(capacity);
+        write(&mut self.transform, &mut records)?;
+        Ok(self.defer(records.freeze()))
     }
 
     fn defer(&mut self, records: Bytes) -> usize {

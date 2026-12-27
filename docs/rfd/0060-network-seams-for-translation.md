@@ -277,8 +277,8 @@ pool, the function gives the job back, and the writer frames the batch in its ne
 
 #### The memory of a queue that waits
 
-A queue counts the bytes of its entries from the frame to its end. The visit phase states the bytes
-of an entry when it plans the entry. When these bytes and the unsent bytes of
+A queue counts the bytes of its entries from the frame to its end. The visit phase
+states the bytes of an entry one time, and the entry keeps the number. When these bytes and the unsent bytes of
 the connection are larger than 256 MiB, the bridge ends the connection. This is the limit of a slow
 socket. When the peer left, the queue goes.
 
@@ -325,9 +325,10 @@ The Muxer gives the bridge one batch for each world in a tick. A batch holds the
 table and one list of row numbers for all viewers. The queue entry of a viewer has the number of
 the batch and a range of that list. The entry thus copies no row.
 
-The bridge owns the batches in `PendingConnections`. At the end of a dispatch, it releases each batch
-that no queue names. A queue that waits for a shared frame can name a batch for more than one
-dispatch. The translated rows of that batch also stay. Superseded on 2026-12-27: the bridge released
+The bridge owns the batches in `PendingConnections`. When no connection waits for a
+shared frame at the end of a dispatch, it releases all batches. Otherwise, only the dispatch of the
+tick releases each batch that no queue names. A batch can thus stay for one more tick. A queue that
+waits for a shared frame can name a batch for more than one dispatch. The translated rows of that batch also stay. Superseded on 2026-12-27: the bridge released
 all batches at the end of the dispatch that follows `bridge_outbound`.
 
 When no connection is left, the bridge releases the batches with the shared frames. An entry
@@ -354,8 +355,10 @@ A row stays with its connection when a hook of the version reads the session. Th
 translates that row with the transform of the connection, in the order of the picks. The same
 applies to a session that does not share records.
 
-The write phase copies the picked rows into one buffer of the lane. Adjacent rows are one copy. A
-native viewer copies from the table of the Muxer.
+The write phase copies the picked rows into one buffer of the size of these rows. The buffer goes to
+the queue of the connection. Adjacent rows are one copy. A native viewer copies from the table of the
+Muxer. When the transform of the connection translates the rows, the size before the translation is
+the first size of the buffer.
 
 ### Runs of broadcasts
 

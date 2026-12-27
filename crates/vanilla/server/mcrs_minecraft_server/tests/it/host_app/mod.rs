@@ -116,6 +116,7 @@ pub fn make_host_app() -> App {
     app.register_required_components::<ServerSideConnection, OutboundQueue>();
     app.init_resource::<BridgeTelemetry>();
     app.init_resource::<BridgeFrames>();
+    app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);

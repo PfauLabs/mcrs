@@ -1644,11 +1644,11 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn append_deferred_with(
         &mut self,
-        written: &mut BytesMut,
+        capacity: usize,
         write: impl FnOnce(&mut T, &mut BytesMut) -> Result<(), TransformFault>,
     ) -> Result<usize, SendError> {
         self.open()?;
-        self.on_queue(|queue| queue.append_deferred_with(written, write))
+        self.on_queue(|queue| queue.append_deferred_with(capacity, write))
     }
 
     #[must_use]

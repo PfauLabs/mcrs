@@ -20,34 +20,22 @@ pub struct OutboundQueue {
     write_time: Duration,
     planned: usize,
     work: usize,
-    planned_bytes: usize,
+    measured: usize,
+    bytes: usize,
 }
 
 pub(crate) struct QueueEntry {
     pub(crate) packet: QueuedPacket,
-    pub(crate) cost: PacketCost,
-}
-
-#[derive(Clone, Copy, Default)]
-pub(crate) struct PacketCost {
     pub(crate) work: u32,
     pub(crate) bytes: u32,
-}
-
-impl PacketCost {
-    pub(crate) fn new(work: usize, bytes: usize) -> Self {
-        Self {
-            work: u32::try_from(work).unwrap_or(u32::MAX),
-            bytes: u32::try_from(bytes).unwrap_or(u32::MAX),
-        }
-    }
 }
 
 impl From<QueuedPacket> for QueueEntry {
     fn from(packet: QueuedPacket) -> Self {
         Self {
             packet,
-            cost: PacketCost::default(),
+            work: 0,
+            bytes: 0,
         }
     }
 }
@@ -69,9 +57,10 @@ impl OutboundQueue {
     pub(crate) fn pop_packet(&mut self) -> Option<QueueEntry> {
         self.next_packet()?;
         let entry = self.packets.pop_front()?;
-        self.work = self.work.saturating_sub(entry.cost.work as usize);
-        self.planned_bytes = self.planned_bytes.saturating_sub(entry.cost.bytes as usize);
+        self.work = self.work.saturating_sub(entry.work as usize);
+        self.bytes = self.bytes.saturating_sub(entry.bytes as usize);
         self.planned = self.planned.saturating_sub(1);
+        self.measured = self.measured.saturating_sub(1);
         Some(entry)
     }
 
@@ -84,7 +73,8 @@ impl OutboundQueue {
         self.packets.clear();
         self.planned = 0;
         self.work = 0;
-        self.planned_bytes = 0;
+        self.measured = 0;
+        self.bytes = 0;
         self.finish_write();
         kick.map(|entry| entry.packet)
     }
@@ -105,8 +95,8 @@ impl OutboundQueue {
         self.scenery.place_of(kind)
     }
 
-    pub(crate) fn hold_scenery(&mut self, place: SceneryPlace, packet: QueuedPacket) {
-        self.scenery.hold(place, packet);
+    pub(crate) fn hold_scenery(&mut self, place: SceneryPlace, packet: QueuedPacket, bytes: usize) {
+        self.scenery.hold(place, packet, bytes);
     }
 
     pub(crate) fn is_scenery_full(&self) -> bool {
@@ -151,16 +141,15 @@ impl OutboundQueue {
         self.packets.len() > self.planned
     }
 
-    pub(crate) fn plan(&mut self, mut cost_of: impl FnMut(&QueuedPacket) -> PacketCost) {
+    pub(crate) fn plan(&mut self, mut work_of: impl FnMut(&QueuedPacket) -> usize) {
         let last = self.planned.checked_sub(1);
         let last = last.and_then(|last| self.packets.get(last));
         if last.is_some_and(|last| last.packet.is_barrier()) {
             return;
         }
         for entry in self.packets.iter_mut().skip(self.planned) {
-            entry.cost = cost_of(&entry.packet);
-            self.work = self.work.saturating_add(entry.cost.work as usize);
-            self.planned_bytes = self.planned_bytes.saturating_add(entry.cost.bytes as usize);
+            entry.work = u32::try_from(work_of(&entry.packet)).unwrap_or(u32::MAX);
+            self.work = self.work.saturating_add(entry.work as usize);
             self.planned = self.planned.saturating_add(1);
             if entry.packet.is_barrier() {
                 break;
@@ -172,16 +161,20 @@ impl OutboundQueue {
         self.work
     }
 
-    pub(crate) fn held_bytes(&self, bytes_of: impl Fn(&QueuedPacket) -> usize) -> usize {
+    pub(crate) fn measure(&mut self, bytes_of: impl Fn(&QueuedPacket) -> usize) {
+        for entry in self.packets.iter_mut().skip(self.measured) {
+            entry.bytes = u32::try_from(bytes_of(&entry.packet)).unwrap_or(u32::MAX);
+            self.bytes = self.bytes.saturating_add(entry.bytes as usize);
+        }
+        self.measured = self.packets.len();
+    }
+
+    pub(crate) fn held_bytes(&self) -> usize {
         if self.planned == 0 {
             return 0;
         }
         let entries = self.packets.len().saturating_mul(size_of::<QueueEntry>());
-        let unplanned = self.iter().skip(self.planned).map(bytes_of);
-        unplanned.fold(
-            entries.saturating_add(self.planned_bytes),
-            usize::saturating_add,
-        )
+        entries.saturating_add(self.bytes)
     }
 
     pub(crate) fn finish_write(&mut self) {

@@ -9,7 +9,18 @@ use bevy_ecs::world::World;
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct OutboundFlush;
 
-pub type BridgeFrames = SharedFrames<Transform>;
+#[derive(Resource, Default)]
+pub struct BridgeFrames {
+    pub(crate) shared: SharedFrames<Transform>,
+    pub(crate) open: Vec<OpenFrames>,
+}
+
+impl BridgeFrames {
+    #[must_use]
+    pub fn size(&self) -> SharedFramesSize {
+        self.shared.size()
+    }
+}
 
 #[derive(Resource, Default)]
 pub struct PendingConnections {
@@ -17,7 +28,6 @@ pub struct PendingConnections {
     pub(crate) visiting: EntityIndexSet,
     pub(crate) leaving: EntityIndexSet,
     pub(crate) waiting: EntityIndexMap<PacketKey>,
-    pub(crate) open_frames: Vec<OpenFrames>,
     pub(crate) ended_sources: Vec<PacketKey>,
     pub(crate) rows: RowForms,
     pub(crate) scratch: DispatchScratch,
@@ -106,7 +116,7 @@ pub fn run_outbound_flush(world: &mut World) {
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, WakingTask};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_network::{MadeFrames, PacketKey, PlannedForms, SharedFrames};
+use mcrs_minecraft_network::{MadeFrames, PacketKey, PlannedForms, SharedFrames, SharedFramesSize};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, write_raw_record, write_record};
@@ -473,9 +483,9 @@ fn push_to_connection(
         return;
     };
     if let Some(place) = kind.and_then(|kind| queue.place_of(kind)) {
-        let bytes = packet.byte_len();
+        let bytes = packet.byte_len(&pending.batches);
         pending.report(session, SceneryReport::Held { place, bytes });
-        queue.hold_scenery(place, packet);
+        queue.hold_scenery(place, packet, bytes);
         if queue.is_scenery_full() {
             pending.list(connection, &queue);
             queue.release_all();
