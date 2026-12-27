@@ -168,7 +168,7 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
         ),
     ];
     for (name, hovers, mut text, expected, dropped) in table {
-        assert_eq!(hovers.tree(&mut text), dropped, "{name}");
+        assert_eq!(hovers.tree(Direction::Down, &mut text), dropped, "{name}");
         assert_eq!(text, expected, "{name}");
     }
 }
@@ -196,7 +196,7 @@ fn a_text_with_nothing_to_map_stays_as_it_is() {
     ];
     for (name, text) in table {
         let mut mapped = text.clone();
-        assert_eq!(hovers(keep).tree(&mut mapped), 0, "{name}");
+        assert_eq!(hovers(keep).tree(Direction::Down, &mut mapped), 0, "{name}");
         assert_eq!(mapped, text, "{name}");
     }
 }
@@ -220,7 +220,7 @@ fn an_atlas_of_the_table_takes_its_substitute() {
     ];
     for (name, atlas, expected) in table {
         let mut text = sprite(atlas);
-        hovers(keep).tree(&mut text);
+        hovers(keep).tree(Direction::Down, &mut text);
         assert_eq!(text, sprite(expected), "{name}");
     }
 }

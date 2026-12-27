@@ -189,10 +189,15 @@ impl NbtRules {
         Ok(lost)
     }
 
-    pub fn tree(&self, text: &mut NbtTag) -> u64 {
-        let mut lost = 0;
-        self.walk(text, &mut lost);
-        lost
+    pub fn tree(&self, hop: Direction, text: &mut NbtTag) -> u64 {
+        match hop {
+            Direction::Down => {
+                let mut lost = 0;
+                self.walk(text, &mut lost);
+                lost
+            }
+            Direction::Up => self.up_forms(text),
+        }
     }
 
     pub(crate) fn optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
@@ -451,7 +456,7 @@ impl NbtRules {
     #[must_use]
     pub fn json(&self, text: &mut NbtTag) -> Option<u64> {
         remove_hovers(text, HOVER_EVENT);
-        let lost = self.tree(text);
+        let lost = self.tree(Direction::Down, text);
         *text = NbtTag::String(text_to_json(text).ok()?);
         Some(lost)
     }
@@ -498,17 +503,11 @@ impl NbtRules {
         })
     }
 
-    pub(crate) fn convert_debug_stick(
-        &self,
-        hop: Direction,
-        state: &mut NbtTag,
-    ) -> Result<u64, Refused> {
+    pub(crate) fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
         let place = Some(Place::Component(DataComponentType::DebugStickState));
-        self.convert(hop, place, state)
-    }
-
-    pub(crate) fn filter_debug_stick(&self, state: &mut NbtTag) -> u64 {
-        filter_debug_stick(self.keys, self.blocks, Direction::Down, state, |_, _| {})
+        let converted = self.convert(hop, place, state)?;
+        let filtered = filter_debug_stick(self.keys, self.blocks, hop, state, |_, _| {});
+        Ok(converted.saturating_add(filtered))
     }
 
     pub(crate) fn convert(
@@ -593,7 +592,7 @@ impl NbtRules {
         scan.value(&mut payload, kind).is_none()
     }
 
-    pub fn up_forms(&self, tag: &mut NbtTag) -> u64 {
+    fn up_forms(&self, tag: &mut NbtTag) -> u64 {
         let mut lost = 0u64;
         match tag {
             NbtTag::List(list) => {
@@ -1015,7 +1014,7 @@ impl SavedSink for Walker<'_> {
                 self.lose(lost);
             }
             (Direction::Up, TextForm::Nbt) => {
-                let lost = self.rules.up_forms(text);
+                let lost = self.rules.tree(Direction::Up, text);
                 self.lose(lost);
             }
         }
@@ -1066,19 +1065,16 @@ impl SavedSink for Walker<'_> {
         if let TextForm::Json { components, .. } = self.rules.texts {
             self.json = component.is_some_and(|component| components.contains(&component));
         }
-        let converted = self
-            .rules
-            .convert(self.hop, component.map(Place::Component), value);
+        let stick = component == Some(DataComponentType::DebugStickState);
+        let converted = if stick && self.rules.finish.is_none() {
+            self.rules.debug_stick(self.hop, value)
+        } else {
+            self.rules
+                .convert(self.hop, component.map(Place::Component), value)
+        };
         self.lose(converted.map_err(|Refused| ShapeError::Malformed)?);
         if self.hop == Direction::Down && component == Some(DataComponentType::TooltipDisplay) {
             self.rules.hidden_components(value);
-        }
-        if self.hop == Direction::Down
-            && component == Some(DataComponentType::DebugStickState)
-            && self.rules.finish.is_none()
-        {
-            let lost = self.rules.filter_debug_stick(value);
-            self.lose(lost);
         }
         Ok(())
     }
@@ -1227,6 +1223,27 @@ impl SoundRule {
     }
 }
 
+pub const TEXT_FIELDS: [&str; 12] = [
+    "minecraft:custom_name",
+    "minecraft:item_name",
+    "CustomName",
+    "description",
+    "title",
+    "author",
+    "style",
+    "LastOutput",
+    "error_message",
+    TEXT,
+    TRANSLATE,
+    "fallback",
+];
+pub const TEXT_LISTS: [&str; 2] = ["messages", "filtered_messages"];
+
+#[must_use]
+pub fn holds_text(fields: &[&str], name: &str) -> bool {
+    fields.iter().any(|field| same_key(field, name))
+}
+
 pub struct KeyWalk<H: Copy> {
     pub keys: fn(H, &mut String),
     pub hint: fn(&str) -> H,
@@ -1290,8 +1307,8 @@ impl<H: Copy> KeyWalk<H> {
         }
         let hint = (self.hint)(name);
         match child {
-            NbtTag::String(_) if name == TEXT || name == TRANSLATE => return 0,
-            NbtTag::List(list) if name == WITH => {
+            NbtTag::String(_) if holds_text(&TEXT_FIELDS, name) => return 0,
+            NbtTag::List(list) if name == WITH || holds_text(&TEXT_LISTS, name) => {
                 return list
                     .iter_mut()
                     .filter(|child| !matches!(child, NbtTag::String(_)))
@@ -1358,8 +1375,8 @@ pub struct CompoundWalk<H: Copy, C = ()> {
 }
 
 impl<H: Copy> CompoundWalk<H> {
-    pub fn tag(&self, rules: &NbtRules, tag: &mut NbtTag, hint: H) -> u64 {
-        self.tag_in(rules, tag, hint, &mut ())
+    pub fn tag(&self, rules: &NbtRules, hop: Direction, tag: &mut NbtTag, hint: H) -> u64 {
+        self.tag_in(rules, hop, tag, hint, &mut ())
     }
 
     pub fn compound(&self, rules: &NbtRules, compound: &mut NbtCompound) -> u64 {
@@ -1368,10 +1385,20 @@ impl<H: Copy> CompoundWalk<H> {
 }
 
 impl<H: Copy, C> CompoundWalk<H, C> {
-    pub fn tag_in(&self, rules: &NbtRules, tag: &mut NbtTag, hint: H, context: &mut C) -> u64 {
-        self.keys.tag(tag, hint, &mut |compound| {
-            self.compound_in(rules, compound, context)
-        })
+    pub fn tag_in(
+        &self,
+        rules: &NbtRules,
+        hop: Direction,
+        tag: &mut NbtTag,
+        hint: H,
+        context: &mut C,
+    ) -> u64 {
+        match hop {
+            Direction::Down => self.keys.tag(tag, hint, &mut |compound| {
+                self.compound_in(rules, compound, context)
+            }),
+            Direction::Up => rules.up_forms(tag),
+        }
     }
 
     pub(crate) fn compound_in(

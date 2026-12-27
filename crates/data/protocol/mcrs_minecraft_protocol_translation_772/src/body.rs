@@ -68,7 +68,7 @@ static WALK: CompoundWalk<()> = CompoundWalk {
 };
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, tag, ())
+    WALK.tag(&HOVERS, Direction::Down, tag, ())
 }
 
 fn int_or_hyphenated_uuid(value: Option<&NbtTag>) -> bool {

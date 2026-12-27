@@ -315,7 +315,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
 fn older_forms(compound: NbtCompound, lost: &mut u64) -> NbtCompound {
     let mut tag = NbtTag::Compound(compound);
-    *lost = lost.saturating_add(HOVERS.up_forms(&mut tag));
+    *lost = lost.saturating_add(HOVERS.tree(Direction::Up, &mut tag));
     match tag {
         NbtTag::Compound(compound) => compound,
         _ => NbtCompound::new(),

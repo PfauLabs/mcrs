@@ -747,6 +747,12 @@ fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
     let chest = |stack: &NbtTag| {
         let mut compound = NbtCompound::new();
         compound.put("Items", NbtTag::List(vec![stack.clone()]));
+        let name = NbtTag::from("minecraft:poplar_boat");
+        compound.put("CustomName", name.clone());
+        let mut side = NbtCompound::new();
+        side.put("messages", NbtTag::List(vec![name.clone()]));
+        side.put("filtered_messages", NbtTag::List(vec![name]));
+        compound.put("front_text", NbtTag::Compound(side));
         compound
     };
     let stand = |stack: &NbtTag| {

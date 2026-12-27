@@ -373,11 +373,11 @@ pub(crate) fn down_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
 
 pub(crate) fn up_tag(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
     walk_up(tag);
-    hovers.up_forms(tag)
+    WALK.tag(hovers, Direction::Up, tag, Preferred::Item)
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag, hint: Preferred) -> u64 {
-    WALK.tag(hovers, tag, hint)
+    WALK.tag(hovers, Direction::Down, tag, hint)
 }
 
 fn preferred(field: &str) -> Preferred {

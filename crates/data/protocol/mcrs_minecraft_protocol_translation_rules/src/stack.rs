@@ -951,14 +951,12 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             |_| true,
             |compound| {
                 let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-                let converted = match rules.convert_debug_stick(Direction::Down, &mut tag) {
-                    Ok(lost) => lost,
-                    Err(Refused) => {
+                let lost = rules
+                    .debug_stick(Direction::Down, &mut tag)
+                    .unwrap_or_else(|Refused| {
                         rejected = true;
                         0
-                    }
-                };
-                let lost = converted.saturating_add(rules.filter_debug_stick(&mut tag));
+                    });
                 if let NbtTag::Compound(state) = tag {
                     *compound = state;
                 }
@@ -1014,7 +1012,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let (from, to) = (self.remaps.from, self.remaps.to);
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
-            let converted = rules.convert_debug_stick(hop, &mut tag);
+            let converted = rules.debug_stick(hop, &mut tag);
             converted.map_err(|Refused| self.fail(TranslateError::Internal))?;
             self.replace_changed(nbt.at, nbt.rest, &tag)?;
             return Ok(SavedNbt::Kept);
@@ -1091,7 +1089,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             return Ok(());
         }
         let mut tag = self.saved_tag(text)?;
-        let lost = rules.up_forms(&mut tag);
+        let lost = rules.tree(Direction::Up, &mut tag);
         self.count(lost);
         self.replace_changed(text.at, text.rest, &tag)
     }

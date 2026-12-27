@@ -1,7 +1,7 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_6;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema, source_only_sound};
 
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, KeyWalk, NbtRules, ObjectContent, Side, TextForm, child_mut, direct_sound,
@@ -53,5 +53,5 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, tag, ())
+    WALK.tag(&HOVERS, Direction::Down, tag, ())
 }

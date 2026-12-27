@@ -6,27 +6,15 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
 use mcrs_minecraft_protocol_translation_rules::{
     CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, Side, SoundIdKey,
-    SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut, drop_source_only_effects,
-    names_source_only_attribute, retain_counted, same_key, substitute_key,
+    SoundRule, TEXT_FIELDS, TEXT_LISTS, TextForm, ValueRule, attribute_modifiers, child_mut,
+    drop_source_only_effects, holds_text, names_source_only_attribute, retain_counted, same_key,
+    substitute_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
 const ATTRIBUTE_MODIFIERS: &str = "minecraft:attribute_modifiers";
 const SHEARING_SOUND: &str = "shearing_sound";
-const LISTS_OF_TEXTS: [&str; 2] = ["messages", "filtered_messages"];
-const TEXTS: [&str; 10] = [
-    "minecraft:custom_name",
-    "minecraft:item_name",
-    "CustomName",
-    "description",
-    "title",
-    "author",
-    "style",
-    "LastOutput",
-    "error_message",
-    "text",
-];
 const KEPT: [&str; 5] = [
     "minecraft:custom_data",
     "minecraft:entity_data",
@@ -34,7 +22,6 @@ const KEPT: [&str; 5] = [
     "minecraft:bucket_entity_data",
     "minecraft:bees",
 ];
-const STRINGS_OF_TEXTS: [&str; 2] = ["translate", "fallback"];
 const ENCHANTMENT: &str = "minecraft:enchantment";
 
 static WALK: CompoundWalk<()> = CompoundWalk {
@@ -94,13 +81,13 @@ pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
 }
 
 fn field(hovers: &NbtRules, name: &str, child: &mut NbtTag) -> Option<u64> {
-    if KEPT.iter().any(|kept| same_key(kept, name)) || STRINGS_OF_TEXTS.contains(&name) {
+    if KEPT.iter().any(|kept| same_key(kept, name)) {
         return Some(0);
     }
-    if TEXTS.iter().any(|text| same_key(text, name)) {
-        return Some(hovers.tree(child));
+    if holds_text(&TEXT_FIELDS, name) {
+        return Some(hovers.tree(Direction::Down, child));
     }
-    if LISTS_OF_TEXTS.iter().any(|list| same_key(list, name)) {
+    if holds_text(&TEXT_LISTS, name) {
         return Some(texts(hovers, child));
     }
     None
@@ -116,13 +103,13 @@ fn texts(hovers: &NbtRules, list: &mut NbtTag) -> u64 {
     let NbtTag::List(texts) = list else {
         return 0;
     };
-    texts
-        .iter_mut()
-        .fold(0u64, |lost, text| lost.saturating_add(hovers.tree(text)))
+    texts.iter_mut().fold(0u64, |lost, text| {
+        lost.saturating_add(hovers.tree(Direction::Down, text))
+    })
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, tag, ())
+    WALK.tag(&HOVERS, Direction::Down, tag, ())
 }
 
 fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {

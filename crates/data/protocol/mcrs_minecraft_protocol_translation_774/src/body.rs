@@ -251,7 +251,7 @@ fn attributes(tag: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, tag, ())
+    WALK.tag(&HOVERS, Direction::Down, tag, ())
 }
 
 fn predicates_down(_: &NbtRules, predicates: &mut NbtCompound) -> u64 {

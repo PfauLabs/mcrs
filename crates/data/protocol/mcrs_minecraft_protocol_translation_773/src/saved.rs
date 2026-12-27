@@ -56,12 +56,9 @@ fn consumable(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
 }
 
 fn named(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(match hop {
-        Direction::Up => HOVERS.up_forms(value),
-        Direction::Down => keys(&HOVERS, value),
-    })
+    Ok(WALK.tag(&HOVERS, hop, value, ()))
 }
 
 pub(crate) fn keys(hovers: &NbtRules, tag: &mut NbtTag) -> u64 {
-    WALK.tag(hovers, tag, ())
+    WALK.tag(hovers, Direction::Down, tag, ())
 }

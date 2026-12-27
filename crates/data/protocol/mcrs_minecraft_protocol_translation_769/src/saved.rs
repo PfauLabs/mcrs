@@ -84,7 +84,7 @@ pub(crate) fn compound(compound: &mut NbtCompound) -> u64 {
     let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
         lost = lost.saturating_add(match name.as_str() {
-            name if TEXTS.contains(&name) => HOVERS.tree(child),
+            name if TEXTS.contains(&name) => HOVERS.tree(Direction::Down, child),
             name => WALK.child(name, child, &mut self::compound),
         });
     }

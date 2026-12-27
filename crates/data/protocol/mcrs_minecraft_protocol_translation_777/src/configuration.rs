@@ -109,10 +109,7 @@ fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Resu
 }
 
 fn by_value(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(match hop {
-        Direction::Up => HOVERS.up_forms(value),
-        Direction::Down => saved(value),
-    })
+    Ok(walked(hop, value))
 }
 
 fn empty_sound(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
@@ -305,9 +302,14 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    walked(Direction::Down, tag)
+}
+
+fn walked(hop: Direction, tag: &mut NbtTag) -> u64 {
     let mut removed = Removed::default();
-    rewrite(tag, &mut removed);
-    removed.attributes.saturating_add(removed.components)
+    let lost = WALK.tag_in(&HOVERS, hop, tag, KeyField::Other, &mut removed);
+    lost.saturating_add(removed.attributes)
+        .saturating_add(removed.components)
 }
 
 fn release(
@@ -363,7 +365,7 @@ static WALK: CompoundWalk<KeyField, Removed> = CompoundWalk {
 };
 
 fn rewrite(tag: &mut NbtTag, removed: &mut Removed) {
-    let lost = WALK.tag_in(&HOVERS, tag, KeyField::Other, removed);
+    let lost = WALK.tag_in(&HOVERS, Direction::Down, tag, KeyField::Other, removed);
     removed.components = removed.components.saturating_add(lost);
 }
 

@@ -141,14 +141,11 @@ fn difficulty(tag: &mut NbtTag) {
 }
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, tag, ())
+    WALK.tag(&HOVERS, Direction::Down, tag, ())
 }
 
 fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(match hop {
-        Direction::Up => HOVERS.up_forms(value),
-        Direction::Down => keys(value),
-    })
+    Ok(WALK.tag(&HOVERS, hop, value, ()))
 }
 
 fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
