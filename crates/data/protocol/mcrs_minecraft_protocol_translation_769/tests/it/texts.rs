@@ -139,6 +139,14 @@ fn a_text_of_a_creative_stack_gets_the_newer_events() {
         removed("suggest_command", "a§b"),
         removed("open_url", "file:/a"),
         removed("open_file", "/a"),
+        Case {
+            newer: r#"{"text": "t"}"#.to_string(),
+            older: r#"{"text": "t", "hoverEvent": {"action": "show_entity", "contents": {
+                "type": "minecraft:cow"
+            }}}"#
+                .to_string(),
+            lost: 1,
+        },
         click(&page(1), &older_page("0")),
         click(&page(1), &older_page("x")),
         case(

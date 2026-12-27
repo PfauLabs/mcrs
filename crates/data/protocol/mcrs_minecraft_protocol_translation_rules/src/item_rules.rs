@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
+use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 
 use crate::chunk::{child_mut, retain_counted};
 
@@ -22,10 +22,8 @@ pub fn source_only_in(layouts: Option<LayoutPair>, table: KeyTable, key: &str) -
     let Some(pair) = layouts else {
         return false;
     };
-    let (Some(newer), Some(older)) = (pair.newer.keys(table), pair.older.keys(table)) else {
-        return false;
-    };
-    source_only(newer, older, key)
+    let keys = |layouts: &Layouts| layouts.keys(table).unwrap_or_default();
+    source_only(keys(pair.newer), keys(pair.older), key)
 }
 
 fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
