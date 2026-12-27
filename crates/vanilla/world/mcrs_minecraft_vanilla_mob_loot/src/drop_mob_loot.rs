@@ -1,3 +1,4 @@
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use bevy_ecs::message::MessageReader;
@@ -17,6 +18,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_entity::{Cause, ItemEntity};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{LootContext, LootInputs};
 use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
 use mcrs_minecraft_predicate::DamageSource;
@@ -26,23 +28,23 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
 use mcrs_voxel::BlockPos;
 
+use crate::death_loot_table::{DeathLootTable, death_loot_table};
 use crate::mob_loot_drop::MobLootDrop;
-use crate::mob_loot_tables::MobLootTables;
 use crate::mob_loot_world::{MobLootWorld, Subject};
 
 pub(crate) fn drop_mob_loot(
     mut deaths: MessageReader<Died>,
     rules: Option<Res<GameRules>>,
-    tables: Res<Baked<MobLootTables>>,
     loot: Res<Baked<BakedLoot>>,
     registries: Res<CurrentRegistries>,
     seed: Res<WorldSeed>,
     time: Res<GameTime>,
     index: Res<EntityIndex>,
-    mobs: Query<(&EntityUuid, &EntityType), With<Mob>>,
+    mobs: Query<(&EntityUuid, &EntityType, Option<&DeathLootTable>), With<Mob>>,
     subjects: Query<Subject>,
     mut scratch: Local<LootScratch>,
     mut rolled: Local<Vec<Option<ItemStack>>>,
+    mut name: Local<String>,
     mut commands: Commands,
 ) {
     if !rules.is_none_or(|rules| rules.is_on(GameRule::MobDrops)) {
@@ -52,11 +54,15 @@ pub(crate) fn drop_mob_loot(
     let damage_types = registries
         .entries::<DamageType>()
         .map_or(0, |entries| entries.len());
+    let tables = registries.entries::<LootTable>();
     for death in deaths.read() {
-        let Ok((&uuid, &entity_type)) = mobs.get(death.target) else {
+        let Ok((&uuid, &entity_type, chosen)) = mobs.get(death.target) else {
             continue;
         };
-        let Some(table) = tables.table(entity_type) else {
+        let Some(table) = tables
+            .as_ref()
+            .and_then(|tables| death_loot_table(tables, entity_type, chosen, &mut name))
+        else {
             continue;
         };
         let Some(mut context) = LootContext::try_new(ContextKeySet::Entity) else {

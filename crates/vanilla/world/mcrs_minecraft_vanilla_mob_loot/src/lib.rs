@@ -2,12 +2,12 @@
 
 extern crate alloc;
 
+mod death_loot_table;
 mod drop_mob_loot;
 mod mob_loot_drop;
 mod mob_loot_plugin;
-mod mob_loot_tables;
 mod mob_loot_world;
 
+pub use death_loot_table::DeathLootTable;
 pub use mob_loot_drop::MobLootDrop;
 pub use mob_loot_plugin::MobLootPlugin;
-pub use mob_loot_tables::MobLootTables;

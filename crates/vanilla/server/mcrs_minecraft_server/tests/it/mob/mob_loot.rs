@@ -25,7 +25,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_loot::MobLootDrop;
+use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, MobLootDrop};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
@@ -38,28 +38,39 @@ type Stacked = (Item, u8, u8);
 
 struct Case {
     kind: &'static str,
+    table: Option<&'static str>,
     drops: &'static [Stacked],
 }
 
-const CASES: [Case; 5] = [
+const CASES: [Case; 6] = [
+    Case {
+        kind: "minecraft:warden",
+        table: Some("minecraft:entities/pig"),
+        drops: &[(Item::Porkchop, 1, 3)],
+    },
     Case {
         kind: "minecraft:pig",
+        table: None,
         drops: &[(Item::Porkchop, 1, 3)],
     },
     Case {
         kind: "minecraft:cow",
+        table: None,
         drops: &[(Item::Leather, 0, 2), (Item::Beef, 1, 3)],
     },
     Case {
         kind: "minecraft:sheep",
+        table: None,
         drops: &[(Item::Mutton, 1, 2)],
     },
     Case {
         kind: "minecraft:chicken",
+        table: None,
         drops: &[(Item::Feather, 0, 2), (Item::Chicken, 1, 1)],
     },
     Case {
         kind: "minecraft:warden",
+        table: None,
         drops: &[(Item::SculkCatalyst, 1, 1)],
     },
 ];
@@ -101,13 +112,23 @@ fn start(cancelled: bool) -> (PlayServer, Entity) {
     (server, operator)
 }
 
-fn kill(server: &mut PlayServer, operator: Entity, kind: &str) {
+fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&str>) {
     replies(
         server,
         operator,
         &format!("summon {kind} 8 64 8 {{UUID:[I;9,9,9,9]}}"),
     );
     server.ticks(operator, 2);
+    if let Some(table) = table {
+        let world = server.world_in(server.dim);
+        let mob = world
+            .query_filtered::<Entity, With<Mob>>()
+            .single(world)
+            .unwrap();
+        world
+            .entity_mut(mob)
+            .insert(DeathLootTable(table.parse().unwrap()));
+    }
     replies(
         server,
         operator,
@@ -128,7 +149,7 @@ fn dropped(world: &mut World) -> Vec<(Item, u8)> {
 fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     for case in &CASES {
         let (mut server, operator) = start(false);
-        kill(&mut server, operator, case.kind);
+        kill(&mut server, operator, case.kind, case.table);
         let dropped = dropped(server.world_in(server.dim));
         let mut matched = 0;
         for &(item, least, most) in case.drops {
@@ -153,7 +174,7 @@ fn a_cancelled_drop_and_a_false_game_rule_spawn_nothing() {
     ] {
         let (mut server, operator) = start(cancelled);
         replies(&mut server, operator, setup);
-        kill(&mut server, operator, "minecraft:chicken");
+        kill(&mut server, operator, "minecraft:chicken", None);
         assert_eq!(dropped(server.world_in(server.dim)), [], "{setup}");
     }
 }
@@ -163,7 +184,7 @@ fn a_death_by_a_command_in_a_pause_still_drops() {
     let (mut server, operator) = start(false);
     set_host(&mut server, PauseWish::Pause);
     server.ticks(operator, 2);
-    kill(&mut server, operator, "minecraft:chicken");
+    kill(&mut server, operator, "minecraft:chicken", None);
     server.ticks(operator, 3);
     set_host(&mut server, PauseWish::Run);
     server.ticks(operator, 3);

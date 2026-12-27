@@ -13416,7 +13416,6 @@ dependencies = [
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
  "mcrs_minecraft_loot_table",
- "mcrs_minecraft_loot_table_bake",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_random",

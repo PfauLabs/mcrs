@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_damage::{DamageSet, Died};
 use mcrs_minecraft_loot_table::BakedLoot;
 
 use crate::drop_mob_loot::drop_mob_loot;
-use crate::mob_loot_tables::MobLootTables;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MobLootPlugin;
@@ -16,11 +15,7 @@ impl Plugin for MobLootPlugin {
         app.add_message::<Died>().add_systems(
             FixedUpdate,
             drop_mob_loot
-                .run_if(
-                    resource_exists::<Baked<MobLootTables>>
-                        .and_then(resource_exists::<Baked<BakedLoot>>)
-                        .and_then(on_message::<Died>),
-                )
+                .run_if(resource_exists::<Baked<BakedLoot>>.and_then(on_message::<Died>))
                 .in_set(DamageSet::Report),
         );
     }
