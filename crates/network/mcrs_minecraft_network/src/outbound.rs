@@ -26,37 +26,8 @@ use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
 #[derive(Debug)]
-struct Records {
-    bytes: Bytes,
-    deflated: Option<usize>,
-}
-
-impl Records {
-    fn unmeasured(bytes: Bytes) -> Self {
-        Self {
-            bytes,
-            deflated: None,
-        }
-    }
-
-    fn deflated_len(&self, compression: CompressionThreshold) -> usize {
-        if let Some(deflated) = self.deflated {
-            return deflated;
-        }
-        if !compression.compresses(self.bytes.len()) {
-            return 0;
-        }
-        record_packets(&self.bytes)
-            .flatten()
-            .map(<[u8]>::len)
-            .filter(|&len| compression.compresses(len))
-            .sum()
-    }
-}
-
-#[derive(Debug)]
 enum OutboundPart {
-    Packets(Records),
+    Packets(Bytes),
     Shared(Bytes),
     Framed {
         frames: Bytes,
@@ -74,10 +45,10 @@ enum OutboundPart {
 impl OutboundPart {
     fn len(&self) -> usize {
         match self {
-            Self::Packets(records) => records.bytes.len(),
-            Self::Shared(bytes) | Self::Fact(bytes) | Self::Framed { frames: bytes, .. } => {
-                bytes.len()
-            }
+            Self::Packets(bytes)
+            | Self::Shared(bytes)
+            | Self::Fact(bytes)
+            | Self::Framed { frames: bytes, .. } => bytes.len(),
             Self::Headed(head, body) => head.bytes().len().saturating_add(body.compressed_len()),
             Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
@@ -372,9 +343,7 @@ impl<T: FrameTransform> WriterQueue<T> {
                     self.append_frame(frame, id);
                     continue;
                 }
-                PreparedPart::Records(records) => {
-                    OutboundPart::Packets(Records::unmeasured(records))
-                }
+                PreparedPart::Records(records) => OutboundPart::Packets(records),
                 PreparedPart::Fact(fact) => OutboundPart::Fact(fact),
             };
             self.push(part);
@@ -413,9 +382,7 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_framed(&mut self, found: &FoundFrame<T::Tally>) {
         self.close_records();
         if !found.facts.is_empty() {
-            self.push(OutboundPart::Packets(Records::unmeasured(
-                found.facts.clone(),
-            )));
+            self.push(OutboundPart::Packets(found.facts.clone()));
         }
         self.push(OutboundPart::Framed {
             frames: found.frames.clone(),
@@ -427,7 +394,7 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_translated_records(&mut self, records: Bytes) {
         if !records.is_empty() {
             self.close_records();
-            self.push(OutboundPart::Packets(Records::unmeasured(records)));
+            self.push(OutboundPart::Packets(records));
         }
         self.push_fact();
     }
@@ -453,19 +420,8 @@ impl<T: FrameTransform> WriterQueue<T> {
     }
 
     fn defer(&mut self, records: Bytes) -> usize {
-        let mut count = 0_usize;
-        let mut deflated = 0_usize;
-        for packet in record_packets(&records) {
-            count = count.saturating_add(1);
-            let len = packet.map_or(0, <[u8]>::len);
-            if self.compression.compresses(len) {
-                deflated = deflated.saturating_add(len);
-            }
-        }
-        let records = (!records.is_empty()).then_some(OutboundPart::Packets(Records {
-            bytes: records,
-            deflated: Some(deflated),
-        }));
+        let count = record_packets(&records).count();
+        let records = (!records.is_empty()).then_some(OutboundPart::Packets(records));
         let fact = self.transform.take_outbound_fact().map(OutboundPart::Fact);
         for part in [records, fact].into_iter().flatten() {
             self.deferred_bytes = self.deferred_bytes.saturating_add(part.len());
@@ -616,7 +572,7 @@ impl<T> WriterQueue<T> {
             } else {
                 self.records.split().freeze()
             };
-            self.push(OutboundPart::Packets(Records::unmeasured(records)));
+            self.push(OutboundPart::Packets(records));
         }
     }
 
@@ -869,7 +825,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         batch.parts.iter().any(|part| {
             let work = match part {
                 _ if encrypted => part.len(),
-                OutboundPart::Packets(records) => records.deflated_len(compression),
+                OutboundPart::Packets(records) => deflated_len(records, compression),
                 OutboundPart::Shared(packet) if compression.compresses(packet.len()) => {
                     packet.len()
                 }
@@ -902,7 +858,7 @@ impl<T: FrameTransform> FrameWriter<T> {
             }
             let stop = match part {
                 OutboundPart::Packets(records) => {
-                    record_packets(&records.bytes).find_map(|packet| match packet {
+                    record_packets(&records).find_map(|packet| match packet {
                         Ok(packet) => self.append(packet),
                         Err(truncated) => Some(self.refuse(truncated.into())),
                     })
@@ -1150,6 +1106,17 @@ impl<T: FrameTransform> FramingJob<T> {
     }
 }
 
+fn deflated_len(records: &[u8], compression: CompressionThreshold) -> usize {
+    if !compression.compresses(records.len()) {
+        return 0;
+    }
+    record_packets(records)
+        .flatten()
+        .map(<[u8]>::len)
+        .filter(|&len| compression.compresses(len))
+        .sum()
+}
+
 fn append_packet(
     hooked: &mut Option<Hooked>,
     chunks: &mut FrameChunks,
@@ -1293,7 +1260,7 @@ mod tests {
             .parts
             .iter()
             .filter_map(|part| match part {
-                OutboundPart::Packets(records) => Some(records.bytes.clone()),
+                OutboundPart::Packets(records) => Some(records.clone()),
                 _ => None,
             })
             .collect()
