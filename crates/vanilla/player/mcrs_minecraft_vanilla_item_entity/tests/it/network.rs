@@ -1,10 +1,9 @@
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Velocity;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::Rest;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
@@ -315,11 +314,11 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
             .is_some_and(|rest| matches!(rest.state(), RestState::Resting(_)))
     };
     assert!(resting(&app), "the item rests");
-    let rest = *app.world().get::<Body>(item).expect("a motion").state();
-    app.world_mut().write_message(BodyRequest::new(
-        item,
-        BodyWrite::Velocity(DVec3::new(0.1, 0.0, 0.0)),
-    ));
+    let rest = (app.world().entity(item).get_components::<Kinematics>())
+        .expect("a motion")
+        .state();
+    let mut velocity = (app.world_mut().get_mut::<Velocity>(item)).expect("a motion");
+    velocity.0 = DVec3::new(0.1, 0.0, 0.0);
 
     let woken = run_publishing(&mut app, 1);
 

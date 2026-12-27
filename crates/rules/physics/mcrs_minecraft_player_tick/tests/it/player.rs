@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_entity_tick::Side;
@@ -43,7 +43,7 @@ fn tick_with(fixture: &mut TestFixture, state: &PlayerState, input: &PlayerInput
     let mut out = PlayerState::default();
     fixture.actions.clear();
     tick_player(
-        View::new(&fixture.world, &NoBodies, &fixture.tables),
+        View::new(&fixture.world, &NoEntities, &fixture.tables),
         Side::OwnClient,
         state,
         input,

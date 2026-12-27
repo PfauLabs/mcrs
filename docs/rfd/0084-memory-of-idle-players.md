@@ -86,8 +86,8 @@ these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move
 
-The motion pass reads the grid for the pushes between bodies. `LiveBodies` of
-`mcrs_minecraft_engine_body_query` reads it for a placement, an attack and the search for the target
+The motion pass reads the grid for the pushes between bodies. `NearbyEntities` of
+`mcrs_minecraft_engine_entity_query` reads it for a placement, an attack and the search for the target
 of a mob. It reads the grid only for the bodies that are not players: it tests each player at its own
 position ([RFD 58](0058-entity-physics-pass.md)). So a tick builds the grid only when the dimension has a
 living body that is not a player. A tick without one releases the grid and its buffers.

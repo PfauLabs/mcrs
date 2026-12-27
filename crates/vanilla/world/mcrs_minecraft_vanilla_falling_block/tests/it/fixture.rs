@@ -1,4 +1,5 @@
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_entity::Velocity;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -20,7 +21,6 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
-use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, OutboundPlayerPacket, PacketPayload};
@@ -28,9 +28,6 @@ use mcrs_minecraft_engine_dimension::{
     Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodySet;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
@@ -116,7 +113,6 @@ pub fn app(settings: Settings) -> App {
             .chain(),
     )
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
-    .configure_sets(FixedUpdate, BlockSimulationSet.before(BodySet::Requests))
     .init_resource::<EntityIdCounter>()
     .insert_resource(blocks.clone())
     .insert_resource(items.clone())
@@ -244,7 +240,8 @@ pub fn falling_blocks(world: &mut World) -> Vec<(Entity, Falling)> {
 }
 
 pub fn set_velocity(world: &mut World, entity: Entity, velocity: DVec3) {
-    world.write_message(BodyRequest::new(entity, BodyWrite::Velocity(velocity)));
+    let mut stored = world.get_mut::<Velocity>(entity).expect("a falling block");
+    stored.0 = velocity;
 }
 
 pub fn item_kinds(world: &mut World) -> Vec<Kind> {

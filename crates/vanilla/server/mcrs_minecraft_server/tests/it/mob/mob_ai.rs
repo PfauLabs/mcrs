@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
@@ -64,7 +63,7 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) {
 fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.body.position)
+        .map(|mob| mob.state.position)
         .collect()
 }
 
@@ -140,7 +139,7 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
     let velocity = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| mob.body.velocity)
+            .map(|mob| mob.state.velocity)
             .collect::<Vec<DVec3>>()
     };
     let resting = velocity(&mut server);
@@ -185,7 +184,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let positions = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| (mob.id, mob.entity_type, mob.body.position))
+            .map(|mob| (mob.id, mob.entity_type, mob.state.position))
             .collect::<Vec<_>>()
     };
     let rested = positions(&mut server);
@@ -294,10 +293,10 @@ fn ord_009_a_plugin_leads_one_pig_and_another_plugin_stops_it() {
     }
     server.ticks(operator, 6);
     let world = server.world();
-    let mut pigs = world.query_filtered::<(Entity, &Body), With<Mob>>();
+    let mut pigs = world.query_filtered::<(Entity, &Transform), With<Mob>>();
     let mut pigs: Vec<(Entity, DVec3)> = pigs
         .iter(world)
-        .map(|(pig, body)| (pig, body.state().position))
+        .map(|(pig, transform)| (pig, transform.translation))
         .collect();
     pigs.sort_by(|(_, a), (_, b)| a.z.total_cmp(&b.z));
     let [(pet, _), (other, _)] = pigs[..] else {
@@ -313,7 +312,7 @@ fn ord_009_a_plugin_leads_one_pig_and_another_plugin_stops_it() {
         world.get_mut::<Transform>(owner).unwrap().translation = DVec3::new(x, 64.0, 4.5);
         server.ticks(operator, 120);
         let world = server.world();
-        world.get::<Body>(pet).unwrap().state().position
+        world.get::<Transform>(pet).unwrap().translation
     };
     let led = lead_to(&mut server, 13.5);
     assert!(led.x > 9.0, "the pet follows its owner: {led}");

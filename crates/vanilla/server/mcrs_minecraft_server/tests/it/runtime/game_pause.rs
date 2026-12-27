@@ -9,7 +9,8 @@ use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_cells::{AutosaveCadence, AutosavePlugin};
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_host::{
     GamePauseHostPlugin, ServerStateHostPlugin, WorldClockHostPlugin,
 };
@@ -107,9 +108,9 @@ fn snapshot(server: &mut PlayServer) -> Snapshot {
     let game_time = server.app.world().resource::<GameTime>().0;
     let world = server.world();
     let pig = world
-        .query::<&Body>()
+        .query_filtered::<&Transform, With<Contacts>>()
         .iter(world)
-        .map(|body| body.state().position.y)
+        .map(|transform| transform.translation.y)
         .next()
         .expect("the pig exists");
     let item = world

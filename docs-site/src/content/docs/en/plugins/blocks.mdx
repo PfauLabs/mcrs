@@ -78,7 +78,7 @@ The event is a request and changes nothing by itself. `VanillaBlockPlacePlugin` 
 
 An observer handles the event when the packet arrives. It runs the checks that need no target: the reach, the click point, the height limits, an open teleport, the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. For a request that passes, it queues the command `apply_blocks_then` with `BlockTurn::Place`, and the block simulation of the dimension takes its turn.
 
-At that turn, the simulation calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. The entity check reads the current box of each nearby body. The simulation then writes the block, runs the neighbour updates, rolls the drops and removes a replaced block entity. It writes `BlockPlaced` for each changed block and gives a result to the answer system of the caller. The field `changed` of its `TurnReport` counts the blocks that the action itself changed, so it leaves out the neighbour updates: it is 1 for a placed stone, even when the stone changes the fence beside it. A refused placement gives `TurnError::Refused` with the reason, for example `Obstructed` for a body in the way.
+At that turn, the simulation calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. The entity check reads the current box of each nearby entity. The simulation then writes the block, runs the neighbour updates, rolls the drops and removes a replaced block entity. It writes `BlockPlaced` for each changed block and gives a result to the answer system of the caller. The field `changed` of its `TurnReport` counts the blocks that the action itself changed, so it leaves out the neighbour updates: it is 1 for a placed stone, even when the stone changes the fence beside it. A refused placement gives `TurnError::Refused` with the reason, for example `Obstructed` for an entity in the way.
 
 The plugin answers right after. For a changed block it takes one item from the held stack, outside creative mode, and emits the swing. A refusal keeps the item. For a request within reach and the height limits, it then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
 
@@ -98,11 +98,11 @@ To set one block, use `commands.apply_blocks(BlockTurn::set(pos, state))`. It is
 
 ### Reach follows the pose of the player
 
-The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerBody` comes from `mcrs_minecraft_engine_player`; the two functions below come from `mcrs_minecraft_engine_block`:
+The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerShape` comes from `mcrs_minecraft_engine_player_state`; the two functions below come from `mcrs_minecraft_engine_block`:
 
 | Item | What it gives |
 |---|---|
-| `PlayerBody` | A query part with the `Pose` and the attributes of a player. The `dimensions()` of its item give the box and the eye height of the pose, scaled by the attribute `minecraft:scale`. |
+| `PlayerShape` | A query part with the `Pose` and the attributes of a player. The `dimensions()` of its item give the box and the eye height of the pose, scaled by the attribute `minecraft:scale`. |
 | `Dimensions::eye` | The position of the player plus the eye height, so a crouching player has a lower eye. |
 | `reach` | The attribute `minecraft:block_interaction_range` plus 1. A player without attributes gets the base value of the player type. |
 | `in_reach` | Whether the distance from the eye to the nearest point of the block cube is below the limit. |
@@ -233,7 +233,7 @@ app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaFalli
 
 `concrete_pairs` is a `Vec<PackConcretePairs>`, which names the concrete that each concrete powder turns into. The list of the server is private, so you pass your own. The entity motion comes from `VanillaEntityPhysicsPlugin`, which stays in the group.
 
-A falling block is a moving entity. It has the owned components of the motion plugin, such as `Body`, and the `EntityType` that gives its motion row, and one motion pass moves it together with the other entities that are not living, such as items.[^pr797] The falling block plugin adds this kind with the steps that any plugin follows for its own kind of moving entity, and section 6.9 of [docs/physics-architecture.md](https://github.com/PfauLabs/mcrs/blob/main/docs/physics-architecture.md) lists those steps.
+A falling block is a moving entity. It has the motion components, such as `Transform` and `Contacts`, and the `EntityType` that gives its motion row, and one motion pass moves it together with the other entities that are not living, such as items.[^pr797] The falling block plugin adds this kind with the steps that any plugin follows for its own kind of moving entity, and section 6.9 of [docs/physics-architecture.md](https://github.com/PfauLabs/mcrs/blob/main/docs/physics-architecture.md) lists those steps.
 
 ## Not there yet
 

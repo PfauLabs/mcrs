@@ -5,11 +5,9 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
-use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityId;
@@ -81,7 +79,7 @@ impl Errands {
         let pig = self.scene.spawn(
             EntityId(key),
             EntityUuid::from_u128(u128::from(key)),
-            mob_body(Self::block(at).bottom_centre()),
+            mob_start(Self::block(at).bottom_centre()),
             EntityType::Pig,
         );
         let world = self.scene.app.world_mut();
@@ -137,15 +135,8 @@ impl Errands {
         ));
     }
 
-    pub fn write_body(&mut self, pig: Entity, write: BodyWrite) {
-        self.scene
-            .app
-            .world_mut()
-            .write_message(BodyRequest::new(pig, write));
-    }
-
-    pub fn move_player(&mut self, player: Entity, to: DVec3) {
-        if let Some(mut transform) = self.scene.app.world_mut().get_mut::<Transform>(player) {
+    pub fn move_to(&mut self, entity: Entity, to: DVec3) {
+        if let Some(mut transform) = self.scene.app.world_mut().get_mut::<Transform>(entity) {
             let moved = Transform {
                 translation: to,
                 ..*transform
@@ -155,7 +146,7 @@ impl Errands {
     }
 
     pub fn position(&self, pig: Entity) -> Option<DVec3> {
-        self.scene.body(pig).map(|body| body.position)
+        self.scene.state(pig).map(|state| state.position)
     }
 
     pub fn step(&mut self) {

@@ -10,7 +10,7 @@ use crate::subject_attributes::SubjectAttributes;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
-    Body, CrowdTable, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta,
+    CrowdTable, EntityChange, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta,
     ViewerBytes, ViewerId,
 };
 use mcrs_minecraft_entity_key::EntityId;
@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 use std::mem;
 use uuid::Uuid;
 
-const SIGNALS_OF_A_BODY: usize = 8;
+const SIGNALS_OF_AN_ENTITY: usize = 8;
 
 #[derive(Debug, Default)]
 pub struct EntityCodec {
@@ -48,11 +48,11 @@ pub struct EntityCodec {
     restated: Vec<EntityId>,
     signals: BTreeMap<SignalKey, PendingSignal>,
     next_signal: usize,
-    ended_bodies: BTreeMap<EntityId, BodyEnds>,
+    ended_entities: BTreeMap<EntityId, EntityEnds>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct BodyEnds {
+struct EntityEnds {
     first: usize,
     last: usize,
 }
@@ -164,7 +164,7 @@ impl EntityCodec {
                 event,
                 EntityEvent::Hide | EntityEvent::Show | EntityEvent::Respawn | EntityEvent::Despawn
             ) {
-                self.end_body(subject);
+                self.end_entity(subject);
             }
             match event {
                 EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
@@ -191,24 +191,26 @@ impl EntityCodec {
         }
     }
 
-    fn end_body(&mut self, subject: EntityId) {
+    fn end_entity(&mut self, subject: EntityId) {
         let end = self.next_signal;
-        self.ended_bodies
+        self.ended_entities
             .entry(subject)
             .and_modify(|ends| ends.last = end)
-            .or_insert(BodyEnds {
+            .or_insert(EntityEnds {
                 first: end,
                 last: end,
             });
     }
 
-    fn body_start(&self, subject: EntityId) -> usize {
-        self.ended_bodies.get(&subject).map_or(0, |ends| ends.last)
+    fn entity_start(&self, subject: EntityId) -> usize {
+        self.ended_entities
+            .get(&subject)
+            .map_or(0, |ends| ends.last)
     }
 
-    fn hide_gone_bodies(&mut self, table: &CrowdTable) {
-        for &subject in table.changed_bodies() {
-            if table.body(subject) == Body::Gone
+    fn hide_gone_entities(&mut self, table: &CrowdTable) {
+        for &subject in table.changed_entities() {
+            if table.change(subject) == EntityChange::Gone
                 && let Some(state) = self.subjects.get_mut(&subject)
             {
                 state.is_hidden = true;
@@ -304,16 +306,16 @@ impl EntityCodec {
     }
 
     fn make_room(&mut self, subject: EntityId, signal: MobSignal) {
-        let start = self.body_start(subject);
-        let of_body = SignalKey {
+        let start = self.entity_start(subject);
+        let of_entity = SignalKey {
             subject,
             order: start,
         }..=SignalKey {
             subject,
             order: usize::MAX,
         };
-        let waiting = self.signals.range(of_body);
-        if waiting.clone().count() < SIGNALS_OF_A_BODY {
+        let waiting = self.signals.range(of_entity);
+        if waiting.clone().count() < SIGNALS_OF_AN_ENTITY {
             return;
         }
         let kind = mem::discriminant(&signal);
@@ -326,13 +328,13 @@ impl EntityCodec {
 
     fn send_signals(&mut self) {
         self.next_signal = 0;
-        let ended_bodies = mem::take(&mut self.ended_bodies);
+        let ended_entities = mem::take(&mut self.ended_entities);
         for (SignalKey { subject, order }, mut pending) in mem::take(&mut self.signals) {
             let owner = self.subjects.get(&subject).map(|state| state.viewer);
-            let of_last_body = ended_bodies
+            let of_last_entity = ended_entities
                 .get(&subject)
                 .is_some_and(|ends| order < ends.last);
-            let holders = if of_last_body {
+            let holders = if of_last_entity {
                 &[]
             } else {
                 self.holds.holders(subject)
@@ -370,7 +372,10 @@ impl EntityCodec {
                 while signals.next_if(|(key, _)| key.subject == subject).is_some() {}
                 continue;
             }
-            let start = self.ended_bodies.get(&subject).map_or(0, |ends| ends.last);
+            let start = self
+                .ended_entities
+                .get(&subject)
+                .map_or(0, |ends| ends.last);
             table.write(subject, Part::Signals, |bytes| {
                 while let Some((key, pending)) = signals.next_if(|(key, _)| key.subject == subject)
                 {
@@ -403,7 +408,7 @@ impl EntityCodec {
     }
 
     fn last_signals(&mut self, subject: EntityId) -> impl Iterator<Item = Bytes> {
-        let ended = self.ended_bodies.get(&subject).map(|ends| ends.first);
+        let ended = self.ended_entities.get(&subject).map(|ends| ends.first);
         let last = self.signals.range_mut(
             SignalKey { subject, order: 0 }..SignalKey {
                 subject,
@@ -464,7 +469,7 @@ impl ReplicationCodec for EntityCodec {
         self.apply_events(delta);
     }
 
-    fn start_body(&mut self, subject: EntityId) {
+    fn start_entity(&mut self, subject: EntityId) {
         if let Some(state) = self.subjects.get_mut(&subject) {
             state.motion.restart(self.tick);
             state.is_hidden = false;
@@ -473,7 +478,7 @@ impl ReplicationCodec for EntityCodec {
 
     fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
         self.tick = tick;
-        self.hide_gone_bodies(table);
+        self.hide_gone_entities(table);
         self.write_moves(tick, table);
         self.write_signals(table);
         self.write_state(table);
@@ -918,7 +923,7 @@ mod tests {
     }
 
     #[test]
-    fn the_signals_of_a_player_are_records_of_the_body_that_sent_them() {
+    fn the_signals_of_a_player_are_records_of_the_entity_that_sent_them() {
         let swing =
             |recipients| swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event;
         let signal = |signal| EntityEvent::Data(PlayerData::Signal(signal).into());
@@ -1062,7 +1067,7 @@ mod tests {
             let recipients = Recipients::Observers;
             swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event
         };
-        let mut news = |tick, events: Vec<EntityEvent<ReplicationData>>, body| {
+        let mut news = |tick, events: Vec<EntityEvent<ReplicationData>>, change| {
             let events = events.into_iter().map(|event| SubjectEvent {
                 subject: PLAYER,
                 event,
@@ -1070,10 +1075,10 @@ mod tests {
             let events = events.collect();
             codec.apply(tick, &TileDelta { tile, events });
             let mut table = CrowdTable::default();
-            match body {
-                Body::Same => {}
-                Body::Renewed => codec.start_body(PLAYER),
-                Body::Gone => table.change_body(PLAYER, Body::Gone),
+            match change {
+                EntityChange::Same => {}
+                EntityChange::Renewed => codec.start_entity(PLAYER),
+                EntityChange::Gone => table.change_entity(PLAYER, EntityChange::Gone),
             }
             codec.write_news(tick, &mut table);
             finish_by_viewer(&mut codec, tick);
@@ -1086,20 +1091,20 @@ mod tests {
                 .count()
         };
         let gone = vec![step(1.0), swing(), EntityEvent::Hide];
-        assert_eq!(updates(&news(1, gone, Body::Gone)), 0);
+        assert_eq!(updates(&news(1, gone, EntityChange::Gone)), 0);
         for tick in 2..200 {
             let hidden = news(
                 tick,
                 vec![step(tick as f64), swing(), entries(2)],
-                Body::Same,
+                EntityChange::Same,
             );
             assert!(hidden.is_empty(), "tick {tick}");
         }
         let back = vec![step(200.0), EntityEvent::Show];
-        assert_eq!(updates(&news(200, back, Body::Renewed)), 0);
+        assert_eq!(updates(&news(200, back, EntityChange::Renewed)), 0);
 
         let due = (201..).find(|&tick| is_update_due(PLAYER, tick)).unwrap();
-        let shown = news(due, vec![step(200.5), entries(0)], Body::Same);
+        let shown = news(due, vec![step(200.5), entries(0)], EntityChange::Same);
         let id = wire_id(PLAYER);
         let moved = record(&ClientboundMoveEntityPos {
             entity_id: id,
@@ -1130,7 +1135,7 @@ mod tests {
             EntityEvent::Show,
         ];
         publish_player(&mut codec, 1, &events);
-        codec.start_body(PLAYER);
+        codec.start_entity(PLAYER);
         let table = publish_player(&mut codec, 1, &[]);
 
         let base = DeltaBase::new(&pose);

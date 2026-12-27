@@ -1,7 +1,7 @@
 use crate::probe::*;
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block_behaviour::{WriteKind, WriteRefusal};
-use mcrs_minecraft_collision_shape::Aabb as BodyBox;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_simulation::{MessageBody, Phase, PlaceWrite, StepOutput};
@@ -530,7 +530,7 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
     let p = at(8, 8, 8);
     let east = offset(p, Direction::East);
     let below = offset(p, Direction::Down);
-    let inside = BodyBox::new(p.as_dvec3() + 0.25, p.as_dvec3() + 0.75);
+    let inside = Aabb::new(p.as_dvec3() + 0.25, p.as_dvec3() + 0.75);
     let far = place_write(p, A).bounds;
     let rows = [
         (B, A, Vec::new(), far, None, C),
@@ -552,13 +552,13 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
             AIR,
         ),
     ];
-    for (placed, under, bodies, placer, refusal, after) in rows {
+    for (placed, under, entities, placer, refusal, after) in rows {
         let mut host = filled(&[(0, 0, 0)]);
         host.put(p, AIR);
         host.put(east, A);
         host.put(below, under);
         let mut runner = Runner::new(host, Vec::new());
-        runner.bodies = ProbeBodies(bodies);
+        runner.entities = ProbeOccupants(entities);
         let out = runner.place(
             100,
             &PlaceWrite {

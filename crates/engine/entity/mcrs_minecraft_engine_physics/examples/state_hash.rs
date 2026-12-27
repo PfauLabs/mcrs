@@ -20,8 +20,8 @@ fn main() {
     for _ in 0..ticks {
         scene.step();
     }
-    let states: Vec<_> = (scene.bodies().into_iter())
-        .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
+    let states: Vec<_> = (scene.states().into_iter())
+        .map(|(entity, key, state)| (key, state, scene.orientation(entity), scene.rest(entity)))
         .collect();
     let resting = states
         .iter()

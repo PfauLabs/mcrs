@@ -68,7 +68,7 @@ pub(crate) fn collect_items(
         let Ok((item, owner)) = items.get(stepped.stack) else {
             continue;
         };
-        let bounds = Aabb::of_body(stepped.position, ITEM_SIZE, ITEM_SIZE);
+        let bounds = Aabb::of_entity(stepped.position, ITEM_SIZE, ITEM_SIZE);
         let owner = owner.map(|owner| owner.0);
         for &(uuid, collector, reach) in &sorted {
             if item.can_be_picked_up_by(owner, uuid) && reach.intersects(&bounds) {

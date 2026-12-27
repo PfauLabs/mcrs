@@ -8,8 +8,9 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
-use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_engine_entity::Rotation;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::Appearance;
@@ -24,8 +25,9 @@ pub(crate) struct Assigned(pub(crate) Vec<Release>);
 #[derive(Clone, Debug)]
 pub(crate) struct Release {
     pub(crate) subject: Subject,
-    pub(crate) body: BodyState,
-    pub(crate) orientation: Option<OrientationState>,
+    pub(crate) state: BodyState,
+    pub(crate) look: Rotation,
+    pub(crate) head_yaw: Option<f32>,
     pub(crate) spawn_data: Option<i32>,
     pub(crate) entries: Vec<ReportedEntry>,
 }
@@ -35,14 +37,15 @@ pub(crate) struct Newcomer {
     order: Option<SpawnOrder>,
     index: usize,
     entity: Entity,
-    body: BodyState,
-    orientation: Option<OrientationState>,
+    state: BodyState,
+    look: Rotation,
+    head_yaw: Option<f32>,
 }
 
 pub(crate) fn assign_ids(
     mut commands: Commands,
     pending: Query<
-        (Entity, &Body, Option<&Orientation>, Option<&SpawnOrder>),
+        (Entity, Kinematics, Option<&SpawnOrder>),
         (With<Appearance>, Without<MotionId>),
     >,
     mut ids: ResMut<EntityIdCounter>,
@@ -51,13 +54,16 @@ pub(crate) fn assign_ids(
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (entity, body, orientation, order)) in pending.iter().enumerate() {
+    for (index, (entity, kinematics, order)) in pending.iter().enumerate() {
         batch.push(Newcomer {
             order: order.copied(),
             index,
             entity,
-            body: *body.state(),
-            orientation: orientation.map(|orientation| *orientation.state()),
+            state: kinematics.state(),
+            look: kinematics.look(),
+            head_yaw: kinematics
+                .orientation()
+                .map(|orientation| orientation.head_yaw),
         });
     }
     batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));
@@ -70,8 +76,9 @@ pub(crate) fn assign_ids(
             .try_remove::<SpawnOrder>();
         assigned.0.push(Release {
             subject: Subject { id, entity },
-            body: newcomer.body,
-            orientation: newcomer.orientation,
+            state: newcomer.state,
+            look: newcomer.look,
+            head_yaw: newcomer.head_yaw,
             spawn_data: None,
             entries: Vec::new(),
         });

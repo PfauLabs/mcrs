@@ -9,7 +9,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_pose::Dimensions;
 
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 
 pub(crate) struct OwnRow {
     pub(crate) dim: Entity,
@@ -30,7 +30,7 @@ type RosterQuery<'w, 's> = Populated<
         &'static Owner,
         &'static Transform,
         &'static PlayerGameMode,
-        PlayerBody,
+        PlayerShape,
         Option<&'static Health>,
     ),
     With<Player>,

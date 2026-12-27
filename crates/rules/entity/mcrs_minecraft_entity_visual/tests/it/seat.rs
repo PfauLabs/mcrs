@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyData, BodyTicks, Placement, Seat, SeatBody, SeatSlot, SyncedData,
+    KindData, KindTicks, Placement, Seat, SeatSlot, SeatVehicle, SyncedData,
 };
 use mcrs_minecraft_pose::Pose;
 
@@ -18,7 +18,7 @@ fn up(y: f64) -> DVec3 {
 
 fn data(kind: EntityType) -> SyncedData {
     SyncedData {
-        body: BodyData::initial(kind),
+        kind_data: KindData::initial(kind),
         ..SyncedData::default()
     }
 }
@@ -33,11 +33,11 @@ fn plain(kind: EntityType) -> (EntityType, SyncedData) {
     (kind, data(kind))
 }
 
-fn body((kind, data): &(EntityType, SyncedData)) -> SeatBody<'_> {
-    SeatBody {
+fn seat_vehicle((kind, data): &(EntityType, SyncedData)) -> SeatVehicle<'_> {
+    SeatVehicle {
         kind: *kind,
         data,
-        ticks: BodyTicks::default(),
+        ticks: KindTicks::default(),
         walk: None,
     }
 }
@@ -49,8 +49,12 @@ fn seat(
     slot: SeatSlot,
     game_time: i64,
 ) -> DVec3 {
-    Seat::of(body(vehicle), &Placement::new(AT, yaw, 0.0), game_time)
-        .position(body(passenger), slot)
+    Seat::of(
+        seat_vehicle(vehicle),
+        &Placement::new(AT, yaw, 0.0),
+        game_time,
+    )
+    .position(seat_vehicle(passenger), slot)
 }
 
 fn check<const N: usize>(cases: [Case; N]) {
@@ -127,7 +131,7 @@ fn an_interaction_carries_at_its_point_size() {
         (
             "an interaction with a size entry of 1.0 carries one block up",
             with(EntityType::Interaction, |data| {
-                data.body = BodyData::Interaction {
+                data.kind_data = KindData::Interaction {
                     width: 1.0,
                     height: 1.0,
                     size_received: true,
@@ -141,7 +145,7 @@ fn an_interaction_carries_at_its_point_size() {
         (
             "an interaction carries at the height of its entry",
             with(EntityType::Interaction, |data| {
-                data.body = BodyData::Interaction {
+                data.kind_data = KindData::Interaction {
                     width: 1.0,
                     height: 2.0,
                     size_received: true,
@@ -171,7 +175,7 @@ fn the_entity_data_changes_the_box_and_the_points() {
             "a marker armor stand carries at its position, also when small",
             with(EntityType::ArmorStand, |data| {
                 data.baby = true;
-                data.body = BodyData::Marker(true);
+                data.kind_data = KindData::Marker(true);
             }),
             0.0,
             stand.clone(),
@@ -220,7 +224,9 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a phantom of the size 4 scales its point",
-            with(EntityType::Phantom, |data| data.body = BodyData::Size(4)),
+            with(EntityType::Phantom, |data| {
+                data.kind_data = KindData::Size(4);
+            }),
             0.0,
             stand.clone(),
             ONE,
@@ -310,8 +316,8 @@ fn a_camel_before_the_first_set_time_starts_the_stand_transition() {
 
 #[test]
 fn the_stand_value_of_a_horse_lifts_the_seat_one_tick_late() {
-    let mut ticks = BodyTicks::default();
-    let standing = BodyData::HorseFlags(0x20);
+    let mut ticks = KindTicks::default();
+    let standing = KindData::HorseFlags(0x20);
     ticks.advance(&standing);
     let first = ticks.stand;
     assert_eq!(

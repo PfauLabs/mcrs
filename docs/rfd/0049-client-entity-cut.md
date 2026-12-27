@@ -51,7 +51,7 @@ The author read the facts at commit `9c2614f7f`. Each `cargo tree` command ran w
 | `entity_damaged` | 11 | `EntityDamaged` |
 | `item_entity_stack` | 8 | `ItemEntityStack` |
 | `fuse` | 24 | `Fuse` and the system that burns it |
-| `tracked_velocity` | 107 | `TrackedVelocity` and the system that ticks it |
+| `tracked_velocity` | 107 | `VelocityApproach` and the system that ticks it and `Velocity` |
 | `orb_interpolation` | 107 | `OrbInterpolation` and the system that steps it |
 | `ticked` | 6 | `ticked`, which tells if the tick changed the `Age` of an entity |
 | `motion_tick` | 16 | `MotionTick` and the system that advances it |
@@ -73,7 +73,7 @@ client client_entity client_headless
 
 `client_headless` adds `ClientEntityPlugin` to the core plugins of the bot. `client` adds it in
 `web.rs`. A test of `client` reads `EntityDamaged`. No other crate names an item of the crate.
-`NetworkEntities`, `TrackedVelocity`, `OrbInterpolation`, `ItemEntityStack`, `AddEntityData`,
+`NetworkEntities`, `OrbInterpolation`, `ItemEntityStack`, `AddEntityData`,
 `Fuse`, `DEATH_EVENT`, `WORLD_LIMIT` and the module `delta` have no user outside the crate. The
 hit of `sync_path` in the tests of `protocol_clientbound` is the name of a test, not a call.
 
@@ -204,7 +204,7 @@ three values of `entity_visual_frame` from the truth that `client_entity` keeps.
 |---|---|---|---|
 | `EntityLight` | `Motion`, `SyncedData`, the light of `ColumnStore` | `client_entity` | `client_entity_view` |
 | `SleepingBed` | `SyncedData::sleeping_position`, the blocks of `ColumnStore`, the bed tag | `client_entity` | `client_entity_view` |
-| `TickVelocity` | `TrackedVelocity` at each entity tick | `client_entity` | `client_entity_view` |
+| `TickVelocity` | `Velocity` at each entity tick | `client_entity` | `client_entity_view` |
 
 Each value is materialized derived state with one owner. The cost model does not change.
 `EntityLight` changes when `Motion` or `SyncedData` of an entity changes, or when a column of its
@@ -217,13 +217,13 @@ drawing state of an entity, and it runs none of the four systems of light and be
 This is a change of design, not a move of files.
 
 - Today `receive.rs` adds `SleepingBed` and `TickVelocity` to a player in its spawn bundle. After
-  the change, `client_entity_view` adds them. An observer of `Add` on `TrackedVelocity` adds
-  `TickVelocity::new` with the value of `TrackedVelocity` to an entity of the kind `Player`. That
+  the change, `client_entity_view` adds them. An observer of `Add` on `VelocityApproach` adds
+  `TickVelocity::new` with the value of `Velocity` to an entity of the kind `Player`. That
   is the start value of today. `SleepingBed` gets the default value, as today.
-- Today `tick_velocities` advances `TickVelocity` after it sets the next `TrackedVelocity`. After
-  the change, a system of `client_entity_view` advances `TickVelocity` from `TrackedVelocity`
+- Today `tick_velocities` advances `TickVelocity` after it sets the next `Velocity`. After
+  the change, a system of `client_entity_view` advances `TickVelocity` from `Velocity`
   after the set `ClientEntityMotion`, in the same fixed tick. It gives the same value, because
-  no system writes `TrackedVelocity` between the two.
+  no system writes `Velocity` between the two.
 - `ticked` moves to `tick.rs` of `engine_entity_visual`, the file that advances `Age`. It tells if
   that system changed the `Age` of an entity in this tick. `client_entity` calls it from three
   files and `client_entity_view` calls it from one. It needs no new dependency.
@@ -248,7 +248,7 @@ This is a change of design, not a move of files.
 
 No item becomes public only for a test. No step leaves a re-export of a moved item.
 
-`client_entity_view` gets a normal dependency on `client_entity`: it reads `TrackedVelocity` and
+`client_entity_view` gets a normal dependency on `client_entity`: it reads `VelocityApproach` and
 orders after `ClientEntityMotion`. The one crate above `client_entity_view` is `client`, which
 holds `client_entity` today. Thus no user pays for a new crate.
 

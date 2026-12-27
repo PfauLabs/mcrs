@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
     walk::WalkFrame,
 };
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, OnGround};
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
@@ -20,6 +20,7 @@ pub const MOVING_DISTANCE: f64 = 1e-5;
 pub type RenderInputsQuery = (
     &'static ClientEntity,
     &'static Motion,
+    &'static OnGround,
     &'static Age,
     Option<&'static Living>,
     &'static SyncedData,
@@ -35,6 +36,7 @@ pub type RenderInputsQuery = (
 pub struct RenderInputs<'a> {
     pub entity: &'a ClientEntity,
     pub motion: &'a Motion,
+    pub on_ground: &'a OnGround,
     pub age: &'a Age,
     pub living: Option<&'a Living>,
     pub data: &'a SyncedData,
@@ -50,6 +52,7 @@ impl<'a>
     From<(
         &'a ClientEntity,
         &'a Motion,
+        &'a OnGround,
         &'a Age,
         Option<&'a Living>,
         &'a SyncedData,
@@ -62,9 +65,23 @@ impl<'a>
     )> for RenderInputs<'a>
 {
     fn from(
-        (entity, motion, age, living, data, equipment, pose_ticks, velocity, bed, swing, warden): (
+        (
+            entity,
+            motion,
+            on_ground,
+            age,
+            living,
+            data,
+            equipment,
+            pose_ticks,
+            velocity,
+            bed,
+            swing,
+            warden,
+        ): (
             &'a ClientEntity,
             &'a Motion,
+            &'a OnGround,
             &'a Age,
             Option<&'a Living>,
             &'a SyncedData,
@@ -79,6 +96,7 @@ impl<'a>
         Self {
             entity,
             motion,
+            on_ground,
             age,
             living,
             data,
@@ -154,7 +172,7 @@ impl FrameValues {
     }
 }
 
-struct BodyFrame {
+struct LivingFrame {
     body_yaw: f32,
     head_yaw: f32,
     walk: WalkFrame,
@@ -163,7 +181,7 @@ struct BodyFrame {
 }
 
 impl RenderInputs<'_> {
-    fn body_frame(&self, partial_tick: f32, alive: bool) -> BodyFrame {
+    fn living_frame(&self, partial_tick: f32, alive: bool) -> LivingFrame {
         let Some(living) = self.living else {
             let motion = self.motion;
             let yaw = trig::wrap_degrees(trig::alerp(
@@ -171,7 +189,7 @@ impl RenderInputs<'_> {
                 motion.previous.yaw,
                 motion.current.yaw,
             ));
-            return BodyFrame {
+            return LivingFrame {
                 body_yaw: yaw,
                 head_yaw: yaw,
                 walk: WalkFrame::default(),
@@ -179,7 +197,7 @@ impl RenderInputs<'_> {
                 hurt_time: 0,
             };
         };
-        BodyFrame {
+        LivingFrame {
             body_yaw: trig::wrap_degrees(trig::alerp(
                 partial_tick,
                 living.previous_body_yaw,
@@ -211,13 +229,13 @@ impl RenderInputs<'_> {
         let position = motion.frame_position(partial_tick);
         let alive = !data.is_dying();
         let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
-        let BodyFrame {
+        let LivingFrame {
             body_yaw,
             head_yaw,
             walk,
             death_ticks,
             hurt_time,
-        } = self.body_frame(partial_tick, alive);
+        } = self.living_frame(partial_tick, alive);
         let eye_height = self.entity.eye_height(data);
         let movement = motion.movement();
         let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
@@ -241,7 +259,7 @@ impl RenderInputs<'_> {
             vertical_speed: movement.y * f64::from(TICKS_PER_SECOND),
             position_delta: movement,
             moving: movement.abs().max_element() > MOVING_DISTANCE,
-            on_ground: motion.on_ground,
+            on_ground: self.on_ground.0,
             in_water: motion.in_water,
             upside_down: data.upside_down,
             riding: false,

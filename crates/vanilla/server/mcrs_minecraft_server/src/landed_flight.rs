@@ -2,7 +2,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Local, On, Query, Res, Single, With};
-use mcrs_minecraft_collision_query::{NoBodies, Scratch, Tables, View};
+use mcrs_minecraft_collision_query::{NoEntities, Scratch, Tables, View};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_core::Baked;
@@ -62,7 +62,7 @@ fn stop_flight_near_ground(
         blocks: &blocks,
         table: &tables.collision,
     };
-    let view = View::new(&block_world, &NoBodies, &tables);
+    let view = View::new(&block_world, &NoEntities, &tables);
     let entity = QueryEntity {
         key: EntityUuid::default(),
         position: transform.translation,

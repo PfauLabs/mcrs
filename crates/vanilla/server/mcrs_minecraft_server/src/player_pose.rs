@@ -5,7 +5,7 @@ use bevy_ecs::prelude::{DetectChangesMut, Local, Query, Res, Single, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_utils::Parallel;
-use mcrs_minecraft_collision_query::{NoBodies, Scratch, Tables, View};
+use mcrs_minecraft_collision_query::{NoEntities, Scratch, Tables, View};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_core::Baked;
@@ -64,7 +64,7 @@ fn select_player_poses(
         blocks: &blocks,
         table: &tables.collision,
     };
-    let view = View::new(&block_world, &NoBodies, &tables);
+    let view = View::new(&block_world, &NoEntities, &tables);
     let scratches = &*scratches;
     let batching = BatchingStrategy::new()
         .batches_per_thread(BATCHES_PER_THREAD)

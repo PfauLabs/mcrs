@@ -93,7 +93,7 @@ fn kill_victims(
                 }
                 continue;
             };
-            if let EntityView::Body { view, .. } = victim
+            if let EntityView::NonPlayer { view, .. } = victim
                 && (view.still || view.health.is_none())
             {
                 output.effect(

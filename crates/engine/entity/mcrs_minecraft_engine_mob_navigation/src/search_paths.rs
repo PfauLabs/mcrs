@@ -42,7 +42,7 @@ use crate::steer::control_input;
 use crate::steer::steer;
 use crate::walker::SensesItem;
 use crate::walker::Walker;
-use crate::walker::WalkerBody;
+use crate::walker::WalkerFacts;
 use crate::walker::WalkerItem;
 
 #[derive(Default)]
@@ -128,7 +128,7 @@ impl SearchPass<'_> {
         turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
-        let (Ok(body), Some((walk, control, steering))) = (walker.senses.body(), walker.drive)
+        let (Ok(facts), Some((walk, control, steering))) = (walker.senses.facts(), walker.drive)
         else {
             return;
         };
@@ -140,11 +140,11 @@ impl SearchPass<'_> {
         let walk = walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
             let fighter = fighter_health(&walker.senses);
-            let found = self.find(&blocks, &body, fighter, search, buffers);
+            let found = self.find(&blocks, &facts, fighter, search, buffers);
             walk.accept(
                 navigation,
                 found.then_some(&mut buffers.path),
-                &control_input(&blocks, self.tick, &body, &steering),
+                &control_input(&blocks, self.tick, &facts, &steering),
                 |at| blocks.holds(at, BlockFlags::CAULDRON),
                 |at| blocks.holds(at, BlockFlags::WATER),
             );
@@ -156,34 +156,34 @@ impl SearchPass<'_> {
         }
         let control = control.into_inner();
         steer(
-            &blocks, self.tick, &body, navigation, walk, control, steering,
+            &blocks, self.tick, &facts, navigation, walk, control, steering,
         );
     }
 
     fn find(
         &self,
         blocks: &MobBlocks<'_>,
-        walker: &WalkerBody<'_>,
+        walker: &WalkerFacts<'_>,
         fighter: Option<FighterHealth>,
         search: &QueuedSearch,
         buffers: &mut SearchBuffers,
     ) -> bool {
-        let body = walker.body;
+        let state = &walker.state;
         let size = walker.size;
         let mut mob = MobInputs::new(
             QueryEntity {
                 key: walker.key,
-                position: body.position,
-                fall_distance: body.fall_distance,
+                position: state.position,
+                fall_distance: state.fall_distance,
                 shift: false,
                 powder_snow_solid: false,
                 walks_on_powder_snow: false,
             },
-            Aabb::of_body(body.position, size.width, size.height),
+            Aabb::of_entity(state.position, size.width, size.height),
             size.width,
             size.height,
         );
-        mob.on_ground = body.flags.on_ground;
+        mob.on_ground = state.flags.on_ground;
         mob.step_height = walker.step_height;
         if let Some(malus) = walker.malus {
             mob.path.malus = malus.clone();

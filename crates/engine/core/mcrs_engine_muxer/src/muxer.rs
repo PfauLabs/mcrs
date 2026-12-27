@@ -9,8 +9,8 @@ use crate::tile_stream::TileStream;
 use crate::view::View;
 use crate::viewer::{HoldChange, Viewer};
 use mcrs_engine_tile_delta::{
-    Body, CrowdTable, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta, TileDeltas,
-    ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
+    CrowdTable, EntityChange, EntityEvent, Hold, ReplicationCodec, SubjectEvent, TileDelta,
+    TileDeltas, ViewerBytes, ViewerId, ViewerOutput, ViewerPart, WorldOutput,
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
@@ -243,7 +243,7 @@ impl<C: ReplicationCodec> Muxer<C> {
 
     fn send_crowd(&mut self) {
         for subject in self.started.drain(..) {
-            self.codec.start_body(subject);
+            self.codec.start_entity(subject);
         }
         self.codec.write_news(self.tick, &mut self.table);
         let crowd = Crowd {
@@ -367,18 +367,18 @@ impl<C: ReplicationCodec> Muxer<C> {
                 if !self.homes.get(&subject).is_some_and(|home| !home.hidden)
                     && self.grid.remove(subject)
                 {
-                    self.table.change_body(subject, Body::Gone);
+                    self.table.change_entity(subject, EntityChange::Gone);
                     self.revision = self.revision.wrapping_add(1);
                 }
                 return;
             }
             (Passage::Renews, _) => {
-                self.table.change_body(subject, Body::Renewed);
+                self.table.change_entity(subject, EntityChange::Renewed);
                 self.started.push(subject);
             }
             (Passage::Appears, EntityEvent::Spawn(_) | EntityEvent::Show) => {
-                if self.table.body(subject) == Body::Gone {
-                    self.table.change_body(subject, Body::Renewed);
+                if self.table.change(subject) == EntityChange::Gone {
+                    self.table.change_entity(subject, EntityChange::Renewed);
                 }
                 self.started.push(subject);
             }
@@ -651,7 +651,7 @@ mod tests {
             }
         }
 
-        fn start_body(&mut self, subject: EntityId) {
+        fn start_entity(&mut self, subject: EntityId) {
             self.moved.remove(&subject);
         }
 

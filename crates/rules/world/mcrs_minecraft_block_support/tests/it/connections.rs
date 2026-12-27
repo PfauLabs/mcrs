@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;
 use std::sync::LazyLock;
@@ -256,7 +256,7 @@ impl World {
             &mut self.host,
             PlaceInput {
                 write: &write,
-                bodies: &NoBodies,
+                entities: &NoEntities,
             },
             &mut StepOutput::default(),
         );

@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use uuid::Uuid;
 
-use crate::synced_data::{BodyData, SyncedData};
+use crate::synced_data::{KindData, SyncedData};
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
 
@@ -12,7 +12,7 @@ const BURIED_WARDEN_HEIGHT: f32 = 1.0;
 #[cfg_attr(
     feature = "bevy",
     derive(bevy_ecs::component::Component),
-    require(crate::tick_run::TickRun, crate::seat::BodyTicks)
+    require(crate::tick_run::TickRun, crate::seat::KindTicks)
 )]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClientEntity {
@@ -24,7 +24,7 @@ pub struct ClientEntity {
 impl ClientEntity {
     #[must_use]
     pub fn interpolation_length(&self, data: &SyncedData) -> u32 {
-        if let BodyData::TeleportDuration(ticks) = data.body {
+        if let KindData::TeleportDuration(ticks) = data.kind_data {
             return ticks.max(0).cast_unsigned();
         }
         if self.kind == EntityType::Interaction {
@@ -43,9 +43,9 @@ impl ClientEntity {
 
     #[must_use]
     pub fn dimensions(&self, data: &SyncedData) -> Option<Dimensions> {
-        match data.body {
-            BodyData::Marker(true) => return Some(Dimensions::fixed(0.0, 0.0)),
-            BodyData::Interaction { width, height, .. } => {
+        match data.kind_data {
+            KindData::Marker(true) => return Some(Dimensions::fixed(0.0, 0.0)),
+            KindData::Interaction { width, height, .. } => {
                 return Some(Dimensions::fixed(width, height));
             }
             _ => {}
@@ -72,7 +72,7 @@ impl ClientEntity {
 
     #[must_use]
     pub fn eye_height(&self, data: &SyncedData) -> f64 {
-        if let Some(height) = data.body.interaction_point_height() {
+        if let Some(height) = data.kind_data.interaction_point_height() {
             return f64::from(INTERACTION_EYE_FACTOR * height);
         }
         self.dimensions(data)

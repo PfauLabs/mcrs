@@ -136,7 +136,8 @@ fn sitting_cat_in_box_above(
         client.kind == EntityType::Cat
             && data.is_sitting()
             && client.dimensions(data).is_some_and(|size| {
-                Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
+                Aabb::of_entity(motion.current.position, size.width, size.height)
+                    .intersects(&lid_box)
             })
     })
 }

@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_player_state::{PlayerBody, ShiftKey};
+use mcrs_minecraft_engine_player_state::{PlayerShape, ShiftKey};
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -74,7 +74,7 @@ type PlacerItem<'a> = (
     &'a Owner,
     &'a EntityUuid,
     &'a PlayerGameMode,
-    PlayerBody,
+    PlayerShape,
     &'a InDimension,
     &'a Transform,
     Option<&'a ShiftKey>,
@@ -115,7 +115,7 @@ fn request_placement(
         owner,
         uuid,
         mode,
-        body,
+        shape,
         dimension,
         transform,
         shift,
@@ -129,9 +129,9 @@ fn request_placement(
     };
     let session = owner.0;
     let clicked = request.block_pos;
-    let dimensions = body.dimensions();
+    let dimensions = shape.dimensions();
     let eye = dimensions.eye(transform.translation);
-    let limit = reach(body.attributes.map(Attributes::instances));
+    let limit = reach(shape.attributes.map(Attributes::instances));
     if !limit.is_some_and(|limit| in_reach(eye, clicked, limit))
         || !cursor_in_range(request.cursor.to_array())
     {
@@ -215,7 +215,7 @@ fn request_placement(
             held: item.state,
         },
         placer: *uuid,
-        bounds: body.bounds(transform.translation),
+        bounds: shape.bounds(transform.translation),
     };
     commands.apply_blocks_then(BlockTurn::Place(place), answer_placement, requested);
 }

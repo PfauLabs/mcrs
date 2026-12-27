@@ -319,7 +319,6 @@ fn is_default_icon(icon: &LocatorBarIcon) -> bool {
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PlayerFileState {
-    pub fall_distance: f64,
     #[serde(rename = "Fire")]
     pub fire: i16,
     #[serde(rename = "PortalCooldown")]
@@ -337,7 +336,6 @@ pub struct PlayerFileState {
 impl Default for PlayerFileState {
     fn default() -> Self {
         Self {
-            fall_distance: 0.0,
             fire: 0,
             portal_cooldown: 0,
             ticks_frozen: 0,

@@ -111,7 +111,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
         players: &(),
         world: &world,
         combat: CombatFacts {
-            bounds: Aabb::of_body(DVec3::ZERO, 0.6, 0.85),
+            bounds: Aabb::of_entity(DVec3::ZERO, 0.6, 0.85),
             follow_range: 16.0,
             difficulty: Difficulty::Normal,
             attack_target: None,

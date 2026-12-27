@@ -978,21 +978,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_entity::tracked_velocity::TrackedVelocity::approached",
-      "fingerprint": "c2f75f95ce88b796"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_entity::tracked_velocity::TrackedVelocity::approaching",
-      "fingerprint": "3bd3588e2de2afc1"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_entity::tracked_velocity::TrackedVelocity::decayed",
-      "fingerprint": "8bc894cdb5f7f29e"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_client_jar::Directory::parse",
       "fingerprint": "48b0a85fe9c50518"
     },

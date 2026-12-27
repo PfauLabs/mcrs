@@ -9,8 +9,8 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
-use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::{Player, Transform, Velocity};
+use mcrs_minecraft_engine_entity_motion::{Kinematics, entity_dimensions};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
@@ -26,7 +26,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::{BodyState, OnGround};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::Bounded;
@@ -246,7 +246,7 @@ fn start() -> PlayServer {
 pub(crate) struct MobEntity {
     pub(crate) entity: Entity,
     pub(crate) id: EntityId,
-    pub(crate) body: BodyState,
+    pub(crate) state: BodyState,
     pub(crate) key: EntityUuid,
     pub(crate) entity_type: EntityType,
 }
@@ -254,12 +254,12 @@ pub(crate) struct MobEntity {
 pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
     let world = server.world();
     let mut mobs: Vec<MobEntity> = world
-        .query_filtered::<(Entity, &MotionId, &Body, &EntityUuid, &EntityType), With<Mob>>()
+        .query_filtered::<(Entity, &MotionId, Kinematics, &EntityUuid, &EntityType), With<Mob>>()
         .iter(world)
-        .map(|(entity, id, body, &key, &entity_type)| MobEntity {
+        .map(|(entity, id, state, &key, &entity_type)| MobEntity {
             entity,
             id: id.0,
-            body: *body.state(),
+            state: state.state(),
             key,
             entity_type,
         })
@@ -271,7 +271,7 @@ pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
 fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.body.position)
+        .map(|mob| mob.state.position)
         .collect()
 }
 
@@ -671,7 +671,7 @@ fn assert_each_death_in_order(viewer: &Viewer) {
 #[test]
 fn commands_select_mobs_and_players() {
     execute_as_sorted_entities_forks_players_and_mobs_in_one_order();
-    teleport_goes_to_a_mob_and_refuses_to_move_one();
+    teleport_goes_to_a_mob_and_moves_it();
     kill_of_players_and_mobs_counts_each_victim();
     two_summons_with_one_uuid_in_one_tick_make_one_mob();
 }
@@ -708,7 +708,7 @@ fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
     );
 }
 
-fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
+fn teleport_goes_to_a_mob_and_moves_it() {
     let mut server = start();
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
@@ -737,21 +737,64 @@ fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
         )
     );
 
-    let packets = server.send(
+    server.freeze();
+    let pig = mob_entities(&mut server)[0].entity;
+    server
+        .world()
+        .entity_mut(pig)
+        .insert((Velocity(DVec3::new(0.5, -1.0, 0.5)), OnGround(false)));
+    let (key, _) = run(
+        &mut server,
         operator,
-        &ServerboundChatCommand {
-            command: Bounded("tp @e 0 64 0"),
-        },
+        &mut viewer,
+        "tp @e[type=minecraft:pig] ~ 70 8.5",
     );
-    let reply = chats(&packets).pop().expect("the teleport replies");
-    let TextContent::Text { text } = &crate::support::unwrapped(&reply).content else {
-        panic!("a plain-text failure: {reply:?}");
-    };
+    assert_eq!(key, "commands.teleport.success.location.single");
+    let operator_entity = server.player(operator);
+    let operator_x = server.world().get::<Transform>(operator_entity);
+    let x = operator_x.expect("the operator has a place").translation.x;
+    let world = server.world();
     assert_eq!(
-        text.as_ref(),
-        "teleport does not move or face a mob yet; only players can be victims or facing targets",
-        "teleport refuses a mob victim"
+        Moved {
+            position: world.get::<Transform>(pig).map(|at| at.translation),
+            velocity: world.get::<Velocity>(pig).copied(),
+            on_ground: world.get::<OnGround>(pig).copied(),
+        },
+        Moved {
+            position: Some(DVec3::new(x, 70.0, 8.5)),
+            velocity: Some(Velocity(DVec3::new(0.5, 0.0, 0.0))),
+            on_ground: Some(OnGround(true)),
+        }
     );
+
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        "attribute @e[type=minecraft:pig,limit=1] minecraft:scale base set 2",
+    );
+    assert_eq!(key, "commands.attribute.base_value.set.success");
+    let pig_type = entity_dimensions(EntityType::Pig, None).expect("a pig has a size");
+    let eyes = 70.0 + 2.0 * f64::from(pig_type.eye_height);
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        &format!(
+            "execute anchored eyes run tp @e[type=minecraft:pig] 8.5 70 8.5 facing 8.5 {eyes} 18.5"
+        ),
+    );
+    assert_eq!(key, "commands.teleport.success.location.single");
+    let turned = server.world().get::<Transform>(pig);
+    let pitch = turned.expect("the pig has a place").rotation.pitch();
+    assert!(pitch.abs() < 1e-3, "the scaled eyes look level: {pitch}");
+}
+
+#[derive(Debug, PartialEq)]
+struct Moved {
+    position: Option<DVec3>,
+    velocity: Option<Velocity>,
+    on_ground: Option<OnGround>,
 }
 
 #[test]

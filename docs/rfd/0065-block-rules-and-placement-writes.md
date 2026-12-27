@@ -232,7 +232,7 @@ The steps of PLC-ORD-001 have two places. Both run at the turn of the request (P
 The trait `Occupants` of `mcrs_minecraft_collision_query` returns the boxes of the blockers that overlap a
 box, except the body with the UUID that the caller names. The kernel first tests the box of the placer
 from the request (PLC-TCK-004) and then asks for the other blockers. A kernel without entities takes
-`NoBodies`. The engine gives `LiveBodies` of `mcrs_minecraft_engine_body_query`, which reads the current
+`NoEntities`. The engine gives `NearbyEntities` of `mcrs_minecraft_engine_entity_query`, which reads the current
 boxes of the bodies with the component `BlocksPlacement` ([RFD 58](0058-entity-physics-pass.md)). The
 component alone decides for a player, a mob and each other body. A spectator and a marker armor stand
 never stop a placement.

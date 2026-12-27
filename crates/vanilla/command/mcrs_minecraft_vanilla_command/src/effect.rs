@@ -201,7 +201,7 @@ fn living(view: EntityView<'_>) -> Option<Living> {
             entity,
             entity_type: EntityType::Player,
         }),
-        EntityView::Body { view, .. } => view.mob.is_some().then_some(Living {
+        EntityView::NonPlayer { view, .. } => view.mob.is_some().then_some(Living {
             entity: view.entity,
             entity_type: view.entity_type,
         }),

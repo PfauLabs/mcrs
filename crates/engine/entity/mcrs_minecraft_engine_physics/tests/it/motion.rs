@@ -16,11 +16,10 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite};
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
@@ -117,15 +116,15 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
 }
 
 #[test]
-fn a_body_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_the_server() {
+fn an_entity_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_the_server() {
     let lifetime = motion_row(EntityType::ExperienceOrb)
         .and_then(|row| row.lifetime)
         .expect("the orb row has a lifetime");
     for (entity_type, expires) in [(EntityType::ExperienceOrb, true), (EntityType::Item, false)] {
         let mut app = app(|blocks| blocks.stone);
-        let body = spawn_moving(app.world_mut(), entity_type, DVec3::new(0.5, 2.0, 0.5));
+        let entity = spawn_moving(app.world_mut(), entity_type, DVec3::new(0.5, 2.0, 0.5));
         app.world_mut()
-            .entity_mut(body)
+            .entity_mut(entity)
             .insert(Age::new(lifetime + 10));
         tick(&mut app);
 
@@ -136,7 +135,7 @@ fn a_body_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_t
             .iter()
             .map(|expiry| expiry.entity)
             .collect();
-        let expected: &[Entity] = if expires { &[body] } else { &[] };
+        let expected: &[Entity] = if expires { &[entity] } else { &[] };
         assert_eq!(expired, expected, "{entity_type:?}");
     }
 }
@@ -144,15 +143,15 @@ fn a_body_loaded_past_its_lifetime_expires_on_its_first_step_except_an_item_of_t
 #[derive(Resource, Default)]
 struct Ticked(Vec<(Entity, bool)>);
 
-fn record_ticked(bodies: Query<(Entity, Ref<Age>)>, mut seen: ResMut<Ticked>) {
+fn record_ticked(entities: Query<(Entity, Ref<Age>)>, mut seen: ResMut<Ticked>) {
     seen.0.clear();
     seen.0
-        .extend(bodies.iter().map(|(entity, age)| (entity, ticked(&age))));
+        .extend(entities.iter().map(|(entity, age)| (entity, ticked(&age))));
     seen.0.sort_unstable();
 }
 
 #[test]
-fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
+fn an_entity_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     let mut app = app(|blocks| blocks.stone);
     app.init_resource::<Ticked>()
         .add_systems(FixedUpdate, record_ticked.in_set(TickSet::Project));
@@ -163,8 +162,8 @@ fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
         EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
-    for body in [unloaded, loaded] {
-        app.world_mut().entity_mut(body).insert(Age::new(100));
+    for entity in [unloaded, loaded] {
+        app.world_mut().entity_mut(entity).insert(Age::new(100));
     }
     let seen = |app: &mut App| {
         tick(app);
@@ -175,8 +174,8 @@ fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     assert_eq!(seen(&mut app), expected, "only the loaded body steps");
     assert_eq!(
         app.world()
-            .get::<Body>(unloaded)
-            .map(|body| body.state().position),
+            .get::<Transform>(unloaded)
+            .map(|transform| transform.translation),
         Some(start),
         "the unloaded body does not move"
     );
@@ -187,8 +186,8 @@ fn a_body_inserted_with_an_age_above_zero_is_not_ticked_until_its_first_step() {
     );
 
     let teleport = |app: &mut App, position: DVec3| {
-        app.world_mut()
-            .write_message(BodyRequest::new(unloaded, BodyWrite::Position(position)));
+        let mut transform = (app.world_mut().get_mut::<Transform>(unloaded)).expect("a body");
+        transform.translation = position;
     };
     teleport(&mut app, DVec3::new(100.5, 3.0, 2.5));
     assert_eq!(

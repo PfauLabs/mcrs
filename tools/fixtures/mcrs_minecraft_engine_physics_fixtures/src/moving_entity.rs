@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, Rest, spawn_server_body};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, Kinematics, Rest, spawn_server_entity};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -13,7 +13,7 @@ pub fn spawn_moving(world: &mut World, entity_type: EntityType, position: DVec3)
         ..BodyState::default()
     };
     let entity = world.spawn_empty().id();
-    spawn_server_body(
+    spawn_server_entity(
         world.commands().entity(entity),
         EntityUuid::from_u128(7),
         entity_type,
@@ -24,8 +24,11 @@ pub fn spawn_moving(world: &mut World, entity_type: EntityType, position: DVec3)
 }
 
 #[must_use]
-pub fn body_of(world: &World, entity: Entity) -> Option<BodyState> {
-    world.get::<Body>(entity).map(|body| *body.state())
+pub fn moving_state(world: &World, entity: Entity) -> Option<BodyState> {
+    let held = world.get_entity(entity).ok()?;
+    held.get_components::<Kinematics>()
+        .ok()
+        .map(|kinematics| kinematics.state())
 }
 
 #[must_use]

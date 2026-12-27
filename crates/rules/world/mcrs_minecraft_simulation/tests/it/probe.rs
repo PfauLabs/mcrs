@@ -5,7 +5,7 @@ use mcrs_minecraft_block_behaviour::{
     StepBlocks, StepSchedule, StepUpdates, StepWrites, WriteKind, WriteRefusal,
 };
 use mcrs_minecraft_collision_query::Occupants;
-use mcrs_minecraft_collision_shape::Aabb as BodyBox;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, DirectionSet};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_random_tick::{
@@ -139,11 +139,11 @@ const FULL_CUBE: [ShapeBox; 1] = [ShapeBox {
 }];
 
 #[derive(Default)]
-pub struct ProbeBodies(pub Vec<BodyBox>);
+pub struct ProbeOccupants(pub Vec<Aabb>);
 
-impl Occupants for ProbeBodies {
-    fn occupants(&self, query: BodyBox, _except: EntityUuid, out: &mut Vec<BodyBox>) {
-        out.extend(self.0.iter().filter(|body| body.intersects(&query)));
+impl Occupants for ProbeOccupants {
+    fn occupants(&self, query: Aabb, _except: EntityUuid, out: &mut Vec<Aabb>) {
+        out.extend(self.0.iter().filter(|bounds| bounds.intersects(&query)));
     }
 }
 
@@ -765,7 +765,7 @@ pub struct Runner {
     pub behaviour: ProbeBehaviour,
     pub config: KernelConfig,
     pub partition: ShardId,
-    pub bodies: ProbeBodies,
+    pub entities: ProbeOccupants,
 }
 
 impl Runner {
@@ -778,7 +778,7 @@ impl Runner {
             behaviour: ProbeBehaviour::new(rules),
             config: KernelConfig::default(),
             partition: ShardId(0),
-            bodies: ProbeBodies::default(),
+            entities: ProbeOccupants::default(),
         }
     }
 
@@ -843,7 +843,7 @@ impl Runner {
             &mut self.host,
             PlaceInput {
                 write,
-                bodies: &self.bodies,
+                entities: &self.entities,
             },
             &mut out,
         )
@@ -1053,7 +1053,7 @@ pub fn place_write(clicked: BlockPos, held: BlockStateId) -> PlaceWrite {
             held,
         },
         placer: EntityUuid::default(),
-        bounds: BodyBox::new(
+        bounds: Aabb::new(
             Vec3::splat(-1000.0).as_dvec3(),
             Vec3::splat(-999.0).as_dvec3(),
         ),

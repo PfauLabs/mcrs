@@ -5,7 +5,6 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_player::PlayerSignal;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 
@@ -32,7 +31,6 @@ impl Plugin for PlayerAttackPlugin {
             .init_resource::<AttackKnockbacks>()
             .add_message::<OutboundPlayerPacket>()
             .add_message::<Damaged>()
-            .add_message::<BodyRequest>()
             .add_message::<PlayerSignal>()
             .add_observer(start_counting)
             .add_observer(on_attack)

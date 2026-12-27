@@ -20,11 +20,9 @@ use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Gait;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_data_key::damage_type_keys;
@@ -54,7 +52,7 @@ struct Strikes(Vec<Strike>);
 
 fn record_strikes(
     mut damaged: MessageReader<Damaged>,
-    keys: Query<&EntityUuid, With<Body>>,
+    keys: Query<&EntityUuid, With<Contacts>>,
     mut strikes: ResMut<Strikes>,
 ) {
     strikes.0.clear();
@@ -116,13 +114,6 @@ fn alive(scene: &mut TestScene) -> usize {
     query.iter(world).filter(|dying| !dying).count()
 }
 
-fn request(scene: &mut TestScene, target: Entity, write: BodyWrite) {
-    scene
-        .app
-        .world_mut()
-        .write_message(BodyRequest::new(target, write));
-}
-
 fn crowd_in_hole(first: i32, last: i32, count: u32, health: f32, order: SpawnOrder) -> TestScene {
     let mut scene = scene();
     scene
@@ -173,7 +164,7 @@ fn crw_002_a_crowd_of_30_loses_exactly_6() {
         assert!(strikes(&scene).is_empty());
     }
     assert_eq!(alive(&mut scene), 24);
-    let living = scene.bodies().len();
+    let living = scene.states().len();
     assert_eq!(living, 24, "the dead mobs left");
 }
 
@@ -218,16 +209,12 @@ fn crw_002_a_death_by_another_hit_relieves_the_crowd() {
             FixedUpdate,
             strike_the_first_pig_outside_the_crowd.in_set(DamageSet::Filter),
         );
-        let victims: Vec<Entity> = (scene.bodies().into_iter())
+        let victims: Vec<Entity> = (scene.states().into_iter())
             .filter(|(_, key, _)| *key == VICTIM)
             .map(|(entity, _, _)| entity)
             .collect();
         for victim in victims {
-            request(
-                &mut scene,
-                victim,
-                BodyWrite::Velocity(DVec3::new(0.0, launch, 0.0)),
-            );
+            scene.velocity_mut(victim).expect("a body").0 = DVec3::new(0.0, launch, 0.0);
         }
         scene.tick = 1;
         scene.step();
@@ -274,8 +261,8 @@ fn crw_002_the_crowd_hits_do_not_depend_on_the_spawn_order() {
         for _ in 0..30 {
             scene.step();
         }
-        let states: Vec<_> = (scene.bodies().into_iter())
-            .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
+        let states: Vec<_> = (scene.states().into_iter())
+            .map(|(entity, key, state)| (key, state, scene.orientation(entity), scene.rest(entity)))
             .collect();
         (alive(&mut scene), format!("{states:?}"))
     };

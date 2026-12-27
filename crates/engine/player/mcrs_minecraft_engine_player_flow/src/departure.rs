@@ -234,7 +234,7 @@ mod tests {
                 world.entity(player).contains::<Hidden<Crowd>>(),
                 world.entity(player).contains::<Hidden<Vanish>>(),
                 world.entity(player).contains::<Unlisted<Vanish>>(),
-                hidden_by.hides_body(),
+                hidden_by.hides_entity(),
                 hidden_by.hides_row(),
             ]
         }

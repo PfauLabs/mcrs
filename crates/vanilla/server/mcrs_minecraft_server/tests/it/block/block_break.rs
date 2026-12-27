@@ -18,7 +18,6 @@ use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimensio
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{
     BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
@@ -29,6 +28,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
@@ -984,7 +984,7 @@ const BESIDE: BlockPos = BlockPos::new(10, 64, 9);
 fn digger_at(server: &mut PlayServer, state: BlockStateId, pos: BlockPos) -> Breaker {
     let breaker = breaker_at(server, GameMode::Survival, state, pos);
     let player = server.player(breaker.anchor);
-    server.world().get_mut::<ClientOnGround>(player).unwrap().0 = true;
+    server.world().get_mut::<OnGround>(player).unwrap().0 = true;
     breaker
 }
 

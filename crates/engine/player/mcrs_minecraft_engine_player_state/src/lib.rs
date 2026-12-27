@@ -24,10 +24,10 @@ pub use game_mode::{
 };
 pub use level_info::{LevelInfo, LevelState, level_info_packets};
 pub use loaded_client::{LoadedClientPlugin, UnloadedClient};
-pub use movement::{ClientOnGround, LastMove, MovementPlugin};
+pub use movement::{LastMove, MovementPlugin};
 pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
-pub use player_dimensions::{PlayerBody, PlayerBodyItem, player_dimensions, player_scale};
+pub use player_dimensions::{PlayerShape, PlayerShapeItem, player_dimensions, player_scale};
 pub use player_request::{PlayerMotionSet, PlayerRequest};
 pub use player_sprinting::{PlayerSprinting, PlayerSprintingPlugin};
 pub use player_state::{CarriedFileState, Ints, PlayerFileState, state_keys};

@@ -1,11 +1,11 @@
-use crate::body_view::BodyView;
+use crate::entity_snapshot::EntitySnapshot;
 use crate::loot_check::LootChecker;
 use bevy_ecs::{
     entity::Entity,
     prelude::{Has, Query, Res, With},
+    query::QueryData,
     system::SystemParam,
 };
-use bevy_math::DVec3;
 use mcrs_minecraft_block::{block_schema::BlockProperty, definition::Blocks};
 use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
@@ -17,17 +17,18 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::CustomName;
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation, Still};
+use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
-use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -85,33 +86,35 @@ pub struct VanillaWorld<'w, 's> {
     blocks: Option<Res<'w, Blocks>>,
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
-    bodies: Query<'w, 's, BodyItem>,
+    snapshots: Query<'w, 's, SnapshotItem>,
     index: Res<'w, EntityIndex>,
-    grounded: Query<'w, 's, &'static ClientOnGround>,
+    placed: Query<'w, 's, Placed>,
     weather: Option<Res<'w, Weather>>,
     weather_dimensions: Query<'w, 's, (), (With<Dimension>, With<HasWeather>)>,
     clocks: Option<Res<'w, WorldClocks>>,
 }
 
-type BodyItem = (
+#[derive(QueryData)]
+pub(crate) struct Placed {
+    pub(crate) transform: &'static Transform,
+    pub(crate) on_ground: Option<&'static OnGround>,
+}
+
+type SnapshotItem = (
     Entity,
     &'static MotionId,
-    (
-        &'static EntityUuid,
-        &'static Body,
-        Option<&'static Orientation>,
-    ),
+    (&'static EntityUuid, Kinematics),
     Option<&'static Health>,
     Has<Dying>,
     (Option<&'static CustomName>, Option<&'static Mob>),
     (&'static EntityType, &'static EntitySize, Has<Still>),
 );
 
-fn body_view<'a>(
+fn entity_snapshot<'a>(
     (
         entity,
         id,
-        (key, body, orientation),
+        (key, kinematics),
         health,
         dying,
         (custom_name, mob),
@@ -119,19 +122,19 @@ fn body_view<'a>(
     ): (
         Entity,
         &MotionId,
-        (&'a EntityUuid, &'a Body, Option<&'a Orientation>),
+        (&'a EntityUuid, KinematicsItem<'a, 'a>),
         Option<&'a Health>,
         bool,
         (Option<&'a CustomName>, Option<&'a Mob>),
         (&'a EntityType, &'a EntitySize, bool),
     ),
-) -> BodyView<'a> {
-    BodyView {
+) -> EntitySnapshot<'a> {
+    EntitySnapshot {
         entity,
         id: id.0,
         key: *key,
-        body: body.state(),
-        orientation: orientation.map(Orientation::state),
+        state: kinematics.state(),
+        orientation: kinematics.orientation(),
         health: health.map(Health::state),
         dying,
         entity_type,
@@ -151,35 +154,33 @@ impl VanillaWorld<'_, '_> {
         }
     }
 
-    pub fn bodies(&self) -> impl Iterator<Item = BodyView<'_>> {
-        let mut views: Vec<BodyView<'_>> = self.bodies.iter().map(body_view).collect();
+    pub fn snapshots(&self) -> impl Iterator<Item = EntitySnapshot<'_>> {
+        let mut views: Vec<EntitySnapshot<'_>> =
+            self.snapshots.iter().map(entity_snapshot).collect();
         views.sort_unstable_by_key(|view| (TileKey::at(view.position()), view.id));
         views.into_iter()
     }
 
-    pub fn body(&self, source: SourceMob) -> Option<BodyView<'_>> {
-        let view = self.body_of(source.entity)?;
+    pub fn snapshot(&self, source: SourceMob) -> Option<EntitySnapshot<'_>> {
+        let view = self.snapshot_of(source.entity)?;
         (view.id == source.id).then_some(view)
     }
 
-    pub(crate) fn body_of(&self, entity: Entity) -> Option<BodyView<'_>> {
-        self.bodies.get(entity).ok().map(body_view)
+    pub(crate) fn snapshot_of(&self, entity: Entity) -> Option<EntitySnapshot<'_>> {
+        self.snapshots.get(entity).ok().map(entity_snapshot)
     }
 
-    pub(crate) fn player_of(&self, entity: Entity) -> Option<PlayerView> {
-        let player = self
-            .targets
-            .players
-            .iter()
-            .find(|player| player.entity == Some(entity))?;
-        Some(PlayerView {
-            position: player.transform.translation,
-            on_ground: self.grounded.get(entity).is_ok_and(|ground| ground.0),
-        })
+    pub(crate) fn is_player(&self, entity: Entity) -> bool {
+        let mut players = self.targets.players.iter();
+        players.any(|player| player.entity == Some(entity))
     }
 
-    pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
-        self.body_of(self.holder_of(uuid)?)
+    pub(crate) fn placed(&self, entity: Entity) -> Option<PlacedItem<'_, '_>> {
+        self.placed.get(entity).ok()
+    }
+
+    pub fn snapshot_by_uuid(&self, uuid: u128) -> Option<EntitySnapshot<'_>> {
+        self.snapshot_of(self.holder_of(uuid)?)
     }
 
     pub fn is_uuid_taken(&self, uuid: u128) -> bool {
@@ -287,10 +288,4 @@ impl BlockLookup for VanillaWorld<'_, '_> {
     fn has_block_entity(&self, block: ResourceLocation<'_>) -> bool {
         self.registry_lookup().has_block_entity(block)
     }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct PlayerView {
-    pub(crate) position: DVec3,
-    pub(crate) on_ground: bool,
 }

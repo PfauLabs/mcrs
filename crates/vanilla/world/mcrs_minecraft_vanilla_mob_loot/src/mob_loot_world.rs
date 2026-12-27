@@ -3,7 +3,6 @@ use bevy_ecs::system::Query;
 use glam::DVec3;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
@@ -18,11 +17,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-pub(crate) type Subject = (
-    Option<&'static EntityType>,
-    Option<&'static Body>,
-    Option<&'static Transform>,
-);
+pub(crate) type Subject = (Option<&'static EntityType>, Option<&'static Transform>);
 
 pub(crate) struct MobLootWorld<'a, 'w, 's> {
     pub(crate) subjects: &'a Query<'w, 's, Subject>,
@@ -34,7 +29,7 @@ impl EntityView for MobLootWorld<'_, '_, '_> {
     type Entity = Entity;
 
     fn entity_type(&self, entity: Entity) -> Option<Id<EntityType>> {
-        let (entity_type, _, _) = self.subjects.get(entity).ok()?;
+        let (entity_type, _) = self.subjects.get(entity).ok()?;
         entity_type.map(|entity_type| entity_type.id())
     }
 
@@ -42,9 +37,8 @@ impl EntityView for MobLootWorld<'_, '_, '_> {
         if entity == self.died {
             return Some(self.death_position);
         }
-        let (_, body, transform) = self.subjects.get(entity).ok()?;
-        body.map(|body| body.state().position)
-            .or_else(|| transform.map(|transform| transform.translation))
+        let (_, transform) = self.subjects.get(entity).ok()?;
+        transform.map(|transform| transform.translation)
     }
 }
 

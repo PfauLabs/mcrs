@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_key::KeyedStream;
@@ -38,7 +38,7 @@ fn settled(fixture: &mut TestFixture) -> PlayerState {
         let mut out = PlayerState::default();
         fixture.actions.clear();
         tick_player(
-            View::new(&fixture.world, &NoBodies, &fixture.tables),
+            View::new(&fixture.world, &NoEntities, &fixture.tables),
             Side::OwnClient,
             &state,
             &input,

@@ -12,7 +12,7 @@ pub trait ReplicationCodec {
 
     fn apply(&mut self, tick: u64, delta: &TileDelta<Self::Data>);
 
-    fn start_body(&mut self, subject: EntityId);
+    fn start_entity(&mut self, subject: EntityId);
 
     fn write_news(&mut self, tick: u64, table: &mut CrowdTable);
 

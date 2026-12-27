@@ -10,9 +10,8 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::Orientation;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
@@ -147,7 +146,7 @@ fn ord_007_a_mob_on_honey_below_a_step_hears_stuck_while_the_player_moves() {
     errands.order(pig, PLAYER, 1);
     let stuck = (0..2000).find(|tick| {
         let z = f64::from((tick / 5) % 12) - 5.5;
-        errands.move_player(player, DVec3::new(10.5, f64::from(FLOOR) + 1.0, z));
+        errands.move_to(player, DVec3::new(10.5, f64::from(FLOOR) + 1.0, z));
         errands.step();
         errands.progress(pig) == Some(Progress::Stuck)
     });
@@ -166,7 +165,7 @@ fn ord_008_a_hit_that_knocks_a_mob_off_a_platform_makes_it_take_the_stairs() {
     errands.steps(40);
     let before = errands.position(pig).unwrap();
     assert!(before.x > 5.0, "{before}");
-    errands.write_body(pig, BodyWrite::Impulse(DVec3::new(0.0, 0.4, -0.6)));
+    errands.scene.velocity_mut(pig).expect("a body").0 += DVec3::new(0.0, 0.4, -0.6);
     let visited = errands.run_until_the_order_ends(pig, 1000);
     assert!(
         visited.iter().any(|at| at.y == FLOOR),
@@ -190,7 +189,7 @@ fn ord_008_a_mob_moved_behind_a_wall_walks_around_it() {
     order_with_length(&mut errands, pig, PLAYER, 64);
     errands.steps(30);
     let before = errands.position(pig).unwrap();
-    errands.write_body(pig, BodyWrite::Position(before.with_z(8.5)));
+    errands.move_to(pig, before.with_z(8.5));
     let visited = errands.run_until_the_order_ends(pig, 1000);
     assert_eq!(errands.progress(pig), Some(Progress::Arrived));
     assert!(
@@ -210,7 +209,7 @@ fn ord_008_a_mob_moved_to_another_tower_does_not_walk_off_the_edge() {
     order_with_length(&mut errands, pig, Errands::to([14, 10, 1]), 48);
     errands.steps(30);
     let before = errands.position(pig).unwrap();
-    errands.write_body(pig, BodyWrite::Position(before.with_z(17.5)));
+    errands.move_to(pig, before.with_z(17.5));
     let visited = errands.run_until_the_order_ends(pig, 1000);
     assert!(
         visited.iter().all(|at| at.y >= FLOOR + 10),
@@ -436,7 +435,7 @@ fn ord_006_a_mob_that_cannot_turn_takes_no_place_in_the_budget() {
         .app
         .world_mut()
         .entity_mut(rigid)
-        .remove::<Orientation>();
+        .remove::<BodyRotation>();
     errands.order(rigid, Errands::to([6, 0, 6]), 0);
     errands.order(pig, Errands::to([6, 0, 0]), 0);
     assert_eq!(end_of(&mut errands, pig), Progress::Arrived);

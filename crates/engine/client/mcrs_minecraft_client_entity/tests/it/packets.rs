@@ -55,7 +55,7 @@ fn a_relative_move_reaches_its_target_over_the_update_interval() {
         assert!((seen - expected).abs() < 1e-6, "{seen} != {expected}");
     }
     let (base, on_ground) = client.inputs(PIG, |inputs| {
-        (inputs.motion.delta_base.z, inputs.motion.on_ground)
+        (inputs.motion.delta_base.z, inputs.on_ground.0)
     });
     assert_eq!(
         base, 0.75,

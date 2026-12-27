@@ -12,7 +12,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::type_max_health;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
-use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -47,14 +47,14 @@ fn pig(scene: &mut TestScene, id: u32, position: DVec3) -> Entity {
     scene.spawn_with_health(
         EntityId(id),
         key,
-        mob_body(position),
+        mob_start(position),
         EntityType::Pig,
         health,
     )
 }
 
 fn position(scene: &TestScene, entity: Entity) -> DVec3 {
-    scene.body(entity).expect("the pig stays").position
+    scene.state(entity).expect("the pig stays").position
 }
 
 fn turn(scene: &mut TestScene, entity: Entity, turn: impl FnOnce(&mut WantedRotation)) {
@@ -149,7 +149,7 @@ fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
 }
 
 fn walker(scene: &mut TestScene, key: u128) -> Entity {
-    (scene.bodies().into_iter())
+    (scene.states().into_iter())
         .filter(|(_, uuid, _)| *uuid == EntityUuid::from_u128(key))
         .map(|(entity, _, _)| entity)
         .next()
@@ -276,7 +276,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     assert_eq!(uuids, [Some(3), Some(9)]);
     assert_eq!(world.resource::<Published>().spawned, [first, second]);
     assert_eq!(
-        scene.bodies().len(),
+        scene.states().len(),
         2,
         "the second request for UUID 9 is refused"
     );
@@ -341,10 +341,10 @@ fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
     scene.step();
 
     let world = scene.app.world_mut();
-    let mut mobs = world.query_filtered::<(&EntityUuid, &Body), With<Mob>>();
+    let mut mobs = world.query_filtered::<(&EntityUuid, &Transform), With<Mob>>();
     let mut spawned: Vec<(u128, f64)> = mobs
         .iter(world)
-        .map(|(key, body)| (key.as_u128(), body.state().position.x))
+        .map(|(key, transform)| (key.as_u128(), transform.translation.x))
         .collect();
     spawned.sort_by_key(|(uuid, _)| *uuid);
     assert_eq!(spawned, [(5, 5.5), (6, 7.5), (7, 12.5)]);
@@ -426,15 +426,15 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
         })
         .collect();
     for ((row, start), entity) in rows.iter().zip(&starts).zip(entities) {
-        let body = scene.body(entity).expect("the pig stays");
+        let state = scene.state(entity).expect("the pig stays");
         assert_eq!(
-            body.position,
+            state.position,
             *start + DVec3::Y * row.height,
             "{}: the pig does no travel step",
             row.name
         );
         assert_eq!(
-            body.flags.on_ground, row.on_ground,
+            state.flags.on_ground, row.on_ground,
             "{}: the flag of the birth stays",
             row.name
         );

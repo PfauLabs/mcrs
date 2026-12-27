@@ -10,7 +10,7 @@ mod receive_movement;
 mod remembered_vehicle;
 mod remove_spent_entities;
 mod simulated_step;
-mod tracked_velocity;
+mod velocity_approach;
 
 pub use add_entity_data::*;
 pub use fuse::Fuse;
@@ -18,4 +18,4 @@ pub use item_entity_stack::ItemEntityStack;
 pub use network_entities::*;
 pub use plugin::*;
 pub use receive::{DEATH_EVENT, EntityDamaged, WORLD_LIMIT};
-pub use tracked_velocity::TrackedVelocity;
+pub use velocity_approach::VelocityApproach;

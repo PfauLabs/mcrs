@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_body_grid::push_vector;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_core::RelativeFlags;
@@ -127,7 +127,7 @@ impl Session {
         self.input.keys = keys;
         let start = self.client;
         let input = PlayerInput { push, ..self.input };
-        let view = View::new(&self.client_world, &NoBodies, &self.fixture.tables);
+        let view = View::new(&self.client_world, &NoEntities, &self.fixture.tables);
         tick_player(
             view,
             Side::OwnClient,
@@ -152,7 +152,7 @@ impl Session {
             flight: self.flight,
             item_use: self.item_use,
         };
-        let view = View::new(&self.fixture.world, &NoBodies, &self.fixture.tables);
+        let view = View::new(&self.fixture.world, &NoEntities, &self.fixture.tables);
         self.prediction.tick(view, self.pushers.as_slice(), &tick)
     }
 }

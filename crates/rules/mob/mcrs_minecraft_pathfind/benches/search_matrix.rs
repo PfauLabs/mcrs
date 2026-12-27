@@ -230,7 +230,7 @@ fn bench_search_matrix(criterion: &mut Criterion) -> Option<()> {
         let position = DVec3::new(0.5, scenario.start_y, 0.5);
         let mut inputs = MobInputs::new(
             TestFixture::query_entity(position),
-            Aabb::of_body(position, scenario.width, scenario.height),
+            Aabb::of_entity(position, scenario.width, scenario.height),
             scenario.width,
             scenario.height,
         );

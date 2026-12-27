@@ -7,7 +7,7 @@ use crate::TestBlocks;
 use crate::TestWorld;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
@@ -39,8 +39,8 @@ impl TestFixture {
     }
 
     #[must_use]
-    pub fn view(&self) -> View<'_, TestWorld, NoBodies> {
-        View::new(&self.world, &NoBodies, &self.tables)
+    pub fn view(&self) -> View<'_, TestWorld, NoEntities> {
+        View::new(&self.world, &NoEntities, &self.tables)
     }
 
     #[must_use]

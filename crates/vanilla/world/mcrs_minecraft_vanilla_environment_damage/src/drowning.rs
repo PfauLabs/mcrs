@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
@@ -33,7 +33,7 @@ pub(crate) struct Breather {
     entity: Entity,
     uuid: &'static EntityUuid,
     transform: &'static Transform,
-    body: PlayerBody,
+    shape: PlayerShape,
     dimension: &'static InDimension,
     mode: &'static PlayerGameMode,
     attributes: Option<&'static Attributes>,
@@ -54,9 +54,9 @@ impl BreatherItem<'_, '_> {
         let Some(view) = world.get(self.dimension.0) else {
             return false;
         };
-        let body = self.body.dimensions();
-        let eye = body.eye(self.transform.translation);
-        eyes_in_water(blocks, eye, body.width, |pos| view.block(pos).ok())
+        let size = self.shape.dimensions();
+        let eye = size.eye(self.transform.translation);
+        eyes_in_water(blocks, eye, size.width, |pos| view.block(pos).ok())
             && !view
                 .block(BlockPos::from(eye))
                 .is_ok_and(|state| blocks.block_index(state) == Some(Block::BubbleColumn.id()))

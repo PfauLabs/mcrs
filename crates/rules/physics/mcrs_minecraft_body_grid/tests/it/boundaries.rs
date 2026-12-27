@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::intersects;
@@ -37,8 +37,8 @@ fn an_overlay_reads_removed_blocks_as_air_even_where_the_base_has_masks() {
     };
     let inside = |x: f64| Aabb::new(DVec3::new(x, 0.2, 1.2), DVec3::new(x + 0.6, 0.8, 1.8));
     let mut found = Vec::new();
-    let base = View::new(&world, &NoBodies, &tables);
-    let over = View::new(&overlay, &NoBodies, &tables);
+    let base = View::new(&world, &NoEntities, &tables);
+    let over = View::new(&overlay, &NoEntities, &tables);
     assert!(
         intersects(base, &entity, inside(1.2), &mut found),
         "the base still holds the block"

@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_server_body};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, Contacts, spawn_server_entity};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
 use mcrs_minecraft_engine_item::Dropped;
@@ -52,7 +52,7 @@ pub(crate) fn spawn_motions(
     mut commands: Commands,
     pending: Populated<
         (Entity, &Dropped, Option<&Launching>, Option<&EntityUuid>),
-        (With<Kind>, Without<Body>),
+        (With<Kind>, Without<Contacts>),
     >,
     births: EntityBirths,
     mut sequences: Local<BirthSequences>,
@@ -114,7 +114,7 @@ pub(crate) fn spawn_motions(
             Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
             None => entity.insert(motion),
         };
-        spawn_server_body(
+        spawn_server_entity(
             entity.reborrow(),
             key,
             EntityType::Item,

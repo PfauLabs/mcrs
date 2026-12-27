@@ -14,19 +14,21 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
+use mcrs_minecraft_engine_entity::Rotation;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_entity_motion::NoGravity;
+use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_physics_fixtures::{body_of, rest_of, spawn_moving};
+use mcrs_minecraft_engine_physics_fixtures::{moving_state, rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -39,6 +41,7 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
+use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::{BlockStateId, SectionPos};
@@ -101,11 +104,6 @@ fn spawn(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity 
     entity
 }
 
-fn request(app: &mut App, target: Entity, write: BodyWrite) {
-    app.world_mut()
-        .write_message(BodyRequest::new(target, write));
-}
-
 fn tick(app: &mut App) -> Vec<&'static str> {
     let world = app.world_mut();
     world.run_schedule(FixedFirst);
@@ -145,7 +143,7 @@ fn a_falling_block_lands_on_the_floor_and_falls_silent_at_rest() {
         ticks.push((
             events,
             step,
-            body_of(app.world(), block).expect("a moving entity"),
+            moving_state(app.world(), block).expect("a moving entity"),
         ));
     }
 
@@ -174,7 +172,7 @@ fn a_falling_block_lands_on_the_floor_and_falls_silent_at_rest() {
     let rested = rest_of(app.world(), block).expect("a moving entity");
     assert!(matches!(rested, RestState::Resting(_)), "{rested:?}");
     assert_eq!(
-        body_of(app.world(), block)
+        moving_state(app.world(), block)
             .expect("a moving entity")
             .position
             .y,
@@ -212,14 +210,14 @@ fn an_item_that_bounces_on_slime_reports_the_bounce_in_that_tick_only() {
     tick(&mut app);
     let mut bounces = 0;
     for at in 1..60 {
-        let before = body_of(app.world(), item)
+        let before = moving_state(app.world(), item)
             .expect("a moving entity")
             .velocity
             .y;
         app.world_mut().run_schedule(FixedFirst);
         app.world_mut().run_schedule(FixedUpdate);
         let deltas = app.world_mut().resource_mut::<TileEvents>().take();
-        let after = body_of(app.world(), item)
+        let after = moving_state(app.world(), item)
             .expect("a moving entity")
             .velocity
             .y;
@@ -337,6 +335,13 @@ fn falling_block_spawn_shows_start_then_first_step_as_move() {
 }
 
 fn moves(app: &mut App) -> Vec<DVec3> {
+    move_states(app)
+        .into_iter()
+        .map(|state| state.position)
+        .collect()
+}
+
+fn move_states(app: &mut App) -> Vec<MobState> {
     app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
     let deltas = app.world_mut().resource_mut::<TileEvents>().take();
@@ -345,10 +350,29 @@ fn moves(app: &mut App) -> Vec<DVec3> {
         .iter()
         .flat_map(|delta| &delta.events)
         .filter_map(|event| match &event.event {
-            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(state.position),
+            EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Some(*state),
             _ => None,
         })
         .collect()
+}
+
+#[test]
+fn the_turn_of_an_entity_that_is_not_living_reaches_the_viewers() {
+    let mut app = app(|blocks| blocks.stone);
+    let item = spawn(app.world_mut(), EntityType::Item, DVec3::new(0.5, 3.0, 0.5));
+    app.world_mut().entity_mut(item).insert(NoGravity(true));
+    for _ in 0..5 {
+        tick(&mut app);
+    }
+
+    let mut transform = (app.world_mut().get_mut::<Transform>(item)).expect("a moving entity");
+    transform.rotation = Rotation::new(90.0, 30.0);
+
+    let turns: Vec<_> = move_states(&mut app)
+        .iter()
+        .map(|state| Rotation::new(state.yaw, state.pitch))
+        .collect();
+    assert_eq!(turns, [Rotation::new(90.0, 30.0)]);
 }
 
 #[test]
@@ -359,14 +383,15 @@ fn a_write_of_another_system_to_an_entity_at_rest_is_published_once() {
         EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
-    request(&mut app, block, BodyWrite::NoGravity(true));
+    app.world_mut().entity_mut(block).insert(NoGravity(true));
     for _ in 0..5 {
         tick(&mut app);
     }
     assert!(moves(&mut app).is_empty(), "the block floats still");
 
     let teleport = DVec3::new(1.5, 3.0, 0.5);
-    request(&mut app, block, BodyWrite::Position(teleport));
+    let mut transform = (app.world_mut().get_mut::<Transform>(block)).expect("a moving entity");
+    transform.translation = teleport;
 
     assert_eq!(moves(&mut app), [teleport], "the write reaches the viewers");
     assert!(moves(&mut app).is_empty(), "the write is published once");
@@ -390,17 +415,14 @@ fn a_write_to_a_held_entity_at_rest_wakes_it_after_the_release() {
     );
 
     app.world_mut().entity_mut(block).insert(MotionHold);
-    request(
-        &mut app,
-        block,
-        BodyWrite::Velocity(DVec3::new(0.0, 0.5, 0.0)),
-    );
+    let mut velocity = (app.world_mut().get_mut::<Velocity>(block)).expect("a moving entity");
+    velocity.0 = DVec3::new(0.0, 0.5, 0.0);
     tick(&mut app);
     app.world_mut().entity_mut(block).remove::<MotionHold>();
     tick(&mut app);
 
     assert!(
-        body_of(app.world(), block)
+        moving_state(app.world(), block)
             .expect("a moving entity")
             .position
             .y
@@ -411,13 +433,13 @@ fn a_write_to_a_held_entity_at_rest_wakes_it_after_the_release() {
 
 #[derive(Clone, Copy, Debug)]
 enum IdOrder {
-    BeforeBody,
-    AfterBody,
+    BeforeEntity,
+    AfterEntity,
 }
 
 #[test]
-fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
-    for order in [IdOrder::BeforeBody, IdOrder::AfterBody] {
+fn an_entity_without_an_age_steps_whichever_order_its_id_and_motion_come_in() {
+    for order in [IdOrder::BeforeEntity, IdOrder::AfterEntity] {
         let mut app = app(|blocks| blocks.stone);
         let start = DVec3::new(0.5, 3.0, 0.5);
         let world = app.world_mut();
@@ -427,17 +449,17 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
             position: start,
             ..BodyState::default()
         });
-        if matches!(order, IdOrder::BeforeBody) {
+        if matches!(order, IdOrder::BeforeEntity) {
             world.entity_mut(entity).insert(numbered);
         }
-        spawn_server_body(
+        spawn_server_entity(
             world.commands().entity(entity),
             EntityUuid::from_u128(7),
             EntityType::FallingBlock,
             body,
         );
         world.flush();
-        if matches!(order, IdOrder::AfterBody) {
+        if matches!(order, IdOrder::AfterEntity) {
             world.entity_mut(entity).insert(numbered);
         }
 
@@ -447,12 +469,15 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
 
         let world = app.world();
         assert!(world.get::<Age>(entity).is_some(), "{order:?}: no age");
-        assert!(body_y(&app, entity) < start.y, "{order:?}: it did not fall");
+        assert!(
+            entity_y(&app, entity) < start.y,
+            "{order:?}: it did not fall"
+        );
     }
 }
 
-fn body_y(app: &App, entity: Entity) -> f64 {
-    body_of(app.world(), entity)
+fn entity_y(app: &App, entity: Entity) -> f64 {
+    moving_state(app.world(), entity)
         .expect("a moving entity")
         .position
         .y

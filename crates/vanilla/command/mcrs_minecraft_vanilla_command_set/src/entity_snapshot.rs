@@ -17,12 +17,12 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{IntoText, Text};
 
 #[derive(Clone, Copy, Debug)]
-pub struct BodyView<'a> {
+pub struct EntitySnapshot<'a> {
     pub entity: Entity,
     pub id: EntityId,
     pub key: EntityUuid,
-    pub body: &'a BodyState,
-    pub orientation: Option<&'a OrientationState>,
+    pub state: BodyState,
+    pub orientation: Option<OrientationState>,
     pub health: Option<&'a HealthState>,
     pub dying: bool,
     pub entity_type: EntityType,
@@ -32,9 +32,9 @@ pub struct BodyView<'a> {
     pub mob: Option<&'a Mob>,
 }
 
-impl<'a> BodyView<'a> {
+impl<'a> EntitySnapshot<'a> {
     pub fn position(&self) -> DVec3 {
-        self.body.position
+        self.state.position
     }
 
     pub fn look(&self) -> Look {

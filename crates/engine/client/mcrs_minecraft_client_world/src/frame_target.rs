@@ -59,7 +59,7 @@ pub fn pick(
             return None;
         }
         let size = client.dimensions(data)?;
-        let aabb = Aabb::of_body(motion.current.position, size.width, size.height);
+        let aabb = Aabb::of_entity(motion.current.position, size.width, size.height);
         Some(EntityBox {
             entity,
             min: aabb.min,

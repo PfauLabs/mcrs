@@ -1,37 +1,50 @@
+use bevy_ecs::change_detection::Tick;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::entity::EntityIndexSet;
 use bevy_ecs::resource::Resource;
 
 #[derive(Resource, Debug, Default)]
-pub struct StrayedBodies(EntityIndexSet);
+pub struct StrayedBodies {
+    entities: EntityIndexSet,
+    step: Tick,
+}
 
 impl StrayedBodies {
     pub const DRIFT: f64 = 1.0;
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.entities.is_empty()
     }
 
     #[must_use]
-    pub fn contains(&self, body: Entity) -> bool {
-        self.0.contains(&body)
+    pub fn contains(&self, entity: Entity) -> bool {
+        self.entities.contains(&entity)
     }
 
     pub fn entities(&self) -> impl Iterator<Item = Entity> {
-        self.0.iter().copied()
+        self.entities.iter().copied()
     }
 
-    pub fn insert(&mut self, body: Entity) {
-        self.0.insert(body);
+    pub fn insert(&mut self, entity: Entity) {
+        self.entities.insert(entity);
     }
 
     pub fn extend(&mut self, strayed: impl IntoIterator<Item = Entity>) {
-        self.0.extend(strayed);
-        self.0.sort_unstable();
+        self.entities.extend(strayed);
+        self.entities.sort_unstable();
+    }
+
+    pub fn stepped(&mut self, at: Tick) {
+        self.step = at;
+    }
+
+    #[must_use]
+    pub fn written_after_step(&self, written: Tick, now: Tick) -> bool {
+        written.is_newer_than(self.step, now)
     }
 
     pub fn clear(&mut self) {
-        self.0.clear();
+        self.entities.clear();
     }
 }

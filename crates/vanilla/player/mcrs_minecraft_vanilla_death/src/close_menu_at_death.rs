@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::Cause;
@@ -21,7 +21,7 @@ pub(crate) fn close_menu_at_death(
             &Menus,
             &PlayerHolders,
             &Transform,
-            PlayerBody,
+            PlayerShape,
             Option<&EntityUuid>,
         ),
         With<Player>,
@@ -30,7 +30,7 @@ pub(crate) fn close_menu_at_death(
     mut commands: Commands,
 ) {
     for death in deaths.read() {
-        let Ok((menus, holders, transform, body, uuid)) = players.get(death.target) else {
+        let Ok((menus, holders, transform, shape, uuid)) = players.get(death.target) else {
             continue;
         };
         if menus.open() == menus.iter().next() {
@@ -38,7 +38,7 @@ pub(crate) fn close_menu_at_death(
         }
         let launch = hand_launch(
             *transform,
-            body.dimensions().eye_height,
+            shape.dimensions().eye_height,
             uuid.map_or(0, EntityUuid::as_u128),
             Cause::MenuRest,
         );

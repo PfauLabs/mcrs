@@ -6,7 +6,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::SearchRequest;
 use mcrs_minecraft_mob_view::PathOrder;
 
-use crate::walker::WalkerBody;
+use crate::walker::WalkerFacts;
 
 const SHORTEST_LENGTH: f32 = 16.0;
 const NODES_PER_BLOCK: f32 = 16.0;
@@ -37,7 +37,7 @@ pub(crate) struct QueuedSearch {
 impl QueuedSearch {
     pub(crate) fn new(
         mob: Entity,
-        walker: &WalkerBody<'_>,
+        walker: &WalkerFacts<'_>,
         request: SearchRequest,
         order: &PathOrder,
     ) -> Self {

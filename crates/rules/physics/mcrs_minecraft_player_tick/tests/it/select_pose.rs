@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_player_tick::PoseInputs;
@@ -50,7 +50,7 @@ fn check(cases: &[Case]) {
         if let Some((y, state)) = block {
             fixture.world.set(BlockPos::new(0, y, 0), state);
         }
-        let view = View::new(&fixture.world, &NoBodies, &fixture.tables);
+        let view = View::new(&fixture.world, &NoEntities, &fixture.tables);
         let pose = select_pose(view, &case.inputs, &mut fixture.scratch);
         assert_eq!(pose, case.expected, "{}", case.name);
     }

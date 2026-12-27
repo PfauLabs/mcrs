@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition,
+    LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
 };
 use mcrs_minecraft_client_session::{InSession, LocalPlayer};
 use mcrs_minecraft_engine_damage::Health;
@@ -17,11 +17,11 @@ use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 
-pub struct LocalPlayerBodyPlugin;
+pub struct LocalPlayerAvatarPlugin;
 
-impl Plugin for LocalPlayerBodyPlugin {
+impl Plugin for LocalPlayerAvatarPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(spawn_local_player_body)
+        app.add_observer(spawn_local_player_avatar)
             .add_systems(
                 FixedUpdate,
                 feed_local_player_tick
@@ -30,18 +30,18 @@ impl Plugin for LocalPlayerBodyPlugin {
             )
             .add_systems(
                 PostUpdate,
-                place_local_player_body.before(EntitySlotSystems),
+                place_local_player_avatar.before(EntitySlotSystems),
             );
     }
 }
 
-fn spawn_local_player_body(
+fn spawn_local_player_avatar(
     event: On<Received<ClientboundLogin>>,
     profiles: Query<&ServerProfile>,
-    bodies: Query<(), With<LocalPlayerBody>>,
+    avatars: Query<(), With<LocalPlayerAvatar>>,
     mut commands: Commands,
 ) {
-    if !bodies.is_empty() {
+    if !avatars.is_empty() {
         return;
     }
     let Some(host) = profiles.get(event.entity).ok().and_then(|profile| {
@@ -51,7 +51,7 @@ fn spawn_local_player_body(
     };
     commands.spawn((
         host,
-        LocalPlayerBody,
+        LocalPlayerAvatar,
         CameraEntity,
         EntityViews(0),
         FramePosed,
@@ -72,10 +72,10 @@ fn views_of(mode: CameraMode, pose: Pose, data: &SyncedData, game_mode: GameMode
 
 fn feed_local_player_tick(
     player: Single<(&PhysicsTransform, &PreviousPosition), With<LocalPlayer>>,
-    body: Single<(&mut Motion, &mut Living), (With<LocalPlayerBody>, Without<LocalPlayer>)>,
+    avatar: Single<(&mut Motion, &mut Living), (With<LocalPlayerAvatar>, Without<LocalPlayer>)>,
 ) {
     let (transform, previous) = player.into_inner();
-    let (mut motion, mut living) = body.into_inner();
+    let (mut motion, mut living) = avatar.into_inner();
     let yaw = transform.rotation.yaw();
     let pitch = transform.rotation.pitch();
     motion.snap(Placement::new(**previous, yaw, pitch));
@@ -89,7 +89,7 @@ fn feed_local_player_tick(
     }
 }
 
-fn place_local_player_body(
+fn place_local_player_avatar(
     time: Res<Time<Fixed>>,
     mode: Res<CameraMode>,
     player: Single<
@@ -103,13 +103,13 @@ fn place_local_player_body(
         ),
         With<LocalPlayer>,
     >,
-    body: Single<
+    avatar: Single<
         (&mut Motion, &mut SyncedData, &mut EntityViews),
-        (With<LocalPlayerBody>, Without<LocalPlayer>),
+        (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
 ) {
     let (transform, previous, local, health, source, game_mode) = player.into_inner();
-    let (mut motion, mut data, mut views) = body.into_inner();
+    let (mut motion, mut data, mut views) = avatar.into_inner();
     let yaw = transform.rotation.yaw();
     let placement = Placement::new(
         previous.lerp(transform.translation, time.overstep_fraction_f64()),
@@ -164,30 +164,30 @@ mod tests {
         world.flush();
     }
 
-    fn app_with_body() -> (App, Entity, Entity) {
+    fn app_with_avatar() -> (App, Entity, Entity) {
         let mut app = App::new();
         app.init_resource::<Time<Fixed>>()
             .init_resource::<CameraMode>()
             .add_plugins(EntityTickPlugin::<ColumnStore>::default())
             .add_systems(FixedUpdate, feed_local_player_tick.before(ClientEntityTick))
-            .add_systems(PostUpdate, place_local_player_body);
+            .add_systems(PostUpdate, place_local_player_avatar);
         let player = spawn_player(&mut app, DVec3::new(10.0, 64.0, -3.0), 90.0, 15.0);
-        let body = app
+        let avatar = app
             .world_mut()
             .spawn((
                 host_living_entity(EntityType::Player, Uuid::default(), Placement::default())
                     .unwrap(),
-                LocalPlayerBody,
+                LocalPlayerAvatar,
                 EntityViews(0),
             ))
             .id();
-        (app, player, body)
+        (app, player, avatar)
     }
 
     #[test]
-    fn the_body_draws_in_third_person_at_the_player_and_hides_in_first_person() {
-        let (mut app, _, body) = app_with_body();
-        let views = |app: &App| app.world().get::<EntityViews>(body).copied();
+    fn the_avatar_draws_in_third_person_at_the_player_and_hides_in_first_person() {
+        let (mut app, _, avatar) = app_with_avatar();
+        let views = |app: &App| app.world().get::<EntityViews>(avatar).copied();
         app.world_mut().run_schedule(FixedUpdate);
         app.update();
         assert_eq!(views(&app), Some(EntityViews(0)));
@@ -200,17 +200,24 @@ mod tests {
             app.update();
             assert_eq!(views(&app), Some(expected), "{mode:?}");
         }
-        let motion = app.world().get::<Motion>(body).unwrap();
+        let motion = app.world().get::<Motion>(avatar).unwrap();
         assert_eq!(motion.current.position, DVec3::new(10.0, 64.0, -3.0));
         assert_eq!(motion.current.yaw, 90.0);
         assert_eq!(motion.current.pitch, 15.0);
-        assert_eq!(app.world().get::<Living>(body).unwrap().head_yaw, 90.0);
+        assert_eq!(app.world().get::<Living>(avatar).unwrap().head_yaw, 90.0);
     }
 
     #[test]
-    fn the_body_walks_with_the_player_and_its_yaw_lags_behind_the_head() {
-        let (mut app, player, body) = app_with_body();
-        let walk_speed = |app: &App| app.world().get::<Living>(body).unwrap().walk.speed.current;
+    fn the_avatar_walks_with_the_player_and_its_yaw_lags_behind_the_head() {
+        let (mut app, player, avatar) = app_with_avatar();
+        let walk_speed = |app: &App| {
+            app.world()
+                .get::<Living>(avatar)
+                .unwrap()
+                .walk
+                .speed
+                .current
+        };
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(walk_speed(&app), 0.0);
         let mut from = DVec3::new(10.0, 64.0, -3.0);
@@ -224,7 +231,7 @@ mod tests {
                 .translation = from;
             app.world_mut().run_schedule(FixedUpdate);
         }
-        let living = app.world().get::<Living>(body).unwrap();
+        let living = app.world().get::<Living>(avatar).unwrap();
         assert!(living.walk.speed.current > 0.0);
         assert!(living.walk.position > 0.0);
         assert!((living.body_yaw - 90.0).abs() <= 50.0);
@@ -233,7 +240,7 @@ mod tests {
     }
 
     #[test]
-    fn the_body_draws_by_the_mode_the_sleep_the_invisibility_and_the_game_mode() {
+    fn the_avatar_draws_by_the_mode_the_sleep_the_invisibility_and_the_game_mode() {
         use CameraMode::{FirstPerson, ThirdPersonBack};
         let cases = [
             (
@@ -256,7 +263,7 @@ mod tests {
             (FirstPerson, 0x20, Pose::Sleeping, GameMode::Survival, false),
         ];
         for (mode, flags, pose, game_mode, drawn) in cases {
-            let (mut app, player, body) = app_with_body();
+            let (mut app, player, avatar) = app_with_avatar();
             *app.world_mut().resource_mut::<CameraMode>() = mode;
             app.world_mut()
                 .entity_mut(player)
@@ -277,7 +284,7 @@ mod tests {
                 EntityViews(0)
             };
             assert_eq!(
-                app.world().get::<EntityViews>(body),
+                app.world().get::<EntityViews>(avatar),
                 Some(&expected),
                 "{mode:?} {flags:#x} {pose:?} {game_mode:?}"
             );
@@ -292,7 +299,7 @@ mod tests {
             .add_plugins((
                 CameraPlugin,
                 EntityTickPlugin::<ColumnStore>::default(),
-                LocalPlayerBodyPlugin,
+                LocalPlayerAvatarPlugin,
             ))
             .insert_resource(FovOptions {
                 fov: 70,
@@ -301,7 +308,7 @@ mod tests {
         let player = spawn_player(&mut app, DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0);
         app.world_mut().spawn((
             host_living_entity(EntityType::Player, Uuid::default(), Placement::default()).unwrap(),
-            LocalPlayerBody,
+            LocalPlayerAvatar,
             EntityViews(0),
         ));
         let field_of_view_degrees = |app: &mut App| {

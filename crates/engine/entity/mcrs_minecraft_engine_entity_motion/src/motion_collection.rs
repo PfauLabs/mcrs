@@ -18,6 +18,14 @@ use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 #[derive(Resource, Default)]
 pub(crate) struct MoverQueues(pub(crate) PassQueue<Vec<Entity>>);
 
+pub(crate) fn movers_listed(movers: Res<Movers>) -> bool {
+    !movers.entities().is_empty()
+}
+
+pub(crate) fn clear_movers(mut movers: ResMut<Movers>) {
+    movers.clear();
+}
+
 pub(crate) fn movers_queued(queues: Res<MoverQueues>) -> bool {
     !queues.0.is_empty()
 }
@@ -43,12 +51,12 @@ pub(crate) fn stray_spawned(spawned: On<Add<Gait>>, mut strayed: ResMut<StrayedB
 
 pub(crate) fn stray_rescaled(
     edited: On<AttributeEdit>,
-    bodies: Query<(), With<Gait>>,
+    living: Query<(), With<Gait>>,
     mut strayed: ResMut<StrayedBodies>,
 ) {
-    let body = edited.target;
-    if edited.reaches(Attribute::Scale) && bodies.contains(body) {
-        strayed.insert(body);
+    let entity = edited.target;
+    if edited.reaches(Attribute::Scale) && living.contains(entity) {
+        strayed.insert(entity);
     }
 }
 

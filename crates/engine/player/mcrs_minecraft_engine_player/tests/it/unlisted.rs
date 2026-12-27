@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_player::{PlayerRespawned, PlayerTrackerPlugin};
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
-    GameProfile, Hidden, HiddenBody, InboundPlayerDespawn, TileEvents, Unlisted,
+    GameProfile, Hidden, HiddenEntity, InboundPlayerDespawn, TileEvents, Unlisted,
 };
 use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_entity_key::EntityId;
@@ -134,7 +134,7 @@ fn a_change_of_the_reasons_reports_one_listing_of_that_player() {
 
     app.world_mut()
         .entity_mut(player)
-        .insert(HiddenBody(Vanish));
+        .insert(HiddenEntity(Vanish));
     assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Hide)]);
     assert_eq!(listings(&mut app), [], "hiding leaves the list alone");
 }
@@ -159,7 +159,7 @@ fn a_respawn_does_not_show_a_player_that_a_plugin_hid() {
     let (id, ..) = joined(&mut app).unwrap();
     app.world_mut()
         .entity_mut(player)
-        .insert(HiddenBody(Vanish));
+        .insert(HiddenEntity(Vanish));
     assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Hide)]);
 
     app.world_mut().write_message(PlayerRespawned { player });
