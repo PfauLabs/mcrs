@@ -94,7 +94,6 @@ impl Command for EntityTeleportRequest {
                 body_yaw,
             });
         }
-        world.write_message(EntityTeleported { entity });
         world.trigger(EntityTeleported { entity });
         Ok(())
     }

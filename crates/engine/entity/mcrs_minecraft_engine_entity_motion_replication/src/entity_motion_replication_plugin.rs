@@ -10,7 +10,6 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
-use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
 use mcrs_minecraft_engine_entity_motion::{Contacts, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
@@ -32,7 +31,7 @@ use crate::departures::Departures;
 use crate::departures::depart;
 use crate::list_movers::{list_frozen_movers, list_still_movers};
 use crate::mob_news::MobNews;
-use crate::mob_news::take_mob_news;
+use crate::mob_news::{note_teleport, take_mob_news, teleports_waiting};
 use crate::network_ids::NetworkIds;
 use crate::network_ids::forget_network_id;
 use crate::network_ids::remember_network_id;
@@ -68,8 +67,8 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<TileEvents>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
-        app.add_message::<EntityTeleported>();
         app.add_observer(depart);
+        app.add_observer(note_teleport);
         app.add_observer(remember_network_id);
         app.add_observer(forget_network_id);
         app.configure_sets(
@@ -100,7 +99,7 @@ impl Plugin for EntityMotionReplicationPlugin {
                     on_message::<MobSpawned>
                         .or_else(on_message::<MobSwung>)
                         .or_else(on_message::<Damaged>)
-                        .or_else(on_message::<EntityTeleported>),
+                        .or_else(teleports_waiting),
                 )
                 .in_set(MobPublish),
         );
