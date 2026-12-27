@@ -66,7 +66,7 @@ fn a_form_covers_each_input_of_a_shared_chunk_frame() {
     let edits: [fn(&mut Transform); 4] = [
         |transform| {
             if let Transform::Translated(_, session, _) = transform {
-                session.shared.hashed_seed = Some(SEED + 1);
+                session.shared.settings.own().hashed_seed = Some(SEED + 1);
             }
         },
         |transform| {

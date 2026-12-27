@@ -246,7 +246,7 @@ impl FrameTransform for Transform {
         let shared = &session.shared;
         Some(SharedForm::Chunk {
             protocol,
-            hashed_seed: shared.hashed_seed,
+            hashed_seed: shared.settings.hashed_seed,
             level_min_y: shared.level_min_y?,
             level_height: shared.level_height?,
             biome_count: shared.registries.biome_count?,

@@ -1,6 +1,7 @@
-use alloc::string::String;
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, PacketSide};
@@ -36,9 +37,9 @@ const NATIVE_CONFIGURATION_ACKNOWLEDGED: i32 = play_serverbound::CONFIGURATION_A
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
-    hashed_seed: Option<i64>,
-    entity_cap: usize,
-    core_pack: CorePack,
+    pub hashed_seed: Option<i64>,
+    pub entity_cap: usize,
+    pub core_pack: CorePack,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -315,7 +316,10 @@ pub enum DownScope {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Passage {
     Phase(Phase),
-    Level { player: Option<i32>, level: String },
+    Level {
+        player: Option<i32>,
+        level: Box<str>,
+    },
     LeavesGame,
 }
 
@@ -335,17 +339,15 @@ pub enum RegistryHold {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionState {
-    pub hashed_seed: Option<i64>,
-    pub entity_cap: usize,
+    pub settings: Baked<Settings>,
     pub phase: Phase,
-    pub core_pack: CorePack,
     pub level_min_y: Option<i32>,
     pub level_height: Option<i32>,
     pub registries: RegistryFacts,
     pub spectator: Tracked<bool>,
     pub teleport: Tracked<Option<Teleport>>,
     pub player: Option<i32>,
-    pub level: Option<String>,
+    pub level: Option<Box<str>>,
     pub entities: TrackedEntities,
     pub recent: RecentEntities,
     pub subjects: Subjects,
@@ -356,9 +358,7 @@ impl SessionState {
     #[must_use]
     pub fn new(settings: Settings) -> Self {
         Self {
-            hashed_seed: settings.hashed_seed,
-            entity_cap: settings.entity_cap,
-            core_pack: settings.core_pack,
+            settings: Baked::new(settings),
             phase: Phase::Login,
             level_min_y: None,
             level_height: None,
@@ -427,7 +427,7 @@ impl SessionState {
 
     pub fn track_entity(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let EntityHead { entity, kind, .. } = EntityHead::read(body)?;
-        if self.entities.contains(entity) || self.entities.len() < self.entity_cap {
+        if self.entities.contains(entity) || self.entities.len() < self.settings.entity_cap {
             self.entities.insert(entity, kind);
         } else {
             self.counters.entity_cap_reached = self.counters.entity_cap_reached.saturating_add(1);
@@ -477,7 +477,7 @@ impl SessionState {
             let info = SpawnInfo::read(&mut split_login(body)?.spawn_info)?;
             return Ok(Passage::Level {
                 player: Some(player),
-                level: info.level.to_owned(),
+                level: info.level.into(),
             });
         }
         if side.respawn == Some(id) {
@@ -485,7 +485,7 @@ impl SessionState {
             if self.level.as_deref() != Some(info.level) {
                 return Ok(Passage::Level {
                     player: self.player,
-                    level: info.level.to_owned(),
+                    level: info.level.into(),
                 });
             }
         }

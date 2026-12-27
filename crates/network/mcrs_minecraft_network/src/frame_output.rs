@@ -215,10 +215,6 @@ impl Hooked {
     pub(crate) fn release_compressor(&mut self) {
         self.encoder.release_compressor();
     }
-
-    pub(crate) fn release_buffers(&mut self) {
-        *self = Self::new(self.hook);
-    }
 }
 
 fn first_frame(frames: &mut Bytes) -> Result<Bytes, FrameError> {

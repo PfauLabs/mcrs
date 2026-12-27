@@ -17,7 +17,7 @@ use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
 pub struct PacketEncoder {
     framed: Vec<u8>,
     sealed: usize,
-    compress: Option<Compress>,
+    compress: Option<Box<Compress>>,
 }
 
 impl PacketEncoder {

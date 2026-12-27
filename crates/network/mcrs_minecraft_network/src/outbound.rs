@@ -748,6 +748,7 @@ pub(crate) enum Stop {
 
 pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     chunks: FrameChunks,
+    hook: Option<FrameHook>,
     hooked: Option<Box<Hooked>>,
     compression: CompressionThreshold,
     transform: T,
@@ -764,6 +765,7 @@ impl<T: FrameTransform> FrameWriter<T> {
     ) -> Self {
         Self {
             chunks: FrameChunks::new(encoder),
+            hook: None,
             hooked: None,
             compression,
             transform,
@@ -774,7 +776,7 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     pub(crate) fn with_frame_hook(mut self, hook: Option<FrameHook>) -> Self {
-        self.hooked = hook.map(|hook| Box::new(Hooked::new(hook)));
+        self.hook = hook;
         self
     }
 
@@ -834,16 +836,15 @@ impl<T: FrameTransform> FrameWriter<T> {
     pub(crate) fn release_idle_buffers(&mut self) {
         if self.capacity() > 0 {
             self.chunks.release_buffers();
-            if let Some(hooked) = &mut self.hooked {
-                hooked.release_buffers();
-            }
         }
+        self.hooked = None;
         self.buffers = None;
         self.chunks.shrink_to(PARTS_KEPT_WHILE_IDLE);
     }
 
     pub(crate) fn frame(&mut self, batch: OutboundBatch) -> Option<Stop> {
         self.chunks.reserve(self.copied_len(&batch));
+        self.hook_up();
         let stop = self.frame_parts(batch);
         self.end_batch();
         stop
@@ -860,6 +861,13 @@ impl<T: FrameTransform> FrameWriter<T> {
             }
             _ => total,
         })
+    }
+
+    fn hook_up(&mut self) {
+        if let Some(hook) = self.hook {
+            self.hooked
+                .get_or_insert_with(|| Box::new(Hooked::new(hook)));
+        }
     }
 
     fn end_batch(&mut self) {
@@ -925,6 +933,7 @@ impl<T: FrameTransform> FrameWriter<T> {
 
     pub(crate) fn challenge(&mut self, payload: i64) -> Option<Stop> {
         let state = self.phase()?.state()?;
+        self.hook_up();
         let keep_alive = KeepAlive { payload };
         let FrameBuffers {
             translated: record,

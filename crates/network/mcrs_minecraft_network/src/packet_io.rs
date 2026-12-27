@@ -944,6 +944,14 @@ impl EndReport {
             let _ = end.send(reason);
         }
     }
+
+    fn send_stop(&mut self, stop: Option<Stop>) -> Result<(), EndReason> {
+        let Some(Stop::Ended(reason)) = stop else {
+            return Ok(());
+        };
+        self.send(reason);
+        Err(reason)
+    }
 }
 
 struct WriterTask<W, T: FrameTransform> {
@@ -1008,22 +1016,16 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     batches: Box<Batches>,
     end: &mut EndReport,
 ) {
-    let WriterTask {
-        writer,
-        frames,
-        signal,
-        heartbeat,
-    } = task;
-    let written = write_batches(batches, writer, frames, signal, heartbeat, end).await;
-    frames.release_idle_buffers();
-    *heartbeat = None;
+    let written = write_batches(task, batches, end).await;
+    task.frames.release_idle_buffers();
+    task.heartbeat = None;
     if let Err(reason) = written {
         end.send(reason);
         if reason.socket_lost() {
             return;
         }
     }
-    if let Err(reason) = writer.shutdown().await
+    if let Err(reason) = task.writer.shutdown().await
         && written.is_ok()
     {
         end.send(reason);
@@ -1031,13 +1033,16 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
+    task: &mut WriterTask<W, T>,
     mut batches: Box<Batches>,
-    writer: &mut PacedWriter<W>,
-    frames: &mut FrameWriter<T>,
-    signal: &Notify,
-    heartbeat: &mut Option<Heartbeat>,
     end: &mut EndReport,
 ) -> Result<(), EndReason> {
+    let WriterTask {
+        writer,
+        frames,
+        signal,
+        heartbeat,
+    } = task;
     let mut idle = false;
     loop {
         if let (Some(heartbeat), Some(phase)) = (heartbeat.as_mut(), frames.phase()) {
@@ -1053,7 +1058,9 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
             } else {
                 Some(frames.time_out())
             };
-            writer.deliver(frames, stop, end).await?;
+            let ended = end.send_stop(stop);
+            let written = writer.write(frames).await;
+            ended.and(written)?;
             writer.flush().await?;
         }
         let next = batches.next();
@@ -1063,8 +1070,11 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 let started = Instant::now();
                 let stop = frames.frame(batch);
                 writer.count_framing(started.elapsed());
-                writer.deliver(frames, stop, end).await?;
-                if stop.is_some() {
+                let stops = stop.is_some();
+                let ended = end.send_stop(stop);
+                let written = writer.write(frames).await;
+                ended.and(written)?;
+                if stops {
                     return Ok(());
                 }
             }
@@ -1101,20 +1111,6 @@ struct PacedWriter<W> {
 }
 
 impl<W: AsyncWrite + Unpin> PacedWriter<W> {
-    async fn deliver<T: FrameTransform>(
-        &mut self,
-        frames: &mut FrameWriter<T>,
-        stop: Option<Stop>,
-        end: &mut EndReport,
-    ) -> Result<(), EndReason> {
-        let Some(Stop::Ended(reason)) = stop else {
-            return self.write(frames).await;
-        };
-        end.send(reason);
-        let _ = self.write(frames).await;
-        Err(reason)
-    }
-
     async fn write<T: FrameTransform>(
         &mut self,
         frames: &mut FrameWriter<T>,
