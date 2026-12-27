@@ -78,16 +78,12 @@ impl<T: FrameTransform> FrameJob<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<Bytes, NoFrame> {
         let WantedFrame { source, shape, .. } = &self.wanted;
-        match *shape {
-            SharedShape::Run(subjects) => {
-                if subjects == Subjects::Any {
-                    common_id(Packets::Records(source).iter()).ok_or(NoFrame::Refused)?;
-                }
-                let records = buffers.translate_records(transform, source.clone(), subjects);
-                return records.map_err(|_| NoFrame::Refused);
+        if let SharedShape::Run(subjects) = *shape {
+            if subjects == Subjects::Any {
+                common_id(Packets::Records(source).iter()).ok_or(NoFrame::Refused)?;
             }
-            SharedShape::Body => return Err(NoFrame::Refused),
-            SharedShape::Packet | SharedShape::Packed { .. } => {}
+            let records = buffers.translate_records(transform, source.clone(), subjects);
+            return records.map_err(|_| NoFrame::Refused);
         }
         let is_packed = matches!(shape, SharedShape::Packed { .. });
         let mut record =

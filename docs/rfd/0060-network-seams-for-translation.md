@@ -109,7 +109,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   When a packet has an error that each recipient of the form meets, the cache keeps the reason of
   the end. A frame task that stops without a result is such an error for each form of that task. A
   form of the same packet in another task does not fail. The append ends the
-  session with this reason and returns `FrameUse::Failed`. The bridge counts the failure. When only the
+  session with this reason and returns the end as an error. The bridge counts the failure. Then it
+  drops the planned packets of that queue and counts them as undelivered. When only the
   translation for all recipients is not possible, the packet goes unframed to its connection, and
   the transform of that connection translates it.
 
@@ -119,8 +120,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   behind a barrier thus get their forms from the new level. Superseded on 2026-12-27: the visit
   phase planned the full queue, and the write phase stopped before a column that had no form.
 
-  A packet with a head for each connection has the form of its id. A form promises that the output
-  is the unchanged packet for each head.
+  A packet with a head for each connection shares a body only when its form needs no translation.
+  Each other connection translates the packet itself.
   RFD 59, "A broadcast on translated connections", says which results connections share.
 
 - **Dispatch.** A dispatch has four phases. The visit phase, the row phase and the write phase use

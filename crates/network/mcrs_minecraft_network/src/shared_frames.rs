@@ -36,7 +36,6 @@ pub enum SharedAppend {
 pub enum FrameUse {
     Unframed,
     Framed,
-    Failed,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

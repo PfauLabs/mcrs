@@ -1563,10 +1563,6 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    fn end_by_transform(&mut self, fault: TransformFault) -> SendError {
-        self.end_by(EndReason::Transform(fault))
-    }
-
     fn end_by(&mut self, reason: EndReason) -> SendError {
         warn!("the queue ends the session: {reason}");
         let reason = *self.end.get_or_insert(reason);
@@ -1580,14 +1576,20 @@ impl<T: FrameTransform> RawConnection<T> {
             .map_or(Ok(()), |reason| Err(SendError::Ended(reason)))
     }
 
-    fn forward_inbound_fact(&mut self) {
-        let Some(fact) = self.queue.take_inbound_fact() else {
-            return;
-        };
-        let switches = self.inbound_switch.as_ref().or(self.play_switch.as_ref());
-        if let Some(switches) = switches {
+    fn on_queue<R, E: Into<AppendError>>(
+        &mut self,
+        work: impl FnOnce(&mut WriterQueue<T>) -> Result<R, E>,
+    ) -> Result<R, SendError> {
+        let done = work(&mut self.queue);
+        if let Some(fact) = self.queue.take_inbound_fact()
+            && let Some(switches) = self.inbound_switch.as_ref().or(self.play_switch.as_ref())
+        {
             let _ = switches.try_send(InboundSwitch::Fact(fact));
         }
+        done.map_err(|error| match error.into() {
+            AppendError::Encode(error) => error.into(),
+            AppendError::Transform(fault) => self.end_by(EndReason::Transform(fault)),
+        })
     }
 
     pub fn writer<'a>(&'a mut self, buffers: &'a mut FrameBuffers<T>) -> ConnectionWriter<'a, T> {
@@ -1603,25 +1605,12 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<(), SendError> {
         self.open()?;
-        let appended = self.queue.append(pkt, buffers);
-        self.forward_inbound_fact();
-        match appended {
-            Ok(()) => {
-                if P::SIDE == PacketSide::Clientbound {
-                    let ids = PhaseIds::untranslated(self.profile);
-                    self.client_phase = self.client_phase.after(P::ID, ids);
-                }
-                Ok(())
-            }
-            Err(error) => Err(self.refuse_append(error)),
+        self.on_queue(|queue| queue.append(pkt, buffers))?;
+        if P::SIDE == PacketSide::Clientbound {
+            let ids = PhaseIds::untranslated(self.profile);
+            self.client_phase = self.client_phase.after(P::ID, ids);
         }
-    }
-
-    fn refuse_append(&mut self, error: AppendError) -> SendError {
-        match error {
-            AppendError::Encode(error) => error.into(),
-            AppendError::Transform(fault) => self.end_by_transform(fault),
-        }
+        Ok(())
     }
 
     pub fn append_records(
@@ -1630,9 +1619,7 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, SendError> {
         self.open()?;
-        let appended = self.queue.append_records(records, buffers);
-        self.forward_inbound_fact();
-        appended.map_err(|fault| self.end_by_transform(fault))
+        self.on_queue(|queue| queue.append_records(records, buffers))
     }
 
     pub fn append_prepared(
@@ -1643,9 +1630,7 @@ impl<T: FrameTransform> RawConnection<T> {
         ) -> Result<Option<Vec<PreparedPart>>, TransformFault>,
     ) -> Result<bool, SendError> {
         self.open()?;
-        let appended = self.queue.append_prepared(prepare);
-        self.forward_inbound_fact();
-        appended.map_err(|fault| self.end_by_transform(fault))
+        self.on_queue(|queue| queue.append_prepared(prepare))
     }
 
     pub fn append_deferred(
@@ -1655,9 +1640,7 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<usize, SendError> {
         self.open()?;
-        let appended = self.queue.append_deferred(records, blocks, buffers);
-        self.forward_inbound_fact();
-        appended.map_err(|fault| self.end_by_transform(fault))
+        self.on_queue(|queue| queue.append_deferred(records, blocks, buffers))
     }
 
     pub fn append_deferred_with(
@@ -1666,9 +1649,7 @@ impl<T: FrameTransform> RawConnection<T> {
         write: impl FnOnce(&mut T, &mut BytesMut) -> Result<(), TransformFault>,
     ) -> Result<usize, SendError> {
         self.open()?;
-        let appended = self.queue.append_deferred_with(written, write);
-        self.forward_inbound_fact();
-        appended.map_err(|fault| self.end_by_transform(fault))
+        self.on_queue(|queue| queue.append_deferred_with(written, write))
     }
 
     #[must_use]
@@ -1728,16 +1709,10 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let target = packet_id(packet).and_then(|id| self.frame_target(id));
-        if let Some(append) = self.reuse(packet, None, target, frames) {
+        if let Some(append) = self.reuse(packet, None, target, frames)? {
             return Ok(append);
         }
-        let translation = self.queue.translate_shared(packet, buffers);
-        self.forward_inbound_fact();
-        let (translated, output) = translation.map_err(|fault| self.end_by_transform(fault))?;
-        match translated {
-            Translated::Unchanged => self.queue.append_shared(packet.clone()),
-            Translated::Written => self.queue.append_translated(output),
-        }
+        self.on_queue(|queue| queue.append_unframed(packet, buffers))?;
         Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 
@@ -1777,15 +1752,13 @@ impl<T: FrameTransform> RawConnection<T> {
             self.queue.append_frame(packet.bytes().clone(), packet.id());
             return Ok(SharedAppend::Appended(FrameUse::Framed));
         }
-        if let Some(append) = self.reuse(packet.bytes(), None, target, frames) {
+        if let Some(append) = self.reuse(packet.bytes(), None, target, frames)? {
             return Ok(append);
         }
         let unpacked = packet
             .unpack(unpacker)
             .map_err(|error| self.end_by(EndReason::Frame(error)))?;
-        let appended = self.queue.append_packed(unpacked, buffers);
-        self.forward_inbound_fact();
-        appended.map_err(|error| self.refuse_append(error))?;
+        self.on_queue(|queue| queue.append_packed(unpacked, buffers))?;
         Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 
@@ -1795,26 +1768,30 @@ impl<T: FrameTransform> RawConnection<T> {
         head: Option<PacketHead>,
         target: Option<FrameTarget<T::SharedForm>>,
         frames: &SharedFrames<T>,
-    ) -> Option<SharedAppend> {
-        let end = match frames.find(source, &target?)? {
-            FormState::Unmade => return None,
-            FormState::Making => return Some(SharedAppend::Waits),
-            FormState::Ended(end) => end,
+    ) -> Result<Option<SharedAppend>, SendError> {
+        let state = target.and_then(|target| frames.find(source, &target));
+        let made = match state {
+            None | Some(FormState::Unmade | FormState::Ended(Err(NoFrame::Refused))) => {
+                return Ok(None);
+            }
+            Some(FormState::Making) => return Ok(Some(SharedAppend::Waits)),
+            Some(&FormState::Ended(Err(NoFrame::Failed(reason)))) => {
+                return Err(self.end_by(reason));
+            }
+            Some(FormState::Ended(Ok(made))) => made,
         };
-        match end {
-            Ok(MadeForm::Frames(found)) => {
-                self.queue.add_tally(&found.change);
-                self.forward_inbound_fact();
-                self.queue.append_framed(found);
+        match (made, head) {
+            (MadeForm::Frames(found), _) => self.on_queue(|queue| {
+                queue.add_tally(&found.change);
+                queue.append_framed(found);
+                Ok::<_, AppendError>(())
+            })?,
+            (MadeForm::Body(body), Some(head)) => {
+                self.queue.append_shared_body(head, body.clone());
             }
-            Ok(MadeForm::Body(found)) => self.queue.append_shared_body(head?, found.clone()),
-            Err(NoFrame::Refused) => return None,
-            &Err(NoFrame::Failed(reason)) => {
-                self.end_by(reason);
-                return Some(SharedAppend::Appended(FrameUse::Failed));
-            }
+            (MadeForm::Body(_), None) => return Ok(None),
         }
-        Some(SharedAppend::Appended(FrameUse::Framed))
+        Ok(Some(SharedAppend::Appended(FrameUse::Framed)))
     }
 
     fn run_target(&self, run: &[u8], subjects: Subjects) -> Option<FrameTarget<T::SharedForm>> {
@@ -1848,14 +1825,19 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let target = self.run_target(run, subjects);
-        if let Some(append) = self.reuse(run, None, target, frames) {
+        if let Some(append) = self.reuse(run, None, target, frames)? {
             return Ok(append);
         }
-        let translation = self.queue.translate(run.clone(), subjects, buffers);
-        self.forward_inbound_fact();
-        let records = translation.map_err(|fault| self.end_by_transform(fault))?;
-        self.queue.append_translated_records(records);
+        self.on_queue(|queue| queue.append_run(run.clone(), subjects, buffers))?;
         Ok(SharedAppend::Appended(FrameUse::Unframed))
+    }
+
+    fn headed_target(&self, id: i32, len: usize) -> Option<FrameTarget<T::SharedForm>> {
+        if !self.queue.compression().compresses(len) {
+            return None;
+        }
+        self.frame_target(id)
+            .filter(|target| !T::translates(&target.form))
     }
 
     pub fn add_headed_recipient(
@@ -1866,9 +1848,7 @@ impl<T: FrameTransform> RawConnection<T> {
         recipients: &mut Recipients<T>,
     ) {
         let longest = body.len().saturating_add(PacketHead::MAX_BYTES);
-        if self.queue.compression().compresses(longest)
-            && let Some(target) = self.frame_target(head.id())
-        {
+        if let Some(target) = self.headed_target(head.id(), longest) {
             recipients.add(body, SharedShape::Body, life, target);
         }
     }
@@ -1882,14 +1862,11 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let len = head.bytes().len().saturating_add(body.len());
-        let compresses = self.queue.compression().compresses(len);
-        let target = compresses.then(|| self.frame_target(head.id())).flatten();
-        if let Some(append) = self.reuse(body, Some(head), target, frames) {
+        let target = self.headed_target(head.id(), len);
+        if let Some(append) = self.reuse(body, Some(head), target, frames)? {
             return Ok(append);
         }
-        let written = self.queue.write_headed(&head, body, buffers);
-        self.forward_inbound_fact();
-        written.map_err(|error| self.refuse_append(error))?;
+        self.on_queue(|queue| queue.write_headed(&head, body, buffers))?;
         Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 

@@ -851,14 +851,26 @@ fn add_telemetry(total: &mut BridgeTelemetry, lane: BridgeTelemetry) {
     }
 }
 
+fn drop_planned(queue: &mut OutboundQueue, telemetry: &mut BridgeTelemetry) {
+    while queue.next_planned().is_some() {
+        drop_next(queue, telemetry);
+    }
+}
+
+fn drop_next(queue: &mut OutboundQueue, telemetry: &mut BridgeTelemetry) {
+    if let Some(QueueEntry { packet, .. }) = queue.pop_packet() {
+        telemetry.outbound_undelivered_total = telemetry
+            .outbound_undelivered_total
+            .saturating_add(packet.count() as u64);
+    }
+}
+
 fn drop_queue(
     queue: &mut OutboundQueue,
     telemetry: &mut BridgeTelemetry,
 ) -> Option<DisconnectCause> {
-    while let Some(entry) = queue.pop_packet() {
-        telemetry.outbound_undelivered_total = telemetry
-            .outbound_undelivered_total
-            .saturating_add(entry.packet.count() as u64);
+    while queue.next_packet().is_some() {
+        drop_next(queue, telemetry);
     }
     match queue.end_with_kick() {
         Some(QueuedPacket::Disconnect { cause, .. }) => Some(cause),
@@ -897,6 +909,13 @@ fn write_queue(
                 Ok(SharedAppend::Appended(used)) => Some(used),
                 Err(error) => {
                     warn!(conn = ?entity, "a shared packet could not be queued: {error}");
+                    if matches!(error, SendError::Ended(_)) {
+                        let failed = queued.count() as u64;
+                        telemetry.shared_frame_failures_total =
+                            telemetry.shared_frame_failures_total.saturating_add(failed);
+                        drop_planned(queue, telemetry);
+                        break;
+                    }
                     None
                 }
             };
@@ -918,39 +937,44 @@ fn write_queue(
         if queued.begins_level() {
             raw.fence();
         }
-        match queued {
+        let appended = match queued {
             QueuedPacket::Payload(payload) => {
                 if matches!(payload, PacketPayload::PlayerLogin(_)) {
                     queue.start_play();
                 }
                 telemetry.packets.count(payload_kind(&payload));
-                if let Err(error) = write_payload(&mut raw.writer(buffers), payload) {
-                    warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
-                } else {
+                write_payload(&mut raw.writer(buffers), payload).inspect(|()| {
                     telemetry.encode_calls_total = telemetry.encode_calls_total.saturating_add(1);
-                }
+                })
             }
             QueuedPacket::Crowd(picks) => {
                 count_replicated(cost, telemetry);
-                append_picks(raw, &picks, shared, written, buffers, telemetry);
+                let appended = append_picks(raw, &picks, shared, written, buffers, telemetry);
                 *most_written = written.len().max(*most_written);
+                appended
             }
             QueuedPacket::Records(chunks) => {
                 count_replicated(cost, telemetry);
-                for records in chunks {
-                    let Ok(packets) = raw.append_deferred(records, blocks, buffers) else {
-                        break;
-                    };
+                chunks.into_iter().try_for_each(|records| {
+                    let packets = raw.append_deferred(records, blocks, buffers)?;
                     telemetry
                         .packets
                         .add(PacketKind::Replication, packets as u64);
-                }
+                    Ok(())
+                })
             }
             QueuedPacket::PlayerChat(_)
             | QueuedPacket::Encoded(_)
             | QueuedPacket::Column(_)
             | QueuedPacket::Run(_)
-            | QueuedPacket::Disconnect { .. } => {}
+            | QueuedPacket::Disconnect { .. } => Ok(()),
+        };
+        if let Err(error) = appended {
+            warn!(conn = ?entity, "an outbound packet could not be queued: {error}");
+            if matches!(error, SendError::Ended(_)) {
+                drop_planned(queue, telemetry);
+                break;
+            }
         }
     }
     match queue.iter().next() {
@@ -973,24 +997,23 @@ fn append_picks(
     written: &mut BytesMut,
     buffers: &mut ConnectionBuffers,
     telemetry: &mut BridgeTelemetry,
-) {
+) -> Result<(), SendError> {
     let Some(batch) = shared.batches.get(picks.batch) else {
         telemetry.outbound_undelivered_total =
             telemetry.outbound_undelivered_total.saturating_add(1);
-        return;
+        return Ok(());
     };
     let source = &batch.table;
     let rows = batch.picks(&picks.picks);
-    let appended = raw.append_deferred_with(written, |transform, out| {
+    let packets = raw.append_deferred_with(written, |transform, out| {
         let form = transform.records_form();
         let made = form.and_then(|form| shared.rows.find(&form, picks.batch));
         write_picks(source, rows, made, transform, buffers, out)
-    });
-    if let Ok(packets) = appended {
-        telemetry
-            .packets
-            .add(PacketKind::Replication, packets as u64);
-    }
+    })?;
+    telemetry
+        .packets
+        .add(PacketKind::Replication, packets as u64);
+    Ok(())
 }
 
 fn append_shared(
@@ -1031,7 +1054,6 @@ fn count_shared(queued: &QueuedPacket, used: Option<FrameUse>, telemetry: &mut B
     let total = match used {
         FrameUse::Unframed => return,
         FrameUse::Framed => &mut telemetry.framed_appends_total,
-        FrameUse::Failed => &mut telemetry.shared_frame_failures_total,
     };
     *total = total.saturating_add(packets);
 }
