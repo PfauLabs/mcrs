@@ -13,7 +13,7 @@ use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
 use crate::session_end::EndReason;
 
 const KEPT_CHECKS_PER_DISPATCH: usize = 64;
-const IDLE_DISPATCHES: u32 = 1200;
+const IDLE_TICKS: u32 = 1200;
 const MIN_LONE_BYTES_KEPT: usize = 1024;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
@@ -75,7 +75,7 @@ struct SharedPacket<T: FrameTransform> {
 
 impl<T: FrameTransform> SharedPacket<T> {
     fn is_over(&self, turn: u32) -> bool {
-        let is_idle = || turn.wrapping_sub(self.used) > IDLE_DISPATCHES;
+        let is_idle = || turn.wrapping_sub(self.used) > IDLE_TICKS;
         let is_making = || {
             let mut forms = self.forms.iter();
             forms.any(|form| matches!(form.state, FormState::Making))
@@ -328,6 +328,9 @@ impl<T: FrameTransform> SharedFrames<T> {
             }
             self.kept.push_back(key);
         }
+    }
+
+    pub fn end_tick(&mut self) {
         self.turn = self.turn.wrapping_add(1);
     }
 
@@ -432,6 +435,7 @@ pub struct Recipients<T: FrameTransform = Identity> {
     forms: Vec<CountedForm<T::SharedForm>>,
     first_forms: FxHashMap<PacketKey, usize>,
     connection: u64,
+    most_forms: usize,
 }
 
 pub(crate) struct CountedForm<Form> {
@@ -450,6 +454,7 @@ impl<T: FrameTransform> Default for Recipients<T> {
             forms: Vec::new(),
             first_forms: FxHashMap::default(),
             connection: 0,
+            most_forms: 0,
         }
     }
 }
@@ -490,8 +495,16 @@ impl<T: FrameTransform> Recipients<T> {
     }
 
     pub(crate) fn drain(&mut self) -> impl Iterator<Item = CountedForm<T::SharedForm>> {
+        self.most_forms = self.most_forms.max(self.forms.len());
         self.first_forms.clear();
         self.forms.drain(..)
+    }
+
+    pub fn release_spare(&mut self, kept: impl Fn(usize, usize) -> usize) {
+        let used = mem::take(&mut self.most_forms);
+        self.forms.shrink_to(kept(used, self.forms.capacity()));
+        let places = self.first_forms.capacity();
+        self.first_forms.shrink_to(kept(used, places));
     }
 }
 
@@ -666,9 +679,10 @@ mod tests {
                 }
                 End::NoRecipient => Some(packet),
             };
-            let dispatches = owned.as_ref().map_or(1, |_| IDLE_DISPATCHES + 2);
-            for _ in 0..dispatches {
+            let ticks = owned.as_ref().map_or(1, |_| IDLE_TICKS + 2);
+            for _ in 0..ticks {
                 frames.end_dispatch(|_| false);
+                frames.end_tick();
             }
             assert!(frames.is_empty(), "{end:?}");
         }

@@ -51,7 +51,7 @@ use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Encode, write_raw_record};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
-use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketUnpacker};
+use mcrs_minecraft_protocol::{ConnectionState, PackedPacket, Packet, PacketUnpacker};
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
@@ -78,11 +78,17 @@ use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Runtime;
 
-fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
-    let column = ColumnPos::new(0, 0);
+fn one_thread_runtime() -> Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+fn column_packet(chunk_bytes: &[u8]) -> PackedPacket {
     let mut packet = Vec::new();
     ClientboundLevelChunkWithLight {
-        pos: column,
+        pos: ColumnPos::new(0, 0),
         chunk_data: ChunkData {
             heightmaps: Vec::new(),
             data: chunk_bytes,
@@ -92,10 +98,7 @@ fn chunk_load(chunk_bytes: &[u8]) -> PacketPayload {
     }
     .encode_with_id(&mut packet)
     .unwrap();
-    PacketPayload::ChunkLoad {
-        column,
-        packet: packed(&packet),
-    }
+    packed(&packet)
 }
 
 fn enqueue(world: &mut World, entity: Entity, count: usize) {
@@ -310,10 +313,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
             .id();
         sockets.push((entity, rx, threshold));
     }
-    let column = chunk_load(&[0x80u8; 2000]);
-    let PacketPayload::ChunkLoad { packet, .. } = &column else {
-        unreachable!("chunk_load makes a ChunkLoad");
-    };
+    let packet = column_packet(&[0x80u8; 2000]);
     let mut unpacker = PacketUnpacker::default();
     let mut expected = packet.unpack(&mut unpacker).expect("the packet unpacks");
     let expected_id = VarInt::decode(&mut expected).unwrap().0;
@@ -325,7 +325,10 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     }
     world.write_message(OutboundPlayerPacket {
         target: PacketTarget::AllPlayers,
-        data: column.clone(),
+        data: PacketPayload::ChunkLoad {
+            column: ColumnPos::new(0, 0),
+            packet: packet.clone(),
+        },
     });
     mock_connection::run_system(&mut world, bridge_outbound);
 
@@ -812,10 +815,7 @@ const SESSION_ENDED: &str = "translated session ended";
 
 #[test]
 fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
     enqueue(&mut world, connection, 3);
@@ -840,10 +840,7 @@ fn a_kick_leaves_the_translation_session_to_the_task_that_writes_the_reason() {
 
 #[test]
 fn a_kick_reaches_a_client_without_the_tag_as_the_members() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     world.insert_resource(SetForm::Members);
     world.insert_resource(CurrentRegistries::new(test_registries().clone()));
@@ -874,10 +871,7 @@ fn a_kick_reaches_a_client_without_the_tag_as_the_members() {
 
 #[test]
 fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, PROTOCOL_26_3);
     world.entity_mut(connection).insert(ConnectionState::Game);
@@ -909,10 +903,7 @@ fn a_text_that_does_not_encode_leaves_its_packet_with_an_empty_text() {
 
 #[test]
 fn a_peer_that_left_costs_no_encoding_and_keeps_the_cause_of_its_kick() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     for kicked in [false, true] {
         let (connection, peer) = spawn_playing_client(&mut world, &runtime, 769);
@@ -1086,10 +1077,7 @@ fn gained_by_each(viewers: usize) -> Vec<Vec<Bytes>> {
 }
 
 fn dispatched_broadcasts() -> Dispatched {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(700).unwrap();
     let mut sessions = Vec::new();
@@ -1277,10 +1265,7 @@ fn picks_of(viewer: usize, rows: u32) -> Vec<u32> {
 }
 
 fn dispatched_crowd(crowd: &[i32], table: RowTable, is_batched: bool) -> Dispatched {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let dim = Entity::from_raw_u32(700).unwrap();
     let native = EndpointProfile::NATIVE.protocol();
@@ -1434,10 +1419,7 @@ fn forms_made_on_the_pool_give_the_same_dispatch() {
 
 fn dispatched_uneven() -> Dispatched {
     const BUSY: usize = 7;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let native = EndpointProfile::NATIVE.protocol();
     let clients: Vec<_> = [769, 775, native]
@@ -1518,10 +1500,7 @@ fn gained(codec: &mut EntityCodec) -> Bytes {
 const GAINING: [i32; 6] = [769, 769, 775, 775, PROTOCOL_26_3, PROTOCOL_26_3];
 
 fn delivered(gained: [Bytes; GAINING.len()]) -> (Vec<Vec<u8>>, Vec<String>) {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let mut clients = Vec::new();
     for (protocol, bundle) in GAINING.into_iter().zip(gained) {
@@ -1625,10 +1604,7 @@ struct PlayingClients {
 }
 
 fn six_playing_clients() -> PlayingClients {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let native = EndpointProfile::NATIVE.protocol();
     let clients: Vec<_> = [769, 774, native, 769, 774, native]
@@ -1667,8 +1643,8 @@ fn dispatched_own_packets(
 
 fn queue_apart(world: &mut World, packets: &[(Entity, Bytes)]) {
     for (connection, packet) in packets {
-        let mut queue = world.get_mut::<OutboundQueue>(*connection).unwrap();
-        queue.push_queued(queued(PacketPayload::OwnEntityState(packet.clone())));
+        let packet = queued(PacketPayload::OwnEntityState(packet.clone()));
+        push(world, *connection, packet);
     }
 }
 
@@ -1836,11 +1812,8 @@ fn flush_made_frame(world: &mut World) {
 }
 
 fn long_chat() -> QueuedPacket {
-    QueuedPacket::Encoded(EncodedPacket {
-        kind: PacketKind::Other,
-        life: PacketLife::Dispatch,
-        packet: plain_chat(&"long ".repeat(100)).into(),
-    })
+    let packet = plain_chat(&"long ".repeat(100));
+    queued(PacketPayload::OwnEntityState(packet.into()))
 }
 
 fn push(world: &mut World, connection: Entity, packet: QueuedPacket) {
@@ -1855,9 +1828,7 @@ fn packets_behind_a_waiting_frame_keep_their_order_while_another_connection_goes
     let gate = closed_pool();
     let (waiting, mut waiting_rx) = spawn_mock_connection(&mut world);
     let (other, mut other_rx) = spawn_mock_connection(&mut world);
-    let PacketPayload::ChunkLoad { packet, .. } = chunk_load(&[0x80; 2000]) else {
-        unreachable!("chunk_load makes a ChunkLoad");
-    };
+    let packet = column_packet(&[0x80; 2000]);
     let event = |x| QueuedPacket::Payload(payload_of(&Wire::Event(x)));
     push(&mut world, waiting, event(1));
     push(&mut world, waiting, QueuedPacket::Column(packet));
@@ -1896,9 +1867,7 @@ fn a_finished_frame_visits_only_the_connection_that_waits_for_it() {
     for data in [[0x80; 2000], [0x81; 2000]] {
         let gate = closed_pool();
         let (connection, frames) = spawn_mock_connection(&mut world);
-        let PacketPayload::ChunkLoad { packet, .. } = chunk_load(&data) else {
-            unreachable!("chunk_load makes a ChunkLoad");
-        };
+        let packet = column_packet(&data);
         push(&mut world, connection, QueuedPacket::Column(packet));
         world.run_system_cached(dispatch_encode).unwrap();
         waiting.push((gate, connection, frames));
@@ -1957,16 +1926,11 @@ fn enter_level_of_two_heights(world: &mut World, connection: Entity, heights: [i
 
 #[test]
 fn a_column_behind_a_respawn_is_framed_in_order_for_the_new_level() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     let (connection, mut peer) = spawn_playing_client(&mut world, &runtime, 769);
     enter_level_of_two_heights(&mut world, connection, [256, 0]);
-    let PacketPayload::ChunkLoad { packet, .. } = chunk_load(&[]) else {
-        unreachable!("chunk_load makes a ChunkLoad");
-    };
+    let packet = column_packet(&[]);
     let respawn = PacketPayload::Respawn(Box::new(ClientboundRespawn {
         player_spawn_info: PlayerSpawnInfo::new(
             Id::checked(1, 2).unwrap(),
@@ -1997,10 +1961,7 @@ fn a_column_behind_a_respawn_is_framed_in_order_for_the_new_level() {
 
 #[test]
 fn a_kick_behind_a_waiting_frame_still_sends_its_text() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     world.init_resource::<TickWake>();
     let gate = closed_pool();
@@ -2029,10 +1990,7 @@ fn a_kick_behind_a_waiting_frame_still_sends_its_text() {
 
 #[test]
 fn crowd_rows_reach_a_connection_that_waited_over_a_later_dispatch() {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let runtime = one_thread_runtime();
     let mut world = build_bridge_world();
     world.init_resource::<TickWake>();
     let gate = closed_pool();

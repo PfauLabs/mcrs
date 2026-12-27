@@ -20,6 +20,7 @@ pub struct PendingConnections {
     pub(crate) open_frames: Vec<OpenFrames>,
     pub(crate) ended_sources: Vec<PacketKey>,
     pub(crate) rows: RowForms,
+    pub(crate) scratch: DispatchScratch,
     pub(crate) scenery: Vec<(PlayerSession, SceneryReport)>,
     pub batches: CrowdBatches,
 }
@@ -117,6 +118,7 @@ use tracing::{debug, warn};
 
 use crate::bridge_queue::OutboundQueue;
 use crate::crowd_batches::{CrowdBatches, RowForms};
+use crate::dispatch::DispatchScratch;
 use crate::equal_packets::{EqualPackets, KeptRuns};
 use crate::held_scenery::{SceneryKind, SceneryRelease, SceneryReport};
 use crate::payload_text::{Encoding, PacketBuffer, Texts};

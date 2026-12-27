@@ -18,6 +18,7 @@ use mcrs_minecraft_network::{
     EndReason, FrameJobs, FrameTask, FrameUse, Instant, PoolWork, RawConnection, Recipients,
     SendError, SharedAppend, SharedBlocks, TransformLoan, WriterWakes,
 };
+use mcrs_minecraft_numeric::kept_capacity;
 use mcrs_minecraft_protocol::frame::{FrameTransform, PacketHead, PacketLife};
 use mcrs_minecraft_protocol::{
     ConnectionState, Decode, EndpointProfile, PacketUnpacker, RECORD_LENGTH_BYTES, record_packets,
@@ -101,6 +102,7 @@ pub fn dispatch_encode(
     let due = due.map(|(entity, ..)| entity);
     dispatch.pending.visiting.extend(due);
     dispatch.run(players.p1(), commands);
+    dispatch.end_tick();
 }
 
 fn is_joining(state: Option<&Ref<'_, ConnectionState>>) -> bool {
@@ -128,6 +130,7 @@ pub fn release_frames(mut frames: ResMut<BridgeFrames>, mut pending: ResMut<Pend
     pending.rows = RowForms::default();
     pending.open_frames.clear();
     pending.waiting.clear();
+    pending.scratch = DispatchScratch::default();
 }
 
 pub fn dispatch_pending(players: Writers, commands: Commands, mut dispatch: Dispatch) {
@@ -135,40 +138,34 @@ pub fn dispatch_pending(players: Writers, commands: Commands, mut dispatch: Disp
 }
 
 #[derive(SystemParam)]
-pub struct Dispatch<'w, 's> {
+pub struct Dispatch<'w> {
     telemetry: ResMut<'w, BridgeTelemetry>,
     pending: ResMut<'w, PendingConnections>,
     frames: ResMut<'w, BridgeFrames>,
     works: Option<ResMut<'w, Messages<PoolWork>>>,
     waker: Option<Res<'w, TickWake>>,
     runtime: Option<Res<'w, NetworkRuntime>>,
-    buffers: Local<'s, DispatchBuffers>,
-    wakes: Local<'s, Option<WriterWakes>>,
 }
 
-impl Dispatch<'_, '_> {
-    fn run(&mut self, mut players: Writers<'_, '_>, commands: Commands<'_, '_>) {
+impl Dispatch<'_> {
+    fn run(&mut self, mut players: Writers<'_, '_>, mut commands: Commands<'_, '_>) {
         self.take_made_frames();
-        let telemetry = &mut *self.telemetry;
+        let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
         let pending = &mut *self.pending;
         pending.visiting.extend(pending.connections.drain(..));
         pending.visiting.sort_unstable();
         leave_in_order(&mut pending.visiting, &pending.leaving);
-        dispatch_listed(
-            players.reborrow(),
-            pending,
-            commands,
-            telemetry,
-            &mut self.frames,
-            &mut self.buffers,
-            self.wakes
-                .get_or_insert_with(|| writer_wakes(self.runtime.as_deref())),
-            self.waker.as_deref(),
-        );
+        let lanes = &mut pending.scratch.lanes;
+        lanes.resize_with(lane_count(pool), DispatchLane::default);
+        while !self.pending.visiting.is_empty() {
+            self.prepare_listed(players.reborrow(), commands.reborrow(), pool);
+            self.make_rows(players.reborrow(), pool);
+            self.make_frames(players.reborrow());
+            self.write_listed(players.reborrow(), commands.reborrow(), pool);
+        }
+        self.end_lanes();
+        let pending = &mut *self.pending;
         release_batches(&players, pending);
-        telemetry.shared_frames_total = telemetry
-            .shared_frames_total
-            .saturating_add(self.frames.take_made());
         let PendingConnections {
             leaving, waiting, ..
         } = pending;
@@ -210,6 +207,169 @@ impl Dispatch<'_, '_> {
             ended_sources.clear();
         }
     }
+
+    fn prepare_listed(
+        &mut self,
+        players: Writers<'_, '_>,
+        mut commands: Commands<'_, '_>,
+        pool: Option<&TaskPool>,
+    ) {
+        let PendingConnections {
+            visiting: listed,
+            waiting,
+            batches,
+            scratch: DispatchScratch { lanes, gone, .. },
+            ..
+        } = &mut *self.pending;
+        let batches = &*batches;
+        visit_rounds(players, listed, |round| {
+            share(
+                pool,
+                round,
+                lanes,
+                |_| VISIT_WORK,
+                |visit, lane| prepare(visit, lane, batches),
+            );
+            for visit in round.iter().flatten() {
+                if !settle_prepared(visit, commands.reborrow()) {
+                    gone.insert(visit.entity);
+                    waiting.swap_remove(&visit.entity);
+                }
+            }
+        });
+        if !gone.is_empty() {
+            listed.retain(|connection| !gone.contains(connection));
+            gone.clear();
+        }
+    }
+
+    fn make_rows(&mut self, mut players: Writers<'_, '_>, pool: Option<&TaskPool>) {
+        let PendingConnections {
+            rows,
+            batches,
+            scratch: DispatchScratch { lanes, .. },
+            ..
+        } = &mut *self.pending;
+        let batches = &*batches;
+        for lane in &mut *lanes {
+            rows.count(&mut lane.demands);
+        }
+        let used = rows.plan(batches, lanes.len());
+        let pool = pool.filter(|_| used > 1);
+        each_loan(
+            players.reborrow(),
+            rows.loans(),
+            RawConnection::lend_transform,
+        );
+        run_all(pool, rows.parts().map(|part| move || part.run(batches)));
+        each_loan(players, rows.loans(), RawConnection::end_loan);
+        run_all(pool, rows.wanted().map(|form| move || form.join()));
+    }
+
+    fn make_frames(&mut self, mut players: Writers<'_, '_>) {
+        let PendingConnections {
+            open_frames,
+            scratch: DispatchScratch { lanes, jobs, .. },
+            ..
+        } = &mut *self.pending;
+        let frames = &mut *self.frames;
+        for lane in lanes {
+            frames.count(&mut lane.recipients);
+        }
+        let threads = AsyncComputeTaskPool::try_get().map_or(1, |pool| pool.thread_num());
+        let tasks = jobs.start(frames, threads, |lender, request| {
+            let lender = Entity::try_from_bits(lender);
+            if let Some(Ok((.., mut conn))) = lender.map(|lender| players.get_mut(lender)) {
+                conn.raw.serve(request);
+            }
+        });
+        for task in tasks {
+            spawn(task, self.waker.as_deref(), open_frames, frames);
+        }
+    }
+
+    fn write_listed(
+        &mut self,
+        players: Writers<'_, '_>,
+        mut commands: Commands<'_, '_>,
+        pool: Option<&TaskPool>,
+    ) {
+        let PendingConnections {
+            connections: left_behind,
+            visiting: listed,
+            waiting,
+            rows,
+            batches,
+            scratch:
+                DispatchScratch {
+                    lanes,
+                    at_barrier,
+                    wakes,
+                    ..
+                },
+            ..
+        } = &mut *self.pending;
+        let wakes = wakes.get_or_insert_with(|| writer_wakes(self.runtime.as_deref()));
+        let waits = &mut self.telemetry.frame_waits_total;
+        let shared = Shared {
+            frames: &self.frames,
+            batches,
+            rows,
+        };
+        visit_rounds(players, listed, |round| {
+            let work_of = |visit: &Visit<'_>| {
+                if waiting.contains_key(&visit.entity) {
+                    1
+                } else {
+                    visit.queue.work().saturating_add(1)
+                }
+            };
+            share(pool, round, lanes, work_of, |visit, lane| {
+                write(visit, lane, shared);
+            });
+            for visit in round.iter_mut().flatten() {
+                if matches!(visit.turn, Turn::Barrier) {
+                    at_barrier.insert(visit.entity);
+                    continue;
+                }
+                if settle_written(visit, commands.reborrow(), wakes) {
+                    left_behind.push(visit.entity);
+                }
+                let Some(source) = visit.queue.waits_for() else {
+                    waiting.swap_remove(&visit.entity);
+                    continue;
+                };
+                if waiting.insert(visit.entity, source) != Some(source) {
+                    *waits = waits.saturating_add(1);
+                }
+            }
+        });
+        listed.clear();
+        mem::swap(at_barrier, listed);
+    }
+
+    fn end_lanes(&mut self) {
+        let DispatchScratch { lanes, wakes, .. } = &mut self.pending.scratch;
+        let wakes = wakes.get_or_insert_with(|| writer_wakes(self.runtime.as_deref()));
+        let telemetry = &mut *self.telemetry;
+        for lane in lanes {
+            lane.blocks.clear();
+            lane.unpacker = PacketUnpacker::default();
+            wakes.absorb(&mut lane.wakes);
+            add_telemetry(telemetry, mem::take(&mut lane.telemetry));
+        }
+        wakes.wake_all();
+        telemetry.shared_frames_total = telemetry
+            .shared_frames_total
+            .saturating_add(self.frames.take_made());
+    }
+
+    fn end_tick(&mut self) {
+        self.frames.end_tick();
+        for lane in &mut self.pending.scratch.lanes {
+            lane.release_spare();
+        }
+    }
 }
 
 fn release_batches(players: &Writers<'_, '_>, pending: &mut PendingConnections) {
@@ -247,11 +407,12 @@ fn writer_wakes(runtime: Option<&NetworkRuntime>) -> WriterWakes {
 }
 
 #[derive(Default)]
-pub(crate) struct DispatchBuffers {
+pub(crate) struct DispatchScratch {
     lanes: Vec<DispatchLane>,
     jobs: FrameJobs<Transform>,
     gone: EntityHashSet,
     at_barrier: EntityIndexSet,
+    wakes: Option<WriterWakes>,
 }
 
 struct DispatchLane {
@@ -261,6 +422,7 @@ struct DispatchLane {
     blocks: SharedBlocks<Transform>,
     demands: RowDemands,
     written: BytesMut,
+    most_written: usize,
     telemetry: BridgeTelemetry,
     wakes: WriterWakes,
 }
@@ -274,8 +436,21 @@ impl Default for DispatchLane {
             blocks: SharedBlocks::default(),
             demands: RowDemands::default(),
             written: BytesMut::new(),
+            most_written: 0,
             telemetry: BridgeTelemetry::default(),
             wakes: WriterWakes::on_this_thread(),
+        }
+    }
+}
+
+impl DispatchLane {
+    fn release_spare(&mut self) {
+        let kept = |used, capacity| kept_capacity(used, capacity).max(capacity / 2);
+        self.recipients.release_spare(kept);
+        let capacity = self.written.capacity();
+        let kept = kept(mem::take(&mut self.most_written), capacity);
+        if kept < capacity {
+            self.written = BytesMut::with_capacity(kept);
         }
     }
 }
@@ -306,188 +481,10 @@ enum Turn {
     Sent,
 }
 
-fn dispatch_listed(
-    mut players: Writers<'_, '_>,
-    pending: &mut PendingConnections,
-    mut commands: Commands<'_, '_>,
-    telemetry: &mut BridgeTelemetry,
-    frames: &mut BridgeFrames,
-    buffers: &mut DispatchBuffers,
-    wakes: &mut WriterWakes,
-    waker: Option<&TickWake>,
-) {
-    let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
-    let lane_count = lane_count(pool);
-    buffers.lanes.resize_with(lane_count, DispatchLane::default);
-    while !pending.visiting.is_empty() {
-        prepare_listed(
-            players.reborrow(),
-            pending,
-            commands.reborrow(),
-            buffers,
-            pool,
-        );
-        for lane in &mut buffers.lanes {
-            pending.rows.count(&mut lane.demands);
-        }
-        make_rows(
-            players.reborrow(),
-            &mut pending.rows,
-            &pending.batches,
-            pool,
-            lane_count,
-        );
-        make_frames(
-            players.reborrow(),
-            &mut pending.open_frames,
-            frames,
-            buffers,
-            waker,
-        );
-        write_listed(
-            players.reborrow(),
-            pending,
-            commands.reborrow(),
-            telemetry,
-            frames,
-            buffers,
-            wakes,
-            pool,
-        );
-    }
-    for lane in &mut buffers.lanes {
-        lane.blocks.clear();
-        lane.unpacker = PacketUnpacker::default();
-        wakes.absorb(&mut lane.wakes);
-        add_telemetry(telemetry, mem::take(&mut lane.telemetry));
-    }
-    wakes.wake_all();
-}
-
-fn prepare_listed(
-    players: Writers<'_, '_>,
-    pending: &mut PendingConnections,
-    mut commands: Commands<'_, '_>,
-    buffers: &mut DispatchBuffers,
-    pool: Option<&TaskPool>,
-) {
-    let PendingConnections {
-        visiting: listed,
-        waiting,
-        batches,
-        ..
-    } = pending;
-    let batches = &*batches;
-    let DispatchBuffers { lanes, gone, .. } = buffers;
-    visit_rounds(
-        players,
-        listed,
-        |round| {
-            share(
-                pool,
-                round,
-                lanes,
-                |_| VISIT_WORK,
-                |visit, lane| prepare(visit, lane, batches),
-            );
-        },
-        |visit| {
-            if !settle_prepared(visit, commands.reborrow()) {
-                gone.insert(visit.entity);
-                waiting.swap_remove(&visit.entity);
-            }
-        },
-    );
-    if !gone.is_empty() {
-        listed.retain(|connection| !gone.contains(connection));
-        gone.clear();
-    }
-}
-
-fn make_frames(
-    mut players: Writers<'_, '_>,
-    open_frames: &mut Vec<OpenFrames>,
-    frames: &mut BridgeFrames,
-    buffers: &mut DispatchBuffers,
-    waker: Option<&TickWake>,
-) {
-    let DispatchBuffers { lanes, jobs, .. } = buffers;
-    for lane in lanes {
-        frames.count(&mut lane.recipients);
-    }
-    let threads = AsyncComputeTaskPool::try_get().map_or(1, |pool| pool.thread_num());
-    let tasks = jobs.start(frames, threads, |lender, request| {
-        let lender = Entity::try_from_bits(lender);
-        if let Some(Ok((.., mut conn))) = lender.map(|lender| players.get_mut(lender)) {
-            conn.raw.serve(request);
-        }
-    });
-    for task in tasks {
-        spawn(task, waker, open_frames, frames);
-    }
-}
-
-fn write_listed(
-    players: Writers<'_, '_>,
-    pending: &mut PendingConnections,
-    mut commands: Commands<'_, '_>,
-    telemetry: &mut BridgeTelemetry,
-    frames: &BridgeFrames,
-    buffers: &mut DispatchBuffers,
-    wakes: &mut WriterWakes,
-    pool: Option<&TaskPool>,
-) {
-    let PendingConnections {
-        connections: left_behind,
-        visiting: listed,
-        waiting,
-        rows,
-        batches,
-        ..
-    } = pending;
-    let DispatchBuffers {
-        lanes, at_barrier, ..
-    } = buffers;
-    let shared = Shared {
-        frames,
-        batches,
-        rows,
-    };
-    let work_of = |visit: &Visit<'_>| visit.queue.work().saturating_add(1);
-    visit_rounds(
-        players,
-        listed,
-        |round| {
-            share(pool, round, lanes, work_of, |visit, lane| {
-                write(visit, lane, shared);
-            });
-        },
-        |visit| {
-            if matches!(visit.turn, Turn::Barrier) {
-                at_barrier.insert(visit.entity);
-                return;
-            }
-            if settle_written(visit, commands.reborrow(), wakes) {
-                left_behind.push(visit.entity);
-            }
-            let Some(source) = visit.queue.waits_for() else {
-                waiting.swap_remove(&visit.entity);
-                return;
-            };
-            if waiting.insert(visit.entity, source) != Some(source) {
-                telemetry.frame_waits_total = telemetry.frame_waits_total.saturating_add(1);
-            }
-        },
-    );
-    listed.clear();
-    mem::swap(at_barrier, listed);
-}
-
 fn visit_rounds(
     mut players: Writers<'_, '_>,
     listed: &EntityIndexSet,
-    mut turn: impl FnMut(&mut [Option<Visit<'_>>]),
-    mut settle: impl FnMut(&mut Visit<'_>),
+    turn: impl FnMut(&mut [Option<Visit<'_>>]),
 ) {
     let connections = players.iter_many_unique_mut(listed).flatten();
     let visits = connections.map(|(entity, queue, conn)| Visit {
@@ -496,10 +493,6 @@ fn visit_rounds(
         conn: conn.into_inner(),
         turn: Turn::Ready,
     });
-    let turn = |round: &mut [Option<Visit<'_>>]| {
-        turn(round);
-        round.iter_mut().flatten().for_each(&mut settle);
-    };
     if listed.len() > ROUND {
         in_rounds::<LARGE_ROUND, _>(visits, turn);
     } else {
@@ -613,25 +606,6 @@ fn spawn(
         Ok(task) => open_frames.push(OpenFrames { forms, task }),
         Err(run) => frames.end_task(&forms, Some(run())),
     }
-}
-
-fn make_rows(
-    mut players: Writers<'_, '_>,
-    rows: &mut RowForms,
-    batches: &CrowdBatches,
-    pool: Option<&TaskPool>,
-    lane_count: usize,
-) {
-    let used = rows.plan(batches, lane_count);
-    let pool = pool.filter(|_| used > 1);
-    each_loan(
-        players.reborrow(),
-        rows.loans(),
-        RawConnection::lend_transform,
-    );
-    run_all(pool, rows.parts().map(|part| move || part.run(batches)));
-    each_loan(players, rows.loans(), RawConnection::end_loan);
-    run_all(pool, rows.wanted().map(|form| move || form.join()));
 }
 
 fn each_loan<'a>(
@@ -905,6 +879,7 @@ fn write_queue(
         unpacker,
         blocks,
         written,
+        most_written,
         telemetry,
         ..
     } = lane;
@@ -958,6 +933,7 @@ fn write_queue(
             QueuedPacket::Crowd(picks) => {
                 count_replicated(cost, telemetry);
                 append_picks(raw, &picks, shared, written, buffers, telemetry);
+                *most_written = written.len().max(*most_written);
             }
             QueuedPacket::Records(chunks) => {
                 count_replicated(cost, telemetry);

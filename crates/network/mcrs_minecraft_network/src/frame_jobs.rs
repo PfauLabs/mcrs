@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::frame::{Budget, FrameTransform, Subjects, Translate
 use mcrs_minecraft_protocol::{Encode, PacketEncoder, PacketUnpacker, VarInt, write_raw_record};
 
 use crate::Instant;
-use crate::frame_output::{FrameIds, packet_id};
+use crate::frame_output::{FrameIds, POOLED_SOURCE_BYTES, packet_id};
 use crate::outbound::{FrameBuffers, only_packet};
 use crate::session_end::EndReason;
 use crate::shared_frames::{
@@ -391,7 +391,9 @@ impl<T: FrameTransform> FrameJobs<T> {
         let sources = self.pooled.chunk_by(FrameJob::has_source_of).count();
         let sources_of_task = sources.div_ceil(threads.max(1));
         let mut taken = 0usize;
+        let mut bytes = 0usize;
         for job in self.pooled.drain(..) {
+            let source_bytes = job.wanted.source.len();
             let last = self.tasks.last_mut();
             let is_same = last
                 .as_ref()
@@ -399,12 +401,14 @@ impl<T: FrameTransform> FrameJobs<T> {
                 .is_some_and(|last| last.has_source_of(&job));
             match last {
                 Some(task) if is_same => task.add(job),
-                Some(task) if taken < sources_of_task => {
+                Some(task) if taken < sources_of_task || bytes < POOLED_SOURCE_BYTES => {
                     taken = taken.saturating_add(1);
+                    bytes = bytes.saturating_add(source_bytes);
                     task.add(job);
                 }
                 _ => {
                     taken = 1;
+                    bytes = source_bytes;
                     let mut task = FrameTask::new();
                     task.add(job);
                     self.tasks.push(task);

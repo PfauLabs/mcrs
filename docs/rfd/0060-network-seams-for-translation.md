@@ -147,6 +147,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   a round. Thus the result does not depend on the number of threads. A round has 1024 connections.
   When the list is longer, a round has 8192 connections, because the main thread waits for the
   slowest lane of each round. The slots of a round are on the stack, and a slot has 64 bytes.
+  All steps of a dispatch use the same lanes. At the end of a tick, the lanes release spare room by
+  the scratch rule of RFD 84.
 
   A lane holds the translated blocks of the replication until the end of the dispatch. The key is
   the address of the buffer. The codec thus gives the same buffer to all viewers that gain one
@@ -167,6 +169,9 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   come from a profile with 5000 players: a spawn bundle costs 6 microseconds, and a translated row
   costs 0.5 microseconds. The count does not know that a lane already holds a block, so a block
   that many viewers share has too many units.
+
+  A connection that waits for a shared frame counts one unit, because its write only looks for the
+  frame.
 
   The dispatch of a tick visits only these connections:
 
@@ -226,7 +231,10 @@ not wait for the others. Entity packets, block changes and departures never wait
 block change during the compression goes to the log, and a player gets it one time, after the column.
 
 **Shared frames.** The main thread divides the packets of a dispatch between the threads of the
-pool. All forms of one packet are in one task, so the task unpacks a column one time. A task clones
+pool. A task of less than 16 KiB takes a further packet, because the start of a task costs more than
+its work.
+
+All forms of one packet are in one task, so the task unpacks a column one time. A task clones
 the transform of one recipient for each translated form. The connection thus stays free. When a
 translation of a small packet makes an output that the threshold compresses, the frame moves to a
 task. The translated output and its tally go with it, so the task translates nothing again.
@@ -288,8 +296,8 @@ A sender can hold a packet and send it again. An example is the map of a lobby, 
 new player. The cache keeps the frames of such a packet:
 
 - An entry ends when only the cache holds its buffer.
-- An entry of a packet that the sender did not declare as held also ends after 1200 dispatches
-  without a use. At 20 dispatches in a second, this is one minute.
+- An entry of a packet that the sender did not declare as held also ends after 1200 ticks
+  without a use, which is one minute. A dispatch between two ticks does not count.
 - The cache does not keep a packet of less than 1024 bytes that had one recipient for each form,
   unless the sender declared it as held. Its frame costs less than its entry.
 - A frame with one recipient goes at the end of the dispatch in which the recipient took it.
@@ -580,4 +588,5 @@ longer matches. Adds the life of a shared frame and the equal packets.
 2026-12-27: adds "Compression on the background pool". The compression leaves the tick and the
 dispatch. The limit of 512 KiB for each dispatch and the frame phase on the compute pool are
 superseded. A login or a respawn is a barrier of the plan of a queue. A frame task that stops
-without a result fails only its own forms.
+without a result fails only its own forms. The age of a shared frame counts ticks. A frame task has
+at least 16 KiB of packets when the dispatch has so many.
