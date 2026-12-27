@@ -169,6 +169,17 @@
         "max": 256
       }
     },
+    "minecraft:damage_type": {
+      "choice": {
+        "tag": "bool",
+        "cases": [
+          "name",
+          {
+            "entry": "damage_type"
+          }
+        ]
+      }
+    },
     "minecraft:damage_resistant": {
       "record": [
         {

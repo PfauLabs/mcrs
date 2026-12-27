@@ -41,6 +41,7 @@ const BYPASSED_BY: &str = "bypassed_by";
 const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const INSTRUMENT: &str = "minecraft:instrument";
 const TRIM_MATERIAL: &str = "minecraft:trim_material";
+const DAMAGE_TYPE: &str = "minecraft:damage_type";
 const CHICKEN_VARIANT: &str = "minecraft:chicken_variant";
 const ZOMBIE_NAUTILUS_VARIANT: &str = "minecraft:zombie_nautilus_variant";
 
@@ -179,6 +180,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             DataComponentType::JukeboxPlayable => Some(Special::Reference(JUKEBOX_SONG)),
             DataComponentType::Instrument => Some(Special::Reference(INSTRUMENT)),
             DataComponentType::ProvidesTrimMaterial => Some(Special::Reference(TRIM_MATERIAL)),
+            DataComponentType::DamageType => Some(Special::Reference(DAMAGE_TYPE)),
             DataComponentType::ChickenVariant => Some(Special::Reference(CHICKEN_VARIANT)),
             DataComponentType::ZombieNautilusVariant => {
                 Some(Special::Reference(ZOMBIE_NAUTILUS_VARIANT))
