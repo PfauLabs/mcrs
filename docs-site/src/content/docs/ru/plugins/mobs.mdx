@@ -121,7 +121,7 @@ commands.queue(EntityTeleportRequest {
 });
 ```
 
-`TeleportVelocity::Keep` сохраняет скорость. Для игрока команда возвращает `Err(TeleportRefusal::Player)`, а для сущности без движения - `Err(TeleportRefusal::NoMotion)`. Команда из очереди записывает отказ в журнал как предупреждение.
+`TeleportVelocity::Keep` сохраняет скорость. Для игрока команда возвращает `Err(TeleportRefusal::Player)`, а для сущности без движения - `Err(TeleportRefusal::NoMotion)`. Если позиция, поворот или скорость не являются конечными числами, команда возвращает `Err(TeleportRefusal::NotFinite)`. Команда из очереди записывает отказ в журнал как предупреждение.
 
 ## Выбрать разум одного моба
 

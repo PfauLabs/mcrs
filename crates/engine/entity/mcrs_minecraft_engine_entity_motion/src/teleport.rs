@@ -39,6 +39,7 @@ pub enum TeleportVelocity {
 pub enum TeleportRefusal {
     Player,
     NoMotion,
+    NotFinite,
 }
 
 impl From<TeleportRefusal> for BevyError {
@@ -46,6 +47,7 @@ impl From<TeleportRefusal> for BevyError {
         BevyError::warning(match refusal {
             TeleportRefusal::Player => "a player is not moved by an entity teleport",
             TeleportRefusal::NoMotion => "a teleport names no entity with motion",
+            TeleportRefusal::NotFinite => "a teleport states a number that is not finite",
         })
     }
 }
@@ -61,6 +63,17 @@ impl Command for EntityTeleportRequest {
             body_yaw,
             velocity,
         } = self;
+        let speed_is_finite = match velocity {
+            TeleportVelocity::Keep => true,
+            TeleportVelocity::Set(velocity) => velocity.is_finite(),
+        };
+        if !(position.is_finite()
+            && rotation.yaw().is_finite()
+            && rotation.pitch().is_finite()
+            && speed_is_finite)
+        {
+            return Err(TeleportRefusal::NotFinite);
+        }
         let Ok(mut moved) = world.get_entity_mut(entity) else {
             return Err(TeleportRefusal::NoMotion);
         };
