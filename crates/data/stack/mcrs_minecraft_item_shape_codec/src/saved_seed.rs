@@ -13,7 +13,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
-use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::ClickEvent;
 use mcrs_minecraft_text::DialogRef;
@@ -64,6 +63,8 @@ use crate::page_bound::count_fits;
 use crate::page_bound::string_fits;
 use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
+use crate::skeleton::Skeleton;
+use crate::skeleton::resolve;
 use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
 use crate::stack_key::REMOVAL_MARKER;
@@ -124,6 +125,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
             root,
             names,
             entries: EntryMode::Name,
+            detached: &[],
         };
         Self {
             seed: NodeSeed {
@@ -180,6 +182,7 @@ pub(crate) fn check_events<L: NameLookup>(
         root,
         names,
         entries: EntryMode::Name,
+        detached: &[],
     };
     reader.events(text)
 }
@@ -190,25 +193,9 @@ pub fn check_dialog<L: NameLookup>(dialog: &NbtCompound, names: &L) -> Result<()
         root: ENTITY_COMPONENTS_ROOT,
         names,
         entries: EntryMode::Name,
+        detached: &[],
     };
     reader.dialog(dialog)
-}
-
-struct HoverStack<'t, 'o, L> {
-    reader: SavedReader<'t, L>,
-    out: &'o mut Vec<u8>,
-}
-
-impl<'de, L: NameLookup> Visitor<'de> for HoverStack<'_, '_, L> {
-    type Value = ();
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("an item stack")
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<(), A::Error> {
-        self.reader.stack(map, self.out)
-    }
 }
 
 fn fail<E: de::Error>(error: ShapeError) -> E {
@@ -226,6 +213,7 @@ struct SavedReader<'t, L> {
     root: RootId,
     names: &'t L,
     entries: EntryMode,
+    detached: &'t [&'t NbtCompound],
 }
 
 impl<L> Clone for SavedReader<'_, L> {
@@ -1555,16 +1543,23 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn hover_stack(self, item: &ItemHover) -> Result<(), ShapeError> {
-        self.item(item.id.as_str())?;
-        let tag = to_nbt_tag(item).map_err(|_| self.bad())?;
-        let mut out = Vec::new();
-        let visitor = HoverStack {
-            reader: self,
-            out: &mut out,
+        let id = self.item(item.id.as_str())?;
+        let mut skeleton = Skeleton::default();
+        let components = skeleton.compound(resolve(self.detached, &item.components));
+        let detached = skeleton.into_detached();
+        let reader = SavedReader {
+            detached: &detached,
+            ..self
         };
-        TagDeserializer(tag)
-            .deserialize_map(visitor)
-            .map_err(|_| self.bad())
+        let mut out = Vec::new();
+        reader
+            .map_seed(MapRead::Components, &mut out)
+            .deserialize(TagDeserializer(&NbtTag::Compound(components)))
+            .map_err(|_| self.bad())?;
+        let count = Scalar::Int(i64::from(item.count));
+        reader
+            .written()
+            .finish_stack(Some(id), Some(count), 0, &mut out)
     }
 
     fn events(self, text: &Text) -> Result<(), ShapeError> {
@@ -1597,16 +1592,23 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn dialog(self, inline: &NbtCompound) -> Result<(), ShapeError> {
-        let mut dialog: Dialog =
-            from_tag(NbtTag::Compound(inline.clone())).map_err(|_| self.bad())?;
+        let mut skeleton = Skeleton::default();
+        let level = skeleton.compound(resolve(self.detached, inline));
+        let detached = skeleton.into_detached();
+        let reader = SavedReader {
+            detached: &detached,
+            ..self
+        };
+        let mut dialog: Dialog = from_tag(NbtTag::Compound(level)).map_err(|_| self.bad())?;
         dialog.try_for_each_part(&mut |part| match part {
-            DialogPart::Text(text) => self.events(text),
-            DialogPart::Item(item) => self.hover_stack(item),
-            DialogPart::Click(click) => self.click(click),
-            DialogPart::Dialog(dialog) => self.dialog_ref(dialog),
+            DialogPart::Text(text) => reader.events(text),
+            DialogPart::Item(item) => reader.hover_stack(item),
+            DialogPart::Click(click) => reader.click(click),
+            DialogPart::Dialog(dialog) => reader.dialog_ref(dialog),
             DialogPart::Tag(tag) => {
-                let name = self.location(tag.as_str())?;
-                self.names
+                let name = reader.location(tag.as_str())?;
+                reader
+                    .names
                     .tag_id(NameTable::Dialog, name)
                     .map(drop)
                     .ok_or_else(|| {
@@ -1753,11 +1755,11 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
         match shape {
             Shape::Text => {
                 let text = <Text>::deserialize(deserializer)?;
-                if let EntryMode::Name = reader.entries {
-                    check_events(reader.table, reader.root, reader.names, &text).map_err(fail)?;
-                }
                 if page_bound::has_pages(reader.root) && !page_bound::within_page_bound(&text) {
                     return Err(fail(reader.bad()));
+                }
+                if let EntryMode::Name = reader.entries {
+                    reader.events(&text).map_err(fail)?;
                 }
                 TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
             }

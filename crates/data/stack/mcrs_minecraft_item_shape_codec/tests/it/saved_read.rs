@@ -16,7 +16,8 @@ use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_test_alloc::process_totals;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::de::DeserializeSeed;
@@ -58,7 +59,10 @@ fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
 }
 
 fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
-    let wire = unhex(wire);
+    wire_read_bytes(kind, &unhex(wire))
+}
+
+fn wire_read_bytes(kind: &str, wire: &[u8]) -> Vec<u8> {
     let mut value = Vec::new();
     read_wire(
         &SHAPES,
@@ -331,6 +335,46 @@ fn inline_dialogs() -> [(String, bool); 15] {
         (width("1.5"), true),
         (width("0.5"), false),
     ]
+}
+
+fn nested_dialogs(levels: usize) -> String {
+    let payload = "a".repeat(65_535);
+    let mut dialog = format!(r#"{{type:"notice",title:"{payload}"}}"#);
+    for _ in 1..levels {
+        dialog = format!(r#"{{type:"dialog_list",title:"y",dialogs:{dialog}}}"#);
+    }
+    format!(r#"{{text:"x",click_event:{{action:"show_dialog",dialog:{dialog}}}}}"#)
+}
+
+fn nested_hovers(levels: usize) -> String {
+    let mut text = format!(r#"{{text:"{}"}}"#, "a".repeat(65_535));
+    for _ in 0..levels {
+        text = format!(
+            r#"{{text:"x",hover_event:{{action:"show_item",id:"stone",components:{{custom_name:{text}}}}}}}"#
+        );
+    }
+    text
+}
+
+fn allocated_by_wire_read(text: &str) -> u64 {
+    let mut wire = Vec::new();
+    mcrs_minecraft_snbt::parse_tag(text)
+        .unwrap()
+        .encode(&mut wire)
+        .unwrap();
+    report_names().unwrap();
+    let before = process_totals().bytes;
+    wire_read_bytes("minecraft:custom_name", &wire);
+    process_totals().bytes - before
+}
+
+#[test]
+fn a_wire_read_of_nested_events_allocates_in_proportion_to_the_input() {
+    for nested in [nested_dialogs, nested_hovers] {
+        let one = allocated_by_wire_read(&nested(1));
+        let many = allocated_by_wire_read(&nested(64));
+        assert!(many < 2 * one, "{one} {many}");
+    }
 }
 
 #[test]

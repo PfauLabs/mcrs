@@ -12,6 +12,7 @@ mod saved_seed;
 mod saved_walk;
 mod scalar;
 mod shaped_value;
+mod skeleton;
 mod stack_key;
 mod text_writer;
 mod value_reader;
