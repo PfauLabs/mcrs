@@ -381,7 +381,10 @@ fn a_hit_that_the_cooldown_rejects_strikes_and_keeps_the_last_accepted_hit() {
         .expect("a living entity")
         .state();
     assert_eq!(
-        (record.strikes(), record.last().map(|hit| hit.damage_type)),
+        (
+            record.strikes(),
+            record.last().map(|hit| hit.damage_type.number())
+        ),
         (2, Some(0))
     );
 }

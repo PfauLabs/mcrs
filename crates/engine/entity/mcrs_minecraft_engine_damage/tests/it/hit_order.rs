@@ -7,15 +7,15 @@ use mcrs_minecraft_entity_key::WriterKey;
 use crate::scene;
 use crate::scene::Executor;
 
-const SMALL: u32 = 3;
-const LARGE: u32 = 4;
-const FIRST_COMMAND: u32 = 5;
-const SECOND_COMMAND: u32 = 6;
+const SMALL: u16 = 3;
+const LARGE: u16 = 4;
+const FIRST_COMMAND: u16 = 5;
+const SECOND_COMMAND: u16 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
     target: EntityUuid,
-    damage_type: u32,
+    damage_type: u16,
     outcome: HitOutcome,
     health: f32,
 }
@@ -86,7 +86,7 @@ fn run(order: Order, executor: Executor) -> (Vec<(EntityUuid, HealthAndTimers)>,
         .into_iter()
         .map(|damaged| Seen {
             target: scene::uuid(&app, damaged.target),
-            damage_type: damaged.source.damage_type,
+            damage_type: damaged.source.damage_type.number(),
             outcome: damaged.report.outcome,
             health: damaged.report.health,
         })

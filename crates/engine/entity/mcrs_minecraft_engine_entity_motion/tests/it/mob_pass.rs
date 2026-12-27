@@ -66,6 +66,7 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource)]
 struct Ground(TestFixture);
@@ -322,7 +323,10 @@ fn kill(app: &mut App, entity: Entity) {
     app.world_mut().resource_mut::<PendingHits>().push(
         target,
         WriterKey::Command { sequence: 0 },
-        Hit::new(f32::MAX, DamageSource::of(0)),
+        Hit::new(
+            f32::MAX,
+            DamageSource::of(Id::checked(0, 8).expect("an id")),
+        ),
         None,
     );
 }
@@ -418,7 +422,7 @@ fn crowd_candidates_come_out_in_uuid_order_and_list_only_lower_keys_alive_at_the
             max_entity_cramming: 3,
             ..PushRules::default()
         },
-        damage_type: Some(0),
+        damage_type: Some(Id::checked(0, 8).expect("an id")),
     };
     let mut app = app(crowding);
     let mobs: Vec<Entity> = (1..=8)

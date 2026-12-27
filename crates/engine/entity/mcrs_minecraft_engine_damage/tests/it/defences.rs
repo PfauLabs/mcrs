@@ -5,7 +5,6 @@ use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_data_key::damage_type_keys;
-use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -91,14 +90,15 @@ fn a_hit_reads_the_immunity_of_the_type_and_the_armor_of_a_target_spawned_before
     scene::tick(&mut app);
     for (&entity, case) in targets.iter().zip(&CASES) {
         let damage_type = registries
-            .id_of(DAMAGE_TYPE.location(), case.damage_type.location())
+            .entries::<DamageType>()
+            .and_then(|entries| entries.by_name(case.damage_type.location()))
             .expect("a vanilla damage type");
         scene::push(
             &mut app,
             scene::request(
                 entity,
                 10.0,
-                u32::from(damage_type),
+                damage_type.number(),
                 WriterKey::Command { sequence: 0 },
             ),
         );

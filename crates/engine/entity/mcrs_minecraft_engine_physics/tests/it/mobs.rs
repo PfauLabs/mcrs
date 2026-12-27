@@ -36,6 +36,7 @@ use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_resource_id::Id;
 
 fn pig(scene: &mut TestScene, id: u32, position: DVec3) -> Entity {
     let key = EntityUuid::from_u128(u128::from(id));
@@ -278,7 +279,10 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     );
 
     scene
-        .hit(first, Hit::new(100.0, DamageSource::of(0)))
+        .hit(
+            first,
+            Hit::new(100.0, DamageSource::of(Id::checked(0, 8).expect("an id"))),
+        )
         .expect("the mob has a key and a body");
     scene.step();
     let outcome = (scene.app.world().resource::<Messages<Damaged>>())

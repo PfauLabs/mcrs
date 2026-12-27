@@ -35,6 +35,7 @@ use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Executor {
@@ -118,10 +119,13 @@ pub(crate) struct CrowdHit {
     pub(crate) limit: i64,
 }
 
-pub(crate) fn request(target: Entity, amount: f32, damage_type: u32, writer: WriterKey) -> Request {
+pub(crate) fn request(target: Entity, amount: f32, damage_type: u16, writer: WriterKey) -> Request {
     Request {
         target,
-        hit: Hit::new(amount, DamageSource::of(damage_type)),
+        hit: Hit::new(
+            amount,
+            DamageSource::of(Id::checked(damage_type, 64).expect("an id")),
+        ),
         writer,
         position: None,
         crowd: None,

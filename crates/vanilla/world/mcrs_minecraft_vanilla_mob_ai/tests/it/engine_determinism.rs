@@ -1,3 +1,5 @@
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource_id::Id;
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -64,7 +66,7 @@ use crate::pig_mind::pig_mind;
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
-const CACTUS: u32 = 7;
+const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 431_927_346_050_227_913;
 

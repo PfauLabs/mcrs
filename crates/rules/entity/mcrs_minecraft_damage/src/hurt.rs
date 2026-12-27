@@ -129,13 +129,15 @@ fn armored(damage: f32, defence: &Defence) -> f32 {
 mod tests {
     use super::*;
     use crate::DamageSource;
+    use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+    use mcrs_minecraft_resource_id::Id;
 
-    const GENERIC: u32 = 0;
-    const FALL: u32 = 1;
-    const MAGIC: u32 = 2;
-    const IN_FIRE: u32 = 3;
-    const ALWAYS: u32 = 4;
-    const KILL: u32 = 5;
+    const GENERIC: Id<DamageType> = Id::checked(0, 6).expect("an id");
+    const FALL: Id<DamageType> = Id::checked(1, 6).expect("an id");
+    const MAGIC: Id<DamageType> = Id::checked(2, 6).expect("an id");
+    const IN_FIRE: Id<DamageType> = Id::checked(3, 6).expect("an id");
+    const ALWAYS: Id<DamageType> = Id::checked(4, 6).expect("an id");
+    const KILL: Id<DamageType> = Id::checked(5, 6).expect("an id");
 
     fn types() -> DamageTypeRules {
         DamageTypeRules::new([
@@ -148,7 +150,7 @@ mod tests {
         ])
     }
 
-    fn hit(amount: f32, damage_type: u32) -> Hit {
+    fn hit(amount: f32, damage_type: Id<DamageType>) -> Hit {
         Hit::new(amount, DamageSource::of(damage_type))
     }
 

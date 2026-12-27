@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_item::{Placement, spawn_stack};
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
-use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -25,7 +24,6 @@ use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
 use mcrs_voxel::BlockPos;
 
@@ -52,9 +50,6 @@ pub(crate) fn drop_mob_loot(
         deaths.clear();
         return;
     }
-    let damage_types = registries
-        .entries::<DamageType>()
-        .map_or(0, |entries| entries.len());
     let tables = registries.entries::<LootTable>();
     for death in deaths.read() {
         let Ok((&uuid, &entity_type, chosen)) = mobs.get(death.target) else {
@@ -76,14 +71,11 @@ pub(crate) fn drop_mob_loot(
             context.last_damage_player = causing.filter(|&entity| {
                 matches!(subjects.get(entity), Ok((Some(&EntityType::Player), ..)))
             });
-            context.damage_source = u16::try_from(death.source.damage_type)
-                .ok()
-                .and_then(|number| Id::checked(number, damage_types))
-                .map(|damage_type| DamageSource {
-                    damage_type,
-                    causing_entity: causing,
-                    direct_entity: direct,
-                });
+            context.damage_source = Some(DamageSource {
+                damage_type: death.source.damage_type,
+                causing_entity: causing,
+                direct_entity: direct,
+            });
             let (high, low) = uuid.0.as_u64_pair();
             let random = loot.tables.keyed_stream(KeyedSeed {
                 world: seed.0,

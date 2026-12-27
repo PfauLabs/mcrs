@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::MobGoals;
@@ -24,6 +25,7 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AROUND;
 use mcrs_minecraft_vanilla_mob_ai::LOOK_AT_PLAYER;
@@ -34,7 +36,7 @@ use mcrs_voxel::BlockStateId;
 use crate::pig_mind::pig_mind;
 
 const ERRAND: GoalKey = GoalKey::new("test:errand");
-const CACTUS: u32 = 7;
+const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 
 #[derive(Component)]
 struct Errand {

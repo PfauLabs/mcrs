@@ -35,6 +35,7 @@ use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -263,7 +264,7 @@ fn ord_006_the_search_of_a_dead_mob_takes_no_place_and_the_first_search_ignores_
     let dead = errands.pig(1, [0, 0, 6]);
     let pig = errands.pig(2, [0, 0, 0]);
     errands.steps(4);
-    let hit = Hit::new(1000.0, DamageSource::of(0));
+    let hit = Hit::new(1000.0, DamageSource::of(Id::checked(0, 8).expect("an id")));
     errands.scene.hit(dead, hit).unwrap();
     errands.steps(2);
     errands.order(dead, Errands::to([6, 0, 6]), 0);

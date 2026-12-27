@@ -45,11 +45,7 @@ pub(crate) fn describe_player_deaths(
             continue;
         };
         let victim = Text::text(profile.username.clone());
-        let damage_type = damage_types.and_then(|registry| {
-            usize::try_from(death.source.damage_type)
-                .ok()
-                .and_then(|index| registry.values().get(index))
-        });
+        let damage_type = damage_types.and_then(|registry| registry.get(death.source.damage_type));
         let cause = death.source.cause;
         let name = |uuid: EntityUuid| {
             player_name(&players, uuid).or_else(|| {

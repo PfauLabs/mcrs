@@ -19,6 +19,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registry_fixtures::test_item_table;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaMobLootPlugin,
@@ -228,7 +229,7 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
         .single(world)
         .unwrap();
     for (causing, gold) in [(None, false), (Some(player), true)] {
-        let mut source = DamageSource::of(0);
+        let mut source = DamageSource::of(Id::checked(0, 1).expect("an id"));
         source.cause.causing = causing;
         for death in 0..400 {
             let position = DVec3::new(

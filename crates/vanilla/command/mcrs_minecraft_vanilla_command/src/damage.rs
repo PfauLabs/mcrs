@@ -9,8 +9,10 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
 use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, select,
@@ -82,12 +84,12 @@ pub(crate) fn add(app: &mut App) {
 pub(crate) fn damage_type_id(
     context: &VanillaContext,
     name: ResourceLocation<'_>,
-) -> Result<u32, CommandFailure> {
+) -> Result<Id<DamageType>, CommandFailure> {
     context
         .lookup()
         .registry_lookup()
-        .id(DAMAGE_TYPE, name)
-        .map(u32::from)
+        .registries
+        .and_then(|registries| registries.entries::<DamageType>()?.by_name(name))
         .ok_or_else(CommandFailure::failed)
 }
 
