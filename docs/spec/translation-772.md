@@ -1612,6 +1612,10 @@ Confidence: high.
 - **Up hop:** the hop removes the key `id` from the Compound. It maps the value by a join by key
   into the registry `minecraft:entity_type` or `minecraft:block_entity_type` of 773. It writes the
   id of the type, then the Compound.
+- **Component compounds in the Compound:** the up hop changes each stack, lock and text in the
+  Compound by the up hop of its component. The places are those of TR777-SB-005. Examples are an
+  occupant of `minecraft:bees` with no `id`, and the block key `chain` of
+  `minecraft:debug_stick_state` (TR772-ITEM-007). The down hop does not change them.
 - **Bees:** `minecraft:bees` is a list of occupants. Each occupant has its entity data, then the
   VarInt `ticks_in_hive` and the VarInt `min_ticks_in_hive`. The entity data of an occupant has the
   773 form or the 772 form of `minecraft:entity_data`. The down hop and the up hop change it as

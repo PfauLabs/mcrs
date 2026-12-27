@@ -366,6 +366,7 @@ not help the user. Kind: semantic. Confidence: high.
 | 776 | TR776-SB-002 | a held `accept_teleportation` that another accept replaces | `dropped` | each replaced packet |
 | 776 | TR776-SB-002 | a `move_player_pos_rot` that answers an `accept_teleportation` | none | the server makes the same result from the accept |
 | 776 | TR776-SB-005 | `minecraft:map_color` in a stack from the client | `pruned` | each value and each removed type |
+| 775 to 777 | `translation-nbt.md`, TRN-NBT-004 | a value in NBT with no valid form, in a stack from the client | `pruned` | each removed holder; its values add nothing |
 | 777 | TR777-CFG-002 | the registry data of `minecraft:block_sound_set` and `minecraft:dispense_behavior` | `pruned` | each registry |
 | 777 | TR777-CFG-004 item 3 | an environment attribute of 26.4 only in an attribute map | `pruned` | each attribute |
 | 777 | TR777-CFG-005 | the tags of a registry that 26.3 does not have | `pruned` | each registry |
