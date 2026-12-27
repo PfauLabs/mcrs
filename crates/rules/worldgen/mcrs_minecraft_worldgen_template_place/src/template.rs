@@ -770,10 +770,8 @@ pub fn place_template<W: WorldGenVolume>(
                 .layout_of(state)
                 .and_then(|layout| layout.value_of(state, "orientation"))
                 .map_or_else(JigsawFront::default, JigsawFront::of_orientation);
-            match GeneratedBlockEntity::from_template(nbt, pos, seed, front) {
-                Ok(Some(entity)) => site.add_block_entity(entity),
-                Ok(None) => {}
-                Err(error) => debug_assert!(false, "block entity at {pos} failed to load: {error}"),
+            if let Ok(Some(entity)) = GeneratedBlockEntity::from_template(nbt, pos, seed, front) {
+                site.add_block_entity(entity);
             }
         }
         if let Some(previous) = previous {

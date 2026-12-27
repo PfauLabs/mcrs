@@ -307,6 +307,12 @@ pub enum TemplateError {
         pos: [i32; 3],
         block_entity: Option<String>,
     },
+    #[error("{id}: block entity at {pos:?} does not decode: {what}")]
+    BlockEntity {
+        id: ResourceLocationBuf,
+        pos: [u16; 3],
+        what: String,
+    },
     #[error("{id}: entity {index}: {what}")]
     Entity {
         id: ResourceLocationBuf,

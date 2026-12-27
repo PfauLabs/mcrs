@@ -1,7 +1,7 @@
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_biome::DecorationStep;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
@@ -32,6 +32,7 @@ use mcrs_minecraft_worldgen_structure::structure_templates;
 use mcrs_minecraft_worldgen_structure::{
     JigsawConfig, PoolAlias, Structure, StructurePlacement, StructureSet, TerrainAdaptation,
 };
+use mcrs_voxel::BlockPos;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -518,11 +519,11 @@ where
     R: Fn(&PaletteState) -> Option<ResolvedState>,
 {
     let (template, manifest) = template.freeze(location, &inputs.resolve)?;
-    check_block_entity_ids(location, &template)?;
+    check_block_entities(location, &template)?;
     Ok(push_template(frozen, location, template, manifest))
 }
 
-pub(crate) fn check_block_entity_ids(
+pub(crate) fn check_block_entities(
     location: &ResourceLocationBuf,
     template: &FrozenTemplate,
 ) -> Result<(), TemplateError> {
@@ -534,6 +535,14 @@ pub(crate) fn check_block_entity_ids(
                 || id == BlockEntityType::Jigsaw.as_static_str()
                 || id == BlockEntityType::StructureBlock.as_static_str()
         }) {
+            let at = BlockPos::from(IVec3::from(block.pos.map(i32::from)));
+            GeneratedBlockEntity::from_template(nbt, at, None, JigsawFront::default()).map_err(
+                |error| TemplateError::BlockEntity {
+                    id: location.clone(),
+                    pos: block.pos,
+                    what: error.to_string(),
+                },
+            )?;
             continue;
         }
         return Err(TemplateError::UnmodelledBlockEntity {
