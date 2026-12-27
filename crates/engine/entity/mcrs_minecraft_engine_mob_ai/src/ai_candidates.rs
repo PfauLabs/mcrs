@@ -6,6 +6,7 @@ use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::body_dimensions;
 use mcrs_minecraft_engine_mob::AttackTarget;
@@ -38,6 +39,7 @@ pub(crate) struct AiCandidates<'w, 's> {
             &'static Body,
             Option<&'static Attributes>,
             Option<&'static AttackTarget>,
+            Has<Health>,
             Has<Dying>,
             Option<&'static Pose>,
             Option<&'static ActiveEffects>,
@@ -66,7 +68,7 @@ impl AiCandidates<'_, '_> {
         entity: Entity,
         wanted: impl FnOnce(EntityType, Aabb) -> bool,
     ) -> Option<Candidate> {
-        let (&key, &kind, body, attributes, target, dying, pose, effects, slots) =
+        let (&key, &kind, body, attributes, target, living, dying, pose, effects, slots) =
             self.bodies.get(entity).ok()?;
         let size = body_dimensions(kind, attributes)?;
         let position = body.state().position;
@@ -78,7 +80,7 @@ impl AiCandidates<'_, '_> {
             kind,
             position,
             eye_height: size.eye_height,
-            flags: candidate_flags(None, !dying),
+            flags: candidate_flags(None, living && !dying),
             visibility: visibility(pose == Some(&Pose::Crouching), effects, slots),
             attack_target: target.and_then(|target| target.get()),
         })
