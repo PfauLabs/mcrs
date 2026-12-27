@@ -970,7 +970,7 @@ mod tests {
 
     #[test]
     fn a_block_entity_that_does_not_decode_is_written_again_as_it_was_saved() {
-        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
         let mut raw = NbtCompound::new();
         raw.put_string("id", "minecraft:mob_spawner".to_owned());
@@ -978,8 +978,18 @@ mod tests {
         raw.put_int("y", 2);
         raw.put_int("z", 3);
         raw.put_int("SpawnData", 1);
+        let mut chest = NbtCompound::new();
+        chest.put_string("id", "minecraft:chest".to_owned());
+        chest.put_int("x", 2);
+        chest.put_int("y", 2);
+        chest.put_int("z", 3);
+        chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        chest.put_list("Items", vec![NbtTag::Compound(stack)]);
+        let entries = [kept(raw), kept(chest)];
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.block_entities.push(kept(raw.clone()));
+        chunk.block_entities.extend(entries.clone());
 
         for save in ["undecodable_first", "undecodable_again"] {
             let dir = temp_dir(save);
@@ -994,7 +1004,7 @@ mod tests {
             )
             .unwrap();
             chunk = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
-            assert_eq!(chunk.block_entities, [kept(raw.clone())]);
+            assert_eq!(chunk.block_entities, entries);
             let _ = std::fs::remove_dir_all(&dir);
         }
     }

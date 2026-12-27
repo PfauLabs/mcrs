@@ -776,17 +776,12 @@ pub fn place_template<W: WorldGenVolume>(
         if let Some(entity) = b.entity.as_ref().filter(|_| holds_entity) {
             let seed = TypedBlockEntity::wants_loot_seed(entity.saved())
                 .then(|| site.rng.next_java_long());
-            if !entity.is_opaque() {
-                let mut placed = entity.clone();
-                placed.set_position(pos);
-                let table = placed.saved().get_string("LootTable").map(str::to_owned);
-                if let (Some(seed), Some(table)) = (seed, table)
-                    && let Err(error) = placed.set_loot(table, seed)
-                {
-                    tracing::warn!(%error, "a loot table seed was not set");
-                }
-                site.place_block_entity(pos, placed);
+            let mut placed = entity.clone();
+            placed.set_position(pos);
+            if let Some(seed) = seed {
+                placed.set_loot_seed(seed);
             }
+            site.place_block_entity(pos, placed);
         }
         if let Some(previous) = previous {
             if is_source_fluid(world, state) {
@@ -872,13 +867,16 @@ mod tests {
     use fixedbitset::FixedBitSet;
 
     use super::*;
+    use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placer::{
         BlockLayout, BoxRegion, DeniedAccesses, PropertyLayout, mask_of,
     };
-    use mcrs_minecraft_worldgen_feature::template::{FrozenBlock, FrozenPalette};
+    use mcrs_minecraft_worldgen_feature::template::{
+        FrozenBlock, FrozenPalette, ResolvedState, Template, TemplateBlock,
+    };
 
     const AIR: VoxelId = VoxelId(0);
     const STRUCTURE_BLOCK: VoxelId = VoxelId(1);
@@ -1213,6 +1211,96 @@ mod tests {
             selection_priority: 0,
             final_state: None,
         }
+    }
+
+    #[test]
+    fn a_block_entity_that_is_not_read_is_frozen_and_placed_with_every_key() {
+        let compound = |id: &str, entries: &[(&str, NbtTag)]| {
+            let mut nbt = NbtCompound::default();
+            nbt.put_string("id", id.to_owned());
+            for (key, tag) in entries {
+                nbt.put(key, tag.clone());
+            }
+            nbt
+        };
+        let table = || NbtTag::String("minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::default();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        let compounds = [
+            compound(
+                "minecraft:chest",
+                &[("Items", NbtTag::Int(3)), ("unmodelled", NbtTag::Int(7))],
+            ),
+            compound(
+                "minecraft:shulker_box",
+                &[
+                    ("LootTable", table()),
+                    ("LootTableSeed", NbtTag::Long(1)),
+                    ("unmodelled", NbtTag::Int(7)),
+                ],
+            ),
+            compound(
+                "minecraft:chest",
+                &[
+                    ("LootTable", table()),
+                    ("Items", NbtTag::List(vec![NbtTag::Compound(stack)])),
+                ],
+            ),
+        ];
+        let template = Template {
+            size: [3, 1, 1],
+            entities: Vec::new(),
+            blocks: (0..)
+                .zip(&compounds)
+                .map(|(x, nbt)| TemplateBlock {
+                    nbt: Some(nbt.clone()),
+                    pos: [x, 0, 0],
+                    state: 0,
+                })
+                .collect(),
+            palette: Some(vec!["minecraft:stone".parse().unwrap()]),
+            palettes: None,
+            data_version: VERSION.world_version,
+        };
+        let (frozen, _) = template
+            .freeze(&rl!("minecraft:test").to_buf(), &|_| {
+                Some(ResolvedState {
+                    id: STONE,
+                    full_block: true,
+                    orientation: None,
+                })
+            })
+            .unwrap();
+
+        let mut region = new_region();
+        let mut rng = WorldgenRandom::new(7);
+        place_into(
+            &placement(&frozen, &vec![], Rotation::None, None),
+            &mut region,
+            &mut rng,
+            &mut Vec::new(),
+        );
+
+        let mut draws = WorldgenRandom::new(7);
+        let expected: Vec<NbtCompound> = (4..)
+            .zip(compounds)
+            .map(|(x, mut nbt)| {
+                let seed = draws.next_java_long();
+                for (axis, at) in [("x", x), ("y", 5), ("z", 4)] {
+                    nbt.put_int(axis, at);
+                }
+                if nbt.get("LootTable").is_some() {
+                    nbt.put_long("LootTableSeed", seed);
+                }
+                nbt
+            })
+            .collect();
+        let placed: Vec<NbtCompound> = region
+            .block_entities
+            .iter()
+            .map(|entity| entity.saved().clone())
+            .collect();
+        assert_eq!(placed, expected);
     }
 
     #[test]

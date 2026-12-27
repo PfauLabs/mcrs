@@ -17,9 +17,7 @@ use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
-use mcrs_minecraft_block_entity::{
-    EMPTY_LABEL, JigsawFront, Joint, SavedBlockEntity, TypedBlockEntity,
-};
+use mcrs_minecraft_block_entity::{EMPTY_LABEL, JigsawFront, Joint, SavedBlockEntity, Undecodable};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::{
@@ -137,22 +135,11 @@ fn frozen_block(pos: [u16; 3], resolved: &ResolvedState) -> FrozenBlock {
 }
 
 fn template_entity(
-    id: &ResourceLocationBuf,
+    report_as: Option<&ResourceLocationBuf>,
     pos: [u16; 3],
     resolved: &ResolvedState,
     nbt: &NbtCompound,
-) -> Result<(FrozenBlock, SavedBlockEntity), TemplateError> {
-    let kind = nbt.get_string("id");
-    if !kind.is_some_and(|kind| {
-        TypedBlockEntity::kind_of(kind).is_some()
-            || kind == BlockEntityType::StructureBlock.as_static_str()
-    }) {
-        return Err(TemplateError::UnmodelledBlockEntity {
-            id: id.clone(),
-            pos: pos.map(i32::from),
-            block_entity: kind.map(str::to_owned),
-        });
-    }
+) -> SavedBlockEntity {
     let mut compound = nbt.clone();
     compound
         .child_tags
@@ -164,14 +151,27 @@ fn template_entity(
         Some((Direction::Up | Direction::Down, _)) => JigsawFront::Vertical,
         _ => JigsawFront::Horizontal,
     };
-    let entity = SavedBlockEntity::read(compound, |_| front).map_err(|undecodable| {
-        TemplateError::BlockEntity {
-            id: id.clone(),
-            pos,
-            what: undecodable.error.to_string(),
+    let (entity, reason) = match SavedBlockEntity::read(compound, |_| front) {
+        Ok(entity) => {
+            let unmodelled =
+                entity.is_opaque() && entity.kind() != Some(BlockEntityType::StructureBlock);
+            let reason = unmodelled.then(|| "its type is not modelled".to_owned());
+            (entity, reason)
         }
-    })?;
-    Ok((frozen_block(pos, resolved), entity))
+        Err(undecodable) => {
+            let Undecodable { error, kept } = *undecodable;
+            (kept, Some(error.to_string()))
+        }
+    };
+    if let Some((id, reason)) = report_as.zip(reason) {
+        tracing::warn!(
+            template = %id,
+            ?pos,
+            %reason,
+            "a block entity of a template is kept as it was saved"
+        );
+    }
+    entity
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -345,18 +345,6 @@ pub enum TemplateError {
     },
     #[error("{id}: structure block at {pos:?}: {what}")]
     Marker {
-        id: ResourceLocationBuf,
-        pos: [u16; 3],
-        what: String,
-    },
-    #[error("{id}: block entity at {pos:?} has id {block_entity:?}, which is not modelled")]
-    UnmodelledBlockEntity {
-        id: ResourceLocationBuf,
-        pos: [i32; 3],
-        block_entity: Option<String>,
-    },
-    #[error("{id}: block entity at {pos:?} does not decode: {what}")]
-    BlockEntity {
         id: ResourceLocationBuf,
         pos: [u16; 3],
         what: String,
@@ -551,10 +539,11 @@ impl Template {
                     palette_jigsaws.push(jigsaw_block(id, pos, resolved, nbt, resolve)?);
                 }
             }
-            let entities = with_nbt
-                .iter()
-                .map(|&(pos, _, ref resolved, nbt)| template_entity(id, pos, resolved, nbt))
-                .collect::<Result<Vec<_>, TemplateError>>()?;
+            let report_as = frozen.is_empty().then_some(id);
+            let entities = with_nbt.iter().map(|&(pos, _, ref resolved, nbt)| {
+                let entity = template_entity(report_as, pos, resolved, nbt);
+                (frozen_block(pos, resolved), entity)
+            });
             frozen.push(FrozenPalette::new(
                 plain.map(|(pos, _, resolved)| frozen_block(*pos, resolved)),
                 entities,

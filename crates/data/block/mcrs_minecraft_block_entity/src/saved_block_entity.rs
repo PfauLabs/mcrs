@@ -2,7 +2,7 @@ use std::fmt;
 
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::BlockPos;
 
@@ -56,8 +56,8 @@ impl SavedBlockEntity {
         }
         let mut loaded = compound.clone();
         apply_load_defaults(kind, &mut loaded, front);
-        match TypedBlockEntity::from_compound(&loaded) {
-            Ok(_) => Ok(Self::modelled(loaded)),
+        match TypedBlockEntity::from_compound(&loaded).and_then(|_| check_loot(kind, &compound)) {
+            Ok(()) => Ok(Self::modelled(loaded)),
             Err(error) => Err(Box::new(Undecodable {
                 error,
                 kept: Self::opaque(compound),
@@ -104,16 +104,8 @@ impl SavedBlockEntity {
 
     pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
         let stacks = match self.kind().filter(|_| self.modelled) {
-            Some(
-                BlockEntityType::Chest
-                | BlockEntityType::TrappedChest
-                | BlockEntityType::Barrel
-                | BlockEntityType::Dispenser
-                | BlockEntityType::Hopper,
-            ) => Some("Items"),
-            Some(BlockEntityType::DecoratedPot) => Some("item"),
             Some(BlockEntityType::BrushableBlock) => None,
-            _ => return Err(NoLootTable),
+            kind => Some(kind.and_then(stacks_key).ok_or(NoLootTable)?),
         };
         self.saved.put_string("LootTable", table);
         if seed != 0 {
@@ -124,6 +116,16 @@ impl SavedBlockEntity {
         });
         self.filter_for_client();
         Ok(())
+    }
+
+    pub fn set_loot_seed(&mut self, seed: i64) {
+        let Some(table) = self.saved.get_string("LootTable").map(str::to_owned) else {
+            return;
+        };
+        if self.set_loot(table, seed).is_err() {
+            self.saved.put_long("LootTableSeed", seed);
+            self.filter_for_client();
+        }
     }
 
     pub fn is_opaque(&self) -> bool {
@@ -153,6 +155,36 @@ impl SavedBlockEntity {
     pub fn position(&self) -> Option<BlockPos> {
         position_in(&self.saved)
     }
+}
+
+fn stacks_key(kind: BlockEntityType) -> Option<&'static str> {
+    match kind {
+        BlockEntityType::Chest
+        | BlockEntityType::TrappedChest
+        | BlockEntityType::Barrel
+        | BlockEntityType::Dispenser
+        | BlockEntityType::Hopper => Some("Items"),
+        BlockEntityType::DecoratedPot => Some("item"),
+        _ => None,
+    }
+}
+
+fn check_loot(kind: BlockEntityType, compound: &NbtCompound) -> Result<(), Error> {
+    let Some(stacks) = stacks_key(kind) else {
+        return Ok(());
+    };
+    let reason = if compound.get("LootTable").is_some() {
+        let held = match compound.get(stacks) {
+            Some(NbtTag::List(list)) => !list.is_empty(),
+            other => other.is_some(),
+        };
+        held.then_some("it has both `LootTable` and stacks")
+    } else {
+        compound
+            .get("LootTableSeed")
+            .map(|_| "it has `LootTableSeed` and no `LootTable`")
+    };
+    reason.map_or(Ok(()), |reason| Err(Error::SerdeError(reason.to_owned())))
 }
 
 fn position_in(compound: &NbtCompound) -> Option<BlockPos> {

@@ -768,7 +768,10 @@ fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
         let mut input = NbtCompound::new();
         input.put_string("id", id.to_owned());
         input.put_int("unmodelled", 7);
-        input.put_long("LootTableSeed", 5);
+        if stacks != Some("item") {
+            input.put_string("LootTable", "example:old".to_owned());
+            input.put_long("LootTableSeed", 5);
+        }
         if let Some(stacks @ "Items") = stacks {
             input.put_list(stacks, Vec::new());
         }
@@ -793,5 +796,48 @@ fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
         }
         assert_eq!(saved.set_loot("example:table".to_owned(), 9), Ok(()));
         assert_eq!(saved.saved().get_long("LootTableSeed"), Some(9), "{id}");
+    }
+}
+
+#[test]
+fn a_container_holds_a_loot_table_or_stacks_and_never_both() {
+    let cases = [
+        ("minecraft:chest", r#"{LootTable:"a:b",Items:[]}"#, true),
+        (
+            "minecraft:chest",
+            r#"{LootTable:"a:b",Items:[{Slot:0b,id:"minecraft:bread"}]}"#,
+            false,
+        ),
+        (
+            "minecraft:hopper",
+            r#"{LootTable:"a:b",Items:[{Slot:0b,id:"minecraft:bread"}]}"#,
+            false,
+        ),
+        ("minecraft:barrel", "{LootTableSeed:0L}", false),
+        (
+            "minecraft:dispenser",
+            r#"{LootTable:"a:b",LootTableSeed:5L}"#,
+            true,
+        ),
+        (
+            "minecraft:decorated_pot",
+            r#"{LootTable:"a:b",item:{id:"minecraft:bread"}}"#,
+            false,
+        ),
+        ("minecraft:decorated_pot", "{LootTableSeed:5L}", false),
+        (
+            "minecraft:brushable_block",
+            r#"{LootTable:"a:b",item:{id:"minecraft:bread"}}"#,
+            true,
+        ),
+    ];
+    for (id, keys, decodes) in cases {
+        let mut input = match mcrs_minecraft_snbt::parse_tag(keys) {
+            Ok(NbtTag::Compound(input)) => input,
+            other => panic!("{keys}: {other:?}"),
+        };
+        input.put_string("id", id.to_owned());
+        let read = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default());
+        assert_eq!(read.is_ok(), decodes, "{id} {keys}");
     }
 }
