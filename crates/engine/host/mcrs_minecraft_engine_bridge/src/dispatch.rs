@@ -473,7 +473,7 @@ struct FormLanes {
 impl FormLanes {
     fn make(
         &mut self,
-        mut players: Writers<'_, '_>,
+        players: Writers<'_, '_>,
         frames: &mut BridgeFrames,
         pool: Option<&TaskPool>,
         lane_count: usize,
@@ -481,12 +481,14 @@ impl FormLanes {
         let Self { jobs, lanes } = self;
         lanes.resize_with(lane_count, FrameLane::default);
         jobs.plan(frames, lanes);
-        let loans = lanes.iter_mut().flat_map(FrameLane::loans);
-        each_loan(players.reborrow(), loans, RawConnection::lend_transform);
+        for (lender, transform) in lanes.iter_mut().flat_map(FrameLane::transforms) {
+            let lender = Entity::try_from_bits(lender);
+            if let Some(Ok((.., conn))) = lender.map(|lender| players.get(lender)) {
+                *transform = Some(conn.raw.clone_transform());
+            }
+        }
         let busy = lanes.iter_mut().filter(|lane| lane.has_jobs());
         run_all(pool, busy.map(|lane| move || lane.run()));
-        let loans = lanes.iter_mut().flat_map(FrameLane::loans);
-        each_loan(players, loans, RawConnection::end_loan);
         lanes.iter_mut().map(|lane| lane.finish(frames)).sum()
     }
 }

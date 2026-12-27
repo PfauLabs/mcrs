@@ -288,6 +288,12 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.run_form(run, subjects)
     }
 
+    pub(crate) fn clone_transform(&self) -> T {
+        let mut transform = self.transform.clone();
+        transform.set_tally(&T::Tally::default());
+        transform
+    }
+
     pub(crate) fn add_tally(&mut self, change: &T::Tally) {
         self.transform.add_tally(change);
     }
@@ -583,7 +589,6 @@ impl<T> WriterQueue<T> {
 pub struct TransformLoan<T> {
     pub(crate) lender: u64,
     pub(crate) transform: T,
-    pub(crate) jobs: usize,
 }
 
 impl<T: FrameTransform + Default> TransformLoan<T> {
@@ -592,7 +597,6 @@ impl<T: FrameTransform + Default> TransformLoan<T> {
         Self {
             lender,
             transform: T::default(),
-            jobs: 1,
         }
     }
 

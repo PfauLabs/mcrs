@@ -1707,6 +1707,11 @@ impl<T: FrameTransform> RawConnection<T> {
         loan.end(&mut self.queue);
     }
 
+    #[must_use]
+    pub fn clone_transform(&self) -> T {
+        self.queue.clone_transform()
+    }
+
     fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
         Some(FrameTarget {
             form: self.queue.shared_form(packet)?,
@@ -1765,7 +1770,6 @@ impl<T: FrameTransform> RawConnection<T> {
         if !Self::sends_packed(&target, packet) {
             let shape = SharedShape::Packed {
                 unpacked_len: packet.unpacked_len(),
-                head: packet.head(),
                 packed_at: packet.packed_at(),
             };
             recipients.add(packet.bytes(), shape, PacketLife::Held, target);

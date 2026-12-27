@@ -37,7 +37,7 @@ use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
     FrameBuffers, FrameJobs, FrameLane, Framing, Inbound, Peer, RawConnection, Recipients,
-    SharedAppend, SharedFrames, TransformLoan,
+    SharedAppend, SharedFrames,
 };
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -589,23 +589,17 @@ async fn playing_client(
 
 fn made_frames(
     recipients: &mut Recipients<Transform>,
-    connections: &mut [(RawConnection<Transform>, TcpStream)],
+    connections: &[(RawConnection<Transform>, TcpStream)],
 ) -> SharedFrames<Transform> {
     let mut frames = SharedFrames::default();
     frames.count(recipients);
     let mut lane = FrameLane::default();
     FrameJobs::default().plan(&frames, std::slice::from_mut(&mut lane));
-    let mut each_loan =
-        |lane: &mut FrameLane<Transform>,
-         turn: fn(&mut RawConnection<Transform>, &mut TransformLoan<Transform>)| {
-            for loan in lane.loans() {
-                let lender = usize::try_from(loan.lender()).unwrap();
-                turn(&mut connections[lender].0, loan);
-            }
-        };
-    each_loan(&mut lane, RawConnection::lend_transform);
+    for (lender, transform) in lane.transforms() {
+        let lender = usize::try_from(lender).unwrap();
+        *transform = Some(connections[lender].0.clone_transform());
+    }
     lane.run();
-    each_loan(&mut lane, RawConnection::end_loan);
     lane.finish(&mut frames);
     frames
 }
@@ -642,7 +636,7 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
             }
         }
     }
-    let frames = made_frames(&mut recipients, &mut connections);
+    let frames = made_frames(&mut recipients, &connections);
     let mut appends = Vec::new();
     for (connection, _) in &mut connections {
         if as_run {

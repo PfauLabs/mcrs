@@ -5,7 +5,7 @@ use bytes::Bytes;
 use mcrs_minecraft_protocol::frame::{
     DeflatedBody, FrameError, FrameTransform, Identity, PacketLife, Subjects,
 };
-use mcrs_minecraft_protocol::{CompressionThreshold, VarInt, record_packets};
+use mcrs_minecraft_protocol::{CompressionThreshold, record_packets};
 use rustc_hash::FxHashMap;
 
 use crate::frame_output::{FrameIds, packet_id};
@@ -131,7 +131,6 @@ pub(crate) enum SharedShape {
     Packet,
     Packed {
         unpacked_len: usize,
-        head: [u8; VarInt::MAX_SIZE],
         packed_at: CompressionThreshold,
     },
     Run(Subjects),
