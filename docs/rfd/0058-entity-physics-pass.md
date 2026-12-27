@@ -112,12 +112,12 @@ request message. This table gives the present writers.
 
 | Component | Crate | Writers on the server | Writers on the client |
 |---|---|---|---|
-| `Transform` | `mcrs_minecraft_engine_entity` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player | the receive systems, the passengers, the orb move, the local step |
-| `Velocity` | same | the pass; the knockback of a mob. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
-| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player | the receive systems; the pass, for a simulated entity |
+| `Transform` | `mcrs_minecraft_engine_entity` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player; for another entity, the teleport command | the receive systems, the passengers, the orb move, the local step |
+| `Velocity` | same | the pass; the knockback of a mob; the teleport command. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
+| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; the teleport command | the receive systems; the pass, for a simulated entity |
 | `FallDistance` | `mcrs_minecraft_engine_entity` | the pass; the accepted moves, the respawn and the restore of a player | the pass |
 | `Contacts` | `mcrs_minecraft_engine_entity_motion` | the pass | the pass |
-| `BodyRotation` | `mcrs_minecraft_engine_entity` | the pass, with the body turn | the pass |
+| `BodyRotation` | `mcrs_minecraft_engine_entity` | the pass, with the body turn; the teleport command | the pass |
 | `NoGravity` | `mcrs_minecraft_engine_entity_motion` | the spawn | the spawn, the receive systems |
 
 - The spawn of a body gives each component its start value.

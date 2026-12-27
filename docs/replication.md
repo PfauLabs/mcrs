@@ -168,12 +168,12 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   decides which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
   `HiddenEntity<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
   and the codec writes no record of a player that the Muxer marked as gone. A
-  `Show` starts a new entity, so its delta base and its sent entries are those of its spawn bundle. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
+  `Show` starts a new entity on the client, so its delta base and its sent entries are those of its spawn bundle. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
   its moves and its tile crossings, because a hidden player is also a viewer.
 - `Respawn` starts a new entity with the same id. The subject stays in each shown set. Each holder gets the
   removal and then the spawn bundle in the same tick. A signal or a swing before the
   `Respawn` belongs to the old entity, and one after it belongs to the new entity. Each goes only to the
-  holders of its entity. A hidden player has no entity.
+  holders of its entity. A hidden player has no entity on the client.
 - One batch holds a maximum of one life of an id. An id does not despawn and spawn again in the
   same batch.
 - The Muxer decides which viewer holds a subject. A `Despawn` does not change the holders in the

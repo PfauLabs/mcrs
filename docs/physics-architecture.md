@@ -441,8 +441,8 @@ row.
 server has no `PlayerRows` store yet. A copy of `Transform` in rows would give a second home for
 the position, and its tile could disagree with the tile of the replication for one tick. The
 movement check must write the player row first. Then `Transform` becomes a projection of the row,
-and the rows become the one home of the player position. The player state already holds a `Transform`
-and the shared `BodyRotation`, and players and server entities use the same `TileKey::at`.
+and the rows become the one home of the player position. The player state already holds a `Transform`,
+and players and server entities use the same `TileKey::at`.
 
 ### 6.4 Classification
 
@@ -535,7 +535,7 @@ A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
    spawn it with `spawn_server_entity`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, spawn it with `spawn_motion` and the type; the pass of the client reads the type from
+   client, give it motion with `insert_motion` and the type; the pass of the client reads the type from
    `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
    `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
@@ -548,9 +548,10 @@ A plugin adds a kind in these steps:
    changed in a way that a viewer sees.
 5. Give an impulse as a write of `Velocity`. The pass sees the change and wakes a resting entity.
    The motion pass writes `Transform`. RFD 58 lists the other writers.
-6. End the entity: despawn it, or remove its `Transform`. Only the row of an experience orb has a
-   lifetime; the pass ends no other kind. The replication plugin then publishes the removal and removes the
-   `MotionId`. A later `Transform` gets a new id and a new spawn.
+6. End the entity: despawn it, or remove its motion with `remove_transform_and_motion`. Only the row
+   of an experience orb has a lifetime; the pass ends no other kind. The replication plugin observes the
+   removal of `Contacts`, publishes the removal and removes the `MotionId`. A later insert of the
+   motion components gets a new id and a new spawn.
 7. Show the entity with `Appearance { kind, look }`. `kind` is the type data of the entity, with its
    `ClientMotion` and its `PreciseSync`. For a kind that `mcrs_minecraft_replication` does not know,
    `look` is `SpawnLook::Custom` with the data of `add_entity` and the entries that differ from
