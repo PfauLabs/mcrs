@@ -12,9 +12,9 @@ pub struct Traffic {
     pub sent_frames: u64,
     pub framing: Duration,
     pub pooled_batches: u64,
-    pub pooled_deflate_bytes: u64,
+    pub pooled_bytes: u64,
     pub pool_wait: Duration,
-    pub writer_deflate_bytes: u64,
+    pub writer_bytes: u64,
 }
 
 impl Traffic {
@@ -25,13 +25,9 @@ impl Traffic {
         self.sent_frames = self.sent_frames.saturating_add(other.sent_frames);
         self.framing = self.framing.saturating_add(other.framing);
         self.pooled_batches = self.pooled_batches.saturating_add(other.pooled_batches);
-        self.pooled_deflate_bytes = self
-            .pooled_deflate_bytes
-            .saturating_add(other.pooled_deflate_bytes);
+        self.pooled_bytes = self.pooled_bytes.saturating_add(other.pooled_bytes);
         self.pool_wait = self.pool_wait.saturating_add(other.pool_wait);
-        self.writer_deflate_bytes = self
-            .writer_deflate_bytes
-            .saturating_add(other.writer_deflate_bytes);
+        self.writer_bytes = self.writer_bytes.saturating_add(other.writer_bytes);
     }
 }
 

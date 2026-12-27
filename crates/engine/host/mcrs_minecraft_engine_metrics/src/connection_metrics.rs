@@ -115,14 +115,14 @@ const COUNTS: [Count; 7] = [
         |row| row.traffic.pooled_batches,
     ),
     (
-        "mcrs_pooled_deflate_bytes_total",
-        "Bytes to compress in the outbound batches that went to the background pool, before the compression.",
-        |row| row.traffic.pooled_deflate_bytes,
+        "mcrs_pooled_bytes_total",
+        "Bytes to encrypt, or to compress on a connection without encryption, in the outbound batches that went to the background pool. The count is from before the compression.",
+        |row| row.traffic.pooled_bytes,
     ),
     (
-        "mcrs_writer_deflate_bytes_total",
-        "Bytes to compress in the outbound batches that stayed in the network tasks, before the compression.",
-        |row| row.traffic.writer_deflate_bytes,
+        "mcrs_writer_bytes_total",
+        "Bytes to encrypt, or to compress on a connection without encryption, in the outbound batches that stayed in the network tasks. The count is from before the compression.",
+        |row| row.traffic.writer_bytes,
     ),
 ];
 

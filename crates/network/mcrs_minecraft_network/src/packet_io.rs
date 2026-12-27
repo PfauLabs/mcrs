@@ -1,5 +1,5 @@
 use crate::frame_jobs::{FrameJob, FrameMaker};
-use crate::frame_output::{POOLED_DEFLATE_BYTES, packet_id};
+use crate::frame_output::{POOLED_BYTES, packet_id};
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -1146,7 +1146,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         frames: Box<FrameWriter<T>>,
         batch: OutboundBatch,
     ) -> Result<FramedBatch<T>, EndReason> {
-        let jobs = jobs.filter(|_| frames.deflates_at_least(&batch, POOLED_DEFLATE_BYTES));
+        let jobs = jobs.filter(|_| frames.works_at_least(&batch, POOLED_BYTES));
         let Some(jobs) = jobs else {
             let framed = FramedBatch::new(frames, batch);
             self.count_framed_here(&framed);
@@ -1171,9 +1171,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
     fn count_framed_here<T: FrameTransform>(&self, framed: &FramedBatch<T>) {
         count(&self.link, |traffic| {
             traffic.framing = traffic.framing.saturating_add(framed.spent);
-            traffic.writer_deflate_bytes = traffic
-                .writer_deflate_bytes
-                .saturating_add(framed.deflated as u64);
+            traffic.writer_bytes = traffic.writer_bytes.saturating_add(framed.work as u64);
         });
     }
 
@@ -1182,9 +1180,7 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         count(&self.link, |traffic| {
             traffic.framing = traffic.framing.saturating_add(framed.spent);
             traffic.pooled_batches = traffic.pooled_batches.saturating_add(1);
-            traffic.pooled_deflate_bytes = traffic
-                .pooled_deflate_bytes
-                .saturating_add(framed.deflated as u64);
+            traffic.pooled_bytes = traffic.pooled_bytes.saturating_add(framed.work as u64);
             traffic.pool_wait = traffic.pool_wait.saturating_add(wait);
         });
     }
@@ -2743,32 +2739,51 @@ mod tests {
 
     #[test]
     fn a_large_batch_framed_by_the_pool_keeps_its_place_between_small_ones() {
+        let json = "a".repeat(2 * POOLED_BYTES);
+        let large = StatusResponse { json: &json };
+        let ready = Bytes::from(plain_frame(1, json.as_bytes()));
+        let [first, last] = [1, 2].map(|payload| PingRequest { payload });
+        let threshold = CompressionThreshold(256);
         paused_runtime().block_on(async {
-            let (mut connection, mut peer, framer) = pooled();
-            let json = "a".repeat(2 * POOLED_DEFLATE_BYTES);
-            let large = StatusResponse { json: &json };
-            let [first, last] = [1, 2].map(|payload| PingRequest { payload });
-            connection.write_packet_fallible(&first).unwrap();
-            connection.flush().unwrap();
-            connection.write_packet_fallible(&large).unwrap();
-            connection.flush().unwrap();
-            connection.write_packet_fallible(&last).unwrap();
-            connection.flush().unwrap();
+            for key in [None, Some(test_key())] {
+                let (mut connection, mut peer, framer) = pooled();
+                let mut expected = PacketEncoder::new();
+                if let Some(key) = &key {
+                    connection.switch_cipher_outbound(key.clone());
+                }
+                connection.write_packet_fallible(&first).unwrap();
+                expected.append_packet(&first, threshold).unwrap();
+                connection.flush().unwrap();
+                if key.is_some() {
+                    let frame = PreparedPart::Frame {
+                        frame: ready.clone(),
+                        id: 1,
+                    };
+                    connection
+                        .append_prepared(|_, _| Ok(Some(vec![frame])))
+                        .unwrap();
+                    expected.append_framed(&ready);
+                } else {
+                    connection.write_packet_fallible(&large).unwrap();
+                    expected.append_packet(&large, threshold).unwrap();
+                }
+                connection.flush().unwrap();
+                connection.write_packet_fallible(&last).unwrap();
+                expected.append_packet(&last, threshold).unwrap();
+                connection.flush().unwrap();
 
-            framer.recv_async().await.unwrap().run();
+                framer.recv_async().await.unwrap().run();
+                drop(connection);
 
-            let mut wire = BytesMut::new();
-            let announced = next_frame(&mut peer, &mut wire).await;
-            assert_eq!(packet_id_of(&announced), LoginCompression::ID);
-            let before = next_frame(&mut peer, &mut wire).await;
-            assert_eq!(&before[2..], &body_of(&first)[..]);
-            let compressed = next_frame(&mut peer, &mut wire).await;
-            assert_eq!(
-                packet_id_of(&compressed) as usize,
-                1 + body_of(&large).len()
-            );
-            let after = next_frame(&mut peer, &mut wire).await;
-            assert_eq!(&after[2..], &body_of(&last)[..]);
+                let mut wire = Vec::new();
+                peer.read_to_end(&mut wire).await.unwrap();
+                let expected = expected.take();
+                let mut sent = wire.split_off(wire.len() - expected.len());
+                if let Some(key) = &key {
+                    StreamDecryptor::new(key).decrypt(&mut sent);
+                }
+                assert_eq!(sent, expected);
+            }
         });
     }
 
@@ -2777,10 +2792,7 @@ mod tests {
         paused_runtime().block_on(async {
             let (mut connection, mut peer, framer) = pooled();
             connection
-                .append_records(
-                    record_of(2 * POOLED_DEFLATE_BYTES),
-                    &mut FrameBuffers::default(),
-                )
+                .append_records(record_of(2 * POOLED_BYTES), &mut FrameBuffers::default())
                 .unwrap();
             connection.flush().unwrap();
             let job = framer.recv_async().await.unwrap();

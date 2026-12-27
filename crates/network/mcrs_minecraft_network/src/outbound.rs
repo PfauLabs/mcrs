@@ -759,7 +759,7 @@ pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     buffers: Option<Box<FrameBuffers<T>>>,
     closer: Option<Closer>,
     frames: u64,
-    deflated: usize,
+    work: usize,
 }
 
 impl<T: FrameTransform> FrameWriter<T> {
@@ -776,7 +776,7 @@ impl<T: FrameTransform> FrameWriter<T> {
             buffers: None,
             closer: None,
             frames: 0,
-            deflated: 0,
+            work: 0,
         }
     }
 
@@ -859,14 +859,16 @@ impl<T: FrameTransform> FrameWriter<T> {
         })
     }
 
-    pub(crate) fn deflates_at_least(&self, batch: &OutboundBatch, limit: usize) -> bool {
+    pub(crate) fn works_at_least(&self, batch: &OutboundBatch, limit: usize) -> bool {
         if batch.bytes() < limit {
             return false;
         }
+        let mut encrypted = self.chunks.is_encrypted();
         let mut compression = self.compression;
         let mut total = 0_usize;
         batch.parts.iter().any(|part| {
-            let deflated = match part {
+            let work = match part {
+                _ if encrypted => part.len(),
                 OutboundPart::Packets(records) => records.deflated_len(compression),
                 OutboundPart::Shared(packet) if compression.compresses(packet.len()) => {
                     packet.len()
@@ -875,9 +877,13 @@ impl<T: FrameTransform> FrameWriter<T> {
                     compression = *threshold;
                     0
                 }
+                OutboundPart::Cipher(_) => {
+                    encrypted = true;
+                    0
+                }
                 _ => 0,
             };
-            total = total.saturating_add(deflated);
+            total = total.saturating_add(work);
             total >= limit
         })
     }
@@ -891,6 +897,9 @@ impl<T: FrameTransform> FrameWriter<T> {
 
     fn frame_parts(&mut self, batch: OutboundBatch) -> Option<Stop> {
         for part in batch.parts {
+            if self.chunks.is_encrypted() {
+                self.work = self.work.saturating_add(part.len());
+            }
             let stop = match part {
                 OutboundPart::Packets(records) => {
                     record_packets(&records.bytes).find_map(|packet| match packet {
@@ -998,8 +1007,8 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn encode(&mut self, packet: &[u8]) -> Option<Stop> {
-        if self.compression.compresses(packet.len()) {
-            self.deflated = self.deflated.saturating_add(packet.len());
+        if !self.chunks.is_encrypted() && self.compression.compresses(packet.len()) {
+            self.work = self.work.saturating_add(packet.len());
         }
         let appended = append_packet(&mut self.hooked, &mut self.chunks, packet, self.compression);
         self.framed(appended, packet_id(packet), 1)
@@ -1098,18 +1107,18 @@ pub(crate) struct FramedBatch<T: FrameTransform> {
     pub(crate) stop: Option<Stop>,
     pub(crate) started: Instant,
     pub(crate) spent: Duration,
-    pub(crate) deflated: usize,
+    pub(crate) work: usize,
 }
 
 impl<T: FrameTransform> FramedBatch<T> {
     pub(crate) fn new(mut writer: Box<FrameWriter<T>>, batch: OutboundBatch) -> Self {
         let started = Instant::now();
         let stop = writer.frame(batch);
-        let deflated = mem::take(&mut writer.deflated);
+        let work = mem::take(&mut writer.work);
         Self {
             writer,
             stop,
-            deflated,
+            work,
             started,
             spent: started.elapsed(),
         }
