@@ -20,4 +20,3 @@ pub use targets::AttackTargetChange;
 pub use targets::AttackTargetRequest;
 pub use targets::ExpectedTarget;
 pub use targets::TargetCause;
-pub use targets::TargetSwitch;

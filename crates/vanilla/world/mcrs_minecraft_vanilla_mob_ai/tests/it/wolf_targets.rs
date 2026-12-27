@@ -17,7 +17,6 @@ use mcrs_minecraft_engine_mob::AttackTargetChange;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
-use mcrs_minecraft_engine_mob::TargetSwitch;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -349,11 +348,10 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
                 if change.event_target() != struck {
                     return;
                 }
-                if refused && change.switch().to == Some(EntityUuid::from_u128(ATTACKER)) {
+                if refused && change.to == Some(EntityUuid::from_u128(ATTACKER)) {
                     change.event_mut().cancelled = true;
                 }
-                let TargetSwitch { from, to, .. } = change.switch();
-                changes.0.push((from, to, change.cancelled));
+                changes.0.push((change.from, change.to, change.cancelled));
             },
         );
         scene.run();
@@ -371,5 +369,29 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
             Some(held.as_slice()),
             "hunting {hunting} refused {refused}"
         );
+    }
+}
+
+#[test]
+fn a_redirected_target_stays_and_feeds_the_anger() {
+    let attacker = Some(EntityUuid::from_u128(ATTACKER));
+    let other = Some(EntityUuid::from_u128(HOLDER));
+    let mut scene = Scene::new(Attacker::Pig);
+    let at = DVec3::new(0.5, f64::from(FLOOR), 8.5);
+    spawn_mob(&mut scene.scene, HOLDER, EntityType::Pig, at);
+    scene
+        .scene
+        .app
+        .add_observer(move |mut change: On<AttackTargetChange>| {
+            if change.to == attacker {
+                change.event_mut().to = other;
+            }
+        });
+    scene.run();
+    scene.strike_first_wolf();
+    for run in 0..2 {
+        scene.run();
+        assert_eq!(scene.targets()[..2], [other, None], "run {run}");
+        assert_eq!(scene.anger_target(), other, "run {run}");
     }
 }

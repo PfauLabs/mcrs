@@ -20,7 +20,6 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::EntityTeleportChange;
 use mcrs_minecraft_engine_entity_motion::EntityTeleportRequest;
 use mcrs_minecraft_engine_entity_motion::TeleportBodyYaw;
-use mcrs_minecraft_engine_entity_motion::TeleportEnds;
 use mcrs_minecraft_engine_entity_motion::TeleportRefusal;
 use mcrs_minecraft_engine_entity_motion::TeleportVelocity;
 use mcrs_minecraft_engine_mob::Mob;
@@ -609,7 +608,7 @@ fn a_cancelled_teleport_leaves_the_mob_where_it_was() {
     #[derive(Resource, Default)]
     struct Teleports(u32);
     #[derive(Resource, Default)]
-    struct Seen(Vec<TeleportEnds>);
+    struct Seen(Vec<EntityTeleportChange>);
 
     let mut errands = Errands::new(1);
     let pig = errands.pig(1, [0, 0, 0]);
@@ -621,7 +620,7 @@ fn a_cancelled_teleport_leaves_the_mob_where_it_was() {
         .init_resource::<Seen>()
         .add_observer(
             |mut change: On<EntityTeleportChange>, mut seen: ResMut<Seen>| {
-                seen.0.push(change.ends());
+                seen.0.push(*change.event());
                 change.event_mut().cancelled = true;
             },
         )
@@ -643,8 +642,59 @@ fn a_cancelled_teleport_leaves_the_mob_where_it_was() {
     assert_eq!(outcome, Err(TeleportRefusal::Cancelled));
     assert_eq!(world.get::<Transform>(pig).copied(), before);
     assert_eq!(world.resource::<Teleports>().0, 0);
-    let ends = before.map(|from| TeleportEnds { from, to });
-    assert_eq!(world.resource::<Seen>().0, Vec::from_iter(ends));
+    let shown = before.map(|from| EntityTeleportChange {
+        entity: pig,
+        from,
+        to,
+        cancelled: false,
+    });
+    assert_eq!(world.resource::<Seen>().0, Vec::from_iter(shown));
+}
+
+#[test]
+fn an_observer_redirects_a_teleport() {
+    #[derive(Resource, Default)]
+    struct Arrivals(Vec<Option<Transform>>);
+
+    let mut errands = Errands::new(1);
+    let pig = errands.pig(1, [0, 0, 0]);
+    errands.steps(4);
+    let redirected = Transform {
+        translation: Errands::block([4, 0, 1]).bottom_centre(),
+        rotation: Rotation::new(-45.0, 0.0),
+    };
+    errands
+        .scene
+        .app
+        .init_resource::<Arrivals>()
+        .add_observer(move |mut change: On<EntityTeleportChange>| {
+            change.event_mut().to = redirected
+        })
+        .add_observer(
+            |teleported: On<EntityTeleported>,
+             entities: Query<&Transform>,
+             mut arrivals: ResMut<Arrivals>| {
+                arrivals
+                    .0
+                    .push(entities.get(teleported.entity).ok().copied());
+            },
+        );
+    let outcome = EntityTeleportRequest {
+        entity: pig,
+        position: Errands::block([-3, 0, 2]).bottom_centre(),
+        rotation: Rotation::new(90.0, 0.0),
+        body_yaw: TeleportBodyYaw::FollowRotation,
+        velocity: TeleportVelocity::Set(DVec3::ZERO),
+    }
+    .apply(errands.scene.app.world_mut());
+    let world = errands.scene.app.world();
+    assert_eq!(outcome, Ok(()));
+    assert_eq!(world.get::<Transform>(pig).copied(), Some(redirected));
+    assert_eq!(
+        world.get::<BodyRotation>(pig).map(|held| held.body_yaw),
+        Some(redirected.rotation.yaw())
+    );
+    assert_eq!(world.resource::<Arrivals>().0, [Some(redirected)]);
 }
 
 fn pig_without<T: Component>(errands: &mut Errands) -> Entity {

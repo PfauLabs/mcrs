@@ -123,7 +123,27 @@ commands.queue(EntityTeleportRequest {
 
 `TeleportVelocity::Keep` сохраняет скорость. Для игрока команда возвращает `Err(TeleportRefusal::Player)`, для сущности без движения - `Err(TeleportRefusal::NoMotion)`, а для несуществующей сущности - `Err(TeleportRefusal::NoEntity)`. Если позиция находится за пределами мира, команда возвращает `Err(TeleportRefusal::OutOfWorld)`. Если поворот или скорость не являются конечными числами, она возвращает `Err(TeleportRefusal::NotFinite)`. Команда из очереди записывает отказ в журнал как предупреждение.
 
-Плагин отменяет телепортацию в наблюдателе `EntityTeleportChange`: он записывает `change.event_mut().cancelled = true`. Наблюдатель получает сущность через `event_target()`, а начальную и конечную позиции - через `ends()`. Тогда команда возвращает `Err(TeleportRefusal::Cancelled)`, и команда из очереди записывает это только на уровне отладки.
+Наблюдатель `EntityTeleportChange` меняет два поля: `to` и `cancelled`. Запись в `entity` или `from` ничего не меняет. Команда проверяет точку назначения после наблюдателей: если она за пределами мира или поворот не является конечным числом, ничего не перемещается.
+
+```rust
+app.add_observer(|mut change: On<EntityTeleportChange>| {
+    change.event_mut().to.translation.y = 100.0;
+});
+```
+
+Чтобы отменить телепортацию, запишите `change.event_mut().cancelled = true`. Тогда команда возвращает `Err(TeleportRefusal::Cancelled)`, и команда из очереди записывает это только на уровне отладки.
+
+## Изменить цель атаки моба
+
+Каждое изменение `AttackTarget` вызывает событие `AttackTargetChange`. Наблюдатель меняет два поля: `to` и `cancelled`. Запись в `mob`, `from` или `cause` ничего не меняет. `None` в `to` сбрасывает цель.
+
+```rust
+app.add_observer(move |mut change: On<AttackTargetChange>| {
+    if change.to == Some(protected) { change.event_mut().to = Some(decoy); }
+});
+```
+
+Задача, которая просила другую цель, останавливается и не трогает вашу. Новая цель, которая не существует, мертва или недоступна для атаки, сбрасывается как любая другая.
 
 ## Выбрать разум одного моба
 

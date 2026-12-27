@@ -43,26 +43,14 @@ pub struct AttackTargetRequest {
     pub cause: TargetCause,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TargetSwitch {
-    pub from: Option<EntityUuid>,
-    pub to: Option<EntityUuid>,
-    pub cause: TargetCause,
-}
-
 #[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AttackTargetChange {
     #[event_target]
-    mob: Entity,
-    switch: TargetSwitch,
+    pub mob: Entity,
+    pub from: Option<EntityUuid>,
+    pub to: Option<EntityUuid>,
+    pub cause: TargetCause,
     pub cancelled: bool,
-}
-
-impl AttackTargetChange {
-    #[must_use]
-    pub const fn switch(&self) -> TargetSwitch {
-        self.switch
-    }
 }
 
 impl Command for AttackTargetRequest {
@@ -85,18 +73,17 @@ impl Command for AttackTargetRequest {
         }
         let mut change = AttackTargetChange {
             mob,
-            switch: TargetSwitch {
-                from,
-                to: target,
-                cause,
-            },
+            from,
+            to: target,
+            cause,
             cancelled: false,
         };
         world.trigger_ref(&mut change);
         if !change.cancelled
+            && change.to != from
             && let Ok(mut mob) = world.get_entity_mut(mob)
         {
-            mob.insert(AttackTarget::new(change.switch().to));
+            mob.insert(AttackTarget::new(change.to));
         }
     }
 }

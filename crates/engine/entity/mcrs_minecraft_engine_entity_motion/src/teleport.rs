@@ -47,24 +47,12 @@ pub enum TeleportRefusal {
     Cancelled,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TeleportEnds {
-    pub from: Transform,
-    pub to: Transform,
-}
-
 #[derive(EntityEvent, Clone, Copy, Debug, PartialEq)]
 pub struct EntityTeleportChange {
-    entity: Entity,
-    ends: TeleportEnds,
+    pub entity: Entity,
+    pub from: Transform,
+    pub to: Transform,
     pub cancelled: bool,
-}
-
-impl EntityTeleportChange {
-    #[must_use]
-    pub const fn ends(&self) -> TeleportEnds {
-        self.ends
-    }
 }
 
 impl From<TeleportRefusal> for BevyError {
@@ -93,16 +81,6 @@ impl Command for EntityTeleportRequest {
             body_yaw,
             velocity,
         } = self;
-        let speed_is_finite = match velocity {
-            TeleportVelocity::Keep => true,
-            TeleportVelocity::Set(velocity) => velocity.is_finite(),
-        };
-        if !within_world_bounds(position) {
-            return Err(TeleportRefusal::OutOfWorld);
-        }
-        if !(rotation.yaw().is_finite() && rotation.pitch().is_finite() && speed_is_finite) {
-            return Err(TeleportRefusal::NotFinite);
-        }
         let Ok(moved) = world.get_entity(entity) else {
             return Err(TeleportRefusal::NoEntity);
         };
@@ -115,14 +93,15 @@ impl Command for EntityTeleportRequest {
         let Some(&from) = moved.get::<Transform>() else {
             return Err(TeleportRefusal::NoMotion);
         };
+        if matches!(velocity, TeleportVelocity::Set(velocity) if !velocity.is_finite()) {
+            return Err(TeleportRefusal::NotFinite);
+        }
         let mut change = EntityTeleportChange {
             entity,
-            ends: TeleportEnds {
-                from,
-                to: Transform {
-                    translation: position,
-                    rotation,
-                },
+            from,
+            to: Transform {
+                translation: position,
+                rotation,
             },
             cancelled: false,
         };
@@ -130,11 +109,18 @@ impl Command for EntityTeleportRequest {
         if change.cancelled {
             return Err(TeleportRefusal::Cancelled);
         }
+        let to = change.to;
+        if !within_world_bounds(to.translation) {
+            return Err(TeleportRefusal::OutOfWorld);
+        }
+        if !(to.rotation.yaw().is_finite() && to.rotation.pitch().is_finite()) {
+            return Err(TeleportRefusal::NotFinite);
+        }
         let Ok(mut moved) = world.get_entity_mut(entity) else {
             return Err(TeleportRefusal::NoEntity);
         };
         if let Some(mut held) = moved.get_mut::<Transform>() {
-            held.set_if_neq(change.ends().to);
+            held.set_if_neq(to);
         }
         if let TeleportVelocity::Set(velocity) = velocity
             && let Some(mut held) = moved.get_mut::<Velocity>()
@@ -147,10 +133,10 @@ impl Command for EntityTeleportRequest {
         if let Some(mut held) = moved.get_mut::<BodyRotation>() {
             let body_yaw = match body_yaw {
                 TeleportBodyYaw::Keep => held.body_yaw,
-                TeleportBodyYaw::FollowRotation => rotation.yaw(),
+                TeleportBodyYaw::FollowRotation => to.rotation.yaw(),
             };
             held.set_if_neq(BodyRotation {
-                head_yaw: rotation.yaw(),
+                head_yaw: to.rotation.yaw(),
                 body_yaw,
             });
         }

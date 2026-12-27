@@ -371,15 +371,14 @@ fn teleport_victims(
     })
 }
 
-fn success_message(first: Text, moved: usize, destination: Destination) -> Text {
+fn success_message(first: Text, moved: usize, at: DVec3, to_entity: Option<Text>) -> Text {
     let single = moved == 1;
     let subject = if single {
         first
     } else {
         moved.to_string().into_text()
     };
-    let position = destination.to.position;
-    match destination.to_entity {
+    match to_entity {
         Some(entity) => Text::translate(
             if single {
                 "commands.teleport.success.entity.single"
@@ -396,9 +395,9 @@ fn success_message(first: Text, moved: usize, destination: Destination) -> Text 
             },
             vec![
                 subject,
-                coordinate(position.x),
-                coordinate(position.y),
-                coordinate(position.z),
+                coordinate(at.x),
+                coordinate(at.y),
+                coordinate(at.z),
             ],
         ),
     }
@@ -487,34 +486,34 @@ pub(crate) fn apply(
         invocation,
     }: TeleportVictims,
 ) {
-    let moved: Vec<Text> = victims
+    let moved: Vec<(Text, DVec3)> = victims
         .into_iter()
         .filter_map(|Victim { mover, name }| {
             let done = match mover {
                 Mover::Player(player) => move_player(worlds, player, destination.to),
                 Mover::Entity(entity) => move_entity(worlds, entity, destination.to),
             };
-            done.then_some(name)
+            done.map(|at| (name, at))
         })
         .collect();
     let count = moved.len();
     match moved.into_iter().next() {
-        Some(first) => {
-            let message = success_message(first, count, destination);
+        Some((first, at)) => {
+            let message = success_message(first, count, at, destination.to_entity);
             worlds.success(&invocation, message, Feedback::SourceAndOperators);
         }
         None => worlds.fail(&invocation, CommandFailure::failed()),
     }
 }
 
-fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> bool {
+fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Option<DVec3> {
     let targets = worlds.targets();
     let (Some(victim), Some(destination)) = (
         targets.players.get(player),
         targets.dimensions.index_of(to.dimension),
     ) else {
         tracing::error!(?player, "a teleport names no online player or no dimension");
-        return false;
+        return None;
     };
     let (origin, current) = (victim.dimension, victim.transform);
     let eye_height = victim.dimensions.eye_height;
@@ -553,10 +552,10 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> bool
     if let Err(error) = &outcome {
         tracing::error!(?player, "a teleport did not move its victim: {error}");
     }
-    outcome.is_ok()
+    outcome.is_ok().then_some(to.position)
 }
 
-fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> bool {
+fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<DVec3> {
     let facing = to
         .facing
         .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
@@ -568,9 +567,7 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> bool {
             entity_dimensions(*victim.get::<EntityType>()?, victim.get::<Attributes>())?.eye_height;
         Some((current, velocity, eye_height))
     });
-    let Some((current, velocity, eye_height)) = held else {
-        return false;
-    };
+    let (current, velocity, eye_height) = held?;
     let step = step_of(current, &to, DimensionChange::Stays);
     let moved = teleported(
         current.translation,
@@ -605,5 +602,7 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> bool {
             tracing::error!(?entity, ?refusal, "a teleport did not move its victim");
         }
     }
-    outcome.is_ok()
+    outcome.ok()?;
+    let arrived = world.get::<Transform>(entity);
+    Some(arrived.map_or(to.position, |held| held.translation))
 }

@@ -138,7 +138,27 @@ commands.queue(EntityTeleportRequest {
 
 `TeleportVelocity::Keep` keeps the velocity. The command returns `Err(TeleportRefusal::Player)` for a player, `Err(TeleportRefusal::NoMotion)` for an entity without motion and `Err(TeleportRefusal::NoEntity)` for an entity that does not exist. A position outside the world returns `Err(TeleportRefusal::OutOfWorld)`. A rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A queued command logs a refusal as a warning.
 
-A plugin cancels a teleport in an observer of `EntityTeleportChange`: it sets `change.event_mut().cancelled = true`. The observer reads the entity with `event_target()` and the two places with `ends()`. The command then returns `Err(TeleportRefusal::Cancelled)`, which a queued command logs at debug level only.
+An observer of `EntityTeleportChange` changes two fields: `to` and `cancelled`. A write to `entity` or `from` has no effect. The command checks the destination after the observers, so a destination outside the world or a rotation that is not finite moves nothing.
+
+```rust
+app.add_observer(|mut change: On<EntityTeleportChange>| {
+    change.event_mut().to.translation.y = 100.0;
+});
+```
+
+To cancel the teleport, set `change.event_mut().cancelled = true`. The command then returns `Err(TeleportRefusal::Cancelled)`, which a queued command logs at debug level only.
+
+## Change the attack target of a mob
+
+Each change of `AttackTarget` triggers `AttackTargetChange`. An observer changes two fields: `to` and `cancelled`. A write to `mob`, `from` or `cause` has no effect. `None` in `to` clears the target.
+
+```rust
+app.add_observer(move |mut change: On<AttackTargetChange>| {
+    if change.to == Some(protected) { change.event_mut().to = Some(decoy); }
+});
+```
+
+A goal that asked for a different target stops and keeps your target. A new target that does not exist, is dead or cannot be attacked is cleared like any other.
 
 ## Choose the phase of your system
 
