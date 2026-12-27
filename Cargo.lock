@@ -12080,7 +12080,6 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_wire",
  "mcrs_voxel",
- "tracing",
  "uuid",
 ]
 
