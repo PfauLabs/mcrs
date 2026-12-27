@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
-use crate::saved::{self};
+use crate::{body, saved};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 const TYPED: u8 = 1;
@@ -64,6 +64,7 @@ fn patch<'a>(
 enum Special {
     BlockPredicates,
     Consumable,
+    BlockEntity,
 }
 
 fn special(hop: Direction, key: DataComponentType) -> Option<Special> {
@@ -72,6 +73,7 @@ fn special(hop: Direction, key: DataComponentType) -> Option<Special> {
             Some(Special::BlockPredicates)
         }
         DataComponentType::Consumable if hop == Direction::Down => Some(Special::Consumable),
+        DataComponentType::BlockEntityData if hop == Direction::Down => Some(Special::BlockEntity),
         _ => None,
     }
 }
@@ -228,6 +230,11 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match self.special(component) {
             Some(Special::BlockPredicates) => self.block_predicates(walk, root, input, level),
             Some(Special::Consumable) => self.consumable(walk, root, input, level),
+            Some(Special::BlockEntity) => {
+                self.core.rewrite_nbt(walk, root, input, level, |compound| {
+                    body::WALK.compound(&saved::HOVERS, compound)
+                })
+            }
             None => walk.value(root, input, level, self),
         }
     }

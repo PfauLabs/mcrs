@@ -97,9 +97,22 @@ fn a_stack_takes_the_1_21_10_component_ids() {
     assert_eq!(session.counters(), counted(0, 0));
 }
 
+fn spawner(protocol: i32, entity: &str) -> (&'static str, Vec<u8>) {
+    let kind = id(
+        protocol,
+        "minecraft:block_entity_type",
+        "minecraft:mob_spawner",
+    );
+    let data = nbt(&format!("{{SpawnData:{{entity:{{id:\"{entity}\"}}}}}}"));
+    (
+        "minecraft:block_entity_data",
+        [var_int(kind), data].concat(),
+    )
+}
+
 #[test]
 fn a_stack_loses_source_only_components_and_maps_its_animation() {
-    let cases: [(&str, Vec<(&str, Vec<u8>)>, Vec<(&str, Vec<u8>)>, u64); 3] = [
+    let cases: [(&str, Vec<(&str, Vec<u8>)>, Vec<(&str, Vec<u8>)>, u64); 4] = [
         (
             "the spear animation becomes the trident animation of 1.21.10",
             vec![("minecraft:consumable", consumable(774, SPEAR))],
@@ -123,6 +136,12 @@ fn a_stack_loses_source_only_components_and_maps_its_animation() {
             ],
             vec![("minecraft:map_id", var_int(MAP))],
             1,
+        ),
+        (
+            "the entity of a spawner takes its substitute",
+            vec![spawner(774, "minecraft:nautilus")],
+            vec![spawner(773, "minecraft:squid")],
+            0,
         ),
     ];
     for (name, input, expected, degraded) in cases {
