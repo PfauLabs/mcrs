@@ -14,7 +14,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, PreGameTask, ServerSideConnection, TickWake,
+    ConnectionBuffers, ServerSideConnection, TickWake, WakingTask,
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
@@ -104,7 +104,7 @@ pub(crate) struct KeyTask {
     name: String,
 }
 
-type KeyWork = PreGameTask<Result<EstablishedKeys, KeyFailure>>;
+type KeyWork = WakingTask<Result<EstablishedKeys, KeyFailure>>;
 
 #[derive(EntityEvent)]
 pub(crate) struct KeyTaskFinished {
@@ -277,7 +277,7 @@ pub(crate) fn handle_key_packet(
     };
     let client_key = packet.client_key.0.to_vec();
     let signature = packet.signature;
-    let work = PreGameTask::spawn(&wake, move || {
+    let work = WakingTask::spawn(wake.pre_game_waker(), move || {
         exchange
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
@@ -309,7 +309,7 @@ pub(crate) fn handle_key_packet_26_3(
         secret: packet.shared_secret.to_vec(),
         challenge: packet.verify_token.to_vec(),
     };
-    let work = PreGameTask::spawn(&wake, move || {
+    let work = WakingTask::spawn(wake.pre_game_waker(), move || {
         exchange
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
