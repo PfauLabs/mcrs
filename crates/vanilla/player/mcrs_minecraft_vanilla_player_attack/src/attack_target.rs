@@ -135,14 +135,20 @@ impl Targets<'_, '_> {
         }
     }
 
-    pub(crate) fn living_in(&self, area: Aabb, mut each: impl FnMut(Target)) {
-        self.live.near(area, |entity| {
-            let target = self
-                .of_entity(entity)
-                .filter(|target| target.living && target.bounds.intersects(&area));
-            if let Some(target) = target {
-                each(target);
-            }
+    pub(crate) fn living_players(&self, area: Aabb, mut each: impl FnMut(Target)) {
+        self.live.players_near(area, |player| {
+            self.living(player, area).into_iter().for_each(&mut each);
         });
+    }
+
+    pub(crate) fn living_mobs(&self, area: Aabb, mut each: impl FnMut(Target)) {
+        self.live.mobs_near(area, |mob| {
+            self.living(mob, area).into_iter().for_each(&mut each);
+        });
+    }
+
+    fn living(&self, entity: Entity, area: Aabb) -> Option<Target> {
+        self.of_entity(entity)
+            .filter(|target| target.living && target.bounds.intersects(&area))
     }
 }

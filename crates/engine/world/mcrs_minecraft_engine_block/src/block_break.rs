@@ -1,5 +1,5 @@
 use crate::block_commands_ext::BlockCommandsExt;
-use crate::block_turn::{BlockBreak, BlockTurn, CellWrite};
+use crate::block_turn::{BlockBreak, BlockTurn};
 use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
 use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
@@ -43,6 +43,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_minecraft_wire::BlockStateNumber;
@@ -346,8 +347,9 @@ pub(crate) fn break_requested_block(
         return;
     };
     if pos.y > view.bounds().max.y {
-        let void_air = definitions.default_state_of(Block::VoidAir.id());
-        packets.write(to(session, block_state(pos, void_air)));
+        if let Ok(state) = block_or_void(&view, &definitions, pos) {
+            packets.write(to(session, block_state(pos, state)));
+        }
         return;
     }
     match (mode.0, request.action) {

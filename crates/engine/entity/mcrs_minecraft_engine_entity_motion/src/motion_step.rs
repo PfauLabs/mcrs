@@ -471,7 +471,7 @@ fn step<W: CollisionWorld>(
         own: id.map(|id| {
             let ids = BodyIds {
                 key,
-                id: id.0,
+                root_vehicle: id.0,
                 host: entity.to_bits(),
             };
             grid_row(ids, &start, path, &row, attributes.scale, flags)

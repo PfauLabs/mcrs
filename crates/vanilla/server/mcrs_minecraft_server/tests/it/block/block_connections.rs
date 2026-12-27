@@ -3,7 +3,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::WriteKind;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, CellWrite};
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_registries::install_registries;
 use mcrs_minecraft_engine_section::SectionIndex;
@@ -18,6 +18,7 @@ use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries_with};
 use mcrs_minecraft_registry_load::RegistryAdditions;
+use mcrs_minecraft_simulation::CellWrite;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use super::block_place::{Placer, on_the_ground, placer_in, use_on};

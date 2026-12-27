@@ -13,7 +13,7 @@ holds the reasons.
 
 The maintainer decided these points:
 
-- A placement is its own kernel message. The kernel runs every step of the target and the placed
+- A placement is its own input of the kernel. The kernel runs every step of the target and the placed
   state at the turn of the request, and it reports the result.
 - Each placement and each break of a player completes with its cascade before the server handles the
   next packet of the dimension.
@@ -110,10 +110,16 @@ build without link-time optimization, with no sockets and no mobs.
 ### A placement is an input of the kernel
 
 The kernel message `Set` carries one `WriteKind`, defined in `mcrs_minecraft_block_behaviour`. The
-kinds are `Set` and `Adapt`. A placement is not a message. It is `PhaseInput::place`, which holds at
-most one `PlaceWrite` and its cascade limit: one turn has one placement. The `PlaceWrite` has the
-`PlaceRequest`, the UUID of the placer and the box of the placer at the turn. The kernel applies it
-after the messages of the phase. The update flags keep only the bits of the game.
+kinds are `Set` and `Adapt`. A placement is not a message. The kernel has three entries:
+
+- `step` runs one phase of the block tick on its inbound messages.
+- `write_cells` applies the `CellWrite` list of a break or of a command. It reads the list of the
+  caller, so a large fill makes no copy as messages.
+- `place` applies one `PlaceWrite` with its cascade limit. Only this entry reads the bodies in the
+  way. The `PlaceWrite` has the `PlaceRequest`, the UUID of the placer and the box of the placer at
+  the turn.
+
+The update flags keep only the bits of the game.
 
 `Adapt { listed }` is a set without `strict` (CON-RUN-001). `listed` is a `PropertySet` of
 `mcrs_minecraft_block`: a bitset over the property indices of the block, so it names no wall side.
@@ -168,11 +174,9 @@ section access of the target: a target outside the dimension refuses the write w
   from the definitions: one row for each state and one row for each block. The tick reads no
   property by its name.
 - The default hook refuses with `NotPlaceable`. A kernel with the inert rules has no replaceable test
-  and no placed state, so it cannot place a block. The refusal gives the refresh, and the item goes
-  back (PLC-TCK-007).
-- A refused `Place` counts in `refused_placements`. A refused `Set` or `Adapt` counts in
-  `refused_sets`.
-- A tile task never sends a `Place`. The engine sends it in the inbound messages of the phase.
+  and no placed state, so it cannot place a block. The refusal gives the refresh, and the item stays
+  (PLC-TCK-007).
+- A refused placement gives `first_refusal`. A refused `Set` or `Adapt` also counts in `refused_sets`.
 
 The reasons:
 
@@ -320,7 +324,7 @@ is inert. A rebuild inserts the rules only when they differ from the stored rule
 
 ## Rejected options
 
-- A placement bit in the update flags. The flags mirror the game; see "A placement is a write kind".
+- A placement bit in the update flags. The flags mirror the game; see "A placement is an input of the kernel".
 - The placement system calculates the final state and sends a plain set. The state misses the cascades
   of the earlier writes (PLC-TCK-002).
 - The overlay holds the cascades too. The overlay then runs the kernel a second time, outside the

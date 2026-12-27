@@ -25,6 +25,7 @@ use mcrs_minecraft_pathfind::SearchLimits;
 use mcrs_minecraft_pathfind::SearchRegion;
 use mcrs_minecraft_pathfind::SearchScratch;
 use mcrs_minecraft_pathfind::find_path;
+use mcrs_minecraft_volume::Volume;
 
 use crate::MobBlocks;
 use crate::PathBudget;
@@ -178,7 +179,7 @@ impl SearchPass<'_> {
         let region = SearchRegion::new(
             mob.path.block_position,
             search.length,
-            blocks.build_height(),
+            blocks.blocks.block_ys(),
         );
         let masked = BlockWorld {
             blocks: blocks.blocks,

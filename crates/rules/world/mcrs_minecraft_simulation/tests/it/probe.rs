@@ -14,8 +14,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceInput, PlaceWrite,
-    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState, step,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PlaceInput, PlaceWrite,
+    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState, place, step,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -780,7 +780,6 @@ pub struct Runner {
     pub config: KernelConfig,
     pub partition: ShardId,
     pub bodies: ProbeBodies,
-    pub place: Option<PlaceWrite>,
 }
 
 impl Runner {
@@ -795,7 +794,6 @@ impl Runner {
             config: KernelConfig::default(),
             partition: ShardId(0),
             bodies: ProbeBodies::default(),
-            place: None,
         }
     }
 
@@ -837,16 +835,38 @@ impl Runner {
             at,
             &mut self.host,
             &env,
-            PhaseInput {
-                inbound,
-                place: self
-                    .place
-                    .as_ref()
-                    .map(|write| PlaceInput { write, limit: 512 }),
-                bodies: &self.bodies,
-            },
+            inbound,
             out,
         )
+    }
+
+    pub fn place(&mut self, now: i64, write: &PlaceWrite) -> StepOutput<ProbeKinds> {
+        let env = Env {
+            partition: self.partition,
+            facts: &self.facts,
+            behaviour: &self.behaviour,
+            policy: &SemanticOrder,
+            config: &self.config,
+        };
+        let mut out = StepOutput::default();
+        place(
+            StepState {
+                shard: &mut self.shard,
+                block_ticks: &mut self.block_ticks,
+                fluid_ticks: &mut self.fluid_ticks,
+            },
+            GameTick(now),
+            &mut self.host,
+            &env,
+            PlaceInput {
+                write,
+                limit: 512,
+                bodies: &self.bodies,
+            },
+            &mut out,
+        )
+        .expect("owned section");
+        out
     }
 
     pub fn step_with_policy<P: OrderingPolicy>(

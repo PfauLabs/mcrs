@@ -9,13 +9,12 @@ use mcrs_minecraft_command_argument_vanilla::{BlockStateArgument, BlockStateInpu
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
-use mcrs_minecraft_engine_block::{
-    BlockCommandsExt, BlockTurn, CellWrite, TurnError, TurnReport, TurnResult,
-};
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, TurnError, TurnReport, TurnResult};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::DimensionView;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
@@ -112,6 +111,17 @@ impl Region {
         Ok(())
     }
 
+    fn targets(self, mode: Mode) -> usize {
+        let inner = |min: i32, max: i32| (i64::from(max) - i64::from(min) - 1).max(0);
+        let skipped = match mode {
+            Mode::Plain | Mode::Strict | Mode::Hollow => 0,
+            Mode::Outline => inner(self.min.x, self.max.x)
+                .saturating_mul(inner(self.min.y, self.max.y))
+                .saturating_mul(inner(self.min.z, self.max.z)),
+        };
+        usize::try_from(self.volume().saturating_sub(skipped)).unwrap_or(0)
+    }
+
     fn is_border(self, pos: BlockPos) -> bool {
         pos.x == self.min.x
             || pos.x == self.max.x
@@ -204,27 +214,25 @@ fn run(
         .ok_or_else(CommandFailure::failed)?;
     let strict = mode == Mode::Strict;
     let flags = if strict { COMMAND_STRICT } else { COMMAND_SET };
-    let writes: Vec<CellWrite> = region
-        .positions()
-        .filter_map(|pos| {
-            let target = region.target(mode, pos, state)?;
-            let kind = if strict {
-                WriteKind::Set
-            } else if target == state {
-                WriteKind::Adapt { listed }
-            } else {
-                WriteKind::Adapt {
-                    listed: PropertySet::EMPTY,
-                }
-            };
-            Some(CellWrite {
-                pos,
-                state: target,
-                kind,
-                flags,
-            })
+    let mut writes = Vec::with_capacity(region.targets(mode));
+    writes.extend(region.positions().filter_map(|pos| {
+        let target = region.target(mode, pos, state)?;
+        let kind = if strict {
+            WriteKind::Set
+        } else if target == state {
+            WriteKind::Adapt { listed }
+        } else {
+            WriteKind::Adapt {
+                listed: PropertySet::EMPTY,
+            }
+        };
+        Some(CellWrite {
+            pos,
+            state: target,
+            kind,
+            flags,
         })
-        .collect();
+    }));
     commands.apply_blocks_then(BlockTurn::Write(writes), answer, call.invocation.clone());
     Ok(0)
 }

@@ -35,7 +35,7 @@ use crate::motion_row::motion_row;
 
 const BATCHES_PER_THREAD: usize = 4;
 
-type Movers = (With<Body>, With<Gait>, With<EntityType>, With<MotionId>);
+pub(crate) type GridMovers = (With<Body>, With<Gait>, With<EntityType>, With<MotionId>);
 
 type GridPlayers<'w, 's> = Query<
     'w,
@@ -58,10 +58,6 @@ pub(crate) struct RebuildParts {
     parts: Vec<TileRows>,
 }
 
-pub(crate) fn bodies_move(movers: Query<(), Movers>) -> bool {
-    !movers.is_empty()
-}
-
 pub(crate) fn grid_held(grid: Res<BodyGrid>, strayed: Res<StrayedBodies>) -> bool {
     !grid.is_empty() || !strayed.is_empty()
 }
@@ -72,7 +68,7 @@ pub(crate) fn release_body_grid(
     mut buffers: ResMut<RebuildParts>,
 ) {
     grid.set_if_neq(BodyGrid::default());
-    strayed.clear();
+    *strayed = StrayedBodies::default();
     *buffers = RebuildParts::default();
 }
 
@@ -110,7 +106,7 @@ pub(crate) fn rebuild_body_grid(
             let row = grid_row(
                 BodyIds {
                     key: *key,
-                    id: id.0,
+                    root_vehicle: id.0,
                     host: entity.to_bits(),
                 },
                 body.state(),
@@ -137,7 +133,7 @@ pub(crate) fn rebuild_body_grid(
                 Liveness::Alive => PushTargets::Each,
                 Liveness::Dying => PushTargets::None,
             };
-            let id = EntityId(player_network_id(session).cast_unsigned());
+            let root_vehicle = EntityId(player_network_id(session).cast_unsigned());
             let dimensions = body.dimensions();
             let row = GridRow {
                 position: transform.translation,
@@ -145,9 +141,8 @@ pub(crate) fn rebuild_body_grid(
                 half_width: dimensions.width / 2.0,
                 height: dimensions.height,
                 key: *key,
-                id,
                 host: entity.to_bits(),
-                root_vehicle: id,
+                root_vehicle,
                 team: TeamSlot::default(),
                 flags: GridFlags::PLAYER | mode | living_flags(liveness(dying)),
                 push_targets,

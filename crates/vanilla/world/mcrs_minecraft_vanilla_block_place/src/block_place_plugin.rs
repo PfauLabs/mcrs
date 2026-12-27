@@ -112,9 +112,6 @@ fn request_placement(
         return;
     };
     let request = used.event();
-    if request.sequence.0 < 0 {
-        return;
-    }
     let Ok((
         owner,
         uuid,

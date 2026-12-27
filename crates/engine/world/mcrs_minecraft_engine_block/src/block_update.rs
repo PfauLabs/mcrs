@@ -18,48 +18,52 @@ use rustc_hash::FxHashMap;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_column_streams::{ColumnStreams, block_entity_update};
 
-#[derive(Resource, Default)]
-pub struct BroadcastMarks {
+const SECTION_BLOCKS: usize = 4096;
+
+#[derive(Default)]
+struct SectionMarks {
     sections: FxHashMap<SectionPos, Vec<BlockPos>>,
     order: Vec<SectionPos>,
 }
 
-impl BroadcastMarks {
-    pub fn mark(&mut self, pos: BlockPos) {
-        let section = SectionPos::from(pos);
-        self.sections
-            .entry(section)
-            .or_insert_with(|| {
-                self.order.push(section);
-                Vec::new()
-            })
-            .push(pos);
+impl SectionMarks {
+    fn marks_of(&mut self, section: SectionPos) -> &mut Vec<BlockPos> {
+        self.sections.entry(section).or_insert_with(|| {
+            self.order.push(section);
+            Vec::new()
+        })
     }
 
-    pub(crate) fn mark_writes(&mut self, writes: &[BlockWrite]) {
-        for write in writes {
-            self.mark(write.pos);
+    fn mark(&mut self, pos: BlockPos) {
+        let marks = self.marks_of(SectionPos::from(pos));
+        marks.push(pos);
+        bound(marks);
+    }
+
+    fn copy_from(&mut self, other: &Self) {
+        for (section, added) in other.in_order() {
+            let marks = self.marks_of(section);
+            marks.extend_from_slice(added);
+            bound(marks);
         }
     }
 
-    pub(crate) fn mark_client_writes(&mut self, writes: &[BlockWrite]) {
-        for write in writes.iter().filter(|write| reaches_clients(write)) {
-            self.mark(write.pos);
-        }
+    fn in_order(&self) -> impl Iterator<Item = (SectionPos, &Vec<BlockPos>)> {
+        (self.order.iter()).filter_map(|&section| Some((section, self.sections.get(&section)?)))
     }
 
-    pub(crate) fn mark_silent_writes(&mut self, writes: &[BlockWrite]) {
-        for write in writes.iter().filter(|write| !reaches_clients(write)) {
-            self.mark(write.pos);
-        }
+    fn take(&mut self, other: &mut Self) {
+        self.copy_from(other);
+        other.sections.clear();
+        other.order.clear();
     }
 
-    pub fn broadcast<V: BlockVolume>(
+    fn broadcast<V: BlockVolume>(
         &mut self,
         blocks: &V,
         streams: Option<&ColumnStreams>,
         audience: ColumnAudience,
-        block_entity_data: impl Fn(BlockPos, BlockStateId) -> Option<PacketPayload>,
+        entities: &StepBlockEntities,
         changes: &mut MessageWriter<ColumnChange>,
     ) {
         for section in self.order.drain(..) {
@@ -73,8 +77,7 @@ impl BroadcastMarks {
             let Ok(states) = blocks.section(section) else {
                 continue;
             };
-            marks.sort_unstable_by_key(|&pos| LocalPos::from(pos).index());
-            marks.dedup();
+            sort_unique(&mut marks);
             changes.write(ColumnChange {
                 column,
                 payload: block_payload(section, &states, &marks),
@@ -83,7 +86,7 @@ impl BroadcastMarks {
             changes.write_batch(
                 marks
                     .iter()
-                    .filter_map(|&pos| block_entity_data(pos, states.get(LocalPos::from(pos))))
+                    .filter_map(|&pos| entities.update(pos, states.get(LocalPos::from(pos))))
                     .map(|payload| ColumnChange {
                         column,
                         payload,
@@ -94,8 +97,57 @@ impl BroadcastMarks {
     }
 }
 
-fn reaches_clients(write: &BlockWrite) -> bool {
-    write.flags.contains(BlockUpdateFlags::CLIENTS)
+fn sort_unique(marks: &mut Vec<BlockPos>) {
+    marks.sort_unstable_by_key(|&pos| LocalPos::from(pos).index());
+    marks.dedup();
+}
+
+fn bound(marks: &mut Vec<BlockPos>) {
+    if marks.len() >= SECTION_BLOCKS.saturating_mul(2) {
+        sort_unique(marks);
+    }
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct BroadcastMarks {
+    held: SectionMarks,
+    clients: SectionMarks,
+    silent: SectionMarks,
+}
+
+impl BroadcastMarks {
+    pub(crate) fn mark_writes(&mut self, writes: &[BlockWrite]) {
+        for write in writes {
+            if write.flags.contains(BlockUpdateFlags::CLIENTS) {
+                self.clients.mark(write.pos);
+            } else {
+                self.silent.mark(write.pos);
+            }
+        }
+    }
+
+    pub(crate) fn send_to_everyone(
+        &mut self,
+        entities: &StepBlockEntities,
+        streams: Option<&ColumnStreams>,
+        changes: &mut MessageWriter<ColumnChange>,
+    ) {
+        self.held.take(&mut self.clients);
+        let audience = ColumnAudience::Everyone;
+        (self.held).broadcast(entities.view, streams, audience, entities, changes);
+    }
+
+    pub(crate) fn send_to_newcomers(
+        &mut self,
+        entities: &StepBlockEntities,
+        streams: Option<&ColumnStreams>,
+        changes: &mut MessageWriter<ColumnChange>,
+    ) {
+        self.silent.copy_from(&self.clients);
+        self.held.take(&mut self.clients);
+        let audience = ColumnAudience::Newcomers;
+        (self.silent).broadcast(entities.view, streams, audience, entities, changes);
+    }
 }
 
 pub(crate) struct StepBlockEntities<'a> {

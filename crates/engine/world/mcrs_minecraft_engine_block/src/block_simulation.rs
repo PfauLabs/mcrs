@@ -26,23 +26,22 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::{
-    GameTick, RandomPicks, RandomTickTable, Serial, Spread, StreamSeed,
+    GameTick, RandomPicks, RandomTickTable, Serial, Spread, StreamSeed, SubTick,
 };
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_simulation::{Message, Phase, StepAt, TileRun};
+use mcrs_minecraft_simulation::{Message, MessageBody, Phase, StepAt, TileRun};
 use mcrs_minecraft_volume_paletted::PalettedSection;
 
 use crate::block_step::{
     BlockDropRules, BlockRules, BlockSimulation, BlockSimulationConfig, BlockStep, StepScratch,
-    receive_cell,
 };
-use crate::block_turn::{BrokenBlocks, CellWrite, TurnRunner};
+use crate::block_turn::{BrokenBlocks, TurnRunner};
 use crate::block_update::BroadcastMarks;
 use crate::cell_volume::CellVolume;
 use crate::random_tick_speed::RandomTickSpeed;
 use crate::take_turn::take_turn;
-use mcrs_minecraft_engine_bus::{ColumnAudience, GameTime};
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
 use mcrs_minecraft_engine_damage::DamageSet;
 
@@ -190,6 +189,8 @@ where
     }
 }
 
+const KEPT_MESSAGES: usize = 4096;
+
 #[derive(SystemParam)]
 struct RandomTicking<'w> {
     time: Res<'w, GameTime>,
@@ -259,7 +260,6 @@ fn run_block_simulation<B, D>(
 {
     let BlockStep {
         mut blocks,
-        bodies,
         dims,
         block_entities,
         streams,
@@ -278,11 +278,11 @@ fn run_block_simulation<B, D>(
         inbound,
         random_seed,
         random_listing,
-        unheard,
     } = &mut *scratch;
     let now = random.now();
     let moment = kernel.tick(now);
     inbound.clear();
+    inbound.shrink_to(KEPT_MESSAGES);
     receive_requests(&mut requests, dimension, now, inbound);
     let Some(view) = blocks.get_mut(dimension) else {
         return;
@@ -292,7 +292,7 @@ fn run_block_simulation<B, D>(
     for phase in [Phase::BlockTicks, Phase::FluidTicks] {
         let first = phase == Phase::BlockTicks;
         let inbound = if first { inbound.as_slice() } else { &[] };
-        stepper.phase(StepAt { now, phase }, inbound, None, &bodies);
+        stepper.phase(StepAt { now, phase }, inbound);
     }
 
     let spread = PoolSpread(ComputeTaskPool::try_get().map(|pool| &**pool));
@@ -317,36 +317,21 @@ fn run_block_simulation<B, D>(
     stepper.random_step(now, picks, run);
 
     let streams = streams.get(dimension).ok();
-    let sent = if random.paused() {
-        0
-    } else {
-        outlets.marks.mark_client_writes(&stepper.out.writes);
-        stepper.broadcast(
-            &mut outlets.marks,
-            &block_entities,
-            streams,
-            ColumnAudience::Everyone,
-            &mut outlets.changes,
-        );
-        stepper.out.writes.len()
-    };
+    let marks = &mut *outlets.marks;
+    marks.mark_writes(&stepper.out.writes);
+    let marked = stepper.out.writes.len();
+    if !random.paused() {
+        let entities = stepper.block_entities(&block_entities);
+        marks.send_to_everyone(&entities, streams, &mut outlets.changes);
+    }
     if random.runs_normally() {
         let phase = Phase::BlockEvents;
-        stepper.phase(StepAt { now, phase }, &[], None, &bodies);
+        stepper.phase(StepAt { now, phase }, &[]);
     }
-    let (broadcast, unsent) = (stepper.out.writes)
-        .split_at_checked(sent)
-        .unwrap_or((&[], &stepper.out.writes));
-    outlets.marks.mark_client_writes(unsent);
-    unheard.mark_silent_writes(broadcast);
-    unheard.mark_writes(unsent);
-    stepper.broadcast(
-        unheard,
-        &block_entities,
-        streams,
-        ColumnAudience::Newcomers,
-        &mut outlets.changes,
-    );
+    let of_events = stepper.out.writes.get(marked..).unwrap_or_default();
+    marks.mark_writes(of_events);
+    let entities = stepper.block_entities(&block_entities);
+    marks.send_to_newcomers(&entities, streams, &mut outlets.changes);
     stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
 }
 
@@ -366,13 +351,17 @@ fn receive_requests(
             );
             continue;
         }
-        let cell = CellWrite {
-            pos: request.pos,
-            state: request.new_state,
-            kind: WriteKind::Set,
-            flags: request.flags,
-        };
-        receive_cell(inbound, now, &cell, request.recursion_left);
+        let order = u32::try_from(inbound.len()).unwrap_or(u32::MAX);
+        inbound.push(Message {
+            stamp: SubTick::runtime(now, order),
+            body: MessageBody::Set {
+                kind: WriteKind::Set,
+                pos: request.pos,
+                state: request.new_state,
+                flags: request.flags,
+                limit: request.recursion_left,
+            },
+        });
     }
 }
 

@@ -2,7 +2,7 @@ use crate::SimulationVolume;
 use crate::access::SectionProperties;
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
 use crate::message::{Message, MessageBody, PlaceWrite, UpdateRequest};
-use crate::output::{BlockWrite, Destroyed, StepOutput};
+use crate::output::{BlockWrite, Destroyed, KEPT_POSITIONS, StepOutput};
 use crate::region::Region;
 use crate::shard::{BlockShard, Env, KernelConfig, PlaceInput, StepState};
 use core::mem;
@@ -457,19 +457,19 @@ where
             Access::Unloaded => Err(WriteRefusal::Unloaded),
             Access::Outside => Err(WriteRefusal::OutsideWorld),
         };
-        if self.report(result).is_err() {
+        if result.is_err() {
             bump(&mut self.out.report.refused_sets);
         }
+        self.report(result);
     }
 
-    fn report(&mut self, result: Result<bool, WriteRefusal>) -> Result<bool, WriteRefusal> {
+    fn report(&mut self, result: Result<bool, WriteRefusal>) {
         let report = &mut self.out.report;
         match result {
             Ok(true) => bump(&mut report.changed_writes),
             Ok(false) => {}
             Err(refusal) => report.first_refusal = report.first_refusal.or(Some(refusal)),
         }
-        result
     }
 
     fn resolve_and_write(
@@ -509,20 +509,22 @@ where
                 self.update_comparators(pos, block);
             }
         }
+        pending.shrink_to(KEPT_POSITIONS);
         self.shard.follow_ups = pending;
     }
 
-    pub(crate) fn place(&mut self, place: PlaceInput<'_>, bodies: &impl Occupants) {
-        let result = self.resolve_place(place, bodies);
-        if self.report(result).is_err() {
-            bump(&mut self.out.report.refused_placements);
-        }
+    pub(crate) fn place(&mut self, place: PlaceInput<'_, impl Occupants>) {
+        let result = self.resolve_place(place);
+        self.report(result);
     }
 
     fn resolve_place(
         &mut self,
-        PlaceInput { write, limit }: PlaceInput<'_>,
-        bodies: &impl Occupants,
+        PlaceInput {
+            write,
+            limit,
+            bodies,
+        }: PlaceInput<'_, impl Occupants>,
     ) -> Result<bool, WriteRefusal> {
         let behaviour = self.behaviour;
         let placement = behaviour.place(&write.request, |at| self.state(at))?;

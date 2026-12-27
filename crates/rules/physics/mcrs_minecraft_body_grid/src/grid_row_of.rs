@@ -12,13 +12,17 @@ use mcrs_minecraft_motion_state::MotionRow;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodyIds {
     pub key: EntityUuid,
-    pub id: EntityId,
+    pub root_vehicle: EntityId,
     pub host: u64,
 }
 
 #[must_use]
 pub fn grid_row(
-    BodyIds { key, id, host }: BodyIds,
+    BodyIds {
+        key,
+        root_vehicle,
+        host,
+    }: BodyIds,
     body: &BodyState,
     path: MovePath,
     motion: &MotionRow,
@@ -38,9 +42,8 @@ pub fn grid_row(
         half_width: dimensions.width / 2.0,
         height: dimensions.height,
         key,
-        id,
         host,
-        root_vehicle: id,
+        root_vehicle,
         team: TeamSlot::default(),
         flags,
         push_targets: PushTargets::Each,

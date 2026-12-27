@@ -493,16 +493,17 @@ fn run_removal_then_place(
     host.put(p, AIR);
     host.put(neighbour, beside);
     host.put(below, beside);
-    let mut messages = Vec::new();
-    if remove_first {
-        messages.push(set_message(0, neighbour, AIR, 3));
-        messages.push(set_message(1, below, AIR, 3));
-    }
     let mut runner = Runner::new(host, Vec::new());
-    runner.place = Some(place_write(p, placed));
-    let out = runner
-        .step(100, Phase::Ingress, &messages)
-        .expect("owned messages");
+    if remove_first {
+        let removals = [
+            set_message(0, neighbour, AIR, 3),
+            set_message(1, below, AIR, 3),
+        ];
+        runner
+            .step(100, Phase::Ingress, &removals)
+            .expect("owned messages");
+    }
+    let out = runner.place(100, &place_write(p, placed));
     (runner.host.state(p), out.destroyed)
 }
 
@@ -558,13 +559,13 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
         host.put(below, under);
         let mut runner = Runner::new(host, Vec::new());
         runner.bodies = ProbeBodies(bodies);
-        runner.place = Some(PlaceWrite {
-            bounds: placer,
-            ..place_write(p, placed)
-        });
-        let out = runner
-            .step(100, Phase::Ingress, &[])
-            .expect("owned message");
+        let out = runner.place(
+            100,
+            &PlaceWrite {
+                bounds: placer,
+                ..place_write(p, placed)
+            },
+        );
         assert_eq!(out.report.first_refusal, refusal, "{placed:?}");
         assert_eq!(
             out.report.changed_writes,
@@ -573,8 +574,6 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
         );
         assert_eq!(runner.host.state(p), after, "{placed:?}");
         assert!(out.destroyed.is_empty(), "{placed:?}");
-        let refused = u32::from(refusal.is_some());
-        assert_eq!(out.report.refused_placements, refused, "{placed:?}");
     }
 }
 
@@ -587,10 +586,7 @@ fn sim_plc_tck_a_place_that_clicks_the_block_of_an_earlier_place_targets_the_nex
     host.put(above, AIR);
     let mut runner = Runner::new(host, Vec::new());
     for (placed, target) in [(A, p), (NEEDS_SUPPORT, above)] {
-        runner.place = Some(place_write(p, placed));
-        let out = runner
-            .step(100, Phase::Ingress, &[])
-            .expect("owned section");
+        let out = runner.place(100, &place_write(p, placed));
         let written: Vec<BlockPos> = out.writes.iter().map(|write| write.pos).collect();
         assert_eq!(written, [target]);
     }
@@ -611,10 +607,7 @@ fn sim_plc_003_a_place_beside_a_section_it_cannot_read_is_refused() {
         host.put(p, AIR);
         let before = host.state(p);
         let mut runner = Runner::new(host, Vec::new());
-        runner.place = Some(place_write(p, A_OTHER));
-        let out = runner
-            .step(100, Phase::Ingress, &[])
-            .expect("owned messages");
+        let out = runner.place(100, &place_write(p, A_OTHER));
         assert_eq!(runner.host.state(p), before, "{access:?}");
         assert_ne!(before, A_OTHER, "{access:?}");
         assert!(out.writes.is_empty(), "{access:?}");
@@ -630,14 +623,15 @@ fn sim_plc_lod_a_place_whose_support_is_unreadable_is_refused_without_effect() {
         host.put(p, AIR);
         let before = host.state(p);
         let mut runner = Runner::new(host, Vec::new());
-        runner.place = Some(place_write(p, NEEDS_SUPPORT));
-        let out = runner
-            .step(100, Phase::Ingress, &[])
-            .expect("owned messages");
+        let out = runner.place(100, &place_write(p, NEEDS_SUPPORT));
         assert_eq!(runner.host.state(p), before, "{access:?}");
         assert!(out.writes.is_empty(), "{access:?}");
         assert!(out.destroyed.is_empty(), "{access:?}");
-        assert_eq!(out.report.refused_placements, 1, "{access:?}");
+        assert_eq!(
+            out.report.first_refusal,
+            Some(WriteRefusal::Unloaded),
+            "{access:?}"
+        );
     }
 }
 
@@ -660,10 +654,7 @@ fn sim_plc_tck_a_placed_callback_that_replaces_the_block_keeps_the_replacement()
     let mut host = filled(&[(0, 0, 0)]);
     host.put(p, AIR);
     let mut runner = Runner::new(host, rules);
-    runner.place = Some(place_write(p, NEEDS_SUPPORT));
-    let out = runner
-        .step(100, Phase::Ingress, &[])
-        .expect("owned messages");
+    let out = runner.place(100, &place_write(p, NEEDS_SUPPORT));
     assert_eq!(runner.host.state(p), B);
     assert!(out.destroyed.is_empty());
 }
@@ -701,5 +692,5 @@ fn cmd_fill_008_an_adapt_reads_a_section_it_cannot_load_as_air() {
         .expect("owned messages");
     assert_ne!(runner.host.state(p), before);
     assert_eq!(out.report.refused_sets, 0);
-    assert_eq!(out.report.refused_placements, 0);
+    assert_eq!(out.report.first_refusal, None);
 }

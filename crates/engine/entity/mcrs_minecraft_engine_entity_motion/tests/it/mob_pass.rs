@@ -244,7 +244,7 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         grid_row(
             BodyIds {
                 key: *key,
-                id: id.0,
+                root_vehicle: id.0,
                 host: entity.to_bits(),
             },
             body.state(),

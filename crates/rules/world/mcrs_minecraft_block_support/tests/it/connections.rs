@@ -19,8 +19,9 @@ use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
 use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceInput, PlaceWrite,
-    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest, step,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PlaceInput, PlaceWrite,
+    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, UpdateRequest, place,
+    step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{Access, BlockVolume, BlockVolumeMut, Denied, Unavailable, Volume};
@@ -160,15 +161,6 @@ impl World {
     }
 
     fn step(&mut self, phase: Phase, inbound: &[Message<WorldKinds>]) {
-        self.step_with(phase, inbound, None);
-    }
-
-    fn step_with(
-        &mut self,
-        phase: Phase,
-        inbound: &[Message<WorldKinds>],
-        place: Option<PlaceInput>,
-    ) {
         let env = Env {
             partition: ShardId(0),
             facts: &self.facts,
@@ -189,11 +181,7 @@ impl World {
             },
             &mut self.host,
             &env,
-            PhaseInput {
-                inbound,
-                place,
-                bodies: &NoBodies,
-            },
+            inbound,
             &mut out,
         );
         assert!(stepped.is_ok(), "the volume owns each section: {stepped:?}");
@@ -255,11 +243,30 @@ impl World {
             placer: EntityUuid::default(),
             bounds: Aabb::new(DVec3::splat(-1000.0), DVec3::splat(-999.0)),
         };
-        let place = PlaceInput {
-            write: &write,
-            limit: CASCADE_LIMIT,
+        let env = Env {
+            partition: ShardId(0),
+            facts: &self.facts,
+            behaviour: &RULES.1,
+            policy: &SemanticOrder,
+            config: &self.config,
         };
-        self.step_with(Phase::Ingress, &[], Some(place));
+        let placed = place(
+            StepState {
+                shard: &mut self.shard,
+                block_ticks: &mut self.block_ticks,
+                fluid_ticks: &mut self.fluid_ticks,
+            },
+            GameTick(self.now),
+            &mut self.host,
+            &env,
+            PlaceInput {
+                write: &write,
+                limit: CASCADE_LIMIT,
+                bodies: &NoBodies,
+            },
+            &mut StepOutput::default(),
+        );
+        assert!(placed.is_ok(), "the volume owns each section: {placed:?}");
     }
 
     fn wait(&mut self, ticks: u32) {

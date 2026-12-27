@@ -4,10 +4,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{In, RegisteredSystemError, SystemId};
 use bevy_ecs::world::World;
-use mcrs_minecraft_block_behaviour::{WriteKind, WriteRefusal};
+use mcrs_minecraft_block_behaviour::WriteRefusal;
 use mcrs_minecraft_engine_block_update::BlockBroken;
-use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_simulation::PlaceWrite;
+use mcrs_minecraft_simulation::{CellWrite, PlaceWrite};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -24,14 +23,6 @@ pub struct BlockBreak {
     pub player: Entity,
     pub drops: bool,
     pub expected: Option<BlockStateId>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CellWrite {
-    pub pos: BlockPos,
-    pub state: BlockStateId,
-    pub kind: WriteKind,
-    pub flags: BlockUpdateFlags,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -95,8 +86,8 @@ pub(crate) struct BrokenBlocks {
 }
 
 impl BrokenBlocks {
-    pub(crate) fn push(&mut self, broken: BlockBroken) {
-        self.pending.push_back(broken);
+    pub(crate) fn extend(&mut self, broken: Option<BlockBroken>) {
+        self.pending.extend(broken);
     }
 }
 

@@ -537,6 +537,9 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A placement also tests the position of each falling block and each primed TNT, before it calculates
   a box. 2000 falling blocks in one dimension add about 4.5 us to one placement.
 
+- `mcrs_minecraft_engine_body_query` is a crate because users take the motion crate without this
+  query: the navigation and the goals of the mobs, and the entities of the client.
+
 ### Blocks of a side
 
 The motion crate names one trait, `BlockSource`, for the blocks of a side. Its `lend` gives the

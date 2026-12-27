@@ -10,7 +10,6 @@ pub struct GridRow {
     pub half_width: f32,
     pub height: f32,
     pub key: EntityUuid,
-    pub id: EntityId,
     pub host: u64,
     pub root_vehicle: EntityId,
     pub team: TeamSlot,

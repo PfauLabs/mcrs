@@ -55,7 +55,7 @@ pub struct LiveBodies<'w, 's> {
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
     bodies: Query<'w, 's, LiveBody<'static>>,
-    blockers: Query<'w, 's, (Entity, &'static Body), OffGridBlocker>,
+    blockers: Query<'w, 's, (Entity, &'static Body, &'static EntitySize), OffGridBlocker>,
 }
 
 struct Reach {
@@ -79,12 +79,11 @@ impl Reach {
 }
 
 impl LiveBodies<'_, '_> {
-    pub fn near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
-        self.players_near(area, |(player, ..), _| each(player));
-        self.mobs_near(area, each);
+    pub fn players_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
+        self.located_players(area, |(player, ..), _| each(player));
     }
 
-    fn players_near(&self, area: Aabb, mut each: impl FnMut(PlayerOf<'_>, DVec3)) {
+    fn located_players(&self, area: Aabb, mut each: impl FnMut(PlayerOf<'_>, DVec3)) {
         let standing = Pose::Standing.player_dimensions();
         let reach = Reach::of(area, standing.width, standing.height);
         for (player, transform) in &self.positions {
@@ -100,7 +99,7 @@ impl LiveBodies<'_, '_> {
         }
     }
 
-    fn mobs_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
+    pub fn mobs_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
         let strayed = self.strayed.as_deref();
         if let Some(grid) = self.grid.as_deref() {
             grid.rows_in(area.inflate(DVec3::splat(StrayedBodies::DRIFT)), |row| {
@@ -126,7 +125,7 @@ impl Occupants for LiveBodies<'_, '_> {
         let mut occupy = |bounds: Option<Aabb>| {
             out.extend(bounds.filter(|bounds| bounds.intersects(&query)));
         };
-        self.players_near(query, |(_, &key, body, mode, _), at| {
+        self.located_players(query, |(_, &key, body, mode, _), at| {
             let blocks = key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
             occupy(blocks.then(|| body.bounds(at)));
         });
@@ -138,13 +137,8 @@ impl Occupants for LiveBodies<'_, '_> {
         self.mobs_near(query, |mob| {
             occupy(self.bodies.get(mob).ok().and_then(other));
         });
-        let [falling, tnt] = [EntityType::FallingBlock, EntityType::Tnt].map(EntitySize::of);
-        let reach = Reach::of(
-            query,
-            falling.width.max(tnt.width),
-            falling.height.max(tnt.height),
-        );
-        for (blocker, body) in &self.blockers {
+        for (blocker, body, size) in &self.blockers {
+            let reach = Reach::of(query, size.width, size.height);
             if reach.holds(body.state().position) {
                 occupy(self.bodies.get(blocker).ok().and_then(other));
             }

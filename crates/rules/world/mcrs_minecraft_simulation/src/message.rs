@@ -88,6 +88,14 @@ impl<K: Kinds> Message<K> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CellWrite {
+    pub pos: BlockPos,
+    pub state: BlockStateId,
+    pub kind: WriteKind,
+    pub flags: BlockUpdateFlags,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlaceWrite {
     pub request: PlaceRequest,

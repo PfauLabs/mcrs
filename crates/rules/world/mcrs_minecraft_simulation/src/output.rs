@@ -5,6 +5,8 @@ use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::BlockEvent;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
+pub(crate) const KEPT_POSITIONS: usize = 4096;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockWrite {
     pub pos: BlockPos,
@@ -26,7 +28,6 @@ pub struct StepReport {
     pub first_refusal: Option<WriteRefusal>,
     pub unaccepted_ticks: u32,
     pub refused_sets: u32,
-    pub refused_placements: u32,
     pub unloaded_drops: u32,
     pub events_deferred: u32,
     pub events_left_by_bound: u32,
@@ -43,7 +44,6 @@ impl StepReport {
             first_refusal,
             unaccepted_ticks,
             refused_sets,
-            refused_placements,
             unloaded_drops,
             events_deferred,
             events_left_by_bound,
@@ -57,7 +57,6 @@ impl StepReport {
         self.first_refusal = self.first_refusal.or(first_refusal);
         add(&mut self.unaccepted_ticks, unaccepted_ticks);
         add(&mut self.refused_sets, refused_sets);
-        add(&mut self.refused_placements, refused_placements);
         add(&mut self.unloaded_drops, unloaded_drops);
         add(&mut self.events_deferred, events_deferred);
         add(&mut self.events_left_by_bound, events_left_by_bound);
@@ -101,6 +100,7 @@ impl<K: Kinds> Default for StepOutput<K> {
 impl<K: Kinds> StepOutput<K> {
     pub fn clear(&mut self) {
         self.writes.clear();
+        self.writes.shrink_to(KEPT_POSITIONS);
         self.outbound.clear();
         self.delivered.clear();
         self.destroyed.clear();

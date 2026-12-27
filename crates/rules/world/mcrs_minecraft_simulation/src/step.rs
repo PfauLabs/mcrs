@@ -1,12 +1,12 @@
 use crate::SimulationVolume;
 use crate::access::SimulatedSections;
 use crate::cx::{Cx, Lane, bump};
-use crate::message::{Message, MessageBody};
+use crate::message::{CellWrite, Message, MessageBody};
 use crate::output::{StepError, StepOutput};
-use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
+use crate::shard::{Env, Phase, PlaceInput, StepAt, StepState};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_collision_query::Occupants;
-use mcrs_minecraft_random_tick::TickKey;
+use mcrs_minecraft_random_tick::{GameTick, TickKey};
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::Collected;
 use mcrs_minecraft_simulation_queue::OrderingPolicy;
@@ -43,12 +43,12 @@ fn check_owned<V: Volume>(volume: &V, section: SectionPos) -> Result<(), StepErr
     }
 }
 
-pub fn step<K, V, F, B, P, O>(
+pub fn step<K, V, F, B, P>(
     state: StepState<'_, K>,
     at: StepAt,
     volume: &mut V,
     env: &Env<'_, F, B, P>,
-    input: PhaseInput<'_, K, O>,
+    inbound: &[Message<K>],
     out: &mut StepOutput<K>,
 ) -> Result<(), StepError>
 where
@@ -56,16 +56,12 @@ where
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: Occupants,
     P: OrderingPolicy,
 {
     state.shard.chain.reset();
-    validate(&*volume, input.inbound)?;
-    if let Some(place) = &input.place {
-        check_owned(&*volume, SectionPos::from(place.write.request.clicked))?;
-    }
+    validate(&*volume, inbound)?;
     let mut cx = Cx::new(state, volume, out, env, at.now);
-    ingress(&mut cx, input);
+    ingress(&mut cx, inbound);
     match at.phase {
         Phase::Ingress => {}
         Phase::BlockTicks => block_phase(&mut cx, env.policy),
@@ -75,19 +71,69 @@ where
     Ok(())
 }
 
-fn is_update<K: Kinds>(message: &Message<K>) -> bool {
-    matches!(message.body, MessageBody::Update(_))
-}
-
-fn ingress<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B>, input: PhaseInput<'_, K, O>)
+pub fn write_cells<K, V, F, B, P>(
+    state: StepState<'_, K>,
+    now: GameTick,
+    volume: &mut V,
+    env: &Env<'_, F, B, P>,
+    cells: &[CellWrite],
+    limit: u16,
+    out: &mut StepOutput<K>,
+) -> Result<(), StepError>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
+    P: OrderingPolicy,
+{
+    state.shard.chain.reset();
+    for cell in cells {
+        check_owned(&*volume, SectionPos::from(cell.pos))?;
+    }
+    let mut cx = Cx::new(state, volume, out, env, now);
+    for cell in cells {
+        cx.write(cell.kind, cell.pos, cell.state, cell.flags, limit);
+    }
+    cx.run_follow_ups();
+    Ok(())
+}
+
+pub fn place<K, V, F, B, P, O>(
+    state: StepState<'_, K>,
+    now: GameTick,
+    volume: &mut V,
+    env: &Env<'_, F, B, P>,
+    input: PlaceInput<'_, O>,
+    out: &mut StepOutput<K>,
+) -> Result<(), StepError>
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+    P: OrderingPolicy,
     O: Occupants,
 {
-    let mut rest = input.inbound;
+    state.shard.chain.reset();
+    check_owned(&*volume, SectionPos::from(input.write.request.clicked))?;
+    let mut cx = Cx::new(state, volume, out, env, now);
+    cx.place(input);
+    Ok(())
+}
+
+fn is_update<K: Kinds>(message: &Message<K>) -> bool {
+    matches!(message.body, MessageBody::Update(_))
+}
+
+fn ingress<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, inbound: &[Message<K>])
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+{
+    let mut rest = inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
             apply(cx, *first);
@@ -100,9 +146,6 @@ where
         };
         cx.seed_chain(run);
         rest = after;
-    }
-    if let Some(place) = input.place {
-        cx.place(place, input.bodies);
     }
     cx.run_follow_ups();
 }

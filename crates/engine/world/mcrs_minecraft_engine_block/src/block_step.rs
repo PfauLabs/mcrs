@@ -2,13 +2,15 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Query, With};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, Local, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, If, Local, Res, ResMut, SystemParam};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, KnownStates, WorldFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockDrops, BlockPlaced, DroppingBlock, ItemDropped};
+use mcrs_minecraft_engine_block_update::{
+    BlockDrops, BlockPlaced, BlockSetRequest, DroppingBlock, ItemDropped,
+};
 use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
@@ -21,20 +23,17 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_random_tick::{
-    Footprints, GameTick, RandomPicks, ShardId, Spread, StreamSeed, SubTick,
-};
+use mcrs_minecraft_random_tick::{Footprints, GameTick, RandomPicks, ShardId, Spread, StreamSeed};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, PhaseInput, PlaceInput, SectionProperties,
-    SimulatedSections, StepAt, StepOutput, StepReport, StepState, TileRun, TileScratch,
+    BlockShard, CellWrite, Env, KernelConfig, Message, PlaceInput, PlaceWrite, SectionProperties,
+    SimulatedSections, StepAt, StepError, StepOutput, StepReport, StepState, TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, VanillaOrder};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
-use crate::block_turn::CellWrite;
 use crate::block_update::{BroadcastMarks, StepBlockEntities, replaces_block};
 use crate::cell_volume::CellVolume;
 
@@ -97,15 +96,14 @@ pub(crate) struct StepScratch {
     pub(crate) inbound: Vec<Message<WorldKinds>>,
     pub(crate) random_seed: Option<StreamSeed>,
     pub(crate) random_listing: RandomListing,
-    pub(crate) unheard: BroadcastMarks,
 }
 
 #[derive(SystemParam)]
 pub(crate) struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> {
     simulation: ResMut<'w, BlockSimulation>,
-    definitions: Res<'w, Blocks>,
+    definitions: If<Res<'w, Blocks>>,
     scheduled: ResMut<'w, ScheduledTicks>,
-    rules: Res<'w, Baked<BlockRules<B>>>,
+    rules: If<Res<'w, Baked<BlockRules<B>>>>,
     config: Res<'w, BlockSimulationConfig>,
 }
 
@@ -160,13 +158,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         });
     }
 
-    pub(crate) fn phase(
-        &mut self,
-        at: StepAt,
-        inbound: &[Message<WorldKinds>],
-        place: Option<PlaceInput>,
-        bodies: &LiveBodies,
-    ) {
+    pub(crate) fn phase(&mut self, at: StepAt, inbound: &[Message<WorldKinds>]) {
         let facts = WorldFacts::new(self.definitions, &self.rules.known);
         let stepped = mcrs_minecraft_simulation::step(
             StepState {
@@ -177,16 +169,49 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             at,
             &mut self.volume,
             &env(&facts, self.rules, &self.config),
-            PhaseInput {
-                inbound,
-                place,
+            inbound,
+            self.out,
+        );
+        report_input(stepped);
+    }
+
+    pub(crate) fn write(&mut self, now: GameTick, cells: &[CellWrite]) {
+        let facts = WorldFacts::new(self.definitions, &self.rules.known);
+        let written = mcrs_minecraft_simulation::write_cells(
+            StepState {
+                shard: self.shard,
+                block_ticks: &mut self.scheduled.block_ticks,
+                fluid_ticks: &mut self.scheduled.fluid_ticks,
+            },
+            now,
+            &mut self.volume,
+            &env(&facts, self.rules, &self.config),
+            cells,
+            BlockSetRequest::RECURSION_LIMIT,
+            self.out,
+        );
+        report_input(written);
+    }
+
+    pub(crate) fn place(&mut self, now: GameTick, write: &PlaceWrite, bodies: &LiveBodies) {
+        let facts = WorldFacts::new(self.definitions, &self.rules.known);
+        let placed = mcrs_minecraft_simulation::place(
+            StepState {
+                shard: self.shard,
+                block_ticks: &mut self.scheduled.block_ticks,
+                fluid_ticks: &mut self.scheduled.fluid_ticks,
+            },
+            now,
+            &mut self.volume,
+            &env(&facts, self.rules, &self.config),
+            PlaceInput {
+                write,
+                limit: BlockSetRequest::RECURSION_LIMIT,
                 bodies,
             },
             self.out,
         );
-        if let Err(error) = stepped {
-            tracing::error!(%error, phase = ?at.phase, "the block step refused its input");
-        }
+        report_input(placed);
     }
 
     pub(crate) fn random_step<S: Spread>(
@@ -211,27 +236,16 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         );
     }
 
-    pub(crate) fn broadcast(
-        &self,
-        marks: &mut BroadcastMarks,
-        block_entities: &BlockEntities,
-        streams: Option<&ColumnStreams>,
-        audience: ColumnAudience,
-        changes: &mut MessageWriter<ColumnChange>,
-    ) {
-        let entities = StepBlockEntities {
+    pub(crate) fn block_entities<'b>(
+        &'b self,
+        block_entities: &'b BlockEntities<'b, 'b>,
+    ) -> StepBlockEntities<'b> {
+        StepBlockEntities {
             view: &self.volume.view,
             block_entities,
             blocks: self.definitions,
             writes: &self.out.writes,
-        };
-        marks.broadcast(
-            &self.volume.view,
-            streams,
-            audience,
-            |pos, state| entities.update(pos, state),
-            changes,
-        );
+        }
     }
 
     pub(crate) fn hand_off<D: BlockDrops + Send + Sync + 'static>(
@@ -364,7 +378,6 @@ pub(crate) struct BlockStep<
     D: BlockDrops + Send + Sync + 'static,
 > {
     pub(crate) blocks: WorldViewMut<'w, 's>,
-    pub(crate) bodies: LiveBodies<'w, 's>,
     pub(crate) dims: Query<'w, 's, SteppedDimension<'static>, With<Dimension>>,
     pub(crate) block_entities: BlockEntities<'w, 's>,
     pub(crate) streams: Query<'w, 's, &'static ColumnStreams>,
@@ -374,23 +387,10 @@ pub(crate) struct BlockStep<
     pub(crate) scratch: ResMut<'w, StepScratch>,
 }
 
-pub(crate) fn receive_cell(
-    inbound: &mut Vec<Message<WorldKinds>>,
-    now: GameTick,
-    cell: &CellWrite,
-    limit: u16,
-) {
-    let order = u32::try_from(inbound.len()).unwrap_or(u32::MAX);
-    inbound.push(Message {
-        stamp: SubTick::runtime(now, order),
-        body: MessageBody::Set {
-            kind: cell.kind,
-            pos: cell.pos,
-            state: cell.state,
-            flags: cell.flags,
-            limit,
-        },
-    });
+fn report_input(result: Result<(), StepError>) {
+    if let Err(error) = result {
+        tracing::error!(%error, "the block kernel refused its input");
+    }
 }
 
 fn publish_block_events(
