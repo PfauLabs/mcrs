@@ -26,8 +26,37 @@ use crate::shared_frames::{FoundFrame, FoundRecords, SharedBlocks, SharedRecords
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
 #[derive(Debug)]
+struct Records {
+    bytes: Bytes,
+    deflated: Option<usize>,
+}
+
+impl Records {
+    fn unmeasured(bytes: Bytes) -> Self {
+        Self {
+            bytes,
+            deflated: None,
+        }
+    }
+
+    fn deflated_len(&self, compression: CompressionThreshold) -> usize {
+        if let Some(deflated) = self.deflated {
+            return deflated;
+        }
+        if !compression.compresses(self.bytes.len()) {
+            return 0;
+        }
+        record_packets(&self.bytes)
+            .flatten()
+            .map(<[u8]>::len)
+            .filter(|&len| compression.compresses(len))
+            .sum()
+    }
+}
+
+#[derive(Debug)]
 enum OutboundPart {
-    Packets(Bytes),
+    Packets(Records),
     Shared(Bytes),
     Framed {
         frames: Bytes,
@@ -45,10 +74,10 @@ enum OutboundPart {
 impl OutboundPart {
     fn len(&self) -> usize {
         match self {
-            Self::Packets(bytes)
-            | Self::Shared(bytes)
-            | Self::Fact(bytes)
-            | Self::Framed { frames: bytes, .. } => bytes.len(),
+            Self::Packets(records) => records.bytes.len(),
+            Self::Shared(bytes) | Self::Fact(bytes) | Self::Framed { frames: bytes, .. } => {
+                bytes.len()
+            }
             Self::Headed(head, body) => head.bytes().len().saturating_add(body.compressed_len()),
             Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
@@ -343,7 +372,9 @@ impl<T: FrameTransform> WriterQueue<T> {
                     self.append_frame(frame, id);
                     continue;
                 }
-                PreparedPart::Records(records) => OutboundPart::Packets(records),
+                PreparedPart::Records(records) => {
+                    OutboundPart::Packets(Records::unmeasured(records))
+                }
                 PreparedPart::Fact(fact) => OutboundPart::Fact(fact),
             };
             self.push(part);
@@ -382,7 +413,9 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_framed(&mut self, found: &FoundFrame<T::Tally>) {
         self.close_records();
         if !found.facts.is_empty() {
-            self.push(OutboundPart::Packets(found.facts.clone()));
+            self.push(OutboundPart::Packets(Records::unmeasured(
+                found.facts.clone(),
+            )));
         }
         self.push(OutboundPart::Framed {
             frames: found.frames.clone(),
@@ -394,7 +427,7 @@ impl<T: FrameTransform> WriterQueue<T> {
     pub(crate) fn append_translated_records(&mut self, records: Bytes) {
         if !records.is_empty() {
             self.close_records();
-            self.push(OutboundPart::Packets(records));
+            self.push(OutboundPart::Packets(Records::unmeasured(records)));
         }
         self.push_fact();
     }
@@ -420,8 +453,19 @@ impl<T: FrameTransform> WriterQueue<T> {
     }
 
     fn defer(&mut self, records: Bytes) -> usize {
-        let count = record_packets(&records).count();
-        let records = (!records.is_empty()).then_some(OutboundPart::Packets(records));
+        let mut count = 0_usize;
+        let mut deflated = 0_usize;
+        for packet in record_packets(&records) {
+            count = count.saturating_add(1);
+            let len = packet.map_or(0, <[u8]>::len);
+            if self.compression.compresses(len) {
+                deflated = deflated.saturating_add(len);
+            }
+        }
+        let records = (!records.is_empty()).then_some(OutboundPart::Packets(Records {
+            bytes: records,
+            deflated: Some(deflated),
+        }));
         let fact = self.transform.take_outbound_fact().map(OutboundPart::Fact);
         for part in [records, fact].into_iter().flatten() {
             self.deferred_bytes = self.deferred_bytes.saturating_add(part.len());
@@ -572,7 +616,7 @@ impl<T> WriterQueue<T> {
             } else {
                 self.records.split().freeze()
             };
-            self.push(OutboundPart::Packets(records));
+            self.push(OutboundPart::Packets(Records::unmeasured(records)));
         }
     }
 
@@ -715,6 +759,7 @@ pub(crate) struct FrameWriter<T: FrameTransform = Identity> {
     buffers: Option<Box<FrameBuffers<T>>>,
     closer: Option<Closer>,
     frames: u64,
+    deflated: usize,
 }
 
 impl<T: FrameTransform> FrameWriter<T> {
@@ -731,6 +776,7 @@ impl<T: FrameTransform> FrameWriter<T> {
             buffers: None,
             closer: None,
             frames: 0,
+            deflated: 0,
         }
     }
 
@@ -813,16 +859,15 @@ impl<T: FrameTransform> FrameWriter<T> {
         })
     }
 
-    pub(crate) fn deflated_len(&self, batch: &OutboundBatch) -> usize {
+    pub(crate) fn deflates_at_least(&self, batch: &OutboundBatch, limit: usize) -> bool {
+        if batch.bytes() < limit {
+            return false;
+        }
         let mut compression = self.compression;
         let mut total = 0_usize;
-        for part in &batch.parts {
+        batch.parts.iter().any(|part| {
             let deflated = match part {
-                OutboundPart::Packets(records) => record_packets(records)
-                    .flatten()
-                    .map(<[u8]>::len)
-                    .filter(|&len| compression.compresses(len))
-                    .sum(),
+                OutboundPart::Packets(records) => records.deflated_len(compression),
                 OutboundPart::Shared(packet) if compression.compresses(packet.len()) => {
                     packet.len()
                 }
@@ -833,8 +878,8 @@ impl<T: FrameTransform> FrameWriter<T> {
                 _ => 0,
             };
             total = total.saturating_add(deflated);
-        }
-        total
+            total >= limit
+        })
     }
 
     fn end_batch(&mut self) {
@@ -848,7 +893,7 @@ impl<T: FrameTransform> FrameWriter<T> {
         for part in batch.parts {
             let stop = match part {
                 OutboundPart::Packets(records) => {
-                    record_packets(&records).find_map(|packet| match packet {
+                    record_packets(&records.bytes).find_map(|packet| match packet {
                         Ok(packet) => self.append(packet),
                         Err(truncated) => Some(self.refuse(truncated.into())),
                     })
@@ -953,6 +998,9 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 
     fn encode(&mut self, packet: &[u8]) -> Option<Stop> {
+        if self.compression.compresses(packet.len()) {
+            self.deflated = self.deflated.saturating_add(packet.len());
+        }
         let appended = append_packet(&mut self.hooked, &mut self.chunks, packet, self.compression);
         self.framed(appended, packet_id(packet), 1)
     }
@@ -1050,15 +1098,18 @@ pub(crate) struct FramedBatch<T: FrameTransform> {
     pub(crate) stop: Option<Stop>,
     pub(crate) started: Instant,
     pub(crate) spent: Duration,
+    pub(crate) deflated: usize,
 }
 
 impl<T: FrameTransform> FramedBatch<T> {
     pub(crate) fn new(mut writer: Box<FrameWriter<T>>, batch: OutboundBatch) -> Self {
         let started = Instant::now();
         let stop = writer.frame(batch);
+        let deflated = mem::take(&mut writer.deflated);
         Self {
             writer,
             stop,
+            deflated,
             started,
             spent: started.elapsed(),
         }
@@ -1227,7 +1278,7 @@ mod tests {
             .parts
             .iter()
             .filter_map(|part| match part {
-                OutboundPart::Packets(bytes) => Some(bytes.clone()),
+                OutboundPart::Packets(records) => Some(records.bytes.clone()),
                 _ => None,
             })
             .collect()

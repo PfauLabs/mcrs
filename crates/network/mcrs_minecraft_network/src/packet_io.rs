@@ -1146,10 +1146,10 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         frames: Box<FrameWriter<T>>,
         batch: OutboundBatch,
     ) -> Result<FramedBatch<T>, EndReason> {
-        let deflated = frames.deflated_len(&batch);
-        let Some(jobs) = jobs.filter(|_| deflated >= POOLED_DEFLATE_BYTES) else {
+        let jobs = jobs.filter(|_| frames.deflates_at_least(&batch, POOLED_DEFLATE_BYTES));
+        let Some(jobs) = jobs else {
             let framed = FramedBatch::new(frames, batch);
-            self.count_framed_here(framed.spent, deflated);
+            self.count_framed_here(&framed);
             return Ok(framed);
         };
         let (job, answer) = FramingJob::new(frames, batch);
@@ -1161,28 +1161,30 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
         }
         let framed = answer.await.map_err(|_| EndReason::Internal)?;
         if is_pooled {
-            let wait = framed.started.saturating_duration_since(sent);
-            self.count_framed_in_pool(framed.spent, deflated, wait);
+            self.count_framed_in_pool(&framed, sent);
         } else {
-            self.count_framed_here(framed.spent, deflated);
+            self.count_framed_here(&framed);
         }
         Ok(framed)
     }
 
-    fn count_framed_here(&self, spent: Duration, deflated: usize) {
+    fn count_framed_here<T: FrameTransform>(&self, framed: &FramedBatch<T>) {
         count(&self.link, |traffic| {
-            traffic.framing = traffic.framing.saturating_add(spent);
-            traffic.writer_deflate_bytes =
-                traffic.writer_deflate_bytes.saturating_add(deflated as u64);
+            traffic.framing = traffic.framing.saturating_add(framed.spent);
+            traffic.writer_deflate_bytes = traffic
+                .writer_deflate_bytes
+                .saturating_add(framed.deflated as u64);
         });
     }
 
-    fn count_framed_in_pool(&self, spent: Duration, deflated: usize, wait: Duration) {
+    fn count_framed_in_pool<T: FrameTransform>(&self, framed: &FramedBatch<T>, sent: Instant) {
+        let wait = framed.started.saturating_duration_since(sent);
         count(&self.link, |traffic| {
-            traffic.framing = traffic.framing.saturating_add(spent);
+            traffic.framing = traffic.framing.saturating_add(framed.spent);
             traffic.pooled_batches = traffic.pooled_batches.saturating_add(1);
-            traffic.pooled_deflate_bytes =
-                traffic.pooled_deflate_bytes.saturating_add(deflated as u64);
+            traffic.pooled_deflate_bytes = traffic
+                .pooled_deflate_bytes
+                .saturating_add(framed.deflated as u64);
             traffic.pool_wait = traffic.pool_wait.saturating_add(wait);
         });
     }
