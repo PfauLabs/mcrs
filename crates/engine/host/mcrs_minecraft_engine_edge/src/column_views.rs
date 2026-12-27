@@ -133,7 +133,7 @@ struct DimColumn {
 
 #[derive(Default)]
 struct Feed {
-    stream: ChunkStream<ColumnChange>,
+    stream: ChunkStream<PackedPacket, ColumnChange>,
     subscription: SubscriptionId,
     publication: u64,
 }
@@ -155,7 +155,7 @@ struct Feeds {
 }
 
 impl Feeds {
-    fn get(&self, at: DimColumn) -> Option<&ChunkStream<ColumnChange>> {
+    fn get(&self, at: DimColumn) -> Option<&ChunkStream<PackedPacket, ColumnChange>> {
         self.streams.get(&at).map(|feed| &feed.stream)
     }
 
@@ -176,7 +176,7 @@ impl Feeds {
     fn update<R>(
         &mut self,
         at: DimColumn,
-        change: impl FnOnce(&mut ChunkStream<ColumnChange>) -> R,
+        change: impl FnOnce(&mut ChunkStream<PackedPacket, ColumnChange>) -> R,
     ) -> Option<R> {
         let feed = self.streams.get_mut(&at)?;
         let before = feed.stream.version_len();
@@ -205,14 +205,15 @@ impl Feeds {
                 tick: self.now,
             });
         }
-        self.update(at, |stream| stream.publish(packet));
+        let held_len = packet.bytes().len();
+        self.update(at, |stream| stream.publish(packet, held_len));
     }
 
     fn hand_over(
         &mut self,
         at: DimColumn,
         viewer: ViewerId,
-        send: impl FnOnce(&StreamVersion<ColumnChange>),
+        send: impl FnOnce(&StreamVersion<PackedPacket, ColumnChange>),
     ) -> bool {
         self.update(at, |stream| stream.hand_over(viewer, send)) == Some(true)
     }
@@ -551,7 +552,7 @@ impl ColumnViews {
     fn change_stream(
         &mut self,
         at: DimColumn,
-        change: impl FnOnce(&mut ChunkStream<ColumnChange>) -> StreamNeed,
+        change: impl FnOnce(&mut ChunkStream<PackedPacket, ColumnChange>) -> StreamNeed,
     ) {
         if let Some(need) = self.feeds.update(at, change) {
             self.need(at, need);
@@ -887,7 +888,11 @@ impl ColumnViews {
                 let first = sends == 0;
                 let handed = self.feeds.hand_over(picked.at, viewer(session), |version| {
                     let column = picked.at.column;
-                    batch_bytes = batch_bytes.saturating_add(version.sent_len());
+                    let sent_len = version
+                        .packet
+                        .unpacked_len()
+                        .saturating_add(version.logged_bytes());
+                    batch_bytes = batch_bytes.saturating_add(sent_len);
                     send_version(session, column, version, first, out);
                 });
                 if !handed {
@@ -940,7 +945,7 @@ fn logged_bytes(change: &ColumnChange) -> usize {
 fn send_version(
     session: PlayerSession,
     column: ColumnPos,
-    version: &StreamVersion<ColumnChange>,
+    version: &StreamVersion<PackedPacket, ColumnChange>,
     first_of_batch: bool,
     out: &mut Vec<OutboundPlayerPacket>,
 ) {

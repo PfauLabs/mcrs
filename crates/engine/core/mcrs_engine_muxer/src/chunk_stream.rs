@@ -1,19 +1,18 @@
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
-use mcrs_minecraft_protocol::PackedPacket;
 
 const MAX_LOGGED_CHANGES: usize = 256;
 const MAX_KEPT_CHANGES: usize = 32;
 
 #[derive(Clone, Debug)]
-pub struct ChunkStream<C> {
+pub struct ChunkStream<P, C> {
     waiting: SortedVec<ViewerId, Itself>,
     holders: SortedVec<ViewerId, Itself>,
-    version: Option<StreamVersion<C>>,
+    version: Option<StreamVersion<P, C>>,
     asked: Asked,
 }
 
-impl<C> Default for ChunkStream<C> {
+impl<P, C> Default for ChunkStream<P, C> {
     fn default() -> Self {
         Self {
             waiting: SortedVec::new(),
@@ -31,22 +30,17 @@ enum Asked {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StreamVersion<C> {
-    pub packet: PackedPacket,
+pub struct StreamVersion<P, C> {
+    pub packet: P,
     pub changes: Vec<C>,
+    held_len: usize,
     logged_bytes: usize,
 }
 
-impl<C> StreamVersion<C> {
+impl<P, C> StreamVersion<P, C> {
     #[must_use]
-    pub fn sent_len(&self) -> usize {
-        let packet = self.packet.unpacked_len();
-        packet.saturating_add(self.logged_bytes)
-    }
-
-    fn held_len(&self) -> usize {
-        let packet = self.packet.bytes().len();
-        packet.saturating_add(self.logged_bytes)
+    pub fn logged_bytes(&self) -> usize {
+        self.logged_bytes
     }
 }
 
@@ -58,7 +52,7 @@ pub enum StreamNeed {
     Drop,
 }
 
-impl<C> ChunkStream<C> {
+impl<P, C> ChunkStream<P, C> {
     pub fn holders(&self) -> impl Iterator<Item = ViewerId> {
         self.holders.iter().copied()
     }
@@ -75,7 +69,9 @@ impl<C> ChunkStream<C> {
 
     #[must_use]
     pub fn version_len(&self) -> usize {
-        self.version.as_ref().map_or(0, StreamVersion::held_len)
+        self.version.as_ref().map_or(0, |version| {
+            version.held_len.saturating_add(version.logged_bytes)
+        })
     }
 
     pub fn evict(&mut self) {
@@ -84,7 +80,7 @@ impl<C> ChunkStream<C> {
         }
     }
 
-    pub fn hand_over(&mut self, viewer: ViewerId, send: impl FnOnce(&StreamVersion<C>)) -> bool {
+    pub fn hand_over(&mut self, viewer: ViewerId, send: impl FnOnce(&StreamVersion<P, C>)) -> bool {
         let Some(version) = &self.version else {
             return false;
         };
@@ -148,7 +144,7 @@ impl<C> ChunkStream<C> {
         StreamNeed::Nothing
     }
 
-    pub fn publish(&mut self, packet: PackedPacket) {
+    pub fn publish(&mut self, packet: P, held_len: usize) {
         self.asked = Asked::No;
         if self.waiting.is_empty() {
             return;
@@ -156,12 +152,13 @@ impl<C> ChunkStream<C> {
         self.version = Some(StreamVersion {
             packet,
             changes: Vec::new(),
+            held_len,
             logged_bytes: 0,
         });
     }
 }
 
-impl<C: Clone> ChunkStream<C> {
+impl<P, C: Clone> ChunkStream<P, C> {
     pub fn log(&mut self, change: &C, bytes: usize) -> StreamNeed {
         let waited = !self.waiting.is_empty();
         let Some(version) = &mut self.version else {
@@ -188,24 +185,13 @@ impl<C: Clone> ChunkStream<C> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
-
     use super::*;
-
-    fn packed(packet: &[u8]) -> PackedPacket {
-        PackedPacket::pack(
-            packet,
-            CompressionThreshold(0),
-            &mut PacketEncoder::default(),
-        )
-        .expect("the packet packs")
-    }
 
     #[test]
     fn a_version_with_too_many_changes_is_asked_for_again() {
-        let mut stream: ChunkStream<usize> = ChunkStream::default();
+        let mut stream: ChunkStream<&str, usize> = ChunkStream::default();
         let _ = stream.wait(ViewerId(1));
-        stream.publish(packed(b"v"));
+        stream.publish("v", 1);
         for change in 0..MAX_LOGGED_CHANGES {
             assert_eq!(stream.log(&change, 0), StreamNeed::Nothing);
         }
@@ -218,9 +204,9 @@ mod tests {
     fn a_kept_version_serves_a_late_viewer_until_it_logs_too_many_changes() {
         let cases = [(MAX_KEPT_CHANGES, true), (MAX_KEPT_CHANGES + 1, false)];
         for (changes, kept) in cases {
-            let mut stream: ChunkStream<usize> = ChunkStream::default();
+            let mut stream: ChunkStream<&str, usize> = ChunkStream::default();
             let _ = stream.wait(ViewerId(1));
-            stream.publish(packed(b"v"));
+            stream.publish("v", 1);
             assert!(stream.hand_over(ViewerId(1), |_| {}));
             for change in 0..changes {
                 assert_eq!(stream.log(&change, 0), StreamNeed::Nothing, "{changes}");
@@ -231,8 +217,9 @@ mod tests {
             stream.hand_over(ViewerId(2), |version| served = Some(version.clone()));
 
             let expected = kept.then(|| StreamVersion {
-                packet: packed(b"v"),
+                packet: "v",
                 changes: (0..changes).collect(),
+                held_len: 1,
                 logged_bytes: 0,
             });
             assert_eq!(served, expected, "{changes}");
