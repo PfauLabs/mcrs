@@ -7,8 +7,8 @@ use crate::keep_alive::{AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameBuffers, FrameWriter, OutboundBatch, PhaseIds, Stop, TransformLoan,
-    WirePhase, WriterQueue,
+    AppendError, FrameBuffers, FrameWriter, FramedBatch, FramingJob, OutboundBatch, PhaseIds, Stop,
+    TransformLoan, WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -390,13 +390,13 @@ impl<S> PacketIo<S> {
                 stall: (from_client && HAS_TIMER).then_some(STALLED_WRITE),
                 link: link.clone(),
             },
-            frames: FrameWriter::new(self.enc, self.outbound, transform.clone())
-                .with_cipher(self.outbound_cipher)
-                .with_frame_hook(frame_hook)
-                .with_disconnect(own.map(|own| own.disconnect), profile),
             signal: Arc::clone(&signal),
             heartbeat,
         };
+        let frame_writer = FrameWriter::new(self.enc, self.outbound, transform.clone())
+            .with_cipher(self.outbound_cipher)
+            .with_frame_hook(frame_hook)
+            .with_disconnect(own.map(|own| own.disconnect), profile);
 
         let batches = Box::new(Batches {
             queued: outgoing_receiver,
@@ -425,7 +425,13 @@ impl<S> PacketIo<S> {
             sender: incoming_sender,
             end: end_sender,
         };
-        spawn_writer(writer, batches, writer_end_sender, released);
+        spawn_writer(
+            writer,
+            Box::new(frame_writer),
+            batches,
+            writer_end_sender,
+            released,
+        );
 
         let connection = RawConnection {
             outgoing: outgoing_sender,
@@ -954,15 +960,15 @@ impl EndReport {
     }
 }
 
-struct WriterTask<W, T: FrameTransform> {
+struct WriterTask<W> {
     writer: PacedWriter<W>,
-    frames: FrameWriter<T>,
     signal: Arc<Notify>,
     heartbeat: Option<Heartbeat>,
 }
 
 fn spawn_writer<W, T>(
-    mut task: WriterTask<W, T>,
+    mut task: WriterTask<W>,
+    frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
     end: oneshot::Sender<EndReason>,
     released: Released<T>,
@@ -974,7 +980,7 @@ fn spawn_writer<W, T>(
     tokio::spawn(async move {
         let mut released = released;
         let mut end = EndReport(Some(end));
-        write_until_closed(&mut task, batches, &mut end, &mut released).await;
+        write_until_closed(&mut task, frames, batches, &mut end, &mut released).await;
         drop(task);
         drop(end);
         if !released.is_terminated()
@@ -987,18 +993,19 @@ fn spawn_writer<W, T>(
     drop(released);
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        writer_loop(&mut task, batches, &mut EndReport(Some(end))).await;
+        writer_loop(&mut task, frames, batches, &mut EndReport(Some(end))).await;
     });
 }
 
 #[cfg(not(target_family = "wasm"))]
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: &mut WriterTask<W, T>,
+    task: &mut WriterTask<W>,
+    frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
     end: &mut EndReport,
     released: &mut Released<T>,
 ) {
-    let mut writing = pin!(writer_loop(task, batches, end));
+    let mut writing = pin!(writer_loop(task, frames, batches, end));
     tokio::select! {
         () = &mut writing => return,
         connection = released => drop(connection),
@@ -1012,12 +1019,12 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: &mut WriterTask<W, T>,
+    task: &mut WriterTask<W>,
+    frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
     end: &mut EndReport,
 ) {
-    let written = write_batches(task, batches, end).await;
-    task.frames.release_idle_buffers();
+    let written = write_batches(task, frames, batches, end).await;
     task.heartbeat = None;
     if let Err(reason) = written {
         end.send(reason);
@@ -1033,13 +1040,13 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 }
 
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
-    task: &mut WriterTask<W, T>,
+    task: &mut WriterTask<W>,
+    mut frames: Box<FrameWriter<T>>,
     mut batches: Box<Batches>,
     end: &mut EndReport,
 ) -> Result<(), EndReason> {
     let WriterTask {
         writer,
-        frames,
         signal,
         heartbeat,
     } = task;
@@ -1059,7 +1066,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 Some(frames.time_out())
             };
             let ended = end.send_stop(stop);
-            let written = writer.write(frames).await;
+            let written = writer.write(&mut frames).await;
             ended.and(written)?;
             writer.flush().await?;
         }
@@ -1068,11 +1075,17 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         match next {
             Ok(batch) => {
                 let started = Instant::now();
-                let stop = frames.frame(batch);
+                let (job, framed) = FramingJob::new(frames, batch);
+                job.run();
+                let FramedBatch {
+                    writer: returned,
+                    stop,
+                } = framed.await.map_err(|_| EndReason::Internal)?;
+                frames = returned;
                 writer.count_framing(started.elapsed());
                 let stops = stop.is_some();
                 let ended = end.send_stop(stop);
-                let written = writer.write(frames).await;
+                let written = writer.write(&mut frames).await;
                 ended.and(written)?;
                 if stops {
                     return Ok(());

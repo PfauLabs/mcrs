@@ -14,7 +14,6 @@ use mcrs_minecraft_protocol::{
     translate_records, write_headed_record, write_raw_record, write_record,
 };
 use tokio::io::AsyncWrite;
-#[cfg(not(target_family = "wasm"))]
 use tokio::sync::oneshot;
 use tracing::warn;
 
@@ -993,6 +992,42 @@ impl<T: FrameTransform> FrameWriter<T> {
             Ok(()) => self.frames = self.frames.saturating_add(1),
             Err(error) => warn!("the disconnect could not be framed: {error:#}"),
         }
+    }
+}
+
+pub(crate) struct FramingJob<T: FrameTransform> {
+    writer: Box<FrameWriter<T>>,
+    batch: OutboundBatch,
+    answer: oneshot::Sender<FramedBatch<T>>,
+}
+
+pub(crate) struct FramedBatch<T: FrameTransform> {
+    pub(crate) writer: Box<FrameWriter<T>>,
+    pub(crate) stop: Option<Stop>,
+}
+
+impl<T: FrameTransform> FramingJob<T> {
+    pub(crate) fn new(
+        writer: Box<FrameWriter<T>>,
+        batch: OutboundBatch,
+    ) -> (Self, oneshot::Receiver<FramedBatch<T>>) {
+        let (answer, framed) = oneshot::channel();
+        let job = Self {
+            writer,
+            batch,
+            answer,
+        };
+        (job, framed)
+    }
+
+    pub(crate) fn run(self) {
+        let Self {
+            mut writer,
+            batch,
+            answer,
+        } = self;
+        let stop = writer.frame(batch);
+        let _ = answer.send(FramedBatch { writer, stop });
     }
 }
 
