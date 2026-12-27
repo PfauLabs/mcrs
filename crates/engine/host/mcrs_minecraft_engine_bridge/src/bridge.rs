@@ -20,7 +20,7 @@ pub struct PendingConnections {
     pub(crate) open_frames: Vec<OpenFrames>,
     pub(crate) ended_sources: Vec<PacketKey>,
     pub(crate) rows: RowForms,
-    pub scenery: Vec<(PlayerSession, SceneryReport)>,
+    pub(crate) scenery: Vec<(PlayerSession, SceneryReport)>,
     pub batches: CrowdBatches,
 }
 
@@ -30,6 +30,10 @@ pub(crate) struct OpenFrames {
 }
 
 impl PendingConnections {
+    pub fn take_scenery(&mut self) -> Option<Vec<(PlayerSession, SceneryReport)>> {
+        (!self.scenery.is_empty()).then(|| mem::take(&mut self.scenery))
+    }
+
     fn report(&mut self, session: PlayerSession, report: SceneryReport) {
         if let SceneryReport::Held { place, bytes } = report
             && let Some((

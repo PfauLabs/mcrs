@@ -1,5 +1,3 @@
-use std::mem;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
@@ -66,11 +64,7 @@ impl FromWorld for MuxerLink {
             .unwrap_or_default();
         let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
         Self {
-            link: Link::new_with_wake(
-                MuxerStage::new(threshold, placement.into()),
-                placement,
-                wake,
-            ),
+            link: Link::new_with_wake(MuxerStage::new(threshold, placement), placement, wake),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
             lag_ticks: 0,
@@ -143,10 +137,10 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
-    if let Some(mut pending) = world.get_resource_mut::<PendingConnections>()
-        && !pending.scenery.is_empty()
-    {
-        let reports = mem::take(&mut pending.scenery);
+    let reports = world
+        .get_resource_mut::<PendingConnections>()
+        .and_then(|mut pending| pending.take_scenery());
+    if let Some(reports) = reports {
         let mut muxer = world.get_resource_or_init::<MuxerLink>();
         muxer.link.send(MuxerCall::Scenery(reports));
     }

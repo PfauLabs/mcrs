@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use mcrs_engine_link::Placement;
 use mcrs_minecraft_network::PoolWork;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::FrameError;
@@ -8,31 +7,14 @@ use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder}
 
 use crate::edge_stats::ColumnPack;
 
+const MIN_COLUMNS_PER_JOB: usize = 4;
+
 const MAX_COLUMNS_PER_JOB: usize = 16;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Packing {
-    #[default]
-    AtOnce,
-    InTasks,
-}
-
-impl From<Placement> for Packing {
-    fn from(placement: Placement) -> Self {
-        match placement {
-            Placement::Inline => Self::AtOnce,
-            _ => Self::InTasks,
-        }
-    }
-}
-
-pub(crate) fn columns_per_job(columns: usize, threads: usize) -> usize {
-    columns
-        .saturating_sub(1)
-        .checked_div(threads)
-        .map_or(MAX_COLUMNS_PER_JOB, |full| {
-            full.saturating_add(1).min(MAX_COLUMNS_PER_JOB)
-        })
+pub(crate) fn job_count(columns: usize, threads: usize) -> usize {
+    (columns / MIN_COLUMNS_PER_JOB)
+        .min(threads)
+        .max((columns / MAX_COLUMNS_PER_JOB).saturating_add(1))
 }
 
 pub(crate) type MeasuredPack = (Vec<Result<PackedPacket, FrameError>>, ColumnPack);

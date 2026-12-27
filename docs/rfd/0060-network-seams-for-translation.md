@@ -216,11 +216,11 @@ With a cipher, the time is about 0.16 ms.
 
 **Columns.** The dimension sends the encoded packet of a column. The Muxer opens the version of the
 column at once, so the log keeps each change from that moment. The Muxer divides the columns of a
-tick evenly between the threads of the pool. A task has at most 16 columns. The Muxer sends the
-columns of a tick when all tasks of that tick end. At the next send or departure, it sends the
-columns that are ready and does not wait for the others. Entity packets, block changes and
-departures never wait for a column. A block change during the compression goes to the log, and a
-player gets it one time, after the column.
+tick evenly between the threads of the pool. A task has 4 to 16 columns, because each task makes its
+own compressor. Fewer than 4 columns are one task. The Muxer sends the columns of a tick when all
+tasks of that tick end. At the next send or departure, it sends the columns that are ready and does
+not wait for the others. Entity packets, block changes and departures never wait for a column. A
+block change during the compression goes to the log, and a player gets it one time, after the column.
 
 **Shared frames.** The main thread divides the packets of a dispatch between the threads of the
 pool. All forms of one packet are in one task, so the task unpacks a column one time. A task clones
