@@ -68,8 +68,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   zero or more native frames. `outbound` converts one native packet into records at the append
   (stage 1). `frame` converts a packet in the writer task (stage 2). `connection_packet` converts a
   packet that the connection writes on its own, a close or a keep-alive, for a phase. The
-  translating transform renumbers only the packet id of the native body. `shared_form` gives the
-  client form of a shared packet, or none. A form says that the output of `outbound`, and of
+  translating transform renumbers only the packet id of the native body. `shared_form` takes the
+  id of a packet and gives the client form of that packet, or none. A form says that the output of `outbound`, and of
   `frame` for that output, depends only on the packet and the form. `tally_since` and `add_tally`
   keep the counters of a session that reuses the output. `outbound` and `shares_records` take the
   `Subjects` of the records, and `subjects` gives those of an encoded block (RFD 59, "A broadcast on
@@ -119,8 +119,8 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   behind a barrier thus get their forms from the new level. Superseded on 2026-12-27: the visit
   phase planned the full queue, and the write phase stopped before a column that had no form.
 
-  For a packet with a head for each connection, the form sees the head only. A form promises that the
-  output is the unchanged packet for each head.
+  A packet with a head for each connection has the form of its id. A form promises that the output
+  is the unchanged packet for each head.
   RFD 59, "A broadcast on translated connections", says which results connections share.
 
 - **Dispatch.** A dispatch has four phases. The visit phase, the row phase and the write phase use

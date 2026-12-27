@@ -223,14 +223,13 @@ impl FrameTransform for Transform {
         })
     }
 
-    fn shared_form(&self, packet: &[u8]) -> Option<SharedForm> {
+    fn shared_form(&self, id: i32) -> Option<SharedForm> {
         let Self::Translated(hop, session, _) = self else {
             return Some(SharedForm::Native);
         };
         if !session.shares_versions() {
             return None;
         }
-        let id = split_id(packet).ok()?.id;
         let protocol = hop.profile()?.protocol();
         if session.play_scope(id, Subjects::Any) == Some(DownScope::Version) {
             return Some(SharedForm::Packet { protocol });
@@ -250,7 +249,8 @@ impl FrameTransform for Transform {
 
     fn run_form(&self, run: &[u8], subjects: Subjects) -> Option<SharedForm> {
         if subjects != Subjects::Introduced {
-            return self.shared_form(record_packets(run).next()?.ok()?);
+            let first = record_packets(run).next()?.ok()?;
+            return self.shared_form(split_id(first).ok()?.id);
         }
         let Self::Translated(_, session, _) = self else {
             return Some(SharedForm::Native);

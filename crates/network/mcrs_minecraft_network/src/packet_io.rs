@@ -1699,9 +1699,9 @@ impl<T: FrameTransform> RawConnection<T> {
             .lend_transform(|transform| request.serve(transform));
     }
 
-    fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
+    fn frame_target(&self, id: i32) -> Option<FrameTarget<T::SharedForm>> {
         Some(FrameTarget {
-            form: self.queue.shared_form(packet)?,
+            form: self.queue.shared_form(id)?,
             compression: self.queue.compression(),
         })
     }
@@ -1712,7 +1712,7 @@ impl<T: FrameTransform> RawConnection<T> {
         life: PacketLife,
         recipients: &mut Recipients<T>,
     ) -> bool {
-        let target = self.frame_target(packet);
+        let target = packet_id(packet).and_then(|id| self.frame_target(id));
         let is_shared = target.is_some();
         if let Some(target) = target {
             recipients.add(packet, SharedShape::Packet, life, target);
@@ -1727,7 +1727,7 @@ impl<T: FrameTransform> RawConnection<T> {
         buffers: &mut FrameBuffers<T>,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let target = self.frame_target(packet);
+        let target = packet_id(packet).and_then(|id| self.frame_target(id));
         if let Some(append) = self.reuse(packet, None, target, frames) {
             return Ok(append);
         }
@@ -1750,7 +1750,7 @@ impl<T: FrameTransform> RawConnection<T> {
         packet: &PackedPacket,
         recipients: &mut Recipients<T>,
     ) -> bool {
-        let Some(target) = self.frame_target(&packet.head()) else {
+        let Some(target) = self.frame_target(packet.id()) else {
             return false;
         };
         if !Self::sends_packed(&target, packet) {
@@ -1770,11 +1770,11 @@ impl<T: FrameTransform> RawConnection<T> {
         unpacker: &mut PacketUnpacker,
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
-        let target = self.frame_target(&packet.head());
-        if let (Some(id), Some(target)) = (packet_id(&packet.head()), &target)
+        let target = self.frame_target(packet.id());
+        if let Some(target) = &target
             && Self::sends_packed(target, packet)
         {
-            self.queue.append_frame(packet.bytes().clone(), id);
+            self.queue.append_frame(packet.bytes().clone(), packet.id());
             return Ok(SharedAppend::Appended(FrameUse::Framed));
         }
         if let Some(append) = self.reuse(packet.bytes(), None, target, frames) {
@@ -1867,7 +1867,7 @@ impl<T: FrameTransform> RawConnection<T> {
     ) {
         let longest = body.len().saturating_add(PacketHead::MAX_BYTES);
         if self.queue.compression().compresses(longest)
-            && let Some(target) = self.frame_target(head.bytes())
+            && let Some(target) = self.frame_target(head.id())
         {
             recipients.add(body, SharedShape::Body, life, target);
         }
@@ -1883,9 +1883,7 @@ impl<T: FrameTransform> RawConnection<T> {
         self.open()?;
         let len = head.bytes().len().saturating_add(body.len());
         let compresses = self.queue.compression().compresses(len);
-        let target = compresses
-            .then(|| self.frame_target(head.bytes()))
-            .flatten();
+        let target = compresses.then(|| self.frame_target(head.id())).flatten();
         if let Some(append) = self.reuse(body, Some(head), target, frames) {
             return Ok(append);
         }

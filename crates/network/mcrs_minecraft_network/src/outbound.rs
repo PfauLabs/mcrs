@@ -279,8 +279,8 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.bound_records();
     }
 
-    pub(crate) fn shared_form(&self, packet: &[u8]) -> Option<T::SharedForm> {
-        self.transform.shared_form(packet)
+    pub(crate) fn shared_form(&self, id: i32) -> Option<T::SharedForm> {
+        self.transform.shared_form(id)
     }
 
     pub(crate) fn run_form(&self, run: &[u8], subjects: Subjects) -> Option<T::SharedForm> {

@@ -11,7 +11,9 @@ use crate::frame::{
     DeflatedBody, FaultKind, FrameError, PacketHead, TransformFault, Translated, append_frame,
     append_headed_frame,
 };
-use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError, PacketUnpacker, VarInt};
+use crate::{
+    CompressionThreshold, Decode, Encode, ErrorKind, Packet, PacketError, PacketUnpacker, VarInt,
+};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -229,7 +231,7 @@ pub struct PackedPacket {
     bytes: Bytes,
     packed_at: CompressionThreshold,
     unpacked_len: usize,
-    head: [u8; VarInt::MAX_SIZE],
+    id: i32,
 }
 
 impl PackedPacket {
@@ -238,6 +240,7 @@ impl PackedPacket {
         threshold: CompressionThreshold,
         encoder: &mut PacketEncoder,
     ) -> Result<Self, FrameError> {
+        let VarInt(id) = VarInt::decode(&mut &*packet).map_err(|_| FrameError::MalformedId)?;
         let (packed_at, bytes) = if threshold.is_on() {
             encoder.clear();
             encoder.append_encoded(packet, PACKED)?;
@@ -249,21 +252,17 @@ impl PackedPacket {
             append_frame(&mut framed, packet, threshold, &mut None)?;
             (threshold, Bytes::from(framed))
         };
-        let mut head = [0; VarInt::MAX_SIZE];
-        for (head, &byte) in head.iter_mut().zip(packet) {
-            *head = byte;
-        }
         Ok(Self {
             bytes,
             packed_at,
             unpacked_len: packet.len(),
-            head,
+            id,
         })
     }
 
     #[must_use]
-    pub fn head(&self) -> [u8; VarInt::MAX_SIZE] {
-        self.head
+    pub fn id(&self) -> i32 {
+        self.id
     }
 
     #[must_use]

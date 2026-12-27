@@ -1,6 +1,6 @@
+use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformSelector, Translated};
-use mcrs_minecraft_protocol::{Encode, EndpointProfile, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation::{Selector, SharedForm, Transform, TranslationBuffers};
 use mcrs_minecraft_protocol_translation_core::{Counters, put_raw};
@@ -58,7 +58,7 @@ pub(crate) fn joined(profile: &'static EndpointProfile, play_packets: usize) -> 
 fn edited(transform: &Transform, edit: fn(&mut Transform)) -> Option<SharedForm> {
     let mut transform = transform.clone();
     edit(&mut transform);
-    transform.shared_form(chunk())
+    transform.shared_form(split(chunk()).0)
 }
 
 #[test]
@@ -90,8 +90,12 @@ fn a_form_covers_each_input_of_a_shared_chunk_frame() {
         let protocol = profile.protocol();
         let mut first = joined(profile, 1);
         let mut second = joined(profile, usize::MAX);
-        let form = first.shared_form(chunk()).unwrap();
-        assert_eq!(second.shared_form(chunk()), Some(form), "{protocol:?}");
+        let form = first.shared_form(split(chunk()).0).unwrap();
+        assert_eq!(
+            second.shared_form(split(chunk()).0),
+            Some(form),
+            "{protocol:?}"
+        );
         assert!(!forms.contains(&form), "{protocol:?}");
         forms.push(form);
         for edit in edits {
@@ -129,9 +133,9 @@ fn a_shared_packet_has_the_same_bytes_for_each_session_of_a_version() {
                 continue;
             }
             let id = split(packet).0;
-            let form = first.shared_form(packet);
+            let form = first.shared_form(id);
             shared += 1;
-            assert_eq!(second.shared_form(packet), form, "{protocol} {id}");
+            assert_eq!(second.shared_form(id), form, "{protocol} {id}");
             let before = [first.tally(), second.tally()];
             assert_eq!(
                 outbound(&mut first, packet),
@@ -152,9 +156,7 @@ fn a_shared_packet_has_the_same_bytes_for_each_session_of_a_version() {
             play_clientbound::MAP_ITEM_DATA,
         ];
         for id in broadcasts {
-            let mut packet = Vec::new();
-            VarInt(id).encode(&mut packet).unwrap();
-            let form = first.shared_form(&packet);
+            let form = first.shared_form(id);
             assert_eq!(form, Some(SharedForm::Packet { protocol }), "{id}");
         }
     }

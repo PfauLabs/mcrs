@@ -603,7 +603,7 @@ pub trait FrameTransform: Clone + 'static {
         false
     }
 
-    fn shared_form(&self, _packet: &[u8]) -> Option<Self::SharedForm> {
+    fn shared_form(&self, _id: i32) -> Option<Self::SharedForm> {
         None
     }
 
@@ -693,7 +693,7 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
-    fn shared_form(&self, _packet: &[u8]) -> Option<()> {
+    fn shared_form(&self, _id: i32) -> Option<()> {
         Some(())
     }
 
