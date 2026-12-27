@@ -1,11 +1,18 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::world::World;
+use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_damage::DamageSource;
+use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -17,6 +24,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_mob_loot::MobLootDrop;
+use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -24,11 +32,11 @@ use crate::support::replies;
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
-type Range = (Item, u8, u8);
+type Stacked = (Item, u8, u8);
 
 struct Case {
     kind: &'static str,
-    drops: &'static [Range],
+    drops: &'static [Stacked],
 }
 
 const CASES: [Case; 5] = [
@@ -73,6 +81,7 @@ fn start(cancelled: bool) -> (PlayServer, Entity) {
     app.add_plugins((
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
+        ServerStateCommandsPlugin,
         VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
@@ -89,7 +98,7 @@ fn start(cancelled: bool) -> (PlayServer, Entity) {
     (server, operator)
 }
 
-fn kill_one(server: &mut PlayServer, operator: Entity, kind: &str) {
+fn kill(server: &mut PlayServer, operator: Entity, kind: &str) {
     replies(
         server,
         operator,
@@ -116,8 +125,8 @@ fn dropped(world: &mut World) -> Vec<(Item, u8)> {
 fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     for case in &CASES {
         let (mut server, operator) = start(false);
-        kill_one(&mut server, operator, case.kind);
-        let dropped = dropped(server.world());
+        kill(&mut server, operator, case.kind);
+        let dropped = dropped(server.world_in(server.dim));
         for &(item, count) in &dropped {
             assert!(
                 case.drops
@@ -138,8 +147,59 @@ fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
 }
 
 #[test]
-fn a_cancelled_drop_spawns_nothing() {
-    let (mut server, operator) = start(true);
-    kill_one(&mut server, operator, "minecraft:chicken");
-    assert_eq!(dropped(server.world()), []);
+fn a_cancelled_drop_and_a_false_game_rule_spawn_nothing() {
+    for (cancelled, setup) in [
+        (true, "gamerule mob_drops true"),
+        (false, "gamerule mob_drops false"),
+    ] {
+        let (mut server, operator) = start(cancelled);
+        replies(&mut server, operator, setup);
+        kill(&mut server, operator, "minecraft:chicken");
+        assert_eq!(dropped(server.world_in(server.dim)), [], "{setup}");
+    }
+}
+
+#[test]
+fn only_a_death_by_a_player_drops_what_needs_a_player() {
+    let (mut server, operator) = start(false);
+    replies(
+        &mut server,
+        operator,
+        "summon minecraft:zombified_piglin 8 64 8",
+    );
+    server.ticks(operator, 2);
+    let dim = server.dim;
+    let world = server.world_in(dim);
+    let mob = world
+        .query_filtered::<Entity, With<Mob>>()
+        .single(world)
+        .unwrap();
+    let player = *world
+        .query_filtered::<&EntityUuid, With<Player>>()
+        .single(world)
+        .unwrap();
+    for (causing, gold) in [(None, false), (Some(player), true)] {
+        let mut source = DamageSource::of(0);
+        source.cause.causing = causing;
+        for death in 0..400 {
+            let position = DVec3::new(
+                f64::from(death % 16),
+                f64::from(64 + death / 256),
+                f64::from(death / 16 % 16),
+            );
+            server
+                .world_in(dim)
+                .resource_mut::<Messages<Died>>()
+                .write(Died {
+                    target: mob,
+                    position,
+                    source,
+                });
+        }
+        server.ticks(operator, 2);
+        let found = dropped(server.world_in(dim))
+            .iter()
+            .any(|&(item, _)| item == Item::GoldIngot);
+        assert_eq!(found, gold, "{causing:?}");
+    }
 }

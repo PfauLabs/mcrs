@@ -606,8 +606,14 @@ at 0, the entity dies. The death occurs one time for each entity. It does these 
    one. `player-attack.md` states the credit.
 2. Change to the dying state. From now on, the entity is not alive.
 3. Send the death event (DMG-DTH-002).
-4. Drop the loot and the experience. Loot is out of scope. `experience.md` states the
-   experience (XP-DRP-001). The drop uses the source of the death and the time since the last hit by a player.
+4. Drop the loot and the experience. `experience.md` states the experience (XP-DRP-001). The
+   drop uses the source of the death and the time since the last hit by a player.
+   - A mob drops the loot table `minecraft:entities/<type>` of its entity type, when the game rule
+     `mob_drops` is true. `mob-animals.md`, ANIM-DROP-001, states the animals.
+   - The table gets the dying entity, the death position, the damage source, the attacking entity,
+     the direct attacking entity and the last damage player. DMG-DEV-005 states the inputs that are
+     absent.
+   - A plugin can change or cancel the stacks of one death before the item entities appear.
 5. Send the entity event 3 to the tracking players (DMG-NET-003).
 6. Set the pose to `dying` (DMG-NET-002).
 
@@ -1009,7 +1015,7 @@ Kind: semantic. Confidence: medium.
 | items: helmets with `damages_helmet` (the amount × 0.75), the wear of armor, the protection of enchantments, the immunity of enchantments, the totem of undying | Out of scope. | DMG-HIT-002, DMG-RED-003, DMG-DTH-001 |
 | the attack of a player, the knockback of an attack, the kill credit, the sweep | `player-attack.md` (ATK-DMG-001 to ATK-DMG-005, ATK-KB-001 to ATK-KB-005, ATK-SWP-001, ATK-SWP-002, ATK-CRD-001 to ATK-CRD-004) | DMG-SRC-002, DMG-HIT-005 |
 | the experience of a death | `experience.md` (XP-DRP-001 to XP-DRP-003) | DMG-DTH-001 step 4 |
-| loot and the drop of equipment | item entities are out of scope; `player-death.md` states the drop of a player (PLD-DRP-001 to PLD-DRP-006) | DMG-DTH-001 step 4 |
+| the drop of equipment by a mob | out of scope; `player-death.md` states the drop of a player (PLD-DRP-001 to PLD-DRP-006) | DMG-DTH-001 step 4 |
 | effects as a system: `resistance`, `absorption`, `fire_resistance`, and the effects that act on a hit | `status-effects.md` (EFX-ACT-001 to EFX-ACT-011) | DMG-RED-002, DMG-RED-004 |
 | fire, lava, drowning, freezing, suffocation, the void and the world border | `environment-damage.md` (ENV-FIR-001 to ENV-BRD-002) | DMG-HIT-001, DMG-PLR-001 |
 | the inside actions that damage: cactus, campfire, sweet berry bush, fire, lava cauldron | `environment-damage.md` (ENV-CTC-001 to ENV-CTC-004) | PHY-RCH-007 |
@@ -1114,6 +1120,25 @@ Kind: semantic. Confidence: medium.
   not 11 at the start of the tick, a differential test compares
   the health after the tick. Else it does not compare the health (DMG-ORD-003). It does not compare the damage type of `damage_event`, the knockback, the
   `hurt_animation` packet or the hurt sound of that tick.
+
+### DMG-DEV-005: Loot inputs that are absent
+
+- **Rule:** DMG-DTH-001 step 4.
+- **Reference:** the loot table of a mob reads more facts of the death and of the world.
+- **Reason:** mcrs does not keep these facts yet. A predicate on an absent value fails
+  (`predicates.md`, PRED-GEN-004).
+  - The equipment is absent. Thus `looting` adds nothing, and a weapon does not cook the meat.
+  - The fire state is absent. Thus the meat drops raw.
+  - The baby state is absent. Thus each mob drops loot as an adult.
+  - The colour and the sheared state of a sheep are absent. Thus a sheep drops no wool.
+  - The player record of `player-attack.md`, ATK-CRD-001, and its time window are absent. The last
+    damage player is present only when a player is the causing entity of the hit that kills.
+  - The blocks, the scores, the command storage, the weather, the clocks and the environment
+    attributes are absent from the roll.
+- **Visible to the client:** yes. The stacks of a death can differ.
+- **Bug reference:** none.
+- **Test:** a differential test of loot uses an adult mob that does not burn, a killer without
+  equipment and no earlier hit by a player. It does not compare the wool.
 
 ## 14. Unresolved
 
