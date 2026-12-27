@@ -1082,16 +1082,18 @@ impl<T: FrameTransform> FrameWriter<T> {
     }
 }
 
+pub type StartFraming<T> = fn(FramingJob<T>) -> Result<(), FramingJob<T>>;
+
 pub struct Framing<T: FrameTransform> {
     pub hook: Option<FrameHook>,
-    pub jobs: Option<flume::Sender<FramingJob<T>>>,
+    pub start: Option<StartFraming<T>>,
 }
 
 impl<T: FrameTransform> Default for Framing<T> {
     fn default() -> Self {
         Self {
             hook: None,
-            jobs: None,
+            start: None,
         }
     }
 }
@@ -1137,6 +1139,10 @@ impl<T: FrameTransform> FramingJob<T> {
             answer,
         };
         (job, framed)
+    }
+
+    pub(crate) fn into_parts(self) -> (Box<FrameWriter<T>>, OutboundBatch) {
+        (self.writer, self.batch)
     }
 
     pub fn run(self) {

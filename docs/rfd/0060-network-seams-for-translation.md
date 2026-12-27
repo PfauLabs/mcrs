@@ -231,7 +231,8 @@ task.
 **Batch of one connection.** The work of a batch is the bytes of the packets that the threshold
 compresses. With a cipher, all bytes of the batch are work, frames that are already made included.
 The writer goes with the batch to the job. The job runs stage 2, the compression, the frame hook and
-the cipher, and gives the writer back.
+the cipher, and gives the writer back. The engine supplies the function that starts a job. Without a
+pool, the function gives the job back, and the writer frames the batch in its network task.
 
 #### The order and the waits
 

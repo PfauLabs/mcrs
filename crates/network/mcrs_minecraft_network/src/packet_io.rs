@@ -9,7 +9,7 @@ use crate::keep_alive::{AnswerCheck, Beat, Heartbeat, heartbeat};
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
     AppendError, FrameBuffers, FrameWriter, FramedBatch, Framing, FramingJob, OutboundBatch,
-    PhaseIds, Stop, TransformLoan, WirePhase, WriterQueue,
+    PhaseIds, StartFraming, Stop, TransformLoan, WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -394,7 +394,7 @@ impl<S> PacketIo<S> {
             },
             signal: Arc::clone(&signal),
             heartbeat,
-            jobs: framing.jobs,
+            start: framing.start,
         };
         let frame_writer = FrameWriter::new(self.enc, self.outbound, transform.clone())
             .with_cipher(self.outbound_cipher)
@@ -967,7 +967,7 @@ struct WriterTask<W, T: FrameTransform> {
     writer: PacedWriter<W>,
     signal: Arc<Notify>,
     heartbeat: Option<Heartbeat>,
-    jobs: Option<flume::Sender<FramingJob<T>>>,
+    start: Option<StartFraming<T>>,
 }
 
 fn spawn_writer<W, T>(
@@ -1053,7 +1053,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         writer,
         signal,
         heartbeat,
-        jobs,
+        start,
     } = task;
     let mut idle = false;
     loop {
@@ -1079,7 +1079,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
         idle = matches!(next, Err(flume::TryRecvError::Empty));
         match next {
             Ok(batch) => {
-                let framed = writer.frame(jobs.as_ref(), frames, batch).await?;
+                let framed = writer.frame(*start, frames, batch).await?;
                 frames = framed.writer;
                 let stop = framed.stop;
                 let stops = stop.is_some();
@@ -1142,29 +1142,27 @@ impl<W: AsyncWrite + Unpin> PacedWriter<W> {
 
     async fn frame<T: FrameTransform>(
         &mut self,
-        jobs: Option<&flume::Sender<FramingJob<T>>>,
+        start: Option<StartFraming<T>>,
         frames: Box<FrameWriter<T>>,
         batch: OutboundBatch,
     ) -> Result<FramedBatch<T>, EndReason> {
-        let jobs = jobs.filter(|_| frames.works_at_least(&batch, POOLED_BYTES));
-        let Some(jobs) = jobs else {
-            let framed = FramedBatch::new(frames, batch);
-            self.count_framed_here(&framed);
-            return Ok(framed);
-        };
-        let (job, answer) = FramingJob::new(frames, batch);
-        let sent = Instant::now();
-        let refused = jobs.try_send(job).err();
-        let is_pooled = refused.is_none();
-        if let Some(refused) = refused {
-            refused.into_inner().run();
-        }
-        let framed = answer.await.map_err(|_| EndReason::Internal)?;
-        if is_pooled {
-            self.count_framed_in_pool(&framed, sent);
+        let start = start.filter(|_| frames.works_at_least(&batch, POOLED_BYTES));
+        let (frames, batch) = if let Some(start) = start {
+            let (job, answer) = FramingJob::new(frames, batch);
+            let sent = Instant::now();
+            match start(job) {
+                Ok(()) => {
+                    let framed = answer.await.map_err(|_| EndReason::Internal)?;
+                    self.count_framed_in_pool(&framed, sent);
+                    return Ok(framed);
+                }
+                Err(refused) => refused.into_parts(),
+            }
         } else {
-            self.count_framed_here(&framed);
-        }
+            (frames, batch)
+        };
+        let framed = FramedBatch::new(frames, batch);
+        self.count_framed_here(&framed);
         Ok(framed)
     }
 
@@ -2119,7 +2117,7 @@ mod tests {
                 Inbound::FromClient,
                 Identity,
                 None,
-                Framing { hook, jobs: None },
+                Framing { hook, start: None },
             );
             connection.announce_compression(CompressionThreshold(64));
             connections.push((connection, peer));
@@ -2576,23 +2574,32 @@ mod tests {
         }
     }
 
-    fn beating(capacity: usize) -> (RawConnection, tokio::io::DuplexStream) {
+    fn piped(
+        capacity: usize,
+        profile: &'static EndpointProfile,
+        own: ConnectionPackets,
+        start: Option<StartFraming<Identity>>,
+    ) -> (RawConnection, tokio::io::DuplexStream) {
         let (stream, peer) = tokio::io::duplex(capacity);
+        let connection = PacketIo::new(stream).into_raw_connection(
+            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
+            profile,
+            Inbound::FromClient,
+            Identity,
+            Some(own),
+            Framing { hook: None, start },
+        );
+        (connection, peer)
+    }
+
+    fn beating(capacity: usize) -> (RawConnection, tokio::io::DuplexStream) {
         let own = ConnectionPackets {
             disconnect: DisconnectBodies::default()
                 .with(CloseClass::Timeout, &timed_out())
                 .unwrap(),
             keep_alive: KeepAliveSource::Connection,
         };
-        let connection = PacketIo::new(stream).into_raw_connection(
-            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
-            EndpointProfile::NATIVE,
-            Inbound::FromClient,
-            Identity,
-            Some(own),
-            Framing::default(),
-        );
-        (connection, peer)
+        piped(capacity, EndpointProfile::NATIVE, own, None)
     }
 
     #[test]
@@ -2715,26 +2722,28 @@ mod tests {
         });
     }
 
-    fn pooled() -> (
-        RawConnection,
-        tokio::io::DuplexStream,
-        flume::Receiver<FramingJob<Identity>>,
-    ) {
-        let (stream, peer) = tokio::io::duplex(64 * 1024);
-        let (jobs, framer) = flume::unbounded();
-        let mut connection = PacketIo::new(stream).into_raw_connection(
-            Peer::Known(SocketAddr::from(([127, 0, 0, 1], 0))),
-            v26_3(),
-            Inbound::FromClient,
-            Identity,
-            Some(login_disconnect(CloseClass::Protocol)),
-            Framing {
-                hook: None,
-                jobs: Some(jobs),
-            },
-        );
+    thread_local! {
+        static HELD: (
+            flume::Sender<FramingJob<Identity>>,
+            flume::Receiver<FramingJob<Identity>>,
+        ) = flume::unbounded();
+    }
+
+    fn hold(job: FramingJob<Identity>) -> Result<(), FramingJob<Identity>> {
+        HELD.with(|(jobs, _)| jobs.try_send(job))
+            .map_err(flume::TrySendError::into_inner)
+    }
+
+    async fn held() -> FramingJob<Identity> {
+        let jobs = HELD.with(|(_, jobs)| jobs.clone());
+        jobs.recv_async().await.unwrap()
+    }
+
+    fn pooled() -> (RawConnection, tokio::io::DuplexStream) {
+        let own = login_disconnect(CloseClass::Protocol);
+        let (mut connection, peer) = piped(64 * 1024, v26_3(), own, Some(hold));
         connection.announce_compression(CompressionThreshold(256));
-        (connection, peer, framer)
+        (connection, peer)
     }
 
     #[test]
@@ -2746,7 +2755,7 @@ mod tests {
         let threshold = CompressionThreshold(256);
         paused_runtime().block_on(async {
             for key in [None, Some(test_key())] {
-                let (mut connection, mut peer, framer) = pooled();
+                let (mut connection, mut peer) = pooled();
                 let mut expected = PacketEncoder::new();
                 if let Some(key) = &key {
                     connection.switch_cipher_outbound(key.clone());
@@ -2772,7 +2781,7 @@ mod tests {
                 expected.append_packet(&last, threshold).unwrap();
                 connection.flush().unwrap();
 
-                framer.recv_async().await.unwrap().run();
+                held().await.run();
                 drop(connection);
 
                 let mut wire = Vec::new();
@@ -2790,12 +2799,12 @@ mod tests {
     #[test]
     fn a_connection_released_during_a_framing_job_still_sends_its_closing_text() {
         paused_runtime().block_on(async {
-            let (mut connection, mut peer, framer) = pooled();
+            let (mut connection, mut peer) = pooled();
             connection
                 .append_records(record_of(2 * POOLED_BYTES), &mut FrameBuffers::default())
                 .unwrap();
             connection.flush().unwrap();
-            let job = framer.recv_async().await.unwrap();
+            let job = held().await;
             connection.close(CloseClass::Protocol);
             Box::new(connection).release();
             tokio::time::sleep(Duration::from_secs(1)).await;

@@ -109,7 +109,6 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             .get_resource_or_init::<TickWake>()
             .pre_game_waker(),
     );
-    let (framing_jobs, jobs) = flume::unbounded();
     let listening = listen(
         ListenSettings {
             address: plugin.address,
@@ -126,7 +125,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             keep_alive: KeepAliveSource::Connection,
             selector: plugin.selector.clone(),
             wake,
-            framing_jobs: Some(framing_jobs),
+            start_framing: Some(start_framing),
             read_mode: plugin.read_mode,
         },
         runtime.handle(),
@@ -148,10 +147,9 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
         app.insert_resource(webtransport);
     }
 
-    let mut pending = Some((listening.accept, jobs));
-    let start_accept_loop = move |runtime: Res<NetworkRuntime>| {
-        if let Some((accept, jobs)) = pending.take() {
-            start_framer(jobs, runtime.handle());
+    let mut pending = Some(listening.accept);
+    let start_accept_loop = move || {
+        if let Some(accept) = pending.take() {
             accept.start();
         }
     };
@@ -166,15 +164,12 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     Ok(())
 }
 
-fn start_framer(jobs: flume::Receiver<FramingJob<Transform>>, runtime: &Handle) {
+fn start_framing(job: FramingJob<Transform>) -> Result<(), FramingJob<Transform>> {
     let Some(pool) = AsyncComputeTaskPool::try_get() else {
-        return;
+        return Err(job);
     };
-    runtime.spawn(async move {
-        while let Ok(job) = jobs.recv_async().await {
-            pool.spawn(async move { job.run() }).detach();
-        }
-    });
+    pool.spawn(async move { job.run() }).detach();
+    Ok(())
 }
 
 #[derive(Resource)]
