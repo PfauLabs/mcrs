@@ -116,9 +116,15 @@ leak or a file count that a skeleton shows before the logic exists.
 
 - An agent runs `cargo nextest run -p <crate>` for its crate once, at the end of its
   step, and `cargo run -p xtask -- commit` once, before its commit.
+- While it works, an agent runs `cargo run -p xtask -- quick`. It lints only the changed
+  crates. It does not check their dependents.
 - An agent that changes the crates, the modules or the public items runs
-  `cargo run -p xtask -- lint` once at the end of its step, in the background. It runs it
-  again after it applies review fixes; a review fix can add a finding.
+  `cargo run -p xtask -- lint` once before the push, in the background. It runs it again
+  after it applies review fixes; a review fix can add a finding.
+- Clippy is not a part of `lint`. An agent does not run clippy while it works.
+- `cargo run -p xtask -- clippy` runs once, before the push. It runs after `lint`, not at the
+  same time.
+- Never run a bare `cargo clippy`. It does not deny warnings.
 - `cargo run -p xtask -- test` runs once, before the push. CI runs the full suite.
 - A run that fails gives one fix and one rerun of the failed tests only.
 
@@ -148,7 +154,7 @@ Files: <paths with the line ranges you already know>.
 Read first: <at most two documents, with section names>.
 Sources: <implementer: the specification only, never the reference; a gap is a question to me.>
 Tests: none, unless this brief names the test to write.
-Check: cargo nextest run -p <crate>, once at the end; cargo run -p xtask -- lint when the step changes crates, modules or public items.
+Check: cargo nextest run -p <crate>, once at the end; cargo run -p xtask -- quick while you work; cargo run -p xtask -- lint once before the push when the step changes crates, modules or public items.
 Done when: <the result that someone can observe>.
 Report: commit, files changed, the tail of the check output, open points.
 ```

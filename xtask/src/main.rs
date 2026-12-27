@@ -97,7 +97,7 @@ fn main() -> ExitCode {
     let mut driver: Option<checks::Outcome> = None;
     for &check in trigger::checks(trigger) {
         let started = Instant::now();
-        let outcome = if check.compiles_workspace() {
+        let outcome = if ctx.needs_lint_driver(check) {
             match driver.get_or_insert_with(|| checks::build_lint_driver(&root)) {
                 Ok(_) => ctx.run(check),
                 Err(problem) => Err(problem.clone()),
@@ -126,7 +126,12 @@ fn main() -> ExitCode {
             }
         }
     }
-    println!("checks: {passed} passed, {failed} failed");
+    let scope_note = if trigger == Trigger::Quick {
+        "; dependents of the changed crates were not checked, cargo run -p xtask -- lint covers them"
+    } else {
+        ""
+    };
+    println!("checks: {passed} passed, {failed} failed{scope_note}");
     if failed == 0 {
         ExitCode::SUCCESS
     } else {
@@ -203,7 +208,7 @@ fn base_ref() -> String {
 }
 
 fn resolve_head(root: &Path, trigger: Trigger) -> Result<Head, String> {
-    if matches!(trigger, Trigger::Edit | Trigger::Commit) {
+    if matches!(trigger, Trigger::Edit | Trigger::Commit | Trigger::Quick) {
         return Ok(Head::Worktree);
     }
     let sha = git::text(root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])

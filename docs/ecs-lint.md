@@ -272,6 +272,7 @@ fixes or expectations in the same pull request.
 ```sh
 scripts/hooks/run-checks lint-driver                     # once, and after each change of lints/
 RUSTC_WRAPPER=chugun cargo check --workspace               # the lints run as part of the check
+cargo run -p xtask -- quick                              # the lints of the changed crates only
 MCRS_LINT_DEBUG=1 cargo check -p <crate>                 # shows each configuration that the model does not resolve
 ```
 
