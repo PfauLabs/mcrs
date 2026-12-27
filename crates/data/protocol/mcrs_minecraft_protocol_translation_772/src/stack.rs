@@ -223,6 +223,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                 continue;
             };
             compound.child_tags.retain(|(name, _)| name != ID);
+            let compound = older_forms(compound, &mut pruned);
             occupants.push((VarInt(id), compound, ticks_in_hive, min_ticks_in_hive));
         }
         self.core.count(pruned);
@@ -244,6 +245,9 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return self.core.remove_later(at);
         };
         compound.child_tags.retain(|(name, _)| name != ID);
+        let mut lost = 0;
+        let compound = older_forms(compound, &mut lost);
+        self.core.count(lost);
         self.core
             .replace(at, input, &(VarInt(id), &compound))
             .map(drop)
@@ -306,6 +310,15 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             }
         }
         .map(drop)
+    }
+}
+
+fn older_forms(compound: NbtCompound, lost: &mut u64) -> NbtCompound {
+    let mut tag = NbtTag::Compound(compound);
+    HOVERS.up_forms(&mut tag, lost);
+    match tag {
+        NbtTag::Compound(compound) => compound,
+        _ => NbtCompound::new(),
     }
 }
 

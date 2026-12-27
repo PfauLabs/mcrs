@@ -16,6 +16,8 @@ use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
 const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const UUID_INTS: usize = 4;
+const ENTITY_DATA: &str = "entity_data";
+const ID: &str = "id";
 
 pub(crate) static HOVERS: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_7),
@@ -34,7 +36,7 @@ pub(crate) static HOVERS: NbtRules = NbtRules {
     key_renames: &KEY_RENAMES,
 };
 
-static CONVERSIONS: [NbtConversion; 2] = [
+static CONVERSIONS: [NbtConversion; 3] = [
     NbtConversion {
         place: Place::Component(DataComponentType::Profile),
         convert: skin_patch,
@@ -42,6 +44,10 @@ static CONVERSIONS: [NbtConversion; 2] = [
     NbtConversion {
         place: Place::Component(DataComponentType::DebugStickState),
         convert: renamed_blocks,
+    },
+    NbtConversion {
+        place: Place::Component(DataComponentType::Bees),
+        convert: typed_occupants,
     },
 ];
 
@@ -91,6 +97,27 @@ fn remove_skin(profile: &mut NbtCompound) -> bool {
         .child_tags
         .retain(|(key, _)| !SKIN_PATCH.contains(&key.as_str()));
     profile.child_tags.len() != listed
+}
+
+fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Step {
+    let NbtTag::List(occupants) = bees else {
+        return Step::Kept;
+    };
+    if hop == Direction::Down {
+        return Step::Kept;
+    }
+    let listed = occupants.len();
+    occupants.retain(|occupant| {
+        matches!(occupant, NbtTag::Compound(occupant) if occupant
+            .get_compound(ENTITY_DATA)
+            .is_some_and(|entity| entity.get_string(ID).is_some()))
+    });
+    match listed.saturating_sub(occupants.len()) {
+        0 => Step::Kept,
+        removed => Step::Changed {
+            lost: removed as u64,
+        },
+    }
 }
 
 fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Step {

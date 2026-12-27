@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as t
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v772::play_serverbound as older;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as newer;
-use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_core::{Counters, Phase};
 use mcrs_minecraft_snbt::parse_tag;
 
 use crate::harness::{Session, counted, encoded, id, var_int};
@@ -125,4 +125,105 @@ fn a_profile_and_typed_entity_data_take_the_1_21_8_forms() {
         );
         assert_eq!(session.counters(), counted(0, 0), "{key}");
     }
+}
+
+fn pruned(count: u64) -> Counters {
+    Counters {
+        pruned: count,
+        ..Counters::default()
+    }
+}
+
+#[test]
+fn a_bee_with_no_entity_id_leaves_the_nbt_going_up() {
+    const TYPED: &str = "{entity_data:{id:\"minecraft:bee\"},ticks_in_hive:5,min_ticks_in_hive:10}";
+    const NO_DATA: &str = "{ticks_in_hive:5,min_ticks_in_hive:10}";
+    const NO_ID: &str = "{entity_data:{Health:1},ticks_in_hive:5,min_ticks_in_hive:10}";
+    let hive = |bees: &str| {
+        format!("{{id:\"minecraft:beehive\",count:1,components:{{\"minecraft:bees\":[{bees}]}}}}")
+    };
+    let locked = |bees: &str| format!("{{components:{{\"minecraft:bees\":[{bees}]}}}}");
+    let named = |bees: &str| {
+        format!(
+            "{{text:\"a\",hover_event:{{action:\"show_item\",id:\"minecraft:beehive\",components:{{\"minecraft:bees\":[{bees}]}}}}}}"
+        )
+    };
+    let stand = |bees: &str| {
+        format!(
+            "{{id:\"minecraft:armor_stand\",equipment:{{head:{}}}}}",
+            hive(bees)
+        )
+    };
+    let mixed = format!("{NO_DATA},{TYPED},{NO_ID}");
+    let nbt = |text: &str| encoded(&parse_tag(text).unwrap());
+    let cases = [
+        (
+            "a lock",
+            "minecraft:chest",
+            "minecraft:lock",
+            locked(&mixed),
+            locked(TYPED),
+        ),
+        (
+            "a hover",
+            "minecraft:stone",
+            "minecraft:custom_name",
+            named(&mixed),
+            named(TYPED),
+        ),
+    ];
+    for (case, item, key, sent, expected) in cases {
+        let mut session = Session::new();
+        let got = session.up(
+            Phase::Game,
+            older::SET_CREATIVE_MODE_SLOT,
+            &creative(stack(772, item, key, &nbt(&sent))),
+        );
+        assert_eq!(
+            got,
+            [(
+                newer::SET_CREATIVE_MODE_SLOT,
+                creative(stack(773, item, key, &nbt(&expected)))
+            )],
+            "{case}"
+        );
+        assert_eq!(session.counters(), pruned(2), "{case}");
+    }
+
+    let typed = |protocol| {
+        var_int(id(
+            protocol,
+            "minecraft:entity_type",
+            "minecraft:armor_stand",
+        ))
+    };
+    let compound = |bees: &str| {
+        let equipment = stand(bees);
+        nbt(&equipment.replacen("id:\"minecraft:armor_stand\",", "", 1))
+    };
+    let mut session = Session::new();
+    let got = session.up(
+        Phase::Game,
+        older::SET_CREATIVE_MODE_SLOT,
+        &creative(stack(
+            772,
+            "minecraft:armor_stand",
+            "minecraft:entity_data",
+            &nbt(&stand(&mixed)),
+        )),
+    );
+    assert_eq!(
+        got,
+        [(
+            newer::SET_CREATIVE_MODE_SLOT,
+            creative(stack(
+                773,
+                "minecraft:armor_stand",
+                "minecraft:entity_data",
+                &[typed(773), compound(TYPED)].concat()
+            ))
+        )],
+        "a stack in entity data"
+    );
+    assert_eq!(session.counters(), pruned(2), "a stack in entity data");
 }
