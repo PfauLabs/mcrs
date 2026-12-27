@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_template_place::reorient;
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 
 #[derive(Clone, Debug)]
 pub struct CompiledMonsterRoom {
@@ -104,7 +104,7 @@ pub fn place_monster_room<W: WorldGenVolume>(
             let chest = reorient(&config.chest_facing, &config.chest_states, site, pos);
             if site.set_unless(&config.cannot_replace, pos, chest) {
                 let loot_seed = site.rng.next_java_long();
-                site.add_block_entity(GeneratedBlockEntity::chest(
+                site.add_block_entity(TypedBlockEntity::chest(
                     pos,
                     mcrs_minecraft_loot::loot_table_keys::CHESTS_SIMPLE_DUNGEON.to_string(),
                     loot_seed,
@@ -118,10 +118,7 @@ pub fn place_monster_room<W: WorldGenVolume>(
     if (placed || site.holds(&config.spawner_states, origin))
         && let Some(mob) = MOBS.get(site.rng.next_i32_bound(4) as usize)
     {
-        site.add_block_entity(GeneratedBlockEntity::mob_spawner(
-            origin,
-            mob.as_static_str(),
-        ));
+        site.add_block_entity(TypedBlockEntity::mob_spawner(origin, mob.as_static_str()));
     }
     true
 }
@@ -154,7 +151,7 @@ pub fn place_bonus_chest<W: WorldGenVolume>(
             }
             site.set(pos, config.chest);
             let loot_seed = site.rng.next_java_long();
-            site.add_block_entity(GeneratedBlockEntity::chest(
+            site.add_block_entity(TypedBlockEntity::chest(
                 pos,
                 mcrs_minecraft_loot::loot_table_keys::CHESTS_SPAWN_BONUS_CHEST.to_string(),
                 loot_seed,
@@ -301,7 +298,7 @@ mod tests {
         let spawner = volume
             .block_entities
             .iter()
-            .find(|entity| matches!(entity, GeneratedBlockEntity::MobSpawner { .. }))
+            .find(|entity| matches!(entity, TypedBlockEntity::MobSpawner { .. }))
             .expect("a monster room always leaves a spawner");
         assert_eq!(spawner.position(), ORIGIN);
         assert_eq!(

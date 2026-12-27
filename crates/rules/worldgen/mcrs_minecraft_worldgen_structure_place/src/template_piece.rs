@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
@@ -35,10 +35,10 @@ pub fn seed_container_loot<W: WorldGenVolume>(
             .ok()
             .flatten()
             .and_then(|entity| match entity {
-                GeneratedBlockEntity::Chest(container)
-                | GeneratedBlockEntity::TrappedChest(container)
-                | GeneratedBlockEntity::Barrel(container)
-                | GeneratedBlockEntity::Dispenser(container) => Some(container),
+                TypedBlockEntity::Chest(container)
+                | TypedBlockEntity::TrappedChest(container)
+                | TypedBlockEntity::Barrel(container)
+                | TypedBlockEntity::Dispenser(container) => Some(container),
                 _ => None,
             });
     if let Some(container) = container {

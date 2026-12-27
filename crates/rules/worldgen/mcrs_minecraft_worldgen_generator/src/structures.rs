@@ -1,7 +1,7 @@
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_biome::DecorationStep;
-use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront};
+use mcrs_minecraft_block_entity::{JigsawFront, TypedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
@@ -531,12 +531,12 @@ pub(crate) fn check_block_entities(
         let Some(nbt) = nbt else { continue };
         let id = nbt.get_string("id");
         if id.is_some_and(|id| {
-            GeneratedBlockEntity::kind_of(id).is_some()
+            TypedBlockEntity::kind_of(id).is_some()
                 || id == BlockEntityType::Jigsaw.as_static_str()
                 || id == BlockEntityType::StructureBlock.as_static_str()
         }) {
             let at = BlockPos::from(IVec3::from(block.pos.map(i32::from)));
-            GeneratedBlockEntity::from_template(nbt, at, None, JigsawFront::default()).map_err(
+            TypedBlockEntity::from_template(nbt, at, None, JigsawFront::default()).map_err(
                 |error| TemplateError::BlockEntity {
                     id: location.clone(),
                     pos: block.pos,

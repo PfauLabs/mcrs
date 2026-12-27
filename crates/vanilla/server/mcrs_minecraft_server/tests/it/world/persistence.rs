@@ -14,7 +14,7 @@ use bevy_math::DVec3;
 use mcrs_engine_store::{BatchRecord, DiskStore};
 use mcrs_minecraft_anvil::StructureStart;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -141,8 +141,8 @@ fn spawn_chest(app: &mut App, label: Entity) {
     host_app::tick(app);
 }
 
-fn chest() -> GeneratedBlockEntity {
-    GeneratedBlockEntity::chest(CHEST, "minecraft:chests/simple_dungeon".to_owned(), 7)
+fn chest() -> TypedBlockEntity {
+    TypedBlockEntity::chest(CHEST, "minecraft:chests/simple_dungeon".to_owned(), 7)
 }
 
 fn chest_is_there(world: &mut World) -> bool {

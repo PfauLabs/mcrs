@@ -1,5 +1,5 @@
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
@@ -125,7 +125,7 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
             };
             site.set(pos, chest);
             let seed = site.rng.next_java_long();
-            site.add_block_entity(GeneratedBlockEntity::chest(
+            site.add_block_entity(TypedBlockEntity::chest(
                 pos,
                 mcrs_minecraft_loot::loot_table_keys::CHESTS_WOODLAND_MANSION.to_string(),
                 seed,

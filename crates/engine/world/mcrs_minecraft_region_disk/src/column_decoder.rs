@@ -5,7 +5,7 @@ use mcrs_minecraft_anvil::{
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront, apply_load_defaults};
+use mcrs_minecraft_block_entity::{JigsawFront, TypedBlockEntity, apply_load_defaults};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::{
     BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
@@ -170,14 +170,14 @@ pub(crate) fn stored(
             continue;
         };
         let front = jigsaw_front(&column, chunk.pos, blocks, &compound);
-        if GeneratedBlockEntity::kind_of(kind.as_static_str()).is_none() {
+        if TypedBlockEntity::kind_of(kind.as_static_str()).is_none() {
             apply_load_defaults(kind, &mut compound, front);
             column.unknown_block_entities.push(compound);
             continue;
         }
         let mut loaded = compound.clone();
         apply_load_defaults(kind, &mut loaded, front);
-        match GeneratedBlockEntity::from_compound(&loaded) {
+        match TypedBlockEntity::from_compound(&loaded) {
             Ok(entity) => column.block_entities.push(entity),
             Err(error) => {
                 tracing::warn!(

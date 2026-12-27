@@ -604,7 +604,7 @@ mod tests {
     use mcrs_engine_store::{ChunkVersion, DiskStore};
     use mcrs_minecraft_anvil::{Chunk, PaletteNames, StoredSection, StoredTick};
     use mcrs_minecraft_biome_file::BiomeFile;
-    use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+    use mcrs_minecraft_block_entity::TypedBlockEntity;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_chunk::{
@@ -908,7 +908,7 @@ mod tests {
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
         chunk.unknown_block_entities.push(raw);
         let spawner =
-            GeneratedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
+            TypedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
         chunk.block_entities.push(spawner);
         chunk.structures = structures;
         chunk.post_processing = vec![vec![5], Vec::new()];

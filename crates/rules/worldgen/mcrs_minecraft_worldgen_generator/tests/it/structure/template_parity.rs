@@ -7,7 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 use bytes::Buf;
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_codec::Holder;
@@ -257,7 +257,7 @@ fn block_name(id: VoxelId) -> Option<&'static str> {
     Some(corpus().owner(corpus_state_of(id)?)?.identifier.as_str())
 }
 
-fn id_of(entity: &GeneratedBlockEntity) -> String {
+fn id_of(entity: &TypedBlockEntity) -> String {
     to_nbt_compound(entity)
         .ok()
         .and_then(|compound| compound.get_string("id").map(str::to_owned))
@@ -368,12 +368,12 @@ pub(crate) fn region(min: BlockPos, max: BlockPos, floor: u8) -> Checked<BoxRegi
 struct Outcome {
     placed: bool,
     writes: Vec<(BlockPos, VoxelId)>,
-    entities: Vec<GeneratedBlockEntity>,
+    entities: Vec<TypedBlockEntity>,
     rng: [i64; 2],
 }
 
 fn entity_fault(label: &str, expected: &DumpPlacement, got: &Outcome) -> Option<String> {
-    let mut ours: Vec<&GeneratedBlockEntity> = got.entities.iter().collect();
+    let mut ours: Vec<&TypedBlockEntity> = got.entities.iter().collect();
     ours.sort_by_key(|entity| entity.position().to_array());
     if ours.len() != expected.entities.len() {
         return Some(format!(
@@ -729,7 +729,7 @@ mod exhaustive {
                 seeded.insert(kind);
             }
         }
-        for id in GeneratedBlockEntity::KINDS
+        for id in TypedBlockEntity::KINDS
             .iter()
             .map(|kind| kind.as_static_str())
         {
@@ -738,14 +738,14 @@ mod exhaustive {
                 "{id} is not a registered block entity type"
             );
             assert_eq!(
-                GeneratedBlockEntity::LOOT_SEEDED_IDS.contains(&id),
+                TypedBlockEntity::LOOT_SEEDED_IDS.contains(&id),
                 seeded.contains(id),
                 "{id}: loot-seeded membership"
             );
         }
         assert_eq!(
             seeded,
-            GeneratedBlockEntity::LOOT_SEEDED_IDS
+            TypedBlockEntity::LOOT_SEEDED_IDS
                 .into_iter()
                 .collect::<BTreeSet<_>>(),
             "every loot-seeded kind is listed, described or not"

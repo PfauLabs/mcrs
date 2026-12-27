@@ -11,8 +11,8 @@ use mcrs_minecraft_resource::rl;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
-    BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, GeneratedBlockEntity,
-    HopperData, JigsawFront, Joint, SavedItem, SignText, Text, Uuid, VaultConfig,
+    BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, JigsawFront,
+    Joint, SavedItem, SignText, Text, TypedBlockEntity, Uuid, VaultConfig,
 };
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
@@ -88,8 +88,8 @@ fn sign_text(text: &str) -> SignText {
     clippy::too_many_lines,
     reason = "lists one block entity of every kind with its own field values"
 )]
-fn one_of_each() -> Vec<GeneratedBlockEntity> {
-    use GeneratedBlockEntity::*;
+fn one_of_each() -> Vec<TypedBlockEntity> {
+    use TypedBlockEntity::*;
     let mut sherds = NbtCompound::new();
     sherds.put_string("back", "minecraft:brick".to_owned());
     let mut profile = NbtCompound::new();
@@ -258,7 +258,7 @@ fn one_of_each() -> Vec<GeneratedBlockEntity> {
             listener: fresh_listener(),
             components: None,
         },
-        GeneratedBlockEntity::mob_spawner(POS, "minecraft:zombie"),
+        TypedBlockEntity::mob_spawner(POS, "minecraft:zombie"),
         TrialSpawner {
             x: 1,
             y: -2,
@@ -299,14 +299,14 @@ fn one_of_each() -> Vec<GeneratedBlockEntity> {
 #[test]
 fn every_kind_round_trips_and_is_named_by_its_id() {
     let all = one_of_each();
-    assert_eq!(all.len(), GeneratedBlockEntity::KINDS.len());
+    assert_eq!(all.len(), TypedBlockEntity::KINDS.len());
     for entity in all {
         let compound = to_nbt_compound(&entity).unwrap();
         let id = compound.get_string("id").unwrap();
         assert_eq!(entity.position(), POS);
         assert_eq!(entity.kind().as_static_str(), id);
         assert_eq!(
-            GeneratedBlockEntity::from_compound(&compound).unwrap(),
+            TypedBlockEntity::from_compound(&compound).unwrap(),
             entity,
             "{id}"
         );
@@ -323,7 +323,7 @@ fn an_end_gateway_writes_its_exit_portal_as_an_int_array_and_defaults_its_age() 
         exit_portal: Some([5, 6, 7]),
         exact_teleport: false,
     };
-    let written = to_nbt_compound(&GeneratedBlockEntity::EndGateway(gateway)).unwrap();
+    let written = to_nbt_compound(&TypedBlockEntity::EndGateway(gateway)).unwrap();
     assert_eq!(
         written.get("exit_portal"),
         Some(&NbtTag::IntArray(vec![5, 6, 7]))
@@ -333,8 +333,7 @@ fn an_end_gateway_writes_its_exit_portal_as_an_int_array_and_defaults_its_age() 
     for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
         compound.put_int(axis, value);
     }
-    let Ok(GeneratedBlockEntity::EndGateway(read)) = GeneratedBlockEntity::from_compound(&compound)
-    else {
+    let Ok(TypedBlockEntity::EndGateway(read)) = TypedBlockEntity::from_compound(&compound) else {
         panic!("an end gateway");
     };
     assert_eq!((read.age, read.exit_portal), (0, None));
@@ -347,11 +346,11 @@ fn a_sign_without_texts_reads_them_as_blank() {
     for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
         compound.put_int(axis, value);
     }
-    let Ok(GeneratedBlockEntity::Sign {
+    let Ok(TypedBlockEntity::Sign {
         front_text,
         back_text,
         ..
-    }) = GeneratedBlockEntity::from_compound(&compound)
+    }) = TypedBlockEntity::from_compound(&compound)
     else {
         panic!("a sign");
     };
@@ -374,7 +373,7 @@ fn template_chest(with_table: bool) -> NbtCompound {
 
 #[test]
 fn a_template_chest_takes_the_placement_seed_only_beside_a_table() {
-    let seeded = GeneratedBlockEntity::from_template(
+    let seeded = TypedBlockEntity::from_template(
         &template_chest(true),
         POS,
         Some(77),
@@ -384,13 +383,13 @@ fn a_template_chest_takes_the_placement_seed_only_beside_a_table() {
     .unwrap();
     assert_eq!(
         seeded,
-        GeneratedBlockEntity::chest(
+        TypedBlockEntity::chest(
             POS,
             "minecraft:chests/village/village_armorer".to_owned(),
             77
         )
     );
-    let unseeded = GeneratedBlockEntity::from_template(
+    let unseeded = TypedBlockEntity::from_template(
         &template_chest(false),
         POS,
         Some(77),
@@ -412,12 +411,12 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
         ..container(loot)
     };
     let hopper = |data: ContainerData| {
-        GeneratedBlockEntity::Hopper(HopperData {
+        TypedBlockEntity::Hopper(HopperData {
             container: data,
             transfer_cooldown: -1,
         })
     };
-    let campfire = GeneratedBlockEntity::Campfire {
+    let campfire = TypedBlockEntity::Campfire {
         x: 1,
         y: -2,
         z: 3,
@@ -427,13 +426,13 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
         components: None,
     };
     let cases = [
-        ("chest", GeneratedBlockEntity::Chest(empty(None)), true),
+        ("chest", TypedBlockEntity::Chest(empty(None)), true),
         (
             "chest with table",
-            GeneratedBlockEntity::Chest(empty(table)),
+            TypedBlockEntity::Chest(empty(table)),
             false,
         ),
-        ("barrel", GeneratedBlockEntity::Barrel(empty(None)), true),
+        ("barrel", TypedBlockEntity::Barrel(empty(None)), true),
         ("hopper", hopper(empty(None)), true),
         ("hopper with table", hopper(empty(table)), false),
         (
@@ -442,10 +441,10 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
             false,
         ),
         ("campfire", campfire, true),
-        ("furnace", GeneratedBlockEntity::Furnace(furnace()), true),
+        ("furnace", TypedBlockEntity::Furnace(furnace()), true),
         (
             "chest with items",
-            GeneratedBlockEntity::Chest(container(table)),
+            TypedBlockEntity::Chest(container(table)),
             false,
         ),
     ];
@@ -458,7 +457,7 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
             loot_table_seed: 5,
             ..container(loot)
         };
-        let saved = to_nbt_compound(&GeneratedBlockEntity::Chest(seeded)).unwrap();
+        let saved = to_nbt_compound(&TypedBlockEntity::Chest(seeded)).unwrap();
         assert_eq!(saved.get("LootTableSeed").is_some(), has_seed, "{loot:?}");
     }
 }
@@ -500,14 +499,14 @@ fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:structure_block".to_owned());
     assert_eq!(
-        GeneratedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default()).unwrap(),
+        TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default()).unwrap(),
         None
     );
-    assert!(GeneratedBlockEntity::wants_loot_seed(&template_chest(true)));
+    assert!(TypedBlockEntity::wants_loot_seed(&template_chest(true)));
     let mut brushable = NbtCompound::new();
     brushable.put_string("id", "minecraft:brushable_block".to_owned());
-    assert!(!GeneratedBlockEntity::wants_loot_seed(&brushable));
-    assert!(!GeneratedBlockEntity::wants_loot_seed(&nbt));
+    assert!(!TypedBlockEntity::wants_loot_seed(&brushable));
+    assert!(!TypedBlockEntity::wants_loot_seed(&nbt));
 }
 
 #[test]
@@ -516,10 +515,10 @@ fn short_timers_load_as_ints_and_save_as_ints() {
     nbt.put_string("id", "minecraft:furnace".to_owned());
     nbt.put_short("cooking_time_spent", 12);
     nbt.put_byte("lit_total_time", 3);
-    let entity = GeneratedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
+    let entity = TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
         .unwrap()
         .unwrap();
-    let GeneratedBlockEntity::Furnace(data) = &entity else {
+    let TypedBlockEntity::Furnace(data) = &entity else {
         panic!("a furnace");
     };
     assert_eq!(data.cooking_time_spent, 12);
@@ -541,20 +540,20 @@ fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:banner".to_owned());
     nbt.put_component("CustomName", literal);
-    let banner = GeneratedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
+    let banner = TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
         .unwrap()
         .unwrap();
-    let GeneratedBlockEntity::Banner { custom_name, .. } = &banner else {
+    let TypedBlockEntity::Banner { custom_name, .. } = &banner else {
         panic!("a banner");
     };
     assert_eq!(custom_name, &Some(Text::Plain("a".to_owned())));
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "minecraft:banner".to_owned());
     nbt.put_component("CustomName", styled.clone());
-    let banner = GeneratedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
+    let banner = TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
         .unwrap()
         .unwrap();
-    let GeneratedBlockEntity::Banner { custom_name, .. } = &banner else {
+    let TypedBlockEntity::Banner { custom_name, .. } = &banner else {
         panic!("a banner");
     };
     assert_eq!(
@@ -572,11 +571,11 @@ fn defaults_fill_what_a_template_omits() {
     let load = |id: &str| {
         let mut nbt = NbtCompound::new();
         nbt.put_string("id", id.to_owned());
-        GeneratedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
+        TypedBlockEntity::from_template(&nbt, POS, None, JigsawFront::default())
             .unwrap()
             .unwrap()
     };
-    let GeneratedBlockEntity::BrewingStand {
+    let TypedBlockEntity::BrewingStand {
         total_brew_time,
         total_fuel,
         speed_multiplier,
@@ -589,7 +588,7 @@ fn defaults_fill_what_a_template_omits() {
         (total_brew_time, total_fuel, speed_multiplier),
         (400, 20, 1.0)
     );
-    let GeneratedBlockEntity::SculkSensor { listener, .. } = load("minecraft:sculk_sensor") else {
+    let TypedBlockEntity::SculkSensor { listener, .. } = load("minecraft:sculk_sensor") else {
         panic!("a sensor");
     };
     assert_eq!(listener, fresh_listener());
@@ -598,7 +597,7 @@ fn defaults_fill_what_a_template_omits() {
         Some(&NbtTag::Long(-1))
     );
     let vault = load("minecraft:vault");
-    let GeneratedBlockEntity::Vault { config, .. } = &vault else {
+    let TypedBlockEntity::Vault { config, .. } = &vault else {
         panic!("a vault");
     };
     assert_eq!(config, &VaultConfig::default());
@@ -614,11 +613,11 @@ fn defaults_fill_what_a_template_omits() {
         saved.get("shared_data"),
         Some(&NbtTag::Compound(NbtCompound::new()))
     );
-    let GeneratedBlockEntity::Hopper(hopper) = load("minecraft:hopper") else {
+    let TypedBlockEntity::Hopper(hopper) = load("minecraft:hopper") else {
         panic!("a hopper");
     };
     assert_eq!(hopper.transfer_cooldown, -1);
-    let GeneratedBlockEntity::MobSpawner {
+    let TypedBlockEntity::MobSpawner {
         delay,
         max_spawn_delay,
         spawn_data,
@@ -636,7 +635,7 @@ fn a_sign_drops_filtered_messages_equal_to_its_messages() {
     front.filtered_messages = Some(front.messages.clone());
     let mut back = sign_text("shown");
     back.filtered_messages = Some(sign_text("hidden").messages);
-    let sign = GeneratedBlockEntity::Sign {
+    let sign = TypedBlockEntity::Sign {
         x: 0,
         y: 0,
         z: 0,
@@ -649,11 +648,11 @@ fn a_sign_drops_filtered_messages_equal_to_its_messages() {
     let compound = to_nbt_compound(&sign).unwrap();
     assert_eq!(compound.get("is_waxed"), Some(&NbtTag::Byte(0)));
     assert!(compound.get("allow_op_features").is_none());
-    let GeneratedBlockEntity::Sign {
+    let TypedBlockEntity::Sign {
         front_text,
         back_text,
         ..
-    } = GeneratedBlockEntity::from_template(&compound, POS, None, JigsawFront::default())
+    } = TypedBlockEntity::from_template(&compound, POS, None, JigsawFront::default())
         .unwrap()
         .unwrap()
     else {
@@ -686,7 +685,7 @@ fn a_saved_item_list_is_kept_as_written() {
         chest.put_int(axis, value);
     }
     chest.put("Items", items.clone());
-    let read = GeneratedBlockEntity::from_compound(&chest).unwrap();
+    let read = TypedBlockEntity::from_compound(&chest).unwrap();
     let written = to_nbt_compound(&read).unwrap();
     let only_items = |tag: Option<&NbtTag>| {
         let mut compound = NbtCompound::new();

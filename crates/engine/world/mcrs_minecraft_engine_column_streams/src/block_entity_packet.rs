@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{
-    GeneratedBlockEntity, TrialSpawnerPhase, client_data, has_update_packet,
+    TrialSpawnerPhase, TypedBlockEntity, client_data, has_update_packet,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_item_shape::{NameLookup, NoNames};
@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEntityData
 use mcrs_voxel::BlockStateId;
 
 pub fn packet_entry(
-    entry: &GeneratedBlockEntity,
+    entry: &TypedBlockEntity,
     state: BlockStateId,
     blocks: &Blocks,
     names: Option<&impl NameLookup>,
@@ -29,7 +29,7 @@ pub fn packet_entry(
 }
 
 pub fn block_entity_update(
-    entry: &GeneratedBlockEntity,
+    entry: &TypedBlockEntity,
     state: BlockStateId,
     blocks: &Blocks,
 ) -> Result<Option<ClientboundBlockEntityData>, mcrs_minecraft_nbt::Error> {
@@ -47,7 +47,7 @@ pub fn block_entity_update(
 }
 
 fn data_for_client(
-    entry: &GeneratedBlockEntity,
+    entry: &TypedBlockEntity,
     state: BlockStateId,
     blocks: &Blocks,
     names: Option<&impl NameLookup>,

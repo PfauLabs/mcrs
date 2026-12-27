@@ -1,7 +1,7 @@
 use bevy_app::App;
 use bevy_ecs::prelude::*;
 use mcrs_command_reader::DoubleArgument;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, NbtPathArgument, NbtPathValue, Selector,
@@ -339,7 +339,7 @@ fn floor_to_int(value: f64) -> i32 {
 }
 
 pub(crate) fn saved_data(
-    entry: &GeneratedBlockEntity,
+    entry: &TypedBlockEntity,
 ) -> Result<NbtCompound, mcrs_minecraft_nbt::Error> {
     let mut compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry)?;
     if compound.get("components").is_none() {

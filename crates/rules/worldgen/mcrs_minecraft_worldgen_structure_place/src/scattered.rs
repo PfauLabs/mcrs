@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
@@ -53,7 +53,7 @@ impl DesertPyramidBlocks {
                 return;
             }
             site.set(pos, self.suspicious_sand);
-            site.add_block_entity(GeneratedBlockEntity::BrushableBlock {
+            site.add_block_entity(TypedBlockEntity::BrushableBlock {
                 x: pos.x,
                 y: pos.y,
                 z: pos.z,

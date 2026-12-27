@@ -38,7 +38,7 @@ fn air_id() -> String {
 
 #[data_value(registry = mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
-pub enum GeneratedBlockEntity {
+pub enum TypedBlockEntity {
     Beehive {
         x: i32,
         y: i32,
@@ -376,7 +376,7 @@ fn spawner_spawn_range() -> i16 {
     4
 }
 
-impl GeneratedBlockEntity {
+impl TypedBlockEntity {
     pub fn kind_of(id: &str) -> Option<BlockEntityType> {
         BlockEntityType::read(id).filter(|kind| Self::KINDS.contains(kind))
     }
@@ -395,38 +395,36 @@ impl GeneratedBlockEntity {
 
     pub fn position(&self) -> BlockPos {
         match self {
-            GeneratedBlockEntity::Beehive { x, y, z, .. }
-            | GeneratedBlockEntity::BrewingStand { x, y, z, .. }
-            | GeneratedBlockEntity::Campfire { x, y, z, .. }
-            | GeneratedBlockEntity::Comparator { x, y, z, .. }
-            | GeneratedBlockEntity::Bell { x, y, z, .. }
-            | GeneratedBlockEntity::EnderChest { x, y, z, .. }
-            | GeneratedBlockEntity::CopperGolemStatue { x, y, z, .. }
-            | GeneratedBlockEntity::Lectern { x, y, z, .. }
-            | GeneratedBlockEntity::Jigsaw { x, y, z, .. }
-            | GeneratedBlockEntity::CreakingHeart { x, y, z, .. }
-            | GeneratedBlockEntity::DecoratedPot { x, y, z, .. }
-            | GeneratedBlockEntity::BrushableBlock { x, y, z, .. }
-            | GeneratedBlockEntity::Banner { x, y, z, .. }
-            | GeneratedBlockEntity::Sign { x, y, z, .. }
-            | GeneratedBlockEntity::Skull { x, y, z, .. }
-            | GeneratedBlockEntity::SculkSensor { x, y, z, .. }
-            | GeneratedBlockEntity::MobSpawner { x, y, z, .. }
-            | GeneratedBlockEntity::TrialSpawner { x, y, z, .. }
-            | GeneratedBlockEntity::Vault { x, y, z, .. } => BlockPos::new(*x, *y, *z),
-            GeneratedBlockEntity::Chest(c)
-            | GeneratedBlockEntity::TrappedChest(c)
-            | GeneratedBlockEntity::Barrel(c)
-            | GeneratedBlockEntity::Dispenser(c) => BlockPos::new(c.x, c.y, c.z),
-            GeneratedBlockEntity::Hopper(h) => {
+            TypedBlockEntity::Beehive { x, y, z, .. }
+            | TypedBlockEntity::BrewingStand { x, y, z, .. }
+            | TypedBlockEntity::Campfire { x, y, z, .. }
+            | TypedBlockEntity::Comparator { x, y, z, .. }
+            | TypedBlockEntity::Bell { x, y, z, .. }
+            | TypedBlockEntity::EnderChest { x, y, z, .. }
+            | TypedBlockEntity::CopperGolemStatue { x, y, z, .. }
+            | TypedBlockEntity::Lectern { x, y, z, .. }
+            | TypedBlockEntity::Jigsaw { x, y, z, .. }
+            | TypedBlockEntity::CreakingHeart { x, y, z, .. }
+            | TypedBlockEntity::DecoratedPot { x, y, z, .. }
+            | TypedBlockEntity::BrushableBlock { x, y, z, .. }
+            | TypedBlockEntity::Banner { x, y, z, .. }
+            | TypedBlockEntity::Sign { x, y, z, .. }
+            | TypedBlockEntity::Skull { x, y, z, .. }
+            | TypedBlockEntity::SculkSensor { x, y, z, .. }
+            | TypedBlockEntity::MobSpawner { x, y, z, .. }
+            | TypedBlockEntity::TrialSpawner { x, y, z, .. }
+            | TypedBlockEntity::Vault { x, y, z, .. } => BlockPos::new(*x, *y, *z),
+            TypedBlockEntity::Chest(c)
+            | TypedBlockEntity::TrappedChest(c)
+            | TypedBlockEntity::Barrel(c)
+            | TypedBlockEntity::Dispenser(c) => BlockPos::new(c.x, c.y, c.z),
+            TypedBlockEntity::Hopper(h) => {
                 BlockPos::new(h.container.x, h.container.y, h.container.z)
             }
-            GeneratedBlockEntity::Furnace(f)
-            | GeneratedBlockEntity::BlastFurnace(f)
-            | GeneratedBlockEntity::Smoker(f) => BlockPos::new(f.x, f.y, f.z),
-            GeneratedBlockEntity::EndGateway(gateway) => {
-                BlockPos::new(gateway.x, gateway.y, gateway.z)
-            }
+            TypedBlockEntity::Furnace(f)
+            | TypedBlockEntity::BlastFurnace(f)
+            | TypedBlockEntity::Smoker(f) => BlockPos::new(f.x, f.y, f.z),
+            TypedBlockEntity::EndGateway(gateway) => BlockPos::new(gateway.x, gateway.y, gateway.z),
         }
     }
 
@@ -462,7 +460,7 @@ impl GeneratedBlockEntity {
         }
         apply_load_defaults(kind, &mut compound, front);
         let mut entity = Self::from_compound(&compound)?;
-        if let GeneratedBlockEntity::Sign {
+        if let TypedBlockEntity::Sign {
             front_text,
             back_text,
             ..
@@ -478,13 +476,13 @@ impl GeneratedBlockEntity {
     }
 
     pub fn chest(pos: BlockPos, loot_table: String, loot_table_seed: i64) -> Self {
-        GeneratedBlockEntity::Chest(ContainerData::looted(pos, loot_table, loot_table_seed))
+        TypedBlockEntity::Chest(ContainerData::looted(pos, loot_table, loot_table_seed))
     }
 
     pub fn mob_spawner(pos: BlockPos, entity_id: &str) -> Self {
         let mut entity = NbtCompound::new();
         entity.put_string("id", entity_id.to_owned());
-        GeneratedBlockEntity::MobSpawner {
+        TypedBlockEntity::MobSpawner {
             x: pos.x,
             y: pos.y,
             z: pos.z,

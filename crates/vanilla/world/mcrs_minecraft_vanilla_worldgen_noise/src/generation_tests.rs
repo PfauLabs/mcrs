@@ -11,7 +11,7 @@ use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots, register_pack_sources};
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
@@ -1603,7 +1603,7 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
                         cave_spider_spawner |= stored.block_entities.iter().any(|entity| {
                             matches!(
                                 entity,
-                                GeneratedBlockEntity::MobSpawner { spawn_data: Some(data), .. }
+                                TypedBlockEntity::MobSpawner { spawn_data: Some(data), .. }
                                     if data.entity.get_string("id") == Some("minecraft:cave_spider")
                             )
                         });

@@ -68,7 +68,7 @@ fn bee_tables() -> Checked<FeatureTables> {
 
 #[test]
 fn a_generated_bee_nest_carries_its_occupants() -> Checked {
-    use mcrs_minecraft_block_entity::{BEE_MIN_TICKS_IN_HIVE, GeneratedBlockEntity};
+    use mcrs_minecraft_block_entity::{BEE_MIN_TICKS_IN_HIVE, TypedBlockEntity};
 
     let (ctx, _) = dimension_over("minecraft:plains", Arc::new(bee_tables()?), 4242);
 
@@ -79,7 +79,7 @@ fn a_generated_bee_nest_carries_its_occupants() -> Checked {
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),
     )?;
-    let nests: Vec<GeneratedBlockEntity> = region
+    let nests: Vec<TypedBlockEntity> = region
         .values()
         .flat_map(|merged| merged.block_entities.iter().cloned())
         .collect();
@@ -88,7 +88,7 @@ fn a_generated_bee_nest_carries_its_occupants() -> Checked {
         "nine columns of a tree whose beehive always fires produced no nest"
     );
     for nest in &nests {
-        let GeneratedBlockEntity::Beehive { bees, .. } = nest else {
+        let TypedBlockEntity::Beehive { bees, .. } = nest else {
             panic!("the decorator writes a beehive");
         };
         assert!(
