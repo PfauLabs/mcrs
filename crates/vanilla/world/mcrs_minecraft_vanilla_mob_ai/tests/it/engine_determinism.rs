@@ -67,7 +67,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 15_498_215_322_268_072_521;
+const SHORT_GOLDEN: u64 = 9_885_851_698_259_523_447;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -168,7 +168,7 @@ impl Run {
         let mut scene = TestScene::new(HALF_TILES, 0, 0, 1);
         scene
             .app
-            .add_plugins(MobAiPlugin::new(ai_for, PANIC_CAUSES));
+            .add_plugins(MobAiPlugin::new(ai_for).with_panic_causes(PANIC_CAUSES));
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<A>::new([CACTUS]));
         world.insert_resource(WorldSeed(42));
@@ -406,8 +406,8 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     scene
         .app
-        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(watched).with_panic_causes(PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(second_ai).with_panic_causes(PANIC_CAUSES))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
@@ -436,7 +436,7 @@ fn a_host_without_a_world_seed_still_thinks() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     scene
         .app
-        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(watched).with_panic_causes(PANIC_CAUSES))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
     for tick in 1..=3 {
@@ -453,7 +453,7 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     scene
         .app
-        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(watched).with_panic_causes(PANIC_CAUSES))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, true);

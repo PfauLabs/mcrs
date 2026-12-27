@@ -54,7 +54,7 @@ fn run_errands(mut mobs: Query<(&mut Errand, &mut MobGoals, &mut Navigation)>) {
 }
 
 fn pig_minds(app: &mut App) {
-    app.add_plugins(MobAiPlugin::new(pig_mind, PANIC_CAUSES));
+    app.add_plugins(MobAiPlugin::new(pig_mind).with_panic_causes(PANIC_CAUSES));
 }
 
 fn scene(minds: fn(&mut App), flags: ControlFlags) -> (Errands, Entity) {

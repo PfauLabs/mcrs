@@ -8,6 +8,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
 
 use crate::alert_mobs::TargetAlert;
+use crate::anger_mobs::UniversalAngerSpread;
 
 pub(crate) type OrderedRequest = (EntityUuid, usize, AttackTargetRequest);
 
@@ -15,6 +16,7 @@ pub(crate) type OrderedRequest = (EntityUuid, usize, AttackTargetRequest);
 pub(crate) struct TargetOutbox {
     requests: Vec<OrderedRequest>,
     alerts: Vec<TargetAlert>,
+    spreads: Vec<UniversalAngerSpread>,
 }
 
 impl TargetOutbox {
@@ -23,7 +25,17 @@ impl TargetOutbox {
             self.request(mob, key, intent.target());
         }
         if let Some(alert) = intents.alert {
-            self.alerts.push(TargetAlert { mob, alert });
+            self.alerts.push(TargetAlert {
+                mob,
+                attacker: alert.attacker,
+                range: alert.range,
+            });
+        }
+        if let Some(anger) = intents.universal_anger {
+            self.spreads.push(UniversalAngerSpread {
+                mob,
+                others_within: anger.others_within,
+            });
         }
     }
 
@@ -41,9 +53,11 @@ impl TargetOutbox {
         &mut self,
         requests: &mut Vec<OrderedRequest>,
         alerts: &mut MessageWriter<TargetAlert>,
+        spreads: &mut MessageWriter<UniversalAngerSpread>,
     ) {
         requests.append(&mut self.requests);
         alerts.write_batch(self.alerts.drain(..));
+        spreads.write_batch(self.spreads.drain(..));
     }
 }
 

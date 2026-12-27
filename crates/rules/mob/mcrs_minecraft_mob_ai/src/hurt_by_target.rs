@@ -2,6 +2,7 @@ use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_view::AlertIntent;
 use mcrs_minecraft_mob_view::Intents;
 
@@ -35,7 +36,16 @@ impl HurtByTarget {
             .hurt_by
             .filter(|hurt_by| hurt_by.tick != self.kept_attack_time)
             .and_then(|hurt_by| turn.world.candidate(hurt_by.attacker))
-            .filter(|attacker| combat_test(turn.view, turn.combat.difficulty, attacker, None))
+            .filter(|attacker| {
+                !(turn.combat.universal_anger && attacker.kind == EntityType::Player)
+                    && combat_test(
+                        turn.view.key,
+                        turn.view.position,
+                        turn.combat.difficulty,
+                        attacker,
+                        None,
+                    )
+            })
             .map(|attacker| attacker.key);
         self.attacker.is_some()
     }

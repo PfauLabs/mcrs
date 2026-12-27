@@ -15,10 +15,10 @@ use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_player::ArmourSlot;
+use mcrs_minecraft_mob_ai::CandidateState;
 use mcrs_minecraft_mob_ai::Concealment;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
-use mcrs_minecraft_mob_ai::TargetFlags;
 use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
@@ -44,7 +44,7 @@ pub(crate) type PlayerItem<'a> = <PlayerData as QueryData>::Item<'a, 'a>;
 impl AiPlayers<'_, '_, '_> {
     pub(crate) fn qualified_within(&self, position: DVec3, reach: f64) -> bool {
         self.0.iter().any(|(_, _, transform, mode, health, ..)| {
-            candidate_flags(mode, player_alive(health)).is_qualified()
+            candidate_state(mode, player_alive(health)).is_qualified()
                 && transform.translation.distance_squared(position) < reach * reach
         })
     }
@@ -64,7 +64,7 @@ pub(crate) fn player_row(
         key: *uuid,
         position: transform.translation,
         eye_height: shape.dimensions().eye_height,
-        flags: candidate_flags(mode, player_alive(health)),
+        state: candidate_state(mode, player_alive(health)),
         visibility: visibility(shift.is_some_and(|shift| shift.0), effects, slots),
         vehicle: None,
     }
@@ -95,21 +95,21 @@ fn player_alive(health: Option<&Health>) -> bool {
     health.is_none_or(Health::has_health)
 }
 
-pub(crate) fn candidate_flags(mode: Option<&PlayerGameMode>, alive: bool) -> TargetFlags {
+pub(crate) fn candidate_state(mode: Option<&PlayerGameMode>, alive: bool) -> CandidateState {
     let alive = if alive {
-        TargetFlags::ALIVE
+        CandidateState::ALIVE
     } else {
-        TargetFlags::NONE
+        CandidateState::NONE
     };
     let Some(&PlayerGameMode(mode)) = mode else {
         return alive;
     };
-    let mut flags = alive;
+    let mut state = alive;
     if Abilities::new(mode).invulnerable {
-        flags = flags.union(TargetFlags::INVULNERABLE);
+        state = state.union(CandidateState::INVULNERABLE);
     }
     if mode == GameMode::Spectator {
-        flags = flags.union(TargetFlags::SPECTATOR);
+        state = state.union(CandidateState::SPECTATOR);
     }
-    flags
+    state
 }

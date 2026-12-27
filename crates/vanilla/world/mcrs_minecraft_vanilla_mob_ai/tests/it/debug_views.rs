@@ -54,7 +54,7 @@ fn scene() -> Errands {
     app.add_plugins((
         EntityMotionReplicationPlugin,
         MobDebugPlugin,
-        MobAiPlugin::new(pig_mind, PANIC_CAUSES),
+        MobAiPlugin::new(pig_mind).with_panic_causes(PANIC_CAUSES),
     ));
     let plugins = app
         .world_mut()

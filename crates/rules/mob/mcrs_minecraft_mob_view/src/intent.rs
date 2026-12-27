@@ -9,6 +9,7 @@ pub struct Intents {
     pub panic: Option<Panic>,
     pub target: Option<TargetIntent>,
     pub alert: Option<AlertIntent>,
+    pub universal_anger: Option<UniversalAngerIntent>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +32,11 @@ impl TargetIntent {
 pub struct AlertIntent {
     pub attacker: EntityUuid,
     pub range: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UniversalAngerIntent {
+    pub others_within: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

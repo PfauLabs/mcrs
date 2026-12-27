@@ -887,22 +887,15 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Reference:** the save keeps both. A load restores them.
 - **Visible to the client:** yes. A mob that was angry is calm after a load.
 
-### CGOAL-DEV-005: No universal anger
-
-- **Rule:** CGOAL-HURT-002, CGOAL-RESET-ANGER-004, CGOAL-RESET-ANGER-005.
-- **Reference:** the game rule `universal_anger` changes the start of the hurt-by goal and the
-  "angry at" test. A target goal resets the anger of mobs.
-- **Deviation:** the server does not read the game rule. The reset goal is absent.
-- **Visible to the client:** yes, when the game rule is true.
-
 ### CGOAL-DEV-006: A goal drops a target that another writer set
 
 - **Rule:** CGOAL-NEAR-003.
 - **Reference:** the continue condition reads the attack target. Thus a goal continues with a target
   that another writer set.
 - **Deviation:** a goal stops when the stored target is not the target that the goal set. The
-  non-tame variant (CGOAL-NEAR-007) is the exception: it does not read the stored target. The stop
-  action of each goal clears only its own target (RFD 86).
+  non-tame variant (CGOAL-NEAR-007) is the exception: it reads the stored target only at its first
+  evaluation after the start, to find a refused change. The stop action of each goal clears only its
+  own target (RFD 86).
 - **Visible to the client:** yes. A mob can select a different target.
 
 ### CGOAL-DEV-007: No head item that lowers the visibility

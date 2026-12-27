@@ -59,6 +59,13 @@ type Change = (Option<EntityUuid>, Option<EntityUuid>, bool);
 #[derive(Resource, Default)]
 struct Changes(Vec<Change>);
 
+struct Case {
+    hunting: bool,
+    refused: Option<EntityUuid>,
+    changes: Vec<Change>,
+    held: [Option<EntityUuid>; 2],
+}
+
 fn wolf_ai(entity_type: EntityType) -> Option<WolfGoals> {
     (entity_type == EntityType::Wolf).then(WolfGoals::default)
 }
@@ -76,7 +83,7 @@ impl Scene {
         let mut scene = TestScene::new(2, 0, 0, 1);
         scene
             .app
-            .add_plugins(MobAiPlugin::new(wolf_ai, PANIC_CAUSES));
+            .add_plugins(MobAiPlugin::new(wolf_ai).with_panic_causes(PANIC_CAUSES));
         let attacker_at = DVec3::new(4.5, f64::from(FLOOR), 4.5);
         let attacker = match attacker {
             Attacker::Pig => spawn_mob(&mut scene, ATTACKER, EntityType::Pig, attacker_at),
@@ -315,27 +322,48 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
     let attacker = Some(EntityUuid::from_u128(ATTACKER));
     let prey = Some(EntityUuid::from_u128(PREY));
     let cases = [
-        (
-            false,
-            false,
-            vec![(None, attacker, false)],
-            [attacker, attacker],
-        ),
-        (false, true, vec![(None, attacker, true)], [None, None]),
-        (
-            true,
-            false,
-            vec![(None, prey, false), (prey, attacker, false)],
-            [attacker, prey],
-        ),
-        (
-            true,
-            true,
-            vec![(None, prey, false), (prey, attacker, true)],
-            [prey, prey],
-        ),
+        Case {
+            hunting: false,
+            refused: None,
+            changes: vec![(None, attacker, false)],
+            held: [attacker, attacker],
+        },
+        Case {
+            hunting: false,
+            refused: attacker,
+            changes: vec![(None, attacker, true)],
+            held: [None, None],
+        },
+        Case {
+            hunting: true,
+            refused: None,
+            changes: vec![(None, prey, false), (prey, attacker, false)],
+            held: [attacker, prey],
+        },
+        Case {
+            hunting: true,
+            refused: attacker,
+            changes: vec![(None, prey, false), (prey, attacker, true)],
+            held: [prey, prey],
+        },
+        Case {
+            hunting: true,
+            refused: prey,
+            changes: vec![
+                (None, prey, true),
+                (None, prey, false),
+                (prey, attacker, false),
+            ],
+            held: [attacker, prey],
+        },
     ];
-    for (hunting, refused, expected, held) in cases {
+    for Case {
+        hunting,
+        refused,
+        changes: expected,
+        held,
+    } in cases
+    {
         let mut scene = Scene::new(Attacker::Pig);
         if hunting {
             let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
@@ -347,7 +375,8 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
                 if change.mob != struck {
                     return;
                 }
-                if refused && change.to == Some(EntityUuid::from_u128(ATTACKER)) {
+                let first = changes.0.iter().all(|&(_, _, cancelled)| !cancelled);
+                if first && refused.is_some() && change.to == refused {
                     change.event_mut().cancelled = true;
                 }
                 changes.0.push((change.from, change.to, change.cancelled));
@@ -361,12 +390,12 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
         assert_eq!(
             changes.as_slice(),
             expected.as_slice(),
-            "hunting {hunting} refused {refused}"
+            "hunting {hunting} refused {refused:?}"
         );
         assert_eq!(
             scene.targets().get(..2),
             Some(held.as_slice()),
-            "hunting {hunting} refused {refused}"
+            "hunting {hunting} refused {refused:?}"
         );
     }
 }

@@ -15,8 +15,8 @@ pub struct VanillaMobAiPlugin;
 impl Plugin for VanillaMobAiPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(PathCostsPlugin);
-        app.add_dimension_plugin(MobAiPlugin::new(vanilla_ai, PANIC_CAUSES));
-        app.add_dimension_plugin(MobAiPlugin::new(wild_wolf_ai, PANIC_CAUSES));
+        app.add_dimension_plugin(MobAiPlugin::new(vanilla_ai).with_panic_causes(PANIC_CAUSES));
+        app.add_dimension_plugin(MobAiPlugin::new(wild_wolf_ai).with_panic_causes(PANIC_CAUSES));
     }
 }
 

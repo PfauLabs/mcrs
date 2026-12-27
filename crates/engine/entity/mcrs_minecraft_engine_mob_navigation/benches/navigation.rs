@@ -37,7 +37,7 @@ fn crowd(searches: usize) -> (Errands, Vec<Entity>) {
     errands
         .scene
         .app
-        .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(still_ai).with_panic_causes(PANIC_CAUSES))
         .insert_resource(PathBudget {
             nodes_per_tick: searches * PIG_NODES,
         });

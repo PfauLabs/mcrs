@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
+use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::OnGround;
@@ -75,14 +76,23 @@ impl SensesItem<'_, '_> {
         })
     }
 
-    pub(crate) fn combat_facts(&self, sensed: &Sensed<'_>, difficulty: Difficulty) -> CombatFacts {
+    pub(crate) fn combat_facts(
+        &self,
+        sensed: &Sensed<'_>,
+        difficulty: Difficulty,
+        universal_anger: bool,
+        game_time: u64,
+    ) -> CombatFacts {
         CombatFacts {
             bounds: Aabb::of_entity(sensed.position, sensed.width, sensed.height),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             difficulty,
             attack_target: self.attack_target.get(),
             hurt_by: self.hurt_by.copied(),
-            angry_at: self.anger.and_then(|anger| anger.target),
+            angry_at: self.anger.map_or(AngryAt::Nobody, |anger| {
+                anger.angry_at(universal_anger, game_time)
+            }),
+            universal_anger,
         }
     }
 }

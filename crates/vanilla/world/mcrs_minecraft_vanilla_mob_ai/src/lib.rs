@@ -17,5 +17,8 @@ pub use goal_names::LOOK_AROUND;
 pub use goal_names::LOOK_AT_PLAYER;
 pub use goal_names::PANIC;
 pub use goal_names::STROLL;
+pub use idle_goals::IDLE_RULES;
+pub use idle_goals::IdleGoal;
+pub use idle_goals::IdleGoals;
 pub use vanilla_mob_ai_plugin::VanillaMobAiPlugin;
 pub use wolf_goals::WolfGoals;
