@@ -11,7 +11,6 @@ use serde::de::{
     self, DeserializeSeed, Deserializer, IgnoredAny, IntoDeserializer, MapAccess, SeqAccess,
     Visitor,
 };
-use serde_json::Value as Json;
 
 use crate::error::KeysError;
 
@@ -148,8 +147,8 @@ impl ShapeFile {
             | (Meaning::None | Meaning::Default, true) => false,
             (Meaning::Default, false) => {
                 let constant = match &row.default {
-                    Some(Json::Object(_)) => false,
-                    Some(Json::String(_)) => !matches!(
+                    Some(StatedDefault::Object) => false,
+                    Some(StatedDefault::Text) => !matches!(
                         self.resolve(shape)?,
                         Node::Entry(_) | Node::EntryOrInline(_)
                     ),
@@ -336,12 +335,64 @@ enum Meaning {
     OtherForm,
 }
 
+enum StatedDefault {
+    Object,
+    Text,
+    Other,
+}
+
+impl<'de> Deserialize<'de> for StatedDefault {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(StatedDefaultVisitor)
+    }
+}
+
+struct StatedDefaultVisitor;
+
+impl<'de> Visitor<'de> for StatedDefaultVisitor {
+    type Value = StatedDefault;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a default value")
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_i64<E: de::Error>(self, _: i64) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_u64<E: de::Error>(self, _: u64) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_f64<E: de::Error>(self, _: f64) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_str<E: de::Error>(self, _: &str) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Text)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<StatedDefault, A::Error> {
+        while seq.next_element::<IgnoredAny>()?.is_some() {}
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<StatedDefault, A::Error> {
+        while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+        Ok(StatedDefault::Object)
+    }
+}
+
 #[derive(Deserialize)]
 struct AbsentRow {
     #[serde(flatten)]
     place: RowPlace,
     absent: Meaning,
-    default: Option<Json>,
+    default: Option<StatedDefault>,
 }
 
 #[derive(Deserialize)]
