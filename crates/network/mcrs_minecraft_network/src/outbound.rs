@@ -287,10 +287,8 @@ impl<T: FrameTransform> WriterQueue<T> {
         self.transform.run_form(run, subjects)
     }
 
-    pub(crate) fn clone_transform(&self) -> T {
-        let mut transform = self.transform.clone();
-        transform.set_tally(&T::Tally::default());
-        transform
+    pub(crate) fn transform_mut(&mut self) -> &mut T {
+        &mut self.transform
     }
 
     pub(crate) fn add_tally(&mut self, change: &T::Tally) {

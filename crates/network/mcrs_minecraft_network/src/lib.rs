@@ -23,9 +23,7 @@ pub use std::time::Instant;
 pub use web_time::Instant;
 
 pub use crate::certificate_hash_error::CertificateHashError;
-pub use crate::frame_jobs::{
-    FrameJob, FrameJobs, FrameMaker, FrameTask, MadeFrames, PlannedFrames,
-};
+pub use crate::frame_jobs::{FrameJobs, FrameTask, MadeFrames, PlannedForms, TransformRequest};
 pub use crate::frame_output::{CompressedFrame, FrameBody, FrameHook};
 pub use crate::join_error::JoinError;
 pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
@@ -38,7 +36,7 @@ pub use crate::session_end::{
     ConnectionPackets, DisconnectBodies, EndReason, KeepAliveSource, SendError,
 };
 pub use crate::shared_frames::{
-    PacketKey, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedFramesSize,
+    FrameUse, PacketKey, Recipients, SharedAppend, SharedBlocks, SharedFrames, SharedFramesSize,
 };
 pub use crate::traffic::{PoolWork, Traffic, TrafficMeter};
 #[cfg(not(target_family = "wasm"))]

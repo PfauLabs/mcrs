@@ -107,14 +107,17 @@ The frame module of `mcrs_minecraft_protocol` holds two traits.
   each pass does first. Thus such work delays a tick by one dispatch at most.
 
   When a packet has an error that each recipient of the form meets, the cache keeps the reason of
-  the end. A frame task that stops without a result is such an error. The append ends the
-  session with this reason and returns `FrameFailed`. The bridge counts the failure. When only the
+  the end. A frame task that stops without a result is such an error for each form of that task. A
+  form of the same packet in another task does not fail. The append ends the
+  session with this reason and returns `FrameUse::Failed`. The bridge counts the failure. When only the
   translation for all recipients is not possible, the packet goes unframed to its connection, and
   the transform of that connection translates it.
 
-  A login or a respawn can change the form of the columns behind it. When the cache has no form for
-  such a column, the write phase stops the queue before the column. The dispatch then plans the
-  column for the new form and continues the queue.
+  A login or a respawn can change the form of the packets behind it. Such a packet is a barrier of
+  the plan. The visit phase plans a queue up to the barrier, and the write phase stops behind it.
+  The same dispatch then does its four phases again for the queues that stopped there. The packets
+  behind a barrier thus get their forms from the new level. Superseded on 2026-12-27: the visit
+  phase planned the full queue, and the write phase stopped before a column that had no form.
 
   For a packet with a head for each connection, the form sees the head only. A form promises that the
   output is the unchanged packet for each head.
@@ -263,7 +266,8 @@ pool, the function gives the job back, and the writer frames the batch in its ne
 
 #### The memory of a queue that waits
 
-A queue counts the bytes of its entries behind the frame. When these bytes and the unsent bytes of
+A queue counts the bytes of its entries from the frame to its end. The visit phase states the bytes
+of an entry when it plans the entry. When these bytes and the unsent bytes of
 the connection are larger than 256 MiB, the bridge ends the connection. This is the limit of a slow
 socket. When the peer left, the queue goes.
 
@@ -575,4 +579,5 @@ longer matches. Adds the life of a shared frame and the equal packets.
 
 2026-12-27: adds "Compression on the background pool". The compression leaves the tick and the
 dispatch. The limit of 512 KiB for each dispatch and the frame phase on the compute pool are
-superseded.
+superseded. A login or a respawn is a barrier of the plan of a queue. A frame task that stops
+without a result fails only its own forms.

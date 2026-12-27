@@ -76,8 +76,22 @@ impl QueuedPacket {
             Self::Encoded(encoded) => encoded.packet.len(),
             Self::Column(packet) => packet.unpacked_len(),
             Self::Run(run) => run.records.len(),
-            _ => 0,
+            Self::Records(chunks) => chunks.iter().map(Bytes::len).sum(),
+            Self::PlayerChat(body) => body.len(),
+            Self::Disconnect { reason, .. } => reason.as_ref().map_or(0, Bytes::len),
+            Self::Payload(_) | Self::Crowd(_) => 0,
         }
+    }
+
+    pub(crate) fn begins_level(&self) -> bool {
+        matches!(
+            self,
+            Self::Payload(PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_))
+        )
+    }
+
+    pub(crate) fn is_barrier(&self) -> bool {
+        self.begins_level() || matches!(self, Self::Disconnect { .. })
     }
 
     pub fn kind(&self) -> PacketKind {

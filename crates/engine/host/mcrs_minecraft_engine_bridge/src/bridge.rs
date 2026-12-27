@@ -25,13 +25,19 @@ pub struct PendingConnections {
 }
 
 pub(crate) struct OpenFrames {
-    pub(crate) sources: Vec<PacketKey>,
+    pub(crate) forms: PlannedForms<Transform>,
     pub(crate) task: WakingTask<MadeFrames<Transform>>,
 }
 
 impl PendingConnections {
     pub fn take_scenery(&mut self) -> Option<Vec<(PlayerSession, SceneryReport)>> {
         (!self.scenery.is_empty()).then(|| mem::take(&mut self.scenery))
+    }
+
+    fn list(&mut self, connection: Entity, queue: &OutboundQueue) {
+        if !queue.has_unplanned() {
+            self.connections.push(connection);
+        }
     }
 
     fn report(&mut self, session: PlayerSession, report: SceneryReport) {
@@ -72,9 +78,7 @@ pub(crate) fn release_scenery(
         if let Some(connection) = connection
             && let Ok(mut queue) = queues.get_mut(connection)
         {
-            if !queue.has_uncounted() {
-                pending.connections.push(connection);
-            }
+            pending.list(connection, &queue);
             queue.release(join, part);
         }
     }
@@ -101,7 +105,7 @@ pub fn run_outbound_flush(world: &mut World) {
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind, WakingTask};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
-use mcrs_minecraft_network::{MadeFrames, PacketKey, SharedFrames};
+use mcrs_minecraft_network::{MadeFrames, PacketKey, PlannedForms, SharedFrames};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::frame::{PacketLife, Subjects};
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, write_raw_record, write_record};
@@ -471,21 +475,16 @@ fn push_to_connection(
         pending.report(session, SceneryReport::Held { place, bytes });
         queue.hold_scenery(place, packet);
         if queue.is_scenery_full() {
-            if !queue.has_uncounted() {
-                pending.connections.push(connection);
-            }
+            pending.list(connection, &queue);
             queue.release_all();
         }
         return;
     }
-    if !queue.has_uncounted() {
-        pending.connections.push(connection);
-    }
+    pending.list(connection, &queue);
     if matches!(packet, QueuedPacket::Disconnect { .. }) {
         pending.leaving.insert(connection);
     }
-    if let QueuedPacket::Payload(PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_)) = packet
-    {
+    if packet.begins_level() {
         let join = queue.begin_join();
         pending.report(session, SceneryReport::Joined { join });
     }

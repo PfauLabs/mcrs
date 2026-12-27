@@ -38,7 +38,7 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{
-    FrameBuffers, FrameJobs, FrameMaker, Framing, Inbound, Peer, RawConnection, Recipients,
+    FrameBuffers, FrameJobs, FrameUse, Framing, Inbound, Peer, RawConnection, Recipients,
     SharedAppend, SharedFrames, TransformLoan,
 };
 use mcrs_minecraft_profile::ProfileProperties;
@@ -601,19 +601,13 @@ fn made_frames(
     let mut frames = SharedFrames::default();
     frames.count(recipients);
     let mut jobs = FrameJobs::default();
-    jobs.plan(&mut frames);
-    let mut maker = FrameMaker::default();
-    for job in jobs.at_once() {
-        let lender = usize::try_from(job.lender()).unwrap();
-        connections[lender].0.make_frame(job, &mut maker);
-    }
-    jobs.settle(&mut frames);
-    for mut planned in jobs.tasks(1) {
-        for (lender, transform) in planned.task.transforms() {
-            let lender = usize::try_from(lender).unwrap();
-            *transform = Some(connections[lender].0.clone_transform());
-        }
-        planned.task.run().settle(&mut frames);
+    let tasks = jobs.start(&mut frames, 1, |lender, request| {
+        let lender = usize::try_from(lender).unwrap();
+        connections[lender].0.serve(request);
+    });
+    for mut task in tasks {
+        let forms = task.take_forms();
+        frames.end_task(&forms, Some(task.run()));
     }
     frames
 }
@@ -658,9 +652,8 @@ async fn received(packets: &[Vec<u8>], as_run: bool) -> (Vec<Received>, Vec<Shar
             appends.push(append.unwrap());
         } else {
             for packet in &packets {
-                connection
-                    .append_shared(packet, &frames, &mut buffers)
-                    .unwrap();
+                let append = connection.append_shared(packet, &frames, &mut buffers);
+                assert_ne!(append.unwrap(), SharedAppend::Waits);
             }
         }
         connection.flush().unwrap();
@@ -700,7 +693,8 @@ fn holds(bytes: &[u8], needle: &[u8]) -> bool {
 
 #[test]
 fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
-    use SharedAppend::{Framed, Unframed};
+    const FRAMED: SharedAppend = SharedAppend::Appended(FrameUse::Framed);
+    const UNFRAMED: SharedAppend = SharedAppend::Appended(FrameUse::Unframed);
 
     struct Case {
         name: &'static str,
@@ -709,8 +703,8 @@ fn a_run_reaches_older_clients_as_its_packets_one_at_a_time() {
         dropped: u64,
         hover_key_of_769: Option<&'static str>,
     }
-    let shared = [Framed, Framed, Framed, Framed, Framed, Framed, Unframed];
-    let alone = [Unframed; 7];
+    let shared = [FRAMED, FRAMED, FRAMED, FRAMED, FRAMED, FRAMED, UNFRAMED];
+    let alone = [UNFRAMED; 7];
     let cases = [
         Case {
             name: "chat that no hop rewrites",

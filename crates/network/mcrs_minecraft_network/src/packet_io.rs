@@ -1,4 +1,4 @@
-use crate::frame_jobs::{FrameJob, FrameMaker};
+use crate::frame_jobs::TransformRequest;
 use crate::frame_output::{POOLED_BYTES, packet_id};
 use crate::inbound;
 use crate::inbound::InboundReceiver;
@@ -14,8 +14,8 @@ use crate::outbound::{
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
 use crate::shared_frames::{
-    FormState, FrameTarget, MadeForm, Recipients, SharedAppend, SharedBlocks, SharedFrames,
-    SharedShape,
+    FormState, FrameTarget, FrameUse, MadeForm, NoFrame, Recipients, SharedAppend, SharedBlocks,
+    SharedFrames, SharedShape,
 };
 use crate::traffic::{LinkState, count};
 #[cfg(not(target_family = "wasm"))]
@@ -1694,19 +1694,8 @@ impl<T: FrameTransform> RawConnection<T> {
         loan.end(&mut self.queue);
     }
 
-    #[must_use]
-    pub fn clone_transform(&self) -> T {
-        self.queue.clone_transform()
-    }
-
-    pub fn make_frame(&mut self, job: &mut FrameJob<T>, maker: &mut FrameMaker<T>)
-    where
-        T: Default,
-    {
-        let mut loan = TransformLoan::of(job.lender());
-        self.lend_transform(&mut loan);
-        job.make_at_once(loan.transform(), maker);
-        self.end_loan(&mut loan);
+    pub fn serve(&mut self, request: TransformRequest<'_, T>) {
+        request.serve(self.queue.transform_mut());
     }
 
     fn frame_target(&self, packet: &[u8]) -> Option<FrameTarget<T::SharedForm>> {
@@ -1738,8 +1727,7 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let target = self.frame_target(packet);
-        let append = self.reuse(packet, target, frames);
-        if append != SharedAppend::Unframed {
+        if let Some(append) = self.reuse(packet, None, target, frames) {
             return Ok(append);
         }
         let translation = self.queue.translate_shared(packet, buffers);
@@ -1749,7 +1737,7 @@ impl<T: FrameTransform> RawConnection<T> {
             Translated::Unchanged => self.queue.append_shared(packet.clone()),
             Translated::Written => self.queue.append_translated(output),
         }
-        Ok(append)
+        Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 
     fn sends_packed(target: &FrameTarget<T::SharedForm>, packet: &PackedPacket) -> bool {
@@ -1773,12 +1761,6 @@ impl<T: FrameTransform> RawConnection<T> {
         true
     }
 
-    #[must_use]
-    pub fn is_unplanned(&self, packet: &PackedPacket, frames: &SharedFrames<T>) -> bool {
-        self.frame_target(&packet.head())
-            .is_some_and(|target| frames.is_unplanned(packet.bytes(), &target))
-    }
-
     pub fn append_packed(
         &mut self,
         packet: &PackedPacket,
@@ -1792,14 +1774,10 @@ impl<T: FrameTransform> RawConnection<T> {
             && Self::sends_packed(target, packet)
         {
             self.queue.append_frame(packet.bytes().clone(), id);
-            return Ok(SharedAppend::Framed);
+            return Ok(SharedAppend::Appended(FrameUse::Framed));
         }
-        let append = self.reuse(packet.bytes(), target, frames);
-        if append != SharedAppend::Unframed {
+        if let Some(append) = self.reuse(packet.bytes(), None, target, frames) {
             return Ok(append);
-        }
-        if self.is_unplanned(packet, frames) {
-            return Ok(SharedAppend::Unplanned);
         }
         let unpacked = packet
             .unpack(unpacker)
@@ -1807,28 +1785,35 @@ impl<T: FrameTransform> RawConnection<T> {
         let appended = self.queue.append_packed(unpacked, buffers);
         self.forward_inbound_fact();
         appended.map_err(|error| self.refuse_append(error))?;
-        Ok(append)
+        Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 
     fn reuse(
         &mut self,
         source: &Bytes,
+        head: Option<PacketHead>,
         target: Option<FrameTarget<T::SharedForm>>,
         frames: &SharedFrames<T>,
-    ) -> SharedAppend {
-        let found = match target.and_then(|target| frames.find(source, &target)) {
-            Some(FormState::Ready(MadeForm::Frames(found))) => found,
-            Some(FormState::Making) => return SharedAppend::Making,
-            Some(&FormState::Failed(reason)) => {
-                self.end_by(reason);
-                return SharedAppend::FrameFailed;
-            }
-            _ => return SharedAppend::Unframed,
+    ) -> Option<SharedAppend> {
+        let end = match frames.find(source, &target?)? {
+            FormState::Unmade => return None,
+            FormState::Making => return Some(SharedAppend::Waits),
+            FormState::Ended(end) => end,
         };
-        self.queue.add_tally(&found.change);
-        self.forward_inbound_fact();
-        self.queue.append_framed(found);
-        SharedAppend::Framed
+        match end {
+            Ok(MadeForm::Frames(found)) => {
+                self.queue.add_tally(&found.change);
+                self.forward_inbound_fact();
+                self.queue.append_framed(found);
+            }
+            Ok(MadeForm::Body(found)) => self.queue.append_shared_body(head?, found.clone()),
+            Err(NoFrame::Refused) => return None,
+            &Err(NoFrame::Failed(reason)) => {
+                self.end_by(reason);
+                return Some(SharedAppend::Appended(FrameUse::Failed));
+            }
+        }
+        Some(SharedAppend::Appended(FrameUse::Framed))
     }
 
     fn run_target(&self, run: &[u8], subjects: Subjects) -> Option<FrameTarget<T::SharedForm>> {
@@ -1862,15 +1847,14 @@ impl<T: FrameTransform> RawConnection<T> {
     ) -> Result<SharedAppend, SendError> {
         self.open()?;
         let target = self.run_target(run, subjects);
-        let append = self.reuse(run, target, frames);
-        if append != SharedAppend::Unframed {
+        if let Some(append) = self.reuse(run, None, target, frames) {
             return Ok(append);
         }
         let translation = self.queue.translate(run.clone(), subjects, buffers);
         self.forward_inbound_fact();
         let records = translation.map_err(|fault| self.end_by_transform(fault))?;
         self.queue.append_translated_records(records);
-        Ok(append)
+        Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 
     pub fn add_headed_recipient(
@@ -1901,22 +1885,13 @@ impl<T: FrameTransform> RawConnection<T> {
         let target = compresses
             .then(|| self.frame_target(head.bytes()))
             .flatten();
-        match target.and_then(|target| frames.find(body, &target)) {
-            Some(FormState::Ready(MadeForm::Body(found))) => {
-                self.queue.append_shared_body(head, found.clone());
-                return Ok(SharedAppend::Framed);
-            }
-            Some(FormState::Making) => return Ok(SharedAppend::Making),
-            Some(&FormState::Failed(reason)) => {
-                self.end_by(reason);
-                return Ok(SharedAppend::FrameFailed);
-            }
-            _ => {}
+        if let Some(append) = self.reuse(body, Some(head), target, frames) {
+            return Ok(append);
         }
         let written = self.queue.write_headed(&head, body, buffers);
         self.forward_inbound_fact();
         written.map_err(|error| self.refuse_append(error))?;
-        Ok(SharedAppend::Unframed)
+        Ok(SharedAppend::Appended(FrameUse::Unframed))
     }
 
     #[must_use]
@@ -2062,13 +2037,9 @@ mod tests {
         let mut frames = SharedFrames::default();
         frames.count(recipients);
         let mut jobs = FrameJobs::default();
-        jobs.plan(&mut frames);
-        for job in jobs.at_once() {
-            lender.make_frame(job, &mut FrameMaker::default());
-        }
-        jobs.settle(&mut frames);
-        for planned in jobs.tasks(1) {
-            planned.task.run().settle(&mut frames);
+        for mut task in jobs.start(&mut frames, 1, |_, request| lender.serve(request)) {
+            let forms = task.take_forms();
+            frames.end_task(&forms, Some(task.run()));
         }
         frames
     }
@@ -2086,8 +2057,14 @@ mod tests {
 
     #[test]
     fn a_shared_packet_reaches_the_frame_stage_of_a_transform_that_has_one() {
-        assert_eq!(shared_append::<Identity>(), SharedAppend::Framed);
-        assert_eq!(shared_append::<FrameStage>(), SharedAppend::Unframed);
+        assert_eq!(
+            shared_append::<Identity>(),
+            SharedAppend::Appended(FrameUse::Framed)
+        );
+        assert_eq!(
+            shared_append::<FrameStage>(),
+            SharedAppend::Appended(FrameUse::Unframed)
+        );
     }
 
     #[derive(Debug, PartialEq)]
@@ -2189,7 +2166,7 @@ mod tests {
                     let (alone, _) = sent_to_two(packets, hook, None).await;
                     let (run, appends) = sent_to_two(packets, hook, Some(*subjects)).await;
                     assert_eq!(run, alone, "{subjects:?}, hooked: {}", hook.is_some());
-                    assert_eq!(appends, [SharedAppend::Framed; 2]);
+                    assert_eq!(appends, [SharedAppend::Appended(FrameUse::Framed); 2]);
                 }
             }
         });

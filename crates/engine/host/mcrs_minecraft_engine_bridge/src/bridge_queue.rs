@@ -6,7 +6,7 @@ use bevy_ecs::component::Component;
 use crate::held_scenery::{HeldScenery, ReleasedPart, SceneryKind, SceneryPlace};
 use crate::player_chat_index::PlayerChatIndex;
 use crate::queued_packet::QueuedPacket;
-use mcrs_minecraft_engine_bus::{BatchNumber, PacketPayload};
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_network::PacketKey;
 use mcrs_minecraft_protocol::frame::PacketHead;
 
@@ -18,25 +18,36 @@ pub struct OutboundQueue {
     scenery: HeldScenery,
     chat_index: PlayerChatIndex,
     write_time: Duration,
-    counted: usize,
+    planned: usize,
     work: usize,
-    held: usize,
-    held_bytes: usize,
-    held_batches: VecDeque<BatchNumber>,
+    planned_bytes: usize,
 }
 
-struct QueueEntry {
-    packet: QueuedPacket,
-    work: u32,
-    held_bytes: u32,
+pub(crate) struct QueueEntry {
+    pub(crate) packet: QueuedPacket,
+    pub(crate) cost: PacketCost,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct PacketCost {
+    pub(crate) work: u32,
+    pub(crate) bytes: u32,
+}
+
+impl PacketCost {
+    pub(crate) fn new(work: usize, bytes: usize) -> Self {
+        Self {
+            work: u32::try_from(work).unwrap_or(u32::MAX),
+            bytes: u32::try_from(bytes).unwrap_or(u32::MAX),
+        }
+    }
 }
 
 impl From<QueuedPacket> for QueueEntry {
     fn from(packet: QueuedPacket) -> Self {
         Self {
             packet,
-            work: 0,
-            held_bytes: 0,
+            cost: PacketCost::default(),
         }
     }
 }
@@ -51,30 +62,29 @@ impl OutboundQueue {
         (!matches!(packet, QueuedPacket::Disconnect { .. })).then_some(packet)
     }
 
-    pub(crate) fn pop_packet(&mut self) -> Option<QueuedPacket> {
+    pub(crate) fn next_planned(&self) -> Option<&QueuedPacket> {
+        self.next_packet().filter(|_| self.planned > 0)
+    }
+
+    pub(crate) fn pop_packet(&mut self) -> Option<QueueEntry> {
         self.next_packet()?;
-        let QueueEntry {
-            packet,
-            work,
-            held_bytes,
-        } = self.packets.pop_front()?;
-        self.work = self.work.saturating_sub(work as usize);
-        self.held_bytes = self.held_bytes.saturating_sub(held_bytes as usize);
-        if self.held > 0 && matches!(packet, QueuedPacket::Crowd(_)) {
-            self.held_batches.pop_front();
-        }
-        self.counted = self.counted.saturating_sub(1);
-        self.held = self.held.saturating_sub(1);
-        Some(packet)
+        let entry = self.packets.pop_front()?;
+        self.work = self.work.saturating_sub(entry.cost.work as usize);
+        self.planned_bytes = self.planned_bytes.saturating_sub(entry.cost.bytes as usize);
+        self.planned = self.planned.saturating_sub(1);
+        Some(entry)
     }
 
     pub(crate) fn waits_for(&self) -> Option<PacketKey> {
-        self.next_packet()?.source().map(PacketKey::of)
+        self.next_planned()?.source().map(PacketKey::of)
     }
 
     pub(crate) fn end_with_kick(&mut self) -> Option<QueuedPacket> {
         let kick = self.packets.pop_front();
         self.packets.clear();
+        self.planned = 0;
+        self.work = 0;
+        self.planned_bytes = 0;
         self.finish_write();
         kick.map(|entry| entry.packet)
     }
@@ -137,52 +147,45 @@ impl OutboundQueue {
         self.packets.is_empty()
     }
 
-    pub(crate) fn has_uncounted(&self) -> bool {
-        self.packets.len() > self.counted
+    pub(crate) fn has_unplanned(&self) -> bool {
+        self.packets.len() > self.planned
     }
 
-    pub(crate) fn count_new(&mut self, work_of: impl FnMut(&QueuedPacket) -> Option<usize>) {
-        let packets = self.packets.iter_mut().skip(self.counted);
-        let works = packets.scan(work_of, |work_of, entry| {
-            let work = work_of(&entry.packet)?;
-            entry.work = u32::try_from(work).unwrap_or(u32::MAX);
-            Some(entry.work as usize)
-        });
-        self.work = works.fold(self.work, usize::saturating_add);
-        self.counted = self.packets.len();
+    pub(crate) fn plan(&mut self, mut cost_of: impl FnMut(&QueuedPacket) -> PacketCost) {
+        let last = self.planned.checked_sub(1);
+        let last = last.and_then(|last| self.packets.get(last));
+        if last.is_some_and(|last| last.packet.is_barrier()) {
+            return;
+        }
+        for entry in self.packets.iter_mut().skip(self.planned) {
+            entry.cost = cost_of(&entry.packet);
+            self.work = self.work.saturating_add(entry.cost.work as usize);
+            self.planned_bytes = self.planned_bytes.saturating_add(entry.cost.bytes as usize);
+            self.planned = self.planned.saturating_add(1);
+            if entry.packet.is_barrier() {
+                break;
+            }
+        }
     }
 
     pub(crate) fn work(&self) -> usize {
         self.work
     }
 
-    pub(crate) fn held_bytes(&self) -> usize {
-        self.held_bytes
-    }
-
-    pub(crate) fn held_batches(&self) -> impl Iterator<Item = BatchNumber> {
-        self.held_batches.iter().copied()
-    }
-
-    pub(crate) fn hold_behind_frame(&mut self, bytes_of: impl Fn(&QueuedPacket) -> usize) {
-        for entry in self.packets.iter_mut().skip(self.held) {
-            let bytes = size_of::<QueueEntry>().saturating_add(bytes_of(&entry.packet));
-            entry.held_bytes = u32::try_from(bytes).unwrap_or(u32::MAX);
-            self.held_bytes = self.held_bytes.saturating_add(entry.held_bytes as usize);
-            if let QueuedPacket::Crowd(picks) = &entry.packet {
-                self.held_batches.push_back(picks.batch);
-            }
+    pub(crate) fn held_bytes(&self, bytes_of: impl Fn(&QueuedPacket) -> usize) -> usize {
+        if self.planned == 0 {
+            return 0;
         }
-        self.held = self.packets.len();
+        let entries = self.packets.len().saturating_mul(size_of::<QueueEntry>());
+        let unplanned = self.iter().skip(self.planned).map(bytes_of);
+        unplanned.fold(
+            entries.saturating_add(self.planned_bytes),
+            usize::saturating_add,
+        )
     }
 
     pub(crate) fn finish_write(&mut self) {
         self.packets.shrink_to(PACKETS_KEPT_WHILE_IDLE);
-        self.counted = 0;
-        self.work = 0;
-        self.held = 0;
-        self.held_bytes = 0;
-        self.held_batches = VecDeque::new();
     }
 
     pub(crate) fn count_write(&mut self, spent: Duration) {
