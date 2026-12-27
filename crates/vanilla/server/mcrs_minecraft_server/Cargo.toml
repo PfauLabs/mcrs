@@ -85,6 +85,7 @@ mcrs_minecraft_vanilla_item_entity.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true
 mcrs_minecraft_vanilla_player_attack = { workspace = true, optional = true }
 mcrs_minecraft_vanilla_death = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_mob_loot = { workspace = true, optional = true }
 mcrs_minecraft_vanilla_environment_damage = { workspace = true, optional = true }
 mcrs_minecraft_vanilla_respawn.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true
@@ -275,6 +276,7 @@ gameplay = [
     "dep:mcrs_minecraft_vanilla_environment_damage",
     "dep:mcrs_minecraft_vanilla_falling_block",
     "dep:mcrs_minecraft_vanilla_mob_ai",
+    "dep:mcrs_minecraft_vanilla_mob_loot",
     "dep:mcrs_minecraft_vanilla_player_attack",
 ]
 worldgen = [

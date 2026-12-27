@@ -1,0 +1,140 @@
+use alloc::vec::Vec;
+
+use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
+use bevy_ecs::system::{Commands, Local, Query, Res};
+use bevy_ecs::world::World;
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_damage::Died;
+use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_item::ItemCommandsExt;
+use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_item_entity::{Cause, ItemEntity};
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot_condition::{LootContext, LootInputs};
+use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
+use mcrs_minecraft_predicate::DamageSource;
+use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_vanilla_item_launch::{Form, ItemEntityCommandsExt, Launch};
+use mcrs_voxel::BlockPos;
+
+use crate::mob_loot_drop::MobLootDrop;
+use crate::mob_loot_tables::MobLootTables;
+use crate::mob_loot_world::{MobLootWorld, Subject};
+
+pub(crate) fn drop_mob_loot(
+    mut deaths: MessageReader<Died>,
+    rules: Option<Res<GameRules>>,
+    tables: Res<Baked<MobLootTables>>,
+    loot: Res<Baked<BakedLoot>>,
+    registries: Res<CurrentRegistries>,
+    seed: Res<WorldSeed>,
+    time: Res<GameTime>,
+    index: Res<EntityIndex>,
+    mobs: Query<(&EntityUuid, &EntityType), With<Mob>>,
+    subjects: Query<Subject>,
+    mut scratch: Local<LootScratch>,
+    mut rolled: Local<Vec<Option<ItemStack>>>,
+    mut commands: Commands,
+) {
+    if !rules.is_none_or(|rules| rules.is_on(GameRule::MobDrops)) {
+        deaths.clear();
+        return;
+    }
+    let damage_types = registries
+        .entries::<DamageType>()
+        .map_or(0, |entries| entries.len());
+    for death in deaths.read() {
+        let Ok((&uuid, &entity_type)) = mobs.get(death.target) else {
+            continue;
+        };
+        let Some(table) = tables.table(entity_type) else {
+            continue;
+        };
+        let Some(mut context) = LootContext::try_new(ContextKeySet::Entity) else {
+            continue;
+        };
+        let cause = death.source.cause;
+        let causing = cause.causing.and_then(|uuid| index.get(uuid));
+        let direct = cause.direct.and_then(|uuid| index.get(uuid));
+        context.this_entity = Some(death.target);
+        context.origin = Some(death.position);
+        context.attacking_entity = causing;
+        context.direct_attacking_entity = direct;
+        context.last_damage_player =
+            causing.filter(|&entity| matches!(subjects.get(entity), Ok((.., true))));
+        context.damage_source = u16::try_from(death.source.damage_type)
+            .ok()
+            .and_then(|number| Id::checked(number, damage_types))
+            .map(|damage_type| DamageSource {
+                damage_type,
+                causing_entity: causing,
+                direct_entity: direct,
+            });
+        let (high, low) = uuid.0.as_u64_pair();
+        let random = loot.tables.keyed_stream(KeyedSeed {
+            world: seed.0,
+            table,
+            origin: BlockPos::from(death.position),
+            tick: time.0.cast_unsigned(),
+            cause: high ^ low,
+        });
+        rolled.clear();
+        let outcome = random.and_then(|mut random| {
+            loot.tables.roll(
+                table,
+                LootInputs {
+                    named: &loot.named,
+                    context: &context,
+                    world: &MobLootWorld {
+                        subjects: &subjects,
+                        died: death.target,
+                        death_position: death.position,
+                    },
+                },
+                &mut random,
+                &mut scratch,
+                &mut rolled,
+            )
+        });
+        if let Err(error) = outcome {
+            tracing::warn!("the loot table of a mob did not roll: {error}");
+            continue;
+        }
+        let drop = MobLootDrop {
+            mob: death.target,
+            uuid,
+            entity_type,
+            position: death.position,
+            stacks: rolled.drain(..).flatten().collect(),
+            cancelled: false,
+        };
+        if !drop.stacks.is_empty() {
+            commands.queue(move |world: &mut World| release(world, drop));
+        }
+    }
+}
+
+fn release(world: &mut World, mut drop: MobLootDrop) {
+    world.trigger_ref(&mut drop);
+    if drop.cancelled {
+        return;
+    }
+    let launch = Launch {
+        source: BirthSource::Entity(drop.uuid),
+        form: Form::Default(drop.position),
+        values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
+    };
+    let mut commands = world.commands();
+    for stack in drop.stacks {
+        commands.spawn_stack(stack).launch(launch);
+    }
+}

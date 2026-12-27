@@ -368,6 +368,7 @@ mcrs_minecraft_vanilla_swing = { path = "crates/vanilla/player/mcrs_minecraft_va
 mcrs_minecraft_vanilla_player_attack = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_player_attack" }
 mcrs_minecraft_vanilla_respawn = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_respawn" }
 mcrs_minecraft_vanilla_death = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_death" }
+mcrs_minecraft_vanilla_mob_loot = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_mob_loot" }
 mcrs_minecraft_player_holders = { path = "crates/engine/player/mcrs_minecraft_player_holders" }
 mcrs_minecraft_inventory_server = { path = "crates/engine/player/mcrs_minecraft_inventory_server" }
 mcrs_minecraft_inventory_server_decode = { path = "crates/engine/player/mcrs_minecraft_inventory_server_decode" }
