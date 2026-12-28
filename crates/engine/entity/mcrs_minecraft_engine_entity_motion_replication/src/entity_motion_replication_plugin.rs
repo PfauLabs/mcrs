@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
-use mcrs_minecraft_engine_entity_motion::{Contacts, Still};
+use mcrs_minecraft_engine_entity_motion::{Contacts, MotionPassPlugin, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobPublish;
@@ -53,6 +53,9 @@ impl Plugin for EntityMotionReplicationPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<EntityDataPlugin>() {
             app.add_plugins(EntityDataPlugin);
+        }
+        if !app.is_plugin_added::<MotionPassPlugin>() {
+            app.add_plugins(MotionPassPlugin);
         }
         app.register_required_components_with::<Still, Appearance>(|| Appearance {
             look: SpawnLook::Custom { data: 0 },

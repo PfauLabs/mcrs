@@ -16,7 +16,6 @@ use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_flow::{
@@ -55,9 +54,6 @@ impl Plugin for DimPlayerPlugin {
             tracing::error!("a player does not require its pose: {error}");
         }
         app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
-        if !app.is_plugin_added::<MotionPassPlugin>() {
-            app.add_plugins(MotionPassPlugin);
-        }
         app.configure_sets(
             FixedUpdate,
             (
