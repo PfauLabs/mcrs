@@ -615,6 +615,10 @@ at 0, the entity dies. The death occurs one time for each entity. It does these 
      absent.
    - The key of the loot stream contains the UUID of the mob. It is the value that LOOT-RND-009
      asks for to tell the source apart.
+   - A mob with a loot table seed other than 0 uses no key. It uses the generator of LOOT-RND-004
+     for a seeded table.
+   - The roll reads the on-ground flag, the items that a player holds or wears, the blocks, the
+     weather and the clocks.
    - A plugin point fires one time for each death of a mob when `mob_drops` is true. It also fires
      when the table is absent, is empty, gives no stack or does not roll. The list of stacks is
      then empty.
@@ -1138,10 +1142,8 @@ Kind: semantic. Confidence: medium.
 - **Reason:** mcrs does not have all these inputs and drops yet. A predicate on an absent value
   fails (`predicates.md`, PRED-GEN-004).
 - **Facts that mcrs has, but that the loot roll does not read yet:**
-  - The on-ground flag of an entity. Thus a predicate on this flag fails.
-  - The items that a player holds. Thus `looting` adds nothing, and a weapon does not cook the
-    meat.
-  - The blocks, the weather, the clocks and the environment attributes.
+  - The environment attributes.
+  - The tags that a command gives to a mob.
 - **Facts that mcrs does not have yet:**
   - The equipment of a mob.
   - The fire state. Thus the meat drops raw.
@@ -1154,8 +1156,8 @@ Kind: semantic. Confidence: medium.
     fail.
 - **Other gaps:**
   - The luck of the last damage player is not an input of the roll.
-  - The server does not read a loot table or a loot table seed from the saved data of one mob.
-    The component with which a plugin selects a table has no seed.
+  - The server does not read a loot table or a loot table seed from the saved data of one mob on
+    disk. `/summon` reads `DeathLootTable` and `DeathLootTableSeed`.
   - A player rolls no loot table of its own at its death.
   - The drops that a type adds beside its table are absent: the worn and held equipment, a carried
     block and a carried inventory. The item in the mouth of a fox and the star of the wither are
@@ -1164,8 +1166,8 @@ Kind: semantic. Confidence: medium.
     that is converted at its death still drops.
 - **Visible to the client:** yes. The stacks of a death can differ.
 - **Bug reference:** none.
-- **Test:** a differential test of loot uses an adult mob that does not burn, a killer without
-  equipment and no earlier hit by a player. It does not compare the wool.
+- **Test:** a differential test of loot uses an adult mob that does not burn and that had no
+  earlier hit by a player. It does not compare the wool.
 
 ## 14. Unresolved
 

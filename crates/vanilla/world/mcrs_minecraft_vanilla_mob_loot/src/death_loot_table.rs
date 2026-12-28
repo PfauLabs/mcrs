@@ -1,15 +1,12 @@
 use alloc::string::String;
 use core::fmt::Write;
 
-use bevy_ecs::component::Component;
+use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_registries::Entries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
-
-#[derive(Component, Clone, Debug, PartialEq, Eq)]
-pub struct DeathLootTable(pub Id<LootTable>);
 
 pub(crate) fn death_loot_table(
     tables: &Entries<'_, LootTable>,
@@ -17,8 +14,10 @@ pub(crate) fn death_loot_table(
     chosen: Option<&DeathLootTable>,
     name: &mut String,
 ) -> Option<Id<LootTable>> {
-    if let Some(&DeathLootTable(table)) = chosen {
-        return Some(table);
+    match chosen.map(|chosen| chosen.table).unwrap_or_default() {
+        DeathTable::Table(table) => return Some(table),
+        DeathTable::Unknown => return None,
+        DeathTable::OfKind => {}
     }
     let kind = entity_type.location();
     name.clear();

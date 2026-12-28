@@ -58,6 +58,15 @@ impl ColumnSections {
         }
     }
 
+    pub fn is_loaded(&self, stages: &Query<&SectionStage>) -> bool {
+        self.iter().all(|section| match section {
+            SectionLookup::Loaded(entity) => stages
+                .get(entity)
+                .is_ok_and(|stage| *stage == SectionStage::Loaded),
+            SectionLookup::Unloaded | SectionLookup::OutOfRange => false,
+        })
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = SectionLookup> + '_ {
         self.sections.iter().map(|slot| match slot {
             Some(e) => SectionLookup::Loaded(*e),

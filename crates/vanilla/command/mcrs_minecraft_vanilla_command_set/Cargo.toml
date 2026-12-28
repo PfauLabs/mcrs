@@ -28,11 +28,9 @@ mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_channel.workspace = true
-mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
-mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_item.workspace = true
@@ -42,17 +40,10 @@ mcrs_minecraft_loot_condition.workspace = true
 mcrs_minecraft_loot_table.workspace = true
 mcrs_minecraft_loot_condition_bake.workspace = true
 mcrs_minecraft_loot_table_bake.workspace = true
-mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_random.workspace = true
-mcrs_minecraft_nbt_path.workspace = true
-mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_environment_attribute.workspace = true
-mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_predicate.workspace = true
-mcrs_minecraft_resource_id.workspace = true
-glam.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 serde.workspace = true
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }

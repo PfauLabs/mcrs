@@ -8,7 +8,7 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_mob::{DeathTable, MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -17,9 +17,11 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
@@ -90,6 +92,7 @@ enum Summon {
     Mob {
         setup: SpawnSetup,
         extras: MobExtras,
+        loot_table: Option<ResourceKeyBuf<LootTable>>,
     },
     Item(SummonedItem),
 }
@@ -124,15 +127,21 @@ fn read_summon(
             Summon::Mob {
                 setup: SpawnSetup::First,
                 extras: MobExtras::default(),
+                loot_table: None,
             },
             None,
         ),
         Some(compound) => {
-            let Summoned { extras, uuid } = read_keys(compound)?;
+            let Summoned {
+                extras,
+                loot_table,
+                uuid,
+            } = read_keys(compound)?;
             (
                 Summon::Mob {
                     setup: SpawnSetup::None,
                     extras,
+                    loot_table,
                 },
                 uuid,
             )
@@ -218,16 +227,25 @@ fn summon_entity(
                 thrower: item.thrower,
             },
         ),
-        Summon::Mob { setup, extras } => output.effect(
-            &mut spawns.mobs,
-            MobSpawnRequest {
-                entity_type,
-                position,
-                uuid,
-                setup,
-                extras,
-            },
-        ),
+        Summon::Mob {
+            setup,
+            mut extras,
+            loot_table,
+        } => {
+            if let Some(key) = loot_table {
+                extras.death_loot.get_or_insert_default().table = death_table(&context, &key);
+            }
+            output.effect(
+                &mut spawns.mobs,
+                MobSpawnRequest {
+                    entity_type,
+                    position,
+                    uuid,
+                    setup,
+                    extras,
+                },
+            );
+        }
     }
     output.success(
         call.invocation,
@@ -235,6 +253,22 @@ fn summon_entity(
         Feedback::SourceAndOperators,
     );
     Ok(1)
+}
+
+fn death_table(context: &VanillaContext, key: &ResourceKeyBuf<LootTable>) -> DeathTable {
+    let table = context
+        .lookup()
+        .registry_lookup()
+        .registries
+        .and_then(Registries::entries::<LootTable>)
+        .and_then(|tables| tables.by_name(key.location().as_location()));
+    table.map_or_else(
+        || {
+            tracing::warn!("a mob drops nothing: there is no loot table {key}");
+            DeathTable::Unknown
+        },
+        DeathTable::Table,
+    )
 }
 
 fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool {
@@ -248,6 +282,7 @@ fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool 
 #[derive(Default)]
 struct Summoned {
     extras: MobExtras,
+    loot_table: Option<ResourceKeyBuf<LootTable>>,
     uuid: Option<u128>,
 }
 
@@ -274,7 +309,25 @@ fn read_keys(compound: NbtCompound) -> Option<Summoned> {
                     })
                     .collect();
             }
-            ("NoAI" | "OnGround" | "CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
+            ("DeathLootTable", NbtTag::String(table)) => {
+                summoned.loot_table = table.parse().ok();
+            }
+            ("DeathLootTableSeed", NbtTag::Long(seed)) => {
+                if seed != 0 {
+                    extras.death_loot.get_or_insert_default().seed = Some(seed);
+                }
+            }
+            (
+                "NoAI"
+                | "OnGround"
+                | "CustomName"
+                | "Tags"
+                | "UUID"
+                | "PersistenceRequired"
+                | "DeathLootTable"
+                | "DeathLootTableSeed",
+                _,
+            ) => {}
             _ => return None,
         }
     }

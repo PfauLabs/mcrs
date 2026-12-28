@@ -476,6 +476,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_item_commit`: The commit of an inventory request: the check, the plan over the slot gates and the policy, the raw slot writes and the result
 - `mcrs_minecraft_engine_item_request`: The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown
+- `mcrs_minecraft_engine_loot`: The loot host of a world: the facts that a loot roll reads from the entities and the world, the bake of the loot tables and the roll of one table
 - `mcrs_minecraft_engine_metrics`: The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the entity index, the mob changes and the spawn request
 - `mcrs_minecraft_engine_mob_ai`: The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob

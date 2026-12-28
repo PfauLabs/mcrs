@@ -18,7 +18,6 @@ use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_engine_world::DimensionBuilders;
-use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::{
@@ -60,11 +59,6 @@ impl DimensionBlockRules {
     }
 }
 
-pub struct BakedDrops<D: BlockDrops> {
-    pub drops: D,
-    pub loot: D::Loot,
-}
-
 pub struct BlockSimulationPlugin<B, D>(PhantomData<fn() -> (B, D)>);
 
 impl<B, D> Default for BlockSimulationPlugin<B, D> {
@@ -75,17 +69,14 @@ impl<B, D> Default for BlockSimulationPlugin<B, D> {
 
 pub struct BlockBake<B: 'static, D: BlockDrops + 'static> {
     pub rules: fn(&Blocks, &Registries) -> B,
-    pub drops: fn(&Blocks, &Registries, &ItemTable) -> BakedDrops<D>,
+    pub drops: fn(&Blocks, &Registries) -> D,
 }
 
 impl BlockTablesPlugin<InertBlocks, InertBlocks> {
     pub const INERT: Self = Self {
         bake: BlockBake {
             rules: |_, _| InertBlocks,
-            drops: |_, _, _| BakedDrops {
-                drops: InertBlocks,
-                loot: NoBlockLoot,
-            },
+            drops: |_, _| InertBlocks,
         },
     };
 }
@@ -105,7 +96,6 @@ where
         builders.share::<Baked<BlockRules<B>>>();
         builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();
-        builders.share::<Baked<D::Loot>>();
         app.insert_resource(DimensionBlockRules(|sub_app| {
             sub_app.add_plugins(BlockSimulationPlugin::<B, D>::default());
         }));
@@ -133,15 +123,13 @@ where
         let registries = world
             .get_resource::<CurrentRegistries>()
             .ok_or("CurrentRegistries")?;
-        let items = world.get_resource::<ItemTable>().ok_or("ItemTable")?;
         let rules = (self.bake.rules)(blocks, registries);
-        let drops = (self.bake.drops)(blocks, registries, items);
+        let drops = (self.bake.drops)(blocks, registries);
         let random_ticks = RandomTickTable::new(blocks.states(), |state| rules.random_ticks(state));
         let rules = BlockRules::new(rules, blocks).ok_or("a number for each distinct state")?;
         world.insert_resource(Baked::new(random_ticks));
         world.insert_resource(Baked::new(rules));
-        world.insert_resource(Baked::new(drops.loot));
-        world.insert_resource(Baked::new(BlockDropRules(drops.drops)));
+        world.insert_resource(Baked::new(BlockDropRules(drops)));
         Ok(())
     }
 }

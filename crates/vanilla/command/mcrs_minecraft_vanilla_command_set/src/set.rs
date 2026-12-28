@@ -2,8 +2,7 @@ use crate::entity_snapshot::EntitySnapshot;
 use crate::loot_check::LootChecker;
 use bevy_ecs::{
     entity::Entity,
-    prelude::{Has, Query, Res, With},
-    query::QueryData,
+    prelude::{Has, Query, Res},
     system::SystemParam,
 };
 use mcrs_minecraft_block::{block_schema::BlockProperty, definition::Blocks};
@@ -12,23 +11,18 @@ use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, Vanill
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_dimension::DimensionTypeId;
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
-use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
-use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -88,16 +82,6 @@ pub struct VanillaWorld<'w, 's> {
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     snapshots: Query<'w, 's, SnapshotItem>,
     index: Res<'w, EntityIndex>,
-    placed: Query<'w, 's, Placed>,
-    weather: Option<Res<'w, Weather>>,
-    weather_dimensions: Query<'w, 's, (), (With<Dimension>, With<HasWeather>)>,
-    clocks: Option<Res<'w, WorldClocks>>,
-}
-
-#[derive(QueryData)]
-pub(crate) struct Placed {
-    pub(crate) transform: &'static Transform,
-    pub(crate) on_ground: Option<&'static OnGround>,
 }
 
 type SnapshotItem = (
@@ -170,15 +154,6 @@ impl VanillaWorld<'_, '_> {
         self.snapshots.get(entity).ok().map(entity_snapshot)
     }
 
-    pub(crate) fn is_player(&self, entity: Entity) -> bool {
-        let mut players = self.targets.players.iter();
-        players.any(|player| player.entity == Some(entity))
-    }
-
-    pub(crate) fn placed(&self, entity: Entity) -> Option<PlacedItem<'_, '_>> {
-        self.placed.get(entity).ok()
-    }
-
     pub fn snapshot_by_uuid(&self, uuid: u128) -> Option<EntitySnapshot<'_>> {
         self.snapshot_of(self.holder_of(uuid)?)
     }
@@ -189,17 +164,6 @@ impl VanillaWorld<'_, '_> {
 
     fn holder_of(&self, uuid: u128) -> Option<Entity> {
         self.index.get(EntityUuid::from_u128(uuid))
-    }
-
-    pub(crate) fn weather(&self) -> Option<WeatherLevel> {
-        self.weather
-            .as_deref()
-            .filter(|_| !self.weather_dimensions.is_empty())
-            .map(|weather| weather.level)
-    }
-
-    pub(crate) fn clocks(&self) -> Option<&WorldClocks> {
-        self.clocks.as_deref()
     }
 
     pub fn blocks(&self) -> Option<&Blocks> {

@@ -21,8 +21,8 @@ pub use block_break::{block_or_void, block_state, in_reach, reach};
 pub use block_break_plugin::BlockBreakPlugin;
 pub use block_commands_ext::BlockCommandsExt;
 pub use block_simulation::{
-    BakedDrops, BlockBake, BlockSimulationPlugin, BlockSimulationSet, BlockTablesPlugin,
-    DimensionBlockRules, InertBlocks, PoolSpread,
+    BlockBake, BlockSimulationPlugin, BlockSimulationSet, BlockTablesPlugin, DimensionBlockRules,
+    InertBlocks, PoolSpread,
 };
 pub use block_step::{BlockDropRules, BlockRules, BlockSimulationConfig};
 pub use block_turn::{BlockBreak, BlockTurn, NotRun, TurnError, TurnReport, TurnResult};
