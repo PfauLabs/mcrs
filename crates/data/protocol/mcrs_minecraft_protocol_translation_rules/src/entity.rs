@@ -14,6 +14,7 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError,
 };
 
+use crate::stack::StackRules;
 use crate::stack::{StackWalk, Stacks};
 use crate::text::NbtRules;
 use crate::{Ctx, Handled};
@@ -263,7 +264,7 @@ pub fn filter_entity_data(
 
 #[derive(Clone, Copy)]
 pub struct Walks {
-    pub stack: StackWalk,
+    pub rules: &'static StackRules,
     pub particle: StackWalk,
 }
 
@@ -271,7 +272,6 @@ pub fn map_entity_value(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     serializer: i32,
-    nbt_rules: &NbtRules,
     walks: Walks,
 ) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
@@ -279,9 +279,9 @@ pub fn map_entity_value(
         e,
         &down.from.entity_data,
         serializer,
-        nbt_rules,
+        walks.rules.nbt,
         |e, value| match value {
-            IdValue::Stack => (walks.stack)(stacks, e),
+            IdValue::Stack => walks.rules.down(stacks, e),
             IdValue::Profile => {
                 let mut rest = e.rest();
                 let profile = down.from.profile().ok_or(MALFORMED)?;

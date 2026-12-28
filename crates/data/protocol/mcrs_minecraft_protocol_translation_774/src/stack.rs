@@ -61,10 +61,6 @@ pub(crate) static RULES: StackRules = StackRules {
     recipes: RecipeRules::NATIVE,
 };
 
-pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    RULES.down(stacks, editor)
-}
-
 pub fn template_down(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
