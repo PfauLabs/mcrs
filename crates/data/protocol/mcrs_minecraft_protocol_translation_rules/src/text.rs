@@ -45,6 +45,7 @@ const COOLDOWN_GROUP: &str = "cooldown_group";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
 const LOCK: &str = "minecraft:lock";
+const FALLBACK: &str = "fallback";
 const PREDICATES: &str = "predicates";
 
 #[must_use]
@@ -349,7 +350,10 @@ impl NbtRules {
                 let mut silenced = false;
                 for (name, child) in &mut text.child_tags {
                     match (name.as_str(), child) {
-                        (EXTRA | WITH | SEPARATOR, child) => self.walk(child, place, lost),
+                        (EXTRA | WITH | SEPARATOR, child)
+                        | (FALLBACK, child @ (NbtTag::Compound(_) | NbtTag::List(_))) => {
+                            self.walk(child, place, lost);
+                        }
                         (HOVER_EVENT, NbtTag::Compound(hover)) => {
                             removed |= self.hover(hover, place, lost).is_err();
                         }
@@ -1059,7 +1063,7 @@ fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
         NbtTag::List(texts) => texts.iter_mut().for_each(|text| each_text(text, visit)),
         NbtTag::Compound(text) => {
             for (name, child) in &mut text.child_tags {
-                if matches!(name.as_str(), EXTRA | WITH | SEPARATOR) {
+                if matches!(name.as_str(), EXTRA | WITH | SEPARATOR | FALLBACK) {
                     each_text(child, visit);
                 }
             }
@@ -1258,7 +1262,7 @@ impl<H: Copy> KeyWalk<H> {
         let hint = (self.hint)(name);
         match child {
             NbtTag::String(_) if holds_text(&TEXT_FIELDS, name) => return 0,
-            NbtTag::List(list) if name == WITH || holds_text(&TEXT_LISTS, name) => {
+            NbtTag::List(list) if name == WITH || name == EXTRA || holds_text(&TEXT_LISTS, name) => {
                 return list
                     .iter_mut()
                     .filter(|child| !matches!(child, NbtTag::String(_)))

@@ -107,6 +107,19 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
             0,
         ),
         (
+            "a fallback that is a text",
+            hovers(keep),
+            compound(vec![
+                ("sprite", string("minecraft:x")),
+                ("fallback", show_item("minecraft:new_item", &[])),
+            ]),
+            compound(vec![
+                ("sprite", string("minecraft:x")),
+                ("fallback", show_item("minecraft:old_item", &[])),
+            ]),
+            0,
+        ),
+        (
             "an item key in the entity registry stays",
             hovers(keep),
             show_entity("minecraft:new_item"),
