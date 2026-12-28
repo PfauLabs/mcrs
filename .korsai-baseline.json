@@ -2863,23 +2863,8 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::text::HoverEvent::map",
-      "fingerprint": "d4caf55b581db659"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_text::text::Style::is_empty",
       "fingerprint": "b6d8cc15e52b1cda"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::text::Style::map",
-      "fingerprint": "65dd546f330b2d82"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::text::TextContent::map",
-      "fingerprint": "4f718a68cae4bf49"
     },
     {
       "rule": "pub-without-workspace-user",
