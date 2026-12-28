@@ -86,7 +86,7 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
         app.init_resource::<Crowding>();
         app.add_systems(
             FixedUpdate,
-            (push_entities, step_server_entities::<S>)
+            (push_entities::<S>, step_server_entities::<S>)
                 .chain()
                 .in_set(MotionSteps),
         );

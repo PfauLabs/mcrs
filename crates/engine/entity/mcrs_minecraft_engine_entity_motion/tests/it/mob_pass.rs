@@ -239,6 +239,47 @@ fn phy_grv_021_a_spider_climbs_the_wall_it_touches_and_stops_when_the_wall_is_go
 }
 
 #[test]
+fn phy_ord_012_an_entity_on_a_climbable_block_takes_no_push_of_another_entity() {
+    for neighbour in [Neighbour::Mob, Neighbour::Player] {
+        let [free, climbing] = [false, true].map(|climbable| push_from(neighbour, climbable));
+        assert!(climbing.x > 0.0, "{climbing}");
+        assert_eq!(climbing * 2.0, free);
+    }
+}
+
+fn push_from(neighbour: Neighbour, climbable: bool) -> DVec3 {
+    let mut app = app(Crowding::default());
+    if climbable {
+        let mut ground = app.world_mut().resource_mut::<Ground>();
+        let scaffolding = ground.0.blocks.scaffolding;
+        ground.0.world.set(BlockPos::new(0, 64, 0), scaffolding);
+    }
+    let at = DVec3::new(0.5, 64.0, 0.5);
+    match neighbour {
+        Neighbour::Mob => {
+            mob(&mut app, 1, at);
+        }
+        Neighbour::Player => {
+            app.world_mut().spawn((
+                Player,
+                PlayerGameMode(GameMode::Survival),
+                Owner(PlayerSession(1)),
+                EntityUuid::from_u128(1),
+                Transform {
+                    translation: at,
+                    ..Transform::IDENTITY
+                },
+                Pose::Standing,
+            ));
+        }
+    }
+    tick(&mut app);
+    let other = mob(&mut app, 2, DVec3::new(1.1, 64.0, 0.5));
+    tick(&mut app);
+    state(&app, other).velocity
+}
+
+#[test]
 fn two_overlapping_mobs_push_each_other_apart() {
     let mut app = app(Crowding::default());
     let left = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));

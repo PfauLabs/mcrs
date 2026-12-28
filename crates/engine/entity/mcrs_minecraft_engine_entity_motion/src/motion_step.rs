@@ -13,12 +13,10 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::ParallelCommands;
 use bevy_ecs::system::Populated;
 use bevy_ecs::system::Query;
-use bevy_ecs::system::ReadOnlySystemParam;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::StaticSystemParam;
 use bevy_ecs::system::SystemParam;
-use bevy_ecs::system::SystemParamItem;
 use bevy_ecs::world::Mut;
 use bevy_ecs::world::Ref;
 use bevy_utils::Parallel;
@@ -76,6 +74,8 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
+use crate::BlockPass;
+use crate::BlockSource;
 use crate::Expired;
 use crate::Expiry;
 use crate::ExpiryCause;
@@ -102,14 +102,6 @@ impl Default for LavaCurrent {
     fn default() -> Self {
         Self(LAVA_CURRENT)
     }
-}
-
-pub trait BlockSource: ReadOnlySystemParam {
-    fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass);
-}
-
-pub trait BlockPass {
-    fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables);
 }
 
 const VIEWER_LAG: u32 = 1;
