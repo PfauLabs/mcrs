@@ -4627,6 +4627,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_registries",

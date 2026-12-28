@@ -8,18 +8,15 @@ use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_bytes_unnamed;
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
-use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, from_tag};
 use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
-use mcrs_minecraft_block_entity::{
-    JigsawFront, Joint, Loaded, SavedBlockEntity, TrialSpawnerPhase,
-};
+use mcrs_minecraft_block_entity::{JigsawData, JigsawFront, Joint, Loaded, SavedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::{
@@ -138,20 +135,10 @@ fn frozen_block(pos: [u16; 3], resolved: &ResolvedState) -> FrozenBlock {
 
 fn placed_compound(pos: [u16; 3], nbt: &NbtCompound) -> NbtCompound {
     let mut compound = nbt.clone();
-    compound
-        .child_tags
-        .retain(|(key, _)| !matches!(key.as_str(), "x" | "y" | "z"));
     for (axis, at) in ["x", "y", "z"].into_iter().zip(pos) {
         compound.put_int(axis, i32::from(at));
     }
     compound
-}
-
-fn jigsaw_front(state: ResolvedState) -> JigsawFront {
-    match state.orientation {
-        Some((Direction::Up | Direction::Down, _)) => JigsawFront::Vertical,
-        _ => JigsawFront::Horizontal,
-    }
 }
 
 fn template_entity(
@@ -160,7 +147,10 @@ fn template_entity(
     resolved: &ResolvedState,
     nbt: &NbtCompound,
 ) -> SavedBlockEntity {
-    let front = jigsaw_front(*resolved);
+    let front = resolved
+        .orientation
+        .map(|(front, _)| JigsawFront::of(front))
+        .unwrap_or_default();
     let Loaded { entity, fault } = SavedBlockEntity::read(placed_compound(pos, nbt), |_| front);
     let reason = match fault {
         Some(error) => Some(error.to_string()),
@@ -639,17 +629,6 @@ fn data_marker(pos: [u16; 3], nbt: &NbtCompound) -> Option<DataMarker> {
     })
 }
 
-#[derive(Deserialize)]
-struct JigsawKeys {
-    name: ResourceLocationBuf,
-    pool: ResourceLocationBuf,
-    target: ResourceLocationBuf,
-    joint: Joint,
-    placement_priority: i32,
-    selection_priority: i32,
-    final_state: String,
-}
-
 fn jigsaw_block(
     report_as: Option<&ResourceLocationBuf>,
     pos: [u16; 3],
@@ -676,12 +655,13 @@ fn jigsaw_block(
         warn("it has no orientation");
         return None;
     };
-    let mut compound = placed_compound(pos, nbt);
-    compound.child_tags.retain(|(key, _)| key != "components");
-    compound.put_string("id", BlockEntityType::Jigsaw.as_static_str().to_owned());
-    let entry = SavedBlockEntity::read(compound, |_| jigsaw_front(state)).entity;
-    let keys = NbtTag::Compound(entry.modelled()?.client_data(TrialSpawnerPhase::Other));
-    let keys: JigsawKeys = from_tag(keys).ok()?;
+    let keys = match JigsawData::load(nbt.clone(), JigsawFront::of(front)) {
+        Ok(keys) => keys,
+        Err(error) => {
+            warn(&error.to_string());
+            return None;
+        }
+    };
     let text = keys.final_state.as_str();
     let text = text.split_once('{').map_or(text, |(state, _)| state);
     let replacement = text.parse::<PaletteState>().ok().and_then(|state| {
@@ -877,6 +857,7 @@ pub fn decode_template(bytes: &[u8]) -> Result<Template, TemplateFileError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource::rl;
     use mcrs_voxel::BlockPos;

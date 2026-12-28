@@ -1,5 +1,6 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use crate::SignText;
@@ -394,25 +395,22 @@ pub enum JigsawFront {
     Horizontal,
 }
 
-const VERTICAL_ORIENTATIONS: [&str; 8] = [
-    "up_north",
-    "up_south",
-    "up_east",
-    "up_west",
-    "down_north",
-    "down_south",
-    "down_east",
-    "down_west",
-];
-
 impl JigsawFront {
     #[must_use]
-    pub fn of_orientation(orientation: &str) -> Self {
-        if VERTICAL_ORIENTATIONS.contains(&orientation) {
-            JigsawFront::Vertical
-        } else {
-            JigsawFront::Horizontal
+    pub fn of(front: Direction) -> Self {
+        match front {
+            Direction::Up | Direction::Down => JigsawFront::Vertical,
+            _ => JigsawFront::Horizontal,
         }
+    }
+
+    #[must_use]
+    pub fn of_orientation(orientation: &str) -> Self {
+        orientation
+            .split_once('_')
+            .and_then(|(front, _)| Direction::from_name(front))
+            .map(Self::of)
+            .unwrap_or_default()
     }
 }
 

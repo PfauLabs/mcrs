@@ -19,7 +19,7 @@ pub use container_data::ContainerData;
 pub use end_gateway_data::EndGatewayData;
 pub use furnace_data::FurnaceData;
 pub use hopper_data::HopperData;
-pub use jigsaw::{EMPTY_LABEL, Joint};
+pub use jigsaw::{EMPTY_LABEL, JigsawData, Joint};
 pub use saved_block_entity::{Loaded, ModelledBlockEntity, NoLootTable, SavedBlockEntity};
 pub use saved_item::{SavedItem, one};
 pub use sign_text::{SignText, SignTexts, SignUpdate};
