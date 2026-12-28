@@ -219,6 +219,15 @@ enum Action {
     Text,
 }
 
+pub(crate) fn holds_entity_nbt(component: DataComponentType) -> bool {
+    matches!(
+        component,
+        DataComponentType::EntityData
+            | DataComponentType::BlockEntityData
+            | DataComponentType::Bees
+    )
+}
+
 impl NbtRules {
     pub const EMPTY: Self = Self {
         layouts: None,
@@ -591,13 +600,7 @@ impl NbtRules {
     }
 
     pub(crate) fn walks_typed_data(&self, component: DataComponentType) -> bool {
-        !matches!(self.typed, TypedData::Kept)
-            && matches!(
-                component,
-                DataComponentType::EntityData
-                    | DataComponentType::BlockEntityData
-                    | DataComponentType::Bees
-            )
+        !matches!(self.typed, TypedData::Kept) && holds_entity_nbt(component)
     }
 
     pub(crate) fn convert_component(

@@ -125,7 +125,6 @@ pub use stack::ComponentAt;
 pub use stack::ComponentRule;
 pub use stack::HopSink;
 pub use stack::MissingComponent;
-pub use stack::NbtComponent;
 pub use stack::RecipeRules;
 pub use stack::RemovalCut;
 pub use stack::SplicePatch;

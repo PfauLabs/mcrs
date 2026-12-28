@@ -48,7 +48,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{NbtRules, Place, Refused, cooldown_group};
+use crate::text::{NbtRules, Place, Refused, cooldown_group, holds_entity_nbt};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -456,18 +456,6 @@ pub enum Component {
     Skip(Patch),
 }
 
-#[derive(Clone, Copy)]
-enum NbtForm {
-    Compound,
-    Occupants,
-}
-
-#[derive(Clone, Copy)]
-pub struct NbtComponent {
-    place: Place,
-    form: NbtForm,
-}
-
 pub struct StackSplice<'c, 'a, 'e> {
     editor: &'c mut Editor<'a, 'e>,
     rules: &'c StackRules,
@@ -798,54 +786,61 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         replaced.map_err(|error| self.fail(error))
     }
 
-    fn bee_data(
+    fn rewrite_leaves(
         &mut self,
         walk: WireCheck<'_>,
-        root: NodeId,
+        node: NodeId,
         input: &mut &'a [u8],
         level: u32,
-        needed: impl Fn(&[u8]) -> bool,
-        mut rewrite: impl FnMut(&mut NbtCompound) -> Option<u64>,
+        needed: &impl Fn(&[u8]) -> bool,
+        rewrite: &mut impl FnMut(&mut NbtCompound) -> Option<u64>,
     ) -> Result<(), ShapeError> {
-        let Some(Shape::List { item, .. }) = walk.node(root) else {
-            return Err(self.fail(TranslateError::Internal));
-        };
-        let Some(Shape::Record { fields, .. }) = walk.node(*item) else {
-            return Err(self.fail(TranslateError::Internal));
-        };
-        let Some((data, rest)) = fields.split_first() else {
-            return Err(self.fail(TranslateError::Internal));
-        };
-        let inner = level.saturating_add(1);
-        let count = VarInt::decode(input).map_err(|_| self.fail(MALFORMED))?.0;
-        let count = u32::try_from(count).map_err(|_| self.fail(malformed()))?;
-        for _ in 0..count {
-            self.rewrite_nbt(walk, data.shape, input, inner, &needed, &mut rewrite)?;
-            walk.fields(rest, input, inner, &mut CheckOnly)?;
+        match walk.node(node) {
+            Some(Shape::TypedNbt(_) | Shape::Nbt(_)) => {
+                self.rewrite_nbt(walk, node, input, level, needed, rewrite)
+            }
+            Some(Shape::List { item, .. }) => {
+                let count = VarInt::decode(input).map_err(|_| self.fail(MALFORMED))?.0;
+                let count = u32::try_from(count).map_err(|_| self.fail(malformed()))?;
+                for _ in 0..count {
+                    let inner = level.saturating_add(1);
+                    self.rewrite_leaves(walk, *item, input, inner, needed, rewrite)?;
+                }
+                Ok(())
+            }
+            Some(Shape::Record { fields, .. }) => {
+                for field in *fields {
+                    match walk.node(field.shape) {
+                        Some(Shape::TypedNbt(_) | Shape::Nbt(_)) => {
+                            self.rewrite_leaves(walk, field.shape, input, level, needed, rewrite)?;
+                        }
+                        _ => {
+                            let rest = core::slice::from_ref(field);
+                            walk.fields(rest, input, level, &mut CheckOnly)?;
+                        }
+                    }
+                }
+                Ok(())
+            }
+            _ => Err(self.fail(TranslateError::Internal)),
         }
-        Ok(())
     }
 
     #[must_use]
-    pub fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
+    pub fn nbt_component(&self, component: ComponentType) -> Option<Place> {
         let rules = self.rules.nbt;
         let key = self.component_key(component)?;
-        let form = match key {
-            DataComponentType::EntityData | DataComponentType::BlockEntityData => NbtForm::Compound,
-            DataComponentType::Bees => NbtForm::Occupants,
-            _ => return None,
-        };
         let place = Place::Component(key);
         let converted = rules
             .conversions
             .iter()
             .any(|conversion| conversion.place == place);
-        (converted || rules.walks_typed_data(key)).then_some(NbtComponent { place, form })
+        (holds_entity_nbt(key) && (converted || rules.walks_typed_data(key))).then_some(place)
     }
 
     pub fn convert_nbt(
         &mut self,
-        component: NbtComponent,
+        place: Place,
         walk: WireCheck<'_>,
         root: NodeId,
         input: &mut &'a [u8],
@@ -854,11 +849,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let rules = self.rules.nbt;
         let hop = self.direction();
         let mut refused = false;
-        let rewrite = |compound: &mut NbtCompound| {
+        let mut rewrite = |compound: &mut NbtCompound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-            let lost = rules
-                .convert_component(hop, Some(component.place), &mut tag)
-                .ok();
+            let lost = rules.convert_component(hop, Some(place), &mut tag).ok();
             refused |= lost.is_none();
             if let NbtTag::Compound(converted) = tag {
                 *compound = converted;
@@ -866,12 +859,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             lost
         };
         let needed = |span: &[u8]| rules.reacts(hop, span);
-        match component.form {
-            NbtForm::Compound => {
-                self.rewrite_nbt(walk, root, input, level, needed, rewrite)?;
-            }
-            NbtForm::Occupants => self.bee_data(walk, root, input, level, needed, rewrite)?,
-        }
+        self.rewrite_leaves(walk, root, input, level, &needed, &mut rewrite)?;
         Ok(if refused { Fate::Removed } else { Fate::Kept })
     }
 
