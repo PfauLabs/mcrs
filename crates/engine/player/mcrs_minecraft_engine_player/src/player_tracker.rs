@@ -43,7 +43,6 @@ impl Plugin for PlayerTrackerPlugin {
             (
                 publish_player_tiles.after(VoxelUpdateSet::NetworkSync),
                 (
-                    ParamBuilder,
                     QueryParamBuilder::new(read_entry_components),
                     ParamBuilder,
                     ParamBuilder,

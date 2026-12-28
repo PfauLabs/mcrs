@@ -34,10 +34,10 @@ pub(crate) fn publish_player_spawns(
             Option<&Dying>,
             Option<&HiddenBy>,
             EntrySources,
+            FilteredEntityRef,
         ),
         UnreplicatedPlayer,
     >,
-    held: Query<FilteredEntityRef, UnreplicatedPlayer>,
     dimensions: Query<(), With<DimensionTypeConfig>>,
     mut events: ResMut<TileEvents>,
     table: Res<EntryTable>,
@@ -55,6 +55,7 @@ pub(crate) fn publish_player_spawns(
         dying,
         hidden_by,
         sources,
+        entity,
     ) in &players
     {
         if !dimensions.contains(dimension.0) {
@@ -75,10 +76,7 @@ pub(crate) fn publish_player_spawns(
                     spawn_profile: spawn_profile(sight.listing(), profile),
                     attributes: attributes.map(stored_attributes).unwrap_or_default(),
                     entries: sources.entries(),
-                    held: held
-                        .get(player)
-                        .map(|player| held_by_viewers(&table, &player, &listed, &mut scratch))
-                        .unwrap_or_default(),
+                    held: held_by_viewers(&table, &entity, &listed, &mut scratch),
                 })
                 .into(),
             ),

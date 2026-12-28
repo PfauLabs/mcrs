@@ -35,8 +35,7 @@ impl PartialEq for EntryBytes {
 impl Eq for EntryBytes {}
 
 impl EntryBytes {
-    #[must_use]
-    pub fn as_bytes(&self) -> &[u8] {
+    pub(crate) fn as_bytes(&self) -> &[u8] {
         match &self.0 {
             Storage::Inline { length, bytes } => {
                 bytes.get(..usize::from(*length)).unwrap_or_default()
