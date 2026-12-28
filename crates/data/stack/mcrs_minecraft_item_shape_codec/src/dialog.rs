@@ -686,6 +686,21 @@ macro_rules! dialog_type {
             $($field)*
         }
 
+        impl<C> $name<C> {
+            fn walk_header<E>(
+                &mut self,
+                visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
+            ) -> Result<(), E> {
+                walk_header(
+                    &mut self.title,
+                    &mut self.external_title,
+                    &mut self.body,
+                    &mut self.inputs,
+                    visit,
+                )
+            }
+        }
+
         impl<C> Validate for $name<C> {
             fn validate(&self) -> Result<(), String> {
                 if self.pause && !self.after_action.unpauses() {
@@ -771,34 +786,16 @@ impl<C> Dialog<C> {
     ) -> Result<(), E> {
         match self {
             Dialog::Notice(dialog) => {
-                walk_header(
-                    &mut dialog.title,
-                    &mut dialog.external_title,
-                    &mut dialog.body,
-                    &mut dialog.inputs,
-                    visit,
-                )?;
+                dialog.walk_header(visit)?;
                 dialog.action.walk(visit)
             }
             Dialog::Confirmation(dialog) => {
-                walk_header(
-                    &mut dialog.title,
-                    &mut dialog.external_title,
-                    &mut dialog.body,
-                    &mut dialog.inputs,
-                    visit,
-                )?;
+                dialog.walk_header(visit)?;
                 dialog.yes.walk(visit)?;
                 dialog.no.walk(visit)
             }
             Dialog::MultiAction(dialog) => {
-                walk_header(
-                    &mut dialog.title,
-                    &mut dialog.external_title,
-                    &mut dialog.body,
-                    &mut dialog.inputs,
-                    visit,
-                )?;
+                dialog.walk_header(visit)?;
                 dialog
                     .actions
                     .0
@@ -807,26 +804,14 @@ impl<C> Dialog<C> {
                     .try_for_each(|button| button.walk(visit))
             }
             Dialog::ServerLinks(dialog) => {
-                walk_header(
-                    &mut dialog.title,
-                    &mut dialog.external_title,
-                    &mut dialog.body,
-                    &mut dialog.inputs,
-                    visit,
-                )?;
+                dialog.walk_header(visit)?;
                 dialog
                     .exit_action
                     .iter_mut()
                     .try_for_each(|button| button.walk(visit))
             }
             Dialog::DialogList(dialog) => {
-                walk_header(
-                    &mut dialog.title,
-                    &mut dialog.external_title,
-                    &mut dialog.body,
-                    &mut dialog.inputs,
-                    visit,
-                )?;
+                dialog.walk_header(visit)?;
                 match &mut dialog.dialogs {
                     DialogSet::Tag(tag) => visit(DialogPart::Tag(tag))?,
                     DialogSet::List(dialogs) => {
