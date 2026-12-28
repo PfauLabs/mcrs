@@ -1,6 +1,6 @@
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Message;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::prelude::Component;
 use bevy_math::*;
 use mcrs_minecraft_core::Look;
@@ -101,7 +101,7 @@ impl Default for Transform {
     }
 }
 
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EntityTeleported {
     pub entity: Entity,
 }

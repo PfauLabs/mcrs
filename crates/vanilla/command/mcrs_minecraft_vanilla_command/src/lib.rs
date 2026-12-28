@@ -17,4 +17,3 @@ mod teleport;
 pub use damage::HitMob;
 pub use gamemode::SetGameMode;
 pub use plugin::VanillaCommandsPlugin;
-pub use teleport::{Facing, Teleport, TeleportPlayer};

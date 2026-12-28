@@ -1,22 +1,34 @@
+use crate::ai_candidates::AiCandidates;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::With;
+use bevy_ecs::system::Local;
+use bevy_ecs::system::Res;
+use bevy_ecs::system::Single;
+use bevy_ecs::system::SystemParam;
 use core::ops::RangeInclusive;
-
 use glam::DVec3;
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_core::WorldDifficulty;
+use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
+use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::Candidate;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::GroundCell;
+use mcrs_minecraft_mob_ai::Seeker;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::nearest_target;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::block_path_type;
 use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
-
-use crate::ai_candidates::AiCandidates;
 
 const GRASS_WALK_VALUE: f32 = 10.0;
 const OTHER_WALK_VALUE: f32 = 0.5;
@@ -90,5 +102,59 @@ impl GoalWorld for BlockGoalWorld<'_> {
 
     fn line_of_sight(&self, from: DVec3, to: DVec3) -> bool {
         from.distance_squared(to) <= SIGHT_RANGE * SIGHT_RANGE && self.blocks.sight_clear(from, to)
+    }
+}
+
+#[derive(SystemParam)]
+pub struct MobTargets<'w, 's> {
+    dimension: Single<'w, 's, Entity, With<Dimension>>,
+    world: WorldView<'w, 's>,
+    tables: Res<'w, Baked<Tables>>,
+    difficulty: Res<'w, WorldDifficulty>,
+    candidates: AiCandidates<'w, 's>,
+    scratch: Local<'s, AiScratch>,
+}
+
+impl MobTargets<'_, '_> {
+    pub fn nearest(
+        &mut self,
+        mob: Entity,
+        types: &[EntityType],
+        range: f64,
+        accepts: impl Fn(Entity, &Candidate) -> bool,
+    ) -> Option<EntityUuid> {
+        let mut bounds = None;
+        let own = self.candidates.mob(mob, |_, own_bounds| {
+            bounds = Some(own_bounds);
+            true
+        })?;
+        let seeker = Seeker {
+            key: own.key,
+            position: own.position,
+            eye: own.eye(),
+            bounds: bounds?,
+            difficulty: self.difficulty.difficulty(),
+            range,
+        };
+        let blocks = self.world.get(*self.dimension)?;
+        let world = BlockGoalWorld {
+            candidates: &self.candidates,
+            blocks: MobBlocks {
+                blocks: &blocks,
+                table: &self.tables.collision,
+            },
+            malus: None,
+        };
+        nearest_target(
+            &world,
+            &seeker,
+            types,
+            |candidate| {
+                self.candidates
+                    .entity(candidate.key)
+                    .is_some_and(|entity| accepts(entity, candidate))
+            },
+            &mut self.scratch,
+        )
     }
 }

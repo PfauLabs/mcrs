@@ -1,4 +1,5 @@
 mod pets_plugin;
+mod unafraid_mind;
 
 use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;

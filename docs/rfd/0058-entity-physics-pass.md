@@ -112,12 +112,12 @@ request message. This table gives the present writers.
 
 | Component | Crate | Writers on the server | Writers on the client |
 |---|---|---|---|
-| `Transform` | `mcrs_minecraft_engine_entity` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player; for another entity, the teleport command | the receive systems, the passengers, the orb move, the local step |
-| `Velocity` | same | the pass; the knockback of a mob; the teleport command. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
-| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; the teleport command | the receive systems; the pass, for a simulated entity |
+| `Transform` | `mcrs_minecraft_engine_entity` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player; for another entity, `EntityTeleportRequest` | the receive systems, the passengers, the orb move, the local step |
+| `Velocity` | same | the pass; the knockback of a mob; `EntityTeleportRequest`. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
+| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; `EntityTeleportRequest` | the receive systems; the pass, for a simulated entity |
 | `FallDistance` | `mcrs_minecraft_engine_entity` | the pass; the accepted moves, the respawn and the restore of a player | the pass |
 | `Contacts` | `mcrs_minecraft_engine_entity_motion` | the pass | the pass |
-| `BodyRotation` | `mcrs_minecraft_engine_entity` | the pass, with the body turn; the teleport command | the pass |
+| `BodyRotation` | `mcrs_minecraft_engine_entity` | the pass, with the body turn; `EntityTeleportRequest` | the pass |
 | `NoGravity` | `mcrs_minecraft_engine_entity_motion` | the spawn | the spawn, the receive systems |
 
 - The spawn of a body gives each component its start value.
@@ -634,7 +634,8 @@ A host changes the motion through the data of the game, not through a parallel m
 | speed, step height, gravity, scale, jump strength | an `AttributeEdit` |
 | the move of a mob | an order: `go` and `stop` of its `Navigation`, from a system in `MobSet::Order` or from a mind |
 | the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the mind of its type |
-| a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a teleport, a rotation | a write of the component. The body request is superseded |
+| a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component. The body request is superseded |
+| a teleport of an entity that is not a player | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to` |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |
 

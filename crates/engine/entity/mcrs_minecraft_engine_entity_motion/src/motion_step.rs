@@ -1,6 +1,4 @@
-use bevy_ecs::query::Without;
 use core::ops::DerefMut;
-use mcrs_minecraft_engine_entity::Player;
 
 use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::change_detection::DetectChanges;
@@ -188,10 +186,9 @@ type ServerEntities<'w, 's> = Populated<
         &'static mut Age,
         &'static EntityType,
     ),
-    Without<Player>,
 >;
 type ViewerEntities<'w, 's> =
-    Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>), Without<Player>>;
+    Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>)>;
 
 pub(crate) fn step_server_entities<S: BlockSource>(
     source: StaticSystemParam<S>,

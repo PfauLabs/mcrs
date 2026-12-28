@@ -3,7 +3,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::baby_scale::BabyScale;
 use crate::client_motion::ClientMotion;
-use crate::entity_size::EntitySize;
 use crate::fire_immune::FireImmune;
 use crate::life::{BlocksPlacement, HeadLimits, LivingKind, Tame};
 use crate::tracking::{TrackingRange, TracksVelocity, UpdateInterval};
@@ -26,7 +25,6 @@ macro_rules! kind {
         #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
         #[require(
             EntityType = EntityType::$name,
-            EntitySize = EntitySize::of(EntityType::$name),
             TrackingRange = TrackingRange::of(EntityType::$name),
             UpdateInterval = UpdateInterval::of(EntityType::$name),
             TracksVelocity = TracksVelocity::of(EntityType::$name),
