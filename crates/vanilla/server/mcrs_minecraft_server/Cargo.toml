@@ -15,7 +15,7 @@ workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_chat.workspace = true
-mcrs_minecraft_vanilla_mob_ai = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_mobs = { workspace = true, optional = true }
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_command_context = { workspace = true, optional = true }
 mcrs_minecraft_command_effects = { workspace = true, optional = true }
@@ -113,6 +113,7 @@ bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
 mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_vanilla_mob_goals.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_datapack.workspace = true
@@ -276,7 +277,7 @@ gameplay = [
     "dep:mcrs_minecraft_vanilla_death",
     "dep:mcrs_minecraft_vanilla_environment_damage",
     "dep:mcrs_minecraft_vanilla_falling_block",
-    "dep:mcrs_minecraft_vanilla_mob_ai",
+    "dep:mcrs_minecraft_vanilla_mobs",
     "dep:mcrs_minecraft_vanilla_mob_loot",
     "dep:mcrs_minecraft_vanilla_player_attack",
 ]

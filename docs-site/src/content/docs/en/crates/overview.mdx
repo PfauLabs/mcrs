@@ -220,7 +220,8 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_item_entity/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_item_launch/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_light/Cargo.toml
-  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/Cargo.toml
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/Cargo.toml
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_swing/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/Cargo.toml
@@ -591,7 +592,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_vanilla_item_entity` | The vanilla item entity: a dropped stack that moves with the motion pass, ages, merges and is picked up |
 | `mcrs_minecraft_vanilla_item_launch` | The launch of a vanilla item entity: how another crate asks for a dropped stack |
 | `mcrs_minecraft_vanilla_light` | Vanilla light wired into the dimension worlds: the block light table, the light engine driver of each dimension and the light updates sent to the players |
-| `mcrs_minecraft_vanilla_mob_ai` | The vanilla goals of passive mobs: float, panic, random stroll, look at a player and look around, the goal list of farm animals, and the plugin that registers them |
+| `mcrs_minecraft_vanilla_mob_goals` | The vanilla goals of passive mobs without Bevy: panic, random stroll, look at a player and look around |
+| `mcrs_minecraft_vanilla_mobs` | The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken and wolf |
 | `mcrs_minecraft_vanilla_player_attack` | The melee attack of a player on an entity: the attack strength, the damage amount, the hit request from the attack packet and the knockback of the hit |
 | `mcrs_minecraft_vanilla_respawn` | Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules |
 | `mcrs_minecraft_vanilla_swing` | Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components |

@@ -1,3 +1,5 @@
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
@@ -21,42 +23,31 @@ use mcrs_minecraft_mob_ai::TargetSlot;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
-
-use crate::goal_names;
-use crate::idle_goals::IDLE_RULES;
-use crate::idle_goals::IdleGoal;
-use crate::idle_goals::IdleGoals;
-use crate::parts::ANGRY_PLAYER_WAIT;
-use crate::parts::PREY_WAIT;
-use crate::parts::SKELETON_WAIT;
+use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_vanilla_mob_goals::ANGRY_PLAYER_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::ANGRY_PLAYER_WAIT;
+use mcrs_minecraft_vanilla_mob_goals::HURT_BY_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
+use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
+use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
+use mcrs_minecraft_vanilla_mob_goals::PREY_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::PREY_WAIT;
+use mcrs_minecraft_vanilla_mob_goals::RESET_UNIVERSAL_ANGER;
+use mcrs_minecraft_vanilla_mob_goals::SKELETON_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::SKELETON_WAIT;
 
 const WOLF_GOALS: [KeyedGoal; 8] = [
+    KeyedGoal::new(HURT_BY_TARGET, GoalList::Target, 3, ControlFlags::TARGET),
     KeyedGoal::new(
-        goal_names::HURT_BY_TARGET,
-        GoalList::Target,
-        3,
-        ControlFlags::TARGET,
-    ),
-    KeyedGoal::new(
-        goal_names::ANGRY_PLAYER_TARGET,
+        ANGRY_PLAYER_TARGET,
         GoalList::Target,
         4,
         ControlFlags::TARGET,
     ),
+    KeyedGoal::new(PREY_TARGET, GoalList::Target, 5, ControlFlags::TARGET),
+    KeyedGoal::new(SKELETON_TARGET, GoalList::Target, 7, ControlFlags::TARGET),
     KeyedGoal::new(
-        goal_names::PREY_TARGET,
-        GoalList::Target,
-        5,
-        ControlFlags::TARGET,
-    ),
-    KeyedGoal::new(
-        goal_names::SKELETON_TARGET,
-        GoalList::Target,
-        7,
-        ControlFlags::TARGET,
-    ),
-    KeyedGoal::new(
-        goal_names::RESET_UNIVERSAL_ANGER,
+        RESET_UNIVERSAL_ANGER,
         GoalList::Target,
         8,
         ControlFlags::NONE,
@@ -130,6 +121,8 @@ impl Default for WolfGoals {
 }
 
 impl MobAi for WolfGoals {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
+
     fn rules(&self) -> &'static AiRules {
         &IDLE_RULES
     }

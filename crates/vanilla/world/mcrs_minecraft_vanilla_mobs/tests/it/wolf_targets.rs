@@ -18,11 +18,9 @@ use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
-use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -36,12 +34,14 @@ use mcrs_minecraft_mob_effect::EffectDuration;
 use mcrs_minecraft_mob_effect::EffectFlags;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_vanilla_mob_ai::ANGRY_PLAYER_TARGET;
-use mcrs_minecraft_vanilla_mob_ai::HURT_BY_TARGET;
-use mcrs_minecraft_vanilla_mob_ai::PREY_TARGET;
-use mcrs_minecraft_vanilla_mob_ai::RESET_UNIVERSAL_ANGER;
-use mcrs_minecraft_vanilla_mob_ai::SKELETON_TARGET;
-use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
+use mcrs_minecraft_vanilla_mob_goals::ANGRY_PLAYER_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::HURT_BY_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::PREY_TARGET;
+use mcrs_minecraft_vanilla_mob_goals::RESET_UNIVERSAL_ANGER;
+use mcrs_minecraft_vanilla_mob_goals::SKELETON_TARGET;
+use mcrs_minecraft_vanilla_mobs::WolfGoals;
+
+use crate::pig_mind::default_for_kind;
 
 const ATTACKER: u128 = 100;
 const PREY: u128 = 101;
@@ -76,10 +76,6 @@ struct Case {
     held: [Option<EntityUuid>; 2],
 }
 
-fn wolf_ai(entity_type: EntityType) -> Option<WolfGoals> {
-    (entity_type == EntityType::Wolf).then(WolfGoals::default)
-}
-
 struct Scene {
     scene: TestScene,
     time: i64,
@@ -91,9 +87,7 @@ impl Scene {
     fn new(attacker: Attacker) -> Self {
         use_threads(8);
         let mut scene = TestScene::new(2, 0, 0, 1);
-        scene
-            .app
-            .add_plugins(MobAiPlugin::new(wolf_ai, PANIC_CAUSES));
+        default_for_kind(&mut scene.app, EntityType::Wolf, WolfGoals::default);
         let attacker_at = DVec3::new(4.5, f64::from(FLOOR), 4.5);
         let attacker = match attacker {
             Attacker::Pig => spawn_mob(&mut scene, ATTACKER, EntityType::Pig, attacker_at),

@@ -3,7 +3,7 @@ use mcrs_minecraft_mob_ai::{
     AiRules, AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn,
 };
 use mcrs_minecraft_mob_view::Intents;
-use mcrs_minecraft_vanilla_mob_ai::{IDLE_RULES, IdleGoal, IdleGoals};
+use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals};
 
 const LOOK_BLOCKS: f64 = 6.0;
 

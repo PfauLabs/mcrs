@@ -28,7 +28,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 #[cfg(feature = "gameplay")]
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
+use mcrs_minecraft_vanilla_mobs::{ChickenPlugin, CowPlugin, PigPlugin, SheepPlugin, WolfPlugin};
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 #[cfg(feature = "commands")]
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
@@ -126,7 +126,11 @@ impl PluginGroup for MinecraftServerPlugins {
         let group = group
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin::default())
-            .add(VanillaMobAiPlugin);
+            .add(PigPlugin)
+            .add(CowPlugin)
+            .add(SheepPlugin)
+            .add(ChickenPlugin)
+            .add(WolfPlugin);
         let group = group.add(InventoryPersistencePlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaBlockPlacePlugin);

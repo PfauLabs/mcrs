@@ -17,7 +17,6 @@ use mcrs_minecraft_debug_value::PathRoute;
 use mcrs_minecraft_engine_dimension::DimensionPlugins;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_mob::MobSpawned;
-use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_mob_navigation::SearchTraces;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -28,7 +27,6 @@ use mcrs_minecraft_engine_player::Visibility;
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
 use mcrs_minecraft_engine_shared::RowSight;
 use mcrs_minecraft_engine_shared::TileEvents;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
@@ -43,6 +41,7 @@ use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
+use crate::pig_mind::default_for_kind;
 use crate::pig_mind::pig_mind;
 
 const TYPES: [DebugType; 2] = [DebugType::GoalSelectors, DebugType::EntityPaths];
@@ -51,11 +50,8 @@ const PIG: EntityId = EntityId(1);
 fn scene() -> Errands {
     let mut errands = Errands::new(1);
     let app = &mut errands.scene.app;
-    app.add_plugins((
-        EntityMotionReplicationPlugin,
-        MobDebugPlugin,
-        MobAiPlugin::new(pig_mind, PANIC_CAUSES),
-    ));
+    app.add_plugins((EntityMotionReplicationPlugin, MobDebugPlugin));
+    default_for_kind(app, EntityType::Pig, pig_mind);
     let plugins = app
         .world_mut()
         .remove_resource::<DimensionPlugins>()

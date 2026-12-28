@@ -44,7 +44,7 @@ use mcrs_minecraft_server_settings::{
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
+use mcrs_minecraft_vanilla_mobs::{ChickenPlugin, CowPlugin, PigPlugin, SheepPlugin, WolfPlugin};
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
@@ -150,7 +150,11 @@ fn serve() -> AppExit {
     .with_local_packs(settings.world.local_packs.iter().cloned())
     .build();
     if !settings.mob_ai {
-        server = server.disable::<VanillaMobAiPlugin>();
+        server = server.disable::<PigPlugin>();
+        server = server.disable::<CowPlugin>();
+        server = server.disable::<SheepPlugin>();
+        server = server.disable::<ChickenPlugin>();
+        server = server.disable::<WolfPlugin>();
     }
     app.add_plugins((
         server,

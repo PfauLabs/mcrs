@@ -21,7 +21,10 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_ai::{FarmAnimal, FarmAnimalGoals, PANIC, VanillaMobAiPlugin};
+use mcrs_minecraft_vanilla_mob_goals::PANIC;
+use mcrs_minecraft_vanilla_mobs::{
+    ChickenPlugin, CowPlugin, FarmAnimalGoals, PigPlugin, SheepPlugin, WolfPlugin,
+};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -44,7 +47,7 @@ fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     first_ai(&mut app);
-    app.add_plugins(VanillaMobAiPlugin);
+    app.add_plugins((PigPlugin, CowPlugin, SheepPlugin, ChickenPlugin, WolfPlugin));
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
@@ -201,14 +204,15 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
         .query_filtered::<(&EntityType, &MobAiState<FarmAnimalGoals>), With<Mob>>()
         .iter(world)
     {
-        let expected = match ai.0.animal {
-            FarmAnimal::Pig => EntityType::Pig,
-            FarmAnimal::Cow => EntityType::Cow,
-            FarmAnimal::Sheep => EntityType::Sheep,
-            FarmAnimal::Chicken => EntityType::Chicken,
+        let expected = match entity_type {
+            EntityType::Pig | EntityType::Sheep => Some(1.25),
+            EntityType::Cow => Some(2.0),
+            EntityType::Chicken => Some(1.4),
+            _ => None,
         };
         assert_eq!(
-            entity_type, expected,
+            Some(ai.0.panic_speed),
+            expected,
             "the AI of a mob is the AI of its type"
         );
         with_ai += 1;

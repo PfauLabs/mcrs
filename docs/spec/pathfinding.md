@@ -891,8 +891,8 @@ the mob are not a part of the mind. The choice of the mind has these rules:
 
 - An explicit choice names one mob. It gives the mob a mind or states that the mob has none. It holds
   before each choice by the type of the mob, whichever comes first. The last explicit choice holds.
-- With no explicit choice, each AI plugin names a mind for the types that it knows. The first registered
-  plugin that names one gives it.
+- With no explicit choice, the plugin of a mob type can give a default mind. The first default mind that
+  applies holds. The order of two plugins that give a default mind to one type is not defined.
 
 A mob gets a navigation with its mind or with its first plugin goal. An explicit choice of no mind also
 leaves the mob with a navigation, so another orderer can drive it. A plugin can also give a navigation to a

@@ -16,7 +16,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/alert_mobs.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/anger_mobs.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/block_goal_world.rs
-  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/src/idle_goals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/idle_goals.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/navigation.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/path_walk.rs
   - crates/rules/mob/mcrs_minecraft_pathfind/src/path_flags.rs
@@ -36,7 +36,7 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_debug/src/publish_values.rs
   - crates/engine/core/mcrs_minecraft_engine_debug/src/debug_listeners.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_debug/src/mob_debug_plugin.rs
-  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/src/goal_names.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/goal_names.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs
   - docs/spec/mob-goals.md
@@ -94,7 +94,7 @@ The panic of a pig has the priority 1 and its stroll has 6. The pet goal above h
 
 ## Remove a goal of the mind
 
-`remove_goal` takes one goal of the mind from one mob. `restore_goal` gives it back. Both are commands of `MindCommandsExt`. These names are public in `mcrs_minecraft_vanilla_mob_ai`:
+`remove_goal` takes one goal of the mind from one mob. `restore_goal` gives it back. Both are commands of `MindCommandsExt`. These names are public in `mcrs_minecraft_vanilla_mob_goals`:
 
 | Name | Goal |
 |---|---|
@@ -114,7 +114,7 @@ The removal acts at the next full evaluation: a goal that runs stops, and it doe
 
 ## Use the idle goals in your mind
 
-The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without `VanillaMobAiPlugin`. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
+The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="The goals of the mind" />
 
@@ -239,14 +239,15 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 ## Choose the mind of one mob
 
-`MobAiPlugin::new(ai_for, panic_causes)` names a mind for each mob of a type. The first registered plugin that names one wins. `panic_causes` names the damage types that make these mobs panic. `MobAiPlugin::<M>::default()` names a mind for no type: only `set_mind` gives it, and no damage makes such a mob panic. Two commands of `MindCommandsExt` choose for one mob:
+Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `MinecraftServerPlugins` adds these plugins, so you can disable or replace one. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. A world refuses a second `KindMindPlugin` for one kind with an error. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. Three commands of `MindCommandsExt` choose for one mob:
 
 | Command | Result |
 |---|---|
-| `commands.entity(mob).set_mind(mind)` | The mob gets this mind. Its `MobAiPlugin` must be in the dimension world; its `ai_for` can return `None` for each type |
+| `commands.entity(mob).set_mind(mind)` | The mob gets this mind. Its `MobAiPlugin` must be in the dimension world |
+| `commands.entity(mob).set_default_mind(mind)` | The mob gets this mind if it has no explicit or default mind. A mob with `NoAI` gets none. Use it in the plugin of a mob type |
 | `commands.entity(mob).clear_mind()` | The mob has no mind, but it has a `Navigation` for your systems |
 
-An explicit choice wins over the choice by type, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.
+An explicit choice wins over the default mind, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.
 
 A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as one from `spawn_server_entity`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
 
