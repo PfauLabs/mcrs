@@ -3,7 +3,7 @@ use core::slice::Iter;
 
 use bevy_ecs::entity::Entity;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct DropStacks {
     held: Vec<Entity>,
     removed: Vec<Entity>,
@@ -25,24 +25,11 @@ impl DropStacks {
         });
     }
 
-    pub fn clear(&mut self) {
-        self.removed.append(&mut self.held);
-    }
-
     pub(crate) fn removed(&self) -> impl Iterator<Item = Entity> {
         self.removed
             .iter()
             .copied()
             .filter(|stack| !self.held.contains(stack))
-    }
-}
-
-impl FromIterator<Entity> for DropStacks {
-    fn from_iter<T: IntoIterator<Item = Entity>>(stacks: T) -> Self {
-        Self {
-            held: stacks.into_iter().collect(),
-            removed: Vec::new(),
-        }
     }
 }
 

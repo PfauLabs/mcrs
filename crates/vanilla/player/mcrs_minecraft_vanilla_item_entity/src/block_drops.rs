@@ -26,11 +26,10 @@ pub(crate) fn release_block_drops(
     mut commands: Commands,
 ) {
     for drops in rolled.read() {
-        let stacks = drops
-            .stacks
-            .iter()
-            .map(|stack| commands.spawn_stack(stack.clone()).id())
-            .collect();
+        let mut stacks = DropStacks::default();
+        for stack in &drops.stacks {
+            stacks.push(commands.spawn_stack(stack.clone()).id());
+        }
         commands.queue(ReleaseDrops {
             event: BlockDestroyDrops {
                 at: drops.at,
@@ -38,7 +37,7 @@ pub(crate) fn release_block_drops(
                 breaker: drops.breaker,
                 stacks,
             },
-            stacks: |drops| &drops.stacks,
+            stacks: |drops| &mut drops.stacks,
             launch: Launch {
                 source: BirthSource::Block(drops.at),
                 form: Form::Block(drops.at.as_dvec3()),

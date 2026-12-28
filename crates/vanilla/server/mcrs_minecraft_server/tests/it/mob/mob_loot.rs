@@ -201,7 +201,7 @@ impl Plugin for Observing {
 }
 
 fn cancel(mut drops: On<MobDeathDrops>) {
-    drops.stacks.clear();
+    drops.stacks.retain(|_| false);
 }
 
 fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
@@ -211,7 +211,7 @@ fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
 
 fn replace(mut drops: On<MobDeathDrops>, mut commands: Commands) {
     let stone = commands.spawn_item(Kind(Item::Stone.id().number())).id();
-    drops.stacks.clear();
+    drops.stacks.retain(|_| false);
     drops.stacks.push(stone);
 }
 

@@ -9,7 +9,7 @@ use crate::Launch;
 
 pub struct ReleaseDrops<E> {
     pub event: E,
-    pub stacks: fn(&E) -> &DropStacks,
+    pub stacks: fn(&mut E) -> &mut DropStacks,
     pub launch: Launch,
 }
 
@@ -28,14 +28,15 @@ where
         } = self;
         world.trigger_ref(&mut event);
         world.flush();
-        let stacks = stacks(&event);
+        let stacks = stacks(&mut event);
+        stacks.retain(|stack| Placement::of(world, stack) == Some(Placement::Nowhere));
         for stack in stacks.removed() {
             if Placement::of(world, stack) == Some(Placement::Nowhere) {
                 world.despawn(stack);
             }
         }
-        for &stack in stacks {
-            world.commands().entity(stack).launch_if_unplaced(launch);
+        for &stack in &*stacks {
+            world.commands().entity(stack).launch(launch);
         }
     }
 }

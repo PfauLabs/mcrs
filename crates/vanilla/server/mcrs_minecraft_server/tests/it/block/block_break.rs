@@ -1575,7 +1575,7 @@ fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
 struct Destroyed(Vec<(BlockPos, BlockStateId, Option<Entity>)>);
 
 fn clear_stacks(mut drops: On<BlockDestroyDrops>) {
-    drops.stacks.clear();
+    drops.stacks.retain(|_| false);
 }
 
 fn add_a_feather(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
@@ -1586,7 +1586,7 @@ fn add_a_feather(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
 fn add_a_feather_then_clear(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
     let feather = ItemStack::new(Kind(Item::Feather.id().number()), Count::ONE);
     drops.stacks.push(commands.spawn_stack(feather).id());
-    drops.stacks.clear();
+    drops.stacks.retain(|_| false);
 }
 
 fn double_the_count(drops: On<BlockDestroyDrops>, mut commands: Commands) {
