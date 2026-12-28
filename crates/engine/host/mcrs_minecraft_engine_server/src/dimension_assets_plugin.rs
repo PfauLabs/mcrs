@@ -1,8 +1,13 @@
-use bevy_app::{App, AppExit, Plugin, SubApp};
+use std::any::type_name;
+
+use bevy_app::{App, Plugin, SubApp};
 use bevy_asset::AssetPlugin;
 use bevy_asset::io::{AssetSourceBuilders, AssetSourceId};
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots, layered_file_source};
+use mcrs_minecraft_engine_dimension::refuse_start;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
+
+use crate::server_core_plugin::ServerCorePlugin;
 
 #[derive(Debug, Default)]
 pub struct DimensionAssetsPlugin;
@@ -18,11 +23,7 @@ impl Plugin for DimensionAssetsPlugin {
     fn finish(&self, app: &mut App) {
         let world = app.world();
         if !(world.contains_resource::<PackRoots>() && world.contains_resource::<PackLayering>()) {
-            tracing::error!(
-                "DimensionAssetsPlugin opens the packs of the server in each dimension, and the \
-                 server selected no packs; add ServerCorePlugin, or leave out DimensionAssetsPlugin"
-            );
-            app.world_mut().write_message(AppExit::error());
+            refuse_start(app, self.name(), type_name::<ServerCorePlugin>());
         }
     }
 }

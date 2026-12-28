@@ -4,7 +4,6 @@ mod data_pack;
 mod dimension_assets_plugin;
 mod dimension_worlds_plugin;
 mod engine_plugin;
-mod require;
 pub mod runner;
 mod server_core_plugin;
 mod server_network_plugin;

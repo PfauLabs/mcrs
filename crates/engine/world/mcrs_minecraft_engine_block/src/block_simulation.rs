@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_dimension::{GameRules, refuse_start};
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
@@ -61,11 +61,7 @@ impl DimensionBlockRules {
 
     pub fn require(app: &mut App, plugin: &str) {
         if !app.world().contains_resource::<Self>() {
-            tracing::error!(
-                "{plugin} changes blocks through the block simulation, and no plugin selected it; \
-                 add VanillaBlocksPlugin or BlockTablesPlugin::INERT, or leave out {plugin}"
-            );
-            app.world_mut().write_message(AppExit::error());
+            refuse_start(app, plugin, "BlockTablesPlugin");
         }
     }
 }

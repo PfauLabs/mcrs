@@ -8,14 +8,14 @@ use crate::{
     VanillaMobLootPlugin, VanillaPlayerAttackPlugin,
 };
 
-use bevy_app::{App, AppExit, Plugin, PluginGroup, PluginGroupBuilder};
+use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 #[cfg(feature = "commands")]
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
 #[cfg(not(feature = "gameplay"))]
 use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
@@ -229,11 +229,11 @@ impl Plugin for VanillaSwingPlugin {
 
     fn finish(&self, app: &mut App) {
         if !app.is_plugin_added::<PlayerSwingBroadcastPlugin>() {
-            tracing::error!(
-                "VanillaSwingPlugin starts swings that PlayerSwingBroadcastPlugin keeps and sends, \
-                 and that plugin is missing; add it, or leave out VanillaSwingPlugin"
+            refuse_start(
+                app,
+                self.name(),
+                std::any::type_name::<PlayerSwingBroadcastPlugin>(),
             );
-            app.world_mut().write_message(AppExit::error());
         }
     }
 }
