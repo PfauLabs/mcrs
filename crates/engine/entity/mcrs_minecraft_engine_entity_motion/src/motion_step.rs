@@ -12,7 +12,6 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Populated;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ReadOnlySystemParam;
-use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::StaticSystemParam;
 use bevy_ecs::system::SystemParam;
@@ -43,7 +42,6 @@ use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
@@ -76,7 +74,6 @@ use crate::ExpiryCause;
 use crate::Gait;
 use crate::NoGravity;
 use crate::Rest;
-use crate::StirredTiles;
 use crate::entity_motion::KinematicsMut;
 use crate::entity_motion::KinematicsMutItem;
 use crate::living_flags::liveness;
@@ -141,7 +138,6 @@ pub(crate) struct StepBuffers {
 
 #[derive(SystemParam)]
 pub(crate) struct DriftParts<'w, 's> {
-    stirred: Res<'w, StirredTiles>,
     movers: ResMut<'w, MoverQueues>,
     expired: ResMut<'w, Expired>,
     buffers: Local<'s, Parallel<StepBuffers>>,
@@ -268,7 +264,6 @@ impl DriftParts<'_, '_> {
         side: Side,
     ) -> (DriftInput<'a, W>, &'a Parallel<StepBuffers>) {
         let Self {
-            stirred,
             movers,
             expired,
             buffers,
@@ -277,7 +272,6 @@ impl DriftParts<'_, '_> {
             world,
             tables,
             side,
-            stirred,
             movers: &movers.0,
             expired: &expired.queues,
         };
@@ -294,7 +288,6 @@ struct DriftInput<'a, W> {
     world: &'a W,
     tables: &'a Tables,
     side: Side,
-    stirred: &'a StirredTiles,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
 }
@@ -400,7 +393,7 @@ fn step<W: CollisionWorld>(
         awaken(rest.reborrow());
     }
     let start = kinematics.state();
-    let wake = written || reread || pass.stirred.wakes(TileKey::at(start.position));
+    let wake = written || reread;
     let Some(cache) = pass.section_cache(start.position, held) else {
         pass.stay(entity, rest.reborrow(), wake, external);
         if id.is_some() {
@@ -533,9 +526,8 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     } = drifter;
     let no_gravity = no_gravity.0;
     let start = kinematics.state();
-    let wake = written || pass.stirred.wakes(TileKey::at(start.position));
     let Some(cache) = pass.section_cache(start.position, held) else {
-        pass.stay(entity, rest, wake, external);
+        pass.stay(entity, rest, written, external);
         return;
     };
     let view = View::new(&cache, &NoEntities, pass.tables);
@@ -553,7 +545,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         no_gravity,
         living: None,
     };
-    let kernel = tick_entity(view, pass.side, moving, wake, actions, scratch);
+    let kernel = tick_entity(view, pass.side, moving, written, actions, scratch);
     actions.clear();
     if !rest.state().same_bits(&rest_before) {
         rest.set_changed();
@@ -578,7 +570,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         || body.position != start.position
         || body.flags != start.flags
         || kernel.bounced
-        || wake && body.velocity != start.velocity;
+        || written && body.velocity != start.velocity;
     if moved {
         pass.moved(entity);
     }

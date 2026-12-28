@@ -22,6 +22,7 @@ mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_world.workspace = true

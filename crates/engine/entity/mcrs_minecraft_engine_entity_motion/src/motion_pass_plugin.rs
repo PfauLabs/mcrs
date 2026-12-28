@@ -16,7 +16,6 @@ use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
-use crate::StirredTiles;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::clear_movers;
 use crate::motion_collection::collect_movers;
@@ -35,7 +34,6 @@ pub struct MotionPassPlugin;
 
 impl Plugin for MotionPassPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<StirredTiles>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
         app.add_observer(resume_thinking);
