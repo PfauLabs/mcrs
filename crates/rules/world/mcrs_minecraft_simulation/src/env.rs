@@ -233,6 +233,7 @@ impl<'e, K: Kinds, B, P: OrderingPolicy> Env<'e, K, B, P> {
         task.overlay.clear();
         out.writes.append(&mut task.out.writes);
         out.destroyed.append(&mut task.out.destroyed);
+        out.falls.append(&mut task.out.falls);
         out.report.absorb(task.out.report);
         let mut cx = self.turn(state, volume, out, now);
         for mut message in task.out.outbound.drain(..) {

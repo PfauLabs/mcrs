@@ -1,12 +1,14 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::{BlockBake, BlockSimulationConfig, BlockTablesPlugin};
 use mcrs_minecraft_engine_loot::LootBakePlugin;
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
@@ -69,5 +71,14 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
         connections: BlockConnections::bake(blocks, registries),
         placing: BlockPlacing::bake(blocks),
         parts: BlockParts::bake(blocks),
+        gravity: bake_gravity(blocks, registries),
     }
+}
+
+fn bake_gravity(blocks: &Blocks, registries: &Registries) -> GravityStates {
+    let Some(block_tags) = registries.tags::<Block>() else {
+        tracing::error!("the registries declare no block tags; no gravity block falls");
+        return GravityStates::default();
+    };
+    GravityStates::new(blocks, &block_tags)
 }

@@ -13,7 +13,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped};
+use mcrs_minecraft_engine_block_update::{BlockDrops, FallRequest, ItemDropped};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
@@ -151,6 +151,7 @@ where
         let turn = app.world_mut().register_system(take_turn::<B, D>);
         app.insert_resource(TurnRunner(turn));
         app.add_message::<ItemDropped>();
+        app.add_message::<FallRequest>();
         app.add_systems(
             FixedUpdate,
             enter_tick
