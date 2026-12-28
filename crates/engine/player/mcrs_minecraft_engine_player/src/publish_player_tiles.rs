@@ -41,7 +41,7 @@ pub(crate) fn publish_player_tiles(
     >,
 ) {
     for (transform, dimension, mut replicated, dying, hidden_by) in &mut players {
-        if !dimensions.contains(dimension.0) {
+        if replicated.is_added() || !dimensions.contains(dimension.0) {
             continue;
         }
         let tile = TileKey::at(transform.translation);
