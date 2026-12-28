@@ -318,11 +318,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_item::dialog::check_template",
-      "fingerprint": "9bc0210cc9cb72ff"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_item_shape_codec::value_reader::ValueReader::recount",
       "fingerprint": "142bb9d778f943f4"
     },
@@ -2855,11 +2850,6 @@
       "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_swing::swing_modifiers::SwingModifiers::speed_amplifier",
       "fingerprint": "fdc2227066732261"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::click_event::ClickEvent::map",
-      "fingerprint": "8d1f3bbfe7f9ae73"
     },
     {
       "rule": "pub-without-workspace-user",
