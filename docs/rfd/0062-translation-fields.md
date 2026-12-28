@@ -457,8 +457,8 @@ decided them.
       failure of a partial predicate gives `Untranslatable`.
     - **Shared pieces.** `KeyNames` in `mcrs_minecraft_item_shape` is the `NameLookup` of a hop,
       beside `NoNames`. It holds one `fn(NameTable) -> Option<&'static [&'static str]>` over the
-      `KEYS` of `registry_ids`. `SavedPlace::of(input, walk, node)` in the same crate finds a lock
-      or a partial predicate by the table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
+      `KEYS` of `registry_ids`. `saved_root(input, walk, node)` of `mcrs_minecraft_item_shape_codec`
+      finds a lock or a partial predicate by the table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
       NBT of a `saved` token, and it holds the start of a lock that goes away. Its `walked`
       removes that entry and counts one, and `settled` gives `Internal` for a start that stays.
       `substitute_entry` of `mcrs_minecraft_protocol_translation_core` gives the down hop form

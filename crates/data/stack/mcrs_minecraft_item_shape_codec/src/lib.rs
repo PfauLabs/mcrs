@@ -7,7 +7,7 @@ mod interned_names;
 mod number_seed;
 mod page_bound;
 mod saved;
-mod saved_place;
+mod saved_root;
 mod saved_seed;
 mod saved_walk;
 mod scalar;
@@ -26,7 +26,7 @@ pub use dialog::{
 };
 pub use interned_names::InternedNames;
 pub use saved::Saved;
-pub use saved_place::SavedPlace;
+pub use saved_root::saved_root;
 pub use saved_seed::MAX_NESTED_EVENTS;
 pub use saved_seed::SavedSeed;
 pub use saved_seed::check_dialog;

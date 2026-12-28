@@ -14,7 +14,7 @@ use mcrs_minecraft_item_shape::{
     Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
-    Saved, SavedPlace, SavedSeed, SavedSink, TextPlace, read_wire, walk_saved, walk_stack,
+    Saved, SavedSeed, SavedSink, TextPlace, read_wire, saved_root, walk_saved, walk_stack,
     write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -1110,7 +1110,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         let mut tag = token_tag(nbt)?;
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
-        if let Some((_, root)) = SavedPlace::of(table, table, node) {
+        if let Some(root) = saved_root(table, table, node) {
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }

@@ -17,7 +17,7 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
-use mcrs_minecraft_item_shape_codec::SavedPlace;
+use mcrs_minecraft_item_shape_codec::saved_root;
 use mcrs_minecraft_item_stack_wire::STACK_COMPONENTS_LEVEL;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultHistory;
@@ -963,7 +963,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                 Err(Refused) => Ok(Fate::Removed),
             };
         }
-        let Some((_, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
+        let Some(root) = saved_root(from.stacks, to.stacks, node) else {
             return Ok(Fate::Kept);
         };
         let mut tag = self.saved_tag(nbt)?;
