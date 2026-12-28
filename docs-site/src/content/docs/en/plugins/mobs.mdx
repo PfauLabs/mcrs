@@ -249,12 +249,20 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 ## Choose the mind of one mob
 
-Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `mcrs_minecraft_server` adds the plugins as the group `VanillaMobsPlugins`, so you can disable or replace one. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. A world refuses a second `KindMindPlugin` for one kind with an error. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. Three commands of `MindCommandsExt` choose for one mob:
+Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `mcrs_minecraft_server` adds the plugins as the group `VanillaMobsPlugins`, so you can disable or replace one. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. The app panics on a second `KindMindPlugin` for one kind. A path cost table that your plugin gives a mob when it appears wins over the table of its kind. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. These lines give every pig your mind:
+
+```rust
+let server = MinecraftServerPlugins::default().build().disable::<PigPlugin>();
+let pig = KindMindPlugin::<kind::Pig, _>::new(MyMind::default, MalusTable::default);
+app.add_plugins((server, pig));
+```
+
+Three commands of `MindCommandsExt` choose for one mob:
 
 | Command | Result |
 |---|---|
 | `commands.entity(mob).set_mind(mind)` | The mob gets this mind. Its `MobAiPlugin` must be in the dimension world |
-| `commands.entity(mob).set_default_mind(mind)` | The mob gets this mind if it has no explicit or default mind. A mob with `NoAI` gets none. Use it in the plugin of a mob type |
+| `commands.entity(mob).set_default_mind(mind)` | The mob gets this mind if it has no explicit or default mind. A mob with `NoAI` gets none. Use it only for a kind without a `KindMindPlugin`. For a vanilla mob, disable its plugin or use `set_mind` |
 | `commands.entity(mob).clear_mind()` | The mob has no mind, but it has a `Navigation` for your systems |
 
 An explicit choice wins over the default mind, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.

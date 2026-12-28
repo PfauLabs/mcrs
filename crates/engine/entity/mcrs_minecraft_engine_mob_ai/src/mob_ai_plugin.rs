@@ -20,6 +20,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::Mob;
@@ -30,6 +31,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -62,10 +64,10 @@ impl<A> Default for MobAiPlugin<A> {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct KindMindPlugin<K, A> {
-    pub mind: fn() -> A,
-    pub path_costs: fn() -> MalusTable,
+    mind: fn() -> A,
+    path_costs: fn() -> MalusTable,
     kind: PhantomData<fn() -> K>,
 }
 
@@ -86,10 +88,11 @@ where
     A: MobAi + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobAiPlugin<A>>() {
-            app.add_plugins(MobAiPlugin::<A>::default());
-        }
-        app.add_observer(give_kind_mind::<K, A>(self.mind, self.path_costs));
+        app.add_dimension_plugin(KindMindDimensionPlugin::<K, A> {
+            mind: self.mind,
+            path_costs: self.path_costs,
+            kind: PhantomData,
+        });
     }
 
     fn name(&self) -> &str {
@@ -97,17 +100,52 @@ where
     }
 }
 
-fn give_kind_mind<K: Component, A: MobAi + Send + Sync + 'static>(
+pub(crate) struct KindMindDimensionPlugin<K, A> {
     mind: fn() -> A,
     path_costs: fn() -> MalusTable,
+    kind: PhantomData<fn() -> K>,
+}
+
+impl<K, A> Clone for KindMindDimensionPlugin<K, A> {
+    fn clone(&self) -> Self {
+        Self {
+            mind: self.mind,
+            path_costs: self.path_costs,
+            kind: PhantomData,
+        }
+    }
+}
+
+impl<K, A> Plugin for KindMindDimensionPlugin<K, A>
+where
+    K: Component,
+    A: MobAi + Send + Sync + 'static,
+{
+    fn build(&self, app: &mut App) {
+        app.add_plugins(MobAiPlugin::<A>::default());
+        app.add_observer(give_kind_mind::<K, A>(self.mind));
+        app.add_observer(give_kind_path_costs::<K>(self.path_costs));
+    }
+}
+
+fn give_kind_mind<K: Component, A: MobAi + Send + Sync + 'static>(
+    mind: fn() -> A,
 ) -> impl FnMut(On<Add<(Mob, K)>>, Query<(), (With<Mob>, With<K>)>, Commands) {
     move |add, mobs, mut commands| {
         let mob = add.event().entity;
         if mobs.contains(mob) {
-            commands
-                .entity(mob)
-                .insert_if_new(path_costs())
-                .set_default_mind(mind());
+            commands.entity(mob).set_default_mind(mind());
+        }
+    }
+}
+
+fn give_kind_path_costs<K: Component>(
+    path_costs: fn() -> MalusTable,
+) -> impl FnMut(On<Add<Navigation>>, Query<(), With<K>>, Commands) {
+    move |add, mobs, mut commands| {
+        let mob = add.event().entity;
+        if mobs.contains(mob) {
+            commands.entity(mob).insert_if_new(path_costs());
         }
     }
 }
@@ -122,7 +160,14 @@ impl<A> Plugin for MobAiPlugin<A>
 where
     A: MobAi + Send + Sync + 'static,
 {
+    fn is_unique(&self) -> bool {
+        false
+    }
+
     fn build(&self, app: &mut App) {
+        if app.world().contains_resource::<RunsMind<A>>() {
+            return;
+        }
         if !app.is_plugin_added::<MobNavigationPlugin>() {
             app.add_plugins(MobNavigationPlugin);
         }

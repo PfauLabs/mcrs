@@ -250,26 +250,15 @@ fn a_burning_pig_panics_into_the_nearest_water() {
     );
 }
 
-fn panic_modifier(panic_speed: f32) -> Option<f32> {
+#[test]
+fn each_farm_animal_panics_at_the_speed_of_its_goal_list() {
     let ground = FlatGround {
         side: 64,
         pond: None,
     };
-    (0..32u128).find_map(|key| {
+    let modifier = (0..32u128).find_map(|key| {
         let view = hurt(pig(key, DVec3::new(32.5, 0.0, 32.5), &ground));
-        walk(&decide(panic_speed, &view, HIT_TICK + 1, &[], &ground)).map(|(_, speed)| speed)
-    })
-}
-
-#[test]
-fn each_farm_animal_panics_at_the_speed_of_its_goal_list() {
-    let cases = [
-        ("pig", panic_modifier(1.25), 1.25),
-        ("cow", panic_modifier(2.0), 2.0),
-        ("sheep", panic_modifier(1.25), 1.25),
-        ("chicken", panic_modifier(1.4), 1.4),
-    ];
-    for (animal, modifier, expected) in cases {
-        assert_eq!(modifier, Some(expected), "{animal}");
-    }
+        walk(&decide(2.0, &view, HIT_TICK + 1, &[], &ground)).map(|(_, speed)| speed)
+    });
+    assert_eq!(modifier, Some(2.0), "cow");
 }

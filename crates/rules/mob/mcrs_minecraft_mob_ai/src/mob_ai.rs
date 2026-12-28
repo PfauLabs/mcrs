@@ -12,7 +12,7 @@ pub struct AiScratch {
 }
 
 pub trait MobAi {
-    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = None;
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>>;
 
     fn rules(&self) -> &'static AiRules;
 

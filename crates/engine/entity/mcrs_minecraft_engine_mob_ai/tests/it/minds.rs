@@ -462,6 +462,8 @@ impl Goals for RivalGoal<'_> {
 }
 
 impl MobAi for Rival {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = None;
+
     fn rules(&self) -> &'static AiRules {
         &AiRules {
             idle_reset_range: 0.0,
