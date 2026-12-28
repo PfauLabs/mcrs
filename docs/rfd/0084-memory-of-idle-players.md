@@ -86,6 +86,11 @@ these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move
 
+**Superseded**: the body grid is removed, so no tick builds or releases it. The push and the item
+merge find their neighbours through the links between sections and entities
+([RFD 58](0058-entity-physics-pass.md), "The push neighbours"). Objections 1 and 2 about the grid are
+closed.
+
 The motion pass reads the grid for the pushes between bodies. `NearbyEntities` of
 `mcrs_minecraft_engine_entity_query` reads it for a placement, an attack and the search for the target
 of a mob. It reads the grid only for the bodies that are not players: it tests each player at its own
@@ -331,9 +336,9 @@ changed after the light was stored. A specification must first say when stored l
 A second agent read sections 2, 3, 7 and 8 against the code. No second agent read the other sections.
 Section 7 changed after that pass: the compression moved from the dimension to the background pool.
 
-1. **The body grid is released and built again when its readers come and go.** This stands. Such
-   ticks allocate.
-2. **A lobby with `gameplay` and PvP on builds the grid in each tick.** This stands. The attack
-   plugin asks for the grid also when no player attacks.
+1. **The body grid is released and built again when its readers come and go.** Closed: the body
+   grid is removed (section 4).
+2. **A lobby with `gameplay` and PvP on builds the grid in each tick.** Closed: the body
+   grid is removed (section 4).
 3. **CI checks only the server with all three features off.** This stands. It does not check one
    feature alone.

@@ -9,6 +9,7 @@ use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
 use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::system::SystemState;
+use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
@@ -82,6 +83,19 @@ use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
 const HEIGHT: u32 = 4096;
+
+pub fn load_section(world: &mut World, dimension: Entity, at: SectionPos, state: BlockStateId) {
+    let stage = SectionStage::Loaded;
+    let section = world.spawn((at, InDimension(dimension), stage)).id();
+    let Some(mut index) = world.get_mut::<SectionIndex>(dimension) else {
+        return;
+    };
+    index.insert(at, section);
+    let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
+    index.land(at, section, blocks, None, Ticking::Static);
+    world.write_message(SectionStageChanged::spawned(section, at, dimension, stage));
+    let _ = world.run_system_once(reconcile_columns);
+}
 
 pub struct TestScene {
     pub app: App,
@@ -198,22 +212,7 @@ impl TestScene {
     }
 
     pub fn load_section(&mut self, at: SectionPos, state: BlockStateId) {
-        let world = self.app.world_mut();
-        let stage = SectionStage::Loaded;
-        let section = world.spawn((at, InDimension(self.dimension), stage)).id();
-        let Some(mut index) = world.get_mut::<SectionIndex>(self.dimension) else {
-            return;
-        };
-        index.insert(at, section);
-        let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
-        index.land(at, section, blocks, None, Ticking::Static);
-        world.write_message(SectionStageChanged::spawned(
-            section,
-            at,
-            self.dimension,
-            stage,
-        ));
-        let _ = world.run_system_once(reconcile_columns);
+        load_section(self.app.world_mut(), self.dimension, at, state);
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) -> Result<BlockStateId, Denied> {

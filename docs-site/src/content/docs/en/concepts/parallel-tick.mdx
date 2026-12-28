@@ -1,6 +1,6 @@
 ---
 title: How a tick runs in parallel
-description: How mcrs runs work in parallel by the data it touches, with tiles, a frozen snapshot and one result on any thread count.
+description: How mcrs runs work in parallel by the data it touches, with tiles, frozen positions and one result on any thread count.
 sidebar:
   order: 3
 kind: explanation
@@ -15,7 +15,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_step.rs
-  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/body_grid_rebuild.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/push_entities.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/entity_motion_plugin.rs
   - tools/fixtures/mcrs_minecraft_engine_physics_fixtures/src/test_scene.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
@@ -54,7 +54,7 @@ import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-mcrs runs work in parallel according to the data it reads and writes. This page explains how systems share the tick, how the entity motion pass uses a frozen body grid, and which guarantees the tests check today.
+mcrs runs work in parallel according to the data it reads and writes. This page explains how systems share the tick, how the entity motion pass reads frozen positions, and which guarantees the tests check today.
 
 ## The server runs the systems of one world in order
 
@@ -62,17 +62,19 @@ mcrs is built on Bevy ECS, short for entity component system. In an ECS, behavio
 
 System sets, which are named groups of systems, fix the order between the groups. The project also checks the schedule for ambiguity, as section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md) describes. The tick is split into a few phases with few sync points.[^364]
 
-## Entities read a frozen grid and write their own components
+## Entities read frozen positions and write their own components
 
 One system can still have many entities to process. The motion pass splits its Bevy query into parallel batches:
 
-1. Before the pass, one owner system updates `BodyGrid`, the spatial lookup of bodies grouped by tile. It applies the changes from the previous pass and edits made outside it. The grid exists only while the dimension has a living body that is not a player. To find bodies near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position.
-2. `MotionStep` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the grid and the blocks without changing them, and writes its own motion components.
-3. The pass collects movers, grid edits, crowd damage candidates and expiries. Later systems consume these results; damage produced by this pass applies after it.
+1. Before the pass, a push system finds the neighbours of each mob. It searches the entity lists of the nearby sections, and it computes the velocity after the pushes. An entity in a section that is not loaded is not a neighbour.
+2. `MotionStep` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the blocks without changing them, and writes its own motion components.
+3. The pass collects movers and expiries. Later systems consume these results and the crowd damage candidates of the push; this damage applies after the pass.
 
-No entity reads another entity's new motion state during the pass. The design note calls this Jacobi: all entities read the same frozen grid while computing their own next state. Tiles group spatial data and replication interest; they do not hold authoritative mob rows.
+The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest and wake resting entities near a changed block.
 
-Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Body rows are a projection for a consumer, not another player entity or another health model. Player movement uses a separate path from `MotionStep`.
+The cost of a search grows with the number of entities in the sections that it visits, not with the number of entities that are close. In one measurement on 16 threads, a tick with 1000 mobs in one section took 0.72 ms. The earlier design with a separate grid took 0.30 ms.
+
+Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Push rows are a short-lived projection for the push, not another player entity or another health model. Player movement uses a separate path from `MotionStep`.
 
 ## Hits have two apply points
 
@@ -112,7 +114,7 @@ The example checks the design and makes no claim about speed. It needs a nightly
 
 | Area | State |
 |---|---|
-| Parallel motion query with a frozen body grid, hash equal across thread counts | in the code, covered by the example above |
+| Parallel motion query over frozen positions, hash equal across thread counts | in the code, covered by the example above |
 | Dimensions ticking at the same time, each world on a thread of its own | in the code, covered by `tick_determinism.rs` |
 | Lighting and world generation on one background pool, applied at a tick boundary | in the code |
 | Block simulation: scheduled ticks, block updates, shards | partly: kernels exist, shards that merge and split are <Status issue={160} /> |

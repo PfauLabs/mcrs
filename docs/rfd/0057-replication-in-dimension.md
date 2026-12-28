@@ -179,7 +179,7 @@ viewer that moved, it re-checks the subjects of the sections in range.
 The system finds the candidates in an index of subjects by column. The index has one owner and
 changes only when a subject changes column. The index is a resource of the dimension world.
 `BodyGrid` of physics is not the index: physics rebuilds it each pass by 32-block tiles, and
-pairing needs columns and changes only.
+pairing needs columns and changes only. (Superseded: `BodyGrid` no longer exists.)
 
 **Removal paths.**
 

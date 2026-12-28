@@ -1,8 +1,8 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::NoEntities;
+use mcrs_minecraft_collision_query::PushFlags;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_key::KeyedStream;
@@ -55,11 +55,11 @@ fn settled(fixture: &mut TestFixture) -> PlayerState {
 fn cmp_023_the_server_copy_decays_before_the_cutoff() {
     let mut fixture = on_stone();
     let mut state = settled(&mut fixture);
-    let row = GridRow {
+    let row = PushRow {
         position: state.body.position,
         previous: state.body.position,
         height: 1.8,
-        flags: GridFlags::PUSHABLE | GridFlags::PLAYER,
+        flags: PushFlags::PUSHABLE | PushFlags::PLAYER,
         ..TestFixture::mob(0, 0.0, 0.0)
     };
     let copy = ServerCopy {

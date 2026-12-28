@@ -11,7 +11,6 @@ use bevy_ecs::world::Ref;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
-use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -21,9 +20,10 @@ use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_physics_fixtures::{rest_of, spawn_moving};
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
+use mcrs_minecraft_engine_physics_fixtures::{load_section, rest_of, spawn_moving};
+use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
@@ -36,20 +36,8 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     let blocks = TestBlocks::new();
     let floor = floor(&blocks);
     let mut app = App::new();
-    app.configure_sets(
-        FixedUpdate,
-        (
-            TickSet::DomainInput,
-            TickSet::ClientInput,
-            TickSet::Simulate,
-            TickSet::WorldWrite,
-            TickSet::Project,
-            TickSet::Output,
-        )
-            .chain(),
-    )
-    .insert_resource(Baked::new(Tables::new(blocks.table)))
-    .add_plugins(EntityMotionPlugin);
+    app.insert_resource(Baked::new(Tables::new(blocks.table)))
+        .add_plugins((DimensionPlugin, EntityMotionPlugin));
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {
             ambiguity_detection: LogLevel::Error,
@@ -57,25 +45,22 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         });
     });
     let world = app.world_mut();
-    let mut index = SectionIndex::new();
+    let dimension = world
+        .spawn((
+            Dimension,
+            DimensionTypeConfig::new(-64, 384),
+            SectionIndex::new(),
+            ColumnIndex::default(),
+        ))
+        .id();
     for x in -1..=1 {
         for z in -1..=1 {
             for y in -4..=3 {
                 let state = if y < 0 { floor } else { BlockStateId::AIR };
-                let pos = SectionPos::new(x, y, z);
-                let section = world.spawn_empty().id();
-                index.insert(pos, section);
-                index.land(
-                    pos,
-                    section,
-                    ChunkBlocks::new(SectionStates::homogeneous(state)),
-                    None,
-                    Ticking::Static,
-                );
+                load_section(world, dimension, SectionPos::new(x, y, z), state);
             }
         }
     }
-    world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
     app
 }
 

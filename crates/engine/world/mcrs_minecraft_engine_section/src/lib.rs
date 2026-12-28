@@ -42,6 +42,7 @@ pub use section::SectionIndex;
 pub use section::Ticking;
 pub use section_entities::InSection;
 pub use section_entities::SectionEntities;
+pub use section_entities::SectionSearch;
 pub use section_membership_set::SectionMembershipSet;
 pub use section_stage::SectionStage;
 pub use section_stage::SectionStageChanged;

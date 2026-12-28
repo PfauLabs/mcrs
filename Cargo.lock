@@ -4758,24 +4758,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_body_grid"
-version = "0.6.0"
-dependencies = [
- "bevy_ecs",
- "glam",
- "mcrs_minecraft_collision_query",
- "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_collision_world",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_tick",
- "mcrs_minecraft_motion_state",
- "mcrs_minecraft_physics_fixtures",
- "mcrs_minecraft_team",
- "mcrs_voxel",
- "rustc-hash 2.1.1",
-]
-
-[[package]]
 name = "mcrs_minecraft_boss_bar"
 version = "0.6.0"
 dependencies = [
@@ -5976,7 +5958,6 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
@@ -6006,6 +5987,7 @@ name = "mcrs_minecraft_collision_world"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_physics_fixtures",
@@ -7036,19 +7018,22 @@ dependencies = [
  "bevy_utils",
  "glam",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_data",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_mob_attributes",
+ "mcrs_minecraft_engine_physics_fixtures",
  "mcrs_minecraft_engine_player_state",
+ "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
@@ -7095,6 +7080,7 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
@@ -7158,7 +7144,6 @@ dependencies = [
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
- "mcrs_voxel",
 ]
 
 [[package]]
@@ -7269,6 +7254,7 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bevy_math",
+ "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
@@ -7645,7 +7631,6 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
@@ -7668,6 +7653,7 @@ dependencies = [
  "mcrs_minecraft_engine_physics_fixtures",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
@@ -7993,6 +7979,7 @@ dependencies = [
  "bevy_app",
  "bevy_derive",
  "bevy_ecs",
+ "bevy_math",
  "criterion",
  "mcrs_minecraft_block_behaviour",
  "mcrs_minecraft_block_entity",
@@ -10721,7 +10708,6 @@ version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_client_ticks",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
@@ -11080,7 +11066,6 @@ version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_client_ticks",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
@@ -13404,11 +13389,13 @@ dependencies = [
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_physics",
+ "mcrs_minecraft_engine_physics_fixtures",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_slot_gate",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_tick",

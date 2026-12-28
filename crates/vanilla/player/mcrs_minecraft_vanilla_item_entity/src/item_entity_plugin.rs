@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
+use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -38,7 +39,6 @@ use crate::spawn_requested::spawn_requested;
 use crate::step_items::Stepped;
 use crate::step_items::age_items;
 use crate::step_items::any_stepped;
-use crate::step_items::project_positions;
 use crate::step_items::step_items;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -64,7 +64,10 @@ impl Plugin for ItemEntityPlugin {
             .add_message::<ItemSpawnRequest>()
             .configure_sets(
                 FixedUpdate,
-                ItemEntitySet.in_set(TickSet::Simulate).after(MotionPass),
+                ItemEntitySet
+                    .in_set(TickSet::Simulate)
+                    .after(MotionPass)
+                    .after(SectionMembershipSet::AfterPass),
             )
             .add_systems(
                 FixedUpdate,
@@ -100,10 +103,7 @@ impl Plugin for ItemEntityPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                (publish_stacks, project_positions.run_if(any_stepped))
-                    .chain()
-                    .in_set(TickSet::Project)
-                    .after(MotionPublish),
+                publish_stacks.in_set(TickSet::Project).after(MotionPublish),
             )
             .add_observer(release_motion)
             .add_observer(forget_item_values);
