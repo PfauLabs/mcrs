@@ -7,7 +7,9 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::Part;
 use mcrs_minecraft_mob_ai::AiScratch;
+use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::Candidate;
+use mcrs_minecraft_mob_ai::CandidateState;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_mob_ai::Concealment;
@@ -17,8 +19,7 @@ use mcrs_minecraft_mob_ai::Keep;
 use mcrs_minecraft_mob_ai::NearestTarget;
 use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetFlags;
-use mcrs_minecraft_mob_ai::TargetSet;
+use mcrs_minecraft_mob_ai::TargetCondition;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::visibility_factor;
 use mcrs_minecraft_mob_view::ControlFlags;
@@ -26,7 +27,6 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_minecraft_mob_view::TargetIntent;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
@@ -60,7 +60,7 @@ impl GoalWorld for WallBelowZero {
 struct Seen {
     key: u128,
     x: f64,
-    flags: TargetFlags,
+    state: CandidateState,
     visibility: f32,
 }
 
@@ -68,7 +68,7 @@ fn at(key: u128, x: f64) -> Seen {
     Seen {
         key,
         x,
-        flags: TargetFlags::ALIVE,
+        state: CandidateState::ALIVE,
         visibility: 1.0,
     }
 }
@@ -81,7 +81,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
             kind: EntityType::Sheep,
             position: DVec3::new(seen.x, 0.0, 0.0),
             eye_height: 1.6,
-            flags: seen.flags,
+            state: seen.state,
             visibility: seen.visibility,
             attack_target: None,
         })
@@ -98,7 +98,8 @@ fn found(seen: &[Seen]) -> Option<u128> {
         path: Progress::Idle,
     };
     let mut goal = NearestTarget::new(
-        TargetSet::Types(&[EntityType::Sheep]),
+        &[EntityType::Sheep],
+        TargetCondition::Any,
         0,
         Keep::Unseen(Sight::Required),
         Part(0),
@@ -108,7 +109,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
         tick_count: 1,
         seed: WorldSeed(1),
         view: &view,
-        players: &(),
+        players: [].as_slice(),
         world: &world,
         combat: CombatFacts {
             bounds: Aabb::of_entity(DVec3::ZERO, 0.6, 0.85),
@@ -116,7 +117,8 @@ fn found(seen: &[Seen]) -> Option<u128> {
             difficulty: Difficulty::Normal,
             attack_target: None,
             hurt_by: None,
-            angry_at: None,
+            angry_at: AngryAt::Nobody,
+            universal_anger: false,
         },
     };
     goal.can_start(&turn, &mut AiScratch::default());
@@ -124,7 +126,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
     goal.start(&mut intents);
     intents
         .target
-        .and_then(TargetIntent::target)
+        .and_then(|intent| intent.target)
         .map(|key| key.as_u128())
 }
 
@@ -138,7 +140,7 @@ fn the_nearest_target_that_the_mob_can_see_and_attack() {
         sneaking: true,
         invisible_armor: None,
     });
-    let creative = TargetFlags::ALIVE.union(TargetFlags::INVULNERABLE);
+    let creative = CandidateState::ALIVE.union(CandidateState::INVULNERABLE);
     let cases: [(&str, Vec<Seen>, Option<u128>); 8] = [
         ("the nearer one", vec![at(1, 5.0), at(2, 3.0)], Some(2)),
         ("behind a wall", vec![at(1, 5.0), at(2, -3.0)], Some(1)),
@@ -179,7 +181,7 @@ fn the_nearest_target_that_the_mob_can_see_and_attack() {
             "creative",
             vec![
                 Seen {
-                    flags: creative,
+                    state: creative,
                     ..at(1, 2.0)
                 },
                 at(2, 6.0),

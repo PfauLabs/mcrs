@@ -9,28 +9,30 @@ pub struct Intents {
     pub panic: Option<Panic>,
     pub target: Option<TargetIntent>,
     pub alert: Option<AlertIntent>,
+    pub universal_anger: Option<UniversalAngerIntent>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TargetIntent {
-    Set(EntityUuid),
-    Clear,
+pub struct TargetIntent {
+    pub target: Option<EntityUuid>,
+    pub goal: TargetGoalKind,
 }
 
-impl TargetIntent {
-    #[must_use]
-    pub const fn target(self) -> Option<EntityUuid> {
-        match self {
-            Self::Set(target) => Some(target),
-            Self::Clear => None,
-        }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetGoalKind {
+    HurtBy,
+    Nearest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AlertIntent {
     pub attacker: EntityUuid,
     pub range: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UniversalAngerIntent {
+    pub others_within: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

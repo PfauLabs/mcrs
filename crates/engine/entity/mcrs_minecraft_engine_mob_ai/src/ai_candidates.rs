@@ -23,7 +23,7 @@ use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_pose::Pose;
 
 use crate::ai_players::Players;
-use crate::ai_players::candidate_flags;
+use crate::ai_players::candidate_state;
 use crate::ai_players::player_row;
 use crate::ai_players::visibility;
 
@@ -66,7 +66,7 @@ impl AiCandidates<'_, '_> {
         ))
     }
 
-    fn mob(
+    pub(crate) fn mob(
         &self,
         entity: Entity,
         wanted: impl FnOnce(EntityType, Aabb) -> bool,
@@ -83,7 +83,7 @@ impl AiCandidates<'_, '_> {
             kind,
             position,
             eye_height: size.eye_height,
-            flags: candidate_flags(None, living && !dying),
+            state: candidate_state(None, living && !dying),
             visibility: visibility(pose == Some(&Pose::Crouching), effects, slots),
             attack_target: target.and_then(|target| target.get()),
         })
@@ -104,6 +104,9 @@ impl TargetCandidates for AiCandidates<'_, '_> {
             self.players
                 .iter()
                 .for_each(|player| each(player_row(player).into()));
+        }
+        if types.iter().all(|&kind| kind == EntityType::Player) {
+            return;
         }
         self.live.mobs_near(bounds, |entity| {
             if !self.players.contains(entity)

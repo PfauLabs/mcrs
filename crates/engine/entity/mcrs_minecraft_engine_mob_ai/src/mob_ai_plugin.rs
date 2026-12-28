@@ -20,6 +20,7 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::Mob;
@@ -36,13 +37,15 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
+use crate::MobAiState;
 use crate::ai_memory::end_orders;
 use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::alert_mobs::TargetAlert;
 use crate::alert_mobs::alert_mobs;
+use crate::anger_mobs::UniversalAngerSpread;
 use crate::anger_mobs::drop_lost_targets;
-use crate::anger_mobs::holds_a_target;
+use crate::anger_mobs::spread_universal_anger;
 use crate::anger_mobs::update_anger;
 use crate::mind_commands::AiSlot;
 use crate::mind_commands::give_type_mind;
@@ -51,7 +54,7 @@ use crate::think_mobs::think_mobs;
 #[derive(Clone, Copy, Debug)]
 pub struct MobAiPlugin<A> {
     pub ai_for: fn(EntityType) -> Option<A>,
-    pub panic_causes: TagKey<'static, DamageType>,
+    pub panic_causes: Option<TagKey<'static, DamageType>>,
 }
 
 impl<A> MobAiPlugin<A> {
@@ -62,7 +65,16 @@ impl<A> MobAiPlugin<A> {
     ) -> Self {
         Self {
             ai_for,
-            panic_causes,
+            panic_causes: Some(panic_causes),
+        }
+    }
+}
+
+impl<A> Default for MobAiPlugin<A> {
+    fn default() -> Self {
+        Self {
+            ai_for: |_| None,
+            panic_causes: None,
         }
     }
 }
@@ -82,6 +94,7 @@ where
             app.add_plugins(MobNavigationPlugin);
         }
         app.init_resource::<WorldSeed>();
+        app.init_resource::<GameRules>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
         let Some(next) = slot.checked_add(1) else {
@@ -99,18 +112,21 @@ where
             app.add_observer(forget_orders);
             app.add_observer(end_orders);
             app.add_message::<TargetAlert>();
+            app.add_message::<UniversalAngerSpread>();
             app.add_systems(
                 FixedUpdate,
                 (
-                    alert_mobs
-                        .run_if(on_message::<TargetAlert>)
-                        .after(MobSet::Think)
-                        .before(MobSet::Order),
+                    (
+                        alert_mobs.run_if(on_message::<TargetAlert>),
+                        spread_universal_anger.run_if(on_message::<UniversalAngerSpread>),
+                    )
+                        .chain()
+                        .in_set(MobSet::Alert),
                     (
                         update_anger.run_if(
                             any_with_component::<Anger>.and_then(resource_exists::<GameTime>),
                         ),
-                        drop_lost_targets.run_if(holds_a_target),
+                        drop_lost_targets,
                     )
                         .chain()
                         .after(MotionPass)
@@ -120,18 +136,21 @@ where
                 ),
             );
         }
-        app.add_systems(
-            FixedUpdate,
-            (
-                set_panic_causes::<A>(self.panic_causes)
+        if let Some(panic_causes) = self.panic_causes {
+            app.add_systems(
+                FixedUpdate,
+                set_panic_causes::<A>(panic_causes)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .after(TickSet::ClientInput)
                     .before(MobSet::Think),
-                think_mobs::<A>
-                    .in_set(MobSet::Think)
-                    .in_set(ThinkSlot(slot))
-                    .run_if(resource_exists::<GameTime>),
-            ),
+            );
+        }
+        app.add_systems(
+            FixedUpdate,
+            think_mobs::<A>
+                .in_set(MobSet::Think)
+                .in_set(ThinkSlot(slot))
+                .run_if(any_with_component::<MobAiState<A>>.and_then(resource_exists::<GameTime>)),
         );
         if let Some(previous) = slot.checked_sub(1) {
             app.configure_sets(

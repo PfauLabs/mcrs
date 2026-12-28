@@ -1,4 +1,3 @@
-use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::Goals;
@@ -14,24 +13,24 @@ use mcrs_minecraft_mob_ai::Keep;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::NearestTarget;
 use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::ResetAnger;
 use mcrs_minecraft_mob_ai::Sight;
 use mcrs_minecraft_mob_ai::TargetCandidates;
-use mcrs_minecraft_mob_ai::TargetSet;
+use mcrs_minecraft_mob_ai::TargetCondition;
 use mcrs_minecraft_mob_ai::TargetSlot;
-use mcrs_minecraft_mob_ai::Temperament;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 
 use crate::goal_names;
+use crate::idle_goals::IDLE_RULES;
 use crate::idle_goals::IdleGoal;
 use crate::idle_goals::IdleGoals;
 use crate::parts::ANGRY_PLAYER_WAIT;
 use crate::parts::PREY_WAIT;
 use crate::parts::SKELETON_WAIT;
-use crate::stroll::IDLE_RESET_RANGE;
 
-const WOLF_GOALS: [KeyedGoal; 7] = [
+const WOLF_GOALS: [KeyedGoal; 8] = [
     KeyedGoal::new(
         goal_names::HURT_BY_TARGET,
         GoalList::Target,
@@ -56,22 +55,18 @@ const WOLF_GOALS: [KeyedGoal; 7] = [
         7,
         ControlFlags::TARGET,
     ),
-    KeyedGoal::new(goal_names::STROLL, GoalList::Action, 8, ControlFlags::MOVE),
     KeyedGoal::new(
-        goal_names::LOOK_AT_PLAYER,
-        GoalList::Action,
-        10,
-        ControlFlags::LOOK,
+        goal_names::RESET_UNIVERSAL_ANGER,
+        GoalList::Target,
+        8,
+        ControlFlags::NONE,
     ),
-    KeyedGoal::new(
-        goal_names::LOOK_AROUND,
-        GoalList::Action,
-        10,
-        ControlFlags::MOVE.union(ControlFlags::LOOK),
-    ),
+    IdleGoal::Stroll.keyed(8),
+    IdleGoal::LookAtPlayer.keyed(10),
+    IdleGoal::LookAround.keyed(10),
 ];
 
-const TARGETS: usize = 4;
+const TARGETS: usize = 5;
 
 const LOOK_RANGE: f64 = 8.0;
 const TARGET_INTERVAL: u32 = 10;
@@ -97,23 +92,37 @@ pub struct WolfGoals {
 
 impl Default for WolfGoals {
     fn default() -> Self {
-        let nearest = |targets, keep, gate| {
-            TargetSlot::Nearest(NearestTarget::new(targets, TARGET_INTERVAL, keep, gate))
+        let nearest = |targets, condition, keep, gate| {
+            TargetSlot::Nearest(NearestTarget::new(
+                targets,
+                condition,
+                TARGET_INTERVAL,
+                keep,
+                gate,
+            ))
         };
         Self {
             targets: [
                 TargetSlot::HurtBy(HurtByTarget::default(), HurtAlert::Others),
                 nearest(
-                    TargetSet::AngryPlayer,
+                    &[EntityType::Player],
+                    TargetCondition::AngryAt,
                     Keep::Unseen(Sight::Required),
                     ANGRY_PLAYER_WAIT,
                 ),
-                nearest(TargetSet::Types(PREY_TYPES), Keep::Retest, PREY_WAIT),
                 nearest(
-                    TargetSet::Types(SKELETON_TYPES),
+                    PREY_TYPES,
+                    TargetCondition::Any,
+                    Keep::WhileAttackableAndSeen,
+                    PREY_WAIT,
+                ),
+                nearest(
+                    SKELETON_TYPES,
+                    TargetCondition::Any,
                     Keep::Unseen(Sight::Ignored),
                     SKELETON_WAIT,
                 ),
+                TargetSlot::ResetAnger(ResetAnger::new(HurtAlert::Others)),
             ],
             idle: IdleGoals::default(),
         }
@@ -122,17 +131,15 @@ impl Default for WolfGoals {
 
 impl MobAi for WolfGoals {
     fn rules(&self) -> &'static AiRules {
-        &AiRules {
-            idle_reset_range: IDLE_RESET_RANGE,
-        }
+        &IDLE_RULES
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {
         &WOLF_GOALS
     }
 
-    fn temperament(&self) -> Temperament {
-        Temperament::Neutral(ANGER)
+    fn anger(&self) -> Option<AngerDuration> {
+        Some(ANGER)
     }
 
     fn evaluate<W, P>(
@@ -150,7 +157,6 @@ impl MobAi for WolfGoals {
             goals: self,
             intents,
             scratch,
-            destination: None,
         };
         goals.evaluate(&mut mind, turn.view.disabled);
     }
@@ -161,7 +167,6 @@ struct WolfTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
     goals: &'s mut WolfGoals,
     intents: &'s mut Intents,
     scratch: &'s mut AiScratch,
-    destination: Option<DVec3>,
 }
 
 impl<W, P> WolfTurn<'_, '_, '_, W, P>
@@ -184,11 +189,7 @@ where
         if let Some(slot) = self.goals.targets.get_mut(goal) {
             return slot.can_start(turn, self.scratch);
         }
-        Self::idle_goal(goal).is_some_and(|idle| {
-            self.goals
-                .idle
-                .can_start(idle, turn, LOOK_RANGE, &mut self.destination)
-        })
+        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_start(idle, turn, LOOK_RANGE))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
@@ -205,9 +206,7 @@ where
         if let Some(slot) = self.goals.targets.get_mut(goal) {
             slot.start(turn, self.intents);
         } else if let Some(idle) = Self::idle_goal(goal) {
-            self.goals
-                .idle
-                .start(idle, turn, &mut self.destination, self.intents);
+            self.goals.idle.start(idle, turn, self.intents);
         }
     }
 
