@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block_update::FallRequest;
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuilders;
@@ -90,6 +91,7 @@ impl FallingBlockPlugin {
 
 impl Plugin for FallingBlockDimensionPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         app.add_message::<FallRequest>()
             .add_message::<ColumnChange>()
             .configure_sets(

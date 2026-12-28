@@ -644,7 +644,8 @@ block source. For each other source, the key holds these values:
 This is the keyed mode of LOOT-RND-002. A source with a seed that is not 0 keeps the 48-bit
 generator of LOOT-RND-004. mcrs keeps no sequence stream and saves none, and `random_sequence` has
 no effect on the draws. Thus a result does not depend on the order of the evaluations in a tick, on
-the thread count, or on the earlier evaluations of the same table. Reason: the owner decided in
+the thread count, or on the earlier evaluations of the same table. The turn number of LOOT-RND-001
+is the one exception to the order. Reason: the owner decided in
 issue #367 that loot is at the tier "independent of the scheduler".
 
 A caller that holds the state of a sequence stream (LOOT-RND-005) can give that generator in exact

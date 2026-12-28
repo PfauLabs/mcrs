@@ -54,6 +54,7 @@ use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
@@ -68,6 +69,9 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_resource_id::Id;
+
+const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
 
 #[derive(Resource)]
 struct Ground(TestFixture);
@@ -329,7 +333,7 @@ fn kill(app: &mut App, entity: Entity) {
     app.world_mut().resource_mut::<PendingHits>().push(
         target,
         WriterKey::Command { sequence: 0 },
-        Hit::new(f32::MAX, DamageSource::of(0)),
+        Hit::new(f32::MAX, DamageSource::of(DAMAGE)),
         None,
     );
 }
@@ -425,7 +429,7 @@ fn crowd_candidates_come_out_in_uuid_order_and_list_only_lower_keys_alive_at_the
             max_entity_cramming: 3,
             ..PushRules::default()
         },
-        damage_type: Some(0),
+        damage_type: Some(DAMAGE),
     };
     let mut app = app(crowding);
     let mobs: Vec<Entity> = (1..=8)

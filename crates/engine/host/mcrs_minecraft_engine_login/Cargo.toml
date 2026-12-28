@@ -57,3 +57,5 @@ mcrs_minecraft_engine_connection.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
+mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_rule_key.workspace = true

@@ -78,7 +78,7 @@ fn land(
     world: WorldView,
     rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
 ) {
     let (Ok((&Landed { landing, cell }, Falling(fall), key, transform)), Some(view)) =
         (landed.get(entity), world.get(*dimension))
@@ -88,7 +88,7 @@ fn land(
     let state_at = |pos| block_or_void(&view, &definitions, pos).ok();
     let landing = match landing.outcome {
         LandingOutcome::Place(placement) if state_at(cell.pos) != Some(placement.replaced) => {
-            let entity_drops = entity_drops(game_rules.as_deref());
+            let entity_drops = entity_drops(&game_rules);
             land_in(state_at, &rules, &definitions, entity_drops, fall, cell)
         }
         _ => Some(landing),
@@ -121,12 +121,12 @@ fn answer_landing(
     In((result, ending)): In<(TurnResult, Ending)>,
     mut commands: Commands,
     rules: Res<Baked<FallingBlockRules>>,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
 ) {
     let landing = if result.is_ok_and(|report| report.changed > 0) {
         ending.landing
     } else {
-        let entity_drops = entity_drops(game_rules.as_deref());
+        let entity_drops = entity_drops(&game_rules);
         ending
             .fall
             .break_into_item(&rules.table, entity_drops, ending.landing.silence)

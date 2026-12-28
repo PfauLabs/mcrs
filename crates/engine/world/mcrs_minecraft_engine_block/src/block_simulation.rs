@@ -1,3 +1,4 @@
+use mcrs_minecraft_engine_dimension::GameRules;
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
@@ -99,6 +100,7 @@ where
     D: BlockDrops + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.share::<Baked<BlockRules<B>>>();
         builders.share::<Baked<RandomTickTable>>();

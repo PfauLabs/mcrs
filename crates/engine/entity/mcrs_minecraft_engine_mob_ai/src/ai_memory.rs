@@ -46,7 +46,7 @@ impl AiMemory {
         self.seen = hits;
         let damage = hits.last().map(|hit| DamageRecord {
             tick: hit.tick,
-            cause: if panic_causes.contains(u32::from(hit.damage_type)) {
+            cause: if panic_causes.contains(hit.damage_type) {
                 DamageCause::Panic
             } else {
                 DamageCause::Other
