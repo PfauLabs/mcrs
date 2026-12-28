@@ -19,8 +19,8 @@ mod shift_key;
 mod teleport;
 
 pub use client_info::{
-    AppearanceEntriesPlugin, ClientChatMode, ClientInfo, ClientInfoPlugin, ClientViewDistance,
-    PlayerAppearance,
+    AppearanceEntriesPlugin, ClientChatMode, ClientInfo, ClientInfoPlugin, ClientLocale,
+    ClientViewDistance, PlayerAppearance,
 };
 pub use game_mode::{
     ChangeGameMode, GameModeChanged, GameModePlugin, GameModeSendSet, ListedGameMode, SentAbilities,

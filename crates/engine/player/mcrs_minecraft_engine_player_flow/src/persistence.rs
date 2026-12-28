@@ -36,9 +36,9 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    CarriedFileState, ClientChatMode, ClientInfo, ClientViewDistance, FireTicks, FrozenTicks, Ints,
-    ListedGameMode, PlayerAppearance, PlayerFood, PlayerSprinting, PortalCooldown, SavedTransform,
-    SentAbilities, ShiftKey, TeleportSync, state_keys,
+    CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, FireTicks,
+    FrozenTicks, Ints, ListedGameMode, PlayerAppearance, PlayerFood, PlayerSprinting,
+    PortalCooldown, SavedTransform, SentAbilities, ShiftKey, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -56,6 +56,7 @@ const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
 const VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:view_distance"];
 const APPEARANCE_KEYS: &[&str] = &["mcrs:appearance"];
 const CHAT_MODE_KEYS: &[&str] = &["mcrs:chat_mode"];
+const LOCALE_KEYS: &[&str] = &["mcrs:locale"];
 const MAX_VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:max_view_distance"];
 const TELEPORT_KEYS: &[&str] = &["mcrs:teleport"];
 const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
@@ -141,6 +142,7 @@ impl Plugin for PlayerPersistencePlugin {
             ),
             app.register_persisted::<PlayerAppearance>(APPEARANCE_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ClientChatMode>(CHAT_MODE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientLocale>(LOCALE_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<MaxViewDistance>(
                 MAX_VIEW_DISTANCE_KEYS,
                 PersistScope::TravelOnly,
@@ -639,6 +641,7 @@ impl PersistedSnapshotExt for PersistedSnapshot {
         put_logged(self, VIEW_DISTANCE_KEYS, &info.view_distance);
         put_logged(self, APPEARANCE_KEYS, &info.appearance);
         put_logged(self, CHAT_MODE_KEYS, &info.chat_mode);
+        put_logged(self, LOCALE_KEYS, &info.locale);
     }
 
     fn insert_transform(&mut self, transform: Transform) {
@@ -661,6 +664,7 @@ impl PersistedSnapshotExt for PersistedSnapshot {
             view_distance: get_logged(self, VIEW_DISTANCE_KEYS)?,
             appearance: get_logged(self, APPEARANCE_KEYS)?,
             chat_mode: get_logged(self, CHAT_MODE_KEYS)?,
+            locale: get_logged(self, LOCALE_KEYS)?,
         })
     }
 
@@ -974,6 +978,7 @@ mod tests {
                 main_arm: MainArm::Left,
             },
             chat_mode: ClientChatMode(ChatMode::Enabled),
+            locale: ClientLocale("en_us".into()),
         }
     }
 

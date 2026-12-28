@@ -41,6 +41,8 @@ import Example from '~/components/Example.astro';
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn game_mode(" title="Прочитать PlayerGameMode игрока" />
 
+`ClientLocale` в крейте `mcrs_minecraft_engine_player_state` хранит язык, который клиент прислал в своих настройках, например `en_us`. Плагин читает его в мире измерения, и он меняется, когда игрок выбирает другой язык.
+
 ## У одного игрока три идентификатора
 
 Подставить один из них вместо другого нельзя.

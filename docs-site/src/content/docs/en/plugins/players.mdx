@@ -120,6 +120,8 @@ The flight state and the operator level are in the engine:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn game_mode(" title="Read PlayerGameMode of a player" />
 
+`ClientLocale` in the crate `mcrs_minecraft_engine_player_state` holds the language that the client sent in its settings, such as `en_us`. A plugin reads it in the world of the dimension, and it changes when the player picks another language.
+
 ## One player has three ids
 
 You cannot use one of these ids in place of another.

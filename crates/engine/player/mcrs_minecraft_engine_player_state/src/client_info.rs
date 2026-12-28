@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Bundle, Commands, Component, Entity, On, Query};
 use mcrs_minecraft_core::MainArm;
@@ -46,11 +47,16 @@ pub struct PlayerAppearance {
 #[component(immutable, storage = "SparseSet")]
 pub struct ClientChatMode(pub ChatMode);
 
-#[derive(Bundle, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]
+#[component(immutable, storage = "SparseSet")]
+pub struct ClientLocale(pub Box<str>);
+
+#[derive(Bundle, Clone, Debug, PartialEq, Eq)]
 pub struct ClientInfo {
     pub view_distance: ClientViewDistance,
     pub appearance: PlayerAppearance,
     pub chat_mode: ClientChatMode,
+    pub locale: ClientLocale,
 }
 
 struct MainHand;
@@ -89,6 +95,7 @@ type HeldInfo = (
     Option<&'static ClientViewDistance>,
     Option<&'static PlayerAppearance>,
     Option<&'static ClientChatMode>,
+    Option<&'static ClientLocale>,
 );
 
 fn on_configuration_information(
@@ -117,7 +124,7 @@ fn update_client_info(
     query: Query<HeldInfo>,
     mut commands: Commands,
 ) {
-    let Ok((held_distance, held_appearance, held_mode)) = query.get(entity) else {
+    let Ok((held_distance, held_appearance, held_mode, held_locale)) = query.get(entity) else {
         return;
     };
     let view_distance = ClientViewDistance(info.view_distance);
@@ -134,5 +141,10 @@ fn update_client_info(
     let chat_mode = ClientChatMode(info.chat_mode);
     if held_mode != Some(&chat_mode) {
         commands.entity(entity).try_insert(chat_mode);
+    }
+    if held_locale.is_none_or(|held| *held.0 != *info.locale) {
+        commands
+            .entity(entity)
+            .try_insert(ClientLocale(info.locale.into()));
     }
 }
