@@ -239,7 +239,7 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 ## Choose the mind of one mob
 
-Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `MinecraftServerPlugins` adds these plugins, so you can disable or replace one. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. A world refuses a second `KindMindPlugin` for one kind with an error. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. Three commands of `MindCommandsExt` choose for one mob:
+Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `mcrs_minecraft_server` adds the plugins as the group `VanillaMobsPlugins`, so you can disable or replace one. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. A world refuses a second `KindMindPlugin` for one kind with an error. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. Three commands of `MindCommandsExt` choose for one mob:
 
 | Command | Result |
 |---|---|

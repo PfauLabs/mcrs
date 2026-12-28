@@ -5,7 +5,7 @@ use crate::VanillaItemEntityPlugin;
 use crate::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
     VanillaDeathMessagesPlugin, VanillaEnvironmentDamagePlugin, VanillaFallingBlockPlugin,
-    VanillaMobLootPlugin, VanillaPlayerAttackPlugin,
+    VanillaMobLootPlugin, VanillaMobsPlugins, VanillaPlayerAttackPlugin,
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
@@ -27,8 +27,6 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-#[cfg(feature = "gameplay")]
-use mcrs_minecraft_vanilla_mobs::{ChickenPlugin, CowPlugin, PigPlugin, SheepPlugin, WolfPlugin};
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 #[cfg(feature = "commands")]
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
@@ -46,6 +44,8 @@ pub struct MinecraftServerPlugins {
     pub worlds: DimensionWorldsPlugin,
     #[cfg(feature = "worldgen")]
     pub world_gen: WorldGenPlugin,
+    #[cfg(feature = "gameplay")]
+    pub mobs: Option<VanillaMobsPlugins>,
     pub lighting: LightingPlugin,
     pub respawn: VanillaRespawnPlugin,
     pub network: ServerNetworkPlugin,
@@ -62,6 +62,8 @@ impl Default for MinecraftServerPlugins {
             worlds: DimensionWorldsPlugin::default(),
             #[cfg(feature = "worldgen")]
             world_gen: WorldGenPlugin::default(),
+            #[cfg(feature = "gameplay")]
+            mobs: Some(VanillaMobsPlugins),
             lighting: LightingPlugin,
             respawn: VanillaRespawnPlugin::default(),
             network: ServerNetworkPlugin::default(),
@@ -125,12 +127,12 @@ impl PluginGroup for MinecraftServerPlugins {
         #[cfg(feature = "gameplay")]
         let group = group
             .add(VanillaFallingBlockPlugin)
-            .add(VanillaBlocksPlugin::default())
-            .add(PigPlugin)
-            .add(CowPlugin)
-            .add(SheepPlugin)
-            .add(ChickenPlugin)
-            .add(WolfPlugin);
+            .add(VanillaBlocksPlugin::default());
+        #[cfg(feature = "gameplay")]
+        let group = match self.mobs {
+            Some(mobs) => group.add_group(mobs),
+            None => group,
+        };
         let group = group.add(InventoryPersistencePlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaBlockPlacePlugin);

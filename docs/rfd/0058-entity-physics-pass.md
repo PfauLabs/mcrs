@@ -640,8 +640,9 @@ Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`. A plugin a
 costs. `KindMindPlugin` adds `MobAiPlugin<A>` if the app does not have it. `MobAiPlugin<A>`
 runs the mind type `A` and does not know an entity type. The panic causes are a constant of the
 mind type, `MobAi::PANIC_CAUSES`, so two kinds with one mind type cannot disagree. The order of
-those additions is the order of the think systems. `MinecraftServerPlugins` adds the mob
-plugins, and another server adds the ones that it wants. The goals are in `mcrs_minecraft_vanilla_mob_goals`, which needs no
+those additions is the order of the think systems. The group `VanillaMobsPlugins` is in
+`mcrs_minecraft_server`, which owns the composition of the server. Another server adds the mob
+plugins that it wants. The goals are in `mcrs_minecraft_vanilla_mob_goals`, which needs no
 Bevy, so a plugin with its own mob uses them without the vanilla mobs.
 
 This replaces the claim order between the AI plugins of one type. The name of a

@@ -13,6 +13,8 @@ mod operator_broadcast;
 mod player_pose;
 #[cfg(feature = "gameplay")]
 mod vanilla_blocks;
+#[cfg(feature = "gameplay")]
+mod vanilla_mobs_plugins;
 
 #[cfg(feature = "gameplay")]
 pub use falling_blocks::VanillaFallingBlockPlugin;
@@ -31,3 +33,5 @@ pub use minecraft_server_plugins::{
 };
 #[cfg(feature = "gameplay")]
 pub use vanilla_blocks::VanillaBlocksPlugin;
+#[cfg(feature = "gameplay")]
+pub use vanilla_mobs_plugins::VanillaMobsPlugins;
