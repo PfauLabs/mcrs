@@ -289,6 +289,10 @@ worldgen = [
 ]
 telemetry-tracy = ["mcrs_minecraft_engine_server/telemetry-tracy", "mcrs_minecraft_vanilla_worldgen?/telemetry-tracy"]
 
+[[example]]
+name = "lobby"
+required-features = ["gameplay", "worldgen"]
+
 [[bench]]
 name = "bot_load"
 harness = false
