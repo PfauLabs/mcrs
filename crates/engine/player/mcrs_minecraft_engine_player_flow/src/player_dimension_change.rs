@@ -11,7 +11,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
-use crate::dimension_change::DimensionChangeError;
+use crate::dimension_change::{DimensionChangeError, is_own_dimension};
 use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
@@ -73,14 +73,6 @@ pub fn check_departure(player: EntityRef<'_>) -> Result<PlayerSession, Dimension
     };
     CarriedPlayer::check(player)?;
     Ok(session)
-}
-
-#[must_use]
-pub fn is_own_dimension(world: &World, to: &ResourceKeyBuf<DimensionKey>) -> bool {
-    world
-        .try_query_filtered::<&ResourceKeyBuf<DimensionKey>, With<Dimension>>()
-        .and_then(|mut own| own.single(world).ok().map(|own| own == to))
-        .unwrap_or(false)
 }
 
 fn depart(

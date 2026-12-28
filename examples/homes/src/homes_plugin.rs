@@ -23,7 +23,6 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player_flow::DimensionChangeError;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -369,7 +368,7 @@ fn move_player(worlds: &mut Worlds<'_>, Move { player, to }: Move) {
     };
     match worlds.teleport(player, dimension, Arrival::absolute(transform)) {
         Ok(_) => {}
-        Err(error @ PlayerChangeError::Change(DimensionChangeError::Cancelled)) => {
+        Err(error @ PlayerChangeError::Cancelled) => {
             bevy_log::debug!("a player did not move: {error}");
         }
         Err(error) => bevy_log::warn!("a player did not move: {error}"),

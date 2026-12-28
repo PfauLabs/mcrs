@@ -20,6 +20,8 @@ pub enum PlayerChangeError {
     NoDimension,
     #[error("the player did not change: {0}")]
     Change(DimensionChangeError),
+    #[error("an observer cancelled the change")]
+    Cancelled,
 }
 
 pub struct Worlds<'w> {
@@ -72,8 +74,12 @@ impl<'w> Worlds<'w> {
             .ok_or(PlayerChangeError::NotOnline)?;
         let order = TeleportOrder { to, arrival };
         let accepted = if let Some(entity) = entry.entity {
-            mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order)
-                .map_err(PlayerChangeError::Change)?
+            mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order).map_err(
+                |error| match error {
+                    DimensionChangeError::Cancelled => PlayerChangeError::Cancelled,
+                    error => PlayerChangeError::Change(error),
+                },
+            )?
         } else {
             send(self.world, player, PlayerOrder::Teleport(order.clone()));
             order

@@ -144,18 +144,17 @@ Inside the world of a player you can insert or edit its components. Do not chang
 
 The server triggers `PlayerTeleportChange` from the crate `mcrs_minecraft_engine_player_flow` before it moves a player by a teleport. The `/teleport` command, `Worlds::teleport` and a teleport order from another dimension all take this path. A join, a respawn and a movement correction do not.
 
-Add the observer to the world of each dimension. Set `cancelled` to refuse the teleport, or change `to` to send the player to another place. `to.to` is the dimension, and `to.arrival` is the place:
+Add the observer to the world of each dimension. Set `cancelled` to refuse the teleport. Change `dimension` or `to` to send the player to another place:
 
 ```rust
 fn keep_low(mut change: On<PlayerTeleportChange>) {
-    let asked = change.to.arrival.transform;
-    change.to.arrival = Arrival::absolute(asked.with_translation(asked.translation.with_y(64.0)));
+    change.to.translation.y = change.to.translation.y.min(64.0);
 }
 ```
 
-Replace the whole arrival, because it holds both the place that the server takes and the values that go to the client. A destination outside the world or with a number that is not finite refuses the teleport.
+When you change the destination, the client gets it as an absolute place. The server refuses a destination outside the world, a number that is not finite and a dimension that does not run.
 
-A cancelled player stays where it was, and `/teleport` does not count it. A redirected player is counted, and the answer of the command names the new place. A teleport of a player in another dimension applies later, so the sender does not learn the result: its answer names the requested place even when an observer cancels or redirects the teleport.
+A cancelled player stays where it was, and `/teleport` does not count it. A redirected player is counted, and the answer of the command names the new place. A teleport of a player in another dimension applies later, so the sender does not learn the result: its answer names the requested place even when an observer cancels or redirects the teleport. The later commands of the same tick also see the requested place of that player.
 
 ## Change an attribute
 

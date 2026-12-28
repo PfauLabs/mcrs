@@ -1,22 +1,22 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::{Message, Messages};
-use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
-use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_player_motion_state::DimensionChange;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
-use crate::dimension_change::DimensionChangeError;
+use crate::dimension_change::{DimensionChangeError, is_own_dimension};
 use mcrs_minecraft_engine_player_state::{
     Arrival, ChangeGameMode, PlayerRequest, TeleportSync, within_world_bounds,
 };
@@ -59,7 +59,8 @@ pub struct TeleportOrder {
 pub struct PlayerTeleportChange {
     #[event_target]
     pub player: Entity,
-    pub to: TeleportOrder,
+    pub dimension: ResourceKeyBuf<DimensionKey>,
+    pub to: Transform,
     pub cancelled: bool,
 }
 
@@ -126,48 +127,61 @@ pub fn obey(
 pub fn teleport(
     world: &mut World,
     player: Entity,
-    order: TeleportOrder,
+    TeleportOrder { to: asked, arrival }: TeleportOrder,
 ) -> Result<TeleportOrder, DimensionChangeError> {
-    let here = world
-        .query_filtered::<&ResourceKeyBuf<DimensionKey>, With<Dimension>>()
-        .single(world)
-        .map_err(|_| DimensionChangeError::NoDimension)?
-        .clone();
     check_placeable(world, player)?;
     let mut change = PlayerTeleportChange {
         player,
-        to: order,
+        dimension: asked.clone(),
+        to: arrival.transform,
         cancelled: false,
     };
     world.trigger_ref(&mut change);
     if change.cancelled {
         return Err(DimensionChangeError::Cancelled);
     }
-    let order = change.to;
-    let transform = order.arrival.transform;
-    if !(within_world_bounds(transform.translation)
-        && transform.rotation.yaw().is_finite()
-        && transform.rotation.pitch().is_finite())
-    {
-        return Err(DimensionChangeError::InvalidDestination);
+    let PlayerTeleportChange { dimension, to, .. } = change;
+    if !within_world_bounds(to.translation) {
+        return Err(DimensionChangeError::OutOfWorld);
+    }
+    if !(to.rotation.yaw().is_finite() && to.rotation.pitch().is_finite()) {
+        return Err(DimensionChangeError::NotFinite);
     }
     check_placeable(world, player)?;
-    if order.to == here {
+    let here = is_own_dimension(world, &dimension);
+    let runs = here
+        || world
+            .get_resource::<RunningDimensions>()
+            .is_some_and(|running| running.iter().any(|open| open.key == dimension));
+    if !runs {
+        return Err(DimensionChangeError::NoDimension);
+    }
+    let arrival = if dimension != asked {
+        arrival.redirected(to, DimensionChange::Changes)
+    } else if to != arrival.transform {
+        arrival.redirected(to, DimensionChange::Stays)
+    } else {
+        arrival
+    };
+    if here {
         if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
             requests.cancel(player);
         }
-        world.write_message(PlayerRequest::place(player, order.arrival.clone()));
+        world.write_message(PlayerRequest::place(player, arrival.clone()));
     } else {
         world
             .get_resource_or_init::<DepartureRequests>()
             .set(DepartureRequest {
                 player,
-                to: order.to.clone(),
-                arrival: order.arrival.clone(),
+                to: dimension.clone(),
+                arrival: arrival.clone(),
             });
     }
     world.trigger(TeleportOrdered { player });
-    Ok(order)
+    Ok(TeleportOrder {
+        to: dimension,
+        arrival,
+    })
 }
 
 fn check_placeable(world: &World, player: Entity) -> Result<(), DimensionChangeError> {

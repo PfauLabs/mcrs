@@ -20,7 +20,6 @@ use mcrs_minecraft_engine_entity_motion::{
     EntityTeleportRequest, TeleportBodyYaw, TeleportRefusal, TeleportVelocity, entity_dimensions,
 };
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_flow::DimensionChangeError;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
@@ -487,27 +486,39 @@ pub(crate) fn apply(
         invocation,
     }: TeleportVictims,
 ) {
-    let moved: Vec<(Text, DVec3)> = victims
+    let moved: Vec<(Text, Moved)> = victims
         .into_iter()
         .filter_map(|Victim { mover, name }| {
             let done = match mover {
                 Mover::Player(player) => move_player(worlds, player, destination.to),
-                Mover::Entity(entity) => move_entity(worlds, entity, destination.to),
+                Mover::Entity(entity) => {
+                    move_entity(worlds, entity, destination.to).map(Moved::AsAsked)
+                }
             };
-            done.map(|at| (name, at))
+            done.map(|moved| (name, moved))
         })
         .collect();
     let count = moved.len();
+    let redirected = moved
+        .iter()
+        .any(|(_, moved)| matches!(moved, Moved::Redirected(_)));
     match moved.into_iter().next() {
-        Some((first, at)) => {
-            let message = success_message(first, count, at, destination.to_entity);
+        Some((first, Moved::AsAsked(at) | Moved::Redirected(at))) => {
+            let to_entity = destination.to_entity.filter(|_| !redirected);
+            let message = success_message(first, count, at, to_entity);
             worlds.success(&invocation, message, Feedback::SourceAndOperators);
         }
         None => worlds.fail(&invocation, CommandFailure::failed()),
     }
 }
 
-fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Option<DVec3> {
+#[derive(Clone, Copy)]
+enum Moved {
+    AsAsked(DVec3),
+    Redirected(DVec3),
+}
+
+fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Option<Moved> {
     let targets = worlds.targets();
     let (Some(victim), Some(destination)) = (
         targets.players.get(player),
@@ -549,9 +560,19 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
         }),
         ..Arrival::absolute(transform)
     };
+    let asked = worlds.targets().dimensions.get(destination)?.key.clone();
     match worlds.teleport(player, destination, arrival) {
-        Ok(accepted) => Some(accepted.arrival.transform.translation),
-        Err(error @ PlayerChangeError::Change(DimensionChangeError::Cancelled)) => {
+        Ok(accepted) => {
+            let at = accepted.arrival.transform.translation;
+            Some(
+                if accepted.to == asked && accepted.arrival.transform == transform {
+                    Moved::AsAsked(at)
+                } else {
+                    Moved::Redirected(at)
+                },
+            )
+        }
+        Err(error @ PlayerChangeError::Cancelled) => {
             tracing::debug!(?player, "a teleport did not move its victim: {error}");
             None
         }
