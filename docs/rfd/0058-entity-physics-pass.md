@@ -613,7 +613,8 @@ components of this moment.
 - A plugin moves an entity with a teleport request or with an insert of `Transform`. The search
   finds the entity at its new place in the same tick. A spawned entity is found in the same way.
 - A section that leaves the loaded stage releases its entities. A section that loads takes the
-  unlinked entities of its box, after the client input and in `Project`.
+  unlinked entities of its box in `Project`, after its column lists it. The push step of that tick
+  has already run, so these entities get no push until the next tick.
 - Bevy removes an empty relationship target. So a section that gets its first entity or loses its
   last entity changes its archetype. The design accepts this cost.
 - `NearbyEntities` does not find players through sections. It tests each one at its current

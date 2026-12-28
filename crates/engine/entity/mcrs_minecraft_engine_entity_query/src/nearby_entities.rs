@@ -120,7 +120,8 @@ impl NearbyEntities<'_, '_> {
 
     fn candidates(&self, area: Aabb, each: impl FnMut(Entity)) {
         let reach = Reach::grown(area, self.largest.width, self.largest.height);
-        self.search.entities_in(reach.low, reach.high, each);
+        self.search
+            .entities_of_sections_in(reach.low, reach.high, each);
     }
 }
 

@@ -22,7 +22,7 @@ pub struct SectionSearch<'w, 's> {
 }
 
 impl SectionSearch<'_, '_> {
-    pub fn entities_in(&self, low: DVec3, high: DVec3, mut each: impl FnMut(Entity)) {
+    pub fn entities_of_sections_in(&self, low: DVec3, high: DVec3, mut each: impl FnMut(Entity)) {
         let Ok(index) = self.dimensions.single() else {
             return;
         };

@@ -57,7 +57,7 @@ pub(crate) fn merge_items(
         };
         let reach = merge_box(Aabb::of_entity(transform.translation, ITEM_SIZE, ITEM_SIZE));
         near.clear();
-        search.entities_in(reach.min - size, reach.max + above, |stack| {
+        search.entities_of_sections_in(reach.min - size, reach.max + above, |stack| {
             if let Ok((&key, placed)) = items.get(stack)
                 && reach.intersects(&Aabb::of_entity(placed.translation, ITEM_SIZE, ITEM_SIZE))
             {

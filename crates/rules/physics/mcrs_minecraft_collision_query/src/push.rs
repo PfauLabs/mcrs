@@ -113,7 +113,7 @@ fn staggered_push(of: &PushRow, other: &PushRow) -> Option<DVec3> {
 }
 
 pub fn push_entity<B: EntityColliders>(
-    bodies: &B,
+    entities: &B,
     of: &PushRow,
     rules: &PushRules,
     stream: &KeyedStream,
@@ -122,7 +122,7 @@ pub fn push_entity<B: EntityColliders>(
 ) -> PushOutcome {
     let neighbours = &mut scratch.neighbours;
     neighbours.clear();
-    bodies.neighbours(of, neighbours);
+    entities.neighbours(of, neighbours);
     let bounds = of.bounds();
     neighbours.retain(|other| other.key != of.key && other.bounds().intersects(&bounds));
     neighbours.sort_unstable_by_key(|other| (other.key, other.host));
@@ -146,7 +146,7 @@ pub fn push_entity<B: EntityColliders>(
         };
         if capped
             && !mutual_nearest(
-                bodies,
+                entities,
                 of,
                 &other,
                 neighbours,
@@ -182,7 +182,7 @@ pub fn push_entity<B: EntityColliders>(
 }
 
 fn mutual_nearest<B: EntityColliders>(
-    bodies: &B,
+    entities: &B,
     of: &PushRow,
     other: &PushRow,
     neighbours: &[PushRow],
@@ -193,7 +193,7 @@ fn mutual_nearest<B: EntityColliders>(
         return false;
     }
     ranked.clear();
-    bodies.neighbours(other, ranked);
+    entities.neighbours(other, ranked);
     let bounds = other.bounds();
     ranked.retain(|row| row.key != other.key && row.bounds().intersects(&bounds));
     within_nearest(other, of, ranked, cap)

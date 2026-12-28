@@ -4,7 +4,6 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::World;
-use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -93,7 +92,7 @@ fn advance_clock(mut clock: ResMut<BirthClock>) {
     clock.0 += 1;
 }
 
-fn grid_app() -> App {
+fn loaded_app() -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let mut app = App::new();
     app.add_plugins((DimensionPlugin, MotionPassPlugin, DamagePlugin));
@@ -125,7 +124,7 @@ fn load_columns(world: &mut World) {
 }
 
 fn app(crowding: Crowding) -> App {
-    let mut app = grid_app();
+    let mut app = loaded_app();
     app.insert_resource(Ground(TestFixture::new()));
     app.init_resource::<BirthClock>();
     app.add_plugins(ServerMotionPlugin::<GroundBlocks<'static>>::default());
@@ -213,7 +212,6 @@ fn two_overlapping_mobs_push_each_other_apart() {
 enum Neighbour {
     Mob,
     Player,
-    MobInASectionThatLoads(SectionPos),
 }
 
 #[test]
@@ -237,12 +235,6 @@ fn a_mob_is_pushed_by_each_neighbour_that_a_section_of_its_reach_holds() {
             DVec3::new(15.98, 64.0, 0.5),
             Neighbour::Player,
         ),
-        (
-            "a section that loads in this tick",
-            DVec3::new(100.5, 64.0, 0.5),
-            DVec3::new(100.7, 64.0, 0.5),
-            Neighbour::MobInASectionThatLoads(SectionPos::new(6, 4, 0)),
-        ),
     ];
     for (name, at, other, neighbour) in cases {
         let mut app = app(Crowding::default());
@@ -264,16 +256,6 @@ fn a_mob_is_pushed_by_each_neighbour_that_a_section_of_its_reach_holds() {
                     },
                     Pose::Standing,
                 ));
-            }
-            Neighbour::MobInASectionThatLoads(section) => {
-                mob(&mut app, 2, other);
-                tick(&mut app);
-                assert_eq!(state(&app, pushed).velocity, DVec3::ZERO, "{name}");
-                let dimension = (app.world_mut())
-                    .query_filtered::<Entity, With<Dimension>>()
-                    .single(app.world())
-                    .expect("a dimension");
-                load_section(app.world_mut(), dimension, section, BlockStateId::AIR);
             }
         }
         tick(&mut app);

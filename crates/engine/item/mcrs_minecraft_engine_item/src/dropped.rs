@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_slots::InSlot;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 #[component(on_insert = leave_slot)]
-pub struct Dropped;
+pub struct Dropped(pub(crate) ());
 
 fn leave_slot(mut world: DeferredWorld, context: HookContext) {
     let stack = context.entity;

@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
-use mcrs_minecraft_engine_section::LargestEntity;
 use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::BlockSource;
@@ -81,7 +80,6 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
             app.add_plugins(MotionPassPlugin);
         }
         app.init_resource::<Crowding>();
-        app.init_resource::<LargestEntity>();
         app.add_systems(
             FixedUpdate,
             (push_entities, step_server_entities::<S>)

@@ -85,8 +85,7 @@ pub(crate) struct PushNeighbours<'w, 's> {
 }
 
 impl PushNeighbours<'_, '_> {
-    pub(crate) fn row(&self, entity: Entity) -> Option<PushRow> {
-        let position = self.positions.get(entity).ok()?.translation;
+    fn row(&self, entity: Entity, position: DVec3) -> Option<PushRow> {
         let host = entity.to_bits();
         if let Ok((&key, outcome, &entity_type, id, attributes, dying)) = self.mobs.get(entity) {
             let scale = attribute_value(attributes, Attribute::Scale);
@@ -146,13 +145,16 @@ impl EntityColliders for PushNeighbours<'_, '_> {
         let low = of.position - DVec3::new(wide, f64::from(self.largest.height), wide);
         let high = of.position + DVec3::new(wide, f64::from(of.height), wide);
         let bounds = of.bounds();
-        self.search.entities_in(low, high, |entity| {
-            let near = self.positions.get(entity).is_ok_and(|transform| {
-                let at = transform.translation;
-                at.cmpge(low).all() && at.cmple(high).all()
-            });
-            if near
-                && let Some(row) = self.row(entity)
+        self.search.entities_of_sections_in(low, high, |entity| {
+            let Ok(&Transform {
+                translation: at, ..
+            }) = self.positions.get(entity)
+            else {
+                return;
+            };
+            if at.cmpge(low).all()
+                && at.cmple(high).all()
+                && let Some(row) = self.row(entity, at)
                 && row.bounds().intersects(&bounds)
             {
                 out.push(row);
@@ -166,6 +168,7 @@ type PushingMobs<'w, 's> = Populated<
     's,
     (
         Entity,
+        &'static Transform,
         &'static mut Shoved,
         &'static Velocity,
         Option<&'static Dying>,
@@ -188,10 +191,10 @@ pub(crate) fn push_entities(
         .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
         .for_each_init(
             || buffers.borrow_local_mut(),
-            |scratch, (entity, mut shoved, velocity, dying, held, linked)| {
+            |scratch, (entity, transform, mut shoved, velocity, dying, held, linked)| {
                 let gone = dying.is_some_and(|dying| dying.state().corpse_removed());
                 let own = (linked && !held && !gone)
-                    .then(|| neighbours.row(entity))
+                    .then(|| neighbours.row(entity, transform.translation))
                     .flatten();
                 shoved.bypass_change_detection().0 = own.and_then(|own| {
                     let rules = &crowding.rules;

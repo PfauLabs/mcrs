@@ -48,7 +48,7 @@ impl Placement {
                 }
             }
             Self::World(pos) => {
-                entity.insert(Dropped);
+                entity.insert(Dropped(()));
                 entity.insert(Transform::from_translation(pos));
             }
             Self::Nowhere => {

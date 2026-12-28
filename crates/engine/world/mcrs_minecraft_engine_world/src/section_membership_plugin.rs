@@ -54,9 +54,6 @@ impl Plugin for SectionMembershipPlugin {
                     .in_set(SectionMembershipSet::AfterPass),
                 follow_sections
                     .run_if(on_message::<SectionStageChanged>)
-                    .in_set(SectionMembershipSet::AfterClientInput),
-                follow_sections
-                    .run_if(on_message::<SectionStageChanged>)
                     .in_set(TickSet::Project)
                     .after(ColumnLifecycleSet)
                     .before(ChunkSpawnSet),
