@@ -175,12 +175,7 @@ impl<'t> Written<'t> {
 
     pub(crate) fn cut(self, range: Range<usize>, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         out.get(range.clone()).ok_or(self.bad())?;
-        let mut at = 0_usize;
-        out.retain(|_| {
-            let keep = !range.contains(&at);
-            at = at.saturating_add(1);
-            keep
-        });
+        out.drain(range);
         Ok(())
     }
 
