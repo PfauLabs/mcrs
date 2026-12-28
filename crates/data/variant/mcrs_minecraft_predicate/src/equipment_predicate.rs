@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_equipment::EquipmentSlot;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
@@ -36,7 +36,7 @@ pub(crate) struct BakedEquipmentTest {
 }
 
 impl EquipmentPredicate {
-    pub(crate) fn bake<L: NameLookup>(
+    pub(crate) fn bake<L: NameIds>(
         &self,
         registries: &Registries,
         names: &L,

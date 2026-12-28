@@ -20,7 +20,7 @@ use mcrs_minecraft_game_registries::jukebox_song::JukeboxSong;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::{EntryRef, NameLookup, NameTable, ValueView, Values};
+use mcrs_minecraft_item_shape::{EntryRef, ValueView, Values};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -62,7 +62,7 @@ fn reversed(registry: &'static str) -> impl FnOnce(&mut Received) {
 
 fn disc_song(table: &ItemTable) -> u16 {
     let disc = table
-        .id(NameTable::Item, rl!("minecraft:music_disc_13"))
+        .id(rl!("minecraft:music_disc_13"))
         .expect("the item corpus holds the first music disc");
     let template = ItemTemplate::new(Kind(disc), Count::ONE);
     let stack = StackWithTable::of_template(&template, table);

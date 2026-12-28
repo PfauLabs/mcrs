@@ -21,10 +21,10 @@ use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_depth::check_saved_depth;
 use crate::saved_bytes::read_saved_bytes;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_nbt::MAX_DEPTH;
@@ -41,10 +41,7 @@ pub struct SlotStack<S> {
     pub stack: S,
 }
 
-pub fn read_saved<L: NameLookup>(
-    saved: &NbtCompound,
-    names: &L,
-) -> Result<ItemTemplate, SavedError> {
+pub fn read_saved<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
     if saved.depth(MAX_DEPTH) > MAX_DEPTH {
         return Err(SavedError::TooDeep);
     }
@@ -53,7 +50,7 @@ pub fn read_saved<L: NameLookup>(
     Ok(stack)
 }
 
-fn read_item<L: NameLookup>(id: &str, names: &L) -> Result<Kind, SavedError> {
+fn read_item<L: NameIds>(id: &str, names: &L) -> Result<Kind, SavedError> {
     let item = ResourceLocation::read(id).map_err(|_| SavedError::BadItemId)?;
     if is_air(item) {
         return Err(SavedError::AirItem);
@@ -64,7 +61,7 @@ fn read_item<L: NameLookup>(id: &str, names: &L) -> Result<Kind, SavedError> {
         .ok_or(SavedError::UnknownItem)
 }
 
-fn read_stack<L: NameLookup>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
+fn read_stack<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
     let Some(NbtTag::String(id)) = saved.get(ID) else {
         return Err(SavedError::BadItemId);
     };
@@ -86,10 +83,7 @@ fn read_stack<L: NameLookup>(saved: &NbtCompound, names: &L) -> Result<ItemTempl
     Ok(stack)
 }
 
-pub fn read_saved_patch<L: NameLookup>(
-    saved: &NbtCompound,
-    names: &L,
-) -> Result<Patch, SavedError> {
+pub fn read_saved_patch<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<Patch, SavedError> {
     if saved.depth(MAX_DEPTH) > MAX_DEPTH {
         return Err(SavedError::TooDeep);
     }
@@ -99,7 +93,7 @@ pub fn read_saved_patch<L: NameLookup>(
     Ok(patch)
 }
 
-fn read_entries<L: NameLookup>(
+fn read_entries<L: NameIds>(
     saved: &NbtCompound,
     names: &L,
     patch: &mut Patch,
@@ -114,7 +108,7 @@ fn read_entries<L: NameLookup>(
     Ok(())
 }
 
-pub fn write_saved<L: NameLookup>(
+pub fn write_saved<L: NameIds + IdNames>(
     stack: &ItemTemplate,
     names: &L,
 ) -> Result<NbtCompound, SavedError> {
@@ -139,7 +133,7 @@ pub fn write_saved<L: NameLookup>(
     Ok(saved)
 }
 
-pub fn read_saved_template<L: NameLookup>(
+pub fn read_saved_template<L: NameIds>(
     saved: &NbtTag,
     names: &L,
 ) -> Result<ItemTemplate, SavedError> {
@@ -150,7 +144,7 @@ pub fn read_saved_template<L: NameLookup>(
     }
 }
 
-pub fn read_saved_optional<L: NameLookup>(
+pub fn read_saved_optional<L: NameIds>(
     saved: &NbtCompound,
     names: &L,
 ) -> Result<Option<ItemTemplate>, SavedError> {
@@ -161,7 +155,7 @@ pub fn read_saved_optional<L: NameLookup>(
     }
 }
 
-pub fn write_saved_optional<L: NameLookup>(
+pub fn write_saved_optional<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
 ) -> Result<NbtCompound, SavedError> {
@@ -171,7 +165,7 @@ pub fn write_saved_optional<L: NameLookup>(
     }
 }
 
-pub fn read_saved_with_slot<L: NameLookup>(
+pub fn read_saved_with_slot<L: NameIds>(
     saved: &NbtCompound,
     names: &L,
 ) -> Result<SlotStack<ItemTemplate>, SavedError> {
@@ -184,7 +178,7 @@ pub fn read_saved_with_slot<L: NameLookup>(
     Ok(SlotStack { slot, stack })
 }
 
-pub fn write_saved_with_slot<L: NameLookup>(
+pub fn write_saved_with_slot<L: NameIds + IdNames>(
     slot: u8,
     stack: &ItemTemplate,
     names: &L,
@@ -194,7 +188,7 @@ pub fn write_saved_with_slot<L: NameLookup>(
     Ok(saved)
 }
 
-fn read_entry<L: NameLookup>(
+fn read_entry<L: NameIds>(
     key: SavedKey<'_>,
     value: &NbtTag,
     names: &L,
@@ -214,7 +208,7 @@ fn read_entry<L: NameLookup>(
 }
 
 #[inline(never)]
-fn read_shaped<L: NameLookup>(
+fn read_shaped<L: NameIds>(
     name: ResourceLocation<'_>,
     kind: Option<DataComponentType>,
     value: &NbtTag,
@@ -248,7 +242,7 @@ fn read_undecoded(name: ResourceLocation<'_>, value: &NbtTag) -> Result<PatchEnt
     }))
 }
 
-fn write_entry<L: NameLookup>(
+fn write_entry<L: NameIds + IdNames>(
     entry: &PatchEntry,
     names: &L,
     patch: &mut NbtCompound,

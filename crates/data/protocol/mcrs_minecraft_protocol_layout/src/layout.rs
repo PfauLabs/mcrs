@@ -15,9 +15,9 @@ use mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectTy
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_item_table::DefaultHistory;
@@ -412,12 +412,14 @@ impl Layouts {
     }
 }
 
-impl NameLookup for Layouts {
+impl NameIds for Layouts {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         let at = self.names(table)?.iter().position(|key| name == *key)?;
         u16::try_from(at).ok()
     }
+}
 
+impl IdNames for Layouts {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let key = self.names(table)?.get(usize::from(id))?;
         ResourceLocation::read(key).ok()

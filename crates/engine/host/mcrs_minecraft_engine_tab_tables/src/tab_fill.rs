@@ -13,7 +13,7 @@ use mcrs_minecraft_text::Text;
 use crate::tab_nodes::{Faults, ListId, Node, TabNodes, TabWorld};
 use crate::tab_player::{TabPlayer, player_of};
 use crate::tab_texts::{HeldLook, TabTexts};
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 const ONLINE_PLAYERS: PlaceId = PlaceId(0);
 
@@ -43,7 +43,11 @@ pub(crate) struct Fill<'a> {
 }
 
 impl Fill<'_> {
-    pub(crate) fn write(mut self, content: &mut TabContent, names: &impl NameLookup) -> Faults {
+    pub(crate) fn write(
+        mut self,
+        content: &mut TabContent,
+        names: &(impl NameIds + IdNames),
+    ) -> Faults {
         self.sources.clear();
         let list = match self.list {
             ListId::Vanilla => None,
@@ -89,7 +93,7 @@ impl Fill<'_> {
         children: &[Entity],
         ping: Option<i32>,
         mut columns: ColumnWriter<'_>,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) -> Faults {
         let mut faults = Faults::default();
         let nodes = self.nodes;
@@ -122,7 +126,7 @@ impl Fill<'_> {
         children: &[Entity],
         column_viewer: Option<Uuid>,
         places: &mut PlaceWriter<'_>,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) {
         let nodes = self.nodes;
         for child in nodes.children(world, children) {
@@ -135,7 +139,7 @@ impl Fill<'_> {
         child: &Node,
         column_viewer: Option<Uuid>,
         places: &mut PlaceWriter<'_>,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) {
         let audience = match (child.only_for, column_viewer) {
             (None, None) => Audience::Everyone,
@@ -169,7 +173,7 @@ impl Fill<'_> {
         audience: Audience,
         text: &Text,
         places: &mut PlaceWriter<'_>,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) {
         let look = Look {
             name: self.texts.text_name(&child.look, text, names),
@@ -187,7 +191,7 @@ impl Fill<'_> {
         &mut self,
         place: PlayersPlace<'_>,
         places: &mut PlaceWriter<'_>,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) {
         let source = place.source;
         if !self.sources.contains(&source) {

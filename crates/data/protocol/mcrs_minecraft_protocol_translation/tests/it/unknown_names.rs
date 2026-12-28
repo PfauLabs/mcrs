@@ -10,8 +10,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Cut, Fate, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, Shape, ShapeError, ShapeTable,
-    Token, WireCheck, WireSink,
+    Cut, Fate, IdForm, IdNames, NameIds, NameTable, NodeId, Patch, RootId, Shape, ShapeError,
+    ShapeTable, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
     Saved, SavedSeed, SavedSink, TextPlace, read_wire, saved_root, walk_saved, walk_stack,
@@ -352,7 +352,7 @@ impl ClientNames {
     }
 }
 
-impl NameLookup for ClientNames {
+impl NameIds for ClientNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         let name = name.to_string();
         let at = self.list(table).iter().position(|key| *key == name);
@@ -362,13 +362,15 @@ impl NameLookup for ClientNames {
         }
     }
 
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        report_names().unwrap().tag_id(table, name)
+    }
+}
+
+impl IdNames for ClientNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let key = self.list(table).get(usize::from(id))?;
         ResourceLocation::read(key).ok()
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        report_names().unwrap().tag_id(table, name)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

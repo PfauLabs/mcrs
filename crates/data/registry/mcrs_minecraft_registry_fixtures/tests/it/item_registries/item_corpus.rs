@@ -6,7 +6,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape::{EntryRef, Leaf, NameLookup, NameTable, ValueView, Values};
+use mcrs_minecraft_item_shape::{EntryRef, Leaf, NameIds, NameTable, ValueView, Values};
 use mcrs_minecraft_item_shape_codec::{Saved, read_wire, write_wire};
 use mcrs_minecraft_item_stack::{
     Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
@@ -176,7 +176,7 @@ fn block_placers_and_remainders_resolve() {
 fn the_plainest_item_carries_the_common_components() {
     use DataComponentType::*;
     let table = test_item_table();
-    let stick = Kind(table.id(NameTable::Item, rl!("minecraft:stick")).unwrap());
+    let stick = Kind(table.id(rl!("minecraft:stick")).unwrap());
     let template = ItemTemplate::new(stick, Count::ONE);
     let stack = StackWithTable::of_template(&template, &table);
     let view = |kind: DataComponentType| {

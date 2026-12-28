@@ -16,7 +16,6 @@ use crate::written::Written;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::Held;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -31,10 +30,11 @@ use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Wire;
 use mcrs_minecraft_item_shape::is_air;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 const BYTE_MAX: i32 = 255;
 
-pub fn read_wire<L: NameLookup>(
+pub fn read_wire<L: NameIds + IdNames>(
     table: &ShapeTable<'_>,
     component: ComponentType,
     input: &mut &[u8],
@@ -78,7 +78,7 @@ impl<L> Clone for ValueReader<'_, L> {
 
 impl<L> Copy for ValueReader<'_, L> {}
 
-impl<'t, L: NameLookup> ValueReader<'t, L> {
+impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
     fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
             table,

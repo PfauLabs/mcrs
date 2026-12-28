@@ -4,9 +4,9 @@ use std::fs;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Bare, EmptyStack, FieldDefault, NameLookup, NameTable, NodeId, SHAPES_769, SHAPES_770,
-    SHAPES_771, SHAPES_772, SHAPES_773, SHAPES_774, SHAPES_775, SHAPES_776, SHAPES_777, Shape,
-    ShapeError, ShapeTable, Tag,
+    Bare, EmptyStack, FieldDefault, NameIds, NameTable, NodeId, SHAPES_769, SHAPES_770, SHAPES_771,
+    SHAPES_772, SHAPES_773, SHAPES_774, SHAPES_775, SHAPES_776, SHAPES_777, Shape, ShapeError,
+    ShapeTable, Tag,
 };
 use mcrs_minecraft_item_shape_codec::{SavedSink, TextPlace, walk_components, walk_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -75,17 +75,12 @@ impl Names {
     }
 }
 
-impl NameLookup for Names {
+impl NameIds for Names {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         let name = name.to_string();
         let registry = table.registry().to_string();
         let at = self.list(&registry).iter().position(|key| *key == name)?;
         u16::try_from(at).ok()
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        let registry = table.registry().to_string();
-        ResourceLocation::parse(self.list(&registry).get(usize::from(id))?)
     }
 }
 

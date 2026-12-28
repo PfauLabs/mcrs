@@ -3,10 +3,10 @@ use std::io::Write;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
@@ -33,7 +33,7 @@ pub struct WireItemCost {
 }
 
 impl WireItemCost {
-    pub fn write<L: NameLookup>(cost: &ItemTemplate, names: &L) -> Result<Self, WireError> {
+    pub fn write<L: NameIds + IdNames>(cost: &ItemTemplate, names: &L) -> Result<Self, WireError> {
         let item = names
             .name(NameTable::Item, cost.kind.0)
             .ok_or(WireError::UnnamedId(NameTable::Item))?;
@@ -61,7 +61,7 @@ impl WireItemCost {
         })
     }
 
-    pub fn read<L: NameLookup>(&self, names: &L) -> Result<ItemTemplate, WireError> {
+    pub fn read<L: NameIds + IdNames>(&self, names: &L) -> Result<ItemTemplate, WireError> {
         let item = names
             .name(NameTable::Item, self.kind.0)
             .ok_or(WireError::UnknownItem(i32::from(self.kind.0)))?;
@@ -72,7 +72,7 @@ impl WireItemCost {
             .unwrap_or(Err(WireError::QuotaExceeded))
     }
 
-    fn read_listed<L: NameLookup>(&self, names: &L) -> Result<ItemTemplate, WireError> {
+    fn read_listed<L: NameIds + IdNames>(&self, names: &L) -> Result<ItemTemplate, WireError> {
         let mut input = self.bytes.as_slice();
         read_var_int(&mut input, WireError::of_frame)?;
         read_var_int(&mut input, WireError::of_frame)?;

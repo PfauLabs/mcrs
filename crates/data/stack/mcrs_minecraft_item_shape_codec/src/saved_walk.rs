@@ -13,7 +13,7 @@ use mcrs_minecraft_item_shape::FloatRange;
 use mcrs_minecraft_item_shape::Held;
 use mcrs_minecraft_item_shape::InlineForm;
 use mcrs_minecraft_item_shape::IntForm;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -123,7 +123,7 @@ fn probes(read: impl FnOnce(&mut Probe) -> Result<(), ShapeError>) -> bool {
     read(&mut probe).is_ok() && probe.losses == 0
 }
 
-pub fn walk_saved<L: NameLookup, S: SavedSink>(
+pub fn walk_saved<L: NameIds, S: SavedSink>(
     table: ShapeTable<'_>,
     node: NodeId,
     tag: &mut NbtTag,
@@ -133,7 +133,7 @@ pub fn walk_saved<L: NameLookup, S: SavedSink>(
     Walk::new(table, names).value(node, tag, sink)
 }
 
-pub fn walk_stack<L: NameLookup, S: SavedSink>(
+pub fn walk_stack<L: NameIds, S: SavedSink>(
     table: ShapeTable<'_>,
     stack: &mut NbtTag,
     names: &L,
@@ -142,7 +142,7 @@ pub fn walk_stack<L: NameLookup, S: SavedSink>(
     Walk::new(table, names).stack(stack, sink)
 }
 
-pub fn walk_components<L: NameLookup, S: SavedSink>(
+pub fn walk_components<L: NameIds, S: SavedSink>(
     table: ShapeTable<'_>,
     components: &mut NbtCompound,
     names: &L,
@@ -176,7 +176,7 @@ impl<L> Clone for Walk<'_, '_, L> {
 
 impl<L> Copy for Walk<'_, '_, L> {}
 
-impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
+impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
     fn new(table: ShapeTable<'t>, names: &'n L) -> Self {
         Self {
             table,

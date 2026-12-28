@@ -7,7 +7,7 @@ use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
 use mcrs_minecraft_inventory_server_sync::MenuSync;
 use mcrs_minecraft_item_equipment::Equippable;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
@@ -35,7 +35,7 @@ pub fn equippable(slot: &str) -> NbtCompound {
     saved
 }
 
-pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameLookup) -> ItemStack {
+pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameIds) -> ItemStack {
     let component = <Equippable<'static> as Typed>::TYPE;
     let mut bytes = Vec::new();
     read_saved_bytes(

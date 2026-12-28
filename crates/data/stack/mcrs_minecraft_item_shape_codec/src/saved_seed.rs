@@ -37,7 +37,7 @@ use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::Held;
 use mcrs_minecraft_item_shape::InlineForm;
 use mcrs_minecraft_item_shape::IntForm;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -80,7 +80,7 @@ pub struct SavedSeed<'a, L> {
     seed: NodeSeed<'a, 'a, L>,
 }
 
-impl<'a, L: NameLookup> SavedSeed<'a, L> {
+impl<'a, L: NameIds> SavedSeed<'a, L> {
     #[must_use]
     pub fn new(
         table: ShapeTable<'a>,
@@ -130,7 +130,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
     }
 }
 
-impl<L: NameLookup> SavedSeed<'_, L> {
+impl<L: NameIds> SavedSeed<'_, L> {
     pub fn write<T: Serialize + ?Sized>(mut self, value: &T) -> Result<(), ShapeError> {
         self.seed.reader.entries = EntryMode::Id;
         let mut recorded = Vec::new();
@@ -140,7 +140,7 @@ impl<L: NameLookup> SavedSeed<'_, L> {
     }
 }
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for SavedSeed<'_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -152,7 +152,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
     }
 }
 
-impl<L: NameLookup> SavedSeed<'_, L> {
+impl<L: NameIds> SavedSeed<'_, L> {
     fn read<'de, D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
         let NodeSeed { reader, node, out } = self.seed;
         let start = out.len();
@@ -164,7 +164,7 @@ impl<L: NameLookup> SavedSeed<'_, L> {
     }
 }
 
-pub(crate) fn check_events<L: NameLookup>(
+pub(crate) fn check_events<L: NameIds>(
     table: ShapeTable<'_>,
     root: RootId,
     names: &L,
@@ -173,7 +173,7 @@ pub(crate) fn check_events<L: NameLookup>(
     SavedReader::new(table, root, names).events(text)
 }
 
-pub fn check_dialog<L: NameLookup>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
+pub fn check_dialog<L: NameIds>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
     SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog)
 }
 
@@ -285,7 +285,7 @@ enum Keyed {
     PredicateOnly(u16),
 }
 
-impl<'t, L: NameLookup> SavedReader<'t, L> {
+impl<'t, L: NameIds> SavedReader<'t, L> {
     fn new(table: ShapeTable<'t>, root: RootId, names: &'t L) -> Self {
         Self {
             table,
@@ -1734,7 +1734,7 @@ struct NodeSeed<'t, 'o, L> {
     out: &'o mut Vec<u8>,
 }
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -1792,7 +1792,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
 
 struct FieldSeed<'t, 'o, L>(NodeSeed<'t, 'o, L>);
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
     type Value = bool;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<bool, D::Error> {
@@ -1800,7 +1800,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
     }
 }
 
-impl<'de, L: NameLookup> Visitor<'de> for FieldSeed<'_, '_, L> {
+impl<'de, L: NameIds> Visitor<'de> for FieldSeed<'_, '_, L> {
     type Value = bool;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -1827,7 +1827,7 @@ struct NodeVisitor<'t, 'o, L> {
     out: &'o mut Vec<u8>,
 }
 
-impl<L: NameLookup> NodeVisitor<'_, '_, L> {
+impl<L: NameIds> NodeVisitor<'_, '_, L> {
     fn scalar<E: de::Error>(self, scalar: Scalar<'_>) -> Result<(), E> {
         self.reader
             .scalar(self.node, scalar, self.out)
@@ -1835,7 +1835,7 @@ impl<L: NameLookup> NodeVisitor<'_, '_, L> {
     }
 }
 
-impl<'de, L: NameLookup> Visitor<'de> for NodeVisitor<'_, '_, L> {
+impl<'de, L: NameIds> Visitor<'de> for NodeVisitor<'_, '_, L> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1888,7 +1888,7 @@ struct MapSeed<'t, 'o, L> {
     out: &'o mut Vec<u8>,
 }
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for MapSeed<'_, '_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for MapSeed<'_, '_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -1896,7 +1896,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for MapSeed<'_, '_, L> {
     }
 }
 
-impl<'de, L: NameLookup> Visitor<'de> for MapSeed<'_, '_, L> {
+impl<'de, L: NameIds> Visitor<'de> for MapSeed<'_, '_, L> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

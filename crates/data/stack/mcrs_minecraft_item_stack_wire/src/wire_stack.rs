@@ -17,8 +17,8 @@ use crate::wire::write_wire;
 use crate::wire_frame::WireFrame;
 use crate::wire_frame::codec_error;
 use crate::wire_scan::scan_wire;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WireStack(WireFrame);
@@ -26,7 +26,7 @@ pub struct WireStack(WireFrame);
 impl WireStack {
     pub const EMPTY: Self = Self(WireFrame::EMPTY);
 
-    pub fn write<L: NameLookup>(
+    pub fn write<L: NameIds + IdNames>(
         stack: Option<&ItemTemplate>,
         names: &L,
     ) -> Result<Self, WireError> {
@@ -35,7 +35,7 @@ impl WireStack {
         WireFrame::written(bytes).map(Self)
     }
 
-    pub fn write_into<L: NameLookup>(
+    pub fn write_into<L: NameIds + IdNames>(
         stack: Option<&ItemTemplate>,
         names: &L,
         scratch: &mut Vec<u8>,
@@ -49,11 +49,14 @@ impl WireStack {
         self.0.set_count(count)
     }
 
-    pub fn read<L: NameLookup>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {
+    pub fn read<L: NameIds + IdNames>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {
         self.0.read(|input| read_wire(input, names))
     }
 
-    pub fn read_not_empty<L: NameLookup>(&self, names: &L) -> Result<ItemTemplate, WireError> {
+    pub fn read_not_empty<L: NameIds + IdNames>(
+        &self,
+        names: &L,
+    ) -> Result<ItemTemplate, WireError> {
         self.0.read(|input| read_wire_not_empty(input, names))
     }
 

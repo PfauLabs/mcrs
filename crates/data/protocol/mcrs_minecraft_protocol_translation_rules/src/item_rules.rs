@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
-use mcrs_minecraft_item_shape::{NameLookup, NameTable, Roots, Shape, ShapeTable};
+use mcrs_minecraft_item_shape::{NameIds, NameTable, Roots, Shape, ShapeTable};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_resource::ResourceLocation;

@@ -6,12 +6,12 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
@@ -75,11 +75,13 @@ pub(super) const STONE: u16 = 1;
 
 struct ItemsOnly;
 
-impl NameLookup for ItemsOnly {
+impl NameIds for ItemsOnly {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         (table == NameTable::Item).then(|| IndexedNames.id(table, name))?
     }
+}
 
+impl IdNames for ItemsOnly {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         (table == NameTable::Item).then(|| IndexedNames.name(table, id))?
     }

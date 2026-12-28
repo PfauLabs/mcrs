@@ -9,7 +9,7 @@ use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item_component_key::instrument_tag_keys;
 use mcrs_minecraft_item_component_key::painting_variant_tag_keys;
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
@@ -47,7 +47,7 @@ struct GroupStacks<'a, L> {
     stacks: &'a mut Vec<ItemStack>,
 }
 
-pub(crate) fn push_group_stacks<L: NameLookup>(
+pub(crate) fn push_group_stacks<L: NameIds>(
     group: Group,
     session: &SessionInputs<'_, L>,
     stacks: &mut Vec<ItemStack>,
@@ -72,7 +72,7 @@ pub(crate) fn push_group_stacks<L: NameLookup>(
     }
 }
 
-impl<L: NameLookup> GroupStacks<'_, L> {
+impl<L: NameIds> GroupStacks<'_, L> {
     fn paintings(&mut self, registries: &Registries, placement: Placement) {
         let Some(registry) = registries.registry::<PaintingVariantValue>() else {
             return;

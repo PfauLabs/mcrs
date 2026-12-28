@@ -410,10 +410,11 @@ The checks of each step:
      (REG-FLD-442). `Resolve::name` writes them through `write_saved`.
    - Wire: `WireTemplate` of `item_stack_wire` holds the bytes of a template in the order id,
      count, patch (STK-TPL-003). The packet decode scans the frame and keeps the bytes.
-   The codecs of `item_stack_saved` and `item_stack_wire` need a `NameLookup`. Thus `Resolver`
+   The codecs of `item_stack_saved` and `item_stack_wire` need the name traits `NameIds` and `IdNames`. Thus `Resolver`
    gains `number_in` and `tag_number_in`, and `Namer` gains `name_in` and `tag_name_in`. Each
    takes the key of a registry and has no default body. Two private adapters in `item` give a
-   `NameLookup` over a `Resolver` and over a `Namer`. `ItemHoverMap` moves fields between
+   `NameIds` over a `Resolver` and an `IdNames` over a `Namer`. The saved write takes both traits, so the
+   `Namer` adapter also implements `NameIds` and holds no table for it. `ItemHoverMap` moves fields between
    `ItemHover` of `text` and `SavedItem` and needs no context.
 2. **The owner of `SwingAnimationKind`.** RFD 30 puts `SwingKind` in `swing`, a rules crate.
    `protocol_clientbound` names the type in a packet field, and a data crate must not depend on

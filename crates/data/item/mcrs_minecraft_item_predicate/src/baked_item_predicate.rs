@@ -7,7 +7,7 @@ use mcrs_minecraft_item_shape::shapes::{
     ITEM_PREDICATE_COMPONENTS, ITEM_PREDICATE_COUNT, ITEM_PREDICATE_ITEMS,
     ITEM_PREDICATE_PREDICATES, ITEM_PREDICATE_ROOT, SHAPES,
 };
-use mcrs_minecraft_item_shape::{EntryKey, NameLookup, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::{EntryKey, NameIds, ValueRef, ValueView};
 use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
@@ -32,7 +32,7 @@ pub struct BakedItemPredicate {
 }
 
 impl BakedItemPredicate {
-    pub fn read<L: NameLookup>(
+    pub fn read<L: NameIds>(
         file: &ItemPredicateFile,
         names: &L,
         registries: &Registries,

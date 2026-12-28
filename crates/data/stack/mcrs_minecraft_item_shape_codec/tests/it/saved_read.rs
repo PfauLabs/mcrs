@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::ShapeError;
@@ -500,7 +500,7 @@ fn txt_hov_001_a_text_of_a_stack_reads_only_with_events_that_a_client_reads() {
     assert_accepted(&cases);
 }
 
-fn page_read<L: NameLookup>(names: &L, page: &str) -> Option<Vec<u8>> {
+fn page_read<L: NameIds>(names: &L, page: &str) -> Option<Vec<u8>> {
     let json = format!(r#"{{"title":"t","author":"a","pages":[{page}]}}"#);
     let mut value = Vec::new();
     let seed = SavedSeed::new(

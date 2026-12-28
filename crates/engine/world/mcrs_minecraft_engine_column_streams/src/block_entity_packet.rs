@@ -5,7 +5,7 @@ use mcrs_minecraft_block_entity::{
     ModelledBlockEntity, SavedBlockEntity, TrialSpawnerPhase, has_update_packet,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_item_shape::{NameLookup, NoNames};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 use mcrs_minecraft_item_shape_codec::list_tag_members;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkDataBlockEntity;
@@ -16,7 +16,7 @@ pub fn packet_entry(
     entry: &SavedBlockEntity,
     state: BlockStateId,
     blocks: &Blocks,
-    names: Option<&impl NameLookup>,
+    names: Option<&(impl NameIds + IdNames)>,
 ) -> Option<ChunkDataBlockEntity<'static>> {
     let entry = entry.modelled()?;
     let pos = entry.position()?;
@@ -51,7 +51,7 @@ fn data_for_client(
     kind: BlockEntityType,
     state: BlockStateId,
     blocks: &Blocks,
-    names: Option<&impl NameLookup>,
+    names: Option<&(impl NameIds + IdNames)>,
 ) -> NbtCompound {
     let phase = match kind {
         BlockEntityType::TrialSpawner => trial_spawner_phase(state, blocks),

@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
@@ -63,7 +63,7 @@ pub(crate) fn saved_value(component: DataComponentType, saved: &NbtTag) -> Vec<u
 pub(crate) fn saved_value_named(
     component: DataComponentType,
     saved: &NbtTag,
-    names: &impl NameLookup,
+    names: &impl NameIds,
 ) -> Vec<u8> {
     let mut bytes = Vec::new();
     read_saved_bytes(self::component(component), saved, names, &mut bytes)
@@ -91,7 +91,7 @@ pub(crate) fn with_saved_named(
     mut template: ItemTemplate,
     component: DataComponentType,
     saved: &NbtTag,
-    names: &impl NameLookup,
+    names: &impl NameIds,
 ) -> ItemTemplate {
     template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         self::component(component),

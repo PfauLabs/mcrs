@@ -104,7 +104,7 @@ yet. The spike corrected each number of this paragraph (section "The spike").
 **The wire form is not a normal form.** Four facts of the code show it.
 
 - A tag of an entry set is a name on the wire. `block_set` of `wire_read.rs` resolves it to a
-  dense tag id through `NameLookup`.
+  dense tag id through `NameIds`.
 - The reader drops a second copy of an element of a set.
 - `Container::new` drops the empty slots at the end.
 - A var-int has more than one encoding, and the reader accepts each.
@@ -509,13 +509,13 @@ stay in a value. 6 types have this kind.
   no names. A frame is the result of the check. Section "The decisions of step 4" gives the
   rules.
 - **The wire read** is a function of `item_shape`. It runs the check, writes the value form and
-  resolves each tag name through `NameLookup`. It gives an error for a tag without an id and
+  resolves each tag name through `NameIds`. It gives an error for a tag without an id and
   for an entry id without a name, for each table, as `known_id` does today for 15 tables. The
   generator sets a flag on a root whose shape has no row of the table, no `Stack`, no
   `KeyedMap` and no node that names a table. For such a type the wire read is the check and
   one copy, when each var-int is in its shortest encoding.
 - **The wire write** is a function of `item_shape`. It is one copy for a type with the flag. For
-  each other type it writes each tag as its name, through `NameLookup::tag_name`.
+  each other type it writes each tag as its name, through `IdNames::tag_name`.
 - A patch takes a value only from the wire read or the saved read. A typed write is a saved
   read. Thus a value in a patch is always in the value form, and no read validates.
 - **Equality** follows STK-PAT-007. The generator sets a second flag on a root whose shape has
@@ -789,18 +789,25 @@ the entries of `names.json`.
 **3. A tag is an aspect of the table of its registry.** `BlockTag` and `EntityTypeTag` end.
 
 ```rust
-pub trait NameLookup {
+pub trait NameIds {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16>;
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> { None }
+}
+
+pub trait IdNames {
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> { None }
+    fn lists_tags(&self) -> bool { false }
+    fn tag_members(&self, table: NameTable, id: u16) -> Option<&[u16]> { None }
 }
 
 pub struct NoNames;
 ```
 
-- `id` and `name` define the aspect, so they are required. The two tag methods have a default
-  body that gives `None`. Reason: section "How a kernel reads the world" of `AGENTS.md`.
+- A reader needs `NameIds` and a writer needs `IdNames`. A bound names only the direction that
+  the code uses, so a host of one direction cannot reach the other direction.
+- `id` and `name` define the aspects, so they are required. The other methods have a default
+  body that gives `None` or `false`. Reason: section "How a kernel reads the world" of `AGENTS.md`.
 - A default refuses a tag and never accepts one. A host without tags thus gives an error, never
   a wrong value.
 - `NoNames` is the one empty host, in `name_lookup.rs` of `item_shape`. The private `NoNames` of
@@ -905,7 +912,7 @@ renamed variant and the arms of the test hosts. This is an exception to the spli
 | Hash | the saved write into the hash serializer that `node_serializer.rs` has today |
 
 The patch map uses the third rule of `.agents/rules/codec.md`: a `MapAccess` visitor reads the
-component name, resolves its shape, and calls `next_value_seed`. `L` is `NameLookup`, as today.
+component name, resolves its shape, and calls `next_value_seed`. `L` is `NameIds`.
 The saved read gives an error at load for a missing field, a bad range or an unknown name.
 
 ### Typed access
@@ -1184,7 +1191,7 @@ it hides no more functions than it shows.
 
 | Crate | Shown | Hidden | Longest list | Result by design |
 |---|---|---|---|---|
-| `item_shape` | about 14: the lookups of `ShapeTable`, `NameTable::registry`, the wire check, `ValueRef::new` and `view`, the wire read and the wire write, `Saved::new`, `SavedSeed::new`, the 3 trait methods | about 70: the bounds and the skip of each kind, the read and the write of each kind, the walk of the saved form, the depth, the map compare | 4, `NameLookup` | it passes |
+| `item_shape` | about 14: the lookups of `ShapeTable`, `NameTable::registry`, the wire check, `ValueRef::new` and `view`, the wire read and the wire write, `Saved::new`, `SavedSeed::new`, the 3 trait methods | about 70: the bounds and the skip of each kind, the read and the write of each kind, the walk of the saved form, the depth, the map compare | 4, the name traits | it passes |
 | `item_stack` | 16 or fewer | 14 or more | `ItemStack`, 7 | it passes only because no list is longer than 7 |
 | `item_stack_saved` | about 8 | about 16 | short | it passes |
 | `item_stack_wire` | about 10 | about 27 | short | it passes |
@@ -1721,7 +1728,7 @@ second check. A compound write, such as the `Lore` of a plugin, takes the same p
 and it uses string keys. It is not on a hot path.
 
 The reader of the seed has a private mode for an entry. `SavedSeed::new` reads an entry by name
-with the `NameLookup` of the caller, and the saved rules do not change. `set_typed` reads an entry
+with the name traits of the caller, and the saved rules do not change. `set_typed` reads an entry
 by id. The by-id mode takes an integer, checks the range of `u16` and refuses a string. A view
 that writes a registry id, such as `Enchantments`, serializes the id as an integer. The `names`
 argument of `set_typed` has no use in the by-id mode.
