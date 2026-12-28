@@ -11,7 +11,9 @@ pub struct DropStacks {
 
 impl DropStacks {
     pub fn push(&mut self, stack: Entity) {
-        self.held.push(stack);
+        if !self.held.contains(&stack) {
+            self.held.push(stack);
+        }
     }
 
     pub fn retain(&mut self, mut keep: impl FnMut(Entity) -> bool) {
