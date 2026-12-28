@@ -1,10 +1,10 @@
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_rules::ComponentAt;
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
 use mcrs_minecraft_protocol_translation_rules::HopSink;
-use mcrs_minecraft_protocol_translation_rules::Taken;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -225,7 +225,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 self.insert(at, &1u8)?;
             }
         }
-        walk.value(sound, input, level, &mut self.sink())
+        walk.nested(sound, input, level, &mut self.sink())
     }
 }
 
@@ -234,7 +234,7 @@ impl<'a> ComponentRule<'a> for Cases {
         &mut self,
         core: &mut StackSplice<'_, 'a, '_>,
         at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
+    ) -> Result<Option<Fate>, ShapeError> {
         let ComponentAt {
             walk,
             component,
@@ -246,8 +246,8 @@ impl<'a> ComponentRule<'a> for Cases {
         match splice.native(component) {
             Some(TOOLTIP_DISPLAY) => splice.tooltip(walk, root, input, level)?,
             Some(CONSUMABLE | EQUIPPABLE) => splice.sounds(walk, root, input, level)?,
-            _ => return Ok(Taken::No),
+            _ => return Ok(None),
         }
-        Ok(Taken::Yes)
+        Ok(Some(Fate::Kept))
     }
 }

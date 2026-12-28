@@ -6,6 +6,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::CheckOnly;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
@@ -36,7 +37,6 @@ use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
-use mcrs_minecraft_protocol_translation_rules::Taken;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
@@ -254,7 +254,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             if !plain_side(input).map_err(|error| self.core.fail(error))? {
                 self.core.count(1);
             }
-            walk.value(*stack, input, inner, &mut CheckOnly)?;
+            walk.nested(*stack, input, inner, &mut CheckOnly)?;
         }
         self.core.remove(start, input)
     }
@@ -328,7 +328,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let at = *input;
         let mut peek = *input;
         if self.read_count(&mut peek)? != 0 {
-            return walk.value(root, input, level, &mut self.sink());
+            return walk.nested(root, input, level, &mut self.sink());
         }
         *input = peek;
         self.direct_material(walk, root, at, input, level)
@@ -418,7 +418,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         };
         let mut peek = *input;
         if self.read_count(&mut peek)? != 0 {
-            return walk.value(root, input, level, &mut self.sink());
+            return walk.nested(root, input, level, &mut self.sink());
         }
         *input = peek;
         match (self.hop, fields) {
@@ -496,7 +496,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 Some(Shape::Record { fields, .. }) if is_teleport(fields) => {
                     self.teleport(walk, fields, input, inner)?;
                 }
-                _ => walk.value(*case, input, inner, &mut self.sink())?,
+                _ => walk.nested(*case, input, inner, &mut self.sink())?,
             }
         }
         Ok(())
@@ -555,7 +555,7 @@ impl<'a> ComponentRule<'a> for Cases {
         &mut self,
         core: &mut StackSplice<'_, 'a, '_>,
         at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
+    ) -> Result<Option<Fate>, ShapeError> {
         let ComponentAt {
             walk,
             component,
@@ -588,8 +588,8 @@ impl<'a> ComponentRule<'a> for Cases {
                     Some(0)
                 },
             )?,
-            (None, _) => return Ok(Taken::No),
+            (None, _) => return Ok(None),
         }
-        Ok(Taken::Yes)
+        Ok(Some(Fate::Kept))
     }
 }

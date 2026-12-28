@@ -1,4 +1,5 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
@@ -14,7 +15,6 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::ComponentAt;
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
 use mcrs_minecraft_protocol_translation_rules::HopSink;
-use mcrs_minecraft_protocol_translation_rules::Taken;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -181,7 +181,7 @@ impl<'a> ComponentRule<'a> for Cases {
         &mut self,
         core: &mut StackSplice<'_, 'a, '_>,
         at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
+    ) -> Result<Option<Fate>, ShapeError> {
         let ComponentAt {
             walk,
             component,
@@ -193,9 +193,9 @@ impl<'a> ComponentRule<'a> for Cases {
         match splice.special(component) {
             Some(Special::BlockPredicates) => splice.block_predicates(walk, root, input, level)?,
             Some(Special::Consumable) => splice.consumable(walk, root, input, level)?,
-            None => return Ok(Taken::No),
+            None => return Ok(None),
         }
-        Ok(Taken::Yes)
+        Ok(Some(Fate::Kept))
     }
 
     fn predicate(

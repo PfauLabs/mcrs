@@ -1,10 +1,10 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::SavedNbt;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::{
-    CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, PatchEntry, Shape, ShapeError, Token,
-    WireCheck, WireSink,
+    CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, Shape, ShapeError, Token, WireCheck,
+    WireSink,
 };
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::{Decode, VarInt};
@@ -13,8 +13,8 @@ use mcrs_minecraft_protocol_translation_core::{
     id_set, mapped_id_set,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
-    StackForm, StackRules, StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude,
+    AdvancementPosition, KeySubstitute, MissingComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude,
     slot_display,
 };
 use mcrs_minecraft_resource::ResourceLocation;
@@ -336,16 +336,17 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.replace_changed(token.at, token.rest, &text)
     }
 
-    fn lock(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
+    fn lock(&mut self, input: &mut &'a [u8]) -> Result<Fate, ShapeError> {
         let at = *input;
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
         let Ok(lost) = NBT_RULES.lock(self.core.direction(), &mut lock) else {
-            return self.core.remove_later(at);
+            return Ok(Fate::Removed);
         };
         self.core.count(lost);
-        self.core.replace_changed(token.at, token.rest, &lock)
+        self.core.replace_changed(token.at, token.rest, &lock)?;
+        Ok(Fate::Kept)
     }
 
     fn trim(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -450,7 +451,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             for field in added {
                 let at = *input;
                 let entries = self.peek::<VarInt>(at)?.0;
-                walk.value(field.shape, input, level, &mut CheckOnly)?;
+                walk.nested(field.shape, input, level, &mut CheckOnly)?;
                 self.core.remove(at, input)?;
                 self.core.count(u64::try_from(entries).unwrap_or(0));
             }
@@ -497,7 +498,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                     Ok(())
                 })?;
             } else {
-                walk.value(field.shape, input, level, self)?;
+                walk.nested(field.shape, input, level, self)?;
             }
         }
         self.core.edit(input, |e| {
@@ -521,7 +522,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         if !self.down() {
             let start = self.core.field(at, at)?;
             self.core.insert(&start, &true)?;
-            return walk.value(root, input, level, self);
+            return walk.nested(root, input, level, self);
         }
         if self.peek::<u8>(at)? == BY_KEY {
             let id = self.instrument_id(at)?;
@@ -541,7 +542,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return Err(self.internal());
         };
         let holder = cases.get(1).copied().ok_or_else(|| self.internal())?;
-        walk.value(holder, input, level, self)
+        walk.nested(holder, input, level, self)
     }
 
     fn block_state(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -611,7 +612,7 @@ fn state_matcher(direction: Direction, e: &mut Editor<'_, '_>) -> Result<(), Tra
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
+    type Mark = Part<'a, ()>;
 
     fn entry(
         &mut self,
@@ -668,7 +669,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let Some(key) = self.core.component_key(component) else {
             return Err(self.internal());
         };
@@ -679,7 +680,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             | DataComponentType::DyedColor
             | DataComponentType::JukeboxPlayable => {
                 let node = self.unflagged(walk, root)?;
-                walk.value(node, input, level, self)?;
+                walk.nested(node, input, level, self)?;
             }
             DataComponentType::CanPlaceOn | DataComponentType::CanBreak => {
                 let node = self.unflagged(walk, root)?;
@@ -697,25 +698,26 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             }
             DataComponentType::BlockState => self.block_state(input)?,
             DataComponentType::DebugStickState => self.debug_stick_state(input)?,
-            DataComponentType::Lock => self.lock(input)?,
+            DataComponentType::Lock => {
+                if self.lock(input)? == Fate::Removed {
+                    return Ok(Fate::Removed);
+                }
+            }
             DataComponentType::UseCooldown => self.core.use_cooldown(input)?,
             _ => return Err(self.internal()),
         }
-        self.flag(key, input)
+        self.flag(key, input)?;
+        Ok(Fate::Kept)
     }
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         if self.values_left.is_none() {
             self.values_left = Some(self.peek::<VarInt>(count.at)?.0);
         }
         self.core.hold(count)
     }
 
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
+    fn recount(&mut self, count: Part<'a, ()>, kept: u32) -> Result<(), ShapeError> {
         self.core.recount(count, kept)
     }
 
@@ -730,7 +732,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         self.text_token(token)
     }
 
-    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        Ok(SavedNbt::Kept)
+    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<Fate, ShapeError> {
+        Ok(Fate::Kept)
     }
 }

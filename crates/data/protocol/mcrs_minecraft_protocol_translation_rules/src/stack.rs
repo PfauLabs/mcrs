@@ -4,12 +4,11 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::CheckOnly;
 use mcrs_minecraft_item_shape::Cut;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
-use mcrs_minecraft_item_shape::PatchEntry;
-use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
@@ -403,8 +402,7 @@ fn splice_required(
         let mut rest = input;
         let mut core = StackSplice::new(rules, stacks, source);
         core.item = Some(item);
-        let walked = (rules.patch)(&mut core, &mut rest, STACK_COMPONENTS_LEVEL)
-            .and_then(|()| core.settled());
+        let walked = (rules.patch)(&mut core, &mut rest, STACK_COMPONENTS_LEVEL);
         core.finish(walked, rest)?;
         let marker = input
             .get(prefix..)
@@ -453,25 +451,6 @@ fn splice_stack<'c, 'a, 'e>(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum CountSection {
-    Values,
-    Removals,
-}
-
-#[derive(Clone, Copy)]
-pub struct Count<'a> {
-    mark: Part<'a, ()>,
-    cuts: u32,
-    section: CountSection,
-}
-
-#[derive(Clone, Copy)]
-struct Held<'a> {
-    rest: &'a [u8],
-    empty: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Component {
     Mapped { source: u32, target: u32 },
     Skip(Patch),
@@ -499,11 +478,8 @@ pub struct StackSplice<'c, 'a, 'e> {
     defaults_source: Option<&'static DefaultPatches>,
     item: Option<u32>,
     defaults: Defaults<'a>,
-    removal: Option<&'a [u8]>,
     predicate: Option<DataComponentPredicateType>,
     dropped: Option<Token<'a>>,
-    cuts: u32,
-    held: Option<Held<'a>>,
 }
 
 impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
@@ -523,11 +499,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             defaults_source: stacks.defaults,
             item: None,
             defaults: Defaults::default(),
-            removal: None,
             predicate: None,
             dropped: None,
-            cuts: 0,
-            held: None,
         }
     }
 
@@ -637,7 +610,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         removed.map_err(|error| self.fail(error))
     }
 
-    pub(crate) fn remove_entry(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
+    fn remove_entry(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
         let entry = self.field(at, rest)?;
         let field = match self.editor.collapse(&entry) {
             Ok(field) => field,
@@ -687,60 +660,23 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         Ok(())
     }
 
-    pub fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        let mut listed = count.at;
-        let empty = VarInt::decode(&mut listed)
-            .map_err(|_| self.fail(MALFORMED))?
-            .0
-            == 0;
-        let section = match self.held {
-            Some(held) if !held.empty && core::ptr::eq(held.rest, count.at) => {
-                CountSection::Removals
-            }
-            _ => CountSection::Values,
-        };
-        self.held = Some(Held {
-            rest: count.rest,
-            empty,
-        });
+    pub fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         let mark = self.field(count.at, count.rest)?;
         self.defaults.hold(mark);
-        Ok(Count {
-            mark,
-            cuts: self.cuts,
-            section,
-        })
+        Ok(mark)
     }
 
-    pub fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        let kept = match count.section {
-            CountSection::Removals => kept,
-            CountSection::Values => {
-                let own = self.cuts.saturating_sub(count.cuts);
-                self.cuts = count.cuts;
-                kept.checked_sub(own)
-                    .ok_or_else(|| self.fail(TranslateError::Internal))?
-            }
-        };
-        if self.defaults.recount(count.mark, kept) {
+    pub fn recount(&mut self, mark: Part<'a, ()>, kept: u32) -> Result<(), ShapeError> {
+        if self.defaults.recount(mark, kept) {
             return Ok(());
         }
-        self.editor
-            .recount(&count.mark, kept)
-            .map_err(|error| self.fail(error))
+        self.recount_field(mark, kept)
     }
 
     pub fn recount_field(&mut self, field: Part<'a, ()>, count: u32) -> Result<(), ShapeError> {
         self.editor
             .recount(&field, count)
             .map_err(|error| self.fail(error))
-    }
-
-    pub fn discard(&mut self, from: &'a [u8], to: &'a [u8]) -> Result<(), ShapeError> {
-        self.remove(from, to)?;
-        self.cuts = self.cuts.saturating_add(1);
-        self.count(1);
-        Ok(())
     }
 
     pub fn predicate(&mut self, id: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
@@ -807,6 +743,10 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             .dropped
             .take()
             .is_some_and(|id| core::ptr::eq(id.at, from) && core::ptr::eq(id.rest, to));
+        if kind == Cut::Refused {
+            self.count(1);
+            return self.remove_entry(from, to);
+        }
         let counted = match (kind, self.rules.removal_cut) {
             (Cut::Removal(ComponentType(component)), RemovalCut::ByHistory)
                 if self.direction() == Direction::Down =>
@@ -910,10 +850,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let rules = self.rules.nbt;
         let hop = self.direction();
-        let start = *input;
         let mut refused = false;
         let rewrite = |compound: &mut NbtCompound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
@@ -933,10 +872,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             }
             NbtForm::Occupants => self.bee_data(walk, root, input, level, needed, rewrite)?,
         }
-        if refused {
-            return self.remove_later(start);
-        }
-        Ok(())
+        Ok(if refused { Fate::Removed } else { Fate::Kept })
     }
 
     pub(crate) fn filters(&self, component: ComponentType) -> bool {
@@ -966,12 +902,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         if self.component_key(component) == Some(DataComponentType::UseCooldown) {
-            return self.use_cooldown(input);
+            return self.use_cooldown(input).map(|()| Fate::Kept);
         }
         let rules = self.rules.nbt;
-        let at = *input;
         let mut rejected = false;
         self.rewrite_nbt(
             walk,
@@ -989,10 +924,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                 lost.ok()
             },
         )?;
-        if rejected {
-            self.remove_later(at)?;
-        }
-        Ok(())
+        Ok(if rejected { Fate::Removed } else { Fate::Kept })
     }
 
     pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<NbtTag, ShapeError> {
@@ -1005,18 +937,14 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
     }
 
-    pub fn saved_nbt_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+    pub fn saved_nbt_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {
         match self.direction() {
             Direction::Down => self.saved_nbt(node, nbt),
-            Direction::Up => Ok(SavedNbt::Kept),
+            Direction::Up => Ok(Fate::Kept),
         }
     }
 
-    pub(crate) fn saved_nbt(
-        &mut self,
-        node: NodeId,
-        nbt: Token<'a>,
-    ) -> Result<SavedNbt, ShapeError> {
+    pub(crate) fn saved_nbt(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {
         let kind = self.predicate.take().map(Place::Predicate);
         self.saved_in(node, nbt, kind)
     }
@@ -1026,63 +954,33 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         node: NodeId,
         nbt: Token<'a>,
         kind: Option<Place>,
-    ) -> Result<SavedNbt, ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let rules = self.rules.nbt;
         let hop = self.direction();
         if hop == Direction::Up && rules.conversions.is_empty() && rules.key_renames.is_empty() {
-            return Ok(SavedNbt::Kept);
+            return Ok(Fate::Kept);
         }
         let (from, to) = (self.remaps.from, self.remaps.to);
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
-            match rules.debug_stick(hop, &mut tag) {
-                Ok(_) => self.replace_changed(nbt.at, nbt.rest, &tag)?,
-                Err(Refused) => self.remove_later(nbt.at)?,
-            }
-            return Ok(SavedNbt::Kept);
+            return match rules.debug_stick(hop, &mut tag) {
+                Ok(_) => self
+                    .replace_changed(nbt.at, nbt.rest, &tag)
+                    .map(|()| Fate::Kept),
+                Err(Refused) => Ok(Fate::Removed),
+            };
         }
-        let Some((place, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
-            return Ok(SavedNbt::Kept);
+        let Some((_, root)) = SavedPlace::of(from.stacks, to.stacks, node) else {
+            return Ok(Fate::Kept);
         };
         let mut tag = self.saved_tag(nbt)?;
         match rules.saved_nbt(hop, root, &mut tag, kind) {
             Ok(lost) => {
                 self.count(lost);
                 self.replace_changed(nbt.at, nbt.rest, &tag)?;
-                Ok(SavedNbt::Kept)
+                Ok(Fate::Kept)
             }
-            Err(Refused) => match place {
-                SavedPlace::Lock => self.remove_later(nbt.at).map(|()| SavedNbt::Kept),
-                SavedPlace::Predicate => Ok(SavedNbt::Removed),
-            },
-        }
-    }
-
-    pub fn remove_later(&mut self, start: &'a [u8]) -> Result<(), ShapeError> {
-        if self.removal.replace(start).is_some() {
-            return Err(self.fail(TranslateError::Internal));
-        }
-        Ok(())
-    }
-
-    pub fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        let component = i32::from(entry.component.0);
-        let inside = self.removal.is_some_and(|start| {
-            entry.id.rest.len() >= start.len() && start.len() > entry.end.len()
-        });
-        if !inside {
-            return Ok(Patch::Keep(component));
-        }
-        self.removal = None;
-        self.remove_entry(entry.id.at, entry.end)?;
-        self.count(1);
-        Ok(Patch::Drop(component))
-    }
-
-    pub(crate) fn settled(&mut self) -> Result<(), ShapeError> {
-        match self.removal {
-            Some(_) => Err(self.fail(TranslateError::Internal)),
-            None => Ok(()),
+            Err(Refused) => Ok(Fate::Removed),
         }
     }
 
@@ -1129,11 +1027,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             defaults_source: self.defaults_source,
             item: None,
             defaults: Defaults::default(),
-            removal: None,
             predicate: None,
             dropped: None,
-            cuts: 0,
-            held: None,
         };
         let spliced = splice_stack(&mut inner, form, input, |core, input| {
             patch(core, input, level.saturating_add(1))
@@ -1316,7 +1211,7 @@ impl StackRules {
         let mut rest = editor.rest();
         let mut core = StackSplice::new(self, stacks, editor);
         splice_stack(&mut core, form, &mut rest, |core, input| {
-            (self.patch)(core, input, STACK_COMPONENTS_LEVEL).and_then(|()| core.settled())
+            (self.patch)(core, input, STACK_COMPONENTS_LEVEL)
         })?;
         editor.read_to(rest).map(drop)
     }
@@ -1330,19 +1225,13 @@ pub struct ComponentAt<'w, 'i, 'a> {
     pub level: u32,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Taken {
-    Yes,
-    No,
-}
-
 pub trait ComponentRule<'a>: Sized {
     fn component(
         &mut self,
         _core: &mut StackSplice<'_, 'a, '_>,
         _at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
-        Ok(Taken::No)
+    ) -> Result<Option<Fate>, ShapeError> {
+        Ok(None)
     }
 
     fn stack(
@@ -1378,21 +1267,12 @@ pub trait ComponentRule<'a>: Sized {
         core.predicate(id, token)
     }
 
-    fn recount(
-        &mut self,
-        core: &mut StackSplice<'_, 'a, '_>,
-        count: Count<'a>,
-        kept: u32,
-    ) -> Result<(), ShapeError> {
-        core.recount(count, kept)
-    }
-
     fn saved(
         &mut self,
         core: &mut StackSplice<'_, 'a, '_>,
         node: NodeId,
         nbt: Token<'a>,
-    ) -> Result<SavedNbt, ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         core.saved_nbt(node, nbt)
     }
 }
@@ -1419,7 +1299,7 @@ pub fn hop_patch<'a, H: ComponentRule<'a>>(
 }
 
 impl<'a, H: ComponentRule<'a>> WireSink<'a> for HopSink<'_, '_, 'a, '_, H> {
-    type Mark = Count<'a>;
+    type Mark = Part<'a, ()>;
 
     fn entry(
         &mut self,
@@ -1465,7 +1345,7 @@ impl<'a, H: ComponentRule<'a>> WireSink<'a> for HopSink<'_, '_, 'a, '_, H> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         if self.core.filters(component) {
             return self.core.filter(walk, component, root, input, level);
         }
@@ -1476,8 +1356,8 @@ impl<'a, H: ComponentRule<'a>> WireSink<'a> for HopSink<'_, '_, 'a, '_, H> {
             input: &mut *input,
             level,
         };
-        if self.hop.component(self.core, at)? == Taken::Yes {
-            return Ok(());
+        if let Some(fate) = self.hop.component(self.core, at)? {
+            return Ok(fate);
         }
         match self.core.nbt_component(component) {
             Some(nbt) => self.core.convert_nbt(nbt, walk, root, input, level),
@@ -1485,20 +1365,16 @@ impl<'a, H: ComponentRule<'a>> WireSink<'a> for HopSink<'_, '_, 'a, '_, H> {
         }
     }
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {
         self.hop.saved(self.core, node, nbt)
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         self.core.hold(count)
     }
 
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.hop.recount(self.core, count, kept)
+    fn recount(&mut self, mark: Part<'a, ()>, kept: u32) -> Result<(), ShapeError> {
+        self.core.recount(mark, kept)
     }
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {

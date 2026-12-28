@@ -109,7 +109,7 @@ impl<'t> ShapeTable<'t> {
             .component_root(component)
             .ok_or(ShapeError::UnknownComponentType(i32::from(component.0)))?;
         let start = *input;
-        WireCheck::new(self.nodes, self.components, self.predicates, component).value(
+        WireCheck::new(self.nodes, self.components, self.predicates, component).nested(
             root,
             input,
             value_level,

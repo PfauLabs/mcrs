@@ -1,8 +1,8 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_protocol_translation_rules::ComponentAt;
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
-use mcrs_minecraft_protocol_translation_rules::Taken;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -237,14 +237,14 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         keys: &[&str],
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let at = *input;
         let span = split_wire_below(input, level.saturating_sub(1))
             .map_err(|_| self.core.fail(malformed()))?;
         let typed =
             compound(span).and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
         let Some((id, mut compound)) = typed else {
-            return self.core.remove_later(at);
+            return Ok(Fate::Removed);
         };
         compound.child_tags.retain(|(name, _)| name != ID);
         let mut lost = 0;
@@ -252,7 +252,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.count(lost);
         self.core
             .replace(at, input, &(VarInt(id), &compound))
-            .map(drop)
+            .map(|_| Fate::Kept)
     }
 
     fn profile_id(&mut self) -> Result<u16, ShapeError> {
@@ -329,7 +329,7 @@ impl<'a> ComponentRule<'a> for Cases {
         &mut self,
         core: &mut StackSplice<'_, 'a, '_>,
         at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
+    ) -> Result<Option<Fate>, ShapeError> {
         let ComponentAt {
             component,
             input,
@@ -337,29 +337,43 @@ impl<'a> ComponentRule<'a> for Cases {
             ..
         } = at;
         let mut splice = Splice { core };
-        match (special(splice.core, component), splice.hop()) {
+        let fate = match (special(splice.core, component), splice.hop()) {
             (Some(Special::EntityData), Direction::Down) => {
                 let keys = splice.entity_names()?;
                 splice.typed_down(keys, input, level)?;
+                Fate::Kept
             }
             (Some(Special::EntityData), Direction::Up) => {
                 let keys = splice.entity_names()?;
-                splice.typed_up(keys, input, level)?;
+                splice.typed_up(keys, input, level)?
             }
             (Some(Special::BlockEntityData), Direction::Down) => {
                 let keys = splice.block_entity_names()?;
                 splice.typed_down(keys, input, level)?;
+                Fate::Kept
             }
             (Some(Special::BlockEntityData), Direction::Up) => {
                 let keys = splice.block_entity_names()?;
-                splice.typed_up(keys, input, level)?;
+                splice.typed_up(keys, input, level)?
             }
-            (Some(Special::Bees), Direction::Down) => splice.bees_down(input, level)?,
-            (Some(Special::Bees), Direction::Up) => splice.bees_up(input, level)?,
-            (Some(Special::Profile), Direction::Down) => splice.profile_down(input, level)?,
-            (Some(Special::Profile), Direction::Up) => splice.profile_up(input, level)?,
-            (None, _) => return Ok(Taken::No),
-        }
-        Ok(Taken::Yes)
+            (Some(Special::Bees), Direction::Down) => {
+                splice.bees_down(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Bees), Direction::Up) => {
+                splice.bees_up(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Profile), Direction::Down) => {
+                splice.profile_down(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Profile), Direction::Up) => {
+                splice.profile_up(input, level)?;
+                Fate::Kept
+            }
+            (None, _) => return Ok(None),
+        };
+        Ok(Some(fate))
     }
 }

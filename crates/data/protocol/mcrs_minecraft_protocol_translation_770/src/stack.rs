@@ -1,13 +1,12 @@
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_protocol_translation_rules::ComponentAt;
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
-use mcrs_minecraft_protocol_translation_rules::Taken;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::{NodeId, ShapeError, Token};
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
@@ -267,7 +266,7 @@ impl<'a> ComponentRule<'a> for Cases {
         &mut self,
         core: &mut StackSplice<'_, 'a, '_>,
         at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
+    ) -> Result<Option<Fate>, ShapeError> {
         let ComponentAt {
             component,
             input,
@@ -278,9 +277,9 @@ impl<'a> ComponentRule<'a> for Cases {
         match splice.special(component) {
             Some(Special::AttributeModifiers) => splice.attribute_modifiers(input, level)?,
             Some(Special::Equippable) => splice.equippable(input)?,
-            None => return Ok(Taken::No),
+            None => return Ok(None),
         }
-        Ok(Taken::Yes)
+        Ok(Some(Fate::Kept))
     }
 
     fn saved(
@@ -288,7 +287,7 @@ impl<'a> ComponentRule<'a> for Cases {
         core: &mut StackSplice<'_, 'a, '_>,
         node: NodeId,
         nbt: Token<'a>,
-    ) -> Result<SavedNbt, ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         core.saved_nbt_down(node, nbt)
     }
 }
