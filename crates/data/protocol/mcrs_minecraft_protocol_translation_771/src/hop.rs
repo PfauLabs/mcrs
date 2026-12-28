@@ -17,7 +17,7 @@ use crate::{configuration, entity, stack};
 
 const CHUNK: ChunkRules = ChunkRules {
     types: BlockEntityTypes::Mapped,
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -59,7 +59,7 @@ const DOWN: &[HookRow<()>] = &[
             c.hop,
             c.session,
             target::BLOCK_ENTITY_DATA,
-            body::keys,
+            body::saved,
             f.body,
             &mut c.out,
         )

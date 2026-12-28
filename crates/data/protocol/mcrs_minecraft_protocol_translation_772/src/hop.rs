@@ -18,7 +18,7 @@ use crate::{body, chunk, clientbound, configuration, entity, npc, serverbound, s
 
 const CHUNK: ChunkRules = ChunkRules {
     types: BlockEntityTypes::Mapped,
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 

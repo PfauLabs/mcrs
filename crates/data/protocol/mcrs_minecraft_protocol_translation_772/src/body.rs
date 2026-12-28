@@ -48,7 +48,7 @@ static CONVERSIONS: [ValueRule; 3] = [
     },
 ];
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     NBT_RULES.body(Direction::Down, tag)
 }
 

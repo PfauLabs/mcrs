@@ -15,7 +15,7 @@ use crate::state::State;
 use crate::{clientbound, configuration, entity, stack};
 
 const CHUNK: ChunkRules = ChunkRules {
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -79,7 +79,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::CONTAINER_SET_DATA, entity::container),
     HookRow::play(source::CONTAINER_SET_SLOT, entity::container),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
-        block_entity_data_counted(c, f, body::keys)
+        block_entity_data_counted(c, f, body::saved)
     }),
     HookRow::play(source::ADD_ENTITY, entity::add_entity_packet),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),

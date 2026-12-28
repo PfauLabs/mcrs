@@ -323,7 +323,7 @@ pub fn block_entity_data(
     hop: &HopContext,
     session: &mut SessionState,
     target: i32,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
@@ -339,7 +339,7 @@ pub fn block_entity_data(
     out.edit_changed(target, body, |e| {
         e.bytes(POSITION_BYTES)?;
         e.map_var_int(&types)?;
-        *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+        *degraded = degraded.saturating_add(block_entity_nbt(e, saved)?);
         Ok(())
     })
     .map(Handled::edited)
@@ -348,7 +348,7 @@ pub fn block_entity_data(
 pub fn block_entity_data_counted<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let session = &mut *c.session;
@@ -357,7 +357,7 @@ pub fn block_entity_data_counted<S>(
         .edit_changed(target, frame.body, |e| {
             e.bytes(POSITION_BYTES)?;
             e.read::<VarInt>()?;
-            block_entity_counted(e, degraded, keys)
+            block_entity_counted(e, degraded, saved)
         })
         .map(Handled::edited)
 }

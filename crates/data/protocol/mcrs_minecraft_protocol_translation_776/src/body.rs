@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place, Refused, SoundIdKey,
+    FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place, Reach, Refused, SoundIdKey,
     SoundRule, TypedData, ValueRule, child_mut, retain_counted, same_key,
 };
 
@@ -49,17 +49,17 @@ static PREFERRED: [KeyPreference; 3] = [
     KeyPreference {
         field: Some("Name"),
         registry: "minecraft:block",
-        listed: true,
+        reach: Reach::ValueAndList,
     },
     KeyPreference {
         field: Some("blocks"),
         registry: "minecraft:block",
-        listed: true,
+        reach: Reach::ValueAndList,
     },
     KeyPreference {
         field: None,
         registry: "minecraft:item",
-        listed: true,
+        reach: Reach::ValueAndList,
     },
 ];
 

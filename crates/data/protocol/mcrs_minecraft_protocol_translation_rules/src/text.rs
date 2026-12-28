@@ -182,7 +182,13 @@ pub struct NbtRules {
 pub struct KeyPreference {
     pub field: Option<&'static str>,
     pub registry: &'static str,
-    pub listed: bool,
+    pub reach: Reach,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    Value,
+    ValueAndList,
 }
 
 #[derive(Clone, Copy)]
@@ -766,7 +772,7 @@ impl NbtRules {
         hint: Option<&KeyPreference>,
         compound: &mut impl FnMut(&mut NbtCompound) -> u64,
     ) -> u64 {
-        let hint = hint.filter(|preference| preference.listed);
+        let hint = hint.filter(|preference| preference.reach == Reach::ValueAndList);
         let direct = self.sounds().is_some_and(|(rule, older)| {
             rule.lists == ListSounds::AnyDirectsAll
                 && list.iter().any(

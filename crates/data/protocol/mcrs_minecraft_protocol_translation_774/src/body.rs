@@ -126,7 +126,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> BodyChanges {
     }
     let pruned = attributes(body);
     BodyChanges {
-        degraded: keys(body),
+        degraded: saved(body),
         pruned,
     }
 }
@@ -229,7 +229,7 @@ fn attributes(tag: &mut NbtTag) -> u64 {
     }
 }
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     NBT_RULES.body(Direction::Down, tag)
 }
 

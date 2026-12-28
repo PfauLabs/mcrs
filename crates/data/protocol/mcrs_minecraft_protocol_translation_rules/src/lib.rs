@@ -146,6 +146,7 @@ pub use text::ListSounds;
 pub use text::NbtRules;
 pub use text::ObjectContent;
 pub use text::Place;
+pub use text::Reach;
 pub use text::Refused;
 pub use text::SoundIdKey;
 pub use text::SoundRule;

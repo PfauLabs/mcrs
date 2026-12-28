@@ -133,7 +133,7 @@ fn rewrite(
         _ => 0,
     };
     c.session.count_pruned(pruned);
-    c.session.count_degraded(body::keys(tag));
+    c.session.count_degraded(body::saved(tag));
     Ok(())
 }
 

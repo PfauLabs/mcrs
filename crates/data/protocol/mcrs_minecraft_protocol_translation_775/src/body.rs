@@ -85,7 +85,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
         TEST_ENVIRONMENT => difficulty(body),
         _ => {}
     }
-    let dropped = keys(body);
+    let dropped = saved(body);
     if registry != ENCHANTMENT {
         return dropped;
     }
@@ -123,7 +123,7 @@ fn difficulty(tag: &mut NbtTag) {
     }
 }
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     NBT_RULES.body(Direction::Down, tag)
 }
 

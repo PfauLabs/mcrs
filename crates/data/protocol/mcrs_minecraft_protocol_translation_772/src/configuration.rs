@@ -33,7 +33,7 @@ pub(crate) fn entry(
     if entry.registry == ENCHANTMENT {
         c.session.count_degraded(enchantment::down(entry.tag));
     }
-    c.session.count_degraded(body::keys(entry.tag));
+    c.session.count_degraded(body::saved(entry.tag));
     Ok(())
 }
 

@@ -62,7 +62,7 @@ static CONVERSIONS: [ValueRule; 1] = [ValueRule {
     convert: consumable,
 }];
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     NBT_RULES.body(Direction::Down, tag)
 }
 

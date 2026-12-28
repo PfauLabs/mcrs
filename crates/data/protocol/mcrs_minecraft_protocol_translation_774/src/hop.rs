@@ -20,7 +20,7 @@ const CHUNK: ChunkRules = ChunkRules {
         read: SECTION_COUNTS_BYTES,
         kept: NON_AIR_COUNT_BYTES,
     },
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -72,7 +72,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::GAME_RULE_VALUES, dropped),
     HookRow::play(source::LOW_DISK_SPACE_WARNING, clientbound::low_disk_space),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
-        block_entity_data_counted(c, f, body::keys)
+        block_entity_data_counted(c, f, body::saved)
     }),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, |c, f| {
