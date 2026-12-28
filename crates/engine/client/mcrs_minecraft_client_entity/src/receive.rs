@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
-use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{has_kind, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, KindData, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
@@ -137,7 +137,7 @@ fn on_add_entity(
     if client.kind == EntityType::Player {
         spawned.insert((PlayerPoseTicks::default(), VelocityApproach::default()));
     }
-    if LivingKind::of(client.kind).is_some() {
+    if is_living(client.kind) {
         let head_yaw = match client.kind {
             EntityType::ArmorStand => packet.yaw,
             _ => packet.head_yaw,
@@ -149,7 +149,7 @@ fn on_add_entity(
     } else if !has_kind(client.kind) {
         tracing::debug!(
             kind = client.kind.as_static_str(),
-            "the entity type has no type data; the entity does not tick as a living entity"
+            "the entity type has no kind; the entity gets no kind component"
         );
     }
     let spawned = spawned.id();

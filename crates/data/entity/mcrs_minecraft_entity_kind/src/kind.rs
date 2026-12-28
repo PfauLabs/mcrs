@@ -1,27 +1,39 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::baby_scale::BabyScale;
+use crate::blocks_placement::BlocksPlacement;
 use crate::client_motion::ClientMotion;
 use crate::fire_immune::FireImmune;
-use crate::life::{BlocksPlacement, HeadLimits, LivingKind, Tame};
+use crate::for_each_entity_kind;
+use crate::head_limits::HeadLimits;
 use crate::tracking::{TrackingRange, TracksVelocity, UpdateInterval};
-use crate::walk_target_factor::WalkTargetFactor;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Display;
 
 macro_rules! kind {
-    ($name:ident: living $(, $($require:tt)+)?) => {
+    (mobs $name:ident) => {
         kind!($name:
-            BabyScale = BabyScale::of(EntityType::$name),
-            WalkTargetFactor = WalkTargetFactor::of(EntityType::$name),
-            LivingKind,
-            BlocksPlacement
-            $(, $($require)+)?
+            HeadLimits = HeadLimits::of(EntityType::$name).unwrap_or_default(),
+            BlocksPlacement,
         );
     };
-    ($name:ident $(: $($require:tt)+)?) => {
+    (monsters $name:ident) => {
+        kind!(mobs $name);
+    };
+    (living $name:ident) => {
+        kind!($name: BlocksPlacement,);
+    };
+    (blockers $name:ident) => {
+        kind!($name: BlocksPlacement,);
+    };
+    (displays $name:ident) => {
+        kind!($name: Display,);
+    };
+    (others $name:ident) => {
+        kind!($name:);
+    };
+    ($name:ident: $($require:tt)*) => {
         #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
         #[require(
             EntityType = EntityType::$name,
@@ -30,30 +42,16 @@ macro_rules! kind {
             TracksVelocity = TracksVelocity::of(EntityType::$name),
             ClientMotion = ClientMotion::of(EntityType::$name),
             FireImmune = FireImmune::of(EntityType::$name),
-            $($($require)+)?
+            $($require)*
         )]
         pub struct $name;
     };
 }
 
-kind!(Pig: living, HeadLimits);
-kind!(Cow: living, HeadLimits);
-kind!(Sheep: living, HeadLimits);
-kind!(Chicken: living, HeadLimits);
-kind!(Cat: living, HeadLimits, Tame);
-kind!(Wolf: living, HeadLimits, Tame);
-kind!(ZombifiedPiglin: living, HeadLimits);
-kind!(Warden: living, HeadLimits);
-kind!(Frog: living, HeadLimits = HeadLimits::FROG);
-kind!(Player: living);
-kind!(Item);
-kind!(FallingBlock: BlocksPlacement);
-kind!(Tnt: BlocksPlacement);
-kind!(ExperienceOrb);
-kind!(TextDisplay: Display);
-kind!(BlockDisplay: Display);
-kind!(ItemDisplay: Display);
-kind!(Interaction);
-kind!(ItemFrame);
-kind!(GlowItemFrame);
-kind!(ArmorStand: living);
+macro_rules! kinds {
+    ($($group:ident { $($name:ident)+ })+) => {
+        $($(kind!($group $name);)+)+
+    };
+}
+
+for_each_entity_kind!(kinds);

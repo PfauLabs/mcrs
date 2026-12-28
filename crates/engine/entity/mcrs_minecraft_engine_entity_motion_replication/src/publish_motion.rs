@@ -1,5 +1,5 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::query::{Has, QueryData};
+use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::{
-    ClientMotion, LivingKind, TrackingRange, TracksVelocity, UpdateInterval,
+    ClientMotion, TrackingRange, TracksVelocity, UpdateInterval, is_living,
 };
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -60,7 +60,6 @@ pub(crate) struct KindValues {
     update_interval: &'static UpdateInterval,
     tracks_velocity: &'static TracksVelocity,
     client_motion: &'static ClientMotion,
-    living: Has<LivingKind>,
 }
 
 impl KindValuesItem<'_, '_> {
@@ -77,7 +76,7 @@ impl KindValuesItem<'_, '_> {
             update_interval: *self.update_interval,
             tracks_velocity: *self.tracks_velocity,
             client_motion: *self.client_motion,
-            living: self.living,
+            living: is_living(*self.entity_type),
             uuid,
             state,
             look,

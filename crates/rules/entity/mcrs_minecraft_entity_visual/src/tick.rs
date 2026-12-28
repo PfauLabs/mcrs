@@ -1,5 +1,5 @@
 use glam::DVec2;
-use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{HeadLimits, is_living};
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_trig as trig;
 
@@ -36,7 +36,7 @@ pub fn tick_entity(
 }
 
 fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data: &SyncedData) {
-    if !has_kind(entity.kind) {
+    if !is_living(entity.kind) {
         return;
     }
     living.hurt_time = living.hurt_time.saturating_sub(1);
@@ -68,7 +68,7 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
         );
         living.body_yaw = turn.body_yaw;
         living.head_yaw = turn.head_yaw;
-    } else if LivingKind::of(entity.kind).is_some() {
+    } else {
         living.body_yaw =
             body_turn::follow_movement(motion.current.yaw, living.body_yaw, horizontal);
     }

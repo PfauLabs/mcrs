@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity_kind::{BabyScale, ClientMotion, EntitySize, UpdateInterval, has_kind};
+use mcrs_minecraft_entity_kind::{ClientMotion, EntitySize, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use uuid::Uuid;
@@ -53,17 +53,15 @@ impl ClientEntity {
         let dimensions = if self.kind == EntityType::Player {
             data.pose.player_dimensions()
         } else if has_kind(self.kind) {
-            let size = EntitySize::of(self.kind);
             if let Some(buried) = buried_warden(self.kind, data.pose) {
                 return Some(buried);
             }
-            let scale = if data.baby {
-                BabyScale::of(self.kind).0
+            let size = if data.baby {
+                EntitySize::baby_of(self.kind)
             } else {
-                1.0
+                EntitySize::of(self.kind)
             };
-            Dimensions::scalable(size.width * scale, size.height * scale)
-                .with_eye_height(size.eye_height * scale)
+            Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
         } else {
             return None;
         };
