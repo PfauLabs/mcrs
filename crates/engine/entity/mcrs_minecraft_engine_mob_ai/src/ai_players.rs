@@ -52,16 +52,33 @@ impl AiPlayers<'_, '_, '_> {
 }
 
 impl PlayerRows for AiPlayers<'_, '_, '_> {
-    fn players(&self) -> impl Iterator<Item = PlayerRow> {
-        self.0.iter().map(player_row)
+    fn player(&self, id: EntityId) -> Option<PlayerRow> {
+        self.0
+            .iter()
+            .find(|(owner, ..)| network_id(owner) == id)
+            .map(player_row)
     }
+
+    fn qualified_near(&self, position: DVec3, reach: f64) -> impl Iterator<Item = PlayerRow> {
+        self.0
+            .iter()
+            .filter(move |(_, _, transform, mode, health, ..)| {
+                candidate_state(*mode, player_alive(*health)).is_qualified()
+                    && transform.translation.distance_squared(position) <= reach * reach
+            })
+            .map(player_row)
+    }
+}
+
+fn network_id(owner: &Owner) -> EntityId {
+    EntityId(player_network_id(owner.0).cast_unsigned())
 }
 
 pub(crate) fn player_row(
     (owner, uuid, transform, mode, health, shape, shift, effects, slots): PlayerItem<'_>,
 ) -> PlayerRow {
     PlayerRow {
-        player: EntityId(player_network_id(owner.0).cast_unsigned()),
+        player: network_id(owner),
         key: *uuid,
         position: transform.translation,
         eye_height: shape.dimensions().eye_height,

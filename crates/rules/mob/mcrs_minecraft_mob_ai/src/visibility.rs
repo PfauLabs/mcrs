@@ -8,6 +8,8 @@ const ARMOR_SLOTS: f32 = 4.0;
 
 const LEAST_VISIBLE_REACH: f64 = 2.0;
 
+pub const FULLY_VISIBLE: f32 = 1.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Concealment {
     pub sneaking: bool,

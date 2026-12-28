@@ -22,11 +22,6 @@ impl PlayerRow {
             self.position.z,
         )
     }
-
-    #[must_use]
-    pub fn is_qualified(&self) -> bool {
-        self.state.is_qualified()
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -55,11 +50,21 @@ impl CandidateState {
 }
 
 pub trait PlayerRows {
-    fn players(&self) -> impl Iterator<Item = PlayerRow>;
+    fn player(&self, id: EntityId) -> Option<PlayerRow>;
+
+    fn qualified_near(&self, position: DVec3, reach: f64) -> impl Iterator<Item = PlayerRow>;
 }
 
 impl PlayerRows for [PlayerRow] {
-    fn players(&self) -> impl Iterator<Item = PlayerRow> {
-        self.iter().copied()
+    fn player(&self, id: EntityId) -> Option<PlayerRow> {
+        self.iter().find(|row| row.player == id).copied()
+    }
+
+    fn qualified_near(&self, position: DVec3, reach: f64) -> impl Iterator<Item = PlayerRow> {
+        self.iter()
+            .filter(move |row| {
+                row.state.is_qualified() && row.position.distance_squared(position) <= reach * reach
+            })
+            .copied()
     }
 }
