@@ -26,7 +26,7 @@ use crate::send_health::SentHealth;
 type RespawnedPlayer<'a> = (
     &'a Health,
     &'a mut PlayerFileState,
-    &'a mut FallDistance,
+    Option<&'a mut FallDistance>,
     &'a PlayerGameMode,
     &'a mut AbilitySpeeds,
     &'a mut SentAbilities,
@@ -55,7 +55,7 @@ pub(crate) fn respawn_players(
         let Ok((
             current,
             mut file_state,
-            mut fall_distance,
+            fall_distance,
             game_mode,
             mut speeds,
             mut sent_abilities,
@@ -89,7 +89,9 @@ pub(crate) fn respawn_players(
             max_health(attributes.instances()),
         ));
         reset_file_state(&mut file_state);
-        fall_distance.set_if_neq(FallDistance::default());
+        if let Some(mut fall_distance) = fall_distance {
+            fall_distance.set_if_neq(FallDistance::default());
+        }
         speeds.set_if_neq(AbilitySpeeds::default());
         flying.set_if_neq(PlayerFlying(game_mode.always_flies()));
         let abilities = ClientboundPlayerAbilities::new(game_mode.0, *speeds, flying.0);

@@ -230,7 +230,7 @@ fn start(observing: Observing) -> (PlayServer, Entity) {
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         ServerStateCommandsPlugin,
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
         VanillaItemEntityPlugin,

@@ -121,8 +121,11 @@ request message. This table gives the present writers.
 | `NoGravity` | `mcrs_minecraft_engine_entity_motion` | the spawn | the spawn, the receive systems |
 
 - The spawn of a body gives each component its start value.
-- A server player has `OnGround` and `FallDistance` as required components of `Player`. The saved
-  state of a player holds no second copy of the fall distance.
+- A server player has `OnGround` as a required component of `Player`. The saved state of a player
+  holds no second copy of the fall distance.
+- A server player has `FallDistance` when a plugin reads it. A save that holds a fall distance also
+  gives the component to the player. **Superseded**: `FallDistance` was a required component of each
+  server player. Section 9 of [RFD 84](0084-memory-of-idle-players.md) gives the reason.
 - A server player has no `Velocity`: its client does not send one. The state of the player file keeps
   the saved value, so no query can read it as the present velocity.
 - On the client, the visual `Motion` requires `OnGround`. Thus each entity that a client draws has
@@ -520,8 +523,10 @@ this tick" on both sides.
 
 - The rebuild writes a row for each player, so that a player pushes mobs. A spectator and a dying
   player push nothing (PHY-PSH-001, PLD-DTH-006). A player whose corpse is removed has no row.
-- `DimPlayerPlugin` adds `MotionPassPlugin`, which owns the rebuild. A dimension with players
-  therefore has their rows, with or without the physics of the other bodies.
+- The plugin of a feature that moves entities adds `MotionPassPlugin`, which owns the rebuild. A
+  dimension without such a plugin has no rows, because no body reads them. **Superseded**:
+  `DimPlayerPlugin` added the pass to each dimension. Section 9 of
+  [RFD 84](0084-memory-of-idle-players.md) gives the reason.
 - The server does not push a player. Only its own client does (PHY-CMP-012).
 - The server stores no velocity of a player. The knockback of a player starts from zero and goes
   to the client as a packet.

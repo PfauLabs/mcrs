@@ -1209,7 +1209,7 @@ fn crowd_rows() -> RowTable {
         let events = subjects.iter().flat_map(|&subject| {
             let at = pose(f64::from(tick as u32 * 3) + f64::from(subject.0) / 8.0);
             let entries = PlayerEntries {
-                health: tick as f32,
+                health: Some(tick as f32),
                 shared_flags: tick as u8 & 2,
                 ..PlayerEntries::default()
             };
@@ -1546,7 +1546,7 @@ fn spawn_at(x: f64) -> PlayerSpawn {
 fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
     let entries = PlayerEntries {
         shared_flags: 2,
-        health: 7.0,
+        health: Some(7.0),
         ..PlayerEntries::default()
     };
     let mut set = AttributeSet::new();

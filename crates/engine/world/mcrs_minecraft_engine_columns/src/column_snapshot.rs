@@ -15,7 +15,7 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_voxel::SectionPos;
 
-use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
+use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities, SavedLight};
 
 type ColumnContent = (
     &'static ColumnSections,
@@ -46,6 +46,7 @@ pub struct ColumnSnapshots<'w, 's> {
     sections: Query<'w, 's, SectionContent>,
     section_indices: Query<'w, 's, &'static SectionIndex>,
     block_entities: Query<'w, 's, &'static BlockEntity>,
+    saved_light: Query<'w, 's, &'static SavedLight>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,28 @@ impl ColumnSnapshots<'_, '_> {
 
     pub(crate) fn take_unlit(&self, column: Entity) -> Option<StoredColumn> {
         self.snapshot(column, Light::Drop)
+    }
+
+    pub(crate) fn take_saved(&self, column: Entity) -> Option<StoredColumn> {
+        let Some(is_light_on) = self.saved_light_flag(column) else {
+            return self.take_unlit(column);
+        };
+        let mut stored = self.take(column)?;
+        stored.is_light_on = is_light_on;
+        Some(stored)
+    }
+
+    fn saved_light_flag(&self, column: Entity) -> Option<bool> {
+        let (column_sections, ..) = self.columns.get(column).ok()?;
+        column_sections.iter().try_fold(true, |on, lookup| {
+            let SectionLookup::Loaded(section) = lookup else {
+                return None;
+            };
+            match self.saved_light.get(section) {
+                Ok(&SavedLight::Kept { is_light_on }) => Some(on && is_light_on),
+                Ok(SavedLight::Stale) | Err(_) => None,
+            }
+        })
     }
 
     fn snapshot(&self, column: Entity, light: Light) -> Option<StoredColumn> {

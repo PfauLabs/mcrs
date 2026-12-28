@@ -1,4 +1,5 @@
 use bevy_app::{App, Plugin};
+use mcrs_minecraft_engine_block::DimensionBlockRules;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_loot::LootBakePlugin;
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
@@ -12,6 +13,10 @@ pub struct VanillaBlockPlacePlugin;
 impl Plugin for VanillaBlockPlacePlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(BlockPlacePlugin);
+    }
+
+    fn finish(&self, app: &mut App) {
+        DimensionBlockRules::require(app, "VanillaBlockPlacePlugin");
     }
 }
 

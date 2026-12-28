@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_physics_fixtures"
-description = "The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin, and pigs whose AI takes path orders"
+description = "The test scene that the entity pass tests and benches run on: a flat floor, walkers and items over the motion plugin, pigs whose AI takes path orders, and blocks without behaviour"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -38,6 +38,8 @@ mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_block_behaviour.workspace = true
+mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_chunk.workspace = true

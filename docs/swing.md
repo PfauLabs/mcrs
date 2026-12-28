@@ -22,10 +22,10 @@ Behaviour comes from `docs/spec/arm-swing.md` (SWG), `docs/spec/block-placing.md
 | `mcrs_minecraft_swing` (`no_std`) | 3, rules | `SwingModifiers`, `SwingTracker`, `SwingKind`, `SwingAnimation` |
 | `mcrs_minecraft_protocol_game` | 3, data | `ClientboundSwingAnimation`, `ClientboundAnimate` |
 | `mcrs_minecraft_replication` | 3, data | `Recipients`, `PlayerData::Swing`, and `MobSignal::Swing` encoded once and delivered without backlog replay |
-| `mcrs_minecraft_engine` | 4 | `LoadedClientPlugin`, `UnloadedClient`, `PlayerSwingPlugin`, `SwingPlayer`, `SwingSource`, `PlayerOrder::Swing`, `MuxerStage` ordering (`views_out` -> `Entities` -> `changes_out`) |
+| `mcrs_minecraft_engine` | 4 | `LoadedClientPlugin`, `UnloadedClient`, `PlayerSwingPlugin`, `PlayerSwingBroadcastPlugin`, `SwingPlayer`, `SwingSource`, `PlayerOrder::Swing`, `MuxerStage` ordering (`views_out` -> `Entities` -> `changes_out`) |
 | `mcrs_minecraft_engine_mob`, `mcrs_minecraft_engine_entity_motion_replication` | 4 | `MobSwing`, `MobSwung`, `take_mob_news` and `publish_motion` swing forwarding |
 | `mcrs_minecraft_vanilla_swing`, `mcrs_minecraft_vanilla_block_place`, `mcrs_minecraft_vanilla_inventory`; planned `mcrs_minecraft_command_argument` & `mcrs_minecraft_vanilla_command` swing additions | 6 | `SwingPlugin` (`punch` and `stab`), the views `AttackAnimation`, `InteractAnimation` and `PiercingWeapon` over the stack, placement swing (`PLC-PLA-007`), hand-drop swing; planned `/swing` command (`SwingEntity`, with `SwingAnimationArgument` in layer 4 `mcrs_minecraft_command_argument`) |
-| `mcrs_minecraft_server` | 7 | `VanillaSwingPlugin` in `MinecraftServerPlugins` |
+| `mcrs_minecraft_server` | 7 | `VanillaSwingPlugin` and `PlayerSwingBroadcastPlugin` in `MinecraftServerPlugins` |
 
 Reason for `mcrs_minecraft_swing`: bots, proxies, and dimension plugins share the cooldown
 arithmetic and effect scaling without taking Bevy, tokio, item codecs, or engine registries.
@@ -35,7 +35,7 @@ arithmetic and effect scaling without taking Bevy, tokio, item codecs, or engine
 | User | Takes | Does not take |
 |------|-------|---------------|
 | proxy, replay viewer | `mcrs_minecraft_protocol_game`, `mcrs_minecraft_swing` | physics, Bevy, server engine |
-| minigame server | `mcrs_minecraft_engine`; triggers `SwingPlayer` directly or replaces `VanillaSwingPlugin` | vanilla `punch`/`stab` rules |
+| minigame server | `mcrs_minecraft_engine` with `PlayerSwingBroadcastPlugin`; triggers `SwingPlayer` directly or replaces `VanillaSwingPlugin` | vanilla `punch`/`stab` rules |
 | headless bot | `mcrs_minecraft_swing` cooldown and `SwingModifiers` math | rendering, server engine |
 
 ## 4. Server tick

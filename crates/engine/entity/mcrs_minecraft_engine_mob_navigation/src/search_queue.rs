@@ -66,17 +66,34 @@ impl SearchQueue {
     pub(crate) fn sort_and_count_granted(&mut self, budget: PathBudget) -> usize {
         self.0
             .sort_unstable_by_key(|search| (search.request.since, search.key));
-        let mut left = budget.nodes_per_tick;
-        self.0
-            .iter()
-            .enumerate()
-            .take_while(|(index, search)| {
-                let rest = left.checked_sub(search.nodes);
-                left = rest.unwrap_or(0);
-                rest.is_some() || *index == 0
-            })
-            .count()
+        count_granted(self.0.iter(), budget.nodes_per_tick)
     }
+
+    pub(crate) fn count_granted_after_walks<'a>(
+        &self,
+        budget: PathBudget,
+        queries: impl Iterator<Item = &'a QueuedSearch>,
+    ) -> usize {
+        let left = self.0.iter().try_fold(budget.nodes_per_tick, |left, walk| {
+            left.checked_sub(walk.nodes)
+        });
+        match left {
+            Some(left) if left > 0 || self.0.is_empty() => count_granted(queries, left),
+            _ => 0,
+        }
+    }
+}
+
+fn count_granted<'a>(searches: impl Iterator<Item = &'a QueuedSearch>, nodes: usize) -> usize {
+    let mut left = nodes;
+    searches
+        .enumerate()
+        .take_while(|(index, search)| {
+            let rest = left.checked_sub(search.nodes);
+            left = rest.unwrap_or(0);
+            rest.is_some() || *index == 0
+        })
+        .count()
 }
 
 pub(crate) fn searches_wait(queue: Res<SearchQueue>) -> bool {
