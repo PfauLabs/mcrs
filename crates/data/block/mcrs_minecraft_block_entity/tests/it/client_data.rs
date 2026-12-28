@@ -1,6 +1,4 @@
-use mcrs_minecraft_block_entity::{
-    JigsawFront, ModelledBlockEntity, SavedBlockEntity, TrialSpawnerPhase,
-};
+use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TrialSpawnerPhase};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_test_alloc::allocations;
@@ -31,10 +29,6 @@ fn text(value: &str) -> NbtTag {
 
 fn byte(value: i8) -> NbtTag {
     NbtTag::Byte(value)
-}
-
-fn empty_compound() -> NbtTag {
-    NbtTag::Compound(NbtCompound::new())
 }
 
 fn blank_sign_text() -> NbtTag {
@@ -82,18 +76,15 @@ fn check(cases: Vec<Case>) {
         case.input
             .put_string("id", case.kind.as_static_str().to_owned());
         let entry = SavedBlockEntity::read(case.input, |_| case.front).entity;
-        let sent = modelled(&entry, case.name).client_data(case.phase);
+        let sent = entry.modelled().map(|entry| entry.client_data(case.phase));
         assert!(
-            sent.eq_unordered(&case.want),
+            sent.as_ref()
+                .is_some_and(|sent| sent.eq_unordered(&case.want)),
             "{}: {sent:?} != {:?}",
             case.name,
             case.want
         );
     }
-}
-
-fn modelled<'a>(entry: &'a SavedBlockEntity, case: &str) -> &'a ModelledBlockEntity {
-    entry.modelled().expect(case)
 }
 
 fn loaded(input: NbtCompound, case: &str) -> SavedBlockEntity {
@@ -241,170 +232,131 @@ fn a_jigsaw_repairs_what_it_loads() {
     ]);
 }
 
+const OTHER_TYPES: &[(&str, BlockEntityType, &str, &str)] = &[
+    (
+        "a plain banner sends empty components",
+        BlockEntityType::Banner,
+        r#"{CustomName:"flag"}"#,
+        r#"{components:{},CustomName:"flag"}"#,
+    ),
+    (
+        "an empty campfire sends an empty list and no cooking times",
+        BlockEntityType::Campfire,
+        "{CookingTimes:[I;0,0,0,0]}",
+        "{Items:[]}",
+    ),
+    (
+        "a decorated pot keeps no loot table",
+        BlockEntityType::DecoratedPot,
+        r#"{LootTable:"minecraft:chests/x",LootTableSeed:5L,sherds:{left:{id:"minecraft:brick"}}}"#,
+        r#"{sherds:{left:{id:"minecraft:brick"}}}"#,
+    ),
+    (
+        "a brushable block sends a hit direction as a byte",
+        BlockEntityType::BrushableBlock,
+        "{hit_direction:5}",
+        "{hit_direction:5b}",
+    ),
+    (
+        "a brushable block with an invalid or absent hit direction sends none",
+        BlockEntityType::BrushableBlock,
+        r#"{hit_direction:6b,item:{id:"minecraft:stick",count:1}}"#,
+        r#"{item:{id:"minecraft:stick",count:1}}"#,
+    ),
+    (
+        "a chest sends nothing",
+        BlockEntityType::Chest,
+        "{Items:[]}",
+        "{}",
+    ),
+    (
+        "a dropper sends nothing",
+        BlockEntityType::Dropper,
+        "{Items:[]}",
+        "{}",
+    ),
+    (
+        "a shulker box sends nothing",
+        BlockEntityType::ShulkerBox,
+        "{}",
+        "{}",
+    ),
+    (
+        "a crafter sends nothing",
+        BlockEntityType::Crafter,
+        "{}",
+        "{}",
+    ),
+    (
+        "a command block sends nothing in its chunk entry",
+        BlockEntityType::CommandBlock,
+        r#"{Command:"say hi"}"#,
+        "{}",
+    ),
+    (
+        "a hanging sign sends what a sign sends",
+        BlockEntityType::HangingSign,
+        "{}",
+        "{front_text:BLANK,back_text:BLANK,is_waxed:0b}",
+    ),
+    (
+        "a beacon sends no layers before its first count and no lock",
+        BlockEntityType::Beacon,
+        "{Levels:3,lock:{}}",
+        "{Levels:0}",
+    ),
+    (
+        "a piston sends its block and its motion",
+        BlockEntityType::Piston,
+        r#"{blockState:"minecraft:stone",facing:1b}"#,
+        r#"{blockState:"minecraft:stone",facing:1b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a conduit sends its target",
+        BlockEntityType::Conduit,
+        "{Target:[I;1,2,3,4]}",
+        "{Target:[I;1,2,3,4]}",
+    ),
+    (
+        "a structure block sends the clamped values and the defaults",
+        BlockEntityType::StructureBlock,
+        r#"{sizeX:100,mode:"LOAD"}"#,
+        r#"{name:"",author:"",metadata:"",posX:0,posY:1,posZ:0,sizeX:48,sizeY:0,sizeZ:0,rotation:"NONE",mirror:"NONE",mode:"LOAD",ignoreEntities:1b,strict:0b,powered:0b,showair:0b,showboundingbox:1b,integrity:1.0f,seed:0L}"#,
+    ),
+    (
+        "a shelf sends its items and its alignment",
+        BlockEntityType::Shelf,
+        "{}",
+        "{Items:[],align_items_to_bottom:0b}",
+    ),
+    (
+        "a test block sends its mode",
+        BlockEntityType::TestBlock,
+        "{}",
+        r#"{mode:"fail",message:"",powered:0b}"#,
+    ),
+    (
+        "a test instance block sends the default data",
+        BlockEntityType::TestInstanceBlock,
+        "{}",
+        r#"{data:{size:[I;0,0,0],ignore_entities:0b,rotation:"none",status:"cleared"}}"#,
+    ),
+];
+
 #[test]
 fn the_other_types_send_their_own_keys_and_no_others() {
-    use BlockEntityType::*;
-    check(vec![
-        case(
-            "a plain banner sends empty components",
-            Banner,
-            saved(&[("CustomName", text("flag"))]),
-            expected(&[
-                ("components", empty_compound()),
-                ("CustomName", text("flag")),
-            ]),
-        ),
-        case(
-            "an empty campfire sends an empty list and no cooking times",
-            Campfire,
-            saved(&[("CookingTimes", NbtTag::IntArray(vec![0; 4]))]),
-            expected(&[("Items", NbtTag::List(Vec::new()))]),
-        ),
-        case(
-            "a decorated pot keeps no loot table",
-            DecoratedPot,
-            saved(&[
-                ("LootTable", text("minecraft:chests/x")),
-                ("LootTableSeed", NbtTag::Long(5)),
-                ("sherds", parse("{left:{id:\"minecraft:brick\"}}").unwrap()),
-            ]),
-            expected(&[("sherds", parse("{left:{id:\"minecraft:brick\"}}").unwrap())]),
-        ),
-        case(
-            "a brushable block sends a hit direction as a byte",
-            BrushableBlock,
-            saved(&[("hit_direction", NbtTag::Int(5))]),
-            expected(&[("hit_direction", byte(5))]),
-        ),
-        case(
-            "a brushable block with an invalid or absent hit direction sends none",
-            BrushableBlock,
-            saved(&[
-                ("hit_direction", byte(6)),
-                ("item", parse("{id:\"minecraft:stick\",count:1}").unwrap()),
-            ]),
-            expected(&[("item", parse("{id:\"minecraft:stick\",count:1}").unwrap())]),
-        ),
-        case(
-            "a chest sends nothing",
-            Chest,
-            saved(&[("Items", NbtTag::List(Vec::new()))]),
-            expected(&[]),
-        ),
-        case(
-            "a dropper sends nothing",
-            Dropper,
-            saved(&[("Items", NbtTag::List(Vec::new()))]),
-            expected(&[]),
-        ),
-        case(
-            "a shulker box sends nothing",
-            ShulkerBox,
-            saved(&[]),
-            expected(&[]),
-        ),
-        case(
-            "a crafter sends nothing",
-            Crafter,
-            saved(&[]),
-            expected(&[]),
-        ),
-        case(
-            "a command block sends nothing in its chunk entry",
-            CommandBlock,
-            saved(&[("Command", text("say hi"))]),
-            expected(&[]),
-        ),
-        case(
-            "a hanging sign sends what a sign sends",
-            HangingSign,
-            saved(&[]),
-            expected(&[
-                ("front_text", blank_sign_text()),
-                ("back_text", blank_sign_text()),
-                ("is_waxed", byte(0)),
-            ]),
-        ),
-        case(
-            "a beacon sends no layers before its first count and no lock",
-            Beacon,
-            saved(&[("Levels", NbtTag::Int(3)), ("lock", empty_compound())]),
-            expected(&[("Levels", NbtTag::Int(0))]),
-        ),
-        case(
-            "a piston sends its block and its motion",
-            Piston,
-            saved(&[("blockState", text("minecraft:stone")), ("facing", byte(1))]),
-            expected(&[
-                ("blockState", text("minecraft:stone")),
-                ("facing", byte(1)),
-                ("progress", NbtTag::Float(0.0)),
-                ("extending", byte(0)),
-                ("source", byte(0)),
-            ]),
-        ),
-        case(
-            "a conduit sends its target",
-            Conduit,
-            saved(&[("Target", NbtTag::IntArray(vec![1, 2, 3, 4]))]),
-            expected(&[("Target", NbtTag::IntArray(vec![1, 2, 3, 4]))]),
-        ),
-        case(
-            "a structure block sends the clamped values and the defaults",
-            StructureBlock,
-            saved(&[("sizeX", NbtTag::Int(100)), ("mode", text("LOAD"))]),
-            expected(&[
-                ("name", text("")),
-                ("author", text("")),
-                ("metadata", text("")),
-                ("posX", NbtTag::Int(0)),
-                ("posY", NbtTag::Int(1)),
-                ("posZ", NbtTag::Int(0)),
-                ("sizeX", NbtTag::Int(48)),
-                ("sizeY", NbtTag::Int(0)),
-                ("sizeZ", NbtTag::Int(0)),
-                ("rotation", text("NONE")),
-                ("mirror", text("NONE")),
-                ("mode", text("LOAD")),
-                ("ignoreEntities", byte(1)),
-                ("strict", byte(0)),
-                ("powered", byte(0)),
-                ("showair", byte(0)),
-                ("showboundingbox", byte(1)),
-                ("integrity", NbtTag::Float(1.0)),
-                ("seed", NbtTag::Long(0)),
-            ]),
-        ),
-        case(
-            "a shelf sends its items and its alignment",
-            Shelf,
-            saved(&[]),
-            expected(&[
-                ("Items", NbtTag::List(Vec::new())),
-                ("align_items_to_bottom", byte(0)),
-            ]),
-        ),
-        case(
-            "a test block sends its mode",
-            TestBlock,
-            saved(&[]),
-            expected(&[
-                ("mode", text("fail")),
-                ("message", text("")),
-                ("powered", byte(0)),
-            ]),
-        ),
-        case(
-            "a test instance block sends the default data",
-            TestInstanceBlock,
-            saved(&[]),
-            expected(&[(
-                "data",
-                parse("{size:[I;0,0,0],ignore_entities:0b,rotation:\"none\",status:\"cleared\"}")
-                    .unwrap(),
-            )]),
-        ),
-    ]);
+    let cases = OTHER_TYPES.iter().map(|&(name, kind, input, want)| {
+        let compound = |text: &str| match parse(&filled(text)) {
+            Some(NbtTag::Compound(compound)) => compound,
+            _ => panic!("{name}"),
+        };
+        let mut input = compound(input);
+        for axis in ["x", "y", "z"] {
+            input.put_int(axis, 1);
+        }
+        case(name, kind, input, compound(want))
+    });
+    check(cases.collect());
 }
 
 #[test]
@@ -414,7 +366,7 @@ fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     let mut chest = saved(&[("Items", NbtTag::List(vec![NbtTag::Compound(item); 27]))]);
     chest.put_string("id", "minecraft:chest".to_owned());
     let entry = loaded(chest, "a full chest");
-    let entry = modelled(&entry, "a full chest");
+    let entry = entry.modelled().expect("a full chest");
     let before = allocations();
     let sent = entry.client_data(TrialSpawnerPhase::Other);
     assert_eq!(allocations() - before, 0);
@@ -593,7 +545,10 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
                 "{case}: the save of {name}: {kept:?}"
             );
         }
-        let sent = modelled(&loaded, case).client_data(TrialSpawnerPhase::Other);
+        let sent = loaded
+            .modelled()
+            .expect(case)
+            .client_data(TrialSpawnerPhase::Other);
         let want = parse(&filled(want)).expect(case);
         let sent = NbtTag::Compound(sent);
         assert!(sent.eq_unordered(&want), "{case}: {sent:?} != {want:?}");
@@ -762,7 +717,10 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         for (name, tag) in input.child_tags {
             assert_eq!(entry.saved().get(&name), Some(&tag), "{saved}: {name}");
         }
-        let sent = modelled(&entry, saved).client_data(TrialSpawnerPhase::Other);
+        let sent = entry
+            .modelled()
+            .expect(saved)
+            .client_data(TrialSpawnerPhase::Other);
         let want = parse(&filled(want)).expect(want);
         let sent = NbtTag::Compound(sent);
         assert!(sent.eq_unordered(&want), "{saved}: {sent:?} != {want:?}");
