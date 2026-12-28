@@ -12,7 +12,9 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
+use mcrs_minecraft_engine_section::{
+    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, air_section,
+};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_kind::BlocksPlacement;
@@ -62,7 +64,9 @@ fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
     {
         return;
     }
-    let section = world.spawn((section_pos, InDimension(dimension))).id();
+    let section = world
+        .spawn((section_pos, InDimension(dimension), SectionStage::Loaded))
+        .id();
     let mut random_ticks = world.remove_resource::<RandomTickIndex>();
     let mut index = world.get_mut::<SectionIndex>(dimension).unwrap();
     index.insert(section_pos, section);
@@ -76,6 +80,12 @@ fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
     if let Some(random_ticks) = random_ticks {
         world.insert_resource(random_ticks);
     }
+    world.write_message(SectionStageChanged::spawned(
+        section,
+        section_pos,
+        dimension,
+        SectionStage::Loaded,
+    ));
 }
 
 pub(super) fn stone(server: &mut PlayServer) -> BlockStateId {
