@@ -8,6 +8,8 @@ use bevy_ecs::system::{Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use mcrs_minecraft_entity_kind::kind;
 
+use crate::entry_table::EntryTable;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct EntryChange {
     pub entity: Entity,
@@ -31,14 +33,11 @@ impl ChangeQueue {
 }
 
 #[derive(Resource, Debug, Default)]
-pub struct EntryChanges {
-    queue: ChangeQueue,
-    observed: Vec<ComponentId>,
-}
+pub struct EntryChanges(ChangeQueue);
 
 impl EntryChanges {
     pub fn take_by_entity(&mut self, take: impl FnMut(Entity, &[EntryChange])) {
-        self.queue.take_by_entity(take);
+        self.0.take_by_entity(take);
     }
 }
 
@@ -54,7 +53,7 @@ impl PlayerEntryChanges {
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
 #[must_use]
 pub fn entries_changed(changes: Res<EntryChanges>) -> bool {
-    !changes.queue.0.is_empty()
+    !changes.0.0.is_empty()
 }
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
@@ -67,27 +66,27 @@ pub fn player_entries_changed(changes: Res<PlayerEntryChanges>) -> bool {
 struct ChangeQueues<'w, 's> {
     players: Query<'w, 's, (), With<kind::Player>>,
     of_players: ResMut<'w, PlayerEntryChanges>,
-    of_others: ResMut<'w, EntryChanges>,
+    of_others: Option<ResMut<'w, EntryChanges>>,
 }
 
 impl ChangeQueues<'_, '_> {
     fn push(&mut self, change: EntryChange) {
-        let queue = if self.players.contains(change.entity) {
-            &mut self.of_players.0
-        } else {
-            &mut self.of_others.queue
-        };
-        queue.0.push(change);
+        if self.players.contains(change.entity) {
+            self.of_players.0.0.push(change);
+        } else if let Some(of_others) = &mut self.of_others {
+            of_others.0.0.push(change);
+        }
     }
 }
 
 pub(crate) fn queue_changes<C: Component>(world: &mut World) -> ComponentId {
     let component = world.register_component::<C>();
-    let mut changes = world.get_resource_or_init::<EntryChanges>();
-    if changes.observed.contains(&component) {
+    if !world
+        .get_resource_or_init::<EntryTable>()
+        .observe(component)
+    {
         return component;
     }
-    changes.observed.push(component);
     world.add_observer(move |insert: On<Insert<C>>, mut queues: ChangeQueues| {
         queues.push(EntryChange {
             entity: insert.entity,

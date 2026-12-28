@@ -10,7 +10,9 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
-use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed, read_entry_components};
+use mcrs_minecraft_engine_entity_data::{
+    EntityDataPlugin, EntryChanges, entries_changed, read_entry_components,
+};
 use mcrs_minecraft_engine_entity_motion::{Contacts, MotionPassPlugin, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
@@ -63,6 +65,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
+        app.init_resource::<EntryChanges>();
         app.init_resource::<MobNews>();
         app.init_resource::<NetworkIds>();
         app.add_message::<MobSpawned>();

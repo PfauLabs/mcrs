@@ -221,9 +221,18 @@ impl KindRows {
 #[derive(Resource, Debug, Default)]
 pub struct EntryTable {
     kinds: Vec<KindRows>,
+    observed: Vec<ComponentId>,
 }
 
 impl EntryTable {
+    pub(crate) fn observe(&mut self, component: ComponentId) -> bool {
+        let new = !self.observed.contains(&component);
+        if new {
+            self.observed.push(component);
+        }
+        new
+    }
+
     pub(crate) fn bind(&mut self, entity_type: EntityType, index: u8, part: RowPart) {
         let Some(KindRows { entries: rows, .. }) = self.kind_mut(entity_type) else {
             return;
