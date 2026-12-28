@@ -2,7 +2,8 @@ use std::mem;
 
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::system::{Commands, Local, Populated, Query, Res, ResMut};
+use bevy_ecs::system::{Commands, Deferred, Local, Populated, Query, Res, ResMut};
+use bevy_ecs::world::CommandQueue;
 use bevy_tasks::ComputeTaskPool;
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::DisconnectCause;
@@ -14,7 +15,7 @@ use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacem
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
-use mcrs_minecraft_numeric::clear_scratch_to_peak;
+use mcrs_minecraft_numeric::{clear_scratch_to_peak, scratch_capacity};
 use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile};
 use mcrs_minecraft_text::Text;
 
@@ -87,12 +88,21 @@ pub fn bridge_inbound(
         &ConnectionState,
     )>,
     rate_limit: Option<Res<InboundRateLimit>>,
-    mut commands: Commands,
+    commands: Commands,
+    mut queue: Deferred<CommandQueue>,
+    mut queued: Local<usize>,
+    mut queue_held: Local<usize>,
     sessions: Sessions,
     mut dim_inputs: ResMut<DimInputs>,
     mut dispatcher: ResMut<PacketDispatcher>,
     mut lanes: Local<Vec<InboundLane>>,
 ) {
+    if scratch_capacity(*queued, *queue_held) < *queue_held {
+        *queue = CommandQueue::default();
+        *queue_held = 0;
+    }
+    *queued = 0;
+    let mut commands = commands.rebound_to(&mut queue);
     let rate_limit = rate_limit.as_deref().copied().unwrap_or_default();
     let pool = ComputeTaskPool::try_get().map(|pool| &**pool);
     lanes.resize_with(lane_count(pool), InboundLane::default);
@@ -124,6 +134,7 @@ pub fn bridge_inbound(
         }
         let mut outcomes = lanes.iter_mut().flat_map(|lane| lane.outcomes.drain(..));
         for visit in round.iter_mut().flatten() {
+            *queued = queued.saturating_add(visit.outcomes);
             for outcome in outcomes.by_ref().take(visit.outcomes) {
                 match outcome {
                     Outcome::Arrived(arrival) => {
@@ -139,6 +150,7 @@ pub fn bridge_inbound(
     for InboundLane { outcomes, peak } in &mut lanes {
         clear_scratch_to_peak(outcomes, mem::take(peak));
     }
+    *queue_held = (*queue_held).max(*queued);
 }
 
 impl Reader<'_, '_, '_> {

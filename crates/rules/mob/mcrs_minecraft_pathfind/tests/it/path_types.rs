@@ -1,7 +1,7 @@
 use crate::fixture::{self, BLOCKS, SPECIAL, TABLES};
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_pathfind::{
-    MalusTable, MobFlags, PathInputs, PathQueries, PathScratch, SearchRegion, SectionCache,
+    MalusTable, PathFlags, PathInputs, PathQueries, PathScratch, SearchRegion, SectionCache,
 };
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -110,7 +110,7 @@ struct MobCase<'a> {
     floor: PathType,
     state: PathType,
     extra: &'a [(BlockPos, PathType)],
-    flags: MobFlags,
+    flags: PathFlags,
     mob_y: i32,
     malus: MalusTable,
     expected: PathType,
@@ -123,7 +123,7 @@ impl Default for MobCase<'_> {
             floor: PathType::Blocked,
             state: PathType::Open,
             extra: &[],
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             mob_y: 1,
             malus: MalusTable::default(),
             expected: PathType::Walkable,
@@ -173,19 +173,19 @@ fn mob_types_keep_a_dangerous_floor_and_apply_doors_and_rails() {
         },
         MobCase {
             state: PathType::DoorWoodClosed,
-            flags: MobFlags::default().union(MobFlags::OPEN_DOORS),
+            flags: PathFlags::default().union(PathFlags::CLOSED_DOORS),
             expected: PathType::WalkableDoor,
             ..MobCase::default()
         },
         MobCase {
             state: PathType::DoorWoodClosed,
-            flags: MobFlags::OPEN_DOORS,
+            flags: PathFlags::CLOSED_DOORS,
             expected: PathType::DoorWoodClosed,
             ..MobCase::default()
         },
         MobCase {
             state: PathType::DoorOpen,
-            flags: MobFlags::default().without(MobFlags::PASS_DOORS),
+            flags: PathFlags::default().without(PathFlags::PASS_DOORS),
             expected: PathType::Blocked,
             ..MobCase::default()
         },

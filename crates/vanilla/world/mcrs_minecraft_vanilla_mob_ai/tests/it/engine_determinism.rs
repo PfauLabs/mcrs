@@ -69,7 +69,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 9_885_851_698_259_523_447;
+const SHORT_GOLDEN: u64 = 15_351_253_996_305_956_604;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {

@@ -1,4 +1,5 @@
 use crate::GoalKey;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::OrderId;
 
@@ -55,9 +56,17 @@ pub(crate) enum GoalBody {
     Mind(usize),
     System {
         registration: u32,
-        wanted: bool,
+        wish: Wish,
         order: Option<OrderId>,
     },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) enum Wish {
+    #[default]
+    Idle,
+    Run,
+    Hold(EntityUuid),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

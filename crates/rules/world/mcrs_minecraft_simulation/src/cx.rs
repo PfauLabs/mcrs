@@ -2,7 +2,9 @@ use crate::SimulationVolume;
 use crate::access::SectionProperties;
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
 use crate::message::{CellWrite, Message, MessageBody, PlaceWrite, UpdateRequest};
-use crate::output::{BlockWrite, Broken, BrokenPart, Destroyed, KEPT_POSITIONS, StepOutput};
+use crate::output::{
+    BlockWrite, Broken, BrokenPart, Destroyed, KEPT_POSITIONS, StartedFall, StepOutput,
+};
 use crate::region::Region;
 use crate::shard::{BlockShard, BreakInput, KernelConfig, PlaceInput};
 use core::mem;
@@ -277,6 +279,10 @@ where
         limit: u16,
     ) -> bool {
         self.set(pos, state, flags, limit)
+    }
+
+    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId) {
+        self.out.falls.push(StartedFall { pos, state });
     }
 }
 

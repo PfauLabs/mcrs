@@ -13,10 +13,7 @@ use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_mob::{
-    AttackTarget, AttackTargetRequest, ExpectedTarget, MobExtras, MobSpawnRequest, MobSpawned,
-    SpawnSetup, TargetCause,
-};
+use mcrs_minecraft_engine_mob::{AttackTarget, MobExtras, MobSpawnRequest, MobSpawned, SpawnSetup};
 use mcrs_minecraft_engine_mob_ai::{
     MindCommandsExt, MobAiPlugin, MobGoalAppExt, MobTargets, TargetAlert,
 };
@@ -99,8 +96,6 @@ impl Plugin for DimensionPetsPlugin {
 struct Pet {
     walk: Option<OrderId>,
     rest: u8,
-    // The attack target that the watch goal took. Another writer can own the stored target.
-    quarry: Option<EntityUuid>,
 }
 
 #[derive(Resource)]
@@ -199,51 +194,28 @@ fn search_is_due(mut ticks: Local<u32>) -> bool {
     *ticks == 0
 }
 
-// The pet takes the nearest zombie that it sees as its attack target, and alerts the other
-// pigs. A pig has no attack, so only the debug screen of the goals shows that the watch runs.
+// The pet holds the nearest zombie that it sees as its attack target. While it holds it, it
+// alerts the other pigs at each search. A pig has no attack, so only the debug screen of the
+// goals shows that the watch runs.
 fn watch_zombies(
     mut targets: MobTargets,
-    mut pets: Query<(Entity, &mut Pet, &AttackTarget, &mut MobGoals)>,
+    mut pets: Query<(Entity, &AttackTarget, &mut MobGoals), With<Pet>>,
     mut alerts: MessageWriter<TargetAlert>,
-    mut commands: Commands,
 ) {
-    for (mob, mut pet, target, mut goals) in &mut pets {
-        let current = *pet;
+    for (mob, target, mut goals) in &mut pets {
         // The condition of the plugin comes on top of the rules of a vanilla target: the pet
         // ignores a zombie that already hunts.
         let zombie = targets.nearest(mob, &[EntityType::Zombie], WATCH_BLOCKS, |_, zombie| {
             zombie.attack_target.is_none()
         });
-        goals.want(WATCH_ZOMBIES, zombie.is_some());
-        let Some(zombie) = zombie else {
-            if let Some(quarry) = current.quarry {
-                // The command does nothing when another writer has replaced the target.
-                commands.queue(AttackTargetRequest {
-                    mob,
-                    target: None,
-                    expected: ExpectedTarget::Stored(Some(quarry)),
-                    cause: TargetCause::Plugin,
-                });
-                pet.set_if_neq(Pet {
-                    quarry: None,
-                    ..current
-                });
-            }
-            continue;
-        };
-        if goals.is_running(WATCH_ZOMBIES) && target.get() != Some(zombie) {
-            commands.queue(AttackTargetRequest {
-                mob,
-                target: Some(zombie),
-                expected: ExpectedTarget::Any,
-                cause: TargetCause::Plugin,
-            });
-            let quarry = Some(zombie);
-            pet.set_if_neq(Pet { quarry, ..current });
-            // The alert goes out in the next tick, when the pet holds the target.
+        // The engine takes this target while the goal runs, and clears it when the goal stops.
+        goals.want_target(WATCH_ZOMBIES, zombie);
+        if let Some(attacker) = zombie
+            && target.get() == zombie
+        {
             alerts.write(TargetAlert {
                 mob,
-                attacker: zombie,
+                attacker,
                 range: WATCH_BLOCKS,
             });
         }

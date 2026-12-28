@@ -11,6 +11,8 @@ use crate::block_goal_world::BlockGoalWorld;
 use crate::senses::Senses;
 use crate::target_outbox::OrderedRequest;
 use crate::target_outbox::TargetOutbox;
+use crate::target_outbox::plugin_release;
+use crate::target_outbox::plugin_take;
 use crate::target_outbox::queue_in_order;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
@@ -208,9 +210,17 @@ where
         let mut intents = Intents::default();
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
+        let key = sensed.key;
+        goals.begin_evaluation(turn.combat.attack_target);
         mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
-        outbox.post(entity, sensed.key, &intents);
-        goals.finish_evaluation(navigation, view.disabled, &mut intents);
+        let change = goals.finish_evaluation(navigation, view.disabled, &mut intents);
+        if let Some(target) = change.release {
+            outbox.push(key, plugin_release(entity, target));
+        }
+        outbox.post(entity, key, &intents);
+        if let Some(target) = change.take {
+            outbox.push(key, plugin_take(entity, target));
+        }
         if let Some(look) = &intents.look {
             control.into_inner().look(look);
         }

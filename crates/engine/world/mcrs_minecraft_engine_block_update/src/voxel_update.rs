@@ -25,3 +25,9 @@ pub struct BlockPlaced {
     pub new_state: BlockStateId,
     pub flags: BlockUpdateFlags,
 }
+
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FallRequest {
+    pub pos: BlockPos,
+    pub state: BlockStateId,
+}

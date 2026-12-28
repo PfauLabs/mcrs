@@ -21,7 +21,7 @@ pub(crate) struct Players<T: FrameTransform> {
     waiting: Vec<Token>,
     retrying: Vec<Token>,
     draining: VecDeque<(Instant, Token)>,
-    spare: Option<Box<Decoding<T>>>,
+    scratch: Decoding<T>,
 }
 
 struct Slot<T: FrameTransform> {
@@ -48,7 +48,7 @@ impl<T: FrameTransform> Players<T> {
             waiting: Vec::new(),
             retrying: Vec::new(),
             draining: VecDeque::new(),
-            spare: None,
+            scratch: Decoding::default(),
         }
     }
 
@@ -165,11 +165,12 @@ impl<T: FrameTransform> Players<T> {
     }
 
     fn advance(&mut self, token: Token) -> Next {
-        let mut spare = self.spare.take();
+        let mut scratch = mem::take(&mut self.scratch);
         let Some(open) = self.open_session(token) else {
+            self.scratch = scratch;
             return Next::Read;
         };
-        let next = match open.reading.advance(&mut spare) {
+        let next = match open.reading.advance(&mut scratch) {
             Ok(Step::NeedsBytes) => match open.ended.take() {
                 Some(reason) => self.end(token, reason),
                 None => Next::Read,
@@ -186,7 +187,7 @@ impl<T: FrameTransform> Players<T> {
                 Next::Read
             }
         };
-        self.spare = spare;
+        self.scratch = scratch;
         next
     }
 

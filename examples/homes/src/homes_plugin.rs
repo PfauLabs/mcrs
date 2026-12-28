@@ -19,7 +19,7 @@ use mcrs_minecraft_command_context::{
 };
 use mcrs_minecraft_command_effects::{
     AppCommandsExt, Ask, Call, CommandOutput, CustomArgument, EffectQueue, Feedback, Input,
-    Refusal, SuggestionChoice, Token, TypeNode, Worlds,
+    PlayerChangeError, Refusal, SuggestionChoice, Token, TypeNode, Worlds,
 };
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
@@ -366,8 +366,12 @@ fn move_player(worlds: &mut Worlds<'_>, Move { player, to }: Move) {
         translation: to,
         ..entry.transform
     };
-    if let Err(error) = worlds.teleport(player, dimension, Arrival::absolute(transform)) {
-        bevy_log::warn!("a player did not move: {error}");
+    match worlds.teleport(player, dimension, Arrival::absolute(transform)) {
+        Ok(_) => {}
+        Err(error @ PlayerChangeError::Cancelled) => {
+            bevy_log::debug!("a player did not move: {error}");
+        }
+        Err(error) => bevy_log::warn!("a player did not move: {error}"),
     }
 }
 

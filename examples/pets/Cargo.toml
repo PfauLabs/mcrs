@@ -34,4 +34,5 @@ mcrs_minecraft_mob_control.workspace = true
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_server.workspace = true
 mcrs_minecraft_vanilla_mob_ai.workspace = true
+mcrs_voxel.workspace = true
 tokio.workspace = true

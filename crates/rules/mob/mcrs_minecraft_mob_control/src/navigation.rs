@@ -1,4 +1,5 @@
 use mcrs_minecraft_mob_view::OrderId;
+use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::Progress;
 
@@ -57,6 +58,37 @@ impl Navigation {
             (Some(Command::Go(order)), _) | (None, Some(order)) => Some((order.id, &order.order)),
             _ => None,
         }
+    }
+
+    #[must_use]
+    pub fn unchecked_order(&self) -> Option<(OrderId, &PathOrder)> {
+        match &self.command {
+            Some(Command::Go(next)) if !self.keeps_route(&next.order) => {
+                Some((next.id, &next.order))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn answer_check(&mut self, id: OrderId, answer: Result<PathOrder, PathFailure>) {
+        if self.unchecked_order().is_none_or(|(next, _)| next != id) {
+            return;
+        }
+        match answer {
+            Ok(order) => self.command = Some(Command::Go(HeldOrder { id, order })),
+            Err(failure) => {
+                if let Some(Command::Go(order)) = self.command.take() {
+                    self.hold(order);
+                    self.finish(Progress::Unreachable(failure));
+                }
+            }
+        }
+    }
+
+    pub(crate) fn keeps_route(&self, next: &PathOrder) -> bool {
+        self.held().is_some_and(|held| {
+            held.target == next.target && held.reach == next.reach && held.length == next.length
+        })
     }
 
     #[must_use]

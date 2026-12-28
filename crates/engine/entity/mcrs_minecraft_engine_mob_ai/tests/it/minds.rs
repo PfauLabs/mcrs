@@ -5,12 +5,20 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::Command;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_mob::AttackTarget;
+use mcrs_minecraft_engine_mob::AttackTargetChange;
+use mcrs_minecraft_engine_mob::AttackTargetRequest;
+use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
@@ -26,6 +34,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalSpec;
+use mcrs_minecraft_goals::Goals;
+use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::AiScratch;
@@ -41,6 +51,8 @@ use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_mob_view::TargetGoalKind;
+use mcrs_minecraft_mob_view::TargetIntent;
 use mcrs_minecraft_motion_state::TravelState;
 
 const EAST: i32 = 9;
@@ -389,5 +401,171 @@ fn ord_001_an_order_from_before_a_new_navigation_does_not_end_a_later_one() {
         world.flush();
         let navigation = world.get::<Navigation>(pig).unwrap();
         assert_eq!(navigation.progress(stale), Progress::Running, "{case}");
+    }
+}
+
+const HUNT: GoalKey = GoalKey::new("test:hunt");
+
+#[derive(Component)]
+struct Hunt;
+
+#[derive(Resource, Default)]
+struct Refuses(bool);
+
+#[derive(Clone, Copy, Debug)]
+enum Then {
+    NoWish,
+    NoComponent,
+    AnotherWriter,
+    Refused,
+    LostThenNewWish,
+    MindGoal,
+}
+
+struct Rival(EntityUuid);
+
+struct RivalGoal<'a>(EntityUuid, &'a mut Intents);
+
+impl Goals for RivalGoal<'_> {
+    fn can_start(&mut self, _: usize) -> bool {
+        true
+    }
+
+    fn can_continue(&mut self, _: usize) -> bool {
+        true
+    }
+
+    fn start(&mut self, _: usize) {
+        self.1.target = Some(TargetIntent {
+            target: Some(self.0),
+            goal: TargetGoalKind::Nearest,
+        });
+    }
+
+    fn stop(&mut self, _: usize) {}
+
+    fn tick(&mut self, _: usize) {}
+}
+
+impl MobAi for Rival {
+    fn rules(&self) -> &'static AiRules {
+        &AiRules {
+            idle_reset_range: 0.0,
+        }
+    }
+
+    fn goals(&self) -> &'static [KeyedGoal] {
+        const {
+            &[KeyedGoal::new(
+                GoalKey::new("test:rival"),
+                GoalList::Target,
+                0,
+                ControlFlags::TARGET,
+            )]
+        }
+    }
+
+    fn evaluate<W, P>(
+        &mut self,
+        _: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        goals.evaluate(&mut RivalGoal(self.0, intents), ControlFlags::NONE);
+    }
+}
+
+fn replace(errands: &mut Errands, mob: Entity, target: Option<EntityUuid>) {
+    AttackTargetRequest {
+        mob,
+        target,
+        expected: ExpectedTarget::Any,
+        cause: TargetCause::Plugin,
+    }
+    .apply(errands.scene.app.world_mut());
+}
+
+#[test]
+fn plg_009_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
+    let first = EntityUuid::from_u128(2);
+    let second = EntityUuid::from_u128(3);
+    for (then, stored, running) in [
+        (Then::NoWish, None, false),
+        (Then::NoComponent, None, false),
+        (Then::AnotherWriter, Some(second), false),
+        (Then::Refused, None, false),
+        (Then::LostThenNewWish, Some(second), true),
+        (Then::MindGoal, Some(first), false),
+    ] {
+        let mut errands = errands_with(|app| {
+            app.init_resource::<Refuses>().add_observer(
+                |mut change: On<AttackTargetChange>, refuses: Res<Refuses>| {
+                    change.cancelled = refuses.0 && change.to.is_some();
+                },
+            );
+            app.add_plugins(MobAiPlugin::<Rival>::default());
+            app.add_mob_goal::<Hunt>(
+                HUNT,
+                GoalSpec::new(GoalList::Target, 1, ControlFlags::TARGET),
+            );
+        });
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.pig(2, [0, 0, 3]);
+        errands.pig(3, [0, 0, -3]);
+        errands.scene.app.world_mut().entity_mut(pig).insert(Hunt);
+        let target = |errands: &Errands| {
+            let mob = errands.scene.app.world().entity(pig);
+            mob.get::<AttackTarget>().and_then(|target| target.get())
+        };
+        let goals = |errands: &mut Errands, edit: fn(&mut MobGoals, EntityUuid), of| {
+            let world = errands.scene.app.world_mut();
+            edit(&mut world.get_mut::<MobGoals>(pig).unwrap(), of);
+        };
+        let want = |goals: &mut MobGoals, of| goals.want_target(HUNT, Some(of));
+        goals(&mut errands, want, first);
+        errands.steps(5);
+        assert_eq!(target(&errands), Some(first), "{then:?}");
+        match then {
+            Then::NoWish => goals(
+                &mut errands,
+                |goals, _| goals.want_target(HUNT, None),
+                first,
+            ),
+            Then::NoComponent => {
+                errands
+                    .scene
+                    .app
+                    .world_mut()
+                    .entity_mut(pig)
+                    .remove::<Hunt>();
+            }
+            Then::AnotherWriter => replace(&mut errands, pig, Some(second)),
+            Then::LostThenNewWish => {
+                replace(&mut errands, pig, None);
+                goals(&mut errands, want, second);
+            }
+            Then::MindGoal => {
+                let world = errands.scene.app.world_mut();
+                world.commands().entity(pig).set_mind(Rival(first));
+                world.flush();
+            }
+            Then::Refused => {
+                errands.scene.app.world_mut().resource_mut::<Refuses>().0 = true;
+                goals(&mut errands, want, second);
+            }
+        }
+        errands.steps(5);
+        errands.scene.app.world_mut().resource_mut::<Refuses>().0 = false;
+        errands.steps(5);
+        let goals = errands.scene.app.world().get::<MobGoals>(pig);
+        let held = (
+            target(&errands),
+            goals.is_some_and(|goals| goals.is_running(HUNT)),
+        );
+        assert_eq!(held, (stored, running), "{then:?}");
     }
 }

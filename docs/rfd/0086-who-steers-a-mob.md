@@ -47,6 +47,17 @@ The component has two parts. `Navigation` is for each system: the order and its 
 for the engine: the path, the search request and the timers. A plugin that sends a mob cannot break the
 walk.
 
+### The path flags are a component of the mob
+
+`PathFlags` says which ways the path search of one mob accepts: open doors, closed wooden doors, the
+surface of water and fences. A mob without the component passes open doors only. The flags change
+the path, not the body. No goal opens a door or keeps a mob afloat. A plugin that sets these flags
+does that work itself.
+
+The flags act at the next search, the same as the path costs (PATH-MAL-002). `WATER_SURFACE` also acts
+on the walk along the path, in each tick (PATH-FOL-001). A change does not start a search, so no system
+watches the component.
+
 ### The goal selector is the only arbiter
 
 The selector already has priorities and controls. It moves from the mind to the component `MobGoals`
@@ -75,6 +86,20 @@ has an empty mind, so its plugin goals run.
 
 A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a
 single walk. A plugin that steers a mob for longer adds a goal with `move`.
+
+### A plugin can refuse or change an order
+
+The event `PathOrderRequest` asks about each new order that needs a search, whoever gave it. A refused
+order ends as `Unreachable(Refused)`, and the mob stops its earlier walk, so no walk stays without an
+owner. An observer can also change the order in the event: the changed order takes the place of the
+given one under the same identity, so the orderer reads the result of the walk that the mob does. A
+refusal wins over a change. A stop, a repeat of the held order and a new search of an accepted order do not ask. The server
+keeps no memory of a refusal.
+
+One serial system asks, after `MobSet::Override` and before `MobSet::Walk`, in the order of the mob
+UUIDs. It runs only while an observer of the event exists. Orders belong in `MobSet::Order` or
+`MobSet::Override`: an order that is written after the check is not checked.
+An order that the observer itself gives is not checked.
 
 ### The attack target is a component, not a part of the mind
 
@@ -141,13 +166,26 @@ No second command is necessary.
 A death of a player ends the anger of the mobs near the death. This notice has its own area. The
 area of an alert has a different meaning, although the two areas have the same height.
 
-A plugin can also hold a target. It registers a goal of the target list with the control `target`, and
-writes the wish of that goal. While the goal runs, the plugin queues `AttackTargetRequest` with the
-cause of a plugin. A goal of the mind with the same or a larger priority number then cannot take the
-target. The server does not clear the target when the goal stops. The plugin queues
-`AttackTargetRequest` with no target, and states the target that its goal took. The command then
-keeps a target that another writer set. A plugin that also wants to remove the anger and the hurt-by
-record uses `calm`, which removes each attack target.
+A plugin can also hold a target. It registers a goal of the target list with the control `target`,
+and states the target with `MobGoals::want_target`. The wish and its target are one value. No target
+ends the wish. The server ignores a target for a goal of the action list and for a goal without the
+control `target`. While the goal runs, a goal of the mind with the same or a larger priority number
+cannot take the target.
+
+The server queues `AttackTargetRequest` with the cause of a plugin when the goal starts and when its
+wanted target changes. When the goal stops for any reason, the server clears the target. It states
+the target that the goal took. The command then keeps a target that another writer set. The server
+also clears a target that another writer set when it is the same entity that the goal wants, as the
+target goals of the vanilla mobs do. The server does this at the next full evaluation of the mob. A
+change of the wanted target is a clear and then a new request, so a refused change leaves no target.
+The server keeps one taken target for each mob, because one goal holds the control `target` at a
+time.
+
+The server reads `AttackTarget` at the next evaluation, as a target goal of a mind does. When the
+component has a different value from the taken target, the server drops a wish that still states the
+taken target. Thus a refused change does not make a request in each tick. A wish for another target
+stays. A plugin that also wants to remove the anger and the hurt-by record uses `calm`, which
+removes each attack target.
 
 A plugin searches for a target with `MobTargets`. The search applies the rules of the nearest
 target goal: the entity types, a condition of the caller, the range, the visibility and the line of

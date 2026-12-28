@@ -421,7 +421,7 @@ impl<S> PacketIo<S> {
             wake: self.wake,
             last: None,
             sources: 0,
-            decoding: None,
+            held: None,
         };
         let reading = Reading {
             frames,
@@ -494,7 +494,7 @@ struct FrameReader<T: FrameTransform> {
     wake: Option<flume::Sender<()>>,
     last: Option<Instant>,
     sources: u32,
-    decoding: Option<Box<Decoding<T>>>,
+    held: Option<Box<Decoding<T>>>,
 }
 
 pub struct Decoding<T: FrameTransform> {
@@ -531,8 +531,8 @@ impl<T: FrameTransform> Reading<T> {
         self.frames.receive(bytes);
     }
 
-    pub fn advance(&mut self, spare: &mut Option<Box<Decoding<T>>>) -> Result<Step, EndReason> {
-        self.frames.advance(&mut self.sender, spare)
+    pub fn advance(&mut self, scratch: &mut Decoding<T>) -> Result<Step, EndReason> {
+        self.frames.advance(&mut self.sender, scratch)
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -623,7 +623,7 @@ async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
     incoming_sender: &mut InboundSender,
 ) -> EndReason {
     loop {
-        let next = match frames.advance(incoming_sender, &mut None) {
+        let next = match frames.advance_alone(incoming_sender) {
             Ok(Step::NeedsBytes) => frames.read_more(reader).await,
             Ok(Step::Held) => frames.next_switch().await,
             Ok(Step::Full) => incoming_sender
@@ -646,10 +646,31 @@ pub enum Step {
 }
 
 impl<T: FrameTransform> FrameReader<T> {
+    fn advance_alone(&mut self, sender: &mut InboundSender) -> Result<Step, EndReason> {
+        self.advance(sender, &mut Decoding::default())
+    }
+
     fn advance(
         &mut self,
         sender: &mut InboundSender,
-        spare: &mut Option<Box<Decoding<T>>>,
+        scratch: &mut Decoding<T>,
+    ) -> Result<Step, EndReason> {
+        let mut held = self.held.take();
+        let step = self.decode(sender, held.as_deref_mut().unwrap_or(&mut *scratch));
+        match step {
+            Ok(Step::NeedsBytes) => {}
+            Ok(Step::Held | Step::Full) => {
+                self.held = Some(held.unwrap_or_else(|| Box::new(mem::take(scratch))));
+            }
+            Err(_) => drop(mem::take(scratch)),
+        }
+        step
+    }
+
+    fn decode(
+        &mut self,
+        sender: &mut InboundSender,
+        decoding: &mut Decoding<T>,
     ) -> Result<Step, EndReason> {
         let Self {
             raw,
@@ -661,15 +682,16 @@ impl<T: FrameTransform> FrameReader<T> {
             wake,
             last,
             sources,
-            decoding,
+            held: _,
         } = self;
+        let Decoding {
+            dec,
+            translated,
+            pending,
+            buffers,
+        } = decoding;
+        let mut unchanged = None;
         loop {
-            let Decoding {
-                dec,
-                translated,
-                pending,
-                buffers,
-            } = &mut **decoding.get_or_insert_with(|| spare.take().unwrap_or_default());
             if let Some(Pending { packet, pre_game }) = pending.take() {
                 match sender.try_send(packet) {
                     Ok(()) => {}
@@ -683,7 +705,7 @@ impl<T: FrameTransform> FrameReader<T> {
                     let _ = wake.try_send(());
                 }
             }
-            if let Some(frame) = translated.pop() {
+            if let Some(frame) = unchanged.take().or_else(|| translated.pop()) {
                 state.frame_done(frame.id, raw);
                 let now = Instant::now();
                 let timestamp = last
@@ -720,7 +742,6 @@ impl<T: FrameTransform> FrameReader<T> {
                         dec.queue_bytes(raw.split_to(end));
                         continue;
                     }
-                    *spare = decoding.take();
                     if raw.is_empty() {
                         *raw = BytesMut::new();
                     }
@@ -733,7 +754,7 @@ impl<T: FrameTransform> FrameReader<T> {
             });
             *sources = sources.saturating_add(1);
             match transform.inbound(&frame, translated, buffers) {
-                Ok(Translated::Unchanged) => translated.push(frame),
+                Ok(Translated::Unchanged) => unchanged = Some(frame),
                 Ok(Translated::Written) if translated.is_empty() => {
                     if *sources > MAX_SOURCES_WITHOUT_OUTPUT {
                         return Err(EndReason::Budget(Budget::Sources { count: *sources }));
@@ -2202,7 +2223,7 @@ mod tests {
             wake: None,
             last: None,
             sources: 0,
-            decoding: None,
+            held: None,
         }
     }
 

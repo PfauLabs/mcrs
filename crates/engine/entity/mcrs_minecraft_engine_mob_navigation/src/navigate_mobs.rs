@@ -13,6 +13,8 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_ecs::system::SystemParam;
 use bevy_utils::Parallel;
+use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_core::Baked;
@@ -51,6 +53,7 @@ pub(crate) struct TargetParts<'w, 's> {
 struct WalkPass<'a> {
     tick: u64,
     blocks: MobBlocks<'a>,
+    definitions: Option<&'a BlockDefinitions>,
     targets: PathTargets<'a>,
     changes: &'a ShapeChanges,
     requests: &'a Parallel<Vec<QueuedSearch>>,
@@ -93,6 +96,7 @@ pub(crate) fn navigate_mobs(
     mut requests: Local<Parallel<Vec<QueuedSearch>>>,
     mut queue: ResMut<SearchQueue>,
     commands: ParallelCommands,
+    definitions: Option<Res<Blocks>>,
 ) {
     let (Some(blocks), Ok(tick)) = (world.get(*dimension), u64::try_from(time.0)) else {
         return;
@@ -104,6 +108,7 @@ pub(crate) fn navigate_mobs(
     let pass = WalkPass {
         tick,
         blocks,
+        definitions: definitions.as_ref().map(|blocks| &*blocks.0),
         targets: PathTargets {
             index: &targets.index,
             positions: &targets.positions,
@@ -122,10 +127,13 @@ pub(crate) fn navigate_mobs(
 
 impl WalkPass<'_> {
     fn walk(&self, walker: WalkerItem<'_, '_>, commands: &ParallelCommands) {
-        let parts = walker.senses.facts().and_then(|facts| {
-            let missing = MissingPart(type_name::<(PathWalk, MobControl, Steering)>());
-            Ok((facts, walker.drive.ok_or(missing)?))
-        });
+        let parts = walker
+            .senses
+            .facts(self.definitions, self.blocks.blocks)
+            .and_then(|facts| {
+                let missing = MissingPart(type_name::<(PathWalk, MobControl, Steering)>());
+                Ok((facts, walker.drive.ok_or(missing)?))
+            });
         let (facts, (walk, control, steering)) = match parts {
             Ok(parts) => parts,
             Err(MissingPart(part)) => {

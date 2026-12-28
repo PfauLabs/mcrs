@@ -1,3 +1,4 @@
+use crate::fixture::GRAVITY;
 use crate::fixture::TABLE;
 use crate::fixture::state;
 use crate::{landing, start};
@@ -46,8 +47,8 @@ fn fbk_trg_001_the_default_gravity_blocks_fall_onto_a_free_state() {
     ];
     for (block, falls) in cases {
         let gravity = state(block, &[]);
-        assert_eq!(TABLE.falls(gravity, air), falls, "{block} over air");
-        assert!(!TABLE.falls(gravity, stone), "{block} over stone");
+        assert_eq!(GRAVITY.falls(gravity, air), falls, "{block} over air");
+        assert!(!GRAVITY.falls(gravity, stone), "{block} over stone");
     }
 }
 
