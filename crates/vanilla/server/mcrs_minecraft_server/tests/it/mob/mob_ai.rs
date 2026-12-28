@@ -48,7 +48,7 @@ fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
 }
 
-fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
+pub(super) fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));

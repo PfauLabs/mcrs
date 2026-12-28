@@ -92,6 +92,8 @@ This document states:
   updates, head rotation and removal;
 - the type data, the entity data and the `summon` keys of the pig, the cow, the sheep and the
   chicken. `mob-animals.md` (ANIM) states their behaviour;
+- the type data and the entity data layout of the twelve land mobs of TRK-TYPE-006. Their
+  behaviour is out of scope;
 - the type data, the entity data layout and the tracker of the types that the client simulates:
   item, falling block, primed TNT, experience orb, and the projectiles as classes (section 7.1).
 
@@ -99,7 +101,7 @@ These subjects are out of scope:
 
 | Subject | Reason |
 |---------|--------|
-| The first spawn setup of a type (equipment, baby, left hand, random attribute bonuses) | `natural-spawning.md` states it for natural spawns and for `summon`. TRK-DEV-001 records the gap until then. `mob-animals.md`, ANIM-SPAWN-001, states it for the four farm animals. |
+| The first spawn setup of a type (equipment, baby, variant, own bonuses) | TRK-SUM-008 states the values of each mob, and it names the document of each type that has more. TRK-DEV-001 lists what a mob of `summon` does not get. |
 | Keys of the `nbt` argument of `summon` | Out of scope. TRK-DEV-002 records the rejection. |
 | Health changes, damage, death and the death animation | `entity-damage.md`. TRK-LIFE-004 states only the removal. |
 | AI, goals, look control and head turns of a mob | `mob-goals.md`. This document sends the rotations that the row holds. |
@@ -111,7 +113,7 @@ These subjects are out of scope:
 | Teams and the team colour of a name | No team exists in the server. |
 | The kill of a mob by a command, and mobs as targets of a selector | `command-kill.md` states `kill`. A kill of a mob is a hit and a death (`entity-damage.md`), not a removal request (TRK-LIFE-004). `argument-entity.md`, ARG-ENT-013, states how a selector finds mobs. |
 | The move of a mob by `tp` | `command-teleport.md` states it. |
-| The difficulty of a world | The server has no difficulty state. TRK-DEV-003 records the peaceful check of `summon`. |
+| The difficulty of a world | `difficulty.md`. TRK-SUM-002 states the peaceful check of `summon`. |
 | The on-ground flag of the moves of a player subject | `replication.md` owns the player codec. Section 12, U4, records the gap. |
 
 ## 1. Type data
@@ -135,7 +137,8 @@ The default values are: client tracking range 5, update interval 3, summonable t
 velocity true. These types do not track velocity: `player`, `bat`, `wither`, `llama_spit`,
 `end_crystal`, `evoker_fangs`, `item_frame`, `glow_item_frame`, `leash_knot`, `painting` and
 `cushion`. The type data of the reference has more fields: "allowed in peaceful" and "fire
-immune". G1 reads neither of them. G2 adds the fields fire-immune,
+immune". TRK-SUM-002 states the types that are not allowed in peaceful. G1 does not read "fire
+immune". G2 adds the fields fire-immune,
 the base `armor` and the hit kind (`default_attributes` of the fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`); the
 zombified piglin is fire-immune, with the armor 2 and the normal hit kind.
 
@@ -153,8 +156,9 @@ the farm have these values.
 | `minecraft:cat` | 21 | walker | `0.6F × 0.7F`, scalable | `0.35F` | 8 | 3 |
 
 The player is not summonable. The zombified piglin is a walker with these dimensions. Its step
-height is the attribute `step_height` with the base of the type, 0.6 (PHY-STP-001). A baby zombified piglin has the dimensions `0.49F × 0.98F` and the
-eye height `0.78F`. G1 makes no baby (TRK-DEV-001).
+height is the attribute `step_height` with the base of the type, 0.6 (PHY-STP-001). `client-entities.md`,
+CENTS-RIDE-010, states the box and the eye height of a baby. `summon` makes no baby zombified piglin
+(TRK-DEV-001).
 
 The four farm animals are summonable and are not fire immune. Their step height is the attribute
 `step_height` with the base of the type, 0.6 (PHY-STP-001), and their base `armor` is 0. A baby animal has the dimensions of `mob-animals.md`,
@@ -164,13 +168,11 @@ height, the eye height, the range and the interval of the four types. The wire i
 `assets/mcrs/reports/registries.json`.
 
 The cat is a tame animal, not a farm animal. It is summonable, not fire immune, and it tracks
-velocity. Its eye height is data, not `0.85F` times the height. Its adult passenger attachment
-point is `(0, 0.5125F, 0)`. A baby cat has the dimensions `0.3F × 0.35F`, the eye height
-`0.34375F` and the passenger attachment point `(0, 0.3125F, 0)`, as ANIM-TYPE-001 states for a
-baby. Each baby dimension is scalable. The wolf is a tame animal as well, and
-`mob-wolf.md`, WOLF-TYPE-001, states its row. The type artefact confirms the width, the height,
-the eye height, the range and the interval of the cat. The baby values come from the game, not
-from the artefact.
+velocity. Its eye height is data, not `0.85F` times the height. Its adult passenger attachment point
+is `(0, 0.5125F, 0)`. `client-entities.md`, CENTS-RIDE-010, states the box, the eye height and the
+passenger attachment point of a baby cat. Each baby dimension is scalable. The wolf is a tame animal
+as well, and `mob-wolf.md`, WOLF-TYPE-001, states its row. The type artefact confirms the width, the
+height, the eye height, the range and the interval of the cat.
 
 **TRK-TYPE-003** (`source_suggested_black_box_confirmed`, client agreement, confidence: high).
 The default attributes of a zombified piglin are the attributes of a living entity with their
@@ -243,6 +245,39 @@ The field "data" of `add_entity` is 0 for an item, a primed TNT and an orb. `fal
 states it for a falling block and `projectiles.md`, PRJ-NET-001, for a projectile. The type
 artefact (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) gives the size,
 the range and the interval; `assets/mcrs/reports/registries.json` gives the wire ids.
+
+**TRK-TYPE-006** (`black_box_confirmed`, wire, confidence: high). These land mobs have the category
+walker and scalable dimensions:
+
+| Type | Wire id | Width × height | Eye height | Range | Interval |
+|------|---------|----------------|------------|-------|----------|
+| `minecraft:zombie` | 156 | `0.6F × 1.95F` | `1.74F` | 8 | 3 |
+| `minecraft:husk` | 69 | `0.6F × 1.95F` | `1.74F` | 8 | 3 |
+| `minecraft:drowned` | 39 | `0.6F × 1.95F` | `1.74F` | 8 | 3 |
+| `minecraft:skeleton` | 120 | `0.6F × 1.99F` | `1.74F` | 8 | 3 |
+| `minecraft:stray` | 133 | `0.6F × 1.99F` | `1.74F` | 8 | 3 |
+| `minecraft:spider` | 129 | `1.4F × 0.9F` | `0.65F` | 8 | 3 |
+| `minecraft:cave_spider` | 22 | `0.7F × 0.5F` | `0.45F` | 8 | 3 |
+| `minecraft:creeper` | 32 | `0.6F × 1.7F` | `1.445F` | 8 | 3 |
+| `minecraft:mooshroom` | 89 | `0.9F × 1.4F` | `1.3F` | 10 | 3 |
+| `minecraft:polar_bear` | 107 | `1.4F × 1.4F` | `1.19F` | 10 | 3 |
+| `minecraft:villager` | 145 | `0.6F × 1.95F` | `1.62F` | 10 | 3 |
+| `minecraft:iron_golem` | 73 | `1.4F × 2.7F` | `2.295F` | 10 | 3 |
+
+Each type is summonable, is not fire immune and tracks velocity. The type artefact gives the
+dimensions, the range, the interval and the fire immunity. `assets/mcrs/reports/registries.json`
+gives the wire ids. The base attributes are those of ATR-BASE-003 of `attributes.md`: the key
+`default_attributes` of the fixture `attributes.json` has a row for each type.
+
+The head turn speed, the pitch limit and the head yaw limit are the defaults of `mob-goals.md`,
+GOAL-CTL-011. TRK-E9 confirms them for each of these types, within one packed angle. The turn speed
+there is the turn of three ticks.
+
+A baby zombie, husk, drowned, mooshroom, polar bear or villager has the box and the eye height of
+CENTS-RIDE-010 of `client-entities.md` (`source_suggested`). Its base scale
+(`client-entity-definition.md`, CENT-SCR-004) is 0.5: in `Mojang/bedrock-samples`, the baby group of
+each of these types in `behavior_pack/entities/` has the component `minecraft:scale` with this value.
+The other six types are never babies (CENTS-DATA-004).
 
 ## 2. The life cycle of a mob
 
@@ -414,7 +449,9 @@ for `<entity>`.
    position that contains `pos` is outside the spawnable bounds, fail with
    `commands.summon.invalidPosition`.
 3. If the difficulty of the source dimension is `peaceful` and `type` is not allowed in peaceful,
-   fail with `commands.summon.failed.peaceful`. G1 skips this step (TRK-DEV-003).
+   fail with `commands.summon.failed.peaceful`. These types of `summon` are not allowed: `zombie`,
+   `husk`, `drowned`, `skeleton`, `stray`, `spider`, `cave_spider`, `creeper`, `zombified_piglin` and
+   `warden`. Each other mob type of `summon` is allowed.
 4. Let `setup` be true when the `<nbt>` node is absent, and false when it is present. Check the
    compound with TRK-SUM-003.
 5. Compute the UUID (TRK-LIFE-002). Make a spawn request of `type` at `pos` in
@@ -426,7 +463,8 @@ for `<entity>`.
 7. Send the success message of TRK-SUM-004. The result is 1.
 
 When `type` is not a mob, step 5 makes the entity of the category of the type. G1 makes only the
-types of TRK-TYPE-002 and TRK-TYPE-005 that are summonable; another type fails with `commands.summon.failed`
+types of TRK-TYPE-002, TRK-TYPE-005 and TRK-TYPE-006 that are summonable, and the wolf, the warden
+and the frog of their documents. Another type fails with `commands.summon.failed`
 (TRK-DEV-005). CMD-EX-022 uses steps 1
 to 6 with `pos` from the source and `setup` true.
 
@@ -518,12 +556,40 @@ Experiment: on a superflat world, run `summon pig 10 -60 10` from the console. R
 
 ### 3.1 First spawn setup
 
-The first spawn setup of a zombified piglin gives a `golden_sword` in the main hand, or a
-`golden_spear` with the chance 1/20. The setup has
-more random parts: baby, left hand, attribute bonuses. `natural-spawning.md` states them.
+**TRK-SUM-008** (`source_suggested_black_box_confirmed`, semantic, fidelity: distribution,
+confidence: high). The first spawn setup of a mob sets these values. Each value is independent of the
+others.
 
-The first spawn setup of a farm animal is `mob-animals.md`, ANIM-SPAWN-001. `summon` without
-`<nbt>` applies it, so TRK-DEV-001 does not apply to these four types.
+| Value | Rule | Types |
+|-------|------|-------|
+| follow range bonus | a permanent modifier `minecraft:random_spawn_bonus` on `follow_range`, with the operation `add_multiplied_base`. The amount is `0.11485 × (u1 − u2)`, with two independent uniform values in `[0, 1)`. A mob that already has a modifier with this identifier does not get a second one. | each mob, except `cave_spider` |
+| left handed | the bit 1 of the mob flags (TRK-DATA-002), true with the probability 0.05 | each mob, except `cave_spider` |
+| the values of the type | the rule below | the types with such a rule |
+
+A `cave_spider` has no first spawn setup. Thus `summon` with the compound `{}` and `summon` without
+`<nbt>` give the same cave spider. A type that this document does not name is not an exception.
+
+These rules state the other values of a type:
+
+- the four farm animals: `mob-animals.md`, ANIM-SPAWN-001;
+- the wolf: `mob-wolf.md`, WOLF-VAR-003;
+- the llama and the trader llama: `mob-llama.md`, LLAMA-SPAWN-001;
+- the warden: `mob-warden.md`, WARDEN-SUM-002;
+- the zombified piglin, the cat, the frog and the types of TRK-TYPE-006: the table of TRK-DEV-001.
+
+These ways of birth apply the setup:
+
+- `summon` without the `nbt` argument;
+- natural spawning, and the spawn of a chunk at its generation;
+- a spawner, and a spawn egg that a player uses on a block.
+
+A breed, a spawn egg that a player uses on an animal of its type, a load and `summon` with `nbt` do not
+apply it. An `axolotl` that comes out of a bucket does not take it either. Without the setup, a mob has
+no follow range bonus and is right handed.
+
+CENTS-E15 of `client-entities.md` summons 200 mobs of each of 22 types. The record is
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`.
+It confirms the two values for `summon`. The other ways of birth have the label `source_suggested`.
 
 ## 4. The viewers of a subject
 
@@ -763,6 +829,49 @@ Experiment: TRK-E8. The entry 15 of a left-handed zombie in attack goes from 6 t
 A client that joins while the zombie has no AI gets 7. The entry of a pig goes from 0 to 1, and back
 to 0. A write of the same value sends nothing. The last sentence about the movement on the client
 comes from the reference alone.
+
+**TRK-DATA-014** (`black_box_confirmed`, wire, confidence: high). Indices 0 to 15 of each type of
+TRK-TYPE-006 are those of TRK-DATA-002. The type artefact gives the index and the serializer of
+the other entries:
+
+| Types | Entries after index 15: index (serializer) |
+|-------|--------------------------------------------|
+| `zombie`, `husk`, `drowned` | 16 to 19 of TRK-DATA-002 |
+| `skeleton` | 16 (8) |
+| `stray` | none |
+| `spider`, `cave_spider`, `iron_golem` | 16 (0) |
+| `creeper` | 16 (1), 17 (8), 18 (8) |
+| `mooshroom` | 16 and 17 of TRK-DATA-006, 18 (1) |
+| `polar_bear` | 16 and 17 of TRK-DATA-006, 18 (8) |
+| `villager` | 16 and 17 of TRK-DATA-006, 18 (1), 19 (18), 20 (8) |
+
+TRK-DATA-002 gives the meaning and the default of the entries 16 to 19 of the zombie types. The
+entry 17 (special type) has no effect, and the game does not change it. TRK-DATA-006 gives the
+entries 16 and 17 of an ageable mob. The other entries have these meanings and defaults.
+
+| Type | Index | Meaning | Default |
+|------|-------|---------|---------|
+| `skeleton` | 16 | the conversion to a stray is in progress | false |
+| `spider`, `cave_spider` | 16 | bit 0: the spider climbs | 0 |
+| `creeper` | 16 | swell direction: −1 when the swell decreases, 1 when it increases | −1 |
+| `creeper` | 17 | the creeper is charged | false |
+| `creeper` | 18 | the creeper is ignited | false |
+| `mooshroom` | 18 | variant: 0 `red`, 1 `brown` | 0 |
+| `polar_bear` | 18 | the bear stands (CENTS-DATA-007) | false |
+| `villager` | 18 | head-shake counter, in ticks. The client shakes the head while it is more than 0 | 0 |
+| `villager` | 19 | villager data: type, profession and level | `plains`, `none`, 1 |
+| `villager` | 20 | the villager data is chosen. A later first spawn setup does not choose the type again | false |
+| `iron_golem` | 16 | bit 0: a player made the golem | 0 |
+
+Provenance of the meanings and the defaults: `source_suggested`. Kind: semantic. Confidence: high.
+
+**TRK-DATA-015** (`black_box_confirmed`, wire, confidence: high). A new mob of TRK-TYPE-006 without the first
+spawn setup has its `max_health` in the entry 9 and the default value in each other entry. Thus its
+`set_entity_data` carries only the entry 9, as TRK-DATA-003 states for a zombified piglin, and it has no
+`set_equipment`. The client draws the default form of the type: an adult with empty hands. TRK-E9 confirms
+the bundle of each type. The bundle of the zombie, the husk and the drowned there also has an
+`update_attributes` with `movement_speed` at the base of the type and no modifier. TRK-DATA-004 states why
+a server can leave it out.
 
 ## 7. Updates
 
@@ -1108,12 +1217,53 @@ an entity that its own player controls.
 
 ### TRK-DEV-001: No first spawn setup
 
-- **Rule:** TRK-SUM-002, step 5.
-- **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type: for a
-  zombified piglin a golden sword or a golden spear, the chance of a baby and of the left hand,
-  and random attribute bonuses.
-- **Visible to the client:** yes. Until `natural-spawning.md` lands, a summoned zombified piglin
-  holds nothing, is never a baby and is never left handed.
+- **Rule:** TRK-SUM-002, step 5, TRK-SUM-008 and ANIM-SPAWN-001, for the types of the table below.
+- **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type. The table
+  lists the setup. Let `D` be the local difficulty factor of the position. It is 0 for a regional
+  difficulty below 2 and 1 above 4. It is linear between them.
+- **Visible to the client:** yes. A summoned mob of the table gets no row of its setup. Thus a mob
+  holds nothing, wears nothing, rides nothing and has no effect. It is an adult of the default form
+  of its type. For example, a wolf has the variant `pale` and the sound variant `classic` in each
+  biome. In each biome, a summoned `pig`, `cow` or `chicken` has the variant `temperate`, a `sheep`
+  has `white` wool, and a `villager` has the type `plains`.
+- **No difference:** the cave spider. It has no setup in the reference: no bonus, no left hand, no
+  rider and no effect.
+
+| Types | Setup of the reference that `summon` does not apply |
+|-------|------------------------------------------------------|
+| `zombie`, `husk`, `drowned`, `zombified_piglin` | a baby with the probability 0.05; the chicken of a baby; the zombie bonuses |
+| `zombie`, `husk` | armor with the probability `0.15 · D`; an item in the main hand with the probability 0.01, or 0.05 on the difficulty `hard`: 1/6 `iron_sword`, 1/6 `iron_spear`, 4/6 `iron_shovel` |
+| `drowned` | an item in the main hand with the probability 0.1: 10/16 `trident`, 6/16 `fishing_rod`; a `nautilus_shell` in the off hand with the probability 0.03, which always drops |
+| `zombified_piglin` | in the main hand a `golden_sword`, or a `golden_spear` with the probability 1/20 |
+| `skeleton`, `stray` | a `bow` in the main hand, always; armor with the probability `0.15 · D`; picks up items with the probability `0.55 · D` |
+| `zombie`, `husk`, `drowned`, `zombified_piglin`, `skeleton`, `stray` | random enchantments on the equipment, with a probability that increases with `D`; on 31 October, with an empty head slot, a `carved_pumpkin` with the probability 0.225 or a `jack_o_lantern` with 0.025 |
+| `spider` | a `skeleton` rider with the probability 1/100, with its own setup; on the difficulty `hard`, with the probability `0.1 · D`, one infinite effect: `speed` 2/5, `strength` 1/5, `regeneration` 1/5, `invisibility` 1/5 |
+| `villager` | the villager type of the biome, and the entry 20 true (TRK-DATA-014) |
+| `pig`, `cow`, `chicken` | the variant of the biome (ANIM-VAR-003). `summon` does apply the sound variant (ANIM-VAR-004) |
+| `sheep` | the wool colour of the climate class (ANIM-VAR-005) |
+| `cat` | a variant from its spawn conditions; a random sound variant |
+| `wolf` | a variant of the biome; a random sound variant (WOLF-VAR-003) |
+| `frog` | a variant of the biome |
+
+The chicken of a baby: with the probability 0.05, the baby rides a chicken near it that has no
+rider. The chicken is within 5 blocks on X and Z and 3 blocks on Y. When no such chicken exists, the
+baby rides nothing. In the other cases, with the probability 0.05, it rides a new chicken.
+
+The zombie bonuses, with each `u` an independent uniform value in `[0, 1)`:
+
+- the mob picks up items with the probability `0.55 · D`;
+- the mob can break doors with the probability `0.1 · D`;
+- the base of the attribute `spawn_reinforcements` is `0.1 · u`, and 0 for a `zombified_piglin`;
+- a bonus of `0.05 · u` on `knockback_resistance`;
+- a modifier `add_multiplied_total` on `follow_range` with the amount `1.5 · u · D`, only when the
+  amount is more than 1;
+- with the probability `0.05 · D`, the mob is a leader. A modifier
+  `add_multiplied_total` with the amount `1 + 3 · u` multiplies its max health by 2 to 5, and it starts
+  with full health. Its `spawn_reinforcements`
+  increases by `0.5 + 0.25 · u`, and it can break doors.
+
+Provenance: `source_suggested` for the setup of the reference; `design` for the deviation. Kind:
+deviation. Confidence: high.
 
 ### TRK-DEV-002: Keys of the `nbt` argument
 
@@ -1123,14 +1273,6 @@ an entity that its own player controls.
 - **This server:** the keys of TRK-SUM-005 load into a farm animal. Each other key fails.
 - **Visible to the client:** yes. A command with a key fails with `commands.summon.failed`, and no
   entity appears. The server never gives a different meaning to a key.
-
-### TRK-DEV-003: No peaceful check
-
-- **Rule:** TRK-SUM-002, step 3.
-- **Reference:** in the difficulty `peaceful`, `summon` of a type that is not allowed in peaceful
-  fails with `commands.summon.failed.peaceful`.
-- **Visible to the client:** yes, only in the difficulty `peaceful`. The server has no difficulty
-  state, so `summon` of a zombified piglin always makes it. The step comes back with the difficulty.
 
 ### TRK-DEV-004: Pairing by distance
 
@@ -1153,7 +1295,7 @@ an entity that its own player controls.
 
 - **Rule:** TRK-SUM-002, the paragraph after step 7.
 - **Reference:** `summon` makes each summonable type.
-- **Visible to the client:** yes. `summon` of a type outside TRK-TYPE-002 and TRK-TYPE-005 fails with
+- **Visible to the client:** yes. `summon` of a type outside the list of TRK-SUM-002 fails with
   `commands.summon.failed`, and no entity appears. Each later type table removes the failure for
   its types.
 
@@ -1262,3 +1404,4 @@ entity packets. The rules cite them as provenance.
 - TRK-E6: summon a piglin that falls in a farm chamber. It gives the fall path of a piglin.
 - TRK-E7: log items, falling blocks, TNT, orbs and projectiles. It gives the tracker of the types that the client simulates.
 - TRK-E8: join a client near a zombie that attacks a villager, and near a pig. Run `data merge` on each with `NoAI:1b`, then with `NoAI:0b`. It gives the "no AI" flag of the entry 15. Recording: the case `entity_data` of `tools/vanilla-server/experiments/mob-without-ai/recording.json`.
+- TRK-E9: summon each type of TRK-TYPE-006 with `{}`, then let the mobs look at a player that moves above and below them. It gives the spawn bundle and the head limits of these types. The input and the record are in `tools/vanilla-server/experiments/land-mobs/`.
