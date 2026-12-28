@@ -14,7 +14,9 @@ pub use concrete_pairs::{
     ConcreteTable, PackConcretePairs,
 };
 pub use fall::{AtLanding, Fall, TickStart};
-pub use falling_block_table::{BREAKS_AFTER_FALL, FallingBlockTable, GRAVITY_BLOCKS};
+pub use falling_block_table::{
+    BREAKS_AFTER_FALL, FallingBlockTable, GRAVITY_BLOCKS, GravityStates,
+};
 pub use landing::{
     Landing, LandingEvent, LandingOutcome, LandingSite, Placement, Replaceable, Silence, Support,
     WaterBeside,

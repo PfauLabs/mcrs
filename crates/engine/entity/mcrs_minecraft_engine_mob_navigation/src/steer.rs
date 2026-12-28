@@ -79,6 +79,7 @@ pub(crate) fn control_input(
             feet_block.flags.intersects(BlockFlags::FLUID),
             MobStateFlags::IN_LIQUID,
         ),
+        (walker.floats, MobStateFlags::FLOATS),
     ];
     ControlInput {
         tick,

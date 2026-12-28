@@ -1,4 +1,3 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use bevy_ecs::message::MessageReader;
@@ -39,7 +38,7 @@ use crate::mind_commands::drop_grudge;
 type AngryMob = (
     Entity,
     &'static EntityUuid,
-    &'static mut Anger,
+    &'static Anger,
     &'static AngerDuration,
     &'static AttackTarget,
 );
@@ -53,7 +52,7 @@ pub(crate) struct UniversalAngerSpread {
 #[derive(SystemParam)]
 pub(crate) struct AngryMobs<'w, 's> {
     time: Res<'w, GameTime>,
-    mobs: Query<'w, 's, (&'static mut Anger, &'static AngerDuration)>,
+    mobs: Query<'w, 's, (&'static Anger, &'static AngerDuration)>,
     commands: Commands<'w, 's>,
 }
 
@@ -62,14 +61,13 @@ impl AngryMobs<'_, '_> {
         let Ok(now) = u64::try_from(self.time.0) else {
             return;
         };
-        let Ok((mut anger, &duration)) = self.mobs.get_mut(mob) else {
+        let Ok((&anger, &duration)) = self.mobs.get(mob) else {
             return;
         };
-        anger.set_if_neq(Anger::at_every_player(
-            now,
-            duration,
-            &KeyedStream::new(&key, now),
-        ));
+        let next = Anger::at_every_player(now, duration, &KeyedStream::new(&key, now));
+        if next != anger {
+            self.commands.entity(mob).try_insert(next);
+        }
         self.commands
             .entity(mob)
             .queue_silenced(|mob: EntityWorldMut| drop_grudge(mob, TargetCause::Anger));
@@ -113,7 +111,7 @@ pub(crate) fn update_anger(
     difficulty: Res<WorldDifficulty>,
     rules: Res<GameRules>,
     candidates: AiCandidates,
-    mut mobs: Query<AngryMob>,
+    mobs: Query<AngryMob>,
     mut commands: Commands,
 ) {
     let Ok(now) = u64::try_from(time.0) else {
@@ -121,7 +119,7 @@ pub(crate) fn update_anger(
     };
     let difficulty = difficulty.difficulty();
     let forgives = rules.is_on(GameRule::ForgiveDeadPlayers);
-    for (mob, key, mut anger, &duration, target) in &mut mobs {
+    for (mob, key, anger, &duration, target) in &mobs {
         let stored = target.get();
         if anger.target.is_none() && anger.end_time.is_none() && stored.is_none() {
             continue;
@@ -146,7 +144,9 @@ pub(crate) fn update_anger(
         };
         let mut next = *anger;
         let update = next.update(now, senses, duration, &KeyedStream::new(key, now));
-        anger.set_if_neq(next);
+        if next != *anger {
+            commands.entity(mob).insert(next);
+        }
         if update == AngerUpdate::Stop {
             commands
                 .entity(mob)

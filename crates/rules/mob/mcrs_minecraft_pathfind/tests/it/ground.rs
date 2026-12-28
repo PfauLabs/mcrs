@@ -8,7 +8,7 @@ use mcrs_minecraft_collision_world::{
 };
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_pathfind::{
-    GroundEvaluator, MalusTable, MobFlags, MobInputs, SearchRegion, SearchScratch,
+    GroundEvaluator, MalusTable, MobInputs, PathFlags, SearchRegion, SearchScratch,
 };
 use mcrs_minecraft_physics_fixtures::{TestFixture, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
@@ -167,7 +167,7 @@ fn nod_001_starts_choose_ground_air_corners_and_the_last_floatable_cell() {
                 inputs = mob(DVec3::new(0.5, 4.2, 0.5));
             }
             Start::Float | Start::Overlap => {
-                inputs.path.flags = inputs.path.flags.union(MobFlags::FLOAT);
+                inputs.path.flags = inputs.path.flags.union(PathFlags::WATER_SURFACE);
                 inputs.in_floatable_fluid = true;
                 if matches!(case.mode, Start::Float) {
                     world.fill(BlockPos::new(0, 1, 0), BlockPos::new(0, 3, 0), BLOCKS.water);
@@ -265,7 +265,7 @@ impl Terrain {
 struct NeighbourCase {
     terrain: Terrain,
     step: f32,
-    flags: MobFlags,
+    flags: PathFlags,
     north: Option<i32>,
 }
 
@@ -304,7 +304,7 @@ fn nod_004_neighbours_on_flat_ground_keep_the_sides_then_the_corners_in_order() 
     let result = NeighbourCase {
         terrain: Terrain::Flat,
         step: 0.6,
-        flags: MobFlags::default(),
+        flags: PathFlags::default(),
         north: Some(1),
     }
     .evaluate();
@@ -335,25 +335,25 @@ fn nod_004_neighbours_climb_steps_up_to_the_step_height() {
         NeighbourCase {
             terrain: Terrain::Step(1),
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: Some(2),
         },
         NeighbourCase {
             terrain: Terrain::Step(2),
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: None,
         },
         NeighbourCase {
             terrain: Terrain::Step(2),
             step: 2.0,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: Some(3),
         },
         NeighbourCase {
             terrain: Terrain::Step(2048),
             step: 2048.0,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: Some(2049),
         },
     ] {
@@ -367,25 +367,25 @@ fn nod_004_neighbours_stop_at_sticky_floors_fences_and_slab_steps() {
         NeighbourCase {
             terrain: Terrain::Sticky,
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: None,
         },
         NeighbourCase {
             terrain: Terrain::Fence,
             step: 1.5,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: None,
         },
         NeighbourCase {
             terrain: Terrain::Fence,
             step: 1.5,
-            flags: MobFlags::default().union(MobFlags::WALK_OVER_FENCES),
+            flags: PathFlags::default().union(PathFlags::WALK_OVER_FENCES),
             north: Some(2),
         },
         NeighbourCase {
             terrain: Terrain::Slab,
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: None,
         },
     ] {
@@ -399,25 +399,25 @@ fn nod_004_neighbours_fall_from_ledges_within_the_fall_limit_and_float_in_water(
         NeighbourCase {
             terrain: Terrain::Ledge(3),
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: Some(1),
         },
         NeighbourCase {
             terrain: Terrain::Ledge(4),
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: None,
         },
         NeighbourCase {
             terrain: Terrain::Water,
             step: 0.6,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
             north: Some(1),
         },
         NeighbourCase {
             terrain: Terrain::Water,
             step: 0.6,
-            flags: MobFlags::default().union(MobFlags::FLOAT),
+            flags: PathFlags::default().union(PathFlags::WATER_SURFACE),
             north: Some(3),
         },
     ] {
@@ -430,7 +430,7 @@ fn nod_004_neighbours_skip_a_corner_beside_a_wall() {
     let result = NeighbourCase {
         terrain: Terrain::Corner,
         step: 0.6,
-        flags: MobFlags::default(),
+        flags: PathFlags::default(),
         north: None,
     }
     .evaluate();
@@ -656,7 +656,7 @@ fn nod_007_diagonals_use_closed_fences_door_types_width_and_lower_sides() {
                 world.set(BlockPos::new(1, 1, 0), fence);
             }
             Sides::Door => {
-                inputs.path.flags = inputs.path.flags.union(MobFlags::OPEN_DOORS);
+                inputs.path.flags = inputs.path.flags.union(PathFlags::CLOSED_DOORS);
                 world.set(BlockPos::new(0, 1, -1), door);
             }
             Sides::Fire => world.set(BlockPos::new(0, 0, -1), fire),

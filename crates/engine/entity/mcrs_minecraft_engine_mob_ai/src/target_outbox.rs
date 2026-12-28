@@ -48,6 +48,10 @@ impl TargetOutbox {
                 TargetGoalKind::Nearest => TargetCause::Nearest,
             },
         };
+        self.push(key, request);
+    }
+
+    pub(crate) fn push(&mut self, key: EntityUuid, request: AttackTargetRequest) {
         self.requests.push((key, self.requests.len(), request));
     }
 
@@ -60,6 +64,24 @@ impl TargetOutbox {
         requests.append(&mut self.requests);
         alerts.write_batch(self.alerts.drain(..));
         spreads.write_batch(self.spreads.drain(..));
+    }
+}
+
+pub(crate) const fn plugin_take(mob: Entity, target: EntityUuid) -> AttackTargetRequest {
+    AttackTargetRequest {
+        mob,
+        target: Some(target),
+        expected: ExpectedTarget::Any,
+        cause: TargetCause::Plugin,
+    }
+}
+
+pub(crate) const fn plugin_release(mob: Entity, target: EntityUuid) -> AttackTargetRequest {
+    AttackTargetRequest {
+        mob,
+        target: None,
+        expected: ExpectedTarget::Stored(Some(target)),
+        cause: TargetCause::Plugin,
     }
 }
 

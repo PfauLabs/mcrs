@@ -140,6 +140,22 @@ The client sees one more number, the entity id in packets. A player gets an odd 
 
 Inside the world of a player you can insert or edit its components. Do not change a player from a system that runs in a different world. A change that crosses worlds is a message or an effect. The vanilla commands `gamemode` and `teleport` do this with command effects, see [Add a command](/docs/en/plugins/commands/).
 
+## Cancel or redirect a teleport of a player
+
+The server triggers `PlayerTeleportChange` from the crate `mcrs_minecraft_engine_player_flow` before it moves a player by a teleport. The `/teleport` command, `Worlds::teleport` and a teleport order from another dimension all take this path. A join, a respawn and a movement correction do not.
+
+Add the observer to the world of each dimension. Set `cancelled` to refuse the teleport. Change `dimension` or `to` to send the player to another place:
+
+```rust
+fn keep_low(mut change: On<PlayerTeleportChange>) {
+    change.to.translation.y = change.to.translation.y.min(64.0);
+}
+```
+
+When you change the destination, the client gets it as an absolute place. The server refuses a destination outside the world, a number that is not finite and a dimension that does not run.
+
+A cancelled player stays where it was, and `/teleport` does not count it. A redirected player is counted, and the answer of the command names the new place. A teleport of a player in another dimension applies later, so the sender does not learn the result: its answer names the requested place even when an observer cancels or redirects the teleport. The later commands of the same tick also see the requested place of that player.
+
 ## Change an attribute
 
 Max health, movement speed and the two interaction ranges that set the reach are attributes of a player. With `VanillaEntityAttributesPlugin` in the server, every player entity has the component `AttributeInstances` from the crate `mcrs_minecraft_entity_attribute`, and it starts with the bases of the player type, because `PlayerAttributesPlugin` registers it as a required component of `Player`. A system or an observer in the world of the player changes an attribute when it triggers `AttributeEdit` from the crate `mcrs_minecraft_engine_mob_attributes`. `AttributeEdit::instance` takes the entity, an `Attribute`, such as `Attribute::MaxHealth`, and an `InstanceEdit`: `SetBase` sets the base value, `Put` adds or replaces a modifier, and `Remove` takes a modifier away by its id. The sprint plugin puts its modifier on movement speed while a player sprints and removes it when the player stops:

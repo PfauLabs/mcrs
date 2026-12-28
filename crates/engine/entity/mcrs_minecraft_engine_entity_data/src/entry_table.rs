@@ -63,6 +63,7 @@ impl EntryRow {
         names: &L,
         scratch: &mut Vec<u8>,
     ) -> Option<ReportedEntry> {
+        let at_default = data == (self.default)();
         let value = data
             .on_wire(names, scratch)
             .inspect_err(|error| {
@@ -78,6 +79,7 @@ impl EntryRow {
                 value,
             },
             restart: self.arrival == Arrival::Restart,
+            at_default,
         })
     }
 

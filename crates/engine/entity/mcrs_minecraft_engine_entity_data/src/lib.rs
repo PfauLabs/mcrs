@@ -1,3 +1,4 @@
+mod anger_value;
 mod armor_stand_values;
 mod display_values;
 mod entity_data_app_ext;

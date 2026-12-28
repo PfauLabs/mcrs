@@ -25,6 +25,7 @@ use mcrs_minecraft_engine_entity_motion::TeleportVelocity;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
+use mcrs_minecraft_engine_mob_navigation::PathOrderRequest;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_tick::PaceEdit;
@@ -736,4 +737,56 @@ fn ord_009_the_last_word_wins_over_each_order_and_waits_while_the_ticks_are_froz
     errands.order(pig, Errands::to([5, 0, 0]), 0);
     errands.steps(5);
     assert_eq!(errands.progress(pig), Some(Progress::Running));
+}
+
+#[derive(Resource, Default)]
+struct Asked(Vec<PathTarget>);
+
+#[test]
+fn an_observer_refuses_or_changes_an_order_before_its_search() {
+    let (first, second) = (Errands::to([12, 0, 0]), Errands::to([0, 0, 12]));
+    let other = Errands::to([-12, 0, 0]);
+    let refused = Progress::Unreachable(PathFailure::Refused);
+    for (redirect, cancel, end, goal) in [
+        (false, false, Progress::Arrived, Some(second)),
+        (true, false, Progress::Arrived, Some(other)),
+        (false, true, refused, None),
+        (true, true, refused, None),
+    ] {
+        let mut errands = Errands::new(1);
+        let world = errands.scene.app.world_mut();
+        world.init_resource::<Asked>();
+        world.add_observer(
+            move |mut request: On<PathOrderRequest>, mut asked: ResMut<Asked>| {
+                asked.0.push(request.order.target);
+                if request.order.target == second {
+                    if redirect {
+                        request.event_mut().order.target = other;
+                    }
+                    request.event_mut().cancelled = cancel;
+                }
+            },
+        );
+        let row = format!("redirect {redirect}, cancel {cancel}");
+        let pig = errands.pig(1, [0, 0, 0]);
+        errands.order(pig, first, 1);
+        errands.steps(10);
+        errands.order(pig, first, 1);
+        errands.steps(1);
+        errands.order(pig, second, 1);
+        errands.step();
+        let asked = &errands.scene.app.world().resource::<Asked>().0;
+        assert_eq!(asked, &[first, second], "{row}");
+        let walk = errands.scene.app.world().get::<PathWalk>(pig).unwrap();
+        assert_eq!(walk.path().is_none(), cancel, "{row}");
+        errands.steps(10);
+        let rest = errands.position(pig);
+        errands.steps(10);
+        assert_eq!(errands.position(pig) == rest, cancel, "{row}");
+        assert_eq!(end_of(&mut errands, pig), end, "{row}");
+        if let Some(PathTarget::Block(goal)) = goal {
+            let off = errands.position(pig).unwrap() - goal.as_dvec3();
+            assert!(off.with_y(0.0).length() < 2.5, "{row}: {off}");
+        }
+    }
 }
