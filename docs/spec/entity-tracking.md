@@ -102,7 +102,7 @@ These subjects are out of scope:
 | Subject | Reason |
 |---------|--------|
 | The first spawn setup of a type (equipment, baby, variant, own bonuses) | TRK-SUM-008 states the values of each mob, and it names the document of each type that has more. TRK-DEV-001 lists what a mob of `summon` does not get. |
-| Keys of the `nbt` argument of `summon` | Out of scope. TRK-DEV-002 records the rejection. |
+| Keys of the `nbt` argument of `summon` | TRK-SUM-003 states the keys that `summon` loads. TRK-DEV-002 records the other keys. |
 | Health changes, damage, death and the death animation | `entity-damage.md`. TRK-LIFE-004 states only the removal. |
 | AI, goals, look control and head turns of a mob | `mob-goals.md`. This document sends the rotations that the row holds. |
 | Save and load of mobs, and the removal of a mob when its column unloads | Out of scope. A row in a section that is not loaded does not tick. |
@@ -129,16 +129,19 @@ data:
 | client tracking range | in columns; 0 means that the server never tracks the type |
 | update interval | in tracker ticks; "none" means no periodic update |
 | summonable | false for a type that `summon` must not make |
+| allowed in peaceful | false for a type that cannot exist in a peaceful world |
 | tracks velocity | true when each update compares the velocity (TRK-UPD-007) |
 | default attributes | the base value of each attribute that an entity of the type has |
 | entity data layout | the entries of section 6, by the chain of the type |
 
-The default values are: client tracking range 5, update interval 3, summonable true, tracks
-velocity true. These types do not track velocity: `player`, `bat`, `wither`, `llama_spit`,
+The default values are: client tracking range 5, update interval 3, summonable true, allowed in
+peaceful true, tracks velocity true. The types `player` and `fishing_bobber` are not summonable.
+These types do not track velocity: `player`, `bat`, `wither`, `llama_spit`,
 `end_crystal`, `evoker_fangs`, `item_frame`, `glow_item_frame`, `leash_knot`, `painting` and
-`cushion`. The type data of the reference has more fields: "allowed in peaceful" and "fire
-immune". TRK-SUM-002 states the types that are not allowed in peaceful. G1 does not read "fire
-immune". G2 adds the fields fire-immune,
+`cushion`. The type artefact
+(`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) states
+"allowed in peaceful" of each type, in its field `allowed_in_peaceful`. The type data has one more
+field, "fire immune". G1 does not read "fire immune". G2 adds the fields fire-immune,
 the base `armor` and the hit kind (`default_attributes` of the fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`); the
 zombified piglin is fire-immune, with the armor 2 and the normal hit kind.
 
@@ -435,8 +438,7 @@ summon                                       require command_level gamemasters
 ```
 
 The argument types are CMD-TIME-004 (`minecraft:resource`), ARG-COORD-003 (`minecraft:vec3`) and
-SNBT-ARG-002 (`minecraft:nbt_compound_tag`, parser id 34, no properties). `VanillaArgument` has
-no variant for `nbt_compound_tag` yet; G1 adds one, with the read of SNBT-ARG-002. The permission
+SNBT-ARG-002 (`minecraft:nbt_compound_tag`, parser id 34, no properties). The permission
 is PERM-LEVEL-001, level `gamemasters`. The client makes the suggestions of
 `minecraft:summonable_entities` itself (CMDP-ARG-002), so the server answers no suggestion request
 for `<entity>`.
@@ -448,37 +450,73 @@ for `<entity>`.
 2. Let `pos` be the value of `<pos>`, or the source position when the node is absent. If the block
    position that contains `pos` is outside the spawnable bounds, fail with
    `commands.summon.invalidPosition`.
-3. If the difficulty of the source dimension is `peaceful` and `type` is not allowed in peaceful,
-   fail with `commands.summon.failed.peaceful`. These types of `summon` are not allowed: `zombie`,
-   `husk`, `drowned`, `skeleton`, `stray`, `spider`, `cave_spider`, `creeper`, `zombified_piglin` and
-   `warden`. Each other mob type of `summon` is allowed.
+3. If the difficulty of the source dimension is `peaceful` and `type` is not allowed in peaceful
+   (TRK-TYPE-001), fail with `commands.summon.failed.peaceful`. This check applies to each
+   summonable type, also to a type that step 6 cannot make.
 4. Let `setup` be true when the `<nbt>` node is absent, and false when it is present. Check the
    compound with TRK-SUM-003.
-5. Compute the UUID (TRK-LIFE-002). Make a spawn request of `type` at `pos` in
-   the source dimension, with no rotation. When `setup` is true, the mob also gets the first spawn
-   setup of its type.
-6. If an entity with the same UUID exists in the dimension, fail with
-   `commands.summon.failed.uuid`. A new UUID of PHY-CMP-013 cannot collide in practice, so G1 does not
-   implement this step.
+5. If the compound gives a `UUID` that an entity in the source dimension has, fail with
+   `commands.summon.failed.uuid`. Fail in the same way for a `UUID` that an earlier `summon` of this
+   tick took.
+6. Take the `UUID` of the compound, or compute a new one (TRK-LIFE-002). Make a spawn request of
+   `type` at `pos` in the source dimension, with no rotation. When `setup` is true, the mob also
+   gets the first spawn setup of its type.
 7. Send the success message of TRK-SUM-004. The result is 1.
 
-When `type` is not a mob, step 5 makes the entity of the category of the type. G1 makes only the
-types of TRK-TYPE-002, TRK-TYPE-005 and TRK-TYPE-006 that are summonable, and the wolf, the warden
-and the frog of their documents. Another type fails with `commands.summon.failed`
-(TRK-DEV-005). CMD-EX-022 uses steps 1
+A command that fails makes no entity. `summon` makes only these types:
+
+- the mob types of TRK-TYPE-002 (not `player`) and of TRK-TYPE-006;
+- the wolf, the warden and the frog, of their documents;
+- `item`, when the compound has the key `Item` (TRK-SUM-003).
+
+Each other summonable type fails with `commands.summon.failed` (TRK-DEV-005). Of the mob types of
+this list, these are not allowed in peaceful: `zombie`, `husk`, `drowned`, `skeleton`, `stray`,
+`spider`, `cave_spider`, `creeper`, `zombified_piglin` and `warden`. CMD-EX-022 uses steps 1
 to 6 with `pos` from the source and `setup` true.
 
-**TRK-SUM-003** (`source_suggested`, semantic, confidence: medium). The compound of `<nbt>` can
-hold no key, except the keys of TRK-SUM-005 for the types that it names, and the keys that the
-specification of a type of TRK-TYPE-005 allows (for example FBK-DAT-004 of `falling-block.md`). A
-compound with another
-key fails with `commands.summon.failed`. TRK-DEV-002 records this. The empty compound `{}` makes the
-mob without the first spawn setup. A compound with a key also makes the mob without the first spawn
-setup.
+**TRK-SUM-003** (`source_suggested`, semantic, confidence: medium). The keys of the compound of
+`<nbt>` depend on the type. The empty compound `{}` makes the mob without the first spawn setup. A
+compound with a key also makes the mob without the first spawn setup. In the two tables, "default"
+means that the value keeps its default and the command continues. "Fails" means
+`commands.summon.failed`. A number is a tag of a numeric kind. A UUID is an int array of four
+elements.
 
-**TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). For the
-types `pig`, `cow`, `sheep` and `chicken`, the compound of `<nbt>` can hold these keys. The values
-have the meaning of `mob-animals.md`, ANIM-SAVE-002.
+A mob type can have these keys:
+
+| Key | Tag | Effect | Another tag |
+|-----|-----|--------|-------------|
+| `UUID` | UUID | the UUID of the mob | default: a new UUID |
+| `NoAI` | byte | a value that is not 0 sets the mob flag "no AI" (index 15, bit 0) | default |
+| `OnGround` | byte | a value that is not 0 sets the on-ground flag of the mob | default |
+| `CustomName` | string | the custom name, as plain text | default |
+| `Tags` | list | the tags of the mob; an element that is not a string has no effect | default |
+| `DeathLootTable` | string, the identifier of a loot table | the loot table of the death of the mob | fails |
+| `DeathLootTableSeed` | number | the seed of the death loot; 0 sets no seed | fails |
+| `PersistenceRequired` | each | no effect | no effect |
+
+A `DeathLootTable` string that names no loot table of the server also fails.
+
+The type `item` can have these keys:
+
+| Key | Tag | Effect | Another tag |
+|-----|-----|--------|-------------|
+| `Item` | compound, a saved item stack | the stack of the item entity; the key is necessary | fails |
+| `Age` | short | the age; default 0 | default |
+| `PickupDelay` | short | the pickup delay; default 0 | default |
+| `Health` | short | the health; default 5 | default |
+| `Owner` | UUID | the owner (`item-entity.md`) | default |
+| `Thrower` | UUID | the thrower | default |
+| `UUID` | UUID | the UUID of the item entity | default: a new UUID |
+
+A `summon` of `item` fails without `<nbt>`, without the key `Item`, and with a stack that the server
+cannot read. Each key that is not in the table of the type fails. TRK-DEV-002 records the
+differences from the reference.
+
+**TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The
+vanilla server loads these keys of `<nbt>` into a `pig`, a `cow`, a `sheep` or a `chicken`. The
+values have the meaning of `mob-animals.md`, ANIM-SAVE-002. Of the keys of this table, `summon`
+of mcrs applies only `NoAI` (TRK-SUM-003). `PersistenceRequired` has no effect, and each other key
+of the table fails with `commands.summon.failed` (TRK-DEV-002).
 
 | Key | Tag | Types | Effect |
 |-----|-----|-------|--------|
@@ -495,9 +533,9 @@ have the meaning of `mob-animals.md`, ANIM-SAVE-002.
 | `EggLayTime` | int | `chicken` | the egg timer |
 | `equipment` | compound with only the key `saddle`, whose value is `{id:"minecraft:saddle"}` | `pig` | the saddle, with the default drop chance |
 
-A value with the wrong tag, or an identifier that is not in its registry, does not change the
-default, as in the reference. A spawn request then carries the entity data values that differ from
-the defaults (TRK-LIFE-002). ANIM-E1 to ANIM-E8 of `mob-animals.md` use these keys on a vanilla
+On the vanilla server, a value with a tag that does not fit, or an identifier that is not in its
+registry, does not change the default. A spawn request carries the entity data values that differ
+from the defaults (TRK-LIFE-002). ANIM-E1 to ANIM-E8 of `mob-animals.md` use these keys on a vanilla
 server.
 
 **TRK-SUM-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A mob of
@@ -505,7 +543,8 @@ server.
 time, and no key stops its increase, except `NoAI:1b`, which stops the AI. These are the effects
 of the key `PersistenceRequired:1b` on a farm animal:
 
-- The save holds the key with the value true.
+- The save holds the key with the value true. `summon` of mcrs does not read the key
+  (TRK-DEV-002).
 - The mob skips the removal steps of the despawn check (AIT-VAN-020). An animal is not removed by
   these steps without the key either (`mob-animals.md`, ANIM-SAVE-001).
 - The goals, the idle time, the entity data, the spawn bundle and the tracking do not change. The
@@ -526,6 +565,10 @@ broadcast flag set. The display name of a mob without a custom name is:
   name;
 - with the insertion: the UUID in its text form with hyphens.
 
+A custom name replaces the translatable text of the type, in the message and in the hover event.
+For an item entity without a custom name, the reference uses the name of the item. mcrs uses
+`entity.minecraft.item` (TRK-DEV-010).
+
 Experiment: as an operator, run `summon minecraft:zombified_piglin ~ ~ ~ {}` and capture the
 `system_chat` packet. Compare its text with the list above.
 
@@ -537,8 +580,8 @@ sequence of many summons, for example 50,000 runs of `summon pig x y z` from the
 - `<pos>` is a `vec3`. An integer x or z gets the centre correction, so `summon pig 10 -60 10`
   puts the pig at `10.5 -60 10.5` (ARG-COORD-003). The y does not change.
 - The new mob has the yaw 0, the pitch 0, the head yaw 0 and the body yaw 0 (TRK-LIFE-003). The
-  first spawn setup does not change the rotation. Only the key `Rotation` of `<nbt>` sets it
-  (TRK-SUM-005).
+  first spawn setup does not change the rotation. On the vanilla server, only the key `Rotation` of
+  `<nbt>` sets it (TRK-SUM-005). mcrs does not load that key (TRK-DEV-002).
 - Two mobs at the same position overlap. The push of `entity-physics.md` separates them from
   their first tick. The game rule `max_entity_cramming` controls the crowd damage
   (`entity-damage.md`, DMG-CRW-001).
@@ -1217,7 +1260,7 @@ an entity that its own player controls.
 
 ### TRK-DEV-001: No first spawn setup
 
-- **Rule:** TRK-SUM-002, step 5, TRK-SUM-008 and ANIM-SPAWN-001, for the types of the table below.
+- **Rule:** TRK-SUM-002, step 6, TRK-SUM-008 and ANIM-SPAWN-001, for the types of the table below.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type. The table
   lists the setup. Let `D` be the local difficulty factor of the position. It is 0 for a regional
   difficulty below 2 and 1 above 4. It is linear between them.
@@ -1228,6 +1271,9 @@ an entity that its own player controls.
   has `white` wool, and a `villager` has the type `plains`.
 - **No difference:** the cave spider. It has no setup in the reference: no bonus, no left hand, no
   rider and no effect.
+- **No difference:** the baby of a farm animal. A `summon` makes a spawn group of one animal
+  (ANIM-SPAWN-002). Thus the first spawn setup never makes a summoned `pig`, `cow`, `sheep` or
+  `chicken` a baby, in the reference and in mcrs.
 
 | Types | Setup of the reference that `summon` does not apply |
 |-------|------------------------------------------------------|
@@ -1267,12 +1313,21 @@ deviation. Confidence: high.
 
 ### TRK-DEV-002: Keys of the `nbt` argument
 
-- **Rule:** TRK-SUM-003.
+- **Rule:** TRK-SUM-003 and TRK-SUM-005.
 - **Reference:** the reference loads each key of the compound into the new entity, and ignores an
-  unknown key.
-- **This server:** the keys of TRK-SUM-005 load into a farm animal. Each other key fails.
-- **Visible to the client:** yes. A command with a key fails with `commands.summon.failed`, and no
-  entity appears. The server never gives a different meaning to a key.
+  unknown key. It also accepts these values:
+  - each number for `NoAI`, `OnGround`, `Age`, `PickupDelay` and `Health`;
+  - each text component for `CustomName`;
+  - a `DeathLootTable` that names no loot table.
+
+  A `DeathLootTableSeed` or a `DeathLootTable` with a tag that does not fit has no effect.
+  `PersistenceRequired` makes the mob persistent.
+- **This server:** only the keys of TRK-SUM-003 load. Of the farm keys of TRK-SUM-005, only `NoAI`
+  has an effect. These keys fail: `Rotation`, `Age`, `AgeLocked`, `InLove`, `variant`,
+  `sound_variant`, `Color`, `Sheared`, `EggLayTime` and `equipment`.
+- **Visible to the client:** yes. A command with a key that does not load fails with
+  `commands.summon.failed`, and no entity appears. A value with a tag that the server does not
+  accept has no effect. For example, `NoAI:1` with an int tag does not stop the AI.
 
 ### TRK-DEV-004: Pairing by distance
 
@@ -1291,13 +1346,15 @@ deviation. Confidence: high.
   is more than 128 × 128, a new player can appear up to 10 ticks late. A client with a view distance
   of less than 8 sees subjects in columns that it does not have (U2).
 
-### TRK-DEV-005: Only the types of the type table
+### TRK-DEV-005: Only the mob types and the item
 
-- **Rule:** TRK-SUM-002, the paragraph after step 7.
-- **Reference:** `summon` makes each summonable type.
-- **Visible to the client:** yes. `summon` of a type outside the list of TRK-SUM-002 fails with
-  `commands.summon.failed`, and no entity appears. Each later type table removes the failure for
-  its types.
+- **Rule:** TRK-SUM-002, step 1 and the list after step 7, and FBK-DAT-004 of `falling-block.md`.
+- **Reference:** `summon` makes each summonable type. `summon` of `fishing_bobber` fails with
+  `entity.not_summonable`.
+- **This server:** only the types of the list of TRK-SUM-002 work. `fishing_bobber` fails with
+  `commands.summon.failed`.
+- **Visible to the client:** yes. `summon` of a type outside the list fails, and no entity appears.
+  Each later type table removes the failure for its types.
 
 ### TRK-DEV-006: A subject at rest sends nothing
 
@@ -1366,6 +1423,19 @@ deviation. Confidence: high.
 - **Bug reference:** `none`.
 - **Test:** a differential test ignores the side of an animal in a full boat. XP-MRG-001 already
   excludes the selection of the orbs that merge.
+
+### TRK-DEV-010: The item of `summon`
+
+- **Rule:** TRK-SUM-003 and TRK-SUM-004.
+- **Reference:** an item entity without a stack is removed at its load. The success message names
+  an item entity by its item.
+- **This server:** `summon` of `item` without a stack fails with `commands.summon.failed`. The
+  success message uses `entity.minecraft.item`.
+- **Reason:** the server makes no item entity without a stack, and the message takes the name of the
+  type.
+- **Visible to the client:** yes. The operator sees these two messages.
+- **Bug reference:** `none`.
+- **Test:** a differential test ignores the name of a summoned item entity in the success message.
 
 ### Known vanilla quirks
 

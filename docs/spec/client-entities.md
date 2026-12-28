@@ -2165,5 +2165,7 @@ Steps:
    and on `x`.
 4. Do the parts "First spawn setup", "Climb" and "Water" of the README.
 
-Result of steps 1 to 3: each box and each eye height is the value of CENTS-RIDE-010. Step 4 confirms
-rules of other documents, and each of those rules names this experiment.
+Result of steps 1 to 3: each box and each eye height is the value of CENTS-RIDE-010. In step 4, the
+part "First spawn setup" confirms TRK-SUM-008 of `entity-tracking.md`. The part "Climb" records the
+velocity of a mob at a wall and in a climbable block. The part "Water" records the velocity of a mob
+in still water.
