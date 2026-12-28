@@ -10,7 +10,7 @@ use mcrs_minecraft_command_coordinate::{
     Coordinates, RotationArgument, RotationValue, Vec3Argument,
 };
 use mcrs_minecraft_command_effects::{
-    AtArgument, Call, CommandOutput, EffectQueue, Feedback, Input, Worlds,
+    AtArgument, Call, CommandOutput, EffectQueue, Feedback, Input, PlayerChangeError, Worlds,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_entity_motion::{
     EntityTeleportRequest, TeleportBodyYaw, TeleportRefusal, TeleportVelocity, entity_dimensions,
 };
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_player_flow::DimensionChangeError;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
@@ -548,11 +549,17 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
         }),
         ..Arrival::absolute(transform)
     };
-    let outcome = worlds.teleport(player, destination, arrival);
-    if let Err(error) = &outcome {
-        tracing::error!(?player, "a teleport did not move its victim: {error}");
+    match worlds.teleport(player, destination, arrival) {
+        Ok(accepted) => Some(accepted.arrival.transform.translation),
+        Err(error @ PlayerChangeError::Change(DimensionChangeError::Cancelled)) => {
+            tracing::debug!(?player, "a teleport did not move its victim: {error}");
+            None
+        }
+        Err(error) => {
+            tracing::error!(?player, "a teleport did not move its victim: {error}");
+            None
+        }
     }
-    outcome.is_ok().then_some(to.position)
 }
 
 fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<DVec3> {

@@ -1,5 +1,5 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{ResMut, Resource, With};
+use bevy_ecs::prelude::{On, ResMut, Resource, With, World};
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_command_reader::IntegerArgument;
@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::OnlinePlayers;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_player_flow::PlayerTeleportChange;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors};
 use mcrs_minecraft_engine_shared::Weather;
@@ -1359,7 +1360,7 @@ fn errors_are_reported_only_outside_a_fork(server: &mut PlayServer, op: Entity) 
 
 fn a_cancelled_command_sends_nothing(server: &mut PlayServer, op: Entity) {
     fn cancel_for_known_players(
-        mut event: bevy_ecs::prelude::On<CommandEvent>,
+        mut event: On<CommandEvent>,
         targets: bevy_ecs::prelude::Res<CommandTargets>,
     ) {
         let event = event.event_mut();
@@ -1785,6 +1786,63 @@ fn the_effects_of_one_run_apply_in_the_order_of_writing_across_effect_types() {
         transform_in(&mut server, overworld, op).translation,
         DVec3::new(7.5, 64.0, 0.5)
     );
+}
+
+#[test]
+fn an_observer_cancels_or_redirects_the_teleport_of_a_player() {
+    const REDIRECT: DVec3 = DVec3::new(3.5, 70.0, 3.5);
+    fn cancel(mut change: On<PlayerTeleportChange>) {
+        change.cancelled = true;
+    }
+    fn redirect(mut change: On<PlayerTeleportChange>) {
+        change.to.arrival =
+            Arrival::absolute(change.to.arrival.transform.with_translation(REDIRECT));
+    }
+    type Observe = fn(&mut World);
+    let cases: [(Observe, Option<DVec3>); 2] = [
+        (
+            |world| {
+                world.add_observer(cancel);
+            },
+            None,
+        ),
+        (
+            |world| {
+                world.add_observer(redirect);
+            },
+            Some(REDIRECT),
+        ),
+    ];
+    for (observe, redirected) in cases {
+        let mut server = start();
+        let (op, _) = server.join(OPERATOR, "Op");
+        let dim = server.dim;
+        let before = transform_in(&mut server, dim, op).translation;
+        observe(server.world_in(dim));
+
+        let packets = command(&mut server, op, "tp @s 1 80 1");
+
+        assert_eq!(
+            transform_in(&mut server, dim, op).translation,
+            redirected.unwrap_or(before)
+        );
+        let sent: Vec<DVec3> = packets
+            .iter()
+            .filter_map(|packet| match packet {
+                PacketPayload::PlayerPosition(position) => Some(position.position),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sent, redirected.into_iter().collect::<Vec<_>>());
+        let answer = match redirected {
+            Some(_) => moved_to(
+                player_display_name("Op", OPERATOR),
+                ["3.500000", "70.000000", "3.500000"],
+            ),
+            None => red(translated("command.failed", &[])),
+        };
+        assert_eq!(chats(&packets), [answer]);
+    }
 }
 
 fn client_tree_of(

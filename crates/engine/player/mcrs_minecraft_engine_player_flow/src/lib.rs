@@ -22,6 +22,6 @@ pub use persistence::{
 pub use player_dimension_change::{check_departure, depart_players, is_own_dimension};
 pub use player_flow_plugin::{InboundPlayerDespawnSet, PlayerFlowPlugin};
 pub use player_order::{
-    DepartureRequests, OrderedPlayer, PlayerOrder, SwingOrder, TeleportOrder, TeleportOrdered,
-    set_game_mode, teleport,
+    DepartureRequests, OrderedPlayer, PlayerOrder, PlayerTeleportChange, SwingOrder, TeleportOrder,
+    TeleportOrdered, set_game_mode, teleport,
 };

@@ -8,4 +8,8 @@ pub enum DimensionChangeError {
     NoArrivalState,
     #[error("the world does not take hits")]
     NoHitQueue,
+    #[error("an observer cancelled the teleport")]
+    Cancelled,
+    #[error("the destination is outside the world or not finite")]
+    InvalidDestination,
 }

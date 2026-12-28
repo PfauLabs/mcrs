@@ -17,7 +17,9 @@ use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension_change::DimensionChangeError;
-use mcrs_minecraft_engine_player_state::{Arrival, ChangeGameMode, PlayerRequest, TeleportSync};
+use mcrs_minecraft_engine_player_state::{
+    Arrival, ChangeGameMode, PlayerRequest, TeleportSync, within_world_bounds,
+};
 use mcrs_minecraft_engine_player_swing::{PlayerSwing, SwingPlayer, SwingSource};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +53,14 @@ impl SwingOrder {
 pub struct TeleportOrder {
     pub to: ResourceKeyBuf<DimensionKey>,
     pub arrival: Arrival,
+}
+
+#[derive(EntityEvent, Clone, Debug, PartialEq)]
+pub struct PlayerTeleportChange {
+    #[event_target]
+    pub player: Entity,
+    pub to: TeleportOrder,
+    pub cancelled: bool,
 }
 
 #[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,7 +116,7 @@ pub fn obey(
     order: PlayerOrder,
 ) -> Result<(), DimensionChangeError> {
     match order {
-        PlayerOrder::Teleport(order) => teleport(world, player, order),
+        PlayerOrder::Teleport(order) => teleport(world, player, order).map(drop),
         PlayerOrder::SetGameMode(mode) => set_game_mode(world, player, mode),
         PlayerOrder::Swing(order) => swing(world, player, order),
         PlayerOrder::Hit(order) => hit(world, player, order),
@@ -116,27 +126,51 @@ pub fn obey(
 pub fn teleport(
     world: &mut World,
     player: Entity,
-    TeleportOrder { to, arrival }: TeleportOrder,
-) -> Result<(), DimensionChangeError> {
+    order: TeleportOrder,
+) -> Result<TeleportOrder, DimensionChangeError> {
     let here = world
         .query_filtered::<&ResourceKeyBuf<DimensionKey>, With<Dimension>>()
         .single(world)
         .map_err(|_| DimensionChangeError::NoDimension)?
-        == &to;
-    if !here {
+        .clone();
+    check_placeable(world, player)?;
+    let mut change = PlayerTeleportChange {
+        player,
+        to: order,
+        cancelled: false,
+    };
+    world.trigger_ref(&mut change);
+    if change.cancelled {
+        return Err(DimensionChangeError::Cancelled);
+    }
+    let order = change.to;
+    let transform = order.arrival.transform;
+    if !(within_world_bounds(transform.translation)
+        && transform.rotation.yaw().is_finite()
+        && transform.rotation.pitch().is_finite())
+    {
+        return Err(DimensionChangeError::InvalidDestination);
+    }
+    check_placeable(world, player)?;
+    if order.to == here {
+        if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
+            requests.cancel(player);
+        }
+        world.write_message(PlayerRequest::place(player, order.arrival.clone()));
+    } else {
         world
             .get_resource_or_init::<DepartureRequests>()
             .set(DepartureRequest {
                 player,
-                to,
-                arrival,
+                to: order.to.clone(),
+                arrival: order.arrival.clone(),
             });
-        world.trigger(TeleportOrdered { player });
-        return Ok(());
     }
-    if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
-        requests.cancel(player);
-    }
+    world.trigger(TeleportOrdered { player });
+    Ok(order)
+}
+
+fn check_placeable(world: &World, player: Entity) -> Result<(), DimensionChangeError> {
     let entity = world
         .get_entity(player)
         .map_err(|_| DimensionChangeError::NoPlayer)?;
@@ -146,8 +180,6 @@ pub fn teleport(
     if !entity.contains::<TeleportSync>() {
         return Err(DimensionChangeError::NoArrivalState);
     }
-    world.write_message(PlayerRequest::place(player, arrival));
-    world.trigger(TeleportOrdered { player });
     Ok(())
 }
 
@@ -221,8 +253,12 @@ pub(crate) fn obey_orders(world: &mut World) {
             tracing::error!(?session, "an order names a player this world does not hold");
             continue;
         };
-        if let Err(error) = obey(world, player, order) {
-            tracing::error!(?session, "an order did not apply: {error}");
+        match obey(world, player, order) {
+            Ok(()) => {}
+            Err(error @ DimensionChangeError::Cancelled) => {
+                tracing::debug!(?session, "an order did not apply: {error}");
+            }
+            Err(error) => tracing::error!(?session, "an order did not apply: {error}"),
         }
     }
 }
