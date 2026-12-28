@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
@@ -32,12 +33,13 @@ use mcrs_minecraft_mob_effect::Effect;
 use mcrs_minecraft_mob_effect::EffectDuration;
 use mcrs_minecraft_mob_effect::EffectFlags;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
 const ATTACKER: u128 = 100;
 const PREY: u128 = 101;
 const HOLDER: u128 = 102;
-const DAMAGE: u32 = 7;
+const DAMAGE: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const SETTLE: u64 = 12;
 
 #[derive(Clone, Copy, Debug)]

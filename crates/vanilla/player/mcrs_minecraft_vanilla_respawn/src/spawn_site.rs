@@ -61,7 +61,7 @@ pub(crate) struct SpawnSite<'w, 's> {
     running: Option<Res<'w, RunningDimensions>>,
     own: Option<Res<'w, DimensionLabel>>,
     default_mode: Option<Res<'w, DefaultGameMode>>,
-    rules: Option<Res<'w, GameRules>>,
+    rules: Res<'w, GameRules>,
     tables: Option<Res<'w, Baked<Tables>>>,
     dimension: Query<
         'w,
@@ -247,10 +247,7 @@ impl SpawnSite<'_, '_> {
     }
 
     fn search_radius(&self) -> u32 {
-        let radius = self
-            .rules
-            .as_deref()
-            .map_or(0, |rules| rules.get(GameRule::RespawnRadius));
+        let radius = self.rules.get(GameRule::RespawnRadius);
         u32::try_from(radius).unwrap_or(0).min(MAX_SEARCH_RADIUS)
     }
 

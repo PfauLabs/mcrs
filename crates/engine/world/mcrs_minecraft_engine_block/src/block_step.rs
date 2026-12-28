@@ -335,7 +335,7 @@ pub(crate) struct StepOutlets<'w, 's> {
 pub(crate) struct DropRolls<'w, D: BlockDrops + Send + Sync + 'static> {
     rules: Option<Res<'w, Baked<BlockDropRules<D>>>>,
     loot: Option<Res<'w, Baked<<D as BlockDrops>::Loot>>>,
-    game_rules: Option<Res<'w, GameRules>>,
+    game_rules: Res<'w, GameRules>,
     seed: Option<Res<'w, WorldSeed>>,
 }
 
@@ -364,7 +364,7 @@ impl<D: BlockDrops + Send + Sync + 'static> DropRolls<'_, D> {
         block_at: F,
         stacks: &'a mut Vec<ItemStack>,
     ) -> impl Iterator<Item = ItemDropped> + use<'a, D, F> {
-        let on = (self.game_rules.as_deref()).is_none_or(|rules| rules.is_on(GameRule::BlockDrops));
+        let on = self.game_rules.is_on(GameRule::BlockDrops);
         if let (true, Some(loot), Some(rules)) = (on, self.loot.as_deref(), self.rules.as_deref()) {
             rules.0.drops(loot, block, block_at, stacks);
         }

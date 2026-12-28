@@ -9,6 +9,7 @@ use bevy_ecs::schedule::common_conditions::{
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::{Air, DamageTypeRules, HurtBy};
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
@@ -104,6 +105,7 @@ pub struct DamagePlugin;
 
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         if !app.is_plugin_added::<MobAttributesPlugin>() {
             app.add_plugins(MobAttributesPlugin);
         }

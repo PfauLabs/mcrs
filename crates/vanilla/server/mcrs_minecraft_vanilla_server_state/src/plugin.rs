@@ -1,6 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
 
@@ -13,6 +14,7 @@ pub struct ServerStatePlugin;
 
 impl Plugin for ServerStatePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         app.add_observer(apply_advance_time_rule);
         app.add_systems(
             FixedUpdate,
