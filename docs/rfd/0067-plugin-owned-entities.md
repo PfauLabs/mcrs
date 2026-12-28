@@ -165,10 +165,9 @@ living type or neither. The default attributes of the game give the class. The c
 depend on the kinds: a horse is a mob for the client, also before a kind for the horse exists.
 
 **One list declares the kinds.** The macro `for_each_entity_kind` holds the names of the types that
-have a kind, in groups. The kind components, `has_kind`, `is_allowed_in_peaceful` and the function
-that inserts the kind all come from that list, so a new kind is one line. A kind of the group
-`monsters` is not allowed in a peaceful world. A spawn request needs a type that has a kind and is a
-mob.
+have a kind, in groups. The kind components, `has_kind` and the function that inserts the kind all
+come from that list, so a new kind is one line. The type table states for each type if a peaceful
+world allows it. A spawn request needs a type that has a kind and is a mob.
 
 **The constants of a type stay functions.** Some callers have a type and no entity: the bake of the
 damage types, the motion row before a spawn, and the client when it loads its models. They call

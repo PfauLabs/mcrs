@@ -27,6 +27,7 @@ struct Type {
     tracking_range_chunks: u32,
     update_interval: u32,
     fire_immune: bool,
+    allowed_in_peaceful: bool,
 }
 
 #[derive(Deserialize)]
@@ -122,6 +123,9 @@ fn generate(types: &str, attributes: &str) -> Result<String, UpdateError> {
     });
     write_column(&mut out, "FIRE_IMMUNE", "bool", &rows, |row| {
         row.fire_immune.to_string()
+    });
+    write_column(&mut out, "ALLOWED_IN_PEACEFUL", "bool", &rows, |row| {
+        row.allowed_in_peaceful.to_string()
     });
     Ok(out)
 }

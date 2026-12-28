@@ -18,9 +18,6 @@ macro_rules! kind {
             BlocksPlacement,
         );
     };
-    (monsters $name:ident) => {
-        kind!(mobs $name);
-    };
     (living $name:ident) => {
         kind!($name: BlocksPlacement,);
     };

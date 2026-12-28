@@ -163,7 +163,7 @@ fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
         let line = format!("summon {} {x} 64 4", kind.as_static_str());
         say(&mut server, operator, &line);
     }
-    let mut packets = say(&mut server, operator, "summon minecraft:ghast 14 64 4");
+    let mut packets = say(&mut server, operator, "summon minecraft:horse 14 64 4");
     packets.extend(server.ticks(operator, 2));
     assert_eq!(
         chats(&packets),
