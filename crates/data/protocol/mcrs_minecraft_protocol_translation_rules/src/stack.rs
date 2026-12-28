@@ -1012,7 +1012,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         }
     }
 
-    pub(crate) fn saved_nbt(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+    pub(crate) fn saved_nbt(
+        &mut self,
+        node: NodeId,
+        nbt: Token<'a>,
+    ) -> Result<SavedNbt, ShapeError> {
         let kind = self.predicate.take().map(Place::Predicate);
         self.saved_in(node, nbt, kind)
     }
