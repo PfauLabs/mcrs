@@ -121,7 +121,7 @@ impl MobTargets<'_, '_> {
         mob: Entity,
         types: &[EntityType],
         range: f64,
-        accepts: impl Fn(&Candidate) -> bool,
+        accepts: impl Fn(Entity, &Candidate) -> bool,
     ) -> Option<EntityUuid> {
         let own = self.candidates.mob(mob, |_, _| true)?;
         let seeker = Seeker {
@@ -141,6 +141,16 @@ impl MobTargets<'_, '_> {
             },
             malus: None,
         };
-        nearest_target(&world, &seeker, types, accepts, &mut self.scratch)
+        nearest_target(
+            &world,
+            &seeker,
+            types,
+            |candidate| {
+                self.candidates
+                    .entity(candidate.key)
+                    .is_some_and(|entity| accepts(entity, candidate))
+            },
+            &mut self.scratch,
+        )
     }
 }

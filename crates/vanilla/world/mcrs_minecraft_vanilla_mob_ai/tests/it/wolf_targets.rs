@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_mob::AttackTargetChange;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
+use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -26,6 +27,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect::Effect;
@@ -33,6 +35,11 @@ use mcrs_minecraft_mob_effect::EffectDuration;
 use mcrs_minecraft_mob_effect::EffectFlags;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_vanilla_mob_ai::ANGRY_PLAYER_TARGET;
+use mcrs_minecraft_vanilla_mob_ai::HURT_BY_TARGET;
+use mcrs_minecraft_vanilla_mob_ai::PREY_TARGET;
+use mcrs_minecraft_vanilla_mob_ai::RESET_UNIVERSAL_ANGER;
+use mcrs_minecraft_vanilla_mob_ai::SKELETON_TARGET;
 use mcrs_minecraft_vanilla_mob_ai::WolfGoals;
 
 const ATTACKER: u128 = 100;
@@ -56,7 +63,7 @@ enum Fate {
     TurnsCreative,
 }
 
-type Change = (Option<EntityUuid>, Option<EntityUuid>, bool);
+type Change = (Option<EntityUuid>, Option<EntityUuid>, TargetCause, bool);
 
 #[derive(Resource, Default)]
 struct Changes(Vec<Change>);
@@ -291,9 +298,20 @@ fn peaceful_forgives_a_player_for_good_and_no_other_mob() {
 }
 
 #[test]
-fn a_wolf_does_not_see_invisible_prey_beyond_two_blocks() {
+fn a_wolf_takes_no_prey_that_it_does_not_see_or_without_its_target_goals() {
     let prey = Some(EntityUuid::from_u128(PREY));
-    for (invisible, expected) in [(false, prey), (true, None)] {
+    let target_goals: &[GoalKey] = &[
+        HURT_BY_TARGET,
+        ANGRY_PLAYER_TARGET,
+        PREY_TARGET,
+        SKELETON_TARGET,
+        RESET_UNIVERSAL_ANGER,
+    ];
+    for (invisible, removed, expected) in [
+        (false, &[][..], prey),
+        (true, &[], None),
+        (false, target_goals, None),
+    ] {
         let mut scene = Scene::new(Attacker::Pig);
         let at = DVec3::new(0.5, f64::from(FLOOR), 4.5);
         let sheep = spawn_mob(&mut scene.scene, PREY, EntityType::Sheep, at);
@@ -313,9 +331,19 @@ fn a_wolf_does_not_see_invisible_prey_beyond_two_blocks() {
                 .entity_mut(sheep)
                 .insert(effects);
         }
+        let world = scene.scene.app.world_mut();
+        for &goal in removed {
+            world.commands().entity(scene.wolves[0]).remove_goal(goal);
+        }
+        world.flush();
         scene.run();
         scene.run();
-        assert_eq!(scene.targets()[0], expected, "invisible {invisible}");
+        assert_eq!(
+            scene.targets()[0],
+            expected,
+            "invisible {invisible}, without {} goals",
+            removed.len()
+        );
     }
 }
 
@@ -327,34 +355,40 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
         Case {
             hunting: false,
             refused: None,
-            changes: vec![(None, attacker, false)],
+            changes: vec![(None, attacker, TargetCause::HurtBy, false)],
             held: [attacker, attacker],
         },
         Case {
             hunting: false,
             refused: attacker,
-            changes: vec![(None, attacker, true)],
+            changes: vec![(None, attacker, TargetCause::HurtBy, true)],
             held: [None, None],
         },
         Case {
             hunting: true,
             refused: None,
-            changes: vec![(None, prey, false), (prey, attacker, false)],
+            changes: vec![
+                (None, prey, TargetCause::Nearest, false),
+                (prey, attacker, TargetCause::HurtBy, false),
+            ],
             held: [attacker, prey],
         },
         Case {
             hunting: true,
             refused: attacker,
-            changes: vec![(None, prey, false), (prey, attacker, true)],
+            changes: vec![
+                (None, prey, TargetCause::Nearest, false),
+                (prey, attacker, TargetCause::HurtBy, true),
+            ],
             held: [prey, prey],
         },
         Case {
             hunting: true,
             refused: prey,
             changes: vec![
-                (None, prey, true),
-                (None, prey, false),
-                (prey, attacker, false),
+                (None, prey, TargetCause::Nearest, true),
+                (None, prey, TargetCause::Nearest, false),
+                (prey, attacker, TargetCause::HurtBy, false),
             ],
             held: [attacker, prey],
         },
@@ -377,11 +411,13 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
                 if change.mob != struck {
                     return;
                 }
-                let first = changes.0.iter().all(|&(_, _, cancelled)| !cancelled);
+                let first = changes.0.iter().all(|&(.., cancelled)| !cancelled);
                 if first && refused.is_some() && change.to == refused {
                     change.event_mut().cancelled = true;
                 }
-                changes.0.push((change.from, change.to, change.cancelled));
+                changes
+                    .0
+                    .push((change.from, change.to, change.cause, change.cancelled));
             },
         );
         scene.run();

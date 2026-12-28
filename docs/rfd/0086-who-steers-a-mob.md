@@ -100,6 +100,11 @@ cancels the change of an invalid target keeps that target in the component. Thus
 target with the same rule in each evaluation. The path search does not test the target. It reads only
 that a target is present, and then it selects the fall limit.
 
+The cause of a request of a goal names the target goal that asks: the hurt-by goal or a nearest
+target goal. The goal states it when it writes its request, also when it stops and clears its
+target. Thus an observer of the change can tell a revenge from a hunt. A mind that writes the
+request itself also states one of the two.
+
 A target goal keeps the target that it asked for. It reads the component at its next evaluation. When
 the two differ, the goal stops: a plugin refused the change, or another writer changed the target.
 The goal does not keep a refused target. A nearest target goal can ask for it again when its interval
@@ -111,7 +116,8 @@ hold the target then, and the goal stops. After an accepted change, the goal doe
 component again. It continues while it can attack and see its candidate.
 
 A refusal of a change is for one time. To keep a mob off a prey for good, a plugin removes the goal
-of the mind and adds its own goal, which gives `MobTargets` its condition.
+of the mind and adds its own goal, which gives `MobTargets` its condition. The names of the target
+goals of the wolf are public for this.
 
 The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take them.
 
@@ -139,7 +145,9 @@ record uses `calm`, which removes each attack target.
 
 A plugin searches for a target with `MobTargets`. The search applies the rules of the nearest
 target goal: the entity types, a condition of the caller, the range, the visibility and the line of
-sight. The goal calls the same function.
+sight. The goal calls the same function. The condition of the caller gets the entity with the
+candidate, so it can read a component of the plugin. A search passes over the entities near the
+mob. Thus the caller chooses how often it searches.
 
 A plugin raises an alert with the message `TargetAlert`. The message has an effect only while the
 mob holds the attacker as its target. The alerts apply in the set `MobSet::Alert`, between

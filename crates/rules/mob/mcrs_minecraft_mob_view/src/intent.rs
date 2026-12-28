@@ -13,19 +13,15 @@ pub struct Intents {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TargetIntent {
-    Set(EntityUuid),
-    Clear,
+pub struct TargetIntent {
+    pub target: Option<EntityUuid>,
+    pub goal: TargetGoalKind,
 }
 
-impl TargetIntent {
-    #[must_use]
-    pub const fn target(self) -> Option<EntityUuid> {
-        match self {
-            Self::Set(target) => Some(target),
-            Self::Clear => None,
-        }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetGoalKind {
+    HurtBy,
+    Nearest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

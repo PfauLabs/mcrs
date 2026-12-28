@@ -6,6 +6,8 @@ use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetGoalKind;
+use mcrs_minecraft_mob_view::TargetIntent;
 
 use crate::alert_mobs::TargetAlert;
 use crate::anger_mobs::UniversalAngerSpread;
@@ -22,7 +24,7 @@ pub(crate) struct TargetOutbox {
 impl TargetOutbox {
     pub(crate) fn post(&mut self, mob: Entity, key: EntityUuid, intents: &Intents) {
         if let Some(intent) = intents.target {
-            self.request(mob, key, intent.target());
+            self.request(mob, key, intent);
         }
         if let Some(alert) = intents.alert {
             self.alerts.push(TargetAlert {
@@ -39,12 +41,15 @@ impl TargetOutbox {
         }
     }
 
-    fn request(&mut self, mob: Entity, key: EntityUuid, target: Option<EntityUuid>) {
+    fn request(&mut self, mob: Entity, key: EntityUuid, intent: TargetIntent) {
         let request = AttackTargetRequest {
             mob,
-            target,
+            target: intent.target,
             expected: ExpectedTarget::Any,
-            cause: TargetCause::Goal,
+            cause: match intent.goal {
+                TargetGoalKind::HurtBy => TargetCause::HurtBy,
+                TargetGoalKind::Nearest => TargetCause::Nearest,
+            },
         };
         self.requests.push((key, self.requests.len(), request));
     }

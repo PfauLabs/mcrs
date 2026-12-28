@@ -37,6 +37,7 @@ const FOLLOW_PRIORITY: u8 = 3;
 const WATCH_ZOMBIES: GoalKey = GoalKey::new("pets:watch_zombies");
 const WATCH_PRIORITY: u8 = 1;
 const WATCH_BLOCKS: f64 = 12.0;
+const SEARCH_TICKS: u32 = 10;
 const NEAR_BLOCKS: f64 = 4.0;
 const REST_TICKS: u8 = 20;
 
@@ -87,7 +88,7 @@ impl Plugin for DimensionPetsPlugin {
         // The set of the systems that give orders to mobs.
         .add_systems(
             FixedUpdate,
-            (follow_player, watch_zombies)
+            (follow_player, watch_zombies.run_if(search_is_due))
                 .in_set(MobSet::Order)
                 .run_if(any_with_component::<Pet>),
         );
@@ -192,6 +193,12 @@ fn follow_player(
     }
 }
 
+// A search passes over the entities near the pet. The caller chooses how often it pays that.
+fn search_is_due(mut ticks: Local<u32>) -> bool {
+    *ticks = (*ticks + 1) % SEARCH_TICKS;
+    *ticks == 0
+}
+
 // The pet takes the nearest zombie that it sees as its attack target, and alerts the other
 // pigs. A pig has no attack, so the debug screens show the result.
 fn watch_zombies(
@@ -204,7 +211,7 @@ fn watch_zombies(
         let current = *pet;
         // The condition of the plugin comes on top of the rules of a vanilla target: the pet
         // ignores a zombie that already hunts.
-        let zombie = targets.nearest(mob, &[EntityType::Zombie], WATCH_BLOCKS, |zombie| {
+        let zombie = targets.nearest(mob, &[EntityType::Zombie], WATCH_BLOCKS, |_, zombie| {
             zombie.attack_target.is_none()
         });
         goals.want(WATCH_ZOMBIES, zombie.is_some());

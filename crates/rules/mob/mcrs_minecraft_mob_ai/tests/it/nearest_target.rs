@@ -27,7 +27,6 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_minecraft_mob_view::TargetIntent;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
@@ -127,7 +126,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
     goal.start(&mut intents);
     intents
         .target
-        .and_then(TargetIntent::target)
+        .and_then(|intent| intent.target)
         .map(|key| key.as_u128())
 }
 

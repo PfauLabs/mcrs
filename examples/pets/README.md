@@ -34,7 +34,7 @@ Walk away to see the difference. To see that a panic is more important than the 
 - gives a path order with `MobGoals::go` and reads its result with `Navigation::progress`;
 - removes a goal of the mind with `remove_goal`;
 - gives one pig its own mind with `set_mind`, built from `IdleGoals` and `IDLE_RULES`;
-- searches for the nearest valid target with `MobTargets::nearest`;
+- searches each 10th tick for the nearest valid target with `MobTargets::nearest`;
 - queues `AttackTargetRequest` and raises an alert with `TargetAlert`;
 - clears only the target that its goal took, with `ExpectedTarget::Stored`.
 

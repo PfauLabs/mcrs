@@ -5,6 +5,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_view::AlertIntent;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetGoalKind;
 
 use crate::Sight;
 use crate::combat_test::combat_test;
@@ -66,7 +67,7 @@ impl HurtByTarget {
                 range: turn.combat.follow_range,
             });
         }
-        self.base.start(attacker, intents);
+        self.base.start(attacker, TargetGoalKind::HurtBy, intents);
     }
 
     pub(crate) fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
@@ -82,6 +83,6 @@ impl HurtByTarget {
         turn: &Turn<'_, W, P>,
         intents: &mut Intents,
     ) {
-        self.base.stop(turn, intents);
+        self.base.stop(turn, TargetGoalKind::HurtBy, intents);
     }
 }

@@ -10,6 +10,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::Part;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetGoalKind;
 
 use crate::Seeker;
 use crate::Sight;
@@ -145,7 +146,7 @@ impl NearestTarget {
     pub fn start(&mut self, intents: &mut Intents) {
         if let Some(found) = self.found.take() {
             self.accepted = false;
-            self.base.start(found, intents);
+            self.base.start(found, TargetGoalKind::Nearest, intents);
         }
     }
 
@@ -173,6 +174,6 @@ impl NearestTarget {
         turn: &Turn<'_, W, P>,
         intents: &mut Intents,
     ) {
-        self.base.stop(turn, intents);
+        self.base.stop(turn, TargetGoalKind::Nearest, intents);
     }
 }
