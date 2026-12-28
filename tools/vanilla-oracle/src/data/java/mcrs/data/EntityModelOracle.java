@@ -114,6 +114,7 @@ public final class EntityModelOracle {
             case "types" -> {
                 units.addProperty("size", "blocks; width, height and eye_height of the standing adult; a baby scales them by its age scale");
                 units.addProperty("update_interval", "ticks between two position updates of the server");
+                units.addProperty("allowed_in_peaceful", "true when the game lets an entity of the type exist in a peaceful world");
                 units.addProperty("data", "entity data entries in index order; wire_type is the type id of the entity data codec");
             }
             case "block_entities" -> {
@@ -265,6 +266,7 @@ public final class EntityModelOracle {
             row.addProperty("update_interval", type.updateInterval());
             row.addProperty("tracking_range_chunks", type.clientTrackingRange());
             row.addProperty("fire_immune", type.fireImmune());
+            row.addProperty("allowed_in_peaceful", type.isAllowedInPeaceful());
             Class<?> leaf = classes.get(type);
             if (leaf == null) {
                 throw new IllegalStateException("no class for " + BuiltInRegistries.ENTITY_TYPE.getKey(type));
