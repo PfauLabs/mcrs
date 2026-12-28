@@ -65,6 +65,7 @@ use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
+use crate::stack_key::MAX_COUNT;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
@@ -1547,14 +1548,14 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn hover_stack(self, item: &ItemHover) -> Result<(), ShapeError> {
-        let id = self.item(item.id.as_str())?;
+        self.item(item.id.as_str())?;
+        if !(1..=MAX_COUNT).contains(&item.count) {
+            return Err(self.bad());
+        }
         let mut out = Vec::new();
         self.map_seed(MapRead::Components, &mut out)
             .deserialize(TagDeserializer(&item.components))
-            .map_err(|_| self.bad())?;
-        let count = Scalar::Int(i64::from(item.count));
-        self.written()
-            .finish_stack(Some(id), Some(count), 0, &mut out)
+            .map_err(|_| self.bad())
     }
 
     fn events(self, text: &Text) -> Result<(), ShapeError> {

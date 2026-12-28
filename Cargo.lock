@@ -9902,7 +9902,6 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_item_stack",
- "mcrs_minecraft_nbt",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
