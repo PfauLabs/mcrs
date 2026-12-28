@@ -440,12 +440,7 @@ pub(crate) fn read_report(root: &Path, protocol: u32) -> Result<Report, KeysErro
             .map_err(|source| KeysError::DeltaParse { path, source })?;
     let predicates = lists
         .remove(PREDICATE_TYPE)
-        .or_else(|| {
-            FORMER_NAMES
-                .iter()
-                .filter(|(name, _)| *name == PREDICATE_TYPE)
-                .find_map(|(_, former)| lists.remove(*former))
-        })
+        .or_else(|| former_name(PREDICATE_TYPE).and_then(|former| lists.remove(former)))
         .unwrap_or_default();
     Ok(lists
         .remove_entry(COMPONENT_TYPE)
@@ -623,6 +618,13 @@ const FORMER_NAMES: [(&str, &str); 1] = [(
     "minecraft:item_sub_predicate_type",
 )];
 
+fn former_name(registry: &str) -> Option<&'static str> {
+    FORMER_NAMES
+        .iter()
+        .find(|(current, _)| *current == registry)
+        .map(|(_, former)| *former)
+}
+
 const NATIVE_TABLES: [&str; 12] = [
     "minecraft:attribute",
     "minecraft:block_entity_type",
@@ -733,10 +735,7 @@ fn history_text(
     let stem = constant_name::identity(registry)?.to_ascii_uppercase();
     let mut out = format!("\nuse {key_order};\n");
     for ProtocolRegistries { protocol, lists } in protocols {
-        let former = FORMER_NAMES
-            .iter()
-            .filter(|(current, _)| *current == registry)
-            .find_map(|(_, former)| lists.get(*former));
+        let former = former_name(registry).and_then(|former| lists.get(former));
         if *protocol == NATIVE_PROTOCOL && !NATIVE_TABLES.contains(&registry) {
             continue;
         }
