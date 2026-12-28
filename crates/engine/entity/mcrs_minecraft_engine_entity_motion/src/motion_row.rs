@@ -1,7 +1,10 @@
+use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, LivingKind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Category;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
 
 #[must_use]
@@ -26,6 +29,12 @@ fn type_row(entity_type: EntityType) -> Option<MotionRow> {
         EntityType::FallingBlock => MotionRow::falling_block(dimensions),
         EntityType::Tnt => MotionRow::primed_tnt(dimensions),
         EntityType::ExperienceOrb => MotionRow::experience_orb(dimensions),
+        EntityType::Spider | EntityType::CaveSpider => MotionRow {
+            climb: ClimbRule::Wall,
+            stuck_ignore: StuckIgnore::One(InsideEffect::Cobweb),
+            head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
+            ..MotionRow::living(Category::Walker, dimensions)
+        },
         _ if LivingKind::of(entity_type).is_some() => MotionRow {
             head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
             ..MotionRow::living(Category::Walker, dimensions)

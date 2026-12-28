@@ -1,5 +1,6 @@
 mod block_action;
 pub mod block_effects;
+mod fluid;
 mod move_entity;
 mod move_outcome;
 mod move_path;
