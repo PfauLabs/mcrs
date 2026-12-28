@@ -123,7 +123,7 @@ The attack target of a mob is the component `AttackTarget`. Queue `AttackTargetR
 
 A search costs a pass over the near entities. You choose the rate of your searches. The pet below searches each 10th tick, and the wish of its goal stays between two searches.
 
-To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and queue the request while that goal runs. The server keeps the target when the goal stops. To clear it, queue a request with no target, and state the target that you took in `expected`. Then the request does not clear a target that another writer set.
+To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and call `goals.want_target(KEY, Some(target))`. The server takes the target when the goal starts and when you change it, with the cause `TargetCause::Plugin`. It clears the target when the goal stops, but not a target that another writer set. `want_target(KEY, None)` ends the wish. When an observer refuses the change, or another writer replaces the target, the goal stops and the server drops the wish. You can wish again. `want_target` does nothing for a goal of the action list or a goal without `target`.
 
 <Example file="examples/pets/src/pets_plugin.rs" from="fn watch_zombies(" title="A pet watches for zombies" />
 

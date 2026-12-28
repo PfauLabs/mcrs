@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use core::mem;
 
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -14,9 +15,12 @@ use crate::GoalBody;
 use crate::GoalEntry;
 use crate::GoalKey;
 use crate::GoalList;
+use crate::GoalSpec;
 use crate::Goals;
 use crate::KeyedGoal;
 use crate::Selector;
+use crate::TakenTarget;
+use crate::Wish;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, Default, PartialEq, Hash)]
@@ -113,26 +117,41 @@ impl MobGoals {
             goal,
             body: GoalBody::System {
                 registration,
-                wanted: false,
+                wish: Wish::Idle,
+                taken: TakenTarget::default(),
+                before: None,
                 order: None,
             },
         };
         self.insert(0, entry).map(|_| ())
     }
 
-    pub fn remove_system_goal(&mut self, key: GoalKey, navigation: Option<&mut Navigation>) {
+    pub fn remove_system_goal(
+        &mut self,
+        key: GoalKey,
+        navigation: Option<&mut Navigation>,
+        release: impl FnMut(EntityUuid),
+    ) {
         let Some(at) = self.system_goal(key) else {
             return;
         };
         if let Some(GoalEntry {
-            body: GoalBody::System {
-                order: Some(id), ..
-            },
+            body:
+                GoalBody::System {
+                    mut taken,
+                    before,
+                    order,
+                    ..
+                },
             ..
         }) = self.take(at)
-            && let Some(navigation) = navigation
         {
-            navigation.end(id);
+            before.into_iter().chain(taken.stop()).for_each(release);
+            if let Some(id) = order
+                && let Some(navigation) = navigation
+            {
+                navigation.end(id);
+            }
         }
     }
 
@@ -147,13 +166,98 @@ impl MobGoals {
     }
 
     pub fn want(&mut self, key: GoalKey, wanted: bool) {
+        let wish = if wanted { Wish::Run } else { Wish::Idle };
+        self.set_wish(key, wish, |_| true);
+    }
+
+    pub fn want_target(&mut self, key: GoalKey, target: Option<EntityUuid>) {
+        let wish = target.map_or(Wish::Idle, Wish::Hold);
+        self.set_wish(key, wish, |spec| {
+            spec.list == GoalList::Target && spec.flags.contains(ControlFlags::TARGET)
+        });
+    }
+
+    fn set_wish(&mut self, key: GoalKey, wish: Wish, takes: impl FnOnce(GoalSpec) -> bool) {
         if let Some(at) = self.system_goal(key)
             && let Some(GoalEntry {
-                body: GoalBody::System { wanted: held, .. },
-                ..
+                goal,
+                body: GoalBody::System { wish: held, .. },
             }) = self.entries.get_mut(at)
+            && takes(goal.spec)
         {
-            *held = wanted;
+            *held = wish;
+        }
+    }
+
+    pub fn drop_lost_wishes(
+        &mut self,
+        stored: Option<EntityUuid>,
+        mut release: impl FnMut(EntityUuid),
+    ) {
+        for entry in &mut self.entries {
+            if let GoalBody::System {
+                wish,
+                taken,
+                before,
+                ..
+            } = &mut entry.body
+            {
+                let previous = before.take();
+                if taken.get().is_some() && !taken.holds(stored) {
+                    *wish = Wish::Idle;
+                    taken.stop();
+                    previous.into_iter().for_each(&mut release);
+                }
+            }
+        }
+    }
+
+    pub fn release_targets(&mut self, release: impl FnMut(EntityUuid)) {
+        self.release_where(Selector::is_running, release);
+    }
+
+    pub fn end_targets(&mut self, release: impl FnMut(EntityUuid)) {
+        self.release_where(|_, _| false, release);
+    }
+
+    fn release_where(
+        &mut self,
+        keeps: impl Fn(&Selector, usize) -> bool,
+        mut release: impl FnMut(EntityUuid),
+    ) {
+        for (at, entry) in self.entries.iter_mut().enumerate() {
+            if let GoalBody::System {
+                wish,
+                taken,
+                before,
+                ..
+            } = &mut entry.body
+                && !(matches!(wish, Wish::Hold(_)) && keeps(&self.selector, at))
+            {
+                before
+                    .take()
+                    .into_iter()
+                    .chain(taken.stop())
+                    .for_each(&mut release);
+            }
+        }
+    }
+
+    pub fn take_targets(&mut self, mut take: impl FnMut(EntityUuid)) {
+        for (at, entry) in self.entries.iter_mut().enumerate() {
+            if let GoalBody::System {
+                wish: Wish::Hold(target),
+                taken,
+                before,
+                ..
+            } = &mut entry.body
+                && self.selector.is_running(at)
+                && taken.get() != Some(*target)
+            {
+                *before = taken.get();
+                taken.start(*target);
+                take(*target);
+            }
         }
     }
 
@@ -318,9 +422,9 @@ impl<G: Goals> ListedGoals<'_, G> {
     fn holds(&mut self, goal: usize, of_mind: impl Fn(&mut G, usize) -> bool) -> bool {
         match self.entries.get(goal) {
             Some(GoalEntry {
-                body: GoalBody::System { wanted, .. },
+                body: GoalBody::System { wish, .. },
                 ..
-            }) => *wanted,
+            }) => *wish != Wish::Idle,
             Some(GoalEntry {
                 goal,
                 body: GoalBody::Mind(index),

@@ -19,6 +19,7 @@ use crate::MobAiPlugin;
 use crate::mind_commands::edit_goals;
 use crate::mind_commands::give_goal_mind;
 use crate::no_mind::NoMind;
+use crate::target_outbox::plugin_release;
 
 pub trait MobGoalAppExt {
     fn add_mob_goal<G: Component>(&mut self, key: GoalKey, spec: GoalSpec) -> &mut Self;
@@ -56,9 +57,13 @@ impl MobGoalAppExt for App {
         })
         .add_observer(
             move |remove: On<Remove<G>>,
-                  mut mobs: Query<(&mut MobGoals, Option<&mut Navigation>)>| {
-                if let Ok((mut goals, navigation)) = mobs.get_mut(remove.event().entity) {
-                    goals.remove_system_goal(key, navigation.map(Mut::into_inner));
+                  mut mobs: Query<(&mut MobGoals, Option<&mut Navigation>)>,
+                  mut commands: Commands| {
+                let mob = remove.event().entity;
+                if let Ok((mut goals, navigation)) = mobs.get_mut(mob) {
+                    goals.remove_system_goal(key, navigation.map(Mut::into_inner), |target| {
+                        commands.queue(plugin_release(mob, target));
+                    });
                 }
             },
         )

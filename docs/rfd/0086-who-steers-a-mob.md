@@ -138,12 +138,18 @@ A death of a player ends the anger of the mobs near the death. This notice has i
 area of an alert has a different meaning, although the two areas have the same height.
 
 A plugin can also hold a target. It registers a goal of the target list with the control `target`, and
-writes the wish of that goal. While the goal runs, the plugin queues `AttackTargetRequest` with the
-cause of a plugin. A goal of the mind with the same or a larger priority number then cannot take the
-target. The server does not clear the target when the goal stops. The plugin queues
-`AttackTargetRequest` with no target, and states the target that its goal took. The command then
-keeps a target that another writer set. A plugin that also wants to remove the anger and the hurt-by
-record uses `calm`, which removes each attack target.
+states the target with `MobGoals::want_target`. The wish and its target are one value. No target
+ends the wish. The server ignores a target for a goal of the action list and for a goal without the
+control `target`. While the goal runs, a goal of the mind with the same or a larger priority number
+cannot take the target.
+
+The server queues `AttackTargetRequest` with the cause of a plugin when the goal starts and when its
+wanted target changes. When the goal stops for any reason, the server clears the target. It states
+the target that the goal took. The command then keeps a target that another writer set. The goal
+reads the component at its next evaluation, as a target goal of a mind does. When the component has
+a different value, the goal stops and the server drops the wish. Thus a refused change does not make
+a request in each tick. The plugin can wish again. A plugin that also wants to remove the anger and
+the hurt-by record uses `calm`, which removes each attack target.
 
 A plugin searches for a target with `MobTargets`. The search applies the rules of the nearest
 target goal: the entity types, a condition of the caller, the range, the visibility and the line of

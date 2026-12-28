@@ -22,8 +22,8 @@ Four pigs stand in front of the spawn point:
 
 **Pet** also watches for zombies. Run `/summon minecraft:zombie ~ ~ ~` near it. When it sees a
 zombie that has no attack target of its own, it takes the zombie as its attack target and alerts
-the other pigs. When it loses the zombie, it clears that target. It keeps a target that another
-writer set. A pig has no attack. The goal `pets:watch_zombies` runs in the debug screen of the
+the other pigs. When it loses the zombie, the server clears that target. A target that another
+writer set stays. A pig has no attack. The goal `pets:watch_zombies` runs in the debug screen of the
 goals while the pig watches a zombie. The screen does not show which zombie that is.
 
 Walk away to see the difference. To see that a panic is more important than the pet goal, run
@@ -37,8 +37,7 @@ Walk away to see the difference. To see that a panic is more important than the 
 - removes a goal of the mind with `remove_goal`;
 - gives one pig its own mind with `set_mind`, built from `IdleGoals` and `IDLE_RULES`;
 - searches each 10th tick for the nearest valid target with `MobTargets::nearest`;
-- queues `AttackTargetRequest` and raises an alert with `TargetAlert`;
-- clears only the target that its goal took, with `ExpectedTarget::Stored`.
+- holds an attack target with `MobGoals::want_target` and raises an alert with `TargetAlert`.
 
 The goals of one mob have priorities: a smaller number wins. The panic of a pig has 1, the pet
 goal has 3 and the stroll has 6.
