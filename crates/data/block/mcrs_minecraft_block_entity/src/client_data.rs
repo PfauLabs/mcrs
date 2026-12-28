@@ -1,10 +1,12 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::SignText;
-use crate::client_form::{Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA};
+use crate::client_form::{
+    Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA, location,
+};
+use crate::sign_text::number;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Fill {
@@ -348,46 +350,6 @@ pub fn has_update_packet(kind: BlockEntityType) -> bool {
     }
 }
 
-enum Number {
-    Whole(i64),
-    Fraction(f64),
-}
-
-fn number(tag: &NbtTag) -> Option<Number> {
-    match tag {
-        NbtTag::Byte(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Short(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Int(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Long(value) => Some(Number::Whole(*value)),
-        NbtTag::Float(value) => Some(Number::Fraction(f64::from(*value))),
-        NbtTag::Double(value) => Some(Number::Fraction(*value)),
-        _ => None,
-    }
-}
-
-impl Number {
-    fn whole(&self) -> i64 {
-        match self {
-            Number::Whole(value) => *value,
-            Number::Fraction(value) => *value as i64,
-        }
-    }
-
-    fn integer(&self, min: i64, max: i64) -> i64 {
-        match self {
-            Number::Whole(value) => *value,
-            Number::Fraction(value) => (value.floor() as i64).clamp(min, max),
-        }
-    }
-
-    fn fraction(&self) -> f64 {
-        match self {
-            Number::Whole(value) => *value as f64,
-            Number::Fraction(value) => *value,
-        }
-    }
-}
-
 impl Fill {
     pub(crate) fn build(self) -> NbtTag {
         match self {
@@ -447,24 +409,6 @@ impl Fill {
     }
 }
 
-fn string_of(tag: &NbtTag) -> Option<&str> {
-    match tag {
-        NbtTag::String(text) => Some(text),
-        _ => None,
-    }
-}
-
-fn located(tag: Option<&NbtTag>) -> NbtTag {
-    let location = tag
-        .and_then(string_of)
-        .and_then(|text| ResourceLocation::read(text).ok());
-    NbtTag::String(
-        location
-            .map(|location| location.to_string())
-            .unwrap_or_default(),
-    )
-}
-
 fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<NbtTag> {
     match rule {
         Rule::Saved => existing,
@@ -481,10 +425,19 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
         }
         Rule::OneOf(choices) => Some(
             existing
-                .filter(|tag| string_of(tag).is_some_and(|text| choices.contains(text)))
+                .filter(|tag| {
+                    tag.extract_string()
+                        .is_some_and(|text| choices.contains(text))
+                })
                 .unwrap_or_else(|| NbtTag::from(choices.default)),
         ),
-        Rule::Location => Some(located(existing.as_ref())),
+        Rule::Location => Some(NbtTag::String(
+            existing
+                .as_ref()
+                .and_then(NbtTag::extract_string)
+                .and_then(location)
+                .unwrap_or_default(),
+        )),
         Rule::Joint => {
             let default = match front {
                 JigsawFront::Vertical => "rollable",
@@ -493,7 +446,8 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
             Some(
                 existing
                     .filter(|tag| {
-                        string_of(tag).is_some_and(|text| ["rollable", "aligned"].contains(&text))
+                        tag.extract_string()
+                            .is_some_and(|text| ["rollable", "aligned"].contains(&text))
                     })
                     .unwrap_or_else(|| NbtTag::from(default)),
             )

@@ -38,9 +38,12 @@ impl From<NbtTag> for SignText {
 
 impl SignText {
     pub(crate) fn read(side: &NbtCompound) -> Self {
-        let Some(messages) = first_readable(side.get("messages")) else {
-            return Self::default();
-        };
+        first_readable(side.get("messages")).map_or_else(Self::default, |messages| {
+            Self::with_messages(side, messages)
+        })
+    }
+
+    fn with_messages(side: &NbtCompound, messages: Box<[Text; 4]>) -> Self {
         Self {
             filtered_messages: side
                 .get("filtered_messages")
@@ -51,7 +54,10 @@ impl SignText {
                 .and_then(NbtTag::extract_string)
                 .and_then(DyeColor::named)
                 .unwrap_or(DyeColor::Black),
-            has_glowing_text: side.get("has_glowing_text").is_some_and(is_set),
+            has_glowing_text: side
+                .get("has_glowing_text")
+                .and_then(number)
+                .is_some_and(|value| value.fraction() != 0.0),
             messages,
         }
     }
@@ -60,8 +66,9 @@ impl SignText {
         let NbtTag::Compound(ref held) = tag else {
             return None;
         };
-        first_readable(held.get("messages"))?;
-        let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&Self::read(held)).ok()?;
+        let messages = first_readable(held.get("messages"))?;
+        let read = Self::with_messages(held, messages);
+        let loaded = mcrs_minecraft_nbt_serde::to_nbt_compound(&read).ok()?;
         let NbtTag::Compound(mut side) = tag else {
             return None;
         };
@@ -156,15 +163,43 @@ fn readable_field(
     shown.then_some((key, value))
 }
 
-fn is_set(tag: &NbtTag) -> bool {
-    match *tag {
-        NbtTag::Byte(value) => value != 0,
-        NbtTag::Short(value) => value != 0,
-        NbtTag::Int(value) => value != 0,
-        NbtTag::Long(value) => value != 0,
-        NbtTag::Float(value) => value != 0.0,
-        NbtTag::Double(value) => value != 0.0,
-        _ => false,
+pub(crate) enum Number {
+    Whole(i64),
+    Fraction(f64),
+}
+
+pub(crate) fn number(tag: &NbtTag) -> Option<Number> {
+    match tag {
+        NbtTag::Byte(value) => Some(Number::Whole(i64::from(*value))),
+        NbtTag::Short(value) => Some(Number::Whole(i64::from(*value))),
+        NbtTag::Int(value) => Some(Number::Whole(i64::from(*value))),
+        NbtTag::Long(value) => Some(Number::Whole(*value)),
+        NbtTag::Float(value) => Some(Number::Fraction(f64::from(*value))),
+        NbtTag::Double(value) => Some(Number::Fraction(*value)),
+        _ => None,
+    }
+}
+
+impl Number {
+    pub(crate) fn whole(&self) -> i64 {
+        match self {
+            Number::Whole(value) => *value,
+            Number::Fraction(value) => *value as i64,
+        }
+    }
+
+    pub(crate) fn integer(&self, min: i64, max: i64) -> i64 {
+        match self {
+            Number::Whole(value) => *value,
+            Number::Fraction(value) => (value.floor() as i64).clamp(min, max),
+        }
+    }
+
+    pub(crate) fn fraction(&self) -> f64 {
+        match self {
+            Number::Whole(value) => *value as f64,
+            Number::Fraction(value) => *value,
+        }
     }
 }
 
