@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
 use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
 use mcrs_minecraft_engine_server::{WorldFolder, runner};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
@@ -58,6 +59,7 @@ impl WorldServer {
         plugins.worlds.world = self.world;
         let mut app = App::new();
         app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
+        app.add_plugins(INERT_BLOCK_TABLES);
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);

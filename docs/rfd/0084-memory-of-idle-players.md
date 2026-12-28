@@ -115,19 +115,28 @@ the grid now, so the message is gone. A dimension with only players has no grid,
 | Feature | Part |
 |---|---|
 | `commands` | the command engine and the commands |
-| `gameplay` | block support and drops, block placement, falling blocks, mob brains, player attacks, deaths and drowning |
+| `gameplay` | the block simulation with block support and drops, block breaking, block placement, falling blocks, mob brains, player attacks, deaths and drowning |
 | `worldgen` | the generators, the structures and the flat worlds; it includes `commands` |
 
 `worldgen` includes `commands`, because the locate command reads the placement of structures.
 
 - A server does not link, load or start a part that is off.
 - A plugin that a server disables stays linked, because the plugin group names its type.
-- Without `gameplay`, the engine uses inert block tables, and the server loads no loot tables.
+- Without `gameplay`, the server loads no loot tables, and no block changes. The plugin group adds
+  neither block rules nor `BlockBreakPlugin`. A user who wants block changes there adds a
+  `BlockTablesPlugin` and `BlockBreakPlugin`.
 - The registries that a client needs do not depend on the features.
 - The command features of the chat crate and of the server state crate are off by default.
   Otherwise a dependency on one of these crates links the commands again.
 
 CI checks the server library with all three features off.
+
+**Superseded**: an earlier version gave each dimension without block rules the inert tables of the
+engine. A dimension now has the block rules that a plugin selects, or no block simulation. Section 9
+gives the reason.
+
+**Superseded**: the plugin group without `gameplay` added inert block tables and `BlockBreakPlugin`,
+so a player could break a block. A small server then paid for a simulation that it did not select.
 
 ### 7. A column version is held as one frame
 
@@ -164,6 +173,85 @@ largest of half the capacity, twice the use and 64 elements. `clear_scratch` of 
 this rule.
 
 A message buffer of Bevy keeps the size of its peak, because Bevy has no function that releases it.
+
+### 9. A plugin that a server leaves out does no work
+
+One plugin adds each part of a dimension world that a server can do without. The crate that owns
+the part owns the plugin. `MinecraftServerPlugins` adds all these plugins, so the default server
+does not change. A server disables a plugin of the group. The server then creates no state for that
+part.
+
+| Plugin | Crate | State that goes with it |
+|---|---|---|
+| `LiveColumnsPlugin` | `mcrs_minecraft_engine_column_streams` | the column tickets of each player and the live columns around the players |
+| `BlockBreakPlugin` | `mcrs_minecraft_engine_block` | the break session and the break progress of each player |
+| `BlockTablesPlugin` | `mcrs_minecraft_engine_block` | the block tables, the block simulation and its queues |
+| `MotionPassPlugin` | `mcrs_minecraft_engine_entity_motion` | the motion pass and its buffers |
+| `PlayerSwingBroadcastPlugin` | `mcrs_minecraft_engine_player` | the swing state of each player and the queue of the swings |
+| `FallDistancePlugin`, `LastMovePlugin` | `mcrs_minecraft_engine_player_state` | the fall distance and the last move of each player |
+| `DimensionAssetsPlugin` | `mcrs_minecraft_engine_server` | the asset server of each dimension |
+| `LightingPlugin` | `mcrs_minecraft_vanilla_light` | the light engine and the copy of the light that the clients hold |
+
+These rules apply:
+
+- The plugin of a feature that moves entities adds `MotionPassPlugin`. No host adds it.
+- The plugin that registers a component owns it. A reader of the fall distance or of the last move
+  adds the owner plugin when no other plugin added it.
+- A save that holds a fall distance gives the component to the player at the join, also without a
+  reader. The next save thus keeps the value.
+- The respawn sets a fall distance to zero when the player has one. It does not add the owner plugin.
+- A plugin that needs another plugin checks this before a world opens. `refuse_start` of
+  `mcrs_minecraft_engine_dimension` logs the names of both plugins and stops the server. Block
+  breaking, block placement and falling blocks need the block simulation. The vanilla swing rules
+  need the swing broadcast. The plugins of the server crate need each other in their order.
+- A plugin adds the other plugin itself only when that plugin has no settings and its work is part of
+  the feature. Examples are the motion pass and the fall distance.
+- `BlockTablesPlugin` without `LiveColumnsPlugin` logs a warning, because no block then ticks. A
+  plugin of a user can hold live columns itself, so this is not an error.
+- The engine always answers a block request of a client. Without a plugin that takes the request,
+  the client gets the state of the block back.
+- A command that writes blocks fails in a dimension without block simulation, and changes nothing.
+  It tells the player that the server has no block simulation.
+- `BlockSimulationConfig` holds all settings of the block simulation. The user is its only writer, so
+  the order of the plugins has no effect.
+- The column store owns `ScheduledTicks`. A dimension without block simulation thus keeps the ticks
+  that a column has in the save. It writes them back when it saves that column.
+
+Without `LiveColumnsPlugin`, the server streams the columns from the store and no player keeps a
+column live. A join still holds the columns of the entry point, because it must find a place there.
+This hold ends in the first tick with the player in the dimension. The release comes after the set
+that applies the column tickets. With `LiveColumnsPlugin`, the ticket of the player is thus applied
+before the hold of the join ends.
+
+A respawn at the world spawn also searches for a place, in the same dimension or after a dimension
+change. This search holds the columns that it reads, as a join does. The search does not depend on
+the ticket of the player. One hold serves all searches of a dimension, and it follows the world
+spawn. It ends one tick after the last search. The ticket of the player is thus applied first here
+also.
+
+The absence of live columns has these results:
+
+- The mobs and the block entities of a saved column do not become entities. They stay in the save.
+- An entity that a plugin spawns exists and the clients see it. The motion pass does not move it,
+  because the pass skips an entity in a section that is not loaded.
+
+A client still sees the block entities of a column, because the column packet carries them.
+
+Without `LightingPlugin`, the save owns the light of a column. These rules apply:
+
+- A column that holds saved light goes out with that light. A column that holds none goes out with
+  full bright light. The two paths, from the store and from the live sections, send the same light.
+- A saved column puts its light on its sections when it lands. A server with the plugin does not do
+  this, because the light engine computes the light of a live column.
+- A block change does not change the light, and no light update goes out. A later viewer of the live
+  column gets the same saved light.
+- A write of a column in which no block changed keeps the light and `isLightOn` of the save. A write
+  of a column in which a block changed has no light and no `isLightOn`. Such a column is full bright
+  after it loads again.
+- The saved light of the eight columns around a changed column stays as it is. Nothing in the save
+  records that a neighbour changed (section "Mass leave").
+
+The example `lobby` of `mcrs_minecraft_server` is the smallest group for a lobby.
 
 ### Result of decisions 7 and 8
 
@@ -225,12 +313,21 @@ changed after the light was stored. A specification must first say when stored l
 - **New crates for the command halves of the chat and server state crates.** A feature gives the
   same result without a new crate.
 - **A separate plugin group for a lobby.** It is a second list of the same plugins.
+- **A field or a Cargo feature that selects a small server.** One switch then controls parts that
+  do not depend on each other. A plugin that a server leaves out needs no switch.
+- **Plugins in the server crate that only add a plugin of the engine.** A user then sees two names
+  for one part.
+- **Inert block tables when no plugin selects the rules.** A server that leaves the block plugins
+  out then still pays for the simulation. It also hides a missing plugin.
+- **The same component registered by each reader.** The component then has no owner.
+- **No asset server in a dimension.** No part of the server reads an asset there. A dimension
+  plugin of a user can read one, so the default group keeps it.
 
 ## What reopens this decision
 
 - A measurement shows that the allocations of an idle connection, when work starts again, cost
   processor time that matters.
-- A server needs one plugin of a part without the other plugins of that part.
+- A server needs one half of a plugin that section 9 lists.
 - A plugin changes a sparse component of most players in each tick, and the access cost shows in
   the tick time.
 

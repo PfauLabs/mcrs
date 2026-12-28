@@ -7,6 +7,7 @@ use crate::support::write_block;
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_block::BlockSimulationConfig;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
@@ -64,8 +65,15 @@ impl World {
             install_registries(app.world_mut(), loot_registries().clone(), blocks, items).unwrap();
         }
         app.insert_resource(test_item_table());
+        app.insert_resource(BlockSimulationConfig {
+            kernel: KernelConfig {
+                chain_limit,
+                ..KernelConfig::default()
+            },
+            ..BlockSimulationConfig::default()
+        });
         app.add_plugins((
-            VanillaBlocksPlugin { chain_limit },
+            VanillaBlocksPlugin,
             VanillaEntityPhysicsPlugin,
             VanillaItemEntityPlugin,
         ));
@@ -300,7 +308,7 @@ fn carpet_column(world: &mut World) -> Vec<BlockStateId> {
 }
 
 #[test]
-fn sim_nbr_004_the_chain_limit_of_the_plugin_stops_a_support_cascade() {
+fn sim_nbr_004_the_chain_limit_of_the_config_stops_a_support_cascade() {
     for (limit, gone) in [
         (ChainLimit::Limited(20), 3),
         (ChainLimit::Unlimited, COLUMN),

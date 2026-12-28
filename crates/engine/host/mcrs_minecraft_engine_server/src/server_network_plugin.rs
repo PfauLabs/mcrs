@@ -1,3 +1,4 @@
+use std::any::type_name;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::num::NonZeroUsize;
 
@@ -5,6 +6,7 @@ use bevy_app::{App, Plugin, SubApp};
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
+use mcrs_minecraft_engine_dimension::refuse_start;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_engine_shared::OnlineMode;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
@@ -20,7 +22,6 @@ use mcrs_minecraft_engine_login::login::{JoinLimits, LoginPlugin, LoginSettings}
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
-use crate::require::require;
 use crate::services_key_fetch::ServicesKeysPlugin;
 
 pub struct ServerNetworkPlugin {
@@ -88,7 +89,10 @@ impl Default for ServerNetworkPlugin {
 
 impl Plugin for ServerNetworkPlugin {
     fn build(&self, app: &mut App) {
-        require::<Self, DimensionWorldsPlugin>(app);
+        if !app.is_plugin_added::<DimensionWorldsPlugin>() {
+            refuse_start(app, self.name(), type_name::<DimensionWorldsPlugin>());
+            return;
+        }
         app.insert_resource(KnownPackOffer(self.offer_known_packs));
         app.add_plugins(NetworkPlugin {
             address: self.bind_address,

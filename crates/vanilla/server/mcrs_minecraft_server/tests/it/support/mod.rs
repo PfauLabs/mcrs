@@ -333,7 +333,7 @@ pub fn capture(
 
 pub fn add_placing_plugins(app: &mut App) {
     app.add_plugins((
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         VanillaBlockPlacePlugin,

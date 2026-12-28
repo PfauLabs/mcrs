@@ -16,3 +16,9 @@ pub struct ColumnRecord {
     pub upgrade_data: UpgradeData,
     pub blending_data: Option<BlendingData>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, bevy_ecs::component::Component)]
+pub(crate) enum SavedLight {
+    Kept { is_light_on: bool },
+    Stale,
+}

@@ -12,6 +12,7 @@ use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_collision_world::sight_clear;
 use mcrs_minecraft_engine_entity_motion::takes_step;
 use mcrs_minecraft_engine_section::DimensionView;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::Unavailable;
@@ -63,6 +64,17 @@ impl<'a> MobBlocks<'a> {
 
     pub(crate) fn holds(&self, at: BlockPos, flags: BlockFlags) -> bool {
         self.state(at).flags.intersects(flags)
+    }
+
+    pub(crate) fn is_loaded_at(&self, position: DVec3) -> bool {
+        !matches!(
+            self.blocks.block(BlockPos::from(position)),
+            Err(Unavailable::Unloaded | Unavailable::Foreign)
+        )
+    }
+
+    pub(crate) fn lets_update_path(&self, state: &BodyState) -> bool {
+        state.flags.on_ground || self.holds(BlockPos::from(state.position), BlockFlags::FLUID)
     }
 
     pub(crate) fn floor_level(&self, at: BlockPos) -> Option<f64> {

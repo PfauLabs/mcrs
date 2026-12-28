@@ -67,7 +67,6 @@ impl Walker {
                 Some(&mut path([target])),
                 &self.input,
                 |_| false,
-                |_| false,
             );
         }
     }

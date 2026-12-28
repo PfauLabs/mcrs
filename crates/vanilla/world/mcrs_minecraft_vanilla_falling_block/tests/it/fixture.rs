@@ -22,10 +22,9 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
-use mcrs_minecraft_engine_block::BlockTablesPlugin;
-use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_block_update::FallRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_columns::ScheduledTicks;
 use mcrs_minecraft_engine_dimension::{
     Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter, InDimension,
 };
@@ -33,6 +32,7 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
+use mcrs_minecraft_engine_physics_fixtures::{INERT_BLOCK_TABLES, InertBlocks};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
     reconcile_columns,
@@ -114,6 +114,7 @@ pub fn app(settings: Settings) -> App {
         .init_resource::<GameTime>()
         .add_message::<OutboundPlayerPacket>()
         .init_resource::<BirthClock>()
+        .init_resource::<ScheduledTicks>()
         .insert_resource(test_item_table())
         .add_plugins((
             DimensionPlugin,
@@ -121,7 +122,7 @@ pub fn app(settings: Settings) -> App {
             EntityMotionPlugin,
             EntityMotionReplicationPlugin,
             ItemEntityPlugin,
-            BlockTablesPlugin::INERT,
+            INERT_BLOCK_TABLES,
             BlockSimulationPlugin::<InertBlocks, InertBlocks>::default(),
             FallingBlockPlugin {
                 settings,

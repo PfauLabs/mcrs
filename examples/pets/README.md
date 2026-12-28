@@ -42,6 +42,9 @@ Walk away to see the difference. To see that a panic is more important than the 
 No mob walks to a block more than 16 blocks from the spawn point. `src/pasture_plugin.rs` changes
 such an order in `PathOrderRequest`, and the mob walks to the spawn point.
 
+`src/scout_plugin.rs` asks for each mob that can walk whether it has a way to the spawn point. It
+sends a `PathQuery` and logs the `PathAnswer`. No mob moves for this.
+
 The goals of one mob have priorities: a smaller number wins. The panic of a pig has 1, the pet
 goal has 3 and the stroll has 6.
 The zombie watch is in the list of target goals, so it does not compete with these goals.

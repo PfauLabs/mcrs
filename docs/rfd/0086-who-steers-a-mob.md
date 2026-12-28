@@ -101,6 +101,15 @@ UUIDs. It runs only while an observer of the event exists. Orders belong in `Mob
 `MobSet::Override`: an order that is written after the check is not checked.
 An order that the observer itself gives is not checked.
 
+### A plugin can ask for a path without a walk
+
+A query is an entity with `PathQuery`, and the answer is the component `PathAnswer` on it. A query is
+not an order. It takes no order from the orderer of the mob, asks no observer and records no trace.
+Thus a plugin can test a way while another orderer drives the mob. A query is an entity and not a
+component of the mob, so two plugins can ask about one mob, and each one owns its answer. An observer
+of `On<Add<PathAnswer>>` reads the answer without polling. The answer uses the search of a walk, and
+the walks take the node budget first.
+
 ### The attack target is a component, not a part of the mind
 
 The attack target of a mob is the component `AttackTarget`. Each mob has the component, because

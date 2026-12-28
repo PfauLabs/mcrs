@@ -36,6 +36,26 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
 
+pub struct FallDistancePlugin;
+
+impl Plugin for FallDistancePlugin {
+    fn build(&self, app: &mut bevy_app::App) {
+        if let Err(error) = app.try_register_required_components::<Player, FallDistance>() {
+            tracing::error!("a player does not require its fall distance: {error}");
+        }
+    }
+}
+
+pub struct LastMovePlugin;
+
+impl Plugin for LastMovePlugin {
+    fn build(&self, app: &mut bevy_app::App) {
+        if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
+            tracing::error!("a player does not require its last movement: {error}");
+        }
+    }
+}
+
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct LastMove {
     horizontal_sq: f64,
@@ -64,12 +84,6 @@ impl Plugin for MovementPlugin {
         app.add_message::<LevelLoadStarts>();
         if let Err(error) = app.try_register_required_components::<Player, OnGround>() {
             tracing::error!("a player does not require its on-ground flag: {error}");
-        }
-        if let Err(error) = app.try_register_required_components::<Player, FallDistance>() {
-            tracing::error!("a player does not require its fall distance: {error}");
-        }
-        if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
-            tracing::error!("a player does not require its last movement: {error}");
         }
         app.configure_sets(
             FixedPreUpdate,
@@ -218,7 +232,7 @@ type MovingPlayer = (
     &'static mut Transform,
     &'static mut OnGround,
     Option<&'static mut LastMove>,
-    &'static mut FallDistance,
+    Option<&'static mut FallDistance>,
     Option<&'static PlayerFlying>,
 );
 
@@ -258,7 +272,7 @@ impl MovingPlayers<'_, '_> {
         if self.answer_pending_teleport(player, movement.look) {
             return;
         }
-        let Ok((_, mut state, mut transform, mut on_ground, last_move, mut fall_distance, flying)) =
+        let Ok((_, mut state, mut transform, mut on_ground, last_move, fall_distance, flying)) =
             self.players.get_mut(player)
         else {
             return;
@@ -276,13 +290,15 @@ impl MovingPlayers<'_, '_> {
             transform.set_if_neq(transform.with_rotation(look));
         }
         on_ground.set_if_neq(movement.on_ground);
-        let stops_fall = on_ground.0 || delta.y > 0.0 || flying.is_some_and(|flying| flying.0);
-        let next = if stops_fall {
-            0.0
-        } else {
-            fall_distance.0 - delta.y
-        };
-        fall_distance.set_if_neq(FallDistance(next));
+        if let Some(mut fall_distance) = fall_distance {
+            let stops_fall = on_ground.0 || delta.y > 0.0 || flying.is_some_and(|flying| flying.0);
+            let next = if stops_fall {
+                0.0
+            } else {
+                fall_distance.0 - delta.y
+            };
+            fall_distance.set_if_neq(FallDistance(next));
+        }
         state.client_moved_to(*transform);
     }
 }

@@ -435,7 +435,7 @@ fn plc_rep_001_a_server_without_the_placement_plugin_places_nothing() {
     let mut app = host_app::make_host_app();
     app.insert_resource(stone_items());
     app.add_plugins((
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
     ));

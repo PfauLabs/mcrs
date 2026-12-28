@@ -456,7 +456,8 @@ The author did not build this step. The rules above apply to it.
   `publish_player_swings.rs` of the remainder, and `PlayerTrackerPlugin` registers them as it
   does today. `PendingPlayerSwings` becomes public with the methods `is_empty` and `drain`.
   `PlayerTrackerPlugin` still adds the resource: without the replication no system drains
-  the queue.
+  the queue. **Superseded** by section 9 of [RFD 84](0084-memory-of-idle-players.md):
+  `PlayerSwingBroadcastPlugin` adds the start, the queue and the replication of a swing.
 - **The flow.** `PlayerFlowPlugin` is new, in `player_flow_plugin.rs`. It registers each system
   and each observer of the flow that `DimPlayerPlugin` registers today, with the same order:
   the join chain with the two op level systems in `AnnounceOpLevel`,

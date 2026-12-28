@@ -191,11 +191,11 @@ app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlock
     });
 ```
 
-To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
+To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world has no block simulation: no block changes, and the plugins that break, place or drop blocks refuse to start. The default methods of `BlockBehaviour` and `BlockDrops` do nothing, so two empty implementations give inert blocks: they drop nothing, and a block that loses its support stays. If you add more than one `BlockTablesPlugin`, the last one selects the rules. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
 
 ## Bound the neighbour-update chain
 
-`VanillaBlocksPlugin.chain_limit` sets the maximum number of requests in one neighbour-update chain. Its type is `mcrs_minecraft_simulation::ChainLimit`: `Limited(n)` sets a bound, and `Unlimited` removes it. The default is 1 000 000. Set the member through the plugin group builder with `.set(VanillaBlocksPlugin { chain_limit })`. A server regression checks a support cascade with a small bound and with no bound.[^pr1080]
+`BlockSimulationConfig` of `mcrs_minecraft_engine_block` is the resource with the settings of the block simulation. Its field `kernel.chain_limit` sets the maximum number of requests in one neighbour-update chain. Its type is `mcrs_minecraft_simulation::ChainLimit`: `Limited(n)` sets a bound, and `Unlimited` removes it. The default is 1 000 000. Insert the resource on the server app, before or after the plugins. The field `random_tick_speed` of the same resource sets the number of random ticks. A dimension world copies the resource when it opens. A server regression checks a support cascade with a small bound and with no bound.[^pr1080]
 
 ## Falling blocks: a request and two review sets
 

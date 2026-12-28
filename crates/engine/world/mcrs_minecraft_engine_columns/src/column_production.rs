@@ -5,7 +5,7 @@ use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::ChunkVersion;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_block_update::BlockChange;
-use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LightGated};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_session::ChunkTrackingView;
@@ -35,6 +35,12 @@ pub struct ColumnProduction {
 pub(crate) enum Lights {
     Yes,
     No,
+}
+
+impl Lights {
+    pub(crate) fn behind(gate: Option<&LightGated>) -> Self {
+        gate.map_or(Self::No, |_| Self::Yes)
+    }
 }
 
 impl ColumnProduction {
@@ -377,10 +383,11 @@ impl ColumnProduction {
                 self.fetch(column, None, store);
                 continue;
             };
-            if let Some(stored) = index
-                .get(&column)
-                .and_then(|slot| snapshots.take_unlit(slot.entity))
-            {
+            let stored = index.get(&column).and_then(|slot| match lights {
+                Lights::Yes => snapshots.take_unlit(slot.entity),
+                Lights::No => snapshots.take(slot.entity),
+            });
+            if let Some(stored) = stored {
                 self.arrive(column, stored, Source::Dimension, lights);
             }
         }
