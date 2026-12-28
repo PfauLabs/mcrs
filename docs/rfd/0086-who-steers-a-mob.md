@@ -54,8 +54,9 @@ surface of water and fences. A mob without the component passes open doors only.
 the path, not the body. No goal opens a door or keeps a mob afloat. A plugin that sets these flags
 does that work itself.
 
-The flags act at the next search, the same as the path costs (PATH-MAL-002). A change does not start
-a search, so no system watches the component.
+The flags act at the next search, the same as the path costs (PATH-MAL-002). `WATER_SURFACE` also acts
+on the walk along the path, in each tick (PATH-FOL-001). A change does not start a search, so no system
+watches the component.
 
 ### The goal selector is the only arbiter
 

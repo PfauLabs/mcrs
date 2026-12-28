@@ -249,13 +249,13 @@ The component `PathFlags` of `mcrs_minecraft_pathfind` says which ways the path 
 | `PASS_DOORS` | Goes through an open door. Without the flag, an open door blocks |
 | `CLOSED_DOORS` | Goes through a closed wooden door, together with `PASS_DOORS`. The mob does not open the door: it walks against it unless your plugin opens it |
 | `WATER_SURFACE` | Stays on the surface of water, not on the bottom. The mob does not stay afloat by itself: your plugin must hold it up |
-| `WALK_OVER_FENCES` | Accepts a node on top of a fence |
+| `WALK_OVER_FENCES` | Accepts a node on top of a fence. From level ground, the mob also needs a step height of 1.5 or more |
 
 ```rust
 commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS));
 ```
 
-The next search reads the new flags. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.
+The next search reads the new flags. The walk along a path also reads `WATER_SURFACE`, in each tick. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.
 
 The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
 

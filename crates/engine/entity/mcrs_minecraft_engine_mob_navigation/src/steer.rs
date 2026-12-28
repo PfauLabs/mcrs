@@ -11,7 +11,6 @@ use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::WantedRotation;
-use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
@@ -80,10 +79,7 @@ pub(crate) fn control_input(
             feet_block.flags.intersects(BlockFlags::FLUID),
             MobStateFlags::IN_LIQUID,
         ),
-        (
-            walker.path_flags.contains(PathFlags::WATER_SURFACE),
-            MobStateFlags::CAN_FLOAT,
-        ),
+        (walker.floats, MobStateFlags::FLOATS),
     ];
     ControlInput {
         tick,
