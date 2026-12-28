@@ -7162,7 +7162,6 @@ dependencies = [
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
- "mcrs_voxel",
 ]
 
 [[package]]
@@ -7942,6 +7941,7 @@ dependencies = [
  "bevy_app",
  "bevy_derive",
  "bevy_ecs",
+ "bevy_math",
  "criterion",
  "mcrs_minecraft_block_behaviour",
  "mcrs_minecraft_block_entity",

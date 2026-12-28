@@ -15,6 +15,7 @@ mcrs_minecraft_numeric.workspace = true
 bevy_app.workspace = true
 bevy_derive.workspace = true
 bevy_ecs.workspace = true
+bevy_math.workspace = true
 mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
