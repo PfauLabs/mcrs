@@ -221,7 +221,6 @@ impl World {
             uuid: Uuid::from_u128(u128::from(subject.0)),
             pose,
             spawn_profile: None,
-            attributes: Vec::new(),
             entries: PlayerEntries::default(),
             held: EntryBytes::default(),
         };

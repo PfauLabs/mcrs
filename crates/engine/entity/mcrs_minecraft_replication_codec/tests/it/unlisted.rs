@@ -50,7 +50,6 @@ fn spawn(raw: u32, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<Replica
                     look: Look::default(),
                 },
                 spawn_profile,
-                attributes: Vec::new(),
                 entries: PlayerEntries::default(),
                 held: EntryBytes::default(),
             })

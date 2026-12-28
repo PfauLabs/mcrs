@@ -50,6 +50,7 @@ impl Plugin for PlayerTrackerPlugin {
                     ParamBuilder,
                     ParamBuilder,
                     ParamBuilder,
+                    ParamBuilder,
                 )
                     .build_system(publish_player_spawns)
                     .run_if(any_match_filter::<UnreplicatedPlayer>)

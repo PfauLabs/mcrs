@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, TileEvents};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_replication::{
@@ -46,38 +46,45 @@ pub(crate) fn publish_player_data(
     listed: ListedNames,
     mut entered: Local<EntityHashSet>,
     mut scratch: Local<Vec<u8>>,
+    mut changed: Local<Vec<u8>>,
+    mut own: Local<Vec<u8>>,
 ) {
     let names = listed.get();
     entered.clear();
     entered.extend(entries.read().map(|entry| entry.player));
     for (&Owner(session), _, entity) in players.iter_many(&*entered).flatten() {
-        let held = table.held_entries(EntityType::Player, &entity, &names, &mut scratch);
-        send_own_data(
-            &mut writer,
-            session,
-            &encoded(held.filter(own_client_reads)),
-        );
+        own.clear();
+        for reported in table
+            .held_entries(EntityType::Player, &entity, &names, &mut scratch)
+            .filter(own_client_reads)
+        {
+            append(&mut own, &reported);
+        }
+        send_own_data(&mut writer, session, &own);
     }
     changes.take_by_entity(|player, changes| {
         let Ok((&Owner(session), replicated, entity)) = players.get(player) else {
             return;
         };
-        let mut own = EntryBytes::default();
-        let mut changed = EntryBytes::default();
+        own.clear();
+        changed.clear();
         for reported in
             table.changed_entries(EntityType::Player, &entity, changes, &names, &mut scratch)
         {
-            push(&mut changed, &reported);
+            append(&mut changed, &reported);
             if own_client_reads(&reported) {
-                push(&mut own, &reported);
+                append(&mut own, &reported);
             }
         }
         if let (Some(events), Some(replicated)) = (events.as_deref_mut(), replicated) {
-            let held = held_by_viewers(&table, &entity, &listed, &mut scratch);
+            let report = PlayerEntryReport {
+                changed: EntryBytes::copy_of(changed.as_slice()),
+                held: held_by_viewers(&table, &entity, &listed, &mut scratch, &mut changed),
+            };
             events.push(
                 replicated.tile,
                 replicated.id,
-                EntityEvent::Data(PlayerData::Reported(PlayerEntryReport { changed, held }).into()),
+                EntityEvent::Data(PlayerData::Reported(report).into()),
             );
         }
         if !entered.contains(&player) {
@@ -91,29 +98,27 @@ pub(crate) fn held_by_viewers(
     player: &FilteredEntityRef<'_, '_>,
     listed: &ListedNames,
     scratch: &mut Vec<u8>,
+    bytes: &mut Vec<u8>,
 ) -> EntryBytes {
     let names = listed.get();
-    encoded(
-        table
-            .held_entries(EntityType::Player, player, &names, scratch)
-            .filter(|reported| !reported.at_default),
-    )
+    bytes.clear();
+    for reported in table
+        .held_entries(EntityType::Player, player, &names, scratch)
+        .filter(|reported| !reported.at_default)
+    {
+        append(bytes, &reported);
+    }
+    EntryBytes::copy_of(bytes.as_slice())
 }
 
 fn own_client_reads(reported: &ReportedEntry) -> bool {
     reported.entry.index != POSE
 }
 
-fn encoded(entries: impl Iterator<Item = ReportedEntry>) -> EntryBytes {
-    let mut bytes = EntryBytes::default();
-    for reported in entries {
-        push(&mut bytes, &reported);
-    }
-    bytes
-}
-
-fn push(bytes: &mut EntryBytes, reported: &ReportedEntry) {
-    if let Err(error) = bytes.push(&reported.entry) {
+fn append(bytes: &mut Vec<u8>, reported: &ReportedEntry) {
+    let start = bytes.len();
+    if let Err(error) = reported.entry.encode(&mut *bytes) {
+        bytes.truncate(start);
         tracing::warn!(
             index = reported.entry.index,
             "an entity value of a player did not encode: {error}"
@@ -124,9 +129,10 @@ fn push(bytes: &mut EntryBytes, reported: &ReportedEntry) {
 fn send_own_data(
     writer: &mut MessageWriter<OutboundPlayerPacket>,
     session: PlayerSession,
-    entries: &EntryBytes,
+    entries: &[u8],
 ) {
-    if let Some(packet) = EntityDataRecord::of(VarInt(player_network_id(session)), entries) {
+    let entries = EntryBytes::copy_of(entries);
+    if let Some(packet) = EntityDataRecord::of(VarInt(player_network_id(session)), &entries) {
         send_own_entity_state(writer, session, &packet, "player data");
     }
 }

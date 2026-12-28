@@ -99,6 +99,8 @@ impl Plugin for DimPlayerPlugin {
                 ParamBuilder,
                 ParamBuilder,
                 ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
             )
                 .build_system(publish_player_data)
                 .run_if(player_entries_changed.or_else(on_message::<PlayerEnteredWorld>))

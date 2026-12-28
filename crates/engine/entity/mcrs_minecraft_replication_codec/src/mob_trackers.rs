@@ -68,10 +68,7 @@ impl MobTrackers {
                 uuid: spawn.uuid,
                 spawn_data,
                 tracker: MobTracker::new(spawn, entries, tick),
-                attributes: SubjectAttributes::with_stored(
-                    attribute_bases(spawn.entity_type),
-                    Vec::new(),
-                ),
+                attributes: SubjectAttributes::new(attribute_bases(spawn.entity_type)),
                 bounced_at: None,
             },
         );

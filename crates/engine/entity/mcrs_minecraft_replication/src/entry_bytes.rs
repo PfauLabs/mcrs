@@ -1,6 +1,3 @@
-use mcrs_minecraft_protocol::{Encode, Result};
-use mcrs_minecraft_protocol_field::entity::MetadataEntry;
-
 const INLINE_BYTES: usize = 22;
 
 #[derive(Clone, Debug)]
@@ -44,19 +41,18 @@ impl EntryBytes {
         }
     }
 
-    pub fn push(&mut self, entry: &MetadataEntry<'_>) -> Result<()> {
-        if let Storage::Inline { length, bytes } = &mut self.0
-            && let Some(mut free) = bytes.get_mut(usize::from(*length)..)
-        {
-            let before = free.len();
-            if entry.encode(&mut free).is_ok() {
-                *length = length.saturating_add((before - free.len()) as u8);
-                return Ok(());
+    #[must_use]
+    pub fn copy_of(entries: &[u8]) -> Self {
+        let mut bytes = [0; INLINE_BYTES];
+        match bytes.get_mut(..entries.len()) {
+            Some(inline) => {
+                inline.copy_from_slice(entries);
+                Self(Storage::Inline {
+                    length: entries.len() as u8,
+                    bytes,
+                })
             }
+            None => Self(Storage::Heap(Box::from(entries))),
         }
-        let mut joined = self.as_bytes().to_vec();
-        entry.encode(&mut joined)?;
-        self.0 = Storage::Heap(joined.into_boxed_slice());
-        Ok(())
     }
 }

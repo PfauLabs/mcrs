@@ -1537,7 +1537,6 @@ fn spawn_at(x: f64) -> PlayerSpawn {
         uuid: Uuid::from_u128(2),
         pose: pose(x),
         spawn_profile: None,
-        attributes: Vec::new(),
         entries: PlayerEntries::default(),
         held: EntryBytes::default(),
     }

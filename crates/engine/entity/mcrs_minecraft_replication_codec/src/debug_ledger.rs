@@ -351,7 +351,6 @@ mod tests {
                             look: Look::default(),
                         },
                         spawn_profile: None,
-                        attributes: Vec::new(),
                         entries: PlayerEntries::default(),
                         held: EntryBytes::default(),
                     })

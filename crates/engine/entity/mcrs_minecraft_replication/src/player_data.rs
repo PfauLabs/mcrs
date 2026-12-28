@@ -54,7 +54,6 @@ pub struct PlayerSpawn {
     pub uuid: Uuid,
     pub pose: Pose,
     pub spawn_profile: Option<PlayerProfile>,
-    pub attributes: Vec<AttributeState>,
     pub entries: PlayerEntries,
     pub held: EntryBytes,
 }

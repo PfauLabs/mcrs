@@ -22,6 +22,14 @@ use crate::replicated::{Replicated, Visibility};
 
 pub(crate) type UnreplicatedPlayer = (With<Player>, Without<Replicated>);
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "allocates only when a player first enters replication: the values of the entity data that do not fit inline and, for an unlisted player, a copy of the profile"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn publish_player_spawns(
     players: Query<
         (
@@ -43,6 +51,7 @@ pub(crate) fn publish_player_spawns(
     table: Res<EntryTable>,
     listed: ListedNames,
     mut scratch: Local<Vec<u8>>,
+    mut bytes: Local<Vec<u8>>,
     mut commands: Commands,
 ) {
     for (
@@ -74,13 +83,19 @@ pub(crate) fn publish_player_spawns(
                     uuid: profile.map_or(Uuid::nil(), |profile| profile.id),
                     pose: pose(transform),
                     spawn_profile: spawn_profile(sight.listing(), profile),
-                    attributes: attributes.map(stored_attributes).unwrap_or_default(),
                     entries: sources.entries(),
-                    held: held_by_viewers(&table, &entity, &listed, &mut scratch),
+                    held: held_by_viewers(&table, &entity, &listed, &mut scratch, &mut bytes),
                 })
                 .into(),
             ),
         );
+        for state in attributes.into_iter().flat_map(stored_attributes) {
+            events.push(
+                tile,
+                id,
+                EntityEvent::Data(PlayerData::Attribute(state).into()),
+            );
+        }
         if visibility == Visibility::Hidden {
             publish_visibility(&mut events, tile, id, visibility);
         }
@@ -97,7 +112,7 @@ fn player_entity_id(session: PlayerSession) -> EntityId {
     EntityId(player_network_id(session).cast_unsigned())
 }
 
-fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {
+fn stored_attributes(attributes: &Attributes) -> impl Iterator<Item = AttributeState> {
     attributes
         .instances()
         .set()
@@ -107,5 +122,4 @@ fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {
             attribute: instance.attribute(),
             instance: Some(instance.clone()),
         })
-        .collect()
 }

@@ -152,10 +152,9 @@ impl EntityCodec {
                 viewer: spawn.viewer,
                 uuid: spawn.uuid,
                 motion: Motion::new(&spawn.pose, self.tick),
-                attributes: SubjectAttributes::with_stored(
-                    mcrs_minecraft_entity::attribute_bases(EntityType::Player),
-                    spawn.attributes.clone(),
-                ),
+                attributes: SubjectAttributes::new(mcrs_minecraft_entity::attribute_bases(
+                    EntityType::Player,
+                )),
                 entries: spawn.entries,
                 sent_entries: spawn.entries,
                 held: spawn.held.clone(),
@@ -787,7 +786,6 @@ mod tests {
                 look: Look::default(),
             },
             spawn_profile: None,
-            attributes: Vec::new(),
             entries: PlayerEntries::default(),
             held: EntryBytes::default(),
         };
