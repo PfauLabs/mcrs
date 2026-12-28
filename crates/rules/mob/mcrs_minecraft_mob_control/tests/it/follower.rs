@@ -24,7 +24,7 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_enti
             BlockPos::new(2, 1, 0),
         ]);
         assert_eq!(
-            follower.accept(&mut route.clone(), 1.5, &input, |_| false, |_| false),
+            follower.accept(&mut route.clone(), 1.5, &input, |_| false),
             PathAcceptance::Changed
         );
         let offset = if width < 1.0 { 0.5 } else { 1.5 };
@@ -53,7 +53,7 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_enti
         input.position = DVec3::new(2.5, 1.0, 0.5);
         assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::Done));
         assert_eq!(
-            follower.accept(&mut route, 1.0, &input, |_| false, |_| false),
+            follower.accept(&mut route, 1.0, &input, |_| false),
             PathAcceptance::Changed
         );
         assert_eq!(follower.path().unwrap().next, 0);
@@ -225,13 +225,7 @@ fn fol_001_floatable_columns_supply_temporary_height_with_a_sixteen_block_scan_l
             at.y < case.fluid_height
         };
         let mut follower = Follower::default();
-        follower.accept(
-            &mut path([BlockPos::new(3, 4, 0)]),
-            1.0,
-            &input,
-            |_| false,
-            fluid,
-        );
+        follower.accept(&mut path([BlockPos::new(3, 4, 0)]), 1.0, &input, fluid);
         assert_eq!(follower.step(&input, fluid, |_| None).ended, None);
         input.tick = case.last_tick;
         assert_eq!(
@@ -276,7 +270,7 @@ fn fol_004_a_new_next_node_restarts_the_timeout_including_the_origin() {
                 BlockPos::new(first_x + 1, 0, 0),
             ]);
             assert_eq!(
-                follower.accept(&mut same, 2.0, &input, |_| false, |_| false),
+                follower.accept(&mut same, 2.0, &input, |_| false),
                 PathAcceptance::Same
             );
             assert_eq!(step(&mut follower, &input).ended, None);
@@ -319,7 +313,7 @@ fn warm_acceptances_and_multi_node_steps_reuse_their_buffers_without_allocations
         found.clear();
         found.nodes.push(Node::new(BlockPos::new(10, 0, 0)));
         found.nodes.push(Node::new(ends[index / 2 % 2]));
-        follower.accept(&mut found, 1.0, &input, |_| false, |_| false);
+        follower.accept(&mut found, 1.0, &input, |_| false);
         std::hint::black_box(step(&mut follower, &input));
     }
     assert_eq!(

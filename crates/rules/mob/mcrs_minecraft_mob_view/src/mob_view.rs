@@ -75,4 +75,5 @@ pub enum PathFailure {
     TargetGone,
     ColumnNotLoaded,
     Refused,
+    NoNavigation,
 }

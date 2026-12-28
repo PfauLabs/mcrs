@@ -66,13 +66,8 @@ impl Rig {
     }
 
     fn accept(&mut self, found: Option<&mut Path>) {
-        self.walk.accept(
-            &mut self.navigation,
-            found,
-            &self.input,
-            |_| false,
-            |_| false,
-        );
+        self.walk
+            .accept(&mut self.navigation, found, &self.input, |_| false);
     }
 
     fn step(&mut self) {
