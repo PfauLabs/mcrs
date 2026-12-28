@@ -18,7 +18,6 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_minecraft_vanilla_item_launch::LaunchSequence;
 
-use crate::ItemCollector;
 use crate::PickedUp;
 use crate::block_drops::launch_block_drops;
 use crate::collect_items::Claimed;
@@ -75,7 +74,7 @@ impl Plugin for ItemEntityPlugin {
                     step_items.run_if(any_with_component::<ItemEntity>.or_else(any_stepped)),
                     merge_items.run_if(any_stepped),
                     age_items,
-                    collect_items.run_if(any_with_component::<ItemCollector>.and_then(any_stepped)),
+                    collect_items.run_if(any_stepped),
                 )
                     .chain()
                     .in_set(ItemEntitySet),
