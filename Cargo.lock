@@ -9869,6 +9869,7 @@ dependencies = [
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_registry_catalog",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_resource_id",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_text",
  "mcrs_minecraft_wire",

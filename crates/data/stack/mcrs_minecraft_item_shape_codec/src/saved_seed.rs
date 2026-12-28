@@ -57,7 +57,7 @@ use mcrs_minecraft_item_shape::shapes::ENTITY_COMPONENTS_ROOT;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 use crate::Dialog;
-use crate::DialogPart;
+use crate::dialog::DialogPart;
 use crate::number_seed::NumberSeed;
 use crate::page_bound;
 use crate::page_bound::count_fits;

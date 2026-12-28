@@ -16,7 +16,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
-use mcrs_minecraft_text::{ClickEvent, DialogRef, ItemHover, Text, field_name};
+use mcrs_minecraft_resource_id::ResolveError;
+use mcrs_minecraft_text::{ClickEvent, DialogRef, ItemHover, Text, TextMap, field_name};
 use serde::de::Error as _;
 use serde::de::SeqAccess;
 use serde::de::value::StrDeserializer;
@@ -24,7 +25,7 @@ use serde::ser::{Error as _, SerializeSeq};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
-pub enum DialogPart<'a> {
+pub(crate) enum DialogPart<'a> {
     Text(&'a mut Text),
     Item(&'a mut ItemHover),
     Click(&'a mut ClickEvent),
@@ -110,23 +111,7 @@ macro_rules! validated_dialog {
     };
 }
 
-macro_rules! validated_part {
-    ($name:ident) => {
-        impl<'de> Deserialize<'de> for $name {
-            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let value = <$name>::deserialize(deserializer)?;
-                value.validate().map_err(D::Error::custom)?;
-                Ok(value)
-            }
-        }
-
-        impl Serialize for $name {
-            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                <$name>::serialize(self, serializer)
-            }
-        }
-    };
-}
+mcrs_minecraft_codec::validated!(NumberRangeInput, SingleOptionInput, TextInput);
 
 macro_rules! text_default {
     ($make:ident, $is:ident, $text:literal) => {
@@ -334,8 +319,6 @@ pub struct BooleanInput {
     pub on_false: String,
 }
 
-validated_part!(NumberRangeInput);
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct NumberRangeInput {
@@ -434,8 +417,6 @@ impl<'de> Deserialize<'de> for OptionEntry {
     }
 }
 
-validated_part!(SingleOptionInput);
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct SingleOptionInput {
@@ -483,8 +464,6 @@ pub struct Multiline {
     )]
     pub height: Option<Height>,
 }
-
-validated_part!(TextInput);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -769,7 +748,24 @@ pub enum Dialog<C = NbtCompound> {
 }
 
 impl<C> Dialog<C> {
-    pub fn try_for_each_part<E>(
+    pub fn map_texts(
+        &mut self,
+        map: &impl TextMap<ItemHover, ItemHover>,
+        body_item: impl Fn(&ItemHover) -> Result<ItemHover, ResolveError>,
+    ) -> Result<(), ResolveError> {
+        self.try_for_each_part(&mut |part| {
+            match part {
+                DialogPart::Text(text) => *text = text.map(map)?,
+                DialogPart::Item(item) => *item = body_item(item)?,
+                DialogPart::Click(event) => *event = event.map(map)?,
+                DialogPart::Dialog(nested) => *nested = map.dialog(nested)?,
+                DialogPart::Tag(_) => {}
+            }
+            Ok(())
+        })
+    }
+
+    pub(crate) fn try_for_each_part<E>(
         &mut self,
         visit: &mut impl FnMut(DialogPart<'_>) -> Result<(), E>,
     ) -> Result<(), E> {

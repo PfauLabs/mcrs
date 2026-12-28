@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, DialogPart, check_dialog};
+use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, Dialog, check_dialog};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
@@ -59,29 +59,16 @@ impl TextMap<ItemHover, ItemHover> for Canonical {
         let Ok(mut nested) = from_tag::<Dialog>(NbtTag::Compound(held.clone())) else {
             return Ok(dialog.clone());
         };
-        canonicalize(&mut nested)?;
+        nested.map_texts(&Canonical, |item| Canonical.item(item))?;
         to_nbt_compound(&nested).map(Inline).map_err(not_a_dialog)
     }
-}
-
-fn canonicalize<C>(dialog: &mut Dialog<C>) -> Result<(), ResolveError> {
-    dialog.try_for_each_part(&mut |part| {
-        match part {
-            DialogPart::Text(text) => *text = text.map(&Canonical)?,
-            DialogPart::Item(item) => *item = Canonical.item(item)?,
-            DialogPart::Click(event) => *event = event.map(&Canonical)?,
-            DialogPart::Dialog(nested) => *nested = Canonical.dialog(nested)?,
-            DialogPart::Tag(_) => {}
-        }
-        Ok(())
-    })
 }
 
 impl Resolve for ResolvedDialog {
     type Named = Dialog<ComponentPatchFile>;
 
     fn resolve<C: Resolver>(mut named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        canonicalize(&mut named)?;
+        named.map_texts(&Canonical, |item| Canonical.item(item))?;
         let written = to_nbt_compound(&named).map_err(not_a_dialog)?;
         check_dialog(&written, &ResolverNames::new(ctx)).map_err(not_a_dialog)?;
         Ok(Self(written))

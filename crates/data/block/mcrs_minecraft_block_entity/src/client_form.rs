@@ -9,7 +9,7 @@ use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{NameTable, ShapeError};
 use mcrs_minecraft_item_shape_codec::{
-    Dialog, DialogPart, InternedNames, MAX_NESTED_EVENTS, SavedSink, TextPlace, walk_components,
+    Dialog, InternedNames, MAX_NESTED_EVENTS, SavedSink, TextPlace, walk_components,
 };
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -136,9 +136,7 @@ impl Form {
             (Form::BlockState, NbtTag::String(_)) => Some(tag.clone()),
             (Form::BlockState, _) => rewritten::<BlockState>(tag),
             (Form::Compound, NbtTag::Compound(_)) => Some(tag.clone()),
-            (Form::Patterns, NbtTag::List(layers)) => {
-                Some(listed(layers, lost, pattern_layer))
-            }
+            (Form::Patterns, NbtTag::List(layers)) => Some(listed(layers, lost, pattern_layer)),
             (Form::Sherds, NbtTag::Compound(sides)) => Some(NbtTag::Compound(sherds(sides, lost))),
             (Form::Sherds, _) => component(DataComponentType::PotDecorations, tag, lost),
             (Form::Components, NbtTag::Compound(held)) => {
@@ -207,7 +205,7 @@ fn rewritten<T: Serialize + DeserializeOwned>(tag: &NbtTag) -> Option<NbtTag> {
     to_nbt_tag(&from_tag::<T>(tag.clone()).ok()?).ok()
 }
 
-fn location(text: &str) -> Option<String> {
+pub(crate) fn location(text: &str) -> Option<String> {
     ResourceLocation::read(text)
         .ok()
         .map(|location| location.to_string())
@@ -266,16 +264,7 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
                     strict: true,
                     ..self.nested()?
                 };
-                dialog.try_for_each_part(&mut |part| {
-                    match part {
-                        DialogPart::Text(text) => *text = text.map(&known)?,
-                        DialogPart::Item(item) => *item = known.held_item(item)?,
-                        DialogPart::Click(event) => *event = event.map(&known)?,
-                        DialogPart::Dialog(nested) => *nested = known.dialog(nested)?,
-                        DialogPart::Tag(_) => {}
-                    }
-                    Ok::<_, ResolveError>(())
-                })?;
+                dialog.map_texts(&known, |item| known.held_item(item))?;
                 to_nbt_compound(&dialog)
                     .map(DialogRef::Inline)
                     .map_err(|_| not_a_dialog())
