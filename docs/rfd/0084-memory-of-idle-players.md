@@ -185,6 +185,7 @@ part.
 | `PlayerSwingBroadcastPlugin` | `mcrs_minecraft_engine_player` | the swing state of each player and the queue of the swings |
 | `FallDistancePlugin`, `LastMovePlugin` | `mcrs_minecraft_engine_player_state` | the fall distance and the last move of each player |
 | `DimensionAssetsPlugin` | `mcrs_minecraft_engine_server` | the asset server of each dimension |
+| `LightingPlugin` | `mcrs_minecraft_vanilla_light` | the light engine and the copy of the light that the clients hold |
 
 These rules apply:
 
@@ -230,6 +231,20 @@ The absence of live columns has these results:
   because the pass skips an entity in a section that is not loaded.
 
 A client still sees the block entities of a column, because the column packet carries them.
+
+Without `LightingPlugin`, the save owns the light of a column. These rules apply:
+
+- A column that holds saved light goes out with that light. A column that holds none goes out with
+  full bright light. The two paths, from the store and from the live sections, send the same light.
+- A saved column puts its light on its sections when it lands. A server with the plugin does not do
+  this, because the light engine computes the light of a live column.
+- A block change does not change the light, and no light update goes out. A later viewer of the live
+  column gets the same saved light.
+- A write of a column in which no block changed keeps the light and `isLightOn` of the save. A write
+  of a column in which a block changed has no light and no `isLightOn`. Such a column is full bright
+  after it loads again.
+- The saved light of the eight columns around a changed column stays as it is. Nothing in the save
+  records that a neighbour changed (section "Mass leave").
 
 The example `lobby` of `mcrs_minecraft_server` is the smallest group for a lobby.
 

@@ -34,7 +34,8 @@ use std::num::NonZeroUsize;
 use tracing::warn;
 
 use crate::column_packet::{
-    ColumnWire, SECTION_DATA_BYTES, StoredLight, encode_stored_column, section_direct_bits,
+    ColumnWire, SECTION_DATA_BYTES, StoredLight, UnlitColumn, encode_stored_column,
+    section_direct_bits,
 };
 use crate::held_light::{HeldLight, RelitSections};
 use crate::landed_columns::LandedColumns;
@@ -192,20 +193,20 @@ impl ColumnStreams {
         let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
         self.relit.remove(&column);
-        let next = HeldLight::of(&stored);
-        let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
-        self.held.insert(column, next);
-        if let StoredLight::Kept { has_sky_light } = light
-            && holders_miss_light
-        {
-            changes.write(light_change(
-                column,
-                build_stored_light_data(&stored, has_sky_light),
-                ColumnAudience::Holders {
-                    except: None,
-                    near: None,
-                },
-            ));
+        if light.unlit == UnlitColumn::Dark {
+            let next = HeldLight::of(&stored);
+            let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
+            self.held.insert(column, next);
+            if holders_miss_light {
+                changes.write(light_change(
+                    column,
+                    build_stored_light_data(&stored, light.has_sky_light),
+                    ColumnAudience::Holders {
+                        except: None,
+                        near: None,
+                    },
+                ));
+            }
         }
         Some(ReadyColumn {
             column,
@@ -321,10 +322,13 @@ fn close_player_view(
 }
 
 fn stored_light(light_gated: bool, has_sky_light: bool) -> StoredLight {
-    if light_gated {
-        StoredLight::Kept { has_sky_light }
-    } else {
-        StoredLight::Fullbright
+    StoredLight {
+        has_sky_light,
+        unlit: if light_gated {
+            UnlitColumn::Dark
+        } else {
+            UnlitColumn::Fullbright
+        },
     }
 }
 

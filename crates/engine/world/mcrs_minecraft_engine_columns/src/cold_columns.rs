@@ -14,6 +14,7 @@ use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
 use crate::section_edits::SectionEdits;
+use crate::stored_column::SavedLight;
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -35,11 +36,14 @@ impl SaveRequest {
 
 pub(crate) fn mark_changed_sections(
     mut placed: MessageReader<BlockPlaced>,
-    mut edits: Query<&mut SectionEdits>,
+    mut sections: Query<(&mut SectionEdits, Option<&mut SavedLight>)>,
 ) {
     for placed in placed.read() {
-        if let Ok(mut edits) = edits.get_mut(placed.chunk) {
+        if let Ok((mut edits, light)) = sections.get_mut(placed.chunk) {
             edits.set_if_neq(SectionEdits::Unsaved);
+            if let Some(mut light) = light {
+                light.set_if_neq(SavedLight::Stale);
+            }
         }
     }
 }
@@ -140,7 +144,7 @@ pub(crate) fn write_cold_columns(
             Origin::Unchanged if !taken.changed => continue,
             Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
-        if let Some(stored) = snapshots.take_unlit(slot.entity) {
+        if let Some(stored) = snapshots.take_saved(slot.entity) {
             store.put(column, restamp(stored, taken, now));
         }
     }
@@ -197,7 +201,7 @@ pub(crate) fn save_loaded_columns(
             if unchanged && !copied.changed {
                 continue;
             }
-            let Some(stored) = snapshots.take_unlit(slot.entity) else {
+            let Some(stored) = snapshots.take_saved(slot.entity) else {
                 continue;
             };
             scheduled.note_recorded(column, &copied.ticks);

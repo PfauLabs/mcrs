@@ -69,10 +69,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
     mut pending: Local<Vec<ColumnPos>>,
     mut views: Local<Vec<ChunkTrackingView>>,
 ) {
-    let lights = match light_gated {
-        Some(_) => Lights::Yes,
-        None => Lights::No,
-    };
+    let lights = Lights::behind(light_gated.as_deref());
     let store = &mut *store;
     let dim = dims.iter().next();
     let dim_row = dim.map(|(loading, index, rows, _)| (loading, index, rows));

@@ -117,6 +117,7 @@ The server does not run a member that you leave out, and it creates no state for
 | `BlockBreakPlugin` | block breaking; the client gets each block back |
 | `VanillaBlocksPlugin` | the block simulation. `/fill` tells the player that the server has no block simulation, and `BlockBreakPlugin`, `VanillaBlockPlacePlugin` and `VanillaFallingBlockPlugin` refuse to start, so leave them out too. Scheduled ticks in the save stay there |
 | `PlayerSwingBroadcastPlugin` | arm swings that other players see; `VanillaSwingPlugin` refuses to start without it |
+| `LightingPlugin` | the light engine. A column that has light in the save goes out with that light, and a column without any goes out at full brightness. A block change does not move the light: the column keeps its saved light until it unloads, the save drops the light of a changed column, and the column is at full brightness when it loads again |
 | `DimensionAssetsPlugin` | the asset server in dimension worlds. The server itself does not use it there; keep it if your dimension plugin reads assets |
 
 The pass that moves entities has no member of its own. It goes when you leave out `VanillaEntityPhysicsPlugin`, `VanillaItemEntityPlugin` and `VanillaFallingBlockPlugin`.
