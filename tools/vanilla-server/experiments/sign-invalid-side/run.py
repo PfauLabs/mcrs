@@ -70,7 +70,13 @@ SIGNS, CHESTS = {"console": 2, "template": 6}, {"console": 4, "template": 8}
 SAVED = 10
 
 
+class Byte(int):
+    pass
+
+
 def tag(value):
+    if isinstance(value, Byte):
+        return 1, struct.pack(">b", value)
     if isinstance(value, int):
         return 3, struct.pack(">i", value)
     if isinstance(value, float):

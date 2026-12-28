@@ -16,9 +16,11 @@ import tempfile
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+EXPERIMENTS = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(EXPERIMENTS), str(EXPERIMENTS / "sign-invalid-side")]
 import harness
 from bot import Bot, PLAY, read_varint, varint
+from run import Byte, tag
 
 PROTOCOLS = {"1.21.4": 769, "1.21.5": 770, "26.3": 777, "26.4": 778}
 RELEASE = (sys.argv[2:] or ["26.4"])[0]
@@ -41,28 +43,6 @@ view-distance=3
 network-compression-threshold=-1
 enforce-secure-profile=false
 """
-
-
-class Byte(int):
-    pass
-
-
-def tag(value):
-    if isinstance(value, Byte):
-        return 1, struct.pack(">b", value)
-    if isinstance(value, int):
-        return 3, struct.pack(">i", value)
-    if isinstance(value, str):
-        raw = value.encode()
-        return 8, struct.pack(">H", len(raw)) + raw
-    if isinstance(value, list):
-        items = [tag(item) for item in value]
-        return 9, struct.pack(">Bi", items[0][0] if items else 0, len(items)) + b"".join(raw for _, raw in items)
-    body = b""
-    for key, child in value.items():
-        kind, raw = tag(child)
-        body += struct.pack(">BH", kind, len(key.encode())) + key.encode() + raw
-    return 10, body + b"\0"
 
 
 def nbt(value):
