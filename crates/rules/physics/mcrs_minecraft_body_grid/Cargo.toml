@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_body_grid"
-description = "The grid of the bodies of a dimension and the push between entities"
+description = "The push between entities and the row that it reads of each"
 version.workspace = true
 edition.workspace = true
 
@@ -19,13 +19,8 @@ mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_team.workspace = true
 glam = { workspace = true, features = ["std"] }
-rustc-hash.workspace = true
-bevy_ecs = { workspace = true, optional = true }
 
 [dev-dependencies]
+rustc-hash.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true
 mcrs_voxel.workspace = true
-
-[features]
-default = []
-bevy = ["dep:bevy_ecs"]

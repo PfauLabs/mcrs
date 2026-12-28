@@ -125,7 +125,7 @@ pub fn push_entity<B: EntityColliders>(
     bodies.neighbours(of, neighbours);
     let bounds = of.bounds();
     neighbours.retain(|other| other.key != of.key && other.bounds().intersects(&bounds));
-    neighbours.sort_by_key(|other| other.key);
+    neighbours.sort_unstable_by_key(|other| (other.key, other.host));
     let mut outcome = PushOutcome {
         candidates: neighbours.iter().filter(|other| pushes(of, other)).count() as u32,
         ..PushOutcome::default()

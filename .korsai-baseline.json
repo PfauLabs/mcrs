@@ -4878,11 +4878,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_body_grid::tile_bodies::TileBodies::rows",
-      "fingerprint": "a7973fabf85146a2"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_chunk::column_heights::ColumnHeights::bits",
       "fingerprint": "6f1c3a5e8eccf42f"
     },

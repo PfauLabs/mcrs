@@ -26,6 +26,7 @@ use mcrs_minecraft_motion_state::TravelState;
 use mcrs_voxel::BlockPos;
 
 use crate::motion_row::moves_as_living;
+use crate::push_entities::Shoved;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 #[require(
@@ -255,6 +256,7 @@ impl Travel {
 }
 
 #[derive(Component, Debug, PartialEq)]
+#[require(Shoved)]
 pub struct Gait {
     state: GaitState,
 }
@@ -365,6 +367,7 @@ type MotionAndTransform = (
     StepOutcome,
     BodyRotation,
     Gait,
+    Shoved,
 );
 
 pub fn remove_transform_and_motion(mut entity: EntityCommands) {

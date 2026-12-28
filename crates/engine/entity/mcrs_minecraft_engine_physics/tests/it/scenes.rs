@@ -26,7 +26,7 @@ const SEED: u64 = 11;
 const SPREAD_HALF: i32 = 2;
 const SPREAD_MOBS: u32 = 2_000;
 const PENS_MOBS: u32 = 600;
-const SPREAD_GOLDEN: u64 = 16_401_701_971_336_824_874;
+const SPREAD_GOLDEN: u64 = 16_425_544_107_973_356_653;
 const PENS_GOLDEN: u64 = 12_744_762_758_326_627_674;
 
 fn run(mut scene: TestScene, ticks: u32) -> TestScene {

@@ -4762,7 +4762,6 @@ dependencies = [
 name = "mcrs_minecraft_body_grid"
 version = "0.6.0"
 dependencies = [
- "bevy_ecs",
  "glam",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
