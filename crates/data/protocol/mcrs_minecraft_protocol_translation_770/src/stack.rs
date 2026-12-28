@@ -1,21 +1,22 @@
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::Taken;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::SavedNbt;
-use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
-};
+use mcrs_minecraft_item_shape::{NodeId, ShapeError, Token};
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Malformed, RepeatedIds, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
-    StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
-    slot_display,
+    AdvancementPosition, KeySubstitute, MissingComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude, slot_display,
 };
 
 use crate::body::NBT_RULES;
@@ -27,6 +28,7 @@ const HIDDEN_DEFAULT: i32 = 0;
 const OVERRIDE: i32 = 2;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -41,7 +43,6 @@ pub(crate) static RULES: StackRules = StackRules {
         repeated: RepeatedIds::Drop,
         ..RecipeRules::NATIVE
     },
-    text: |e, field| NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -56,8 +57,7 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice { core })
+    hop_patch(core, input, level, Cases)
 }
 
 #[derive(Clone, Copy)]
@@ -66,6 +66,8 @@ enum Special {
     Equippable,
     Holder,
 }
+
+struct Cases;
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
@@ -269,81 +271,38 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn predicate(
-        &mut self,
-        id: i32,
-        _start: &'a [u8],
-        token: Token<'a>,
-    ) -> Result<Patch, ShapeError> {
-        self.core.predicate(id, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.core.retarget_component(raw, token)
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters(component)
-    }
-
-    fn value(
-        &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        if self.core.filters(component) {
-            return self
-                .core
-                .filter(&NBT_RULES, walk, component, root, input, level);
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Taken, ShapeError> {
+        let ComponentAt {
+            walk,
+            component,
+            root,
+            input,
+            level,
+        } = at;
+        let mut splice = Splice { core };
+        match splice.special(component) {
+            Some(Special::AttributeModifiers) => splice.attribute_modifiers(input, level)?,
+            Some(Special::Equippable) => splice.equippable(input)?,
+            Some(Special::Holder) => splice.core.holder(walk, root, input, level)?,
+            None => return Ok(Taken::No),
         }
-        match self.special(component) {
-            Some(Special::AttributeModifiers) => self.attribute_modifiers(input, level),
-            Some(Special::Equippable) => self.equippable(input),
-            Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            None => walk.value(root, input, level, self),
-        }
+        Ok(Taken::Yes)
     }
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        if self.core.direction() == Direction::Up {
+    fn saved(
+        &mut self,
+        core: &mut StackSplice<'_, 'a, '_>,
+        node: NodeId,
+        nbt: Token<'a>,
+    ) -> Result<SavedNbt, ShapeError> {
+        if core.direction() == Direction::Up {
             return Ok(SavedNbt::Kept);
         }
-        self.core.saved_nbt(&NBT_RULES, node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&NBT_RULES, token)
+        core.saved_nbt(node, nbt)
     }
 }

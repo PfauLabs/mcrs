@@ -20,7 +20,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::body::NBT_RULES;
 use crate::component_form::{ingredient, property, template};
-use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES, KEY_SUBSTITUTES};
+use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
 };
@@ -35,6 +35,7 @@ const SHARED_PREDICATE_FIELDS: usize = 3;
 const BY_KEY: u8 = 0;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -49,7 +50,6 @@ pub(crate) static RULES: StackRules = StackRules {
         repeated: RepeatedIds::Drop,
         trim_pattern: TrimPattern::Template,
     },
-    text: |e, field| NBT_RULES.text(e, field),
 };
 
 pub(crate) fn advancements_tail(
@@ -327,7 +327,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn text_token(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         if self.down() {
-            return self.core.text(&NBT_RULES, token);
+            return self.core.text(token);
         }
         let mut text = self.core.saved_tag(token)?;
         let pruned = NBT_RULES.tree(Direction::Up, &mut text);
@@ -687,7 +687,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             DataComponentType::BlockState => self.block_state(input)?,
             DataComponentType::DebugStickState => self.debug_stick_state(input)?,
             DataComponentType::Lock => self.lock(input)?,
-            DataComponentType::UseCooldown => self.core.use_cooldown(&KEY_SUBSTITUTES, input)?,
+            DataComponentType::UseCooldown => self.core.use_cooldown(input)?,
             _ => self.core.holder(walk, root, input, level)?,
         }
         self.flag(key, input)

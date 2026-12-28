@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     level_event, level_particles, map_particle, registry_data, section_blocks_update, update_tags,
 };
 
-use crate::body::{self, NBT_RULES};
+use crate::body;
 use crate::state::State;
 use crate::{clientbound, configuration, entity, serverbound, stack};
 
@@ -28,7 +28,6 @@ pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_11,
     session: &[source::SET_TIME],
     entities: &[source::SET_ENTITY_DATA],
-    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

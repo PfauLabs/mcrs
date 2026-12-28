@@ -16,7 +16,7 @@ pub(crate) fn player_chat(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    walk_after_leading_var_int(c, frame, &NBT_RULES, &RULES)
+    walk_after_leading_var_int(c, frame, &RULES)
 }
 
 pub(crate) fn player_team(

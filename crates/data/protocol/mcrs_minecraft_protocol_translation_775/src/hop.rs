@@ -15,7 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body;
-use crate::body::NBT_RULES;
 use crate::{
     block_entity, chunk, clientbound, configuration, entity, login, particle, serverbound, stack,
 };
@@ -38,7 +37,6 @@ pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
     session: &[],
     entities: &[source::SET_ENTITY_DATA, source::ENTITY_EVENT],
-    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     level_event, section_blocks_update, update_tags,
 };
 
-use crate::body::{self, NBT_RULES};
+use crate::body;
 use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, serverbound, stack};
 
@@ -35,7 +35,6 @@ pub static HOP: Hop<State> = Hop {
         source::REMOVE_ENTITIES,
         source::SET_ENTITY_DATA,
     ],
-    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: Some(chunk::section_quarts),

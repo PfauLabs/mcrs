@@ -12,7 +12,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     suggestion_name,
 };
 
-use crate::body::NBT_RULES;
 use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, entity, particle, serverbound, stack};
 
@@ -31,7 +30,6 @@ pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_26_2,
     session: SESSION,
     entities: &[],
-    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

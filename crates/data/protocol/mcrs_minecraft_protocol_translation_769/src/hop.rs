@@ -13,7 +13,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     map_particle, section_blocks_update, sound, stop_sound, suggestion_name, update_tags,
 };
 
-use crate::body::NBT_RULES;
 use crate::data::KEY_SUBSTITUTES;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
@@ -37,7 +36,6 @@ pub static HOP: Hop<State> = Hop {
         newer::SET_ENTITY_MOTION,
         newer::SET_EQUIPMENT,
     ],
-    nbt_rules: &NBT_RULES,
     stacks: &RULES,
     chunk: CHUNK,
     quarts: None,

@@ -68,7 +68,6 @@ pub fn item_route(plans: &Plans, id: i32) -> Result<Option<ItemRoute>, Translate
 
 pub fn item_packet(
     rules: &StackRules,
-    keys: &[KeySubstitute],
     route: ItemRoute,
     stacks: &mut Stacks<'_>,
     rebuilt: &mut Vec<u8>,
@@ -76,7 +75,7 @@ pub fn item_packet(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     out.edit(route.target, body, |e| match route.packet {
-        ItemPacket::Cooldown => cooldown(keys, e),
+        ItemPacket::Cooldown => cooldown(rules.nbt.keys, e),
         ItemPacket::MerchantOffers => merchant_offers(rules, stacks, e, rebuilt),
         ItemPacket::Walk(walk) => walk(rules, stacks, e),
     })
@@ -196,9 +195,9 @@ pub(crate) fn advancements(
         let displayed = *e.read::<u8>()?.value() != 0;
         if displayed {
             let title = e.span(|e| e.read::<WireNbt>().map(drop))?;
-            let title = (rules.text)(e, &title)?;
+            let title = rules.nbt.text(e, &title)?;
             let description = e.span(|e| e.read::<WireNbt>().map(drop))?;
-            let description = (rules.text)(e, &description)?;
+            let description = rules.nbt.text(e, &description)?;
             stacks.count(title.saturating_add(description));
             rules.displayed_down(stacks, e)?;
             e.read::<VarInt>()?;

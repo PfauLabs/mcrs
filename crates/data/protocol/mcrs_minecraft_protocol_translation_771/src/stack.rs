@@ -1,19 +1,21 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, ShapeError, Token, WireCheck, WireSink,
-};
-use mcrs_minecraft_item_shape::{PatchEntry, SavedNbt};
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol_translation_core::{Direction, Editor, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::Taken;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    AdvancementPosition, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::body;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &body::NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -25,7 +27,6 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| body::NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -40,90 +41,34 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice { core })
+    hop_patch(core, input, level, Cases)
 }
 
-struct Splice<'s, 'c, 'a, 'e> {
-    core: &'s mut StackSplice<'c, 'a, 'e>,
-}
+struct Cases;
 
-impl Splice<'_, '_, '_, '_> {
-    fn holds_stacks(&self, component: ComponentType) -> bool {
-        self.core.direction() == Direction::Down
-            && matches!(
-                self.core.component_key(component),
-                Some(
-                    DataComponentType::UseRemainder
-                        | DataComponentType::ChargedProjectiles
-                        | DataComponentType::BundleContents
-                        | DataComponentType::Container
-                )
+fn holds_stacks(core: &StackSplice<'_, '_, '_>, component: ComponentType) -> bool {
+    core.direction() == Direction::Down
+        && matches!(
+            core.component_key(component),
+            Some(
+                DataComponentType::UseRemainder
+                    | DataComponentType::ChargedProjectiles
+                    | DataComponentType::BundleContents
+                    | DataComponentType::Container
             )
-    }
+        )
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.core.retarget_component(raw, token)
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        self.holds_stacks(component) || self.core.filters(component)
-    }
-
-    fn value(
-        &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        if self.core.filters(component) {
-            return self
-                .core
-                .filter(&body::NBT_RULES, walk, component, root, input, level);
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Taken, ShapeError> {
+        if !holds_stacks(core, at.component) {
+            return Ok(Taken::No);
         }
-        if self.holds_stacks(component) {
-            return self.core.holder(walk, root, input, level);
-        }
-        walk.value(root, input, level, self)
-    }
-
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&body::NBT_RULES, node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&body::NBT_RULES, token)
+        core.holder(at.walk, at.root, at.input, at.level)?;
+        Ok(Taken::Yes)
     }
 }

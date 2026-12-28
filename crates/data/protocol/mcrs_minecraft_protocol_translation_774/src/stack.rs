@@ -1,20 +1,14 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::CheckOnly;
-use mcrs_minecraft_item_shape::Cut;
 use mcrs_minecraft_item_shape::EmptyStack;
 use mcrs_minecraft_item_shape::Field;
-use mcrs_minecraft_item_shape::IdForm;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
-use mcrs_minecraft_item_shape::PatchEntry;
-use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
-use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::BudgetKind;
@@ -23,6 +17,11 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::HopSink;
+use mcrs_minecraft_protocol_translation_rules::Taken;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::trim_pattern_holder;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -49,6 +48,7 @@ const NONE: VarInt = VarInt(0);
 const ABSENT: [u8; 3] = [0; 3];
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &body::NBT_RULES,
     patch,
     prelude,
     slot_display,
@@ -60,7 +60,6 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Template,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| body::NBT_RULES.text(e, field),
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -124,8 +123,7 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice::new(core))
+    hop_patch(core, input, level, Cases::default())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -153,17 +151,19 @@ fn holder_count(input: &mut &[u8]) -> Result<u32, ShapeError> {
     u32::try_from(stack_var_int(input)?).map_err(|_| ShapeError::Malformed)
 }
 
-struct Splice<'s, 'c, 'a, 'e> {
-    core: &'s mut StackSplice<'c, 'a, 'e>,
+#[derive(Default)]
+struct Cases<'a> {
     pending: Option<Pending<'a>>,
 }
 
+struct Splice<'s, 'c, 'a, 'e> {
+    core: &'s mut StackSplice<'c, 'a, 'e>,
+    cases: &'s mut Cases<'a>,
+}
+
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
-        Self {
-            core,
-            pending: None,
-        }
+    fn sink(&mut self) -> HopSink<'_, 'c, 'a, 'e, Cases<'a>> {
+        HopSink::new(self.core, self.cases)
     }
 
     fn hop(&self) -> Direction {
@@ -193,7 +193,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn retarget_pending(&mut self) -> Result<(), ShapeError> {
-        match self.pending.take() {
+        match self.cases.pending.take() {
             Some(pending) => self
                 .core
                 .retarget(pending.source, pending.target, pending.token),
@@ -208,7 +208,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        let Some(pending) = self.pending.take() else {
+        let Some(pending) = self.cases.pending.take() else {
             return Err(self.core.fail(TranslateError::Internal));
         };
         walk.value(root, input, level, &mut CheckOnly)?;
@@ -275,7 +275,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             }
         }
         self.retarget_pending()?;
-        walk.fields(head, input, level, self)?;
+        walk.fields(head, input, level, &mut self.sink())?;
         let (present, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
         *input = rest;
         if *present != 0 {
@@ -289,7 +289,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             }
             <&[u8]>::decode(input).map_err(|_| ShapeError::Malformed)?;
         }
-        walk.fields(tail, input, level, self)
+        walk.fields(tail, input, level, &mut self.sink())
     }
 
     fn reference(
@@ -305,7 +305,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         if self.hop() == Direction::Down {
             let at = self.core.field(start, start)?;
             self.core.insert(&at, &PRESENT)?;
-            return walk.value(root, input, level, self);
+            return walk.value(root, input, level, &mut self.sink());
         }
         let Some(Shape::Choice { cases, .. }) = walk.node(root) else {
             return Err(self.core.fail(TranslateError::Internal));
@@ -320,7 +320,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         *input = rest;
         if *present != 0 {
             self.core.remove(start, rest)?;
-            return walk.value(entry, input, level, self);
+            return walk.value(entry, input, level, &mut self.sink());
         }
         let first = match walk.node(entry) {
             Some(Shape::Entry(_)) => 0,
@@ -434,103 +434,74 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases<'a> {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Taken, ShapeError> {
+        let ComponentAt {
+            walk,
+            component,
+            root,
+            input,
+            level,
+        } = at;
+        let mut splice = Splice { core, cases: self };
+        match splice.special(component) {
+            Some(Special::Holder) => splice.holder(walk, root, input, level)?,
+            Some(Special::Reference(registry)) => {
+                splice.reference(walk, root, input, level, registry)?;
+            }
+            Some(Special::EntrySet) => splice.entry_set(walk, root, input, level)?,
+            Some(Special::BlocksAttacks) => splice.blocks_attacks(walk, root, input, level)?,
+            None => return Ok(Taken::No),
+        }
+        Ok(Taken::Yes)
     }
 
-    fn predicate(
+    fn header(
         &mut self,
-        id: i32,
-        _start: &'a [u8],
+        core: &mut StackSplice<'_, 'a, '_>,
+        raw: i32,
         token: Token<'a>,
     ) -> Result<Patch, ShapeError> {
-        self.core.predicate(id, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.retarget_pending()?;
-        let (source, target) = match self.core.component(raw, token)? {
+        let mut splice = Splice { core, cases: self };
+        splice.retarget_pending()?;
+        let (source, target) = match splice.core.component(raw, token)? {
             Component::Mapped { source, target } => (source, target),
             Component::Skip(patch) => return Ok(patch),
         };
         let deferred = u16::try_from(source).ok().is_some_and(|id| {
             matches!(
-                self.special(ComponentType(id)),
+                splice.special(ComponentType(id)),
                 Some(Special::EntrySet | Special::BlocksAttacks)
             )
         });
         if deferred {
-            self.pending = Some(Pending {
+            splice.cases.pending = Some(Pending {
                 source,
                 target,
                 token,
             });
         } else {
-            self.core.retarget(source, target, token)?;
+            splice.core.retarget(source, target, token)?;
         }
         Ok(Patch::Keep(raw))
     }
 
-    fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some() || self.core.filters(component)
-    }
-
-    fn value(
+    fn recount(
         &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
+        core: &mut StackSplice<'_, 'a, '_>,
+        count: Count<'a>,
+        kept: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.filters(component) {
-            return self
-                .core
-                .filter(&body::NBT_RULES, walk, component, root, input, level);
+        Splice {
+            core: &mut *core,
+            cases: self,
         }
-        match self.special(component) {
-            Some(Special::Holder) => self.holder(walk, root, input, level),
-            Some(Special::Reference(registry)) => {
-                self.reference(walk, root, input, level, registry)
-            }
-            Some(Special::EntrySet) => self.entry_set(walk, root, input, level),
-            Some(Special::BlocksAttacks) => self.blocks_attacks(walk, root, input, level),
-            None => walk.value(root, input, level, self),
-        }
-    }
-
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&body::NBT_RULES, node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.retarget_pending()?;
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&body::NBT_RULES, token)
+        .retarget_pending()?;
+        core.recount(count, kept)
     }
 }
 

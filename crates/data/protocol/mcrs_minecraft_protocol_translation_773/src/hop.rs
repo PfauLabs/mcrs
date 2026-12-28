@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     creative_slot_packet, explode, level_particles, map_particle,
 };
 
-use crate::body::{self, NBT_RULES};
+use crate::body;
 use crate::state::State;
 use crate::{clientbound, configuration, entity, stack};
 
@@ -35,7 +35,6 @@ pub static HOP: Hop<State> = Hop {
         source::REMOVE_ENTITIES,
         source::SET_ENTITY_DATA,
     ],
-    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

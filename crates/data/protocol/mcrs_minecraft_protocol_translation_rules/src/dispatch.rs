@@ -28,7 +28,7 @@ use crate::item_packets::{
 };
 use crate::particles::{map_sound, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
-use crate::text::{KeySubstitute, NbtRules};
+use crate::text::KeySubstitute;
 use crate::walk::walk;
 
 const STOPS_SOURCE: u8 = 1;
@@ -392,7 +392,6 @@ pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
     pub entities: &'static [i32],
-    pub nbt_rules: &'static NbtRules,
     pub stacks: &'static StackRules,
     pub chunk: ChunkRules,
     pub quarts: Option<QuartWalk<S>>,
@@ -629,22 +628,13 @@ fn items<S>(
         rebuilt,
         out,
     } = ctx.down_walk();
-    item_packet(
-        hop.stacks,
-        hop.nbt_rules.keys,
-        route,
-        &mut stacks,
-        rebuilt,
-        frame.body,
-        out,
-    )?;
+    item_packet(hop.stacks, route, &mut stacks, rebuilt, frame.body, out)?;
     Ok(Handled::Done)
 }
 
 pub fn walk_after_leading_var_int<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    nbt_rules: &NbtRules,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
     let layouts = c.hop.down.from;
@@ -661,7 +651,7 @@ pub fn walk_after_leading_var_int<S>(
     out.edit(target, frame.body, |e| {
         let leading = e.read::<VarInt>()?;
         e.remove(&leading)?;
-        degraded = walk(layouts, &tail, nbt_rules, rules, stacks, e)?;
+        degraded = walk(layouts, &tail, rules, stacks, e)?;
         Ok(())
     })?;
     c.session.count_degraded(degraded);
@@ -697,14 +687,7 @@ fn leaves<S>(
     let DownWalk { stacks, out, .. } = ctx.down_walk();
     let mut degraded = 0;
     let changed = out.edit_changed(target, frame.body, |e| {
-        degraded = walk(
-            layouts,
-            &packet.layout,
-            hop.nbt_rules,
-            hop.stacks,
-            stacks,
-            e,
-        )?;
+        degraded = walk(layouts, &packet.layout, hop.stacks, stacks, e)?;
         Ok(())
     })?;
     if changed {

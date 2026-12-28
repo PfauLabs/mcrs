@@ -6,20 +6,13 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::{
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::CheckOnly;
-use mcrs_minecraft_item_shape::Cut;
 use mcrs_minecraft_item_shape::Field;
-use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
-use mcrs_minecraft_item_shape::Patch;
-use mcrs_minecraft_item_shape::PatchEntry;
-use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Tag;
-use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
-use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
@@ -32,7 +25,9 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_rules::AdvancementPosition;
-use mcrs_minecraft_protocol_translation_rules::Count;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::HopSink;
 use mcrs_minecraft_protocol_translation_rules::MissingComponent;
 use mcrs_minecraft_protocol_translation_rules::RecipeRules;
 use mcrs_minecraft_protocol_translation_rules::RemovalCut;
@@ -41,6 +36,8 @@ use mcrs_minecraft_protocol_translation_rules::StackRules;
 use mcrs_minecraft_protocol_translation_rules::StackSplice;
 use mcrs_minecraft_protocol_translation_rules::Stacks;
 use mcrs_minecraft_protocol_translation_rules::TagForm;
+use mcrs_minecraft_protocol_translation_rules::Taken;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
@@ -139,6 +136,7 @@ pub(crate) const fn malformed() -> TranslateError {
 const POT_SIDES: usize = body::SHERD_SIDES.len();
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &body::NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -150,7 +148,6 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Template,
     advancement: AdvancementPosition::AfterRequirements,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| body::NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -165,19 +162,29 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice::new(core))
+    hop_patch(core, input, level, Cases)
 }
+
+struct Cases;
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Direction,
+    cases: Cases,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
+    fn sink(&mut self) -> HopSink<'_, 'c, 'a, 'e, Cases> {
+        HopSink::new(self.core, &mut self.cases)
+    }
+
     fn new(core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         let hop = core.direction();
-        Self { core, hop }
+        Self {
+            core,
+            hop,
+            cases: Cases,
+        }
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {
@@ -308,12 +315,17 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let at = *input;
         let mut peek = *input;
         if self.read_count(&mut peek)? != 0 {
-            walk.fields(core::slice::from_ref(material), input, level, self)?;
+            walk.fields(
+                core::slice::from_ref(material),
+                input,
+                level,
+                &mut self.sink(),
+            )?;
         } else {
             *input = peek;
             self.direct_material(walk, material.shape, at, input, level)?;
         }
-        walk.fields(rest, input, level, self)
+        walk.fields(rest, input, level, &mut self.sink())
     }
 
     fn provided_material(
@@ -326,7 +338,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let at = *input;
         let mut peek = *input;
         if self.read_count(&mut peek)? != 0 {
-            return walk.value(root, input, level, self);
+            return walk.value(root, input, level, &mut self.sink());
         }
         *input = peek;
         self.direct_material(walk, root, at, input, level)
@@ -354,7 +366,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return Err(self.core.fail(TranslateError::Internal));
         };
         self.trim_material(at, input)?;
-        walk.fields(core::slice::from_ref(description), input, level, self)
+        walk.fields(
+            core::slice::from_ref(description),
+            input,
+            level,
+            &mut self.sink(),
+        )
     }
 
     fn trim_material(&mut self, at: &'a [u8], input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -411,14 +428,14 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         };
         let mut peek = *input;
         if self.read_count(&mut peek)? != 0 {
-            return walk.value(root, input, level, self);
+            return walk.value(root, input, level, &mut self.sink());
         }
         *input = peek;
         match (self.hop, fields) {
             (Direction::Down, [sound, _, range, damage, description]) => {
-                walk.fields(core::slice::from_ref(sound), input, level, self)?;
+                walk.fields(core::slice::from_ref(sound), input, level, &mut self.sink())?;
                 self.floor_use_duration(input)?;
-                walk.fields(core::slice::from_ref(range), input, level, self)?;
+                walk.fields(core::slice::from_ref(range), input, level, &mut self.sink())?;
                 let at = *input;
                 walk.fields(core::slice::from_ref(damage), input, level, &mut CheckOnly)?;
                 let mut removed = at;
@@ -430,13 +447,23 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                     self.core.count(1);
                 }
                 self.core.remove(at, input)?;
-                walk.fields(core::slice::from_ref(description), input, level, self)
+                walk.fields(
+                    core::slice::from_ref(description),
+                    input,
+                    level,
+                    &mut self.sink(),
+                )
             }
             (Direction::Up, [sound, duration, range, description]) => {
-                walk.fields(&[*sound, *duration, *range], input, level, self)?;
+                walk.fields(&[*sound, *duration, *range], input, level, &mut self.sink())?;
                 let at = self.core.field(input, input)?;
                 self.core.insert(&at, &0u8)?;
-                walk.fields(core::slice::from_ref(description), input, level, self)
+                walk.fields(
+                    core::slice::from_ref(description),
+                    input,
+                    level,
+                    &mut self.sink(),
+                )
             }
             _ => Err(self.core.fail(TranslateError::Internal)),
         }
@@ -455,7 +482,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         for field in *fields {
             match effect_cases(walk, field) {
                 Some(cases) => self.effect_list(walk, cases, input, level)?,
-                None => walk.fields(core::slice::from_ref(field), input, level, self)?,
+                None => {
+                    walk.fields(core::slice::from_ref(field), input, level, &mut self.sink())?
+                }
             }
         }
         Ok(())
@@ -477,7 +506,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 Some(Shape::Record { fields, .. }) if is_teleport(fields) => {
                     self.teleport(walk, fields, input, inner)?;
                 }
-                _ => walk.value(*case, input, inner, self)?,
+                _ => walk.value(*case, input, inner, &mut self.sink())?,
             }
         }
         Ok(())
@@ -502,7 +531,12 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let Some((diameter, particles)) = fields.split_first() else {
             return Err(self.core.fail(TranslateError::Internal));
         };
-        walk.fields(core::slice::from_ref(diameter), input, level, self)?;
+        walk.fields(
+            core::slice::from_ref(diameter),
+            input,
+            level,
+            &mut self.sink(),
+        )?;
         let at = *input;
         walk.fields(particles, input, level, &mut CheckOnly)?;
         if at.first() == Some(&0) {
@@ -526,62 +560,34 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn predicate(
-        &mut self,
-        id: i32,
-        _start: &'a [u8],
-        token: Token<'a>,
-    ) -> Result<Patch, ShapeError> {
-        self.core.predicate(id, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.core.retarget_component(raw, token)
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some()
-            || self
-                .core
-                .nbt_component(&body::NBT_RULES, component)
-                .is_some()
-            || self.core.filters(component)
-    }
-
-    fn value(
-        &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        if self.core.filters(component) {
-            return self
-                .core
-                .filter(&body::NBT_RULES, walk, component, root, input, level);
-        }
-        match (self.special(component), self.hop) {
-            (Some(Special::PotDecorations), Direction::Down) => self.pots(walk, root, input, level),
-            (Some(Special::PotDecorations), Direction::Up) => self.pots_up(input),
-            (Some(Special::Trim), _) => self.trim(walk, root, input, level),
-            (Some(Special::TrimMaterial), _) => self.provided_material(walk, root, input, level),
-            (Some(Special::Instrument), _) => self.instrument(walk, root, input, level),
-            (Some(Special::ConsumeEffects), _) => self.consume_effects(walk, root, input, level),
-            (Some(Special::MapDecorations), _) => self.core.rewrite_nbt(
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Taken, ShapeError> {
+        let ComponentAt {
+            walk,
+            component,
+            root,
+            input,
+            level,
+        } = at;
+        let mut splice = Splice::new(core);
+        match (splice.special(component), splice.hop) {
+            (Some(Special::PotDecorations), Direction::Down) => {
+                splice.pots(walk, root, input, level)?;
+            }
+            (Some(Special::PotDecorations), Direction::Up) => splice.pots_up(input)?,
+            (Some(Special::Trim), _) => splice.trim(walk, root, input, level)?,
+            (Some(Special::TrimMaterial), _) => {
+                splice.provided_material(walk, root, input, level)?;
+            }
+            (Some(Special::Instrument), _) => splice.instrument(walk, root, input, level)?,
+            (Some(Special::ConsumeEffects), _) => {
+                splice.consume_effects(walk, root, input, level)?;
+            }
+            (Some(Special::MapDecorations), _) => splice.core.rewrite_nbt(
                 walk,
                 root,
                 input,
@@ -591,38 +597,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                     body::map_decorations(compound);
                     Some(0)
                 },
-            ),
-            (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
-            (None, _) => match self.core.nbt_component(&body::NBT_RULES, component) {
-                Some(nbt) => self
-                    .core
-                    .convert_nbt(&body::NBT_RULES, nbt, walk, root, input, level),
-                None => walk.value(root, input, level, self),
-            },
+            )?,
+            (Some(Special::Holder), _) => splice.core.holder(walk, root, input, level)?,
+            (None, _) => return Ok(Taken::No),
         }
-    }
-
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&body::NBT_RULES, node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&body::NBT_RULES, token)
+        Ok(Taken::Yes)
     }
 }

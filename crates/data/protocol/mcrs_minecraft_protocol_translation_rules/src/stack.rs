@@ -47,7 +47,7 @@ use mcrs_minecraft_protocol_translation_core::entry;
 use mcrs_minecraft_protocol_translation_core::{HolderId, HolderIds};
 
 use crate::item_rules::same_key;
-use crate::text::{KeySubstitute, NbtRules, Place, Refused, cooldown_group};
+use crate::text::{NbtRules, Place, Refused, cooldown_group};
 use mcrs_minecraft_protocol_translation_core::RepeatedIds;
 
 #[derive(Clone, Copy, Debug)]
@@ -885,11 +885,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     }
 
     #[must_use]
-    pub fn nbt_component(
-        &self,
-        rules: &NbtRules,
-        component: ComponentType,
-    ) -> Option<NbtComponent> {
+    pub fn nbt_component(&self, component: ComponentType) -> Option<NbtComponent> {
+        let rules = self.rules.nbt;
         let key = self.component_key(component)?;
         let form = match key {
             DataComponentType::EntityData | DataComponentType::BlockEntityData => NbtForm::Compound,
@@ -906,13 +903,13 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
 
     pub fn convert_nbt(
         &mut self,
-        rules: &NbtRules,
         component: NbtComponent,
         walk: WireCheck<'_>,
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
+        let rules = self.rules.nbt;
         let hop = self.direction();
         let start = *input;
         let mut refused = false;
@@ -949,11 +946,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             )
     }
 
-    pub fn use_cooldown(
-        &mut self,
-        keys: &[KeySubstitute],
-        input: &mut &'a [u8],
-    ) -> Result<(), ShapeError> {
+    pub fn use_cooldown(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
+        let keys = self.rules.nbt.keys;
         let at = *input;
         let (seconds, group) = <(f32, Option<&str>)>::decode(input)
             .map_err(|_| self.fail(TranslateError::Malformed(Malformed::Stack)))?;
@@ -966,7 +960,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
 
     pub fn filter(
         &mut self,
-        rules: &NbtRules,
         walk: WireCheck<'_>,
         component: ComponentType,
         root: NodeId,
@@ -974,8 +967,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         level: u32,
     ) -> Result<(), ShapeError> {
         if self.component_key(component) == Some(DataComponentType::UseCooldown) {
-            return self.use_cooldown(rules.keys, input);
+            return self.use_cooldown(input);
         }
+        let rules = self.rules.nbt;
         let at = *input;
         let mut rejected = false;
         self.rewrite_nbt(
@@ -1010,23 +1004,18 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
     }
 
-    pub fn saved_nbt(
-        &mut self,
-        rules: &NbtRules,
-        node: NodeId,
-        nbt: Token<'a>,
-    ) -> Result<SavedNbt, ShapeError> {
+    pub fn saved_nbt(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
         let kind = self.predicate.take().map(Place::Predicate);
-        self.saved_in(rules, node, nbt, kind)
+        self.saved_in(node, nbt, kind)
     }
 
     fn saved_in(
         &mut self,
-        rules: &NbtRules,
         node: NodeId,
         nbt: Token<'a>,
         kind: Option<Place>,
     ) -> Result<SavedNbt, ShapeError> {
+        let rules = self.rules.nbt;
         let hop = self.direction();
         if hop == Direction::Up && rules.conversions.is_empty() && rules.key_renames.is_empty() {
             return Ok(SavedNbt::Kept);
@@ -1085,17 +1074,22 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         }
     }
 
-    pub fn text(&mut self, rules: &NbtRules, token: Token<'a>) -> Result<(), ShapeError> {
+    pub fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         if self.direction() == Direction::Up {
-            return self.text_up(rules, token);
+            return self.text_up(token);
         }
         let field = self.field(token.at, token.rest)?;
-        let dropped = (self.rules.text)(self.editor, &field).map_err(|error| self.fail(error))?;
+        let dropped = self
+            .rules
+            .nbt
+            .text(self.editor, &field)
+            .map_err(|error| self.fail(error))?;
         self.count(dropped);
         Ok(())
     }
 
-    fn text_up(&mut self, rules: &NbtRules, text: Token<'a>) -> Result<(), ShapeError> {
+    fn text_up(&mut self, text: Token<'a>) -> Result<(), ShapeError> {
+        let rules = self.rules.nbt;
         let len = text.at.len().saturating_sub(text.rest.len());
         if !rules.up_text(text.at.get(..len).unwrap_or_default()) {
             return Ok(());
@@ -1249,9 +1243,6 @@ pub type StackPrelude = fn(Direction, StackForm, &mut Editor<'_, '_>) -> Result<
 pub(crate) type SlotDisplayWalk =
     fn(&StackRules, &mut Stacks<'_>, &mut Editor<'_, '_>, u32) -> Result<(), TranslateError>;
 
-pub(crate) type TextWalk =
-    for<'a> fn(&mut Editor<'a, '_>, &Part<'a, ()>) -> Result<u64, TranslateError>;
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum MissingComponent {
     Fail,
@@ -1278,6 +1269,7 @@ pub fn no_prelude(
 }
 
 pub struct StackRules {
+    pub nbt: &'static NbtRules,
     pub patch: SplicePatch,
     pub prelude: StackPrelude,
     pub slot_display: SlotDisplayWalk,
@@ -1289,7 +1281,6 @@ pub struct StackRules {
     pub displayed: StackForm,
     pub advancement: AdvancementPosition,
     pub recipes: RecipeRules,
-    pub text: TextWalk,
 }
 
 impl StackRules {
