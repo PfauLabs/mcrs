@@ -115,17 +115,24 @@ The engine handles a break request when its packet arrives, and the break comple
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_block/src/block_break_plugin.rs" from="impl Plugin for BlockBreakPlugin" title="Where the engine handles a break" />
 
-After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a break turn removes, the engine triggers the public event `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the state that broke, the breaker and the drops. The field `breaker` is an `Option<Entity>`: it is `None` when a plugin breaks the block with no player, for example for its own explosion, and every nearby player then gets the break effect. Add an observer with the parameter `On<BlockBroken>` to react to it. The event runs just after the write, so `WorldView` already holds the new block, and a break that changed nothing has no event. Your observer can queue its own block commands, for example to break the rest of a tree. The field `drops` lists each item with its position, both halves of a door included. It is empty in creative mode, with the game rule `minecraft:block_drops` off, and when a player breaks a block that needs the correct tool. The engine does not check the tool in the hand yet, so such a block drops nothing for a player with any tool. With no breaker, such a block does drop its items.[^pr770]
+After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a break turn removes, the engine triggers the public event `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the state that broke and the breaker. The field `breaker` is an `Option<Entity>`: it is `None` when a plugin breaks the block with no player, for example for its own explosion, and every nearby player then gets the break effect. Add an observer with the parameter `On<BlockBroken>` to react to it. The event runs just after the write, so `WorldView` already holds the new block, and a break that changed nothing has no event. Your observer can queue its own block commands, for example to break the rest of a tree.[^pr770]
 
-An observer can change `drops`. The engine sends the drops after all observers of the event have run, so an empty list drops nothing. This observer doubles the items of every broken block:
+For each block that drops, the server triggers the public event `BlockDestroyDrops` from `mcrs_minecraft_vanilla_item_entity`, with the position, the state, the breaker and the stacks. A block that a break turn removes has it, and so does a block that the simulation destroys, such as a flower whose ground is removed. Each half of a door that drops has its own event. A block that drops nothing has no event. So there is none in creative mode, with the game rule `minecraft:block_drops` off, and when a player breaks a block that needs the correct tool. The engine does not check the tool in the hand yet, so such a block drops nothing for a player with any tool. With no breaker, such a block does drop its items.
+
+The field `stacks` holds the stacks as entities that are not in the world yet. An observer can add, change, remove or take stacks, or clear the list. After all observers have run, the server launches the stacks in the list and despawns a removed stack that no slot took. This observer gives two items in each stack:
 
 ```rust
 use bevy_ecs::observer::On;
-use mcrs_minecraft_engine_block_update::BlockBroken;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_vanilla_item_entity::BlockDestroyDrops;
 
-fn double_drops(mut broken: On<BlockBroken>) {
-    let copy = broken.drops.clone();
-    broken.drops.extend(copy);
+fn double_drops(drops: On<BlockDestroyDrops>, mut commands: Commands) {
+    for &stack in &drops.stacks {
+        if let Some(two) = Count::new(2) {
+            commands.entity(stack).insert(two);
+        }
+    }
 }
 
 app.add_observer(double_drops);
@@ -151,11 +158,13 @@ The behaviour implements `BlockBehaviour`, and the drops implement `BlockDrops`.
 use bevy_app::PluginGroup;
 use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_engine_block::{BlockBake, BlockTablesPlugin};
 use mcrs_minecraft_engine_block_update::BlockDrops;
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 
@@ -170,6 +179,10 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
         connections: BlockConnections::bake(blocks, registries),
         placing: BlockPlacing::bake(blocks),
         parts: BlockParts::bake(blocks),
+        gravity: registries
+            .tags::<Block>()
+            .map(|tags| GravityStates::new(blocks, &tags))
+            .unwrap_or_default(),
     }
 }
 
@@ -187,7 +200,7 @@ app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlock
 ```
 
 
-To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
+To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The engine writes the public message `BlockDropsRolled` for each block that drops, and the item entity plugin turns it into the event `BlockDestroyDrops`.
 
 ## Bound the neighbour-update chain
 

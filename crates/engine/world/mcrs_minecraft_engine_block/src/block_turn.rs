@@ -113,6 +113,5 @@ fn announce_broken_blocks(world: &mut World) {
         };
         world.trigger_ref(&mut next);
         world.flush();
-        world.write_message_batch(next.drops);
     }
 }

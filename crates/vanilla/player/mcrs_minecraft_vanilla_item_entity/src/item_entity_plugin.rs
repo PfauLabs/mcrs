@@ -6,7 +6,8 @@ use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_engine_block_update::ItemDropped;
+use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block_update::BlockDropsRolled;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
@@ -19,7 +20,8 @@ use mcrs_minecraft_vanilla_item_launch::LaunchSequence;
 
 use crate::ItemCollector;
 use crate::PickedUp;
-use crate::block_drops::launch_block_drops;
+use crate::block_drops::RolledDrops;
+use crate::block_drops::release_block_drops;
 use crate::collect_items::Claimed;
 use crate::collect_items::collect_items;
 use crate::merge_items::MergePairs;
@@ -60,6 +62,7 @@ impl Plugin for ItemEntityPlugin {
             .init_resource::<Merged>()
             .init_resource::<MergePairs>()
             .init_resource::<LaunchSequence>()
+            .init_resource::<RolledDrops>()
             .add_message::<PickedUp>()
             .add_message::<ItemSpawnRequest>()
             .configure_sets(
@@ -77,11 +80,18 @@ impl Plugin for ItemEntityPlugin {
                     .chain()
                     .in_set(ItemEntitySet),
             )
-            .add_message::<ItemDropped>()
+            .add_message::<BlockDropsRolled>()
+            .add_systems(
+                FixedUpdate,
+                release_block_drops
+                    .run_if(on_message::<BlockDropsRolled>)
+                    .in_set(TickSet::WorldWrite)
+                    .after(BlockSimulationSet),
+            )
             .add_systems(
                 FixedUpdate,
                 (
-                    launch_block_drops.run_if(on_message::<ItemDropped>),
+                    release_block_drops.run_if(on_message::<BlockDropsRolled>),
                     spawn_requested.run_if(on_message::<ItemSpawnRequest>),
                     spawn_motions,
                 )

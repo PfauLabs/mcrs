@@ -13369,6 +13369,7 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
