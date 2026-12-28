@@ -166,15 +166,16 @@ exact). The target of a mob without AI. No goal of the mob reads or writes the s
 because no goal runs (GOAL-FRM-009). Thus no goal drops the target for the distance or for the line
 of sight. Another mob can still set the target (CGOAL-HURT-007).
 
-The valid target test still applies in each tick. The attack target of a dead entity is none, and
-the server clears an invalid stored target also without AI (CGOAL-DEV-011). When the AI returns, a
-target goal that was active evaluates its continue condition again (GOAL-FRM-013).
+The valid target test still applies in each tick, also without AI. Thus the attack target of a dead
+entity is none. In the reference, the mob keeps the stored target. The server clears an invalid
+stored target instead (CGOAL-DEV-011). When the AI returns, a target goal that was active evaluates
+its continue condition again (GOAL-FRM-013).
 
 Experiment: let a cow hit a zombie, so that the zombie attacks the cow. Add `NoAI:1b` to the zombie.
 Move the cow 100 blocks up, wait 100 ticks, bring both to their places, and remove `NoAI`. The
 zombie attacks the cow again. In a control run, the zombie keeps its AI, and it does not attack the
-cow after the cow comes back. The line of sight, the valid target test and the clear of an invalid
-target come from the reference alone.
+cow after the cow comes back. The line of sight and the valid target test come from the reference
+alone.
 
 ### 1.2 The nearest attackable target goal
 

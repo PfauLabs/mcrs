@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity_data::{CustomName, NoAi};
 use mcrs_minecraft_engine_mob::Mob;
 
-/// Turns the AI of the pig `Stays` off and on each 10 seconds. Its mind and its goals stay.
+/// Turns the AI of the pig `Stays` off or on each 200 ticks. Its mind and its goals stay.
 pub(crate) struct NapPlugin;
 
 impl Plugin for NapPlugin {

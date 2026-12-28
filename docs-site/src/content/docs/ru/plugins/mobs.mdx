@@ -231,7 +231,7 @@ commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS))
 
 Компонент `NoAi` из `mcrs_minecraft_engine_entity_data` сообщает, что ИИ одного моба выключен. Чтобы выключить ИИ, вставьте `NoAi(true)`, чтобы включить, вставьте `NoAi(false)`. `/summon` с `NoAI:1b` ставит `NoAi(true)`, поэтому такого моба тоже можно разбудить.
 
-<Example file="examples/pets/src/nap_plugin.rs" from="fn nap(" title="Свинья засыпает каждые 10 секунд" />
+<Example file="examples/pets/src/nap_plugin.rs" from="fn nap(" title="Свинья засыпает или просыпается каждые 200 тиков" />
 
 Моб сохраняет разум, цели, заказ пути и цель атаки и потом продолжает с ними. Моб без ИИ не падает: он висит в воздухе, пока ИИ не вернется. Толчки и отбрасывание накапливаются в его скорости и действуют после этого.
 

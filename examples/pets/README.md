@@ -15,8 +15,8 @@ Four pigs stand in front of the spawn point:
 - **Pet** follows the nearest player when that player is more than 4 blocks away. The plugin
   adds a goal of its own to this pig.
 - **Stays** does not stroll, but it still looks at players. The plugin removes one goal of this
-  pig. Each 10 seconds a second plugin turns the AI of this pig off, and 10 seconds later on
-  again.
+  pig. Each 200 ticks a second plugin turns the AI of this pig off or on again. At the normal
+  tick rate, 200 ticks are 10 seconds.
 - **Ordinary** is a pig with no change, to compare.
 - **Unafraid** has a mind of the plugin. The mind uses the idle goals of the vanilla mobs and
   has no panic.

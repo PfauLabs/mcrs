@@ -348,8 +348,9 @@ states the pause of a brain.
 
 Experiment: hit 8 pigs with `damage` of the type `lava`, and add `NoAI:1b` while they run in panic.
 Remove `NoAI` after 50 ticks. No pig moves while it has no AI. In the first tick after the return,
-each pig walks at the panic speed, although its hit is too old for a new panic. Pigs with AI that
-take the same hit stop before the end of these 50 ticks.
+7 pigs walk faster than in a stroll, although their hit is too old for a new panic. The eighth pig
+has no forward input in that tick. Of 8 pigs with AI that take the same hit, 7 do not walk at the
+panic speed after these 50 ticks. One pig walks at that speed for 2 more ticks.
 
 These parts come from the reference alone: the flags, the timers, the read by other mobs and the
 first AI step.

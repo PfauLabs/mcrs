@@ -191,6 +191,21 @@ def track(world, tags, ticks):
     return {tag: rounded(flat_distance(a, b) for a, b in zip(path, path[1:])) for tag, path in rows.items()}
 
 
+def return_each(world, due, ticks):
+    paths = {tag: [] for tag in due}
+    for tick in sorted({start + offset for start in due.values() for offset in range(ticks + 1)}):
+        if tick > world.time():
+            world.step(tick - world.time())
+        if world.time() != tick:
+            raise SystemExit(f"tick {tick} is in the past, the time is {world.time()}")
+        for tag, start in due.items():
+            if start == tick:
+                world.ai(tag, True)
+            if start <= tick <= start + ticks:
+                paths[tag].append(world.pos(tag))
+    return {tag: rounded(flat_distance(a, b) for a, b in zip(path, path[1:])) for tag, path in paths.items()}
+
+
 def entity_data(world, watcher):
     world.box((46, FLOOR, -2), (52, FLOOR + 2, 2), "barrier", "hollow")
     world.box((47, FLOOR, -1), (51, FLOOR + 2, 1), "air")
@@ -451,6 +466,7 @@ def resume(world):
     frozen = tags["short"] + tags["long"]
     for tag in frozen:
         world.ai(tag, False)
+    lost = world.time()
     at_loss = {tag: world.pos(tag) for tag in frozen}
     control_at_loss = {tag: world.pos(tag) for tag in tags["control"]}
     world.step(50)
@@ -460,15 +476,18 @@ def resume(world):
         "control_distance_in_those_50_ticks": rounded(
             flat_distance(control_at_loss[t], world.pos(t)) for t in tags["control"]
         ),
-        "control_speed_after_those_50_ticks": track(world, tags["control"], 8),
     }
     for tag in tags["short"]:
         world.ai(tag, True)
-    result["speed_after_return_50"] = track(world, tags["short"], 8)
-    world.step(550)
+    result["ticks_off_short"] = world.time() - lost
+    steps = track(world, tags["control"] + tags["short"], 8)
+    result["control_speed_after_those_50_ticks"] = {tag: steps[tag] for tag in tags["control"]}
+    result["speed_after_return_50"] = {tag: steps[tag] for tag in tags["short"]}
+    world.step(lost + 600 - world.time())
     result["moved_in_600_ticks_off"] = sum(world.pos(tag) != at_loss[tag] for tag in tags["long"])
     for tag in tags["long"]:
         world.ai(tag, True)
+    result["ticks_off_long"] = world.time() - lost
     result["speed_after_return_600"] = track(world, tags["long"], 8)
     world.kill(*every)
     return result
@@ -488,22 +507,22 @@ def corridor(world):
             data=f"OnGround:1b,wander_target:[I;26,{FLOOR},{z}]",
         )
     world.step(20)
-    at_loss = {}
+    at_loss, due = {}, {}
     for index in range(8):
         world.step(1)
-        for group in tags.values():
+        for name, group in tags.items():
             tag = group[index]
             world.ai(tag, False)
+            due[tag] = world.time() + groups[name]
             at_loss[tag] = {"x": round(world.pos(tag)[0], 4), "motion_x": round(world.motion(tag)[0], 4)}
-    result = {}
-    elapsed = 0
-    for name, ticks in groups.items():
-        world.step(ticks - elapsed)
-        for tag in tags[name]:
-            world.ai(tag, True)
-        steps = track(world, tags[name], 4)
-        result[name] = [{**at_loss[tag], "first_ticks_after_return": steps[tag]} for tag in tags[name]]
-        elapsed = ticks + 4
+    steps = return_each(world, due, 4)
+    result = {
+        name: [
+            {**at_loss[tag], "ticks_off": groups[name], "first_ticks_after_return": steps[tag]}
+            for tag in tags[name]
+        ]
+        for name in groups
+    }
     world.kill(*(tag for group in tags.values() for tag in group))
     return result
 

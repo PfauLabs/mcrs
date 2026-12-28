@@ -274,7 +274,7 @@ The search is for mobs that walk. Mobs that swim or fly and doors that a mob ope
 
 The component `NoAi` of `mcrs_minecraft_engine_entity_data` states that the AI of one mob is off. Insert `NoAi(true)` to turn the AI off, and `NoAi(false)` to turn it on. `/summon` with `NoAI:1b` inserts `NoAi(true)`, so you can also wake such a mob.
 
-<Example file="examples/pets/src/nap_plugin.rs" from="fn nap(" title="A pig naps each 10 seconds" />
+<Example file="examples/pets/src/nap_plugin.rs" from="fn nap(" title="A pig naps or wakes each 200 ticks" />
 
 The mob keeps its mind, its goals, its path order and its attack target, and goes on with them later. A mob without AI does not fall: it hangs in the air until the AI returns. Pushes and knockback add up in its velocity, and act then.
 
