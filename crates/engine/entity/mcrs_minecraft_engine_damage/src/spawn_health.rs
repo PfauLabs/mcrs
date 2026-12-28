@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::health::{Dying, DyingCause, Health, HitRecord, HurtTimers};
+use crate::health::{Dying, DyingCause, Health, HitRecord, HurtTimers, stated_amount};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InitialHealth {
@@ -79,7 +79,14 @@ impl HealthParts {
 }
 
 pub fn spawn_health(mut entity: EntityCommands, initial: InitialHealth) {
-    let parts = HealthParts::new(initial);
+    let Some(health) = stated_amount(initial.health) else {
+        return;
+    };
+    let parts = HealthParts::new(InitialHealth {
+        health,
+        absorption: stated_amount(initial.absorption).unwrap_or_default(),
+        ..initial
+    });
     match parts.dying {
         Some(dying) => entity.insert((parts.components, dying)),
         None => entity.insert(parts.components),

@@ -81,9 +81,10 @@ impl Command for AttackTargetRequest {
         };
         world.trigger_ref(&mut change);
         if !change.cancelled
+            && change.to != from
             && let Ok(mut mob) = world.get_entity_mut(mob)
         {
-            mob.insert(AttackTarget::new(target));
+            mob.insert(AttackTarget::new(change.to));
         }
     }
 }

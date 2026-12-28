@@ -95,7 +95,11 @@ One system asks for no target when the stored target of a mob fails the valid ta
 entity does not exist, is dead, or the mob cannot attack it. It states the target that it replaces.
 It runs directly after the anger update. Thus an invalid target normally stays for at most the tick in
 which it became invalid. The clear of a lost target leaves the anger state unchanged.
-Each change triggers the event `AttackTargetChange`, and an observer can cancel it. An observer that
+Each change triggers the event `AttackTargetChange`. An observer can cancel it, or write a different
+target to `to`. The command reads `to` after the observers. When `to` is the old target, nothing
+changes. The valid target test reads the new target the same as a requested one. A goal that asked for
+a different target stops, and it does not clear the new one. The anger state follows the stored target.
+An alert of the old attacker reaches no mob. An observer that
 cancels the change of an invalid target keeps that target in the component. Thus a goal tests the
 target with the same rule in each evaluation. The path search does not test the target. It reads only
 that a target is present, and then it selects the fall limit.

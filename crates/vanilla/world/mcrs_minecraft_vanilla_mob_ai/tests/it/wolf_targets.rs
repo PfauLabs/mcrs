@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
@@ -408,7 +409,7 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
         let struck = scene.wolves[0];
         scene.scene.app.init_resource::<Changes>().add_observer(
             move |mut change: On<AttackTargetChange>, mut changes: ResMut<Changes>| {
-                if change.mob != struck {
+                if change.event_target() != struck {
                     return;
                 }
                 let first = changes.0.iter().all(|&(.., cancelled)| !cancelled);
@@ -435,5 +436,29 @@ fn a_refused_target_reaches_no_other_wolf_and_keeps_the_older_target() {
             Some(held.as_slice()),
             "hunting {hunting} refused {refused:?}"
         );
+    }
+}
+
+#[test]
+fn a_redirected_target_stays_and_feeds_the_anger() {
+    let attacker = Some(EntityUuid::from_u128(ATTACKER));
+    let other = Some(EntityUuid::from_u128(HOLDER));
+    let mut scene = Scene::new(Attacker::Pig);
+    let at = DVec3::new(0.5, f64::from(FLOOR), 8.5);
+    spawn_mob(&mut scene.scene, HOLDER, EntityType::Pig, at);
+    scene
+        .scene
+        .app
+        .add_observer(move |mut change: On<AttackTargetChange>| {
+            if change.to == attacker {
+                change.event_mut().to = other;
+            }
+        });
+    scene.run();
+    scene.strike_first_wolf();
+    for run in 0..2 {
+        scene.run();
+        assert_eq!(scene.targets()[..2], [other, None], "run {run}");
+        assert_eq!(scene.anger_target(), other, "run {run}");
     }
 }

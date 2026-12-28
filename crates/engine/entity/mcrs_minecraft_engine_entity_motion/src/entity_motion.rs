@@ -28,7 +28,16 @@ use mcrs_voxel::BlockPos;
 use crate::motion_row::moves_as_living;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
-#[require(Transform, Velocity, OnGround, FallDistance, Age = Age::new(0))]
+#[require(
+    Transform,
+    Velocity,
+    OnGround,
+    FallDistance,
+    Age = Age::new(0),
+    NoGravity = NoGravity(false),
+    Travel = Travel { state: TravelState::default() },
+    Rest = Rest { state: RestState::Awake }
+)]
 pub struct Contacts {
     horizontal_collision: bool,
     vertical_collision: bool,
@@ -337,9 +346,6 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
         NoGravity(start.no_gravity),
         Travel {
             state: start.travel,
-        },
-        Rest {
-            state: RestState::Awake,
         },
         StepOutcome {
             path: MovePath::at(start.body.position),
