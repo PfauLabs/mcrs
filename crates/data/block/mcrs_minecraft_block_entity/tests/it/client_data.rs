@@ -434,8 +434,19 @@ const KNOWN_SPAWN: &str = r#"{entity:{id:"minecraft:zombie",secret:"x",raw:[B;1b
 const BLANK: &str = r#"{has_glowing_text:0b,color:"black",messages:["","","",""]}"#;
 const SPAWNER: &str = "Delay:20s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s,MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnRange:4s";
 
+fn nested_hovers(levels: usize, leaf: &str) -> String {
+    (0..levels).fold(leaf.to_owned(), |text, _| {
+        format!(
+            r#"{{text:"x",hover_event:{{action:"show_item",id:"minecraft:apple",components:{{"minecraft:custom_name":{text}}}}}}}"#
+        )
+    })
+}
+
 fn filled(template: &str) -> String {
     template
+        .replace("HOVERS16", &nested_hovers(16, r#""a""#))
+        .replace("HOVERS17", &nested_hovers(17, r#""a""#))
+        .replace("TRIMMED16", &nested_hovers(16, r#""x""#))
         .replace("KNOWN_STACK", KNOWN_STACK)
         .replace("STACK", STACK)
         .replace("KNOWN_SPAWN", KNOWN_SPAWN)
@@ -711,6 +722,10 @@ const INVALID_VALUES: &[(&str, &str)] = &[
         r#"{id:"minecraft:vault",shared_data:{display_item:{id:"minecraft:apple",count:1,components:{"mcrs:x":{}}}}}"#,
         r"{shared_data:{}}",
     ),
+    (
+        r#"{id:"minecraft:sign",front_text:{has_glowing_text:0b,color:"black",messages:[HOVERS17,"","",""]},back_text:{has_glowing_text:0b,color:"black",messages:[HOVERS16,"","",""]}}"#,
+        r#"{is_waxed:0b,front_text:{has_glowing_text:0b,color:"black",messages:[TRIMMED16,"","",""]},back_text:{has_glowing_text:0b,color:"black",messages:[HOVERS16,"","",""]}}"#,
+    ),
 ];
 
 const UNMODELLED: &[&str] = &[
@@ -735,7 +750,7 @@ fn a_type_that_is_not_modelled_is_saved_as_it_was() {
 #[test]
 fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
     for &(saved, want) in INVALID_VALUES {
-        let Some(NbtTag::Compound(mut input)) = parse(saved) else {
+        let Some(NbtTag::Compound(mut input)) = parse(&filled(saved)) else {
             panic!("{saved}");
         };
         for axis in ["x", "y", "z"] {
