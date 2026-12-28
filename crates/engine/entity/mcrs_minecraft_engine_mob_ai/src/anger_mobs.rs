@@ -5,6 +5,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
+use bevy_ecs::system::Populated;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
@@ -153,14 +154,10 @@ pub(crate) fn update_anger(
     }
 }
 
-pub(crate) fn holds_a_target(mobs: Query<&AttackTarget>) -> bool {
-    mobs.iter().any(|target| target.get().is_some())
-}
-
 pub(crate) fn drop_lost_targets(
     difficulty: Res<WorldDifficulty>,
     candidates: AiCandidates,
-    mobs: Query<(Entity, &AttackTarget)>,
+    mobs: Populated<(Entity, &AttackTarget)>,
     mut commands: Commands,
 ) {
     let difficulty = difficulty.difficulty();

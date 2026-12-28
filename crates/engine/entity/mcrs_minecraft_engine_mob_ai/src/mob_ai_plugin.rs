@@ -37,6 +37,7 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
+use crate::MobAiState;
 use crate::ai_memory::end_orders;
 use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
@@ -44,7 +45,6 @@ use crate::alert_mobs::TargetAlert;
 use crate::alert_mobs::alert_mobs;
 use crate::anger_mobs::UniversalAngerSpread;
 use crate::anger_mobs::drop_lost_targets;
-use crate::anger_mobs::holds_a_target;
 use crate::anger_mobs::spread_universal_anger;
 use crate::anger_mobs::update_anger;
 use crate::mind_commands::AiSlot;
@@ -126,7 +126,7 @@ where
                         update_anger.run_if(
                             any_with_component::<Anger>.and_then(resource_exists::<GameTime>),
                         ),
-                        drop_lost_targets.run_if(holds_a_target),
+                        drop_lost_targets,
                     )
                         .chain()
                         .after(MotionPass)
@@ -150,7 +150,7 @@ where
             think_mobs::<A>
                 .in_set(MobSet::Think)
                 .in_set(ThinkSlot(slot))
-                .run_if(resource_exists::<GameTime>),
+                .run_if(any_with_component::<MobAiState<A>>.and_then(resource_exists::<GameTime>)),
         );
         if let Some(previous) = slot.checked_sub(1) {
             app.configure_sets(

@@ -43,10 +43,11 @@ pub(crate) type PlayerItem<'a> = <PlayerData as QueryData>::Item<'a, 'a>;
 
 impl AiPlayers<'_, '_, '_> {
     pub(crate) fn qualified_within(&self, position: DVec3, reach: f64) -> bool {
-        self.0.iter().any(|(_, _, transform, mode, health, ..)| {
-            candidate_state(mode, player_alive(health)).is_qualified()
-                && transform.translation.distance_squared(position) < reach * reach
-        })
+        reach > 0.0
+            && self.0.iter().any(|(_, _, transform, mode, health, ..)| {
+                candidate_state(mode, player_alive(health)).is_qualified()
+                    && transform.translation.distance_squared(position) < reach * reach
+            })
     }
 }
 

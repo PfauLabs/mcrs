@@ -105,6 +105,9 @@ impl TargetCandidates for AiCandidates<'_, '_> {
                 .iter()
                 .for_each(|player| each(player_row(player).into()));
         }
+        if types.iter().all(|&kind| kind == EntityType::Player) {
+            return;
+        }
         self.live.mobs_near(bounds, |entity| {
             if !self.players.contains(entity)
                 && let Some(candidate) = self.mob(entity, |kind, found| {
