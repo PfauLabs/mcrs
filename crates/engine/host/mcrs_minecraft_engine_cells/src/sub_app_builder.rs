@@ -54,6 +54,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) has_fast_lava: bool,
 }
 
 impl DimensionFacts {
@@ -67,6 +68,8 @@ impl DimensionFacts {
                 dimension_type: request.dimension_type.number(),
             })?;
         let (dimension_type, environment) = file.split();
+        let environment =
+            DimensionEnvironment::of(&request.dimension, &dimension_type, &environment);
         let type_config = DimensionTypeConfig::of(file);
         Ok(Self {
             dimension: request.dimension.clone(),
@@ -74,12 +77,8 @@ impl DimensionFacts {
             type_config,
             layout: type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?,
             has_sky: dimension_type.has_skylight,
-            has_weather: DimensionEnvironment::of(
-                &request.dimension,
-                &dimension_type,
-                &environment,
-            )
-            .can_have_weather,
+            has_weather: environment.can_have_weather,
+            has_fast_lava: environment.has_fast_lava(),
         })
     }
 
@@ -88,6 +87,7 @@ impl DimensionFacts {
             dimension: &self.dimension,
             type_config: self.type_config,
             has_sky_light: self.has_sky,
+            has_fast_lava: self.has_fast_lava,
         }
     }
 }

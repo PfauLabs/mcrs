@@ -38,6 +38,7 @@ pub use motion_row::motion_row;
 pub use motion_row::moves_as_living;
 pub use motion_step::BlockPass;
 pub use motion_step::BlockSource;
+pub use motion_step::LavaCurrent;
 pub use motion_step::takes_step;
 pub use orb_target::OrbTarget;
 pub use push_entities::Crowding;

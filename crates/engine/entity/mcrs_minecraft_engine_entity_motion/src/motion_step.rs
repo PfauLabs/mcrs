@@ -8,6 +8,7 @@ use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Populated;
 use bevy_ecs::system::Query;
@@ -45,6 +46,8 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
+use mcrs_minecraft_entity_tick::FAST_LAVA_CURRENT;
+use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -84,6 +87,19 @@ use crate::motion_collection::MoverQueues;
 use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 use crate::push_entities::Shoved;
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct LavaCurrent(pub f64);
+
+impl LavaCurrent {
+    pub const FAST: Self = Self(FAST_LAVA_CURRENT);
+}
+
+impl Default for LavaCurrent {
+    fn default() -> Self {
+        Self(LAVA_CURRENT)
+    }
+}
 
 pub trait BlockSource: ReadOnlySystemParam {
     fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass);
@@ -142,6 +158,7 @@ pub(crate) struct StepBuffers {
 #[derive(SystemParam)]
 pub(crate) struct DriftParts<'w, 's> {
     stirred: Res<'w, StirredTiles>,
+    lava_current: Res<'w, LavaCurrent>,
     movers: ResMut<'w, MoverQueues>,
     expired: ResMut<'w, Expired>,
     buffers: Local<'s, Parallel<StepBuffers>>,
@@ -261,6 +278,7 @@ impl DriftParts<'_, '_> {
     ) -> (DriftInput<'a, W>, &'a Parallel<StepBuffers>) {
         let Self {
             stirred,
+            lava_current,
             movers,
             expired,
             buffers,
@@ -270,6 +288,7 @@ impl DriftParts<'_, '_> {
             tables,
             side,
             stirred,
+            lava_current: lava_current.0,
             movers: &movers.0,
             expired: &expired.queues,
         };
@@ -287,6 +306,7 @@ struct DriftInput<'a, W> {
     tables: &'a Tables,
     side: Side,
     stirred: &'a StirredTiles,
+    lava_current: f64,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
 }
@@ -632,6 +652,7 @@ fn simulate<W: CollisionWorld>(
             travel: at.travel,
             walks_on_powder_snow: false,
             liveness: at.liveness,
+            lava_current: pass.lava_current,
         }),
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);

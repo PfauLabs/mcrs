@@ -26,7 +26,8 @@ const SHALLOW: f64 = 0.4;
 const EDGE_DROP: f32 = 0.888_888_9;
 const WALL_PULL: DVec3 = DVec3::new(0.0, -6.0, 0.0);
 const WATER_CURRENT: f64 = 0.014;
-const LAVA_CURRENT: f64 = 0.002_333_333_333_333_333_5;
+pub const LAVA_CURRENT: f64 = 0.002_333_333_333_333_333_5;
+pub const FAST_LAVA_CURRENT: f64 = 0.007;
 const SLOW_SQUARED: f64 = 9.0e-6;
 const LEAST_PUSH: f64 = 0.004_500_000_000_000_000_5;
 
@@ -56,6 +57,7 @@ impl Immersion {
 pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     dimensions: Dimensions,
+    lava_current: f64,
     body: &mut BodyState,
 ) {
     body.fluid = FluidContact::default();
@@ -99,7 +101,7 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     }
     body.fluid.water_height = water.height;
     body.fluid.lava_height = lava.height;
-    let push = water.push(WATER_CURRENT) + lava.push(LAVA_CURRENT);
+    let push = water.push(WATER_CURRENT) + lava.push(lava_current);
     body.velocity += least_push(push, body.velocity);
 }
 

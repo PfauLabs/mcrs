@@ -127,7 +127,7 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
     let body = &mut *moving.body;
     let attributes = living.attributes;
     let dimensions = row.dimensions.scaled(attributes.scale as f32);
-    enter_fluids(view, dimensions, body);
+    enter_fluids(view, dimensions, living.lava_current, body);
     for component in [
         &mut body.velocity.x,
         &mut body.velocity.y,
