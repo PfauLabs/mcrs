@@ -40,7 +40,7 @@ use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, PlayServer, sent_to};
 use crate::support::{LevelStep, changes, level_steps};
-use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, HotTicket};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 const PLAYER: Uuid = Uuid::from_u128(1);
@@ -177,7 +177,10 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
 }
 
 fn respawn_app() -> App {
-    let mut app = host_app::make_host_app();
+    respawn_app_on(host_app::make_host_app())
+}
+
+fn respawn_app_on(mut app: App) -> App {
     app.insert_resource(TickPace::new(20));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
@@ -570,6 +573,77 @@ fn a_player_enters_at_the_world_spawn_of_an_empty_dimension_without_a_generator(
         }],
         "PLD-DEV-010: a column of air gives the bottom centre of the world spawn"
     );
+}
+
+#[test]
+fn a_join_leaves_the_columns_of_a_player_live_only_with_the_live_columns_plugin() {
+    for (name, app, live) in [
+        ("live columns", host_app::make_host_app(), true),
+        ("no live columns", host_app::make_bare_host_app(), false),
+    ] {
+        let mut server = PlayServer::start(respawn_app_on(app), &[], 0);
+        let dim = server.dim;
+        server.world().insert_resource(SavedSpawn(RespawnData {
+            pos: [0, 64, 0],
+            ..RespawnData::default()
+        }));
+        let arrival = Arrival {
+            uuid: PLAYER,
+            name: "player",
+            position: DVec3::new(0.5, 64.0, 0.5),
+            view_distance: 2,
+        };
+        let anchor = host_app::prepare_unplaced(&mut server.app, dim, &arrival);
+        server.land_stored_columns(SPAWN_COLUMNS);
+        let prepared = holds(&mut server);
+
+        host_app::enter_prepared(&mut server.app, dim, &arrival, anchor);
+        let entered: Vec<Holds> = (0..6)
+            .map(|_| {
+                server.ticks_all(1);
+                holds(&mut server)
+            })
+            .collect();
+
+        assert!(server.player_in(dim, anchor).is_some(), "{name}");
+        assert_eq!(
+            (
+                prepared,
+                entered.iter().all(|held| held.spawn_loaded),
+                entered.last(),
+            ),
+            (
+                Holds {
+                    tickets: 1,
+                    spawn_loaded: true
+                },
+                live,
+                Some(&Holds {
+                    tickets: usize::from(live),
+                    spawn_loaded: live
+                }),
+            ),
+            "{name}: the hold of the join passes to the player without a gap, or ends"
+        );
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Holds {
+    tickets: usize,
+    spawn_loaded: bool,
+}
+
+fn holds(server: &mut PlayServer) -> Holds {
+    let world = server.world();
+    Holds {
+        tickets: world.query::<&HotTicket>().iter(world).count(),
+        spawn_loaded: world
+            .query::<&ColumnLoading>()
+            .single(world)
+            .unwrap()
+            .is_column_loaded(ColumnPos::new(0, 0)),
+    }
 }
 
 #[test]

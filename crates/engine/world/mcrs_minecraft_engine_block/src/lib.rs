@@ -23,7 +23,7 @@ pub use block_commands_ext::BlockCommandsExt;
 pub use block_request_plugin::BlockRequestPlugin;
 pub use block_simulation::{
     BakedDrops, BlockBake, BlockSimulationPlugin, BlockSimulationSet, BlockTablesPlugin,
-    DimensionBlockRules, InertBlocks, PoolSpread,
+    DimensionBlockRules, PoolSpread,
 };
 pub use block_step::{BlockDropRules, BlockRules, BlockSimulationConfig};
 pub use block_turn::{BlockBreak, BlockTurn, NotRun, TurnError, TurnReport, TurnResult};

@@ -60,6 +60,7 @@ use mcrs_minecraft_engine_bridge::{
     BridgeFrames, OutboundFlush, OutboundQueue, PendingConnections, QueuedPacket,
     SessionConnection, bridge_outbound,
 };
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_server::runner::between_ticks;
@@ -103,7 +104,10 @@ pub(crate) fn start_in(dimensions: &[(&str, &str)], limits: Limits) -> PlayServe
 }
 
 pub(crate) fn command_host(limits: Limits) -> bevy_app::App {
-    let mut app = host_app::make_host_app();
+    command_host_on(host_app::make_host_app(), limits)
+}
+
+fn command_host_on(mut app: bevy_app::App, limits: Limits) -> bevy_app::App {
     app.insert_resource(CommandLimits(limits));
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -776,11 +780,26 @@ pub(crate) fn red(text: Text<Named>) -> Text<Named> {
 }
 
 #[test]
+fn fill_tells_the_player_that_a_world_without_block_simulation_does_not_change() {
+    let mut app = command_host_on(host_app::make_bare_host_app(), Limits::default());
+    app.add_plugins(LiveColumnsPlugin);
+    let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
+    let (op, _) = server.join(OPERATOR, "Op");
+    load_stone_column(&mut server);
+    assert_eq!(
+        crate::support::replies(&mut server, op, "fill 1 64 1 1 64 1 minecraft:stone"),
+        [red(Text::text(
+            "The blocks of this world cannot change: the server has no block simulation"
+        ))]
+    );
+}
+
+#[test]
 fn execute_conditions_test_players_predicates_blocks_and_block_entities() {
     let mut app = command_host(Limits::default());
     app.insert_resource(raining());
     app.insert_resource(test_item_table());
-    app.add_plugins(VanillaBlocksPlugin::default());
+    app.add_plugins(VanillaBlocksPlugin);
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
     let (op, _) = server.join(OPERATOR, "Op");
     server.join(GUEST, "Guest");

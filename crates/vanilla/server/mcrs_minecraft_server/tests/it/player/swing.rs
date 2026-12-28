@@ -76,7 +76,7 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins((
         VanillaEntityPhysicsPlugin,
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
         VanillaBlockPlacePlugin,

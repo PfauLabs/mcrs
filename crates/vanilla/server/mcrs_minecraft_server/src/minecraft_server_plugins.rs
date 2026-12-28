@@ -11,9 +11,8 @@ use crate::{
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 #[cfg(feature = "commands")]
 use mcrs_minecraft_command_engine::CommandPlugin;
+#[cfg(feature = "gameplay")]
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
-#[cfg(not(feature = "gameplay"))]
-use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
 use mcrs_minecraft_engine_generation::GenerationPlugin;
@@ -116,7 +115,6 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(LeaveAnnouncerPlugin)
             .add(self.worlds)
             .add(LiveColumnsPlugin)
-            .add(BlockBreakPlugin)
             .add(VanillaChatPlugin)
             .add(VanillaEntityPhysicsPlugin)
             .add(VanillaPlayerPosePlugin)
@@ -136,10 +134,9 @@ impl PluginGroup for MinecraftServerPlugins {
         #[cfg(feature = "gameplay")]
         let group = group
             .add(VanillaFallingBlockPlugin)
-            .add(VanillaBlocksPlugin::default())
+            .add(VanillaBlocksPlugin)
+            .add(BlockBreakPlugin)
             .add(VanillaMobAiPlugin);
-        #[cfg(not(feature = "gameplay"))]
-        let group = group.add(BlockTablesPlugin::INERT);
         let group = group.add(InventoryPersistencePlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaBlockPlacePlugin);

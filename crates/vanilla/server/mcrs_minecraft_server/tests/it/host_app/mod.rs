@@ -1,6 +1,6 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
-use mcrs_minecraft_engine_block::{BlockBreakPlugin, BlockTablesPlugin};
+use mcrs_minecraft_engine_block::BlockBreakPlugin;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
@@ -47,6 +47,7 @@ use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
+use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_section::ColumnIndex;
@@ -102,6 +103,12 @@ pub fn add_assets(app: &mut App) {
 }
 
 pub fn make_host_app() -> App {
+    let mut app = make_bare_host_app();
+    app.add_plugins((LiveColumnsPlugin, BlockBreakPlugin, INERT_BLOCK_TABLES));
+    app
+}
+
+pub fn make_bare_host_app() -> App {
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin {
         task_pool_options: bevy_app::TaskPoolOptions::with_num_threads(2),
@@ -124,9 +131,6 @@ pub fn make_host_app() -> App {
     app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
-    app.add_plugins(LiveColumnsPlugin);
-    app.add_plugins(BlockBreakPlugin);
-    app.add_plugins(BlockTablesPlugin::INERT);
     app.add_plugins(DimInputsPlugin);
     app.add_plugins(TabListPlugin);
     app.add_plugins(DisconnectProtocolPlugin);

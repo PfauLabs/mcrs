@@ -13,7 +13,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped, NoBlockLoot};
+use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
@@ -39,17 +39,8 @@ use crate::block_update::BroadcastMarks;
 use crate::cell_volume::CellVolume;
 use crate::take_turn::take_turn;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
+use mcrs_minecraft_engine_columns::ColumnSaveSet;
 use mcrs_minecraft_engine_damage::DamageSet;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct InertBlocks;
-
-impl BlockBehaviour<WorldKinds> for InertBlocks {}
-
-impl BlockDrops for InertBlocks {
-    type Loot = NoBlockLoot;
-}
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct DimensionBlockRules(fn(&mut SubApp));
@@ -82,18 +73,6 @@ impl<B, D> Default for BlockSimulationPlugin<B, D> {
 pub struct BlockBake<B: 'static, D: BlockDrops + 'static> {
     pub rules: fn(&Blocks, &Registries) -> B,
     pub drops: fn(&Blocks, &Registries, &ItemTable) -> BakedDrops<D>,
-}
-
-impl BlockTablesPlugin<InertBlocks, InertBlocks> {
-    pub const INERT: Self = Self {
-        bake: BlockBake {
-            rules: |_, _| InertBlocks,
-            drops: |_, _, _| BakedDrops {
-                drops: InertBlocks,
-                loot: NoBlockLoot,
-            },
-        },
-    };
 }
 
 pub struct BlockTablesPlugin<B: 'static, D: BlockDrops + 'static> {
@@ -170,7 +149,6 @@ where
     fn build(&self, app: &mut App) {
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
-        app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.init_resource::<StepScratch>();
         app.init_resource::<BrokenBlocks>();
