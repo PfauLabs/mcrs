@@ -5947,6 +5947,7 @@ dependencies = [
  "bitflags 2.10.0",
  "glam",
  "libm",
+ "mcrs_minecraft_core",
  "mcrs_voxel",
 ]
 
@@ -5961,7 +5962,6 @@ dependencies = [
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
- "mcrs_minecraft_core",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
