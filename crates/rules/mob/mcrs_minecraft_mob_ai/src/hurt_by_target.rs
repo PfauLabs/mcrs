@@ -8,7 +8,7 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::TargetGoalKind;
 
 use crate::Sight;
-use crate::combat_test::combat_test;
+use crate::combat_test::passes_combat_test;
 use crate::target_goal::TargetGoal;
 
 const UNSEEN_LIMIT: u32 = 150;
@@ -39,13 +39,7 @@ impl HurtByTarget {
             .and_then(|hurt_by| turn.world.candidate(hurt_by.attacker))
             .filter(|attacker| {
                 !(turn.combat.universal_anger && attacker.kind == EntityType::Player)
-                    && combat_test(
-                        turn.view.key,
-                        turn.view.position,
-                        turn.combat.difficulty,
-                        attacker,
-                        None,
-                    )
+                    && passes_combat_test(turn, attacker, None)
             })
             .map(|attacker| attacker.key);
         self.attacker.is_some()

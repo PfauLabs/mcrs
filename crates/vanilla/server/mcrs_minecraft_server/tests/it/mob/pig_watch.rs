@@ -58,5 +58,5 @@ fn pig_watch(entity_type: EntityType) -> Option<PigWatch> {
 }
 
 pub(crate) fn add_pig_watch(app: &mut App) {
-    app.add_dimension_plugin(MobAiPlugin::new(pig_watch).with_panic_causes(PANIC_CAUSES));
+    app.add_dimension_plugin(MobAiPlugin::new(pig_watch, PANIC_CAUSES));
 }

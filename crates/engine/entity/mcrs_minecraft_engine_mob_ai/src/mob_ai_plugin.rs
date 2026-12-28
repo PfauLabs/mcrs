@@ -59,23 +59,23 @@ pub struct MobAiPlugin<A> {
 
 impl<A> MobAiPlugin<A> {
     #[must_use]
-    pub fn new(ai_for: fn(EntityType) -> Option<A>) -> Self {
+    pub fn new(
+        ai_for: fn(EntityType) -> Option<A>,
+        panic_causes: TagKey<'static, DamageType>,
+    ) -> Self {
         Self {
             ai_for,
-            panic_causes: None,
+            panic_causes: Some(panic_causes),
         }
-    }
-
-    #[must_use]
-    pub fn with_panic_causes(mut self, panic_causes: TagKey<'static, DamageType>) -> Self {
-        self.panic_causes = Some(panic_causes);
-        self
     }
 }
 
 impl<A> Default for MobAiPlugin<A> {
     fn default() -> Self {
-        Self::new(|_| None)
+        Self {
+            ai_for: |_| None,
+            panic_causes: None,
+        }
     }
 }
 

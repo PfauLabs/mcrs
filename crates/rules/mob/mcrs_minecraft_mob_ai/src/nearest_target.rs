@@ -14,8 +14,8 @@ use mcrs_minecraft_mob_view::TargetGoalKind;
 
 use crate::Seeker;
 use crate::Sight;
-use crate::combat_test::combat_test;
 use crate::combat_test::nearest_target;
+use crate::combat_test::passes_combat_test;
 use crate::combat_test::sees;
 use crate::target_goal::TargetGoal;
 
@@ -111,6 +111,20 @@ impl NearestTarget {
         {
             return None;
         }
+        if self.condition == TargetCondition::AngryAt
+            && let AngryAt::One(key) = turn.combat.angry_at
+            && self.types.iter().all(|&kind| kind == EntityType::Player)
+        {
+            return turn
+                .world
+                .candidate(key)
+                .filter(|candidate| {
+                    self.types.contains(&candidate.kind)
+                        && self.attackable(turn, candidate)
+                        && sees(turn, candidate)
+                })
+                .map(|candidate| candidate.key);
+        }
         let seeker = Seeker {
             key: turn.view.key,
             position: turn.view.position,
@@ -134,13 +148,7 @@ impl NearestTarget {
         candidate: &Candidate,
     ) -> bool {
         self.condition.admits(&turn.combat, candidate)
-            && combat_test(
-                turn.view.key,
-                turn.view.position,
-                turn.combat.difficulty,
-                candidate,
-                Some(turn.combat.follow_range),
-            )
+            && passes_combat_test(turn, candidate, Some(turn.combat.follow_range))
     }
 
     pub fn start(&mut self, intents: &mut Intents) {

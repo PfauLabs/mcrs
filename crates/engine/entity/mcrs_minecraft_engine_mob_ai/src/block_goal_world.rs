@@ -123,12 +123,16 @@ impl MobTargets<'_, '_> {
         range: f64,
         accepts: impl Fn(Entity, &Candidate) -> bool,
     ) -> Option<EntityUuid> {
-        let own = self.candidates.mob(mob, |_, _| true)?;
+        let mut bounds = None;
+        let own = self.candidates.mob(mob, |_, own_bounds| {
+            bounds = Some(own_bounds);
+            true
+        })?;
         let seeker = Seeker {
             key: own.key,
             position: own.position,
             eye: own.eye(),
-            bounds: self.candidates.bounds(mob)?,
+            bounds: bounds?,
             difficulty: self.difficulty.difficulty(),
             range,
         };

@@ -43,7 +43,8 @@ impl IdleGoal {
         KeyedGoal::new(key, GoalList::Action, priority, flags)
     }
 
-    pub(crate) const fn at(offset: usize) -> Option<Self> {
+    #[must_use]
+    pub const fn at(offset: usize) -> Option<Self> {
         match offset {
             0 => Some(Self::Stroll),
             1 => Some(Self::LookAtPlayer),

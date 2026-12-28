@@ -93,7 +93,7 @@ struct EastForEachPig;
 
 impl Plugin for EastForEachPig {
     fn build(&self, app: &mut App) {
-        app.add_plugins(MobAiPlugin::new(no_type::<EAST>).with_panic_causes(PANIC_CAUSES))
+        app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES))
             .add_observer(|add: On<Add<Mob>>, mut commands: Commands| {
                 commands.entity(add.event().entity).set_mind(Walk::<EAST>);
             });
@@ -106,13 +106,12 @@ fn ord_010_an_explicit_mind_wins_over_the_mind_of_the_type_in_any_order_of_the_p
         (
             "the explicit plugin first",
             (|app| {
-                app.add_plugins(EastForEachPig).add_plugins(
-                    MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES),
-                );
+                app.add_plugins(EastForEachPig)
+                    .add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
             }) as fn(&mut App),
         ),
         ("the explicit plugin last", |app| {
-            app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES))
+            app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
                 .add_plugins(EastForEachPig);
         }),
     ] {
@@ -126,8 +125,8 @@ fn ord_010_an_explicit_mind_wins_over_the_mind_of_the_type_in_any_order_of_the_p
 #[test]
 fn ord_010_the_last_explicit_choice_holds_and_the_other_mobs_keep_their_mind() {
     let mut errands = errands_with(|app| {
-        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES))
-            .add_plugins(MobAiPlugin::new(no_type::<EAST>).with_panic_causes(PANIC_CAUSES));
+        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
+            .add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
     });
     let changed = errands.pig(1, [0, 0, 0]);
     let other = errands.pig(2, [0, 0, 6]);
@@ -163,7 +162,7 @@ fn ord_010_the_last_explicit_choice_holds_and_the_other_mobs_keep_their_mind() {
 #[test]
 fn ord_010_a_mind_that_no_plugin_runs_leaves_the_mob_as_it_was() {
     let mut errands = errands_with(|app| {
-        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES));
+        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
     });
     let pig = errands.pig(1, [0, 0, 0]);
     let world = errands.scene.app.world_mut();
@@ -176,7 +175,7 @@ fn ord_010_a_mind_that_no_plugin_runs_leaves_the_mob_as_it_was() {
 #[test]
 fn ord_009_a_system_stops_the_mobs_of_a_mind_that_orders_in_each_turn() {
     let mut errands = errands_with(|app| {
-        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES))
+        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
             .add_systems(
                 FixedUpdate,
                 (|mut mobs: Query<&mut Navigation>| {
@@ -224,10 +223,10 @@ impl MobAi for Stare {
 #[test]
 fn ord_010_a_mob_that_loses_its_mind_does_not_look_where_the_mind_looked() {
     let mut errands = errands_with(|app| {
-        app.add_plugins(
-            MobAiPlugin::new(|kind| (kind == EntityType::Pig).then_some(Stare))
-                .with_panic_causes(PANIC_CAUSES),
-        );
+        app.add_plugins(MobAiPlugin::new(
+            |kind| (kind == EntityType::Pig).then_some(Stare),
+            PANIC_CAUSES,
+        ));
     });
     let pig = errands.pig(1, [0, 0, 0]);
     let turned = |errands: &Errands| {
@@ -253,7 +252,7 @@ fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() 
         (TravelState::Closed, Progress::Idle),
     ] {
         let mut errands = errands_with(|app| {
-            app.add_plugins(MobAiPlugin::new(no_type::<EAST>).with_panic_causes(PANIC_CAUSES));
+            app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
         });
         let start = BodyStart {
             travel,
@@ -274,7 +273,7 @@ fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() 
 #[test]
 fn ord_010_a_mob_without_attributes_evaluates_its_mind() {
     let mut errands = errands_with(|app| {
-        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES));
+        app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES));
     });
     let pig = errands.pig(1, [0, 0, 0]);
     let world = errands.scene.app.world_mut();
@@ -300,8 +299,8 @@ fn ord_010_a_change_of_the_mind_takes_away_the_order_of_the_old_mind_and_no_othe
         }),
     ] {
         let mut errands = errands_with(|app| {
-            app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>).with_panic_causes(PANIC_CAUSES))
-                .add_plugins(MobAiPlugin::new(|_| None::<Stare>).with_panic_causes(PANIC_CAUSES));
+            app.add_plugins(MobAiPlugin::new(pig_walks::<WEST>, PANIC_CAUSES))
+                .add_plugins(MobAiPlugin::new(|_| None::<Stare>, PANIC_CAUSES));
         });
         let led_by_mind = errands.pig(1, [0, 0, 0]);
         let led_by_plugin = errands.pig(2, [0, 0, 6]);
@@ -351,7 +350,7 @@ fn ord_001_an_order_from_before_a_new_navigation_does_not_end_a_later_one() {
         }),
     ] {
         let mut errands = errands_with(|app| {
-            app.add_plugins(MobAiPlugin::new(no_type::<EAST>).with_panic_causes(PANIC_CAUSES));
+            app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
             app.add_mob_goal::<Errand>(
                 ERRAND,
                 GoalSpec::new(GoalList::Action, 3, ControlFlags::MOVE),

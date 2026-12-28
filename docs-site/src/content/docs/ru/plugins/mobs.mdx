@@ -74,7 +74,7 @@ import Status from '~/components/Status.astro';
 
 Ванильные животные гуляют, смотрят на игрока и осматриваются. Разум из плагина может взять те же цели через `IdleGoals`, без `VanillaMobAiPlugin`. `IdleGoal::keyed(priority)` создает запись одной цели для списка целей разума, а `IDLE_RULES` задает правила такого разума.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE: [IdleGoal" to="const GOALS" title="Цели разума" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="Цели разума" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="Разум передает каждый вызов в IdleGoals" />
 
@@ -151,7 +151,7 @@ import Status from '~/components/Status.astro';
 
 ## Выбрать разум одного моба
 
-`MobAiPlugin::new(ai_for)` назначает разум каждому мобу нужного типа. Если тип назвали несколько плагинов, действует тот, что зарегистрирован первым. `with_panic_causes(tag)` называет типы урона, от которых эти мобы паникуют. Без него паники от урона нет. `MobAiPlugin::<M>::default()` не назначает разум ни одному типу: его дает только `set_mind`. Две команды из `MindCommandsExt` выбирают разум одного моба:
+`MobAiPlugin::new(ai_for, panic_causes)` назначает разум каждому мобу нужного типа. Если тип назвали несколько плагинов, действует тот, что зарегистрирован первым. `panic_causes` называет типы урона, от которых эти мобы паникуют. `MobAiPlugin::<M>::default()` не назначает разум ни одному типу: его дает только `set_mind`, и такой моб не паникует от урона. Две команды из `MindCommandsExt` выбирают разум одного моба:
 
 | Команда | Результат |
 |---|---|

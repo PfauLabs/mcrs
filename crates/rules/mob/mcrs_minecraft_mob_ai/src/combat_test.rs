@@ -25,7 +25,7 @@ pub fn is_valid_target(difficulty: Difficulty, target: &Candidate) -> bool {
     target.state.is_qualified() && can_attack(difficulty, target)
 }
 
-pub(crate) fn combat_test(
+fn combat_test(
     key: EntityUuid,
     position: DVec3,
     difficulty: Difficulty,
@@ -38,6 +38,20 @@ pub(crate) fn combat_test(
             let reach = visible_reach(range, candidate.visibility);
             candidate.position.distance_squared(position) <= reach * reach
         })
+}
+
+pub(crate) fn passes_combat_test<W: ?Sized, P: ?Sized>(
+    turn: &Turn<'_, W, P>,
+    candidate: &Candidate,
+    range: Option<f64>,
+) -> bool {
+    combat_test(
+        turn.view.key,
+        turn.view.position,
+        turn.combat.difficulty,
+        candidate,
+        range,
+    )
 }
 
 pub(crate) fn sees<W, P>(turn: &Turn<'_, W, P>, candidate: &Candidate) -> bool

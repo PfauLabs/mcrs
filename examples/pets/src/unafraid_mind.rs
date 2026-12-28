@@ -7,13 +7,11 @@ use mcrs_minecraft_vanilla_mob_ai::{IDLE_RULES, IdleGoal, IdleGoals};
 
 const LOOK_BLOCKS: f64 = 6.0;
 
-// The selector names a goal by its place in the list, so both arrays share one order.
-const IDLE: [IdleGoal; 3] = [
-    IdleGoal::Stroll,
-    IdleGoal::LookAtPlayer,
-    IdleGoal::LookAround,
+const GOALS: [KeyedGoal; 3] = [
+    IdleGoal::Stroll.keyed(6),
+    IdleGoal::LookAtPlayer.keyed(7),
+    IdleGoal::LookAround.keyed(8),
 ];
-const GOALS: [KeyedGoal; 3] = [IDLE[0].keyed(6), IDLE[1].keyed(7), IDLE[2].keyed(8)];
 
 /// A mind with the idle goals of the vanilla mobs and no panic.
 #[derive(Clone, Copy, Debug, Default)]
@@ -57,29 +55,27 @@ struct UnafraidTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
 
 impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for UnafraidTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
-        IDLE.get(goal)
-            .is_some_and(|&idle| self.idle.can_start(idle, self.turn, LOOK_BLOCKS))
+        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_start(idle, self.turn, LOOK_BLOCKS))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
-        IDLE.get(goal)
-            .is_some_and(|&idle| self.idle.can_continue(idle, self.turn, LOOK_BLOCKS))
+        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_continue(idle, self.turn, LOOK_BLOCKS))
     }
 
     fn start(&mut self, goal: usize) {
-        if let Some(&idle) = IDLE.get(goal) {
+        if let Some(idle) = IdleGoal::at(goal) {
             self.idle.start(idle, self.turn, self.intents);
         }
     }
 
     fn stop(&mut self, goal: usize) {
-        if let Some(&idle) = IDLE.get(goal) {
+        if let Some(idle) = IdleGoal::at(goal) {
             self.idle.stop(idle, self.intents);
         }
     }
 
     fn tick(&mut self, goal: usize) {
-        if let Some(&idle) = IDLE.get(goal) {
+        if let Some(idle) = IdleGoal::at(goal) {
             self.idle.tick(idle, self.turn, self.intents);
         }
     }

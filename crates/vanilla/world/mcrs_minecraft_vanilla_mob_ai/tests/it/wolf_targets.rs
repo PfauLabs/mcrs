@@ -92,7 +92,7 @@ impl Scene {
         let mut scene = TestScene::new(2, 0, 0, 1);
         scene
             .app
-            .add_plugins(MobAiPlugin::new(wolf_ai).with_panic_causes(PANIC_CAUSES));
+            .add_plugins(MobAiPlugin::new(wolf_ai, PANIC_CAUSES));
         let attacker_at = DVec3::new(4.5, f64::from(FLOOR), 4.5);
         let attacker = match attacker {
             Attacker::Pig => spawn_mob(&mut scene, ATTACKER, EntityType::Pig, attacker_at),

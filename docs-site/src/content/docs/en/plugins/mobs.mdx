@@ -111,7 +111,7 @@ The removal acts at the next full evaluation: a goal that runs stops, and it doe
 
 The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without `VanillaMobAiPlugin`. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE: [IdleGoal" to="const GOALS" title="The goals of the mind" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="The goals of the mind" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="The mind passes each call to IdleGoals" />
 
@@ -188,7 +188,7 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 ## Choose the mind of one mob
 
-`MobAiPlugin::new(ai_for)` names a mind for each mob of a type. The first registered plugin that names one wins. `with_panic_causes(tag)` names the damage types that make these mobs panic. Without it, no damage does. `MobAiPlugin::<M>::default()` names a mind for no type: only `set_mind` gives it. Two commands of `MindCommandsExt` choose for one mob:
+`MobAiPlugin::new(ai_for, panic_causes)` names a mind for each mob of a type. The first registered plugin that names one wins. `panic_causes` names the damage types that make these mobs panic. `MobAiPlugin::<M>::default()` names a mind for no type: only `set_mind` gives it, and no damage makes such a mob panic. Two commands of `MindCommandsExt` choose for one mob:
 
 | Command | Result |
 |---|---|

@@ -30,6 +30,7 @@ use mcrs_minecraft_mob_ai::AngerUpdate;
 use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::alert_box;
 use mcrs_minecraft_mob_ai::is_valid_target;
+use mcrs_minecraft_mob_view::UniversalAngerIntent;
 
 use crate::ai_candidates::AiCandidates;
 use crate::mind_commands::calm_mob;
@@ -46,7 +47,7 @@ type AngryMob = (
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub(crate) struct UniversalAngerSpread {
     pub(crate) mob: Entity,
-    pub(crate) others_within: Option<f64>,
+    pub(crate) intent: UniversalAngerIntent,
 }
 
 #[derive(SystemParam)]
@@ -88,12 +89,12 @@ pub(crate) fn spread_universal_anger(
             .filter_map(|&spread| Some((*mobs.get(spread.mob).ok()?.0, spread))),
     );
     sorted.sort_unstable_by_key(|(proposer, _)| *proposer);
-    for (proposer, UniversalAngerSpread { mob, others_within }) in sorted.drain(..) {
+    for (proposer, UniversalAngerSpread { mob, intent }) in sorted.drain(..) {
         let Ok((_, &kind, transform)) = mobs.get(mob) else {
             continue;
         };
         angry.anger_at_every_player(mob, proposer);
-        let Some(range) = others_within else {
+        let Some(range) = intent.others_within else {
             continue;
         };
         let bounds = alert_box(transform.translation, range);

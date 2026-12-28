@@ -33,11 +33,8 @@ impl TargetOutbox {
                 range: alert.range,
             });
         }
-        if let Some(anger) = intents.universal_anger {
-            self.spreads.push(UniversalAngerSpread {
-                mob,
-                others_within: anger.others_within,
-            });
+        if let Some(intent) = intents.universal_anger {
+            self.spreads.push(UniversalAngerSpread { mob, intent });
         }
     }
 
