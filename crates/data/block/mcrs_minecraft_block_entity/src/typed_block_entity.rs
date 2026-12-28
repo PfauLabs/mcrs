@@ -1,5 +1,3 @@
-use std::io::Cursor;
-
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::Holder;
@@ -7,10 +5,9 @@ use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::{nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{from_tag, nbt_flag, nbt_int_array};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
@@ -417,8 +414,7 @@ impl TypedBlockEntity {
     }
 
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        let bytes = Nbt::new(String::new(), compound.clone()).write_unnamed()?;
-        mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes))
+        from_tag(NbtTag::Compound(compound.clone()))
     }
 
     pub fn chest(pos: BlockPos, loot_table: String, loot_table_seed: i64) -> Self {
