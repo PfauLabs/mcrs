@@ -6,8 +6,8 @@ use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Pose, Scaling};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
-use crate::client_entity::buried_warden;
 use crate::placement::Placement;
+use crate::synced_data::buried_warden;
 use crate::synced_data::{KindData, SyncedData};
 use crate::walk::Walk;
 
