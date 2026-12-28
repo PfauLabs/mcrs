@@ -58,6 +58,15 @@ impl ColumnSections {
         }
     }
 
+    pub fn is_loaded(&self, stages: &Query<&SectionStage>) -> bool {
+        self.iter().all(|section| match section {
+            SectionLookup::Loaded(entity) => stages
+                .get(entity)
+                .is_ok_and(|stage| *stage == SectionStage::Loaded),
+            SectionLookup::Unloaded | SectionLookup::OutOfRange => false,
+        })
+    }
+
     pub fn loaded_between(&self, low: i32, high: i32) -> impl Iterator<Item = Entity> + '_ {
         let last = self.sections.len().saturating_sub(1);
         let slot = |y: i32| self.index(y).unwrap_or(0).min(last);

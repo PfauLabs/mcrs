@@ -168,6 +168,7 @@ mcrs_minecraft_engine_connection = { path = "crates/engine/host/mcrs_minecraft_e
 mcrs_minecraft_engine_tab_tables = { path = "crates/engine/host/mcrs_minecraft_engine_tab_tables" }
 mcrs_minecraft_engine_edge = { path = "crates/engine/host/mcrs_minecraft_engine_edge" }
 mcrs_minecraft_engine_metrics = { path = "crates/engine/host/mcrs_minecraft_engine_metrics" }
+mcrs_minecraft_engine_loot = { path = "crates/engine/item/mcrs_minecraft_engine_loot" }
 mcrs_minecraft_engine_login = { path = "crates/engine/host/mcrs_minecraft_engine_login" }
 mcrs_minecraft_engine_server = { path = "crates/engine/host/mcrs_minecraft_engine_server", default-features = false }
 mcrs_voxel = { path = "crates/base/vocab/mcrs_voxel" }

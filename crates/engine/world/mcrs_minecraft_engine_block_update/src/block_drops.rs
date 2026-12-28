@@ -5,20 +5,14 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait BlockDrops {
-    type Loot: Send + Sync + 'static;
-
     fn drops(
         &self,
-        _loot: &Self::Loot,
         _block: &DroppingBlock,
         _block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
         _drops: &mut Vec<ItemStack>,
     ) {
     }
 }
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoBlockLoot;
 
 #[derive(Clone, Debug)]
 pub struct DroppingBlock {

@@ -24,13 +24,14 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_dimension::LevelRandom;
+use mcrs_minecraft_engine_loot::LootHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::LootContext;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    CommandLootHost, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaCommands,
-    VanillaContext, VanillaNode, VanillaNodesExt, select, unloaded,
+    DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaCommands, VanillaContext,
+    VanillaNode, VanillaNodesExt, select, unloaded,
 };
 
 const TARGETS: EntityArgument = EntityArgument::ENTITIES;
@@ -247,6 +248,7 @@ struct ExecuteView<'w, 's> {
     context: VanillaContext<'w, 's>,
     dimension: DimensionView<'w, 's>,
     random: Option<ResMut<'w, LevelRandom>>,
+    loot: LootHost<'w, 's>,
     found: Local<'s, SelectionBuffers>,
 }
 
@@ -288,10 +290,9 @@ impl ExecuteView<'_, '_> {
                     .mob
                     .map(|mob| mob.entity)
                     .or_else(|| context.targets().players.get(state.player?)?.entity);
-                let host = CommandLootHost::new(&self.dimension, context.lookup());
                 let random = self.random.as_mut().ok_or_else(CommandFailure::failed)?;
                 checker
-                    .test_predicate(value, &loot, &host, &mut random.0)
+                    .test_predicate(value, &loot, &self.loot.view(None), &mut random.0)
                     .map(Outcome::Boolean)
                     .map_err(|_| CommandFailure::failed())
             }

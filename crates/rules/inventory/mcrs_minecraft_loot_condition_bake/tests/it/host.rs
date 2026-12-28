@@ -66,7 +66,7 @@ impl EntityView for Mobs<'_> {
     fn equipment(&self, _: Mob, slot: EquipmentSlot) -> Option<ItemSubject<'_>> {
         match slot {
             EquipmentSlot::MainHand => {
-                Some(self.weapon.map_or(ItemSubject::Empty, ItemSubject::Stack))
+                Some(self.weapon.map_or(ItemSubject::Empty, ItemSubject::from))
             }
             _ => Some(ItemSubject::Empty),
         }
