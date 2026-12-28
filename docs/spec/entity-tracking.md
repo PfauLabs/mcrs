@@ -486,9 +486,9 @@ A mob type can have these keys:
 | Key | Tag | Effect | Another tag |
 |-----|-----|--------|-------------|
 | `UUID` | UUID | the UUID of the mob | default: a new UUID |
-| `NoAI` | byte | a value that is not 0 sets the mob flag "no AI" (index 15, bit 0) | default |
-| `OnGround` | byte | a value that is not 0 sets the on-ground flag of the mob | default |
-| `CustomName` | string | the custom name, as plain text | default |
+| `NoAI` | number | a value that is not 0 sets the mob flag "no AI" (index 15, bit 0) | default |
+| `OnGround` | number | a value that is not 0 sets the on-ground flag of the mob | default |
+| `CustomName` | a text component: string, compound or list | the custom name | default |
 | `Tags` | list | the tags of the mob; an element that is not a string has no effect | default |
 | `DeathLootTable` | string, the identifier of a loot table | the loot table of the death of the mob | fails |
 | `DeathLootTableSeed` | number | the seed of the death loot; 0 sets no seed | fails |
@@ -501,15 +501,19 @@ The type `item` can have these keys:
 | Key | Tag | Effect | Another tag |
 |-----|-----|--------|-------------|
 | `Item` | compound, a saved item stack | the stack of the item entity; the key is necessary | fails |
-| `Age` | short | the age; default 0 | default |
-| `PickupDelay` | short | the pickup delay; default 0 | default |
-| `Health` | short | the health; default 5 | default |
+| `Age` | number | the age; default 0 | default |
+| `PickupDelay` | number | the pickup delay; default 0 | default |
+| `Health` | number | the health; default 5 | default |
 | `Owner` | UUID | the owner (`item-entity.md`) | default |
 | `Thrower` | UUID | the thrower | default |
 | `UUID` | UUID | the UUID of the item entity | default: a new UUID |
 
 A `summon` of `item` fails without `<nbt>`, without the key `Item`, and with a stack that the server
-cannot read. Each key that is not in the table of the type fails. TRK-DEV-002 records the
+cannot read. Each key that is not in the table of the type fails.
+
+`Age`, `PickupDelay` and `Health` hold a short. A float or a double loses its fraction. A number
+outside the range of a short keeps the default. A string, a compound or a list of `CustomName` that is not
+a text component also keeps the default. TRK-DEV-002 records the
 differences from the reference.
 
 **TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The
@@ -566,8 +570,8 @@ broadcast flag set. The display name of a mob without a custom name is:
 - with the insertion: the UUID in its text form with hyphens.
 
 A custom name replaces the translatable text of the type, in the message and in the hover event.
-For an item entity without a custom name, the reference uses the name of the item. mcrs uses
-`entity.minecraft.item` (TRK-DEV-010).
+For an item entity, the name of the item replaces it in the same way. That name is the component
+`custom_name` of the stack, or its default name.
 
 Experiment: as an operator, run `summon minecraft:zombified_piglin ~ ~ ~ {}` and capture the
 `system_chat` packet. Compare its text with the list above.
@@ -1315,19 +1319,18 @@ deviation. Confidence: high.
 
 - **Rule:** TRK-SUM-003 and TRK-SUM-005.
 - **Reference:** the reference loads each key of the compound into the new entity, and ignores an
-  unknown key. It also accepts these values:
-  - each number for `NoAI`, `OnGround`, `Age`, `PickupDelay` and `Health`;
-  - each text component for `CustomName`;
-  - a `DeathLootTable` that names no loot table.
-
-  A `DeathLootTableSeed` or a `DeathLootTable` with a tag that does not fit has no effect.
-  `PersistenceRequired` makes the mob persistent.
+  unknown key. It accepts a `DeathLootTable` that names no loot table. A `DeathLootTableSeed` or a
+  `DeathLootTable` with a tag that does not fit has no effect. `PersistenceRequired` makes the mob
+  persistent.
 - **This server:** only the keys of TRK-SUM-003 load. Of the farm keys of TRK-SUM-005, only `NoAI`
   has an effect. These keys fail: `Rotation`, `Age`, `AgeLocked`, `InLove`, `variant`,
   `sound_variant`, `Color`, `Sheared`, `EggLayTime` and `equipment`.
-- **Visible to the client:** yes. A command with a key that does not load fails with
-  `commands.summon.failed`, and no entity appears. A value with a tag that the server does not
-  accept has no effect. For example, `NoAI:1` with an int tag does not stop the AI.
+  A `DeathLootTable` that names no loot table of the server fails. A `DeathLootTable` or a
+  `DeathLootTableSeed` with a tag that does not fit also fails.
+- **Reason:** a typo in a loot table that the server ignores gives a mob without drops, and the
+  operator gets no message. This is an owner decision.
+- **Visible to the client:** yes. A command with a key that does not load, or with a death loot
+  value that does not fit, fails with `commands.summon.failed`, and no entity appears.
 
 ### TRK-DEV-004: Pairing by distance
 
@@ -1349,10 +1352,9 @@ deviation. Confidence: high.
 ### TRK-DEV-005: Only the mob types and the item
 
 - **Rule:** TRK-SUM-002, step 1 and the list after step 7, and FBK-DAT-004 of `falling-block.md`.
-- **Reference:** `summon` makes each summonable type. `summon` of `fishing_bobber` fails with
-  `entity.not_summonable`.
-- **This server:** only the types of the list of TRK-SUM-002 work. `fishing_bobber` fails with
-  `commands.summon.failed`.
+- **Reference:** `summon` makes each summonable type.
+- **This server:** only the types of the list of TRK-SUM-002 work. Each other summonable type
+  fails with `commands.summon.failed`.
 - **Visible to the client:** yes. `summon` of a type outside the list fails, and no entity appears.
   Each later type table removes the failure for its types.
 
@@ -1426,16 +1428,12 @@ deviation. Confidence: high.
 
 ### TRK-DEV-010: The item of `summon`
 
-- **Rule:** TRK-SUM-003 and TRK-SUM-004.
-- **Reference:** an item entity without a stack is removed at its load. The success message names
-  an item entity by its item.
-- **This server:** `summon` of `item` without a stack fails with `commands.summon.failed`. The
-  success message uses `entity.minecraft.item`.
-- **Reason:** the server makes no item entity without a stack, and the message takes the name of the
-  type.
-- **Visible to the client:** yes. The operator sees these two messages.
+- **Rule:** TRK-SUM-003.
+- **Reference:** an item entity without a stack is removed at its load.
+- **This server:** `summon` of `item` without a stack fails with `commands.summon.failed`.
+- **Reason:** the server makes no item entity without a stack.
+- **Visible to the client:** yes. The operator sees the message of the failure.
 - **Bug reference:** `none`.
-- **Test:** a differential test ignores the name of a summoned item entity in the success message.
 
 ### Known vanilla quirks
 

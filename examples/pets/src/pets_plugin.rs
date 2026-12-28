@@ -24,6 +24,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{GoalKey, GoalList, GoalSpec, MobGoals};
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{ControlFlags, OrderId, PathOrder, PathTarget, Progress};
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_mob_goals::STROLL;
 
 use crate::unafraid_mind::UnafraidMind;
@@ -127,7 +128,7 @@ fn spawn_pigs(
             // No random looks, so that the pigs differ only by their goals.
             setup: SpawnSetup::None,
             extras: MobExtras {
-                custom_name: Some(name.to_owned()),
+                custom_name: Some(Text::text(name.to_owned())),
                 ..MobExtras::default()
             },
         });

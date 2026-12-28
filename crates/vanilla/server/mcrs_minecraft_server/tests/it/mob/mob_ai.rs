@@ -379,7 +379,7 @@ fn ord_016_a_mob_keeps_its_order_without_ai_and_moves_when_the_ai_returns() {
             flags: &[2, 3, 2],
         },
         Row {
-            nbt: "PersistenceRequired:1b,NoAI:1b",
+            nbt: "PersistenceRequired:1b,NoAI:1",
             ordered: false,
             flags: &[1, 0],
         },

@@ -15,19 +15,23 @@ use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_kind::{has_kind, is_allowed_in_peaceful, is_mob};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
+use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_tooltip::item_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_registries::{Entries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
+use serde::de::DeserializeOwned;
 use std::collections::HashSet;
 use std::num::NonZeroI64;
 use uuid::Uuid;
@@ -149,7 +153,7 @@ fn summon_entity(
         nbt,
     } = call.input;
     let entity_type = EntityType::get(name).ok_or_else(CommandFailure::failed)?;
-    if entity_type == EntityType::Player {
+    if matches!(entity_type, EntityType::Player | EntityType::FishingBobber) {
         return Err(CommandFailure::translate(
             "entity.not_summonable",
             vec![name.to_string().into()],
@@ -212,8 +216,14 @@ fn summon_entity(
     let uuid = uuid.unwrap_or_else(|| births.born(&birth, sequence).as_u128());
     order.uuids.insert(uuid);
     let custom_name = match &summon {
-        Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
-        Summon::Item(_) => None,
+        Summon::Mob { extras, .. } => extras
+            .custom_name
+            .as_ref()
+            .and_then(|name| name.map(&ItemHoverMap).ok()),
+        Summon::Item(item) => spawns
+            .table
+            .as_deref()
+            .and_then(|table| item_name(&item.stack, table)),
     };
     let name = display_name(entity_type, Uuid::from_u128(uuid), custom_name);
     match summon {
@@ -275,9 +285,9 @@ fn read_keys(
                     summoned.uuid = Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d));
                 }
             }
-            ("NoAI", NbtTag::Byte(value)) => extras.no_ai = value != 0,
-            ("OnGround", NbtTag::Byte(value)) => extras.on_ground = value != 0,
-            ("CustomName", NbtTag::String(name)) => extras.custom_name = Some(name),
+            ("NoAI", tag) => load(tag, &mut extras.no_ai),
+            ("OnGround", tag) => load(tag, &mut extras.on_ground),
+            ("CustomName", tag) => extras.custom_name = from_tag(tag).ok(),
             ("Tags", NbtTag::List(tags)) => {
                 extras.tags = tags
                     .into_iter()
@@ -295,24 +305,18 @@ fn read_keys(
                 extras.death_loot.table = DeathTable::Table(table);
             }
             ("DeathLootTableSeed", seed) => {
-                extras.death_loot.seed = NonZeroI64::new(integer(&seed)?);
+                extras.death_loot.seed = NonZeroI64::new(from_tag(seed).ok()?);
             }
-            ("NoAI" | "OnGround" | "CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
+            ("Tags" | "UUID" | "PersistenceRequired", _) => {}
             _ => return None,
         }
     }
     Some(summoned)
 }
 
-fn integer(tag: &NbtTag) -> Option<i64> {
-    match *tag {
-        NbtTag::Byte(value) => Some(value.into()),
-        NbtTag::Short(value) => Some(value.into()),
-        NbtTag::Int(value) => Some(value.into()),
-        NbtTag::Long(value) => Some(value),
-        NbtTag::Float(value) => Some(value as i64),
-        NbtTag::Double(value) => Some(value as i64),
-        _ => None,
+fn load<T: DeserializeOwned>(tag: NbtTag, value: &mut T) {
+    if let Ok(loaded) = from_tag(tag) {
+        *value = loaded;
     }
 }
 
@@ -344,13 +348,13 @@ fn read_item_keys(compound: NbtCompound, table: &ItemTable) -> Option<SummonedIt
             ("Item", NbtTag::Compound(saved)) => {
                 stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table));
             }
-            ("Age", NbtTag::Short(age)) => values.age = age,
-            ("PickupDelay", NbtTag::Short(delay)) => values.pickup_delay = delay,
-            ("Health", NbtTag::Short(health)) => values.health = health,
+            ("Age", tag) => load(tag, &mut values.age),
+            ("PickupDelay", tag) => load(tag, &mut values.pickup_delay),
+            ("Health", tag) => load(tag, &mut values.health),
             ("Owner", NbtTag::IntArray(words)) => owner = uuid_of(&words),
             ("Thrower", NbtTag::IntArray(words)) => thrower = uuid_of(&words),
             ("UUID", NbtTag::IntArray(words)) => uuid = uuid_of(&words),
-            ("Item" | "Age" | "PickupDelay" | "Health" | "Owner" | "Thrower" | "UUID", _) => {}
+            ("Item" | "Owner" | "Thrower" | "UUID", _) => {}
             _ => return None,
         }
     }

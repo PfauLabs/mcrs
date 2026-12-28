@@ -144,7 +144,7 @@ fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(
     let reply = run(
         server,
         operator,
-        r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:10},PickupDelay:10s}"#,
+        r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:10},Age:5b,PickupDelay:10,Health:7.9d}"#,
     );
     server.ticks(operator, 60);
 
@@ -153,6 +153,16 @@ fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(
         items(server),
         [(DVec3::new(4.5, 64.0, 4.5), 10)],
         "R8: no start velocity; the stack falls and lies on the stone"
+    );
+    let world = server.world();
+    let values: Vec<ItemEntity> = world.query::<&ItemEntity>().iter(world).copied().collect();
+    assert_eq!(
+        values,
+        [ItemEntity {
+            age: 67,
+            pickup_delay: 0,
+            health: 7,
+        }]
     );
 }
 

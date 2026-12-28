@@ -28,7 +28,6 @@ use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_kind::{has_kind, is_mob};
-use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -114,7 +113,7 @@ pub(crate) fn spawn_mob_entities(
         spawned.insert((
             mob,
             request.extras.death_loot,
-            CustomName(request.extras.custom_name.map(Text::text)),
+            CustomName(request.extras.custom_name),
         ));
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),

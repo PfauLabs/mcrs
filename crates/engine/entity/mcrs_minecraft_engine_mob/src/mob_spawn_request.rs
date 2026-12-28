@@ -1,6 +1,8 @@
 use bevy_ecs::message::Message;
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registries::Named;
 
 use crate::death_loot_table::DeathLootTable;
 
@@ -17,7 +19,7 @@ pub struct MobSpawnRequest {
 pub struct MobExtras {
     pub no_ai: bool,
     pub on_ground: bool,
-    pub custom_name: Option<String>,
+    pub custom_name: Option<Text<Named>>,
     pub tags: Vec<String>,
     pub death_loot: DeathLootTable,
 }
