@@ -1,5 +1,4 @@
 use bevy_app::{FixedPreUpdate, FixedUpdate, Last, PluginsState, SubApp};
-use bevy_asset::AssetPlugin;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
@@ -9,7 +8,6 @@ use tracing::warn;
 
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::own_players::{OwnPlayers, report_own_players};
-use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -103,8 +101,6 @@ pub(crate) struct CollectedDimension {
 pub(crate) struct DimensionParts {
     facts: DimensionFacts,
     sub_app: SubApp,
-    roots: PackRoots,
-    layering: PackLayering,
     rules: Option<DimensionBlockRules>,
     seed: DimensionSeed,
     builders: DimensionBuilders,
@@ -116,14 +112,6 @@ pub(crate) fn collect_dimension(
     request: &DimSpawnRequest,
 ) -> Result<CollectedDimension, DimSpawnError> {
     let facts = DimensionFacts::read(host, request)?;
-    let roots = host
-        .get_resource::<PackRoots>()
-        .cloned()
-        .ok_or(DimSpawnError::NoPackRoots)?;
-    let layering = host
-        .get_resource::<PackLayering>()
-        .cloned()
-        .ok_or(DimSpawnError::NoPackRoots)?;
     let rules = host.get_resource::<DimensionBlockRules>().copied();
     if rules.is_some() && !host.contains_resource::<Baked<RandomTickTable>>() {
         return Err(DimSpawnError::NoBlockRules);
@@ -137,8 +125,6 @@ pub(crate) fn collect_dimension(
     let parts = DimensionParts {
         facts: facts.clone(),
         sub_app,
-        roots,
-        layering,
         rules,
         seed: builders.collect(host),
         builders,
@@ -179,14 +165,12 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     let DimensionParts {
         facts,
         mut sub_app,
-        roots,
-        layering,
         rules,
         seed,
         builders,
         plugins,
     } = parts;
-    add_engine_parts(&mut sub_app, &roots, &layering, rules);
+    add_engine_parts(&mut sub_app, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
     plugins.build(&facts.dimension, &mut sub_app);
     spawn_dimension_entity(&mut sub_app, &facts);
@@ -197,30 +181,13 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     Ok(sub_app)
 }
 
-fn add_engine_parts(
-    sub_app: &mut SubApp,
-    roots: &PackRoots,
-    layering: &PackLayering,
-    rules: Option<DimensionBlockRules>,
-) {
+fn add_engine_parts(sub_app: &mut SubApp, rules: Option<DimensionBlockRules>) {
     sub_app.init_resource::<DimInbox>();
     register_cell_messages(sub_app);
     sub_app.init_resource::<mcrs_minecraft_engine_session::DimPlayerIndex>();
     add_inbox_systems(sub_app);
     sub_app.add_plugins(DimensionPlugin);
     sub_app.init_resource::<bevy_ecs::reflect::AppTypeRegistry>();
-    sub_app
-        .world_mut()
-        .get_resource_or_init::<bevy_asset::io::AssetSourceBuilders>()
-        .insert(
-            bevy_asset::io::AssetSourceId::Default,
-            mcrs_minecraft_assets::packs::layered_file_source(roots, layering),
-        );
-    sub_app.add_plugins(AssetPlugin {
-        watch_for_changes_override: Some(false),
-        file_path: roots.assets.clone(),
-        ..AssetPlugin::default()
-    });
     sub_app.add_plugins(PlayerTrackerPlugin);
     if let Some(rules) = rules {
         rules.add_to(sub_app);
@@ -327,8 +294,6 @@ pub struct UnknownDimensionType {
 pub enum DimSpawnError {
     #[error(transparent)]
     UnknownDimensionType(#[from] UnknownDimensionType),
-    #[error("the host registered no pack roots for a dimension's assets to read")]
-    NoPackRoots,
     #[error("the world has a save but no block table for its region files")]
     NoBlocks,
     #[error("the block tables are not baked; finish and clean up the app before a dimension opens")]
