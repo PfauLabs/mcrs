@@ -38,7 +38,7 @@ The rules state results, not algorithms. Each rule has a fidelity class (GOAL se
 - **Ordered to sit**: a server state of a tame mob. A player of the owner sets and clears it.
 - **Sitting pose**: an entity data bit of a tame mob that the client shows.
 - **Ally**: an entity B is an ally of a mob A when both are on the same team, or A is tame and B is
-  its owner or an ally of its owner. Teams are a hook.
+  its owner or an ally of its owner. An entity is an ally of itself. Teams are a hook.
 - **Within home**: a block position is within home of a mob when the mob has no home, or the
   squared distance from the position to the home block is less than the square of the home radius
   (GOAL-POS-001).
@@ -340,6 +340,7 @@ action of the hurt-by goal does these steps in this order:
   - when the mob can be tame: the entity has the same owner as the mob. Two entities with no owner
     have the same owner;
   - it is not an ally of `A`;
+  - it is not `A`;
   - its type is not in the set of types that do not receive the alert.
 - Select: all.
 - Cadence: one time, at the start of the hurt-by goal with the alert.
@@ -354,7 +355,8 @@ attack target stays until a goal of the receiver changes it.
 pair action "alert" of AIT-CPL-004. The proposer is the mob of the hurt-by goal. The grant checks
 each receiver again: it is alive, of the same type, and has no attack target now. The envelope: the
 receivers get the new attack target at the merge point of the tick of the proposal (AIT-CPL-002,
-AIT-DEV-005).
+AIT-DEV-005). The server applies the alert only while the proposer holds `A`. Thus a refused change
+of the proposer stops the alert.
 
 ### 2.1 Work of the hurt-by goal
 
@@ -706,7 +708,10 @@ reset of universal anger is a target goal that holds no flag (GOAL-FRM-003). It 
   is a player, and the attack time of the record is more than the kept attack time.
 - Start action: keep the attack time. Refresh universal anger of the mob. With the option: make
   `Q-ANGER-ALERT`, and refresh universal anger of each member.
-- Continue condition: the start condition. Thus the goal stops in the next full evaluation.
+- Continue condition: the start condition. When no new hit of a player arrives, the goal stops in
+  the next full evaluation. A new hit before that evaluation keeps the goal running. The goal then
+  does not start again and refreshes nothing, until a full evaluation finds the start condition
+  false.
 
 `Q-ANGER-ALERT` is `Q-ALERT` (CGOAL-HURT-004) with only these filters: the entity is not a
 spectator and is not the mob. The box uses the follow range with no scale.
@@ -895,7 +900,8 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Deviation:** a goal stops when the stored target is not the target that the goal set. The
   non-tame variant (CGOAL-NEAR-007) is the exception: it reads the stored target only at its first
   evaluation after the start, to find a refused change. The stop action of each goal clears only its
-  own target (RFD 86).
+  own target (RFD 86). A stored target of none also stops the goal. Thus the server does not use the
+  goal target of CGOAL-NEAR-003.
 - **Visible to the client:** yes. A mob can select a different target.
 
 ### CGOAL-DEV-007: No head item that lowers the visibility
@@ -954,3 +960,5 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **U3**: the item component `attack_range`, and an item in the main hand of an attacker, are hooks.
 - **U4**: AIT-VAN-011 must state that the must-reach option applies only to the single-candidate
   test (CGOAL-DEV-001).
+- **U5**: the avoid goal of the wolf sets the attack target to none. State how the hurt-by goal
+  keeps its goal target.
