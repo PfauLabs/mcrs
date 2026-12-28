@@ -15,7 +15,8 @@ Four pigs stand in front of the spawn point:
 - **Pet** follows the nearest player when that player is more than 4 blocks away. The plugin
   adds a goal of its own to this pig.
 - **Stays** does not stroll, but it still looks at players. The plugin removes one goal of this
-  pig.
+  pig. Each 200 ticks a second plugin turns the AI of this pig off or on again. At the normal
+  tick rate, 200 ticks are 10 seconds.
 - **Ordinary** is a pig with no change, to compare.
 - **Unafraid** has a mind of the plugin. The mind uses the idle goals of the vanilla mobs and
   has no panic.
@@ -41,6 +42,8 @@ Walk away to see the difference. To see that a panic is more important than the 
 
 No mob walks to a block more than 16 blocks from the spawn point. `src/pasture_plugin.rs` changes
 such an order in `PathOrderRequest`, and the mob walks to the spawn point.
+
+`src/nap_plugin.rs` turns the AI of a mob off with an insert of `NoAi(true)` and on with `NoAi(false)`.
 
 `src/scout_plugin.rs` asks for each mob that can walk whether it has a way to the spawn point. It
 sends a `PathQuery` and logs the `PathAnswer`. No mob moves for this.

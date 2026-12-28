@@ -9,8 +9,8 @@ use mcrs_minecraft_block::entity_in_water;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
-use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -25,7 +25,6 @@ use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_minecraft_pose::Dimensions;
@@ -49,7 +48,7 @@ pub(crate) struct Senses {
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
     kinematics: Option<Kinematics>,
-    travel: Option<&'static Travel>,
+    no_ai: Option<&'static NoAi>,
     head_limits: Option<&'static HeadLimits>,
     attributes: Option<&'static Attributes>,
     malus: Option<&'static MalusTable>,
@@ -114,10 +113,7 @@ impl SensesItem<'_, '_> {
             movement_speed: attribute_value(self.attributes, Attribute::MovementSpeed),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             alive: !self.dying,
-            held: self.held
-                || self
-                    .travel
-                    .is_some_and(|travel| travel.state() == TravelState::Closed),
+            held: self.held || self.no_ai == Some(&NoAi(true)),
         })
     }
 }

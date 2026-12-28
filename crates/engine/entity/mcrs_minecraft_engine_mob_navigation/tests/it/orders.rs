@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity::Rotation;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::EntityTeleportChange;
 use mcrs_minecraft_engine_entity_motion::EntityTeleportRequest;
@@ -46,7 +47,6 @@ use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_resource_id::Id;
@@ -540,17 +540,14 @@ fn ord_010_a_mob_that_loses_its_navigation_in_a_jump_stands_still() {
 #[test]
 fn ord_010_a_mob_without_ai_does_not_follow_an_order() {
     let mut errands = Errands::new(1);
-    let start = BodyStart {
-        travel: TravelState::Closed,
-        ..BodyStart::new(BodyState {
-            position: Errands::block([0, 0, 0]).bottom_centre(),
-            flags: MoveFlags {
-                on_ground: true,
-                ..MoveFlags::default()
-            },
-            ..BodyState::default()
-        })
-    };
+    let start = BodyStart::new(BodyState {
+        position: Errands::block([0, 0, 0]).bottom_centre(),
+        flags: MoveFlags {
+            on_ground: true,
+            ..MoveFlags::default()
+        },
+        ..BodyState::default()
+    });
     let pig = errands.scene.spawn(
         EntityId(1),
         EntityUuid::from_u128(1),
@@ -558,7 +555,9 @@ fn ord_010_a_mob_without_ai_does_not_follow_an_order() {
         EntityType::Pig,
     );
     let world = errands.scene.app.world_mut();
-    world.entity_mut(pig).insert(Navigation::default());
+    world
+        .entity_mut(pig)
+        .insert((NoAi(true), Navigation::default()));
     world.flush();
     let before = errands.scene.orientation(pig);
     errands.order(pig, Errands::to([-5, 0, -5]), 0);

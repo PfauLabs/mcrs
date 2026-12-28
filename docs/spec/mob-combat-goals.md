@@ -103,6 +103,9 @@ Out of scope:
   `sulfur_cube_hot`.
 - The game rules `universal_anger` and `forgive_dead_players`.
 - The packet `swing_animation` (`assets/mcrs/reports/packets.json`).
+- `tools/vanilla-server/experiments/mob-without-ai/recording.json`: mobs of a vanilla server without
+  AI. The cases are `stored_target` (CGOAL-NEAR-013), `alerts` (CGOAL-HURT-007) and `anger`
+  (CGOAL-RESET-ANGER-007).
 
 ## 1. Target selection
 
@@ -157,6 +160,22 @@ value. The base gives these parts:
 
 The goal target is set only by the hurt-by goal (CGOAL-HURT-003). The other target goals keep no goal
 target. Thus their continue condition is false at once when another goal clears the attack target.
+
+**CGOAL-NEAR-013** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). The target of a mob without AI. No goal of the mob reads or writes the stored target,
+because no goal runs (GOAL-FRM-009). Thus no goal drops the target for the distance or for the line
+of sight. Another mob can still set the target (CGOAL-HURT-007).
+
+The valid target test still applies in each tick, also without AI. Thus the attack target of a dead
+entity is none. In the reference, the mob keeps the stored target. The server clears an invalid
+stored target instead (CGOAL-DEV-011). When the AI returns, a target goal that was active evaluates
+its continue condition again (GOAL-FRM-013).
+
+Experiment: let a cow hit a zombie, so that the zombie attacks the cow. Add `NoAI:1b` to the zombie.
+Move the cow 100 blocks up, wait 100 ticks, bring both to their places, and remove `NoAI`. The
+zombie attacks the cow again. In a control run, the zombie keeps its AI, and it does not attack the
+cow after the cow comes back. The line of sight and the valid target test come from the reference
+alone.
 
 ### 1.2 The nearest attackable target goal
 
@@ -357,6 +376,22 @@ each receiver again: it is alive, of the same type, and has no attack target now
 receivers get the new attack target at the merge point of the tick of the proposal (AIT-CPL-002,
 AIT-DEV-005). The server applies the alert only while the proposer holds `A`. Thus a refused change
 of the proposer stops the alert.
+
+**CGOAL-HURT-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). The hurt-by record and the alert without AI:
+
+- A hit sets the record as CGOAL-HURT-001 states. The base entity tick clears it as with AI.
+- A mob without AI does not alert, because its hurt-by goal does not run.
+- A mob without AI receives an alert (CGOAL-HURT-004). Its stored target changes, and the mob does
+  not move.
+
+When the AI returns, the hurt-by goal reads the record that remains. With an attack time that
+differs from the kept one, the goal can start and then alert.
+
+Experiment: put two wild wolves near each other, and add `NoAI:1b` to the first. Let a cow hit the
+first wolf: no wolf gets `angry_at`. Remove `NoAI`: the second wolf gets `angry_at` within 10 ticks.
+With a new pair, let a cow hit the second wolf. The first wolf gets `angry_at`, and it does not
+move. The clear of the record and the condition on the attack time come from the reference alone.
 
 ### 2.1 Work of the hurt-by goal
 
@@ -721,6 +756,27 @@ spectator and is not the mob. The box uses the follow range with no scale.
 evaluation. The goal holds no flag, so it is examined in each full evaluation. A server can test the
 game rule one time for each tick and skip the goal in each mob. The anger update (CGOAL-RESET-ANGER-003)
 reads only the own mob and the liveness of the stored target. It is a reflex with no world query.
+
+**CGOAL-RESET-ANGER-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high,
+fidelity: exact). The anger without AI. The end time is a game time, so it comes nearer also while
+the mob has no AI. The anger update (CGOAL-RESET-ANGER-003) depends on the type:
+
+| Type | The update in a tick without AI |
+|------|---------------------------------|
+| `wolf` (WOLF-ANGER-002), `polar_bear`, `iron_golem`, `enderman` | it runs |
+| `bee`, `zombified_piglin` | it does not run, because it is a part of the AI step |
+
+A mob of the second row keeps its anger state and its stored target, except as CGOAL-NEAR-013
+states. The first update after the return applies CGOAL-RESET-ANGER-003 to that state. The reset of
+universal anger is a goal, so it does not run without AI. A mob without AI receives the universal
+anger of another mob (`Q-ANGER-ALERT`). The death of a player ends its anger as CGOAL-RESET-ANGER-004
+states.
+
+Experiment: let a player in survival mode hit a mob of each type of the table. Add `NoAI:1b` to each
+mob, wait 1000 ticks, and read `angry_at` and `anger_end_time`. The wolf, the polar bear, the iron
+golem and the enderman have a new end time. The zombified piglin and the bee keep both values,
+although the end time is in the past. Remove `NoAI`: in 3 ticks, the piglin has a new end time, and
+the bee has no anger. The universal anger and the death of the player come from the reference alone.
 
 ## 6. The goals of a tame mob
 

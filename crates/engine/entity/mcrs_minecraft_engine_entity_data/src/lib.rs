@@ -9,6 +9,7 @@ mod entry_value;
 mod insert_kind;
 mod interaction_values;
 mod item_frame_values;
+mod mob_values;
 mod shared_values;
 mod text_display_values;
 
@@ -31,6 +32,7 @@ pub use entry_value::{BitsValue, EntryData, EntryValue, EntryView};
 pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 pub use item_frame_values::{Front, ItemRotation};
+pub use mob_values::{LeftHanded, NoAi};
 pub use shared_values::{CustomName, Glowing, Invisible, NameVisible};
 pub use text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
