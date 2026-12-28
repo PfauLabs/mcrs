@@ -1,3 +1,5 @@
+use std::any::type_name;
+
 use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, Plugin, PreStartup};
 use bevy_ecs::lifecycle::Add;
@@ -9,7 +11,7 @@ use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_dimension::{
-    AddDimensionPlugins, Dimension, LevelEntropy, WorldSave, WorldSource,
+    AddDimensionPlugins, Dimension, LevelEntropy, WorldSave, WorldSource, refuse_start,
 };
 use mcrs_minecraft_engine_host::StartDifficulty;
 use mcrs_minecraft_engine_shared::{
@@ -21,7 +23,6 @@ use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_save::{SaveError, SaveLock};
 use mcrs_minecraft_world_preset::dimension::{Dimensions, StructureGeneration};
 
-use crate::require::require;
 use crate::server_core_plugin::ServerCorePlugin;
 use crate::world_folder::WorldFolder;
 use crate::world_options::{
@@ -73,7 +74,10 @@ impl Default for DimensionWorldsPlugin {
 
 impl Plugin for DimensionWorldsPlugin {
     fn build(&self, app: &mut App) {
-        require::<Self, ServerCorePlugin>(app);
+        if !app.is_plugin_added::<ServerCorePlugin>() {
+            refuse_start(app, self.name(), type_name::<ServerCorePlugin>());
+            return;
+        }
         app.insert_resource(WorldSeed(self.seed));
         app.insert_resource(LevelEntropy(
             self.level_entropy.unwrap_or_else(rand::random),

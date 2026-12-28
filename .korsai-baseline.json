@@ -233,11 +233,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_engine_server::require::require",
-      "fingerprint": "96ff49381defde0b"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_entity_library::entity_library::EntityLibrary::add_model",
       "fingerprint": "f1d7d0bd08c73798"
     },

@@ -5,7 +5,6 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{
     Added, Changed, Component, Has, Local, On, Or, Populated, Query, Resource, Single, on_message,
 };
-use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
@@ -14,17 +13,15 @@ use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnCoverage, ColumnLightGate, ColumnLightSettled, ColumnLoading,
-    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, LightGated, SectionRelit,
+    ColumnStage, ColumnTicket, ColumnTraceLog, LightGated, SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_section::{
-    ChunkSpawnSet, ColumnIndex, ColumnLifecycleSet, SectionStageChanged,
-};
+use mcrs_minecraft_engine_section::{ChunkSpawnSet, ColumnIndex, SectionStageChanged};
 use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
-use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
+use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::bytes::Bytes;
@@ -37,10 +34,10 @@ use std::num::NonZeroUsize;
 use tracing::warn;
 
 use crate::column_packet::{
-    ColumnWire, SECTION_DATA_BYTES, StoredLight, encode_stored_column, section_direct_bits,
+    ColumnWire, SECTION_DATA_BYTES, StoredLight, UnlitColumn, encode_stored_column,
+    section_direct_bits,
 };
 use crate::held_light::{HeldLight, RelitSections};
-use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
@@ -57,15 +54,6 @@ pub struct ColumnStreamPlugin;
 
 impl Plugin for ColumnStreamPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            FixedUpdate,
-            track_hot_tickets
-                .run_if(any_with_component::<ColumnLoading>.and_then(hot_tickets_stale))
-                .in_set(TickSet::Project)
-                .after(ColumnLifecycleSet)
-                .before(ColumnTicketSet)
-                .before(ColumnStreamSet),
-        );
         app.add_systems(
             FixedUpdate,
             (
@@ -205,20 +193,20 @@ impl ColumnStreams {
         let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
         self.relit.remove(&column);
-        let next = HeldLight::of(&stored);
-        let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
-        self.held.insert(column, next);
-        if let StoredLight::Kept { has_sky_light } = light
-            && holders_miss_light
-        {
-            changes.write(light_change(
-                column,
-                build_stored_light_data(&stored, has_sky_light),
-                ColumnAudience::Holders {
-                    except: None,
-                    near: None,
-                },
-            ));
+        if light.unlit == UnlitColumn::Dark {
+            let next = HeldLight::of(&stored);
+            let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
+            self.held.insert(column, next);
+            if holders_miss_light {
+                changes.write(light_change(
+                    column,
+                    build_stored_light_data(&stored, light.has_sky_light),
+                    ColumnAudience::Holders {
+                        except: None,
+                        near: None,
+                    },
+                ));
+            }
         }
         Some(ReadyColumn {
             column,
@@ -334,10 +322,13 @@ fn close_player_view(
 }
 
 fn stored_light(light_gated: bool, has_sky_light: bool) -> StoredLight {
-    if light_gated {
-        StoredLight::Kept { has_sky_light }
-    } else {
-        StoredLight::Fullbright
+    StoredLight {
+        has_sky_light,
+        unlit: if light_gated {
+            UnlitColumn::Dark
+        } else {
+            UnlitColumn::Fullbright
+        },
     }
 }
 
@@ -757,6 +748,7 @@ mod tests {
     use bevy_ecs::message::Messages;
     use mcrs_minecraft_engine_column_lifecycle::TicketPlugin;
     use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_engine_tick::TickSet;
 
     fn store_app() -> App {
         let mut app = App::new();

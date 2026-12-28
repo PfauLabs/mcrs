@@ -20,7 +20,6 @@ use mcrs_engine_store::{
     Backing, ChunkVersion, SharedStore, StoreInput, StoreOutput, VersionedChunk,
 };
 use mcrs_minecraft_core::WorldDifficulty;
-use mcrs_minecraft_engine_block::{BlockTablesPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::RegionDisk;
@@ -75,14 +74,6 @@ impl Plugin for DimCellsPlugin {
             TickDimensions,
             tick_dimensions.in_set(TickDimensionsSet::Tick),
         );
-    }
-
-    fn cleanup(&self, app: &mut App) {
-        if !app.world().contains_resource::<DimensionBlockRules>() {
-            let inert = BlockTablesPlugin::INERT;
-            inert.build(app);
-            inert.finish(app);
-        }
     }
 }
 

@@ -1,11 +1,48 @@
+use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::prelude::{Changed, Commands, Entity, MessageWriter, Or, Query, Res, With, Without};
-use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, HotTicket, SimulationDistance};
+use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnLoading, ColumnTicket, ColumnTicketSet, HotTicket, PlayerSimulationPlugin,
+    SimulationDistance,
+};
+use mcrs_minecraft_engine_columns::ColumnStreamSet;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::ColumnPos;
 
-pub(crate) fn hot_tickets_stale(
+#[derive(Debug, Default)]
+pub struct LiveColumnsPlugin;
+
+impl Plugin for LiveColumnsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(LiveColumnsDimensionPlugin);
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct LiveColumnsDimensionPlugin;
+
+impl Plugin for LiveColumnsDimensionPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins(PlayerSimulationPlugin);
+        app.add_systems(
+            FixedUpdate,
+            track_hot_tickets
+                .run_if(any_with_component::<ColumnLoading>.and_then(hot_tickets_stale))
+                .in_set(TickSet::Project)
+                .after(ColumnLifecycleSet)
+                .before(ColumnTicketSet)
+                .before(ColumnStreamSet),
+        );
+    }
+}
+
+fn hot_tickets_stale(
     distance: Res<SimulationDistance>,
     players: Query<
         (),
@@ -24,7 +61,7 @@ pub(crate) fn hot_tickets_stale(
     distance.is_changed() || !players.is_empty()
 }
 
-pub(crate) fn track_hot_tickets(
+fn track_hot_tickets(
     distance: Res<SimulationDistance>,
     mut players: Query<
         (

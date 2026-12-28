@@ -64,15 +64,9 @@ impl Follower {
         path: &mut Path,
         speed_modifier: f32,
         input: &ControlInput,
-        is_cauldron: impl Fn(BlockPos) -> bool,
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
     ) -> PathAcceptance {
-        raise_cauldrons(path, is_cauldron);
-        let outcome = acceptance(&self.path, &path.nodes, path.next);
-        if outcome == PathAcceptance::Dropped {
-            self.drop_path();
-            return outcome;
-        }
+        let outcome = acceptance(&self.path, &path.nodes);
         if outcome == PathAcceptance::Changed {
             mem::swap(&mut self.path, path);
             self.leg_start = input.position;
@@ -317,14 +311,11 @@ fn normalized(vector: DVec3) -> DVec3 {
 pub enum PathAcceptance {
     Changed,
     Same,
-    Dropped,
 }
 
 #[must_use]
-fn acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
-    if next >= nodes.len() {
-        PathAcceptance::Dropped
-    } else if current.next < current.nodes.len()
+fn acceptance(current: &Path, nodes: &[Node]) -> PathAcceptance {
+    if current.next < current.nodes.len()
         && current.nodes.len() == nodes.len()
         && current
             .nodes
@@ -338,7 +329,7 @@ fn acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
     }
 }
 
-fn raise_cauldrons(path: &mut Path, is_cauldron: impl Fn(BlockPos) -> bool) {
+pub fn raise_cauldrons(path: &mut Path, is_cauldron: impl Fn(BlockPos) -> bool) {
     let mut nodes = path.nodes.as_mut_slice();
     while let Some((node, rest)) = nodes.split_first_mut() {
         if is_cauldron(node.position) {

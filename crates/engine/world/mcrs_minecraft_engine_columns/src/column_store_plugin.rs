@@ -22,6 +22,7 @@ use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
 use crate::column_unproduced::ColumnUnproduced;
 use crate::heightmap::update_column_heightmaps;
+use crate::scheduled_ticks::ScheduledTicks;
 use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::{
     LandingPace, PendingColumnFacts, attach_column_facts, close_supply_pass, column_facts_pending,
@@ -65,6 +66,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_message::<ColumnCoverage>();
         app.register_required_components::<SectionStage, SectionEdits>();
         app.init_resource::<LandingPace>();
+        app.init_resource::<ScheduledTicks>();
         app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
         app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));

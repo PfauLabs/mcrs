@@ -55,7 +55,7 @@ pub(super) fn path(positions: impl IntoIterator<Item = BlockPos>) -> Path {
 
 pub(super) fn following(mut route: Path, input: &ControlInput) -> Follower {
     let mut follower = Follower::default();
-    follower.accept(&mut route, 1.0, input, |_| false, |_| false);
+    follower.accept(&mut route, 1.0, input, |_| false);
     follower
 }
 

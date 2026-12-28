@@ -1153,8 +1153,10 @@ A stored column carries:
 - structure starts and references, with typed pieces;
 - the other keys of SAVE-CHUNK-001: `PostProcessing`, `UpgradeData`, `blending_data` and `retrogen`.
 
-The live save path writes no light and no `isLightOn` key. A dimension that loads such a column
-lights it again from the blocks. The data layer can carry light, and the region round-trip tests
+The live save path of a dimension with a light engine writes no light and no `isLightOn` key. A
+dimension that loads such a column lights it again from the blocks. A dimension without a light
+engine keeps the light and the `isLightOn` key of a loaded column while no block of it changes.
+After a block change, its writes of that column have no light and no `isLightOn` key. The data layer can carry light, and the region round-trip tests
 cover it.
 
 Provenance: `design`. Kind: semantic. Confidence: high. SAVE-CHUNK-001 states the layout.
@@ -1451,8 +1453,8 @@ before the column on disk (SAVE-IO-001). Thus a column that cooled and loads aga
 same run does not read the older region record.
 
 A save-all request is serviced after the heightmaps are updated, at the end of the tick of the
-dimension. It snapshots each loaded column that SAVE-COLUMN-002 selects, without light. It copies
-the scheduled ticks, sets `last_update` to the current game time, and puts each column into the
+dimension. It snapshots each loaded column that SAVE-COLUMN-002 selects, with the light of
+SAVE-COLUMN-001. It copies the scheduled ticks, sets `last_update` to the current game time, and puts each column into the
 data layer. At the shutdown, the host then sends a flush request to the data layer
 of every dimension and waits for the answers (SAVE-IO-005). At the close of one dimension, the host
 sends a flush request to that data layer only and does not wait (SAVE-IO-011).

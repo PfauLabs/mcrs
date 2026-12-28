@@ -25,8 +25,10 @@ use mcrs_minecraft_engine_entity_motion::TeleportRefusal;
 use mcrs_minecraft_engine_entity_motion::TeleportVelocity;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_engine_mob_navigation::PathAnswer;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_mob_navigation::PathOrderRequest;
+use mcrs_minecraft_engine_mob_navigation::PathQuery;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_tick::PaceEdit;
@@ -45,6 +47,7 @@ use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_path::PathStatus;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
@@ -787,5 +790,66 @@ fn an_observer_refuses_or_changes_an_order_before_its_search() {
             let off = errands.position(pig).unwrap() - goal.as_dvec3();
             assert!(off.with_y(0.0).length() < 2.5, "{row}: {off}");
         }
+    }
+}
+
+#[test]
+fn ord_012_a_query_takes_what_the_walks_leave_and_does_not_move_the_mob() {
+    for (budget, penned, despawned, answer) in [
+        (1, false, false, Ok(PathStatus::Reached)),
+        (257, false, false, Ok(PathStatus::Reached)),
+        (1, true, false, Ok(PathStatus::NoWay)),
+        (1, false, true, Err(PathFailure::NoNavigation)),
+    ] {
+        let mut errands = Errands::new(1);
+        errands.scene.app.insert_resource(PathBudget {
+            nodes_per_tick: budget,
+        });
+        if penned {
+            let stone = errands.blocks.stone;
+            errands.fill([-3, 0, -3], [3, 1, 3], stone).unwrap();
+            errands
+                .fill([-2, 0, -2], [2, 1, 2], BlockStateId::AIR)
+                .unwrap();
+        }
+        let asked = errands.pig(1, [0, 0, 0]);
+        let walker = errands.pig(2, [0, 0, 6]);
+        errands.steps(4);
+        let before = errands.position(asked).unwrap();
+        errands.order(walker, Errands::to([6, 0, 6]), 0);
+        let order = PathOrder::to(Errands::to([8, 0, 0]));
+        let mut ask = |mob| {
+            let query = PathQuery { mob, order };
+            errands.scene.app.world_mut().spawn(query).id()
+        };
+        let (older, younger) = (ask(asked), ask(walker));
+        errands.step();
+        let world = errands.scene.app.world_mut();
+        assert!(world.get::<PathWalk>(walker).unwrap().path().is_some());
+        assert_eq!(world.get::<PathAnswer>(older).is_some(), budget > 1);
+        assert_eq!(world.get::<PathAnswer>(younger), None);
+        if despawned {
+            world.despawn(asked);
+        }
+        if budget == 1 {
+            errands.step();
+        }
+        let world = errands.scene.app.world_mut();
+        let found = world.get::<PathAnswer>(older).unwrap();
+        assert_eq!(
+            found.0.as_ref().map(|path| &path.status),
+            answer.as_ref(),
+            "budget {budget}"
+        );
+        if despawned {
+            continue;
+        }
+        assert_eq!(world.get::<PathAnswer>(younger), None);
+        world.entity_mut(older).remove::<PathAnswer>();
+        errands.step();
+        let world = errands.scene.app.world();
+        assert!(world.get::<PathAnswer>(younger).is_some());
+        assert_eq!(world.get::<PathAnswer>(older), None);
+        assert_eq!(errands.position(asked), Some(before));
     }
 }

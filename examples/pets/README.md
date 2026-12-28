@@ -45,6 +45,9 @@ such an order in `PathOrderRequest`, and the mob walks to the spawn point.
 
 `src/nap_plugin.rs` turns the AI of a mob off with an insert of `NoAi(true)` and on with `NoAi(false)`.
 
+`src/scout_plugin.rs` asks for each mob that can walk whether it has a way to the spawn point. It
+sends a `PathQuery` and logs the `PathAnswer`. No mob moves for this.
+
 The goals of one mob have priorities: a smaller number wins. The panic of a pig has 1, the pet
 goal has 3 and the stroll has 6.
 The zombie watch is in the list of target goals, so it does not compete with these goals.
