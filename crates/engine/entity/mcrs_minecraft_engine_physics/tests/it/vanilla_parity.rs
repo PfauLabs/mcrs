@@ -1,11 +1,13 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionEffects;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::SectionPos;
@@ -72,11 +74,13 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
         let start = start_state(entity, row, &first);
         let entity_type = entity_type_of(&entity.kind);
         let body = BodyStart {
-            travel: start.travel,
             no_gravity: start.no_gravity,
             ..BodyStart::new(start.body)
         };
         let spawned = scene.spawn(EntityId(index as u32 + 1), key, body, entity_type);
+        if start.travel == TravelState::Closed {
+            scene.app.world_mut().entity_mut(spawned).insert(NoAi(true));
+        }
         if let Some(instances) = start.instances {
             let world = scene.app.world_mut();
             spawn_attributes(world.commands().entity(spawned), instances);

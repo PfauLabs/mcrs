@@ -1,3 +1,4 @@
+use mcrs_minecraft_engine_entity_data::LeftHanded;
 use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_data_key::chicken_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::cow_sound_variant_keys;
@@ -17,13 +18,19 @@ use mcrs_minecraft_resource_id::Id;
 
 const LEFT_HANDED: f64 = 0.05;
 
+#[derive(Default)]
+pub(crate) struct FirstSetup {
+    pub(crate) left_handed: Option<LeftHanded>,
+    pub(crate) looks: MobLooks,
+}
+
 pub(crate) fn first_looks(
     entity_type: EntityType,
     stream: &KeyedStream,
     registries: Option<&Registries>,
-) -> MobLooks {
+) -> FirstSetup {
     if !is_ageable(entity_type) {
-        return MobLooks::default();
+        return FirstSetup::default();
     }
     let unit = stream.unit(0);
     let sound = match entity_type {
@@ -56,10 +63,9 @@ pub(crate) fn first_looks(
         .map(|(index, value)| MetadataEntry { index, value })
         .into_iter()
         .collect();
-    MobLooks {
-        no_ai: false,
-        left_handed: stream.unit(1) < LEFT_HANDED,
-        type_entries,
+    FirstSetup {
+        left_handed: (stream.unit(1) < LEFT_HANDED).then_some(LeftHanded(true)),
+        looks: MobLooks { type_entries },
     }
 }
 

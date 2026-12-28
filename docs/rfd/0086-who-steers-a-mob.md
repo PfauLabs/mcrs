@@ -82,6 +82,17 @@ path of the mob (GOAL-NAV-005).
 The goals and the order of the old mind end at once. The goals of plugins stay. A mob without a mind
 has an empty mind, so its plugin goals run.
 
+### A mob without AI keeps its mind
+
+The component `NoAi` of the mob is the only statement that its AI is off. It holds a boolean, because
+a plugin can turn the AI off and on often. A summon with `NoAI` inserts `NoAi(true)`, and a plugin
+inserts either value. A mob without the component thinks. Each mob gets its mind at the spawn, also
+with `NoAi(true)`. The mind does not think while the value is true, and the navigation and the travel
+wait. The goals, the path order and the attack target stay. So the mob goes on where it was.
+A command beside the component would be a second way to write the same fact. The motion reads no
+steering of such a mob, and the decay of the input clears its jump input. Thus a plugin has no second
+step (PHY-DEV-017).
+
 ### What stays open to a plugin
 
 A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a

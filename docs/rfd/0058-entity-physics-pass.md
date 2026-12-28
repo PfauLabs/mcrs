@@ -194,8 +194,8 @@ temporal fact. A command is truth with one source.
 | Component or resource | Crate | Owner: the systems that write it | Kind |
 |---|---|---|---|
 | `Body`, `Orientation` | | superseded, see "Writes of the motion components" | |
-| `Travel` | `mcrs_minecraft_engine_entity_motion` | the spawn | truth |
-| `Gait` | same | the pass, with the body turn. Only a living body has it | truth |
+| `NoAi` | `mcrs_minecraft_engine_entity_data` | the spawn, the plugins | truth |
+| `Gait` | `mcrs_minecraft_engine_entity_motion` | the pass, with the body turn. Only a living body has it | truth |
 | `PlayerGait` | | superseded, the type no longer exists | |
 | `Rest` | `mcrs_minecraft_engine_entity_motion` | the pass | materialized derived |
 | `Age` | `mcrs_minecraft_motion_state` | the pass on the server; `tick_entities` of the visual tick on the client | truth |
@@ -332,7 +332,7 @@ A request to an entity goes to the owner of the component. Each kind of request 
   value at its apply: a knockback, an impulse, a teleport with relative flags, a scale.
 - A source never computes a request from the stored body. A source that needs the current value
   sends a relative kind.
-- A new kind comes with its first source. `Travel` has no kind until a host sends one.
+- A new kind comes with its first source.
 - The apply sets `Rest` of each target to awake and appends the target to `Movers`. So a request
   needs no step, and the replication sends its result in the same tick.
 
@@ -453,7 +453,8 @@ pause of an integrated server.
 **`Steering`.** The driver of the mob owns the input.
 
 - `decay_steering` multiplies the sideways and the forward input by `0.98` for each mob that
-  ticks, also with `NoAI` or with `Travel` closed (PHY-INP-026). It skips a dying mob.
+  ticks, also with `NoAi(true)` (PHY-INP-026). It skips a dying mob. With `NoAi(true)` it also clears the jump input
+  (PHY-DEV-017).
 - Then the navigation of the mob sets values. The pass reads `Steering` in each step and keeps no copy.
 - The pass sets `Orientation` to the wanted rotation of `Steering`. The navigation makes the wanted
   rotation from the current `Orientation` in each step.
@@ -462,7 +463,7 @@ pause of an integrated server.
   state is in `Gait`.
 
 **The dying state (PHY-DEV-016).** A dying body does the travel step of a walker, with the gravity
-of its attribute and no input. It does not read `NoGravity`, `Travel` or `Steering`. So each dead
+of its attribute and no input. It does not read `NoGravity`, `NoAi` or `Steering`. So each dead
 body falls, also a flier. `NoGravity` is one flag, as in the game, and the save keeps it.
 
 **Attributes and effects.** A mob and a player read a movement attribute by one rule: the value of
@@ -670,7 +671,7 @@ attribute modifiers of `gravity`, `scale` and `step_height`.
    scene matches its golden hash bit for bit.
 
 The state hash holds only truth: `EntityUuid`, the motion components, the input of `Steering`,
-`Gait`, `NoGravity`, `Travel`, `Age`, and the health components. `Rest`, `StepOutcome` and
+`Gait`, `NoGravity`, `NoAi`, `Age`, and the health components. `Rest`, `StepOutcome` and
 the attribute values are not in it. A `refactor` commit leaves each golden as it is.
 
 ### The owner check

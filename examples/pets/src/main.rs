@@ -1,3 +1,4 @@
+mod nap_plugin;
 mod pasture_plugin;
 mod pets_plugin;
 mod unafraid_mind;
@@ -10,6 +11,7 @@ use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
+use crate::nap_plugin::NapPlugin;
 use crate::pasture_plugin::pasture_plugin;
 use crate::pets_plugin::PetsPlugin;
 
@@ -49,6 +51,7 @@ fn main() -> AppExit {
         MobDebugPlugin,
         PetsPlugin { origin: SPAWN },
         pasture_plugin,
+        NapPlugin,
     ));
     run_server_loop(app)
 }

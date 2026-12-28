@@ -21,7 +21,6 @@ use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
@@ -32,7 +31,6 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
@@ -163,19 +161,16 @@ where
 
 fn admit_ai<A>(
     add: On<Add<Mob>>,
-    mobs: Query<(&EntityType, Option<&Travel>), With<Mob>>,
+    mobs: Query<&EntityType, With<Mob>>,
     slot: Option<Res<AiSlot<A>>>,
     mut commands: Commands,
 ) where
     A: MobAi + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(slot), Ok((&entity_type, travel))) = (slot, mobs.get(entity)) else {
+    let (Some(slot), Ok(&entity_type)) = (slot, mobs.get(entity)) else {
         return;
     };
-    if travel.is_some_and(|travel| travel.state() == TravelState::Closed) {
-        return;
-    }
     let Some(mind) = (slot.ai_for)(entity_type) else {
         return;
     };

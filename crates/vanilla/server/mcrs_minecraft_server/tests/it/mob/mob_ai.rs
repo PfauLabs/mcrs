@@ -2,32 +2,43 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::LeftHanded;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_mob_view::{PathOrder, PathTarget, Progress};
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity_data_index::MOB_FLAGS;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_mob_ai::{FarmAnimal, FarmAnimalGoals, PANIC, VanillaMobAiPlugin};
+use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
 use crate::mob::mob_replication::mob_entities;
 use crate::mob::pets::{HaltPlugin, Halted, Pet, PetPlugin};
 use crate::mob::pig_watch::{PigWatch, add_pig_watch};
+use crate::packet_viewer::PacketViewer;
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
@@ -328,4 +339,93 @@ fn ord_009_a_plugin_leads_one_pig_and_another_plugin_stops_it() {
         horizontal_distance(led, halted) < 0.5,
         "the other plugin stops the pet: {led} to {halted}"
     );
+}
+
+fn mob_flags(viewer: &mut PacketViewer, payloads: Vec<PacketPayload>) -> Vec<i8> {
+    let mut flags = Vec::new();
+    let replicated = payloads
+        .into_iter()
+        .filter(|data| matches!(data, PacketPayload::Replication(_)));
+    viewer.receive(replicated, |packet| {
+        if let ClientboundGamePacket::ClientboundSetEntityData(data) = packet {
+            flags.extend(
+                data.metadata
+                    .0
+                    .iter()
+                    .filter_map(|entry| match entry.value {
+                        MetaDataValue::Byte(byte) if entry.index == MOB_FLAGS => Some(byte),
+                        _ => None,
+                    }),
+            );
+        }
+    });
+    flags
+}
+
+#[test]
+fn ord_016_a_mob_keeps_its_order_without_ai_and_moves_when_the_ai_returns() {
+    struct Row {
+        nbt: &'static str,
+        ordered: bool,
+        flags: &'static [i8],
+    }
+    let rows = [
+        Row {
+            nbt: "PersistenceRequired:1b",
+            ordered: true,
+            flags: &[2, 3, 2],
+        },
+        Row {
+            nbt: "PersistenceRequired:1b,NoAI:1b",
+            ordered: false,
+            flags: &[1, 0],
+        },
+    ];
+    for row in rows {
+        let (mut server, operator) = start();
+        let mut viewer = PacketViewer::new();
+        let mut flags = Vec::new();
+        let line = format!("summon minecraft:pig 2 64 4 {{{}}}", row.nbt);
+        let command = ServerboundChatCommand {
+            command: Bounded(&line),
+        };
+        flags.extend(mob_flags(&mut viewer, server.send(operator, &command)));
+        flags.extend(mob_flags(&mut viewer, server.ticks(operator, 10)));
+        let world = server.world();
+        let pig = world
+            .query_filtered::<Entity, With<Mob>>()
+            .single(world)
+            .expect("one pig");
+        let order = row.ordered.then(|| {
+            world
+                .commands()
+                .entity(pig)
+                .clear_mind()
+                .insert(LeftHanded(true));
+            world.flush();
+            let goal = PathTarget::Block(BlockPos::new(13, 64, 4));
+            world
+                .get_mut::<Navigation>(pig)
+                .expect("the pig can walk")
+                .go(PathOrder::to(goal))
+        });
+        flags.extend(mob_flags(&mut viewer, server.ticks(operator, 10)));
+        if row.ordered {
+            server.world().entity_mut(pig).insert(NoAi(true));
+        }
+        let held = pig_positions(&mut server);
+        flags.extend(mob_flags(&mut viewer, server.ticks(operator, 40)));
+        assert_eq!(pig_positions(&mut server), held, "{}", row.nbt);
+        server.world().entity_mut(pig).insert(NoAi(false));
+        let walked = (0..2400).any(|_| {
+            flags.extend(mob_flags(&mut viewer, server.ticks(operator, 1)));
+            horizontal_distance(held[0], pig_positions(&mut server)[0]) > 1.0
+        });
+        assert!(walked, "{}: the pig walks again", row.nbt);
+        if let Some(order) = order {
+            let navigation = server.world().get::<Navigation>(pig).unwrap();
+            assert_eq!(navigation.progress(order), Progress::Running, "{}", row.nbt);
+        }
+        assert_eq!(flags, row.flags, "{}", row.nbt);
+    }
 }
