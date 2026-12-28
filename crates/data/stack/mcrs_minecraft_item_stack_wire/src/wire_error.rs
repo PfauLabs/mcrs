@@ -52,7 +52,7 @@ impl WireError {
                 Self::Malformed
             }
             ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
-            ShapeError::TooDeep => Self::TooDeep,
+            ShapeError::TooDeep | ShapeError::TooManyNestedEvents { .. } => Self::TooDeep,
             ShapeError::UnknownEntry { component, table } => {
                 Self::UnknownWireEntry { component, table }
             }

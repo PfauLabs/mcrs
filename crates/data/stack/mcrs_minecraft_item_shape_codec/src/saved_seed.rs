@@ -119,13 +119,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
         node: NodeId,
         output: &'a mut Vec<u8>,
     ) -> Self {
-        let reader = SavedReader {
-            table,
-            root,
-            names,
-            entries: EntryMode::Name,
-            nested_events: 0,
-        };
+        let reader = SavedReader::new(table, root, names);
         Self {
             seed: NodeSeed {
                 reader,
@@ -176,25 +170,11 @@ pub(crate) fn check_events<L: NameLookup>(
     names: &L,
     text: &Text,
 ) -> Result<(), ShapeError> {
-    let reader = SavedReader {
-        table,
-        root,
-        names,
-        entries: EntryMode::Name,
-        nested_events: 0,
-    };
-    reader.events(text)
+    SavedReader::new(table, root, names).events(text)
 }
 
 pub fn check_dialog<L: NameLookup>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
-    let reader = SavedReader {
-        table: SHAPES,
-        root: ENTITY_COMPONENTS_ROOT,
-        names,
-        entries: EntryMode::Name,
-        nested_events: 0,
-    };
-    reader.dialog(dialog)
+    SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog)
 }
 
 struct HoverStack<'t, 'o, L> {
@@ -214,7 +194,7 @@ impl<'de, L: NameLookup> Visitor<'de> for HoverStack<'_, '_, L> {
     }
 }
 
-const MAX_NESTED_EVENTS: u8 = 16;
+pub const MAX_NESTED_EVENTS: u8 = 16;
 
 fn fail<E: de::Error>(error: ShapeError) -> E {
     E::custom(error)
@@ -323,6 +303,16 @@ enum Keyed {
 }
 
 impl<'t, L: NameLookup> SavedReader<'t, L> {
+    fn new(table: ShapeTable<'t>, root: RootId, names: &'t L) -> Self {
+        Self {
+            table,
+            root,
+            names,
+            entries: EntryMode::Name,
+            nested_events: 0,
+        }
+    }
+
     fn of(self, component: ComponentType) -> Self {
         Self {
             root: RootId::Component(component),
@@ -335,7 +325,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             .nested_events
             .checked_add(1)
             .filter(|depth| *depth <= MAX_NESTED_EVENTS)
-            .ok_or(ShapeError::TooDeep)?;
+            .ok_or(ShapeError::TooManyNestedEvents {
+                max: MAX_NESTED_EVENTS,
+            })?;
         Ok(Self {
             nested_events,
             ..self

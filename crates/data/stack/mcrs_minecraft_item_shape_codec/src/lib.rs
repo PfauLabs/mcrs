@@ -27,6 +27,7 @@ pub use dialog::{
 pub use interned_names::InternedNames;
 pub use saved::Saved;
 pub use saved_place::SavedPlace;
+pub use saved_seed::MAX_NESTED_EVENTS;
 pub use saved_seed::SavedSeed;
 pub use saved_seed::check_dialog;
 pub use saved_walk::SavedSink;
