@@ -251,7 +251,7 @@ impl NbtRules {
             return Ok(0);
         }
         let (mapped, lost) = self.map_nbt(text.bytes(), |nbt_rules, tag, lost| {
-            nbt_rules.walk(tag, TextPlace::Other, lost);
+            nbt_rules.walk(tag, TextPlace::Lenient, lost);
         })?;
         e.replace_changed(text, &mapped)?;
         Ok(lost)
@@ -259,7 +259,7 @@ impl NbtRules {
 
     pub fn tree(&self, hop: Direction, text: &mut NbtTag) -> u64 {
         match hop {
-            Direction::Down => self.down(text, TextPlace::Other),
+            Direction::Down => self.down(text, TextPlace::Lenient),
             Direction::Up => self.up_forms(text),
         }
     }
@@ -316,7 +316,7 @@ impl NbtRules {
             to_nbt_tag(&text).map_err(|_| TranslateError::Internal)?
         };
         let read = tag.clone();
-        let lost = self.down(&mut tag, TextPlace::Other);
+        let lost = self.down(&mut tag, TextPlace::Lenient);
         if tag == read {
             return Ok(0);
         }
@@ -490,7 +490,7 @@ impl NbtRules {
         if action == Action::Item {
             return self.item(hover, lost);
         }
-        if action == Action::Entity && place != TextPlace::Other && !names_entity(hover) {
+        if action == Action::Entity && place == TextPlace::Strict && !names_entity(hover) {
             return Err(Refused);
         }
         for (name, child) in &mut hover.child_tags {
@@ -527,7 +527,7 @@ impl NbtRules {
 
     #[must_use]
     pub fn json(&self, text: &mut NbtTag) -> Option<u64> {
-        self.json_at(text, TextPlace::Other)
+        self.json_at(text, TextPlace::Lenient)
     }
 
     fn json_at(&self, text: &mut NbtTag, place: TextPlace) -> Option<u64> {
@@ -1045,7 +1045,7 @@ impl NbtRules {
     fn dialog(&self, dialog: &mut NbtCompound, lost: &mut u64) {
         dialog.child_tags.retain_mut(|(name, child)| {
             match name.as_str() {
-                TITLE | EXTERNAL_TITLE => self.walk(child, TextPlace::Dialog, lost),
+                TITLE | EXTERNAL_TITLE => self.walk(child, TextPlace::Strict, lost),
                 BODY => return self.dialog_body(child, lost),
                 INPUTS => each(child, |input| self.input(input, lost)),
                 ACTION | YES | NO | EXIT_ACTION | ACTIONS => {
@@ -1073,7 +1073,7 @@ impl NbtRules {
         let dropped = *lost;
         for (name, child) in &mut element.child_tags {
             match (name.as_str(), child) {
-                (CONTENTS, text) => self.walk(text, TextPlace::Dialog, lost),
+                (CONTENTS, text) => self.walk(text, TextPlace::Strict, lost),
                 (mcrs_minecraft_item::dialog_field::ITEM, NbtTag::Compound(item)) => {
                     if self.item(item, lost).is_err() {
                         *lost = dropped.saturating_add(1);
@@ -1083,7 +1083,7 @@ impl NbtRules {
                 (DESCRIPTION, NbtTag::Compound(message)) if message.get(CONTENTS).is_some() => {
                     self.element(message, lost);
                 }
-                (DESCRIPTION, text) => self.walk(text, TextPlace::Dialog, lost),
+                (DESCRIPTION, text) => self.walk(text, TextPlace::Strict, lost),
                 _ => {}
             }
         }
@@ -1093,11 +1093,11 @@ impl NbtRules {
     fn input(&self, input: &mut NbtCompound, lost: &mut u64) {
         for (name, child) in &mut input.child_tags {
             match name.as_str() {
-                LABEL => self.walk(child, TextPlace::Dialog, lost),
+                LABEL => self.walk(child, TextPlace::Strict, lost),
                 OPTIONS => each(child, |option| {
                     for (name, display) in &mut option.child_tags {
                         if name == DISPLAY {
-                            self.walk(display, TextPlace::Dialog, lost);
+                            self.walk(display, TextPlace::Strict, lost);
                         }
                     }
                 }),
@@ -1109,7 +1109,7 @@ impl NbtRules {
     fn button(&self, button: &mut NbtCompound, lost: &mut u64) {
         for (name, child) in &mut button.child_tags {
             match (name.as_str(), child) {
-                (LABEL | TOOLTIP, text) => self.walk(text, TextPlace::Dialog, lost),
+                (LABEL | TOOLTIP, text) => self.walk(text, TextPlace::Strict, lost),
                 (ACTION, NbtTag::Compound(action)) => self.click(action, TYPE, lost),
                 _ => {}
             }
@@ -1159,6 +1159,9 @@ impl<'h> Walker<'h> {
             names.iter().any(|held| same_key(held, key))
         };
         retain_counted(&mut components.child_tags, |(name, _)| {
+            if !name.starts_with('!') {
+                return true;
+            }
             let mut renamed = name.clone();
             self.rules.rename(self.hop, &mut renamed);
             renamed

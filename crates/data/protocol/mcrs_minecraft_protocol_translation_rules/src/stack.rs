@@ -893,8 +893,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let key = self.component_key(component)?;
         let form = match key {
             DataComponentType::EntityData
-            | DataComponentType::BlockEntityData
-            | DataComponentType::BucketEntityData => NbtForm::Compound,
+            | DataComponentType::BlockEntityData => NbtForm::Compound,
             DataComponentType::Bees => NbtForm::Occupants,
             _ => return None,
         };

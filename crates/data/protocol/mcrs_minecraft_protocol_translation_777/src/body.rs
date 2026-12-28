@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
     FieldRule, KeyPreference, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule,
-    TypedData, ValueRule, child_mut, same_key,
+    TypedData, ValueRule, child_mut, direct_sound, same_key,
 };
 
 const FLUIDS: &str = "fluids";
@@ -86,13 +86,9 @@ fn empty_sound(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     if hop == Direction::Down || !empty {
         return Ok(0);
     }
-    let mut direct = NbtCompound::new();
-    direct.put_string(SOUND_ID, EMPTY_SOUND.to_string());
-    *value = NbtTag::Compound(direct);
+    *value = direct_sound(EMPTY_SOUND.to_string());
     Ok(0)
 }
-
-const SOUND_ID: &str = "sound_id";
 
 pub(crate) const EMPTY_SOUND: &str = "minecraft:intentionally_empty";
 

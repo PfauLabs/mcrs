@@ -158,9 +158,8 @@ enum Checked {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextPlace {
-    Compound,
-    Dialog,
-    Other,
+    Strict,
+    Lenient,
 }
 
 struct Walk<'t, 'n, L> {
@@ -182,7 +181,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
         Self {
             table,
             names,
-            place: TextPlace::Other,
+            place: TextPlace::Lenient,
         }
     }
 
@@ -444,7 +443,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
 
     fn components<S: SavedSink>(self, map: &mut NbtCompound, removals: Removals, sink: &mut S) {
         let within = Self {
-            place: TextPlace::Compound,
+            place: TextPlace::Strict,
             ..self
         };
         retain_checked(map, sink, |name, child, sink| {
