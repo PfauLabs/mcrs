@@ -68,7 +68,7 @@ impl Held {
     fn subject(&self) -> ItemSubject<'_> {
         match self {
             Held::Empty => ItemSubject::Empty,
-            Held::Stack(stack) => ItemSubject::Stack(stack),
+            Held::Stack(stack) => ItemSubject::from(stack),
         }
     }
 }

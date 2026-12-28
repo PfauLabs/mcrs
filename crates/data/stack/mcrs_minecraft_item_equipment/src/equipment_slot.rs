@@ -32,6 +32,20 @@ impl EquipmentSlot {
     }
 
     #[must_use]
+    pub const fn number(self) -> u16 {
+        match self {
+            Self::MainHand => 98,
+            Self::OffHand => 99,
+            Self::Feet => 100,
+            Self::Legs => 101,
+            Self::Chest => 102,
+            Self::Head => 103,
+            Self::Body => 105,
+            Self::Saddle => 106,
+        }
+    }
+
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::MainHand => "mainhand",

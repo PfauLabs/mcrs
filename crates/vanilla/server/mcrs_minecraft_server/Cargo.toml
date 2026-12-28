@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_engine_loot.workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_chat.workspace = true
@@ -115,6 +116,8 @@ bevy_asset = { workspace = true, features = ["multi_threaded"] }
 [dev-dependencies]
 mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_enchantment.workspace = true
+mcrs_minecraft_enchantment_key.workspace = true
 mcrs_minecraft_engine_entity_query.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true

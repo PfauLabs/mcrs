@@ -102,7 +102,11 @@ pub(crate) fn spawn_mob_entities(
             spawned.insert(left_handed);
         }
         spawn_server_entity(spawned.reborrow(), key, entity_type, start);
-        spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
+        spawned.insert((
+            mob,
+            request.extras.death_loot,
+            CustomName(request.extras.custom_name.map(Text::text)),
+        ));
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
         });
