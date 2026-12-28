@@ -491,9 +491,7 @@ pub(crate) fn apply(
         .filter_map(|Victim { mover, name }| {
             let done = match mover {
                 Mover::Player(player) => move_player(worlds, player, destination.to),
-                Mover::Entity(entity) => {
-                    move_entity(worlds, entity, destination.to).map(Moved::AsAsked)
-                }
+                Mover::Entity(entity) => move_entity(worlds, entity, destination.to),
             };
             done.map(|moved| (name, moved))
         })
@@ -583,7 +581,7 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     }
 }
 
-fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<DVec3> {
+fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Moved> {
     let facing = to
         .facing
         .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
@@ -631,6 +629,14 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<DVec
         }
     }
     outcome.ok()?;
-    let arrived = world.get::<Transform>(entity);
-    Some(arrived.map_or(to.position, |held| held.translation))
+    let asked = Transform {
+        translation: to.position,
+        rotation,
+    };
+    let arrived = world.get::<Transform>(entity).map_or(asked, |held| *held);
+    Some(if arrived == asked {
+        Moved::AsAsked(arrived.translation)
+    } else {
+        Moved::Redirected(arrived.translation)
+    })
 }
