@@ -161,7 +161,8 @@ impl SavedBlockEntity {
 }
 
 impl ModelledBlockEntity {
-    fn new(kind: BlockEntityType, saved: NbtCompound) -> (Self, Option<&'static str>) {
+    fn new(kind: BlockEntityType, mut saved: NbtCompound) -> (Self, Option<&'static str>) {
+        saved.child_tags.shrink_to_fit();
         let mut entry = Self {
             kind,
             saved,
