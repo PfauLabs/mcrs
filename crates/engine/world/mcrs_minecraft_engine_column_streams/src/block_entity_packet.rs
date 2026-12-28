@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::{SavedBlockEntity, TrialSpawnerPhase, has_update_packet};
+use mcrs_minecraft_block_entity::{
+    ModelledBlockEntity, SavedBlockEntity, TrialSpawnerPhase, has_update_packet,
+};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_item_shape::{NameLookup, NoNames};
 use mcrs_minecraft_item_shape_codec::list_tag_members;
@@ -16,8 +18,9 @@ pub fn packet_entry(
     blocks: &Blocks,
     names: Option<&impl NameLookup>,
 ) -> Option<ChunkDataBlockEntity<'static>> {
+    let entry = entry.modelled()?;
     let pos = entry.position()?;
-    let kind = entry.kind()?;
+    let kind = entry.kind();
     Some(ChunkDataBlockEntity {
         packed_xz: (((pos.x & 15) << 4) | (pos.z & 15)) as i8,
         y: pos.y as i16,
@@ -31,8 +34,9 @@ pub fn block_entity_update(
     state: BlockStateId,
     blocks: &Blocks,
 ) -> Option<ClientboundBlockEntityData> {
+    let entry = entry.modelled()?;
     let pos = entry.position()?;
-    let kind = entry.kind().filter(|kind| has_update_packet(*kind))?;
+    let kind = Some(entry.kind()).filter(|kind| has_update_packet(*kind))?;
     Some(ClientboundBlockEntityData {
         pos,
         data: Some((
@@ -43,7 +47,7 @@ pub fn block_entity_update(
 }
 
 fn data_for_client(
-    entry: &SavedBlockEntity,
+    entry: &ModelledBlockEntity,
     kind: BlockEntityType,
     state: BlockStateId,
     blocks: &Blocks,

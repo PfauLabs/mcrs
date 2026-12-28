@@ -381,18 +381,6 @@ impl TypedBlockEntity {
         BlockEntityType::read(id).filter(|kind| Self::KINDS.contains(kind))
     }
 
-    pub const LOOT_SEEDED_IDS: [&'static str; 9] = [
-        BlockEntityType::Chest.as_static_str(),
-        BlockEntityType::TrappedChest.as_static_str(),
-        BlockEntityType::Barrel.as_static_str(),
-        BlockEntityType::Dispenser.as_static_str(),
-        BlockEntityType::Dropper.as_static_str(),
-        BlockEntityType::ShulkerBox.as_static_str(),
-        BlockEntityType::Crafter.as_static_str(),
-        BlockEntityType::Hopper.as_static_str(),
-        BlockEntityType::DecoratedPot.as_static_str(),
-    ];
-
     pub fn position(&self) -> BlockPos {
         match self {
             TypedBlockEntity::Beehive { x, y, z, .. }
@@ -426,11 +414,6 @@ impl TypedBlockEntity {
             | TypedBlockEntity::Smoker(f) => BlockPos::new(f.x, f.y, f.z),
             TypedBlockEntity::EndGateway(gateway) => BlockPos::new(gateway.x, gateway.y, gateway.z),
         }
-    }
-
-    pub fn wants_loot_seed(nbt: &NbtCompound) -> bool {
-        nbt.get_string("id")
-            .is_some_and(|id| Self::LOOT_SEEDED_IDS.contains(&id))
     }
 
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {

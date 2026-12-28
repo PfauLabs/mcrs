@@ -58,8 +58,30 @@ struct Key {
 }
 
 #[derive(Clone, Copy)]
+pub(crate) enum Loot {
+    Never,
+    Table,
+    Stacks(&'static str),
+}
+
+#[derive(Clone, Copy)]
 struct Row {
     sent: &'static [Key],
+    loot: Loot,
+    update: bool,
+}
+
+impl Row {
+    const fn looting(self, loot: Loot) -> Row {
+        Row { loot, ..self }
+    }
+
+    const fn without_update(self) -> Row {
+        Row {
+            update: false,
+            ..self
+        }
+    }
 }
 
 const fn key(name: &'static str, rule: Rule) -> Key {
@@ -97,10 +119,15 @@ const fn one_of(name: &'static str, choices: Choices) -> Key {
 }
 
 const fn row(sent: &'static [Key]) -> Row {
-    Row { sent }
+    Row {
+        sent,
+        loot: Loot::Never,
+        update: true,
+    }
 }
 
-const NONE: Row = row(&[]);
+const NONE: Row = row(&[]).without_update();
+const CONTAINER: Row = NONE.looting(Loot::Stacks("Items"));
 
 const ROTATIONS: Choices = Choices {
     default: "NONE",
@@ -150,7 +177,8 @@ const ROWS: &[(BlockEntityType, Row)] = &[
             always("progress", Fill::Float(0.0)),
             always("extending", Fill::Byte(0)),
             always("source", Fill::Byte(0)),
-        ]),
+        ])
+        .without_update(),
     ),
     (
         BlockEntityType::Beacon,
@@ -241,14 +269,16 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         row(&[
             key("hit_direction", Rule::HitDirection),
             saved("item").holding(Form::Stack),
-        ]),
+        ])
+        .looting(Loot::Table),
     ),
     (
         BlockEntityType::DecoratedPot,
         row(&[
             saved("sherds").holding(Form::Sherds),
             saved("item").holding(Form::Stack),
-        ]),
+        ])
+        .looting(Loot::Stacks("item")),
     ),
     (
         BlockEntityType::TrialSpawner,
@@ -277,20 +307,48 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         ]),
     ),
     (BlockEntityType::CopperGolemStatue, row(&[])),
+    (BlockEntityType::Chest, CONTAINER),
+    (BlockEntityType::TrappedChest, CONTAINER),
+    (BlockEntityType::Barrel, CONTAINER),
+    (BlockEntityType::ShulkerBox, CONTAINER),
+    (BlockEntityType::Dispenser, CONTAINER),
+    (BlockEntityType::Dropper, CONTAINER),
+    (BlockEntityType::Crafter, CONTAINER),
+    (BlockEntityType::Hopper, CONTAINER),
+    (BlockEntityType::Furnace, NONE),
+    (BlockEntityType::EnderChest, NONE),
+    (BlockEntityType::Jukebox, NONE),
+    (BlockEntityType::BrewingStand, NONE),
+    (BlockEntityType::EnchantingTable, NONE),
+    (BlockEntityType::EndPortal, NONE),
+    (BlockEntityType::DaylightDetector, NONE),
+    (BlockEntityType::Comparator, NONE),
+    (BlockEntityType::CommandBlock, NONE),
+    (BlockEntityType::Smoker, NONE),
+    (BlockEntityType::BlastFurnace, NONE),
+    (BlockEntityType::Lectern, NONE),
+    (BlockEntityType::Bell, NONE),
+    (BlockEntityType::Beehive, NONE),
+    (BlockEntityType::SculkSensor, NONE),
+    (BlockEntityType::CalibratedSculkSensor, NONE),
+    (BlockEntityType::SculkCatalyst, NONE),
+    (BlockEntityType::SculkShrieker, NONE),
+    (BlockEntityType::ChiseledBookshelf, NONE),
+    (BlockEntityType::PotentSulfur, NONE),
 ];
 
-const fn find_row(mut rows: &[(BlockEntityType, Row)], kind: BlockEntityType) -> Row {
+const fn find_row(mut rows: &[(BlockEntityType, Row)], kind: BlockEntityType) -> Option<Row> {
     while let [(candidate, row), rest @ ..] = rows {
         if *candidate as usize == kind as usize {
-            return *row;
+            return Some(*row);
         }
         rows = rest;
     }
-    NONE
+    None
 }
 
-static TABLE: [Row; BlockEntityType::ALL.len()] = {
-    let mut table = [NONE; BlockEntityType::ALL.len()];
+static TABLE: [Option<Row>; BlockEntityType::ALL.len()] = {
+    let mut table = [None; BlockEntityType::ALL.len()];
     let mut slots = table.as_mut_slice();
     let mut kinds: &[BlockEntityType] = BlockEntityType::ALL;
     while let ([slot, slots_rest @ ..], [kind, kinds_rest @ ..]) = (slots, kinds) {
@@ -301,8 +359,25 @@ static TABLE: [Row; BlockEntityType::ALL.len()] = {
     table
 };
 
+fn find(kind: BlockEntityType) -> Option<Row> {
+    TABLE.get(kind as usize).copied().flatten()
+}
+
 fn row_of(kind: BlockEntityType) -> Row {
-    TABLE.get(kind as usize).copied().unwrap_or(NONE)
+    find(kind).unwrap_or(NONE)
+}
+
+pub(crate) fn is_modelled(kind: BlockEntityType) -> bool {
+    find(kind).is_some()
+}
+
+pub(crate) fn loot_of(kind: BlockEntityType) -> Loot {
+    row_of(kind).loot
+}
+
+#[must_use]
+pub fn is_loot_container(kind: BlockEntityType) -> bool {
+    matches!(loot_of(kind), Loot::Stacks(_))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -343,11 +418,7 @@ impl JigsawFront {
 
 #[must_use]
 pub fn has_update_packet(kind: BlockEntityType) -> bool {
-    match kind {
-        BlockEntityType::Piston => false,
-        BlockEntityType::CopperGolemStatue => true,
-        _ => !row_of(kind).sent.is_empty(),
-    }
+    row_of(kind).update
 }
 
 impl Fill {

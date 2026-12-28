@@ -1,4 +1,6 @@
-use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TrialSpawnerPhase};
+use mcrs_minecraft_block_entity::{
+    JigsawFront, ModelledBlockEntity, SavedBlockEntity, TrialSpawnerPhase,
+};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_test_alloc::allocations;
@@ -88,11 +90,20 @@ fn check(cases: Vec<Case>) {
     for mut case in cases {
         case.input
             .put_string("id", case.kind.as_static_str().to_owned());
-        let entry = SavedBlockEntity::read(case.input, |_| case.front)
-            .unwrap_or_else(|refused| refused.kept);
-        let sent = sorted(entry.client_data(case.phase));
+        let entry = SavedBlockEntity::read(case.input, |_| case.front).entity;
+        let sent = sorted(modelled(&entry, case.name).client_data(case.phase));
         assert_eq!(sent, case.want, "{}", case.name);
     }
+}
+
+fn modelled<'a>(entry: &'a SavedBlockEntity, case: &str) -> &'a ModelledBlockEntity {
+    entry.modelled().expect(case)
+}
+
+fn loaded(input: NbtCompound, case: &str) -> SavedBlockEntity {
+    let read = SavedBlockEntity::read(input, |_| JigsawFront::default());
+    assert!(read.fault.is_none(), "{case}: {:?}", read.fault);
+    read.entity
 }
 
 #[test]
@@ -284,6 +295,119 @@ fn the_other_types_send_their_own_keys_and_no_others() {
             saved(&[("Items", NbtTag::List(Vec::new()))]),
             expected(&[]),
         ),
+        case(
+            "a dropper sends nothing",
+            Dropper,
+            saved(&[("Items", NbtTag::List(Vec::new()))]),
+            expected(&[]),
+        ),
+        case(
+            "a shulker box sends nothing",
+            ShulkerBox,
+            saved(&[]),
+            expected(&[]),
+        ),
+        case(
+            "a crafter sends nothing",
+            Crafter,
+            saved(&[]),
+            expected(&[]),
+        ),
+        case(
+            "a command block sends nothing in its chunk entry",
+            CommandBlock,
+            saved(&[("Command", text("say hi"))]),
+            expected(&[]),
+        ),
+        case(
+            "a hanging sign sends what a sign sends",
+            HangingSign,
+            saved(&[]),
+            expected(&[
+                ("front_text", blank_sign_text()),
+                ("back_text", blank_sign_text()),
+                ("is_waxed", byte(0)),
+            ]),
+        ),
+        case(
+            "a beacon sends no layers before its first count and no lock",
+            Beacon,
+            saved(&[("Levels", NbtTag::Int(3)), ("lock", empty_compound())]),
+            expected(&[("Levels", NbtTag::Int(0))]),
+        ),
+        case(
+            "a piston sends its block and its motion",
+            Piston,
+            saved(&[("blockState", text("minecraft:stone")), ("facing", byte(1))]),
+            expected(&[
+                ("blockState", text("minecraft:stone")),
+                ("facing", byte(1)),
+                ("progress", NbtTag::Float(0.0)),
+                ("extending", byte(0)),
+                ("source", byte(0)),
+            ]),
+        ),
+        case(
+            "a conduit sends its target",
+            Conduit,
+            saved(&[("Target", NbtTag::IntArray(vec![1, 2, 3, 4]))]),
+            expected(&[("Target", NbtTag::IntArray(vec![1, 2, 3, 4]))]),
+        ),
+        case(
+            "a structure block sends the clamped values and the defaults",
+            StructureBlock,
+            saved(&[("sizeX", NbtTag::Int(100)), ("mode", text("LOAD"))]),
+            expected(&[
+                ("name", text("")),
+                ("author", text("")),
+                ("metadata", text("")),
+                ("posX", NbtTag::Int(0)),
+                ("posY", NbtTag::Int(1)),
+                ("posZ", NbtTag::Int(0)),
+                ("sizeX", NbtTag::Int(48)),
+                ("sizeY", NbtTag::Int(0)),
+                ("sizeZ", NbtTag::Int(0)),
+                ("rotation", text("NONE")),
+                ("mirror", text("NONE")),
+                ("mode", text("LOAD")),
+                ("ignoreEntities", byte(1)),
+                ("strict", byte(0)),
+                ("powered", byte(0)),
+                ("showair", byte(0)),
+                ("showboundingbox", byte(1)),
+                ("integrity", NbtTag::Float(1.0)),
+                ("seed", NbtTag::Long(0)),
+            ]),
+        ),
+        case(
+            "a shelf sends its items and its alignment",
+            Shelf,
+            saved(&[]),
+            expected(&[
+                ("Items", NbtTag::List(Vec::new())),
+                ("align_items_to_bottom", byte(0)),
+            ]),
+        ),
+        case(
+            "a test block sends its mode",
+            TestBlock,
+            saved(&[]),
+            expected(&[
+                ("mode", text("fail")),
+                ("message", text("")),
+                ("powered", byte(0)),
+            ]),
+        ),
+        case(
+            "a test instance block sends the default data",
+            TestInstanceBlock,
+            saved(&[]),
+            expected(&[(
+                "data",
+                parse("{size:[I;0,0,0],ignore_entities:0b,rotation:\"none\",status:\"cleared\"}")
+                    .unwrap(),
+            )]),
+        ),
     ]);
 }
 
@@ -293,7 +417,8 @@ fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     item.put_string("id", "minecraft:bread".to_owned());
     let mut chest = saved(&[("Items", NbtTag::List(vec![NbtTag::Compound(item); 27]))]);
     chest.put_string("id", "minecraft:chest".to_owned());
-    let entry = SavedBlockEntity::read(chest, |_| JigsawFront::default()).unwrap();
+    let entry = loaded(chest, "a full chest");
+    let entry = modelled(&entry, "a full chest");
     let before = allocations();
     let sent = entry.client_data(TrialSpawnerPhase::Other);
     assert_eq!(allocations() - before, 0);
@@ -469,13 +594,12 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let loaded = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default())
-            .unwrap_or_else(|refused| refused.kept);
+        let loaded = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).entity;
         for (name, tag) in input.child_tags {
             let kept = loaded.saved().get(&name).cloned().map(ordered);
             assert_eq!(kept, Some(ordered(tag)), "{case}: the save of {name}");
         }
-        let sent = loaded.client_data(TrialSpawnerPhase::Other);
+        let sent = modelled(&loaded, case).client_data(TrialSpawnerPhase::Other);
         assert_eq!(
             ordered(NbtTag::Compound(sent)),
             ordered(parse(&filled(want)).expect(case)),
@@ -502,8 +626,8 @@ fn normal_data_keeps_no_second_form() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).expect(text);
-        assert!(format!("{entry:?}").ends_with("client: None }"), "{text}");
+        let entry = loaded(input, text);
+        assert!(format!("{entry:?}").ends_with("client: None })"), "{text}");
     }
 }
 
@@ -514,7 +638,8 @@ fn a_loot_table_takes_the_stack_out_of_the_client_form() {
     ) else {
         panic!("a compound");
     };
-    let mut entry = SavedBlockEntity::read(input, |_| JigsawFront::default()).unwrap();
+    let mut entry = loaded(input, "a pot");
+    let entry = entry.modelled_mut().expect("a pot");
     entry.set_loot("example:table".to_owned(), 0).unwrap();
     assert_eq!(
         entry.client_data(TrialSpawnerPhase::Other).get("item"),
@@ -608,14 +733,12 @@ const INVALID_VALUES: &[(&str, &str)] = &[
 ];
 
 const UNMODELLED: &[&str] = &[
-    r#"{id:"minecraft:shelf",Items:5}"#,
-    r#"{id:"minecraft:piston",blockState:{id:"minecraft:stone"}}"#,
-    r#"{id:"minecraft:command_block",Command:"say hi",LastOutput:{secret:"x"}}"#,
-    r#"{id:"minecraft:test_instance_block",data:{secret:"x"}}"#,
+    r#"{id:"example:unknown",Items:5}"#,
+    r#"{Command:"say hi",LastOutput:{secret:"x"}}"#,
 ];
 
 #[test]
-fn a_type_that_is_not_modelled_is_saved_as_it_was_and_sends_nothing() {
+fn a_type_that_is_not_modelled_is_saved_as_it_was() {
     for &saved in UNMODELLED {
         let Some(NbtTag::Compound(mut input)) = parse(saved) else {
             panic!("{saved}");
@@ -623,13 +746,8 @@ fn a_type_that_is_not_modelled_is_saved_as_it_was_and_sends_nothing() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let entry = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).expect(saved);
-        assert_eq!(entry.saved(), &input, "{saved}");
-        assert_eq!(
-            entry.client_data(TrialSpawnerPhase::Other),
-            NbtCompound::new(),
-            "{saved}"
-        );
+        let entry = loaded(input.clone(), saved);
+        assert_eq!(entry, SavedBlockEntity::Kept(input), "{saved}");
     }
 }
 
@@ -642,14 +760,13 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let entry = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default())
-            .expect_err(saved)
-            .kept;
-        assert!(!entry.is_opaque(), "{saved}");
+        let read = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default());
+        assert!(read.fault.is_some(), "{saved}");
+        let entry = read.entity;
         for (name, tag) in input.child_tags {
             assert_eq!(entry.saved().get(&name), Some(&tag), "{saved}: {name}");
         }
-        let sent = entry.client_data(TrialSpawnerPhase::Other);
+        let sent = modelled(&entry, saved).client_data(TrialSpawnerPhase::Other);
         assert_eq!(
             ordered(NbtTag::Compound(sent)),
             ordered(parse(&filled(want)).expect(want)),

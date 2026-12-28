@@ -96,7 +96,6 @@ pub(crate) fn encode_stored_column(
     let block_entities: Vec<ChunkDataBlockEntity<'static>> = stored
         .block_entities
         .iter()
-        .filter(|entry| !entry.is_opaque())
         .filter_map(|entry| {
             let state = stored
                 .block_state(column, entry.position()?)

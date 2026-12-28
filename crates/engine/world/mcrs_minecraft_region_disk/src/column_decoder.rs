@@ -5,7 +5,7 @@ use mcrs_minecraft_anvil::{
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, Undecodable};
+use mcrs_minecraft_block_entity::{JigsawFront, Loaded, SavedBlockEntity};
 use mcrs_minecraft_chunk::{
     BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
 };
@@ -164,18 +164,17 @@ pub(crate) fn stored(
     column.sections = dense_sections(sections, layout, absent_biome)?;
     for compound in chunk.block_entities {
         let front = |at| jigsaw_front(&column, chunk.pos, blocks, at);
-        let entity = SavedBlockEntity::read(compound, front).unwrap_or_else(|undecodable| {
-            let Undecodable { error, kept } = *undecodable;
+        let Loaded { entity, fault } = SavedBlockEntity::read(compound, front);
+        if let Some(error) = fault {
             tracing::warn!(
-                id = kept.saved().get_string("id"),
-                x = kept.saved().get_int("x"),
-                y = kept.saved().get_int("y"),
-                z = kept.saved().get_int("z"),
+                id = entity.saved().get_string("id"),
+                x = entity.saved().get_int("x"),
+                y = entity.saved().get_int("y"),
+                z = entity.saved().get_int("z"),
                 %error,
                 "a block entity did not decode and is kept as it was saved"
             );
-            kept
-        });
+        }
         column.block_entities.push(entity);
     }
     column.retrogen = chunk.retrogen;

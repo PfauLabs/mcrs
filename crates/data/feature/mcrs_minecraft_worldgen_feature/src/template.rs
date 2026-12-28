@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
 use mcrs_minecraft_block_entity::{
-    JigsawFront, Joint, SavedBlockEntity, TrialSpawnerPhase, Undecodable,
+    JigsawFront, Joint, Loaded, SavedBlockEntity, TrialSpawnerPhase,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -160,19 +160,13 @@ fn template_entity(
     resolved: &ResolvedState,
     nbt: &NbtCompound,
 ) -> SavedBlockEntity {
-    let compound = placed_compound(pos, nbt);
     let front = jigsaw_front(*resolved);
-    let (entity, reason) = match SavedBlockEntity::read(compound, |_| front) {
-        Ok(entity) => {
-            let unmodelled =
-                entity.is_opaque() && entity.kind() != Some(BlockEntityType::StructureBlock);
-            let reason = unmodelled.then(|| "its type is not modelled".to_owned());
-            (entity, reason)
-        }
-        Err(undecodable) => {
-            let Undecodable { error, kept } = *undecodable;
-            (kept, Some(error.to_string()))
-        }
+    let Loaded { entity, fault } = SavedBlockEntity::read(placed_compound(pos, nbt), |_| front);
+    let reason = match fault {
+        Some(error) => Some(error.to_string()),
+        None => entity
+            .is_opaque()
+            .then(|| "its type is not modelled".to_owned()),
     };
     if let Some((id, reason)) = report_as.zip(reason) {
         tracing::warn!(
@@ -685,9 +679,8 @@ fn jigsaw_block(
     let mut compound = placed_compound(pos, nbt);
     compound.child_tags.retain(|(key, _)| key != "components");
     compound.put_string("id", BlockEntityType::Jigsaw.as_static_str().to_owned());
-    let entry = SavedBlockEntity::read(compound, |_| jigsaw_front(state))
-        .unwrap_or_else(|undecodable| undecodable.kept);
-    let keys = NbtTag::Compound(entry.client_data(TrialSpawnerPhase::Other));
+    let entry = SavedBlockEntity::read(compound, |_| jigsaw_front(state)).entity;
+    let keys = NbtTag::Compound(entry.modelled()?.client_data(TrialSpawnerPhase::Other));
     let keys: JigsawKeys = from_tag(keys).ok()?;
     let text = keys.final_state.as_str();
     let text = text.split_once('{').map_or(text, |(state, _)| state);

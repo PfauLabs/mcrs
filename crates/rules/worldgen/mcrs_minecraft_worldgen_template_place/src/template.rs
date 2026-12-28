@@ -26,7 +26,7 @@ use mcrs_minecraft_worldgen_feature::template::{
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
-use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
+use mcrs_minecraft_block_entity::{JigsawFront, NoLootTable, SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -64,7 +64,11 @@ impl AppendLoot {
     fn apply(&self, rng: &mut LegacyRandom, pos: IVec3, held: &mut Option<SavedBlockEntity>) {
         let seed = rng.next_java_long();
         if let Some(entity) = held {
-            if let Err(error) = entity.set_loot(self.loot_table.clone(), seed) {
+            let set = entity
+                .modelled_mut()
+                .ok_or(NoLootTable)
+                .and_then(|entity| entity.set_loot(self.loot_table.clone(), seed));
+            if let Err(error) = set {
                 tracing::warn!(%error, "a loot table was not appended");
             }
             return;
@@ -76,10 +80,7 @@ impl AppendLoot {
         compound.put_int("z", pos.z);
         compound.put_string("LootTable", self.loot_table.clone());
         compound.put_long("LootTableSeed", seed);
-        *held = Some(
-            SavedBlockEntity::read(compound, |_| JigsawFront::default())
-                .unwrap_or_else(|undecodable| undecodable.kept),
-        );
+        *held = Some(SavedBlockEntity::read(compound, |_| JigsawFront::default()).entity);
     }
 }
 
@@ -790,8 +791,7 @@ pub fn place_template<W: WorldGenVolume>(
         let holds_entity = world.has_block_entity.contains(state.0 as usize)
             && jigsaw_at(replaced_after_placement, b.template_pos).is_none();
         if let Some(entity) = b.entity.as_ref().filter(|_| holds_entity) {
-            let seed = TypedBlockEntity::wants_loot_seed(entity.saved())
-                .then(|| site.rng.next_java_long());
+            let seed = entity.holds_loot().then(|| site.rng.next_java_long());
             let mut placed = entity.clone();
             placed.set_position(pos);
             if let Some(seed) = seed {
@@ -1024,7 +1024,7 @@ mod tests {
         }
         let entity =
             SavedBlockEntity::read(nbt, |_| mcrs_minecraft_block_entity::JigsawFront::default())
-                .unwrap();
+                .entity;
         (block, entity)
     }
 

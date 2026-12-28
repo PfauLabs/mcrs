@@ -1013,7 +1013,7 @@ mod tests {
         SavedBlockEntity::read(compound, |_| {
             mcrs_minecraft_block_entity::JigsawFront::default()
         })
-        .unwrap_or_else(|undecodable| undecodable.kept)
+        .entity
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {

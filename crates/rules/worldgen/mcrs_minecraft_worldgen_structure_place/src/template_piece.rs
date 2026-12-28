@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_entity::NoLootTable;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
@@ -32,20 +32,15 @@ pub fn seed_container_loot<W: WorldGenVolume>(
     let Some(entity) = site.volume.block_entity_mut(pos).ok().flatten() else {
         return;
     };
-    let container = matches!(
-        entity.kind(),
-        Some(
-            BlockEntityType::Chest
-                | BlockEntityType::TrappedChest
-                | BlockEntityType::Barrel
-                | BlockEntityType::Dispenser
-        )
-    );
-    if !container {
+    if !entity.holds_loot() {
         return;
     }
     let seed = site.rng.next_java_long();
-    if let Err(error) = entity.set_loot(loot_table.to_string(), seed) {
+    let set = entity
+        .modelled_mut()
+        .ok_or(NoLootTable)
+        .and_then(|entity| entity.set_loot(loot_table.to_string(), seed));
+    if let Err(error) = set {
         tracing::warn!(%error, "the loot table of a container was not set");
     }
 }

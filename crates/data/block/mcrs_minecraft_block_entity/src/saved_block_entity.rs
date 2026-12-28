@@ -7,23 +7,30 @@ use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::BlockPos;
 
 use crate::client_data::{
-    TrialSpawnerPhase, apply_load_defaults, client_form, sent_data, with_client_values,
+    Loot, TrialSpawnerPhase, apply_load_defaults, client_form, is_loot_container, is_modelled,
+    loot_of, sent_data, with_client_values,
 };
 use crate::{JigsawFront, TypedBlockEntity};
 
 const AXES: [&str; 3] = ["x", "y", "z"];
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct SavedBlockEntity {
+pub enum SavedBlockEntity {
+    Modelled(ModelledBlockEntity),
+    Kept(NbtCompound),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModelledBlockEntity {
+    kind: BlockEntityType,
     saved: NbtCompound,
-    modelled: bool,
     client: Option<Box<NbtCompound>>,
 }
 
 #[derive(Debug)]
-pub struct Undecodable {
-    pub error: Error,
-    pub kept: SavedBlockEntity,
+pub struct Loaded {
+    pub entity: SavedBlockEntity,
+    pub fault: Option<Error>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,126 +48,100 @@ impl SavedBlockEntity {
     pub fn read(
         mut compound: NbtCompound,
         front: impl FnOnce(Option<BlockPos>) -> JigsawFront,
-    ) -> Result<Self, Box<Undecodable>> {
+    ) -> Loaded {
         for axis in AXES {
             let at = compound.get(axis).map(|tag| from_tag::<i32>(tag.clone()));
             if let Some(Ok(at)) = at {
                 compound.put_int(axis, at);
             }
         }
-        let Some(kind) = compound.get_string("id").and_then(BlockEntityType::read) else {
-            return Ok(Self::opaque(compound));
+        let kind = compound.get_string("id").and_then(BlockEntityType::read);
+        let Some(kind) = kind.filter(|kind| is_modelled(*kind)) else {
+            return Loaded {
+                entity: Self::Kept(compound),
+                fault: None,
+            };
         };
-        if TypedBlockEntity::kind_of(kind.as_static_str()).is_none() {
-            return Ok(Self::opaque(compound));
-        }
         let mut loaded = compound.clone();
         apply_load_defaults(kind, &mut loaded, front(position_in(&compound)));
-        let mut entry = Self {
-            saved: loaded,
-            modelled: true,
-            client: None,
-        };
-        let unread = entry.filter_for_client();
-        let sent = entry
-            .client
-            .as_deref()
-            .map(|client| with_client_values(kind, &entry.saved, client));
-        let decoded = TypedBlockEntity::from_compound(sent.as_ref().unwrap_or(&entry.saved))
-            .and_then(|_| check_loot(kind, &compound));
-        let (error, kept) = match (decoded, unread) {
-            (Ok(()), None) => return Ok(entry),
-            (Ok(()), Some(key)) => (
-                Error::SerdeError(format!("`{key}` has a value that does not read")),
-                entry,
-            ),
-            (Err(error), _) => (error, Self::opaque(compound)),
-        };
-        Err(Box::new(Undecodable { error, kept }))
+        let (entry, unread) = ModelledBlockEntity::new(kind, loaded);
+        match entry
+            .check_nested()
+            .and_then(|()| check_loot(kind, &compound))
+        {
+            Ok(()) => Loaded {
+                entity: Self::Modelled(entry),
+                fault: unread.map(|key| {
+                    Error::SerdeError(format!("`{key}` has a value that does not read"))
+                }),
+            },
+            Err(error) => Loaded {
+                entity: Self::Kept(compound),
+                fault: Some(error),
+            },
+        }
     }
 
     pub fn from_typed(typed: TypedBlockEntity) -> Result<Self, Error> {
-        Ok(Self::modelled(to_nbt_compound(&typed)?))
+        let (entry, _) = ModelledBlockEntity::new(typed.kind(), to_nbt_compound(&typed)?);
+        Ok(Self::Modelled(entry))
     }
 
-    fn modelled(saved: NbtCompound) -> Self {
-        let mut entry = Self {
-            saved,
-            modelled: true,
-            client: None,
-        };
-        entry.filter_for_client();
-        entry
-    }
-
-    fn opaque(saved: NbtCompound) -> Self {
-        Self {
-            saved,
-            modelled: false,
-            client: None,
+    pub fn modelled(&self) -> Option<&ModelledBlockEntity> {
+        match self {
+            Self::Modelled(entry) => Some(entry),
+            Self::Kept(_) => None,
         }
     }
 
-    fn modelled_kind(&self) -> Option<BlockEntityType> {
-        self.kind().filter(|_| self.modelled)
-    }
-
-    fn filter_for_client(&mut self) -> Option<&'static str> {
-        let form = client_form(self.modelled_kind()?, &self.saved);
-        self.client = form.differs;
-        form.unread
-    }
-
-    pub fn set_position(&mut self, pos: BlockPos) {
-        for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
-            self.saved.put_int(axis, at);
-        }
-    }
-
-    pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
-        let stacks = match self.modelled_kind() {
-            Some(BlockEntityType::BrushableBlock) => None,
-            kind => Some(kind.and_then(stacks_key).ok_or(NoLootTable)?),
-        };
-        self.saved.put_string("LootTable", table);
-        if seed != 0 {
-            self.saved.put_long("LootTableSeed", seed);
-        }
-        self.saved.child_tags.retain(|(key, _)| {
-            Some(key.as_str()) != stacks && (seed != 0 || key != "LootTableSeed")
-        });
-        self.filter_for_client();
-        Ok(())
-    }
-
-    pub fn set_loot_seed(&mut self, seed: i64) {
-        let Some(table) = self.saved.get_string("LootTable").map(str::to_owned) else {
-            return;
-        };
-        if self.set_loot(table, seed).is_err() {
-            self.saved.put_long("LootTableSeed", seed);
-            self.filter_for_client();
+    pub fn modelled_mut(&mut self) -> Option<&mut ModelledBlockEntity> {
+        match self {
+            Self::Modelled(entry) => Some(entry),
+            Self::Kept(_) => None,
         }
     }
 
     pub fn is_opaque(&self) -> bool {
-        !self.modelled
+        matches!(self, Self::Kept(_))
     }
 
     pub fn saved(&self) -> &NbtCompound {
-        &self.saved
-    }
-
-    #[must_use]
-    pub fn client_data(&self, phase: TrialSpawnerPhase) -> NbtCompound {
-        match self.modelled_kind() {
-            Some(kind) => sent_data(kind, self.client.as_deref().unwrap_or(&self.saved), phase),
-            None => NbtCompound::new(),
+        match self {
+            Self::Modelled(entry) => &entry.saved,
+            Self::Kept(saved) => saved,
         }
     }
 
+    pub fn set_position(&mut self, pos: BlockPos) {
+        let write = |saved: &mut NbtCompound| {
+            for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
+                saved.put_int(axis, at);
+            }
+        };
+        match self {
+            Self::Modelled(entry) => entry.edit(write),
+            Self::Kept(saved) => write(saved),
+        }
+    }
+
+    pub fn set_loot_seed(&mut self, seed: i64) {
+        let Some(table) = self.saved().get_string("LootTable").map(str::to_owned) else {
+            return;
+        };
+        match self {
+            Self::Modelled(entry) => {
+                entry.set_loot(table, seed).ok();
+            }
+            Self::Kept(saved) => saved.put_long("LootTableSeed", seed),
+        }
+    }
+
+    pub fn holds_loot(&self) -> bool {
+        self.kind().is_some_and(is_loot_container)
+    }
+
     pub fn saved_with_components(&self) -> NbtCompound {
-        let mut data = self.saved.clone();
+        let mut data = self.saved().clone();
         if data.get("components").is_none() {
             data.put_component("components", NbtCompound::new());
         }
@@ -168,28 +149,85 @@ impl SavedBlockEntity {
     }
 
     pub fn kind(&self) -> Option<BlockEntityType> {
-        self.saved.get_string("id").and_then(BlockEntityType::read)
+        match self {
+            Self::Modelled(entry) => Some(entry.kind),
+            Self::Kept(saved) => saved.get_string("id").and_then(BlockEntityType::read),
+        }
+    }
+
+    pub fn position(&self) -> Option<BlockPos> {
+        position_in(self.saved())
+    }
+}
+
+impl ModelledBlockEntity {
+    fn new(kind: BlockEntityType, saved: NbtCompound) -> (Self, Option<&'static str>) {
+        let mut entry = Self {
+            kind,
+            saved,
+            client: None,
+        };
+        let unread = entry.rebuild_client();
+        (entry, unread)
+    }
+
+    fn rebuild_client(&mut self) -> Option<&'static str> {
+        let form = client_form(self.kind, &self.saved);
+        self.client = form.differs;
+        form.unread
+    }
+
+    fn edit(&mut self, change: impl FnOnce(&mut NbtCompound)) {
+        change(&mut self.saved);
+        self.rebuild_client();
+    }
+
+    fn check_nested(&self) -> Result<(), Error> {
+        if !TypedBlockEntity::KINDS.contains(&self.kind) {
+            return Ok(());
+        }
+        let sent = self
+            .client
+            .as_deref()
+            .map(|client| with_client_values(self.kind, &self.saved, client));
+        TypedBlockEntity::from_compound(sent.as_ref().unwrap_or(&self.saved)).map(drop)
+    }
+
+    pub fn kind(&self) -> BlockEntityType {
+        self.kind
     }
 
     pub fn position(&self) -> Option<BlockPos> {
         position_in(&self.saved)
     }
-}
 
-fn stacks_key(kind: BlockEntityType) -> Option<&'static str> {
-    match kind {
-        BlockEntityType::Chest
-        | BlockEntityType::TrappedChest
-        | BlockEntityType::Barrel
-        | BlockEntityType::Dispenser
-        | BlockEntityType::Hopper => Some("Items"),
-        BlockEntityType::DecoratedPot => Some("item"),
-        _ => None,
+    pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
+        let stacks = match loot_of(self.kind) {
+            Loot::Never => return Err(NoLootTable),
+            Loot::Table => None,
+            Loot::Stacks(key) => Some(key),
+        };
+        self.edit(|saved| {
+            saved.put_string("LootTable", table);
+            if seed != 0 {
+                saved.put_long("LootTableSeed", seed);
+            }
+            saved.child_tags.retain(|(key, _)| {
+                Some(key.as_str()) != stacks && (seed != 0 || key != "LootTableSeed")
+            });
+        });
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn client_data(&self, phase: TrialSpawnerPhase) -> NbtCompound {
+        let loaded = self.client.as_deref().unwrap_or(&self.saved);
+        sent_data(self.kind, loaded, phase)
     }
 }
 
 fn check_loot(kind: BlockEntityType, compound: &NbtCompound) -> Result<(), Error> {
-    let Some(stacks) = stacks_key(kind) else {
+    let Loot::Stacks(stacks) = loot_of(kind) else {
         return Ok(());
     };
     let reason = if compound.get("LootTable").is_some() {

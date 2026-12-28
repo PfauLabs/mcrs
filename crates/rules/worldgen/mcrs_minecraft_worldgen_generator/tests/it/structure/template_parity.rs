@@ -7,7 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 use bytes::Buf;
 use glam::IVec3;
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_entity::{TypedBlockEntity, is_loot_container};
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_codec::Holder;
@@ -737,16 +737,13 @@ mod exhaustive {
                 dump.types.iter().any(|t| t == id),
                 "{id} is not a registered block entity type"
             );
-            assert_eq!(
-                TypedBlockEntity::LOOT_SEEDED_IDS.contains(&id),
-                seeded.contains(id),
-                "{id}: loot-seeded membership"
-            );
         }
         assert_eq!(
             seeded,
-            TypedBlockEntity::LOOT_SEEDED_IDS
-                .into_iter()
+            BlockEntityType::ALL
+                .iter()
+                .filter(|kind| is_loot_container(**kind))
+                .map(|kind| kind.as_static_str())
                 .collect::<BTreeSet<_>>(),
             "every loot-seeded kind is listed, described or not"
         );

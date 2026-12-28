@@ -13,8 +13,9 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_block_entity::{
     BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, JigsawFront,
     Joint, NoLootTable, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid,
-    VaultConfig,
+    VaultConfig, is_loot_container,
 };
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
 
@@ -301,8 +302,11 @@ fn at_pos(compound: &NbtCompound) -> NbtCompound {
 }
 
 fn decoded(compound: NbtCompound) -> Option<TypedBlockEntity> {
-    let saved = SavedBlockEntity::read(compound, |_| JigsawFront::default()).ok()?;
-    TypedBlockEntity::from_compound(saved.saved()).ok()
+    let read = SavedBlockEntity::read(compound, |_| JigsawFront::default());
+    if read.fault.is_some() {
+        return None;
+    }
+    TypedBlockEntity::from_compound(read.entity.saved()).ok()
 }
 
 #[test]
@@ -365,19 +369,6 @@ fn a_sign_without_texts_reads_them_as_blank() {
     };
     assert_eq!(front_text, SignText::default());
     assert_eq!(back_text, SignText::default());
-}
-
-fn template_chest(with_table: bool) -> NbtCompound {
-    let mut nbt = NbtCompound::new();
-    nbt.put_string("id", "minecraft:chest".to_owned());
-    if with_table {
-        nbt.put_string(
-            "LootTable",
-            "minecraft:chests/village/village_armorer".to_owned(),
-        );
-    }
-    nbt.put_list("Items", Vec::new());
-    nbt
 }
 
 #[test]
@@ -474,17 +465,15 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
 #[test]
 fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
     let mut nbt = NbtCompound::new();
-    nbt.put_string("id", "minecraft:structure_block".to_owned());
+    nbt.put_string("id", "example:unknown".to_owned());
     assert!(
-        SavedBlockEntity::read(nbt.clone(), |_| JigsawFront::default())
-            .unwrap()
+        SavedBlockEntity::read(nbt, |_| JigsawFront::default())
+            .entity
             .is_opaque()
     );
-    assert!(TypedBlockEntity::wants_loot_seed(&template_chest(true)));
-    let mut brushable = NbtCompound::new();
-    brushable.put_string("id", "minecraft:brushable_block".to_owned());
-    assert!(!TypedBlockEntity::wants_loot_seed(&brushable));
-    assert!(!TypedBlockEntity::wants_loot_seed(&nbt));
+    assert!(is_loot_container(BlockEntityType::Chest));
+    assert!(!is_loot_container(BlockEntityType::BrushableBlock));
+    assert!(!is_loot_container(BlockEntityType::StructureBlock));
 }
 
 #[test]
@@ -713,13 +702,12 @@ fn unknown_keys_of_every_typed_kind_survive_load_save_and_a_move() {
     for entity in one_of_each() {
         let stored = to_nbt_compound(&entity).unwrap();
         let mut input = SavedBlockEntity::read(stored, |_| JigsawFront::default())
-            .unwrap()
+            .entity
             .saved()
             .clone();
         with_unknown_keys_in(&mut input);
         let id = input.get_string("id").unwrap().to_owned();
-        let mut saved = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default())
-            .unwrap_or_else(|refused| refused.kept);
+        let mut saved = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).entity;
         assert!(!saved.is_opaque(), "{id}");
         assert_same(saved.saved(), &input, &id);
 
@@ -745,7 +733,7 @@ fn a_position_of_any_number_type_is_stored_as_ints() {
             input.put("x", x.clone());
             input.put_short("y", -2);
             input.put_long("z", 3);
-            let saved = SavedBlockEntity::read(input, |_| JigsawFront::default()).unwrap();
+            let saved = SavedBlockEntity::read(input, |_| JigsawFront::default()).entity;
             assert_eq!(
                 saved.position(),
                 Some(BlockPos::new(7, -2, 3)),
@@ -756,6 +744,13 @@ fn a_position_of_any_number_type_is_stored_as_ints() {
     }
 }
 
+fn set_loot(saved: &mut SavedBlockEntity, seed: i64) -> Result<(), NoLootTable> {
+    saved
+        .modelled_mut()
+        .ok_or(NoLootTable)?
+        .set_loot("example:table".to_owned(), seed)
+}
+
 #[test]
 fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
     let cases = [
@@ -764,7 +759,7 @@ fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
         ("minecraft:decorated_pot", Some("item"), Ok(())),
         ("minecraft:brushable_block", None, Ok(())),
         ("minecraft:furnace", None, Err(NoLootTable)),
-        ("minecraft:shulker_box", None, Err(NoLootTable)),
+        ("minecraft:shulker_box", Some("Items"), Ok(())),
         ("example:unknown", None, Err(NoLootTable)),
     ];
     for (id, stacks, want) in cases {
@@ -784,9 +779,9 @@ fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
             item.put_int("count", 1);
             input.put_component(stacks, item);
         }
-        let mut saved = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default()).unwrap();
+        let mut saved = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default()).entity;
         let before = saved.clone();
-        assert_eq!(saved.set_loot("example:table".to_owned(), 0), want, "{id}");
+        assert_eq!(set_loot(&mut saved, 0), want, "{id}");
         if want.is_err() {
             assert_eq!(saved, before, "{id}");
             continue;
@@ -797,7 +792,7 @@ fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
         if let Some(stacks) = stacks {
             assert_eq!(saved.saved().get(stacks), None, "{id}");
         }
-        assert_eq!(saved.set_loot("example:table".to_owned(), 9), Ok(()));
+        assert_eq!(set_loot(&mut saved, 9), Ok(()));
         assert_eq!(saved.saved().get_long("LootTableSeed"), Some(9), "{id}");
     }
 }
@@ -841,6 +836,6 @@ fn a_container_holds_a_loot_table_or_stacks_and_never_both() {
         };
         input.put_string("id", id.to_owned());
         let read = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default());
-        assert_eq!(read.is_ok(), decodes, "{id} {keys}");
+        assert_eq!(read.fault.is_none(), decodes, "{id} {keys}");
     }
 }
