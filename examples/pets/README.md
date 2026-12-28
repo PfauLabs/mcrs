@@ -21,8 +21,8 @@ Four pigs stand in front of the spawn point:
   has no panic.
 
 **Pet** also watches for zombies. Run `/summon minecraft:zombie ~ ~ ~` near it. When it sees a
-zombie that has no attack target of its own, it takes the zombie as its attack target and alerts
-the other pigs. When it loses the zombie, the server clears that target. A target that another
+zombie that has no attack target of its own, it takes the zombie as its attack target. While it
+holds the zombie, it alerts the other pigs at each search. When it loses the zombie, the server clears that target. A target that another
 writer set stays. A pig has no attack. The goal `pets:watch_zombies` runs in the debug screen of the
 goals while the pig watches a zombie. The screen does not show which zombie that is.
 

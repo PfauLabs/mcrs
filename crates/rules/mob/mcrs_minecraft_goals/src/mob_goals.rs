@@ -180,7 +180,7 @@ impl MobGoals {
         }
     }
 
-    pub fn drop_lost_target(&mut self, stored: Option<EntityUuid>) {
+    pub fn begin_evaluation(&mut self, stored: Option<EntityUuid>) {
         let Some(taken) = self.taken.filter(|&taken| stored != Some(taken)) else {
             return;
         };
@@ -194,7 +194,7 @@ impl MobGoals {
         }
     }
 
-    pub fn change_target(&mut self) -> TargetChange {
+    fn change_target(&mut self) -> TargetChange {
         let wanted = self
             .entries
             .iter()
@@ -215,10 +215,6 @@ impl MobGoals {
                 take: wanted,
             }
         }
-    }
-
-    pub fn forget_target(&mut self) -> Option<EntityUuid> {
-        self.taken.take()
     }
 
     pub fn go(
@@ -278,7 +274,7 @@ impl MobGoals {
         navigation: &mut Navigation,
         disabled: ControlFlags,
         intents: &mut Intents,
-    ) {
+    ) -> TargetChange {
         if self.selection == Selection::Due {
             self.evaluate(&mut NoGoals, disabled);
         }
@@ -298,6 +294,7 @@ impl MobGoals {
         if held.contains(ControlFlags::LOOK) && intents.look != Some(LookIntent::EndAround) {
             intents.look = None;
         }
+        self.change_target()
     }
 
     pub fn forget_orders(&mut self) {
@@ -309,9 +306,12 @@ impl MobGoals {
         }
     }
 
-    pub fn end_orders(&mut self, navigation: &mut Navigation) {
-        self.end_mind_order(navigation);
-        self.end_system_orders(navigation, |_, _| false);
+    pub fn end_orders(&mut self, navigation: Option<&mut Navigation>) -> Option<EntityUuid> {
+        if let Some(navigation) = navigation {
+            self.end_mind_order(navigation);
+            self.end_system_orders(navigation, |_, _| false);
+        }
+        self.taken.take()
     }
 
     fn end_mind_order(&self, navigation: &mut Navigation) {

@@ -137,8 +137,8 @@ No second command is necessary.
 A death of a player ends the anger of the mobs near the death. This notice has its own area. The
 area of an alert has a different meaning, although the two areas have the same height.
 
-A plugin can also hold a target. It registers a goal of the target list with the control `target`, and
-states the target with `MobGoals::want_target`. The wish and its target are one value. No target
+A plugin can also hold a target. It registers a goal of the target list with the control `target`,
+and states the target with `MobGoals::want_target`. The wish and its target are one value. No target
 ends the wish. The server ignores a target for a goal of the action list and for a goal without the
 control `target`. While the goal runs, a goal of the mind with the same or a larger priority number
 cannot take the target.
@@ -146,15 +146,17 @@ cannot take the target.
 The server queues `AttackTargetRequest` with the cause of a plugin when the goal starts and when its
 wanted target changes. When the goal stops for any reason, the server clears the target. It states
 the target that the goal took. The command then keeps a target that another writer set. The server
-does this at the next full evaluation of the mob. A change of the wanted target is a clear and then a
-new request, so a refused change leaves no target. The server keeps one taken target for each mob,
-because one goal holds the control `target` at a time.
+also clears a target that another writer set when it is the same entity that the goal wants, as the
+target goals of the vanilla mobs do. The server does this at the next full evaluation of the mob. A
+change of the wanted target is a clear and then a new request, so a refused change leaves no target.
+The server keeps one taken target for each mob, because one goal holds the control `target` at a
+time.
 
-The server reads the component at the next evaluation, as a target goal of a mind does. When the
+The server reads `AttackTarget` at the next evaluation, as a target goal of a mind does. When the
 component has a different value from the taken target, the server drops a wish that still states the
 taken target. Thus a refused change does not make a request in each tick. A wish for another target
-stays. A plugin that also wants to remove the anger and the hurt-by record uses `calm`, which removes
-each attack target.
+stays. A plugin that also wants to remove the anger and the hurt-by record uses `calm`, which
+removes each attack target.
 
 A plugin searches for a target with `MobTargets`. The search applies the rules of the nearest
 target goal: the entity types, a condition of the caller, the range, the visibility and the line of

@@ -211,10 +211,9 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         let key = sensed.key;
-        goals.drop_lost_target(turn.combat.attack_target);
+        goals.begin_evaluation(turn.combat.attack_target);
         mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
-        goals.finish_evaluation(navigation, view.disabled, &mut intents);
-        let change = goals.change_target();
+        let change = goals.finish_evaluation(navigation, view.disabled, &mut intents);
         if let Some(target) = change.release {
             outbox.push(key, plugin_release(entity, target));
         }

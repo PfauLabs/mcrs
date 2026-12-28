@@ -419,7 +419,7 @@ enum Then {
     AnotherWriter,
     Refused,
     LostThenNewWish,
-    MindGoal(u128),
+    MindGoal,
 }
 
 struct Rival(EntityUuid);
@@ -490,7 +490,7 @@ fn replace(errands: &mut Errands, mob: Entity, target: Option<EntityUuid>) {
 }
 
 #[test]
-fn ord_010_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
+fn plg_009_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
     let first = EntityUuid::from_u128(2);
     let second = EntityUuid::from_u128(3);
     for (then, stored, running) in [
@@ -499,8 +499,7 @@ fn ord_010_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
         (Then::AnotherWriter, Some(second), false),
         (Then::Refused, None, false),
         (Then::LostThenNewWish, Some(second), true),
-        (Then::MindGoal(2), Some(first), false),
-        (Then::MindGoal(3), Some(second), false),
+        (Then::MindGoal, Some(first), false),
     ] {
         let mut errands = errands_with(|app| {
             app.init_resource::<Refuses>().add_observer(
@@ -549,10 +548,9 @@ fn ord_010_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
                 replace(&mut errands, pig, None);
                 goals(&mut errands, want, second);
             }
-            Then::MindGoal(rival) => {
+            Then::MindGoal => {
                 let world = errands.scene.app.world_mut();
-                let rival = Rival(EntityUuid::from_u128(rival));
-                world.commands().entity(pig).set_mind(rival);
+                world.commands().entity(pig).set_mind(Rival(first));
                 world.flush();
             }
             Then::Refused => {

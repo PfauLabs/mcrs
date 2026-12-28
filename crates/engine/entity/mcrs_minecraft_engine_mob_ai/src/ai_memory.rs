@@ -2,6 +2,7 @@ use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::senses::Sensed;
 use crate::target_outbox::plugin_release;
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
@@ -100,12 +101,9 @@ pub(crate) fn end_orders(
     mut commands: Commands,
 ) {
     let mob = discard.event().entity;
-    if let Ok((mut goals, navigation)) = mobs.get_mut(mob) {
-        if let Some(mut navigation) = navigation {
-            goals.end_orders(&mut navigation);
-        }
-        if let Some(target) = goals.forget_target() {
-            commands.queue(plugin_release(mob, target));
-        }
+    if let Ok((mut goals, navigation)) = mobs.get_mut(mob)
+        && let Some(target) = goals.end_orders(navigation.map(Mut::into_inner))
+    {
+        commands.queue(plugin_release(mob, target));
     }
 }
