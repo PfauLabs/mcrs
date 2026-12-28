@@ -2,7 +2,9 @@ use crate::SimulationVolume;
 use crate::access::SectionProperties;
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
 use crate::message::{CellWrite, Message, MessageBody, PlaceWrite, UpdateRequest};
-use crate::output::{BlockWrite, Broken, BrokenPart, Destroyed, KEPT_POSITIONS, StepOutput};
+use crate::output::{
+    BlockWrite, Broken, BrokenPart, Destroyed, KEPT_POSITIONS, StartedFall, StepOutput,
+};
 use crate::region::Region;
 use crate::shard::{BlockShard, BreakInput, KernelConfig, PlaceInput};
 use core::mem;
@@ -312,6 +314,10 @@ where
 
     fn queue_block_event(&mut self, pos: BlockPos, block: K::Block, a: i32, b: i32) {
         self.queue_block_event(pos, block, a, b);
+    }
+
+    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId) {
+        self.out.falls.push(StartedFall { pos, state });
     }
 
     fn has_scheduled_block_tick(&mut self, pos: BlockPos, block: K::Block) -> bool {

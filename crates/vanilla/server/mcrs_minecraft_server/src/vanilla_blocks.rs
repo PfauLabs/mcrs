@@ -1,11 +1,14 @@
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
 use mcrs_minecraft_engine_block::{
     BakedDrops, BlockBake, BlockSimulationConfig, BlockTablesPlugin,
 };
+use mcrs_minecraft_falling_block::{ConcreteTable, FallingBlockTable};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::BakedLoot;
@@ -77,5 +80,17 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
         connections: BlockConnections::bake(blocks, registries),
         placing: BlockPlacing::bake(blocks),
         parts: BlockParts::bake(blocks),
+        falling: bake_falling(blocks, registries),
     }
+}
+
+fn bake_falling(blocks: &Blocks, registries: &Registries) -> Option<FallingBlockTable> {
+    let block_tags = registries.tags::<Block>()?;
+    let fluid_tags = registries.tags::<Fluid>()?;
+    Some(FallingBlockTable::new(
+        blocks,
+        &block_tags,
+        &fluid_tags,
+        &ConcreteTable::default(),
+    ))
 }

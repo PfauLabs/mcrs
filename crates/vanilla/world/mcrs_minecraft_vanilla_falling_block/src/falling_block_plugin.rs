@@ -11,6 +11,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block_update::FallDue;
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
@@ -30,6 +31,7 @@ use crate::begin_ticks::begin_ticks;
 use crate::decide_falls::decide_falls;
 use crate::fall_request::FallRequest;
 use crate::fall_request::propose_falls;
+use crate::fall_request::request_due_falls;
 use crate::falling_block_rules::FallingBlockBakeError;
 use crate::falling_block_rules::FallingBlockRules;
 use crate::falling_block_rules::bake_rules;
@@ -91,6 +93,7 @@ impl FallingBlockPlugin {
 impl Plugin for FallingBlockDimensionPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<FallRequest>()
+            .add_message::<FallDue>()
             .add_message::<ColumnChange>()
             .configure_sets(
                 FixedUpdate,
@@ -106,6 +109,9 @@ impl Plugin for FallingBlockDimensionPlugin {
             .add_systems(
                 FixedUpdate,
                 (
+                    request_due_falls
+                        .before(FallingBlockSet::StartReview)
+                        .run_if(on_message::<FallDue>),
                     propose_falls
                         .before(FallingBlockSet::StartReview)
                         .run_if(on_message::<FallRequest>),

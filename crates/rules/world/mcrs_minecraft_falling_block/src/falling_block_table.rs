@@ -7,6 +7,7 @@ use mcrs_minecraft_block_key::{
 };
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::{TagKey, rl};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockStateId, StateTable};
 
 const WATERLOGGED: &str = "waterlogged";
@@ -42,6 +43,7 @@ struct StateRow {
     dry: i16,
     wet: i16,
     concrete: Option<BlockStateId>,
+    gravity: Option<Id<Block>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +104,7 @@ impl FallingBlockTable {
                     .unwrap_or(id)
             };
             StateRow {
+                gravity: block.filter(|_| flags.contains(StateFlags::GRAVITY)),
                 flags,
                 dry: delta(id, waterlogged(false)),
                 wet: delta(id, waterlogged(true)),
@@ -116,6 +119,7 @@ impl FallingBlockTable {
                 row.dry,
                 row.wet,
                 row.concrete.map(BlockStateId::number),
+                row.gravity.map(Id::number),
             )
         })
         .unwrap_or_default();
@@ -129,6 +133,11 @@ impl FallingBlockTable {
     #[must_use]
     pub fn is_free(&self, state: BlockStateId) -> bool {
         self.flags(state).contains(StateFlags::FREE)
+    }
+
+    #[must_use]
+    pub fn gravity_block(&self, state: BlockStateId) -> Option<Id<Block>> {
+        self.row(state).and_then(|row| row.gravity)
     }
 
     #[must_use]

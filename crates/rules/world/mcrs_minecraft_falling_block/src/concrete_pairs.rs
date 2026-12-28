@@ -17,7 +17,7 @@ pub struct ConcretePairsFile {
     pub values: BTreeMap<ResourceLocationBuf, ResourceLocationBuf>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ConcreteTable {
     concrete: Box<[Option<Id<Block>>]>,
 }

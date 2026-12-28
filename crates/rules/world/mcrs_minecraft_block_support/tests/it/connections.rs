@@ -46,6 +46,7 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
                 connections: BlockConnections::bake(defs, registries),
                 placing: BlockPlacing::bake(defs),
                 parts: BlockParts::bake(defs),
+                falling: None,
             },
         )
     });

@@ -3,13 +3,15 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, ShapeId};
 use mcrs_minecraft_block::placement_filter::FaceTest;
 use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, OtherPart, PlaceRequest, Placement, StepBlocks, StepSchedule, WriteRefusal,
+    BlockBehaviour, OtherPart, PlaceRequest, Placement, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites, WorldKinds, WriteRefusal,
 };
 use mcrs_minecraft_block_key::{block_keys::Block, block_tag_keys as tags};
 use mcrs_minecraft_core::{Axis, Direction, direction::DirectionSet};
+use mcrs_minecraft_falling_block::FallingBlockTable;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::Unavailable;
 use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
 use std::collections::BTreeMap;
@@ -154,9 +156,60 @@ pub struct SupportAndConnections {
     pub connections: BlockConnections,
     pub placing: BlockPlacing,
     pub parts: BlockParts,
+    pub falling: Option<FallingBlockTable>,
 }
 
-impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
+const FALL_DELAY: i32 = 2;
+
+impl SupportAndConnections {
+    fn schedule_fall<W: StepSchedule<WorldKinds>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
+        if let Some(block) = self
+            .falling
+            .as_ref()
+            .and_then(|falling| falling.gravity_block(state))
+        {
+            world.schedule_block_tick(at, block, FALL_DELAY, TickUrgency::Normal);
+        }
+    }
+}
+
+impl BlockBehaviour<WorldKinds> for SupportAndConnections {
+    fn block_tick<
+        W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+    >(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
+        let Some(falling) = self.falling.as_ref() else {
+            return;
+        };
+        if falling.gravity_block(state).is_some()
+            && world
+                .state(at + Direction::Down.normal())
+                .is_ok_and(|below| falling.is_free(below))
+        {
+            world.start_fall(at, state);
+        }
+    }
+
+    fn placed<W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        new: BlockStateId,
+        _old: BlockStateId,
+        _moved_by_piston: bool,
+    ) {
+        self.schedule_fall(world, at, new);
+    }
+
     fn place(
         &self,
         request: &PlaceRequest,
@@ -216,7 +269,7 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         self.connections.adapt(state, at, listed, read)
     }
 
-    fn update_shape<W: StepBlocks + StepSchedule<K>>(
+    fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
         &self,
         world: &mut W,
         at: BlockPos,
@@ -225,6 +278,7 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         neighbour: BlockPos,
         neighbour_state: BlockStateId,
     ) -> BlockStateId {
+        self.schedule_fall(world, at, state);
         let next = self
             .support
             .update_shape(world, at, state, from, neighbour, neighbour_state);

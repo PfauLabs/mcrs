@@ -1,9 +1,11 @@
 use bevy_ecs::message::Message;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_block_update::FallDue;
 use mcrs_minecraft_falling_block::start;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
@@ -21,6 +23,16 @@ pub struct FallRequest {
 pub(crate) struct Arrival {
     order: usize,
     request: FallRequest,
+}
+
+pub(crate) fn request_due_falls(
+    mut due: MessageReader<FallDue>,
+    mut requests: MessageWriter<FallRequest>,
+) {
+    requests.write_batch(
+        due.read()
+            .map(|&FallDue { pos, state }| FallRequest { pos, state }),
+    );
 }
 
 pub(crate) fn propose_falls(
