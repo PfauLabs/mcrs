@@ -18,7 +18,9 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{DimensionList, InDimension};
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_player_state::ClientInfo;
+use mcrs_minecraft_engine_player_state::{
+    ClientChatMode, ClientInfo, ClientViewDistance, PlayerAppearance,
+};
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_engine_section::{
     RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, air_section,
@@ -165,11 +167,12 @@ pub fn update_until_playing(app: &mut App) {
 
 pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
     ClientInfo {
-        locale: "en_us".to_owned(),
-        view_distance,
-        chat_mode: ChatMode::Enabled,
-        displayed_skin_parts: DisplayedSkinParts::new(),
-        main_arm: MainArm::Right,
+        view_distance: ClientViewDistance(view_distance),
+        appearance: PlayerAppearance {
+            skin_parts: DisplayedSkinParts::new(),
+            main_arm: MainArm::Right,
+        },
+        chat_mode: ClientChatMode(ChatMode::Enabled),
     }
 }
 

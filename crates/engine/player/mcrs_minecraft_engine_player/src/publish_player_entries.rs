@@ -22,7 +22,7 @@ use crate::replicated::Replicated;
 use crate::send_own_attributes::Reason;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_player_state::{
-    ClientInfo, PlayerSprinting, ShiftKey, player_network_id,
+    PlayerAppearance, PlayerSprinting, ShiftKey, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{PlayerEnteredWorld, TileEvents};
 
@@ -37,7 +37,7 @@ pub(crate) struct EntrySources {
     health: Option<Ref<'static, Health>>,
     air: Option<Ref<'static, Air>>,
     dying: Option<&'static Dying>,
-    info: Option<Ref<'static, ClientInfo>>,
+    appearance: Option<Ref<'static, PlayerAppearance>>,
 }
 
 pub(crate) type EntrySourceChanged = (
@@ -49,7 +49,7 @@ pub(crate) type EntrySourceChanged = (
         Changed<Health>,
         Changed<Air>,
         Added<Dying>,
-        Changed<ClientInfo>,
+        Changed<PlayerAppearance>,
     )>,
 );
 
@@ -60,8 +60,14 @@ impl EntrySourcesItem<'_, '_> {
             pose: self.shown_pose(),
             air: self.air.as_deref().copied(),
             health: self.health.as_deref().map(|health| health.state().health),
-            main_arm: self.info.as_deref().map(|info| info.main_arm),
-            skin_parts: self.info.as_deref().map(|info| info.displayed_skin_parts),
+            main_arm: self
+                .appearance
+                .as_deref()
+                .map(|appearance| appearance.main_arm),
+            skin_parts: self
+                .appearance
+                .as_deref()
+                .map(|appearance| appearance.skin_parts),
             ..PlayerEntries::default()
         };
         if self.shift.0 {
@@ -95,7 +101,7 @@ impl EntrySourcesItem<'_, '_> {
         let flags_changed = self.shift.is_changed() || self.sprinting.is_changed();
         let air_changed = self.air.as_ref().is_some_and(Ref::is_changed);
         let health_changed = self.health.as_ref().is_some_and(Ref::is_changed);
-        let info_changed = self.info.as_ref().is_some_and(Ref::is_changed);
+        let appearance_changed = self.appearance.as_ref().is_some_and(Ref::is_changed);
         [
             owed(flags_changed).then(|| shared_flags_entry(shared_flags)),
             owed(air_changed).then_some(air).flatten().map(air_entry),
@@ -103,11 +109,11 @@ impl EntrySourcesItem<'_, '_> {
                 .then_some(health)
                 .flatten()
                 .map(health_entry),
-            owed(info_changed)
+            owed(appearance_changed)
                 .then_some(main_arm)
                 .flatten()
                 .map(main_arm_entry),
-            owed(info_changed)
+            owed(appearance_changed)
                 .then_some(skin_parts)
                 .flatten()
                 .map(skin_parts_entry),

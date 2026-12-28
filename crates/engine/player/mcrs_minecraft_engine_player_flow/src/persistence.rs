@@ -36,8 +36,9 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    CarriedFileState, ClientInfo, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
-    SavedTransform, SentAbilities, ShiftKey, TeleportSync, state_keys,
+    CarriedFileState, ClientChatMode, ClientInfo, ClientViewDistance, Ints, ListedGameMode,
+    PlayerAppearance, PlayerFileState, PlayerSprinting, SavedTransform, SentAbilities, ShiftKey,
+    TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -52,7 +53,9 @@ const ABILITIES_KEYS: &[&str] = &[ABILITIES_KEY];
 const DIMENSION_KEYS: &[&str] = &["Dimension"];
 const LISTED_GAME_MODE_KEYS: &[&str] = &["mcrs:listed_game_mode"];
 const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
-const CLIENT_INFO_KEYS: &[&str] = &["mcrs:client_info"];
+const VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:view_distance"];
+const APPEARANCE_KEYS: &[&str] = &["mcrs:appearance"];
+const CHAT_MODE_KEYS: &[&str] = &["mcrs:chat_mode"];
 const MAX_VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:max_view_distance"];
 const TELEPORT_KEYS: &[&str] = &["mcrs:teleport"];
 const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
@@ -120,7 +123,12 @@ impl Plugin for PlayerPersistencePlugin {
                 ANNOUNCED_OP_LEVEL_KEYS,
                 PersistScope::TravelOnly,
             ),
-            app.register_persisted::<ClientInfo>(CLIENT_INFO_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientViewDistance>(
+                VIEW_DISTANCE_KEYS,
+                PersistScope::TravelOnly,
+            ),
+            app.register_persisted::<PlayerAppearance>(APPEARANCE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientChatMode>(CHAT_MODE_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<MaxViewDistance>(
                 MAX_VIEW_DISTANCE_KEYS,
                 PersistScope::TravelOnly,
@@ -595,7 +603,9 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn insert_client_info(&mut self, info: &ClientInfo) {
-        put_logged(self, CLIENT_INFO_KEYS, info);
+        put_logged(self, VIEW_DISTANCE_KEYS, &info.view_distance);
+        put_logged(self, APPEARANCE_KEYS, &info.appearance);
+        put_logged(self, CHAT_MODE_KEYS, &info.chat_mode);
     }
 
     fn insert_transform(&mut self, transform: Transform) {
@@ -614,7 +624,11 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn client_info(&self) -> Option<ClientInfo> {
-        get_logged(self, CLIENT_INFO_KEYS)
+        Some(ClientInfo {
+            view_distance: get_logged(self, VIEW_DISTANCE_KEYS)?,
+            appearance: get_logged(self, APPEARANCE_KEYS)?,
+            chat_mode: get_logged(self, CHAT_MODE_KEYS)?,
+        })
     }
 
     fn transform(&self) -> Option<Transform> {
@@ -918,13 +932,14 @@ mod tests {
         app
     }
 
-    fn client_info(locale: &str) -> ClientInfo {
+    fn client_info(view_distance: u8) -> ClientInfo {
         ClientInfo {
-            locale: locale.to_owned(),
-            view_distance: 8,
-            chat_mode: ChatMode::Enabled,
-            displayed_skin_parts: DisplayedSkinParts::new().with_hat(true),
-            main_arm: MainArm::Left,
+            view_distance: ClientViewDistance(view_distance),
+            appearance: PlayerAppearance {
+                skin_parts: DisplayedSkinParts::new().with_hat(true),
+                main_arm: MainArm::Left,
+            },
+            chat_mode: ClientChatMode(ChatMode::Enabled),
         }
     }
 
@@ -972,7 +987,7 @@ mod tests {
                 PlayerGameMode(GameMode::Adventure),
                 PlayerFlying(false),
                 PlayerOpLevel(2),
-                client_info("en_us"),
+                client_info(8),
                 MaxViewDistance::default(),
                 TeleportSync::default(),
             ))
@@ -1093,7 +1108,7 @@ mod tests {
         let mut saving = persistence_test_app(&dir);
         let player = saving
             .world_mut()
-            .spawn((test_profile(), Transform::default(), client_info("de_de")))
+            .spawn((test_profile(), Transform::default(), client_info(8)))
             .id();
         write_player(saving.world_mut(), player, CaptureCause::Autosave);
 
@@ -1102,12 +1117,15 @@ mod tests {
         let login_id = live.sent(Transform::default(), GameTime(5));
         let player = loading
             .world_mut()
-            .spawn((test_profile(), client_info("fr_fr"), live))
+            .spawn((test_profile(), client_info(9), live))
             .id();
         load_player(loading.world_mut(), player);
 
         let world = loading.world();
-        assert_eq!(world.get::<ClientInfo>(player), Some(&client_info("fr_fr")));
+        assert_eq!(
+            world.get::<ClientViewDistance>(player),
+            Some(&ClientViewDistance(9))
+        );
         assert_eq!(
             world
                 .get::<TeleportSync>(player)

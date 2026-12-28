@@ -1,6 +1,5 @@
-use alloc::string::{String, ToString};
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::{Commands, Component, Entity, On, Query};
+use bevy_ecs::prelude::{Bundle, Commands, Component, Entity, On, Query};
 use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_engine_entity_data::{EntityDataAppExt, EntryData, EntryView};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -17,31 +16,50 @@ pub struct ClientInfoPlugin;
 
 impl Plugin for ClientInfoPlugin {
     fn build(&self, app: &mut App) {
-        app.entity_data(&[EntityType::Player])
-            .entry::<MainHand>(PLAYER_MAIN_ARM)
-            .entry::<SkinParts>(PLAYER_SKIN_PARTS);
         app.add_observer(on_configuration_information);
         app.add_observer(on_game_information);
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Component, serde::Serialize, serde::Deserialize)]
+pub struct AppearanceEntriesPlugin;
+
+impl Plugin for AppearanceEntriesPlugin {
+    fn build(&self, app: &mut App) {
+        app.entity_data(&[EntityType::Player])
+            .entry::<MainHand>(PLAYER_MAIN_ARM)
+            .entry::<SkinParts>(PLAYER_SKIN_PARTS);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]
 #[component(immutable, storage = "SparseSet")]
-pub struct ClientInfo {
-    pub locale: String,
-    pub view_distance: u8,
-    pub chat_mode: ChatMode,
-    pub displayed_skin_parts: DisplayedSkinParts,
+pub struct ClientViewDistance(pub u8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]
+#[component(immutable, storage = "SparseSet")]
+pub struct PlayerAppearance {
+    pub skin_parts: DisplayedSkinParts,
     pub main_arm: MainArm,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]
+#[component(immutable, storage = "SparseSet")]
+pub struct ClientChatMode(pub ChatMode);
+
+#[derive(Bundle, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClientInfo {
+    pub view_distance: ClientViewDistance,
+    pub appearance: PlayerAppearance,
+    pub chat_mode: ClientChatMode,
 }
 
 struct MainHand;
 
 impl EntryView for MainHand {
-    type Source = ClientInfo;
+    type Source = PlayerAppearance;
 
-    fn entry(info: &ClientInfo) -> EntryData {
-        EntryData::Value(MetaDataValue::HumanoidArm(info.main_arm))
+    fn entry(appearance: &PlayerAppearance) -> EntryData {
+        EntryData::Value(MetaDataValue::HumanoidArm(appearance.main_arm))
     }
 
     fn default_entry() -> EntryData {
@@ -52,10 +70,10 @@ impl EntryView for MainHand {
 struct SkinParts;
 
 impl EntryView for SkinParts {
-    type Source = ClientInfo;
+    type Source = PlayerAppearance;
 
-    fn entry(info: &ClientInfo) -> EntryData {
-        skin_parts_data(info.displayed_skin_parts)
+    fn entry(appearance: &PlayerAppearance) -> EntryData {
+        skin_parts_data(appearance.skin_parts)
     }
 
     fn default_entry() -> EntryData {
@@ -67,9 +85,15 @@ fn skin_parts_data(parts: DisplayedSkinParts) -> EntryData {
     EntryData::Value(MetaDataValue::Byte(parts.into_bits().cast_signed()))
 }
 
+type HeldInfo = (
+    Option<&'static ClientViewDistance>,
+    Option<&'static PlayerAppearance>,
+    Option<&'static ClientChatMode>,
+);
+
 fn on_configuration_information(
     on: On<Received<ConfigurationPacket<'static>>>,
-    query: Query<Option<&ClientInfo>>,
+    query: Query<HeldInfo>,
     commands: Commands,
 ) {
     if let Some(packet) = on.packet() {
@@ -79,7 +103,7 @@ fn on_configuration_information(
 
 fn on_game_information(
     on: On<Received<GamePacket<'static>>>,
-    query: Query<Option<&ClientInfo>>,
+    query: Query<HeldInfo>,
     commands: Commands,
 ) {
     if let Some(packet) = on.packet() {
@@ -90,31 +114,25 @@ fn on_game_information(
 fn update_client_info(
     entity: Entity,
     info: &ClientInformation,
-    query: Query<Option<&ClientInfo>>,
+    query: Query<HeldInfo>,
     mut commands: Commands,
 ) {
-    let Ok(held) = query.get(entity) else {
+    let Ok((held_distance, held_appearance, held_mode)) = query.get(entity) else {
         return;
     };
-    let &ClientInformation {
-        locale,
-        view_distance,
-        chat_mode,
-        chat_colors: _,
-        displayed_skin_parts,
-        main_arm,
-        enable_text_filtering: _,
-        allow_server_listings: _,
-        particle_status: _,
-    } = info;
-    let info = ClientInfo {
-        locale: locale.to_string(),
-        view_distance,
-        chat_mode,
-        displayed_skin_parts,
-        main_arm,
+    let view_distance = ClientViewDistance(info.view_distance);
+    if held_distance != Some(&view_distance) {
+        commands.entity(entity).try_insert(view_distance);
+    }
+    let appearance = PlayerAppearance {
+        skin_parts: info.displayed_skin_parts,
+        main_arm: info.main_arm,
     };
-    if held != Some(&info) {
-        commands.entity(entity).try_insert(info);
+    if held_appearance != Some(&appearance) {
+        commands.entity(entity).try_insert(appearance);
+    }
+    let chat_mode = ClientChatMode(info.chat_mode);
+    if held_mode != Some(&chat_mode) {
+        commands.entity(entity).try_insert(chat_mode);
     }
 }

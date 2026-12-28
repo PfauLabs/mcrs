@@ -18,7 +18,10 @@ mod saved_transform;
 mod shift_key;
 mod teleport;
 
-pub use client_info::{ClientInfo, ClientInfoPlugin};
+pub use client_info::{
+    AppearanceEntriesPlugin, ClientChatMode, ClientInfo, ClientInfoPlugin, ClientViewDistance,
+    PlayerAppearance,
+};
 pub use game_mode::{
     ChangeGameMode, GameModeChanged, GameModePlugin, GameModeSendSet, ListedGameMode, SentAbilities,
 };

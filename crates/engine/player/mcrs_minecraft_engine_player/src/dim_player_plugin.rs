@@ -28,8 +28,8 @@ use mcrs_minecraft_engine_player_flow::{
     InboundPlayerDespawnSet, InboundPlayerSpawnSet, PlayerFlowPlugin,
 };
 use mcrs_minecraft_engine_player_state::{
-    ClientInfoPlugin, GameModePlugin, GameModeSendSet, LoadedClientPlugin, MovementPlugin,
-    OwnAttributesSet, PlayerMotionSet, PlayerSprintingPlugin, ShiftKeyPlugin,
+    AppearanceEntriesPlugin, ClientInfoPlugin, GameModePlugin, GameModeSendSet, LoadedClientPlugin,
+    MovementPlugin, OwnAttributesSet, PlayerMotionSet, PlayerSprintingPlugin, ShiftKeyPlugin,
 };
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
@@ -57,7 +57,11 @@ impl Plugin for DimPlayerPlugin {
         if !app.is_plugin_added::<ClientInfoPlugin>() {
             app.add_plugins(ClientInfoPlugin);
         }
-        app.add_plugins((PlayerSprintingPlugin, ShiftKeyPlugin));
+        app.add_plugins((
+            PlayerSprintingPlugin,
+            ShiftKeyPlugin,
+            AppearanceEntriesPlugin,
+        ));
         if let Err(error) = app.try_register_required_components::<Player, Pose>() {
             tracing::error!("a player does not require its pose: {error}");
         }
