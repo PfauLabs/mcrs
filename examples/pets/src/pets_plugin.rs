@@ -200,7 +200,7 @@ fn search_is_due(mut ticks: Local<u32>) -> bool {
 }
 
 // The pet takes the nearest zombie that it sees as its attack target, and alerts the other
-// pigs. A pig has no attack, so the debug screens show the result.
+// pigs. A pig has no attack, so only the debug screen of the goals shows that the watch runs.
 fn watch_zombies(
     mut targets: MobTargets,
     mut pets: Query<(Entity, &mut Pet, &AttackTarget, &mut MobGoals)>,

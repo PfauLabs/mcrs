@@ -123,13 +123,15 @@ The target goals are in `mcrs_minecraft_mob_ai`. A passive mob does not take the
 
 A plugin calms a mob with the command `calm`. The command removes the anger and the hurt-by
 record. It asks for no attack target with the cause of a plugin. An observer can cancel this
-change. The mob then keeps its target. When its mind states an anger duration (`MobAi::anger`), the
-anger update makes the mob angry at that target again. A mind states no duration by default, and
-its mob has no anger. The anger update and the universal anger use the same command code, with the
+change. The mob then keeps its target. When its mind states an anger duration (`MobAi::anger`) and
+the target is valid, the anger update makes the mob angry at that target again. A player in creative
+mode, for example, is not a valid target. A mind states no duration by default, and its mob has no
+anger. The anger update and the universal anger use the same command code, with the
 cause of the anger state.
 
 A plugin makes a mob angry at an entity with one `AttackTargetRequest` for that entity, when the
-mind of the mob states an anger duration. The anger update reads the target and starts the anger.
+mind of the mob states an anger duration. The anger update reads the target and starts the anger if
+the target is valid.
 No second command is necessary.
 
 A death of a player ends the anger of the mobs near the death. This notice has its own area. The

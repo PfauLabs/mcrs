@@ -900,8 +900,8 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **Deviation:** a goal stops when the stored target is not the target that the goal set. The
   non-tame variant (CGOAL-NEAR-007) is the exception: it reads the stored target only at its first
   evaluation after the start, to find a refused change. The stop action of each goal clears only its
-  own target (RFD 86). A stored target of none also stops the goal. Thus the server does not use the
-  goal target of CGOAL-NEAR-003.
+  own target (RFD 86). A stored target of none also stops each goal other than the non-tame variant.
+  Thus the server does not use the goal target of CGOAL-NEAR-003.
 - **Visible to the client:** yes. A mob can select a different target.
 
 ### CGOAL-DEV-007: No head item that lowers the visibility
