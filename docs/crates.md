@@ -298,7 +298,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### collision
 
-- `mcrs_minecraft_collision_query`: How a kernel reads the entities of a world, and the queries and the move resolution over blocks and entities
+- `mcrs_minecraft_collision_query`: How a kernel reads the entities of a world, the queries and the move resolution over blocks and entities, and the push between entities
 - `mcrs_minecraft_collision_shape`: Boxes, voxel shapes, colliders and the collision table of the block states
 - `mcrs_minecraft_collision_table`: Builds the collision table of the physics kernel from the block definitions and the block tags
 - `mcrs_minecraft_collision_world`: How a kernel reads the blocks of a world, and the queries that read only blocks
@@ -398,7 +398,6 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_attack_cooldown`: The attack counter of a player and the charge it gives, shared by the server attack and the client
-- `mcrs_minecraft_body_grid`: The push between entities and the row that it reads of each
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record, the air supply
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws

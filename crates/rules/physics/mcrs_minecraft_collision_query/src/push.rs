@@ -1,11 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
-use mcrs_minecraft_collision_query::EntityColliders;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_collision_query::PushTargets;
-use mcrs_minecraft_collision_query::Scratch;
+use crate::EntityColliders;
+use crate::PushFlags;
+use crate::PushRow;
+use crate::PushTargets;
+use crate::Scratch;
 use mcrs_minecraft_team::CollisionRule;
 
 pub const MIN_PUSH_DISTANCE: f32 = 0.01;
@@ -38,10 +38,10 @@ pub struct PushOutcome {
 }
 
 #[must_use]
-pub fn push_vector(pusher: &GridRow, candidate: &GridRow) -> Option<DVec3> {
+pub fn push_vector(pusher: &PushRow, candidate: &PushRow) -> Option<DVec3> {
     if pusher.root_vehicle == candidate.root_vehicle
-        || pusher.flags.contains(GridFlags::NO_PHYSICS)
-        || candidate.flags.contains(GridFlags::NO_PHYSICS)
+        || pusher.flags.contains(PushFlags::NO_PHYSICS)
+        || candidate.flags.contains(PushFlags::NO_PHYSICS)
     {
         return None;
     }
@@ -63,19 +63,19 @@ pub fn push_axis(along: f64, across: f64) -> Option<f64> {
 }
 
 #[must_use]
-pub fn pushes(pusher: &GridRow, candidate: &GridRow) -> bool {
+pub fn pushes(pusher: &PushRow, candidate: &PushRow) -> bool {
     let target = match pusher.push_targets {
         PushTargets::None => false,
         PushTargets::Each => true,
-        PushTargets::NotPlayers => !candidate.flags.contains(GridFlags::PLAYER),
+        PushTargets::NotPlayers => !candidate.flags.contains(PushFlags::PLAYER),
     };
     target
-        && !candidate.flags.contains(GridFlags::SPECTATOR)
-        && candidate.flags.contains(GridFlags::PUSHABLE)
+        && !candidate.flags.contains(PushFlags::SPECTATOR)
+        && candidate.flags.contains(PushFlags::PUSHABLE)
         && team_allows(pusher, candidate)
 }
 
-fn team_allows(pusher: &GridRow, candidate: &GridRow) -> bool {
+fn team_allows(pusher: &PushRow, candidate: &PushRow) -> bool {
     let (own, other) = (pusher.team.rule, candidate.team.rule);
     if own == CollisionRule::Never || other == CollisionRule::Never {
         return false;
@@ -90,18 +90,18 @@ fn team_allows(pusher: &GridRow, candidate: &GridRow) -> bool {
     same
 }
 
-fn takes_push(row: &GridRow) -> bool {
-    !row.flags.contains(GridFlags::CARRIES_PASSENGER) && row.flags.contains(GridFlags::PUSHABLE)
+fn takes_push(row: &PushRow) -> bool {
+    !row.flags.contains(PushFlags::CARRIES_PASSENGER) && row.flags.contains(PushFlags::PUSHABLE)
 }
 
-fn staggered_push(of: &GridRow, other: &GridRow) -> Option<DVec3> {
+fn staggered_push(of: &PushRow, other: &PushRow) -> Option<DVec3> {
     let offset = of.position - other.position;
     if offset.x.abs().max(offset.z.abs()) >= f64::from(MIN_PUSH_DISTANCE) {
         return None;
     }
     let first = of.key < other.key;
     let (earlier, later) = if first { (of, other) } else { (other, of) };
-    let before = GridRow {
+    let before = PushRow {
         position: later.previous,
         ..*later
     };
@@ -114,7 +114,7 @@ fn staggered_push(of: &GridRow, other: &GridRow) -> Option<DVec3> {
 
 pub fn push_entity<B: EntityColliders>(
     bodies: &B,
-    of: &GridRow,
+    of: &PushRow,
     rules: &PushRules,
     stream: &KeyedStream,
     velocity: &mut DVec3,
@@ -134,7 +134,7 @@ pub fn push_entity<B: EntityColliders>(
     if limit > 0 && i64::from(outcome.candidates) > i64::from(limit) - 1 && stream.below(4) == 0 {
         let free = neighbours
             .iter()
-            .filter(|other| pushes(of, other) && !other.flags.contains(GridFlags::IS_PASSENGER))
+            .filter(|other| pushes(of, other) && !other.flags.contains(PushFlags::IS_PASSENGER))
             .count();
         outcome.free_candidates = u32::try_from(free).unwrap_or(u32::MAX);
         outcome.crowd_damage = i64::from(outcome.free_candidates) > i64::from(limit) - 1;
@@ -183,11 +183,11 @@ pub fn push_entity<B: EntityColliders>(
 
 fn mutual_nearest<B: EntityColliders>(
     bodies: &B,
-    of: &GridRow,
-    other: &GridRow,
-    neighbours: &[GridRow],
+    of: &PushRow,
+    other: &PushRow,
+    neighbours: &[PushRow],
     cap: usize,
-    ranked: &mut Vec<GridRow>,
+    ranked: &mut Vec<PushRow>,
 ) -> bool {
     if !within_nearest(of, other, neighbours, cap) {
         return false;
@@ -199,8 +199,8 @@ fn mutual_nearest<B: EntityColliders>(
     within_nearest(other, of, ranked, cap)
 }
 
-fn within_nearest(centre: &GridRow, target: &GridRow, neighbours: &[GridRow], cap: usize) -> bool {
-    let rank = |row: &GridRow| (distance(centre, row), row.key);
+fn within_nearest(centre: &PushRow, target: &PushRow, neighbours: &[PushRow], cap: usize) -> bool {
+    let rank = |row: &PushRow| (distance(centre, row), row.key);
     let own = rank(target);
     let nearer = neighbours
         .iter()
@@ -212,7 +212,7 @@ fn within_nearest(centre: &GridRow, target: &GridRow, neighbours: &[GridRow], ca
     nearer < cap
 }
 
-fn distance(a: &GridRow, b: &GridRow) -> f64 {
+fn distance(a: &PushRow, b: &PushRow) -> f64 {
     (a.position.x - b.position.x)
         .abs()
         .max((a.position.z - b.position.z).abs())

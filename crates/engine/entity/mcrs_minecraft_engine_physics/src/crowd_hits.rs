@@ -1,7 +1,7 @@
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_body_grid::CROWD_DAMAGE;
+use mcrs_minecraft_collision_query::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::Crowd;

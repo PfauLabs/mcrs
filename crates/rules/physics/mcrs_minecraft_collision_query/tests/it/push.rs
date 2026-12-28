@@ -1,12 +1,12 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushOutcome;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::push_entity;
-use mcrs_minecraft_body_grid::push_vector;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::PushFlags;
+use mcrs_minecraft_collision_query::PushOutcome;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
+use mcrs_minecraft_collision_query::push_entity;
+use mcrs_minecraft_collision_query::push_vector;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_physics_fixtures::ListedEntities;
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -14,7 +14,7 @@ use mcrs_minecraft_physics_fixtures::TestRng;
 
 const CASES: u32 = if cfg!(debug_assertions) { 300 } else { 20_000 };
 
-fn pushed(rows: &[GridRow], of: &GridRow, rules: &PushRules) -> (DVec3, PushOutcome) {
+fn pushed(rows: &[PushRow], of: &PushRow, rules: &PushRules) -> (DVec3, PushOutcome) {
     let bodies = ListedEntities {
         colliders: Vec::new(),
         rows: rows.to_vec(),
@@ -53,12 +53,12 @@ fn psh_005_swapped_roles_negate_the_push_bit_for_bit() {
     }
 }
 
-fn crowd(rng: &mut TestRng, count: u32) -> Vec<GridRow> {
+fn crowd(rng: &mut TestRng, count: u32) -> Vec<PushRow> {
     (0..count)
         .map(|index| {
             let mut row = TestFixture::mob(index, rng.range(0.0, 1.5), rng.range(0.0, 1.5));
             if rng.below(8) == 0 {
-                row.flags = GridFlags::empty();
+                row.flags = PushFlags::empty();
             }
             if rng.below(8) == 0 {
                 row.push_targets = PushTargets::None;
@@ -108,7 +108,7 @@ fn cmp_019_the_cap_keeps_pairs_symmetric() {
         cap: 24,
     };
     for _ in 0..CASES / 10 {
-        let rows: Vec<GridRow> = (0..40)
+        let rows: Vec<PushRow> = (0..40)
             .map(|index| TestFixture::mob(index, rng.range(0.0, 0.6), rng.range(0.0, 0.6)))
             .collect();
         let total: DVec3 = rows.iter().map(|row| pushed(&rows, row, &rules).0).sum();
@@ -132,11 +132,11 @@ fn bits(vector: DVec3) -> [u64; 3] {
 fn cmp_027_a_pair_that_is_too_near_gets_the_push_of_the_earlier_entity() {
     let rules = PushRules::default();
     let stood = TestFixture::mob(0, 0.5, 0.5);
-    let came = GridRow {
+    let came = PushRow {
         previous: DVec3::new(0.2, 0.0, 0.5),
         ..TestFixture::mob(1, 0.5, 0.5)
     };
-    let before = GridRow {
+    let before = PushRow {
         position: came.previous,
         ..came
     };
@@ -152,12 +152,12 @@ fn cmp_027_a_pair_that_is_too_near_gets_the_push_of_the_earlier_entity() {
         "the later entity adds the negative"
     );
 
-    let came_first = GridRow {
+    let came_first = PushRow {
         previous: DVec3::new(0.2, 0.0, 0.5),
         ..stood
     };
     let stood_later = TestFixture::mob(1, 0.5, 0.5);
-    let from_far = GridRow {
+    let from_far = PushRow {
         previous: DVec3::new(5.0, 0.0, 0.5),
         ..TestFixture::mob(1, 0.5, 0.5)
     };
@@ -175,8 +175,8 @@ fn cmp_027_the_pushes_of_a_stack_cancel_in_any_row_order() {
     let mut rng = TestRng(27);
     let rules = PushRules::default();
     for _ in 0..CASES / 10 {
-        let rows: Vec<GridRow> = (0..20)
-            .map(|index| GridRow {
+        let rows: Vec<PushRow> = (0..20)
+            .map(|index| PushRow {
                 previous: DVec3::new(rng.range(0.0, 1.0), 0.0, rng.range(0.0, 1.0)),
                 ..TestFixture::mob(index, 0.5, 0.5)
             })
@@ -203,7 +203,7 @@ fn cmp_027_the_pushes_of_a_stack_cancel_in_any_row_order() {
 
 #[test]
 fn psh_007_crowd_damage_draws_one_in_four_from_the_keyed_stream() {
-    let rows: Vec<GridRow> = (0..30)
+    let rows: Vec<PushRow> = (0..30)
         .map(|index| TestFixture::mob(index, 0.5 + f64::from(index) * 0.001, 0.5))
         .collect();
     let bodies = ListedEntities {

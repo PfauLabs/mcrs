@@ -1,8 +1,8 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::push_vector;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::push_vector;
 use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::OrientationState;

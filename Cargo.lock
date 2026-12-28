@@ -4759,23 +4759,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_body_grid"
-version = "0.6.0"
-dependencies = [
- "glam",
- "mcrs_minecraft_collision_query",
- "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_collision_world",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_tick",
- "mcrs_minecraft_motion_state",
- "mcrs_minecraft_physics_fixtures",
- "mcrs_minecraft_team",
- "mcrs_voxel",
- "rustc-hash 2.1.1",
-]
-
-[[package]]
 name = "mcrs_minecraft_boss_bar"
 version = "0.6.0"
 dependencies = [
@@ -5976,7 +5959,6 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
@@ -6006,6 +5988,7 @@ name = "mcrs_minecraft_collision_world"
 version = "0.6.0"
 dependencies = [
  "glam",
+ "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_physics_fixtures",
@@ -7039,7 +7022,6 @@ dependencies = [
  "bevy_utils",
  "glam",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
@@ -7598,7 +7580,6 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
@@ -10674,7 +10655,6 @@ version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_client_ticks",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
@@ -11030,7 +11010,6 @@ version = "0.6.0"
 dependencies = [
  "criterion",
  "glam",
- "mcrs_minecraft_body_grid",
  "mcrs_minecraft_client_ticks",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",

@@ -1,13 +1,13 @@
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::GridRow;
+use crate::PushRow;
 use mcrs_minecraft_collision_shape::Aabb;
 
 pub trait EntityColliders {
     fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>);
 
-    fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>);
+    fn neighbours(&self, of: &PushRow, out: &mut Vec<PushRow>);
 }
 
 pub trait Occupants {
@@ -26,7 +26,7 @@ pub struct NoEntities;
 impl EntityColliders for NoEntities {
     fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
 
-    fn neighbours(&self, _of: &GridRow, _out: &mut Vec<GridRow>) {}
+    fn neighbours(&self, _of: &PushRow, _out: &mut Vec<PushRow>) {}
 }
 
 impl Occupants for NoEntities {

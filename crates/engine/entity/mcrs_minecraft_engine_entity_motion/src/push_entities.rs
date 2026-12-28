@@ -14,14 +14,12 @@ use bevy_ecs::system::SystemParam;
 use bevy_utils::Parallel;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_body_grid::BodyIds;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::grid_row;
-use mcrs_minecraft_body_grid::push_entity;
-use mcrs_minecraft_body_grid::pushes;
 use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::EntityColliders;
-use mcrs_minecraft_collision_query::{GridFlags, GridRow, PushTargets, Scratch, TeamSlot};
+use mcrs_minecraft_collision_query::PushRules;
+use mcrs_minecraft_collision_query::push_entity;
+use mcrs_minecraft_collision_query::pushes;
+use mcrs_minecraft_collision_query::{PushFlags, PushRow, PushTargets, Scratch, TeamSlot};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember, Seat};
@@ -44,7 +42,6 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_resource_id::Id;
 
 use crate::CrowdCandidates;
@@ -88,43 +85,45 @@ pub(crate) struct PushNeighbours<'w, 's> {
 }
 
 impl PushNeighbours<'_, '_> {
-    pub(crate) fn row(&self, entity: Entity) -> Option<GridRow> {
+    pub(crate) fn row(&self, entity: Entity) -> Option<PushRow> {
         let position = self.positions.get(entity).ok()?.translation;
         let host = entity.to_bits();
         if let Ok((&key, outcome, &entity_type, id, attributes, dying)) = self.mobs.get(entity) {
-            let ids = BodyIds {
-                key,
-                root_vehicle: id.0,
-                host,
+            let scale = attribute_value(attributes, Attribute::Scale);
+            let dimensions = motion_row(entity_type)?.dimensions.scaled(scale as f32);
+            let previous = if outcome.path.end == position {
+                outcome.path.start
+            } else {
+                position
             };
-            let body = BodyState {
+            return Some(PushRow {
                 position,
-                ..BodyState::default()
-            };
-            return Some(grid_row(
-                ids,
-                &body,
-                outcome.path,
-                &motion_row(entity_type)?,
-                attribute_value(attributes, Attribute::Scale),
-                living_flags(liveness(dying)),
-            ));
+                previous,
+                half_width: dimensions.width / 2.0,
+                height: dimensions.height,
+                key,
+                host,
+                root_vehicle: id.0,
+                team: TeamSlot::default(),
+                flags: living_flags(liveness(dying)),
+                push_targets: PushTargets::Each,
+            });
         }
         let (&key, &Owner(session), mode, shape, dying) = self.players.get(entity).ok()?;
         if dying.is_some_and(|dying| dying.state().corpse_removed()) {
             return None;
         }
         let mode = if mode.0 == GameMode::Spectator {
-            GridFlags::SPECTATOR | GridFlags::NO_PHYSICS
+            PushFlags::SPECTATOR | PushFlags::NO_PHYSICS
         } else {
-            GridFlags::empty()
+            PushFlags::empty()
         };
         let push_targets = match liveness(dying) {
             Liveness::Alive => PushTargets::Each,
             Liveness::Dying => PushTargets::None,
         };
         let dimensions = shape.dimensions();
-        Some(GridRow {
+        Some(PushRow {
             position,
             previous: position,
             half_width: dimensions.width / 2.0,
@@ -133,7 +132,7 @@ impl PushNeighbours<'_, '_> {
             host,
             root_vehicle: EntityId(player_network_id(session).cast_unsigned()),
             team: TeamSlot::default(),
-            flags: GridFlags::PLAYER | mode | living_flags(liveness(dying)),
+            flags: PushFlags::PLAYER | mode | living_flags(liveness(dying)),
             push_targets,
         })
     }
@@ -142,7 +141,7 @@ impl PushNeighbours<'_, '_> {
 impl EntityColliders for PushNeighbours<'_, '_> {
     fn colliders(&self, _query: Aabb, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
 
-    fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>) {
+    fn neighbours(&self, of: &PushRow, out: &mut Vec<PushRow>) {
         let wide = f64::from(of.half_width) + f64::from(self.largest.width) / 2.0;
         let low = of.position - DVec3::new(wide, f64::from(self.largest.height), wide);
         let high = of.position + DVec3::new(wide, f64::from(of.height), wide);
@@ -208,7 +207,7 @@ pub(crate) fn push_entities(
                             .filter(|other| other.key < own.key && pushes(&own, other))
                             .map(|other| CrowdMember {
                                 key: other.key,
-                                seat: if other.flags.contains(GridFlags::IS_PASSENGER) {
+                                seat: if other.flags.contains(PushFlags::IS_PASSENGER) {
                                     Seat::Passenger
                                 } else {
                                     Seat::Free
