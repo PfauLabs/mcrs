@@ -16,7 +16,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_block::{
-    BlockBreakPlugin, BlockSimulationConfig, DimensionBlockRules, RandomTickSpeed,
+    BlockRequestPlugin, BlockSimulationConfig, DimensionBlockRules, RandomTickSpeed,
 };
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
@@ -226,7 +226,7 @@ fn add_engine_parts(
     });
     sub_app.add_plugins(PlayerTrackerPlugin);
     rules.add_to(sub_app);
-    sub_app.add_plugins((BlockBreakPlugin, DimPlayerPlugin));
+    sub_app.add_plugins((BlockRequestPlugin, DimPlayerPlugin));
     sub_app.add_plugins(DimHeightmapPlugin);
     sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
 }

@@ -11,6 +11,7 @@ use crate::{
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 #[cfg(feature = "commands")]
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_block::BlockBreakPlugin;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
@@ -108,6 +109,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(LeaveAnnouncerPlugin)
             .add(self.worlds)
             .add(LiveColumnsPlugin)
+            .add(BlockBreakPlugin)
             .add(VanillaChatPlugin)
             .add(VanillaEntityPhysicsPlugin)
             .add(VanillaPlayerPosePlugin)

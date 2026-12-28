@@ -2,6 +2,7 @@ mod advance_digs;
 mod block_break;
 mod block_break_plugin;
 mod block_commands_ext;
+mod block_request_plugin;
 mod block_simulation;
 mod block_step;
 mod block_turn;
@@ -20,6 +21,7 @@ pub use cell_volume::CellVolume;
 pub use block_break::{block_or_void, block_state, in_reach, reach};
 pub use block_break_plugin::BlockBreakPlugin;
 pub use block_commands_ext::BlockCommandsExt;
+pub use block_request_plugin::BlockRequestPlugin;
 pub use block_simulation::{
     BakedDrops, BlockBake, BlockSimulationPlugin, BlockSimulationSet, BlockTablesPlugin,
     DimensionBlockRules, InertBlocks, PoolSpread,
