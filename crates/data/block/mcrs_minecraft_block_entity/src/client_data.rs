@@ -421,8 +421,8 @@ pub fn has_update_packet(kind: BlockEntityType) -> bool {
 }
 
 impl Fill {
-    pub(crate) fn build(self) -> NbtTag {
-        match self {
+    pub(crate) fn build(self) -> Option<NbtTag> {
+        Some(match self {
             Fill::Str(value) => NbtTag::from(value),
             Fill::Byte(value) => NbtTag::Byte(value),
             Fill::Short(value) | Fill::ShortOfInt(value) => NbtTag::Short(value),
@@ -431,19 +431,17 @@ impl Fill {
             Fill::Float(value) => NbtTag::Float(value),
             Fill::Compound => NbtTag::Compound(NbtCompound::new()),
             Fill::List => NbtTag::List(Vec::new()),
-            Fill::SignText => to_nbt_tag(&SignText::default())
-                .unwrap_or_else(|_| NbtTag::Compound(NbtCompound::new())),
+            Fill::SignText => to_nbt_tag(&SignText::default()).ok()?,
             Fill::Air => NbtTag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
-                let empty = NbtTag::Compound(NbtCompound::new());
-                INSTANCE_DATA.client(&empty, &mut false).unwrap_or(empty)
+                INSTANCE_DATA.client(&NbtTag::Compound(NbtCompound::new()), &mut false)?
             }
-        }
+        })
     }
 
-    fn adopt(self, tag: NbtTag) -> NbtTag {
+    fn adopt(self, tag: NbtTag) -> Option<NbtTag> {
         let number = number(&tag);
-        match (self, number) {
+        Some(match (self, number) {
             (Fill::Byte(_), Some(value)) => {
                 NbtTag::Byte(value.integer(i8::MIN.into(), i8::MAX.into()) as i8)
             }
@@ -460,23 +458,23 @@ impl Fill {
             (Fill::Float(_), Some(value)) => NbtTag::Float(value.fraction() as f32),
             (Fill::Str(_), None) if matches!(tag, NbtTag::String(_)) => tag,
             (Fill::List, None) if matches!(tag, NbtTag::List(_)) => tag,
-            (Fill::SignText, None) => SignText::repaired(tag).unwrap_or_else(|| self.build()),
+            (Fill::SignText, None) => return SignText::repaired(tag).or_else(|| self.build()),
             (Fill::Compound | Fill::InstanceData, None) if matches!(tag, NbtTag::Compound(_)) => {
                 tag
             }
             (Fill::Air, None) if matches!(tag, NbtTag::Compound(_) | NbtTag::String(_)) => tag,
-            _ => self.build(),
-        }
+            _ => return self.build(),
+        })
     }
 }
 
 fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<NbtTag> {
     match rule {
         Rule::Saved => existing,
-        Rule::SavedTrue => existing.map(|tag| Fill::Byte(0).adopt(tag)),
-        Rule::Unread(fill) => Some(fill.build()),
+        Rule::SavedTrue => existing.and_then(|tag| Fill::Byte(0).adopt(tag)),
+        Rule::Unread(fill) => fill.build(),
         Rule::Always(fill) | Rule::Active(fill) => {
-            Some(existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag)))
+            existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag))
         }
         Rule::Clamped { min, max, default } => {
             let value = existing.as_ref().and_then(number).map_or(default, |value| {
@@ -597,7 +595,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
             unread.get_or_insert(key.name);
         }
         let value = read.or_else(|| match key.rule {
-            Rule::Always(fill) => Some(fill.build()),
+            Rule::Always(fill) => fill.build(),
             _ => None,
         });
         differs |= value.as_ref().is_none_or(|value| !same(value, tag));

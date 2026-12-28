@@ -113,26 +113,23 @@ impl SavedBlockEntity {
     }
 
     pub fn set_position(&mut self, pos: BlockPos) {
-        let write = |saved: &mut NbtCompound| {
+        self.edit(|saved| {
             for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
                 saved.put_int(axis, at);
             }
-        };
-        match self {
-            Self::Modelled(entry) => entry.edit(write),
-            Self::Kept(saved) => write(saved),
-        }
+        });
     }
 
     pub fn set_loot_seed(&mut self, seed: i64) {
-        let Some(table) = self.saved().get_string("LootTable").map(str::to_owned) else {
-            return;
-        };
+        if self.saved().get_string("LootTable").is_some() {
+            self.edit(|saved| put_loot_seed(saved, seed));
+        }
+    }
+
+    fn edit(&mut self, change: impl FnOnce(&mut NbtCompound)) {
         match self {
-            Self::Modelled(entry) => {
-                entry.set_loot(table, seed).ok();
-            }
-            Self::Kept(saved) => saved.put_long("LootTableSeed", seed),
+            Self::Modelled(entry) => entry.edit(change),
+            Self::Kept(saved) => change(saved),
         }
     }
 
@@ -210,12 +207,10 @@ impl ModelledBlockEntity {
         };
         self.edit(|saved| {
             saved.put_string("LootTable", table);
-            if seed != 0 {
-                saved.put_long("LootTableSeed", seed);
-            }
-            saved.child_tags.retain(|(key, _)| {
-                Some(key.as_str()) != stacks && (seed != 0 || key != "LootTableSeed")
-            });
+            put_loot_seed(saved, seed);
+            saved
+                .child_tags
+                .retain(|(key, _)| Some(key.as_str()) != stacks);
         });
         Ok(())
     }
@@ -224,6 +219,14 @@ impl ModelledBlockEntity {
     pub fn client_data(&self, phase: TrialSpawnerPhase) -> NbtCompound {
         let loaded = self.client.as_deref().unwrap_or(&self.saved);
         sent_data(self.kind, loaded, phase)
+    }
+}
+
+fn put_loot_seed(saved: &mut NbtCompound, seed: i64) {
+    if seed != 0 {
+        saved.put_long("LootTableSeed", seed);
+    } else {
+        saved.child_tags.retain(|(key, _)| key != "LootTableSeed");
     }
 }
 
