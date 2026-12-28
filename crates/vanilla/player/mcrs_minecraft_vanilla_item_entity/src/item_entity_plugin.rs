@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
+use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -63,7 +64,10 @@ impl Plugin for ItemEntityPlugin {
             .add_message::<ItemSpawnRequest>()
             .configure_sets(
                 FixedUpdate,
-                ItemEntitySet.in_set(TickSet::Simulate).after(MotionPass),
+                ItemEntitySet
+                    .in_set(TickSet::Simulate)
+                    .after(MotionPass)
+                    .after(SectionMembershipSet::AfterPass),
             )
             .add_systems(
                 FixedUpdate,
