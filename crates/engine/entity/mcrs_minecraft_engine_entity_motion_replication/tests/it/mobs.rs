@@ -448,15 +448,11 @@ fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
         end_time: Some(end_time),
         target: None,
     };
-    let reported = |end_time| {
-        vec![ReportedEntry {
-            entry: MetadataEntry {
-                index: index::WOLF_ANGER_END,
-                value: MetaDataValue::VarLong(VarLong(end_time)),
-            },
-            restart: false,
-            at_default: false,
-        }]
+    let anger = |end_time| {
+        held(MetadataEntry {
+            index: index::WOLF_ANGER_END,
+            value: MetaDataValue::VarLong(VarLong(end_time)),
+        })
     };
     let mut scene = scene();
     scene
@@ -488,7 +484,10 @@ fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
         extras: MobExtras::default(),
     });
 
-    assert_eq!(entries(&mut scene), [reported(400)]);
+    assert_eq!(
+        entries(&mut scene),
+        [vec![held(health_entry(8.0)), anger(400)]]
+    );
     let wolf = (scene.app.world().resource::<EntityIndex>())
         .get(EntityUuid::from_u128(PIG))
         .expect("the wolf is indexed");
@@ -497,6 +496,6 @@ fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
         .world_mut()
         .entity_mut(wolf)
         .insert(angry_until(401));
-    assert_eq!(entries(&mut scene), [reported(401)]);
+    assert_eq!(entries(&mut scene), [vec![anger(401)]]);
     assert_eq!(entries(&mut scene), Vec::<Vec<ReportedEntry>>::new());
 }
