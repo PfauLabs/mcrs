@@ -1,8 +1,8 @@
 use bevy::math::DVec3;
 use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, player_at};
 use mcrs_minecraft_client_session_fixtures::TestSession;
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_health::InitialHealth;
+use mcrs_minecraft_engine_health::spawn_health;
 
 pub fn session(position: DVec3) -> TestSession {
     let mut session = TestSession::new(

@@ -3,9 +3,9 @@ use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
 };
 use mcrs_minecraft_client_session::{InSession, LocalPlayer};
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
@@ -140,8 +140,8 @@ mod tests {
     use mcrs_minecraft_client_camera::{CameraPlugin, FovOptions, PlayerCamera};
     use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_client_player::player_at;
-    use mcrs_minecraft_engine_damage::{InitialHealth, spawn_health};
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
+    use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
     use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_protocol::uuid::Uuid;
 

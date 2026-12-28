@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
@@ -184,8 +184,8 @@ fn send_abilities(
 mod tests {
     use super::*;
     use alloc::vec;
-    use mcrs_minecraft_engine_damage::InitialHealth;
-    use mcrs_minecraft_engine_damage::spawn_health;
+    use mcrs_minecraft_engine_health::InitialHealth;
+    use mcrs_minecraft_engine_health::spawn_health;
     use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]

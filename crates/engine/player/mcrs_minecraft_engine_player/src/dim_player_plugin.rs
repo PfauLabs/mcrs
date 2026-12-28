@@ -17,12 +17,12 @@ use bevy_ecs::system::{
 use bevy_ecs::world::CommandQueue;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
-use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{
     EntityDataAppExt, player_entries_changed, read_entry_components,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_flow::{
     InboundPlayerDespawnSet, InboundPlayerSpawnSet, PlayerFlowPlugin,
@@ -75,7 +75,7 @@ impl Plugin for DimPlayerPlugin {
                     .before(MotionPass),
                 PublishPlayerEntries
                     .in_set(TickSet::Project)
-                    .after(DamageSet::Clamp)
+                    .after(HealthSet::Clamp)
                     .before(OwnAttributesSet),
             ),
         );

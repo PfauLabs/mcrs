@@ -3,11 +3,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use glam::DVec3;
-use mcrs_minecraft_engine_damage::{
-    Died, Dying, Health, HealthRequest, HealthRequestPlugin, HealthWrite, HitRecord, HurtTimers,
-    InitialHealth, PendingHits,
-};
+use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_health::{
+    Died, Dying, Health, HealthRequestPlugin, HitRecord, HurtTimers,
+};
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GamePause, GameTickSystems, PaceEdit, TickPace, game_tick_runs,
 };
@@ -97,35 +97,6 @@ fn the_client_plugins_beside_the_damage_plugin_count_once_per_tick_until_the_dea
         }
         assert_eq!(counters(&app, doomed), expected, "after {ticks} more ticks");
     }
-}
-
-#[test]
-fn a_spawn_with_a_running_timer_or_a_death_time_enters_the_work_list() {
-    let mut app = scene::app(Executor::Single);
-    let hurt = scene::living(&mut app, 1, 10.0);
-    let dead = scene::living(&mut app, 2, 10.0);
-    scene::with_initial_health(
-        &mut app,
-        hurt,
-        InitialHealth {
-            hurt_time: 3,
-            ..InitialHealth::new(10.0)
-        },
-    );
-    scene::with_initial_health(
-        &mut app,
-        dead,
-        InitialHealth {
-            death_time: 5,
-            ..InitialHealth::new(0.0)
-        },
-    );
-    scene::tick(&mut app);
-    assert_eq!(
-        [counters(&app, hurt), counters(&app, dead)],
-        [(2, 0, None), (0, 0, Some(6))],
-        "the first tick after the spawn counts each initial timer once"
-    );
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -290,45 +261,6 @@ fn the_settle_of_a_command_applies_the_hits_of_commands_and_keeps_the_others() {
 }
 
 #[test]
-fn the_requests_of_one_target_in_one_run_end_in_one_dying_state() {
-    for (case, health, writes, expected) in [
-        (
-            "set to zero then reset",
-            10.0,
-            [
-                HealthWrite::Set { health: 0.0 },
-                HealthWrite::Reset { max_health: 20.0 },
-            ],
-            (Some(20.0), false),
-        ),
-        (
-            "reset then set to zero on a dying target",
-            0.0,
-            [
-                HealthWrite::Reset { max_health: 20.0 },
-                HealthWrite::Set { health: 0.0 },
-            ],
-            (Some(0.0), true),
-        ),
-    ] {
-        let mut app = scene::app(Executor::Single);
-        let entity = scene::living(&mut app, 1, health);
-        for write in writes {
-            app.world_mut().write_message(HealthRequest {
-                target: entity,
-                write,
-            });
-        }
-        scene::tick(&mut app);
-        let seen = (
-            scene::health(&app, entity),
-            app.world().get::<Dying>(entity).is_some(),
-        );
-        assert_eq!(seen, expected, "{case}");
-    }
-}
-
-#[test]
 fn an_entity_queued_again_while_it_counts_counts_once_per_tick() {
     let mut app = scene::app(Executor::Single);
     let first = scene::living(&mut app, 1, 10.0);
@@ -347,40 +279,6 @@ fn an_entity_queued_again_while_it_counts_counts_once_per_tick() {
         (counters(&app, first), counters(&app, second)),
         ((7, 17, None), (4, 14, None)),
         "a second hit inside the cooldown keeps one decrement for each tick"
-    );
-}
-
-#[test]
-fn a_spawn_with_health_ends_the_dying_state_of_an_earlier_spawn() {
-    let mut app = scene::app(Executor::Single);
-    let entity = scene::living(&mut app, 1, 0.0);
-    scene::with_health(&mut app, entity, 10.0);
-    assert!(
-        !app.world().entity(entity).contains::<Dying>(),
-        "the dying state follows the health of the latest spawn"
-    );
-}
-
-#[test]
-fn a_reset_and_a_lethal_set_in_one_batch_start_a_fresh_death() {
-    let mut app = scene::app(Executor::Single);
-    let entity = scene::living(&mut app, 1, 10.0);
-    scene::with_initial_health(
-        &mut app,
-        entity,
-        InitialHealth {
-            death_time: 5,
-            ..InitialHealth::new(0.0)
-        },
-    );
-    let world = app.world_mut();
-    world.write_message(HealthRequest::reset(entity, 20.0));
-    world.write_message(HealthRequest::set(entity, 0.0));
-    scene::tick(&mut app);
-    assert_eq!(
-        counters(&app, entity),
-        (0, 0, Some(1)),
-        "the reset drops the old death time, and the new death counts its first tick"
     );
 }
 
@@ -404,20 +302,4 @@ fn a_hit_that_the_cooldown_rejects_strikes_and_keeps_the_last_accepted_hit() {
         (record.strikes(), record.last().map(|hit| hit.damage_type)),
         (2, Some(ANY_DAMAGE))
     );
-}
-
-#[test]
-fn set_absorption_updates_absorption_and_reset_clears_it() {
-    let mut app = scene::app(Executor::Single);
-    let entity = scene::living(&mut app, 1, 20.0);
-    app.world_mut()
-        .write_message(HealthRequest::set_absorption(entity, 4.0));
-    scene::tick(&mut app);
-    let state = app.world().get::<Health>(entity).unwrap().state();
-    assert_eq!((state.health, state.absorption), (20.0, 4.0));
-    app.world_mut()
-        .write_message(HealthRequest::reset(entity, 20.0));
-    scene::tick(&mut app);
-    let state = app.world().get::<Health>(entity).unwrap().state();
-    assert_eq!((state.health, state.absorption), (20.0, 0.0));
 }

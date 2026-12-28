@@ -20,7 +20,7 @@ bevy_utils.workspace = true
 tracing.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_mob_view.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true

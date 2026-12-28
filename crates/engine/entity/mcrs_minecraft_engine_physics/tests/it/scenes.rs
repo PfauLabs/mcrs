@@ -4,13 +4,13 @@ use std::hash::Hasher;
 
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_damage::HurtTimersState;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
+use mcrs_minecraft_engine_health::Dying;
+use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_health::HurtTimers;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_key::EntityUuid;

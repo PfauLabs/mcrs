@@ -20,7 +20,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
+use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
@@ -28,6 +28,7 @@ use mcrs_minecraft_engine_entity_motion::{
     BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -74,7 +75,7 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_damage::type_max_health;
+use mcrs_minecraft_engine_health::type_max_health;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobExtras;

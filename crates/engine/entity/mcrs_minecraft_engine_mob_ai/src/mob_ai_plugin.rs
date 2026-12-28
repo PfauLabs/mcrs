@@ -19,9 +19,9 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -128,7 +128,7 @@ where
                     )
                         .chain()
                         .after(MotionPass)
-                        .after(DamageSet::Requests)
+                        .after(HealthSet::Requests)
                         .after(PlayerMotionSet::Requests)
                         .in_set(TickSet::WorldWrite),
                 ),

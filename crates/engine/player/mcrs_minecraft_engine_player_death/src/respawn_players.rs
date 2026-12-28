@@ -3,12 +3,12 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::{Air, max_health};
-use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, FallDistance, Player,
 };
+use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;

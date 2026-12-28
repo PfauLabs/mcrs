@@ -4,7 +4,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode, LocalPlayerTick};
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_engine_damage::{DamageSet, Health, HurtTimers, player_max_health};
+use mcrs_minecraft_engine_health::{Health, HealthSet, HurtTimers, player_max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -160,8 +160,8 @@ impl Plugin for HealthHudPlugin {
             tick_health_hud
                 .run_if(resource_changed::<GuiTick>.and_then(health_hud_behind))
                 .after(LocalPlayerTick)
-                .before(DamageSet::Count)
-                .before(DamageSet::PlayerTick),
+                .before(HealthSet::Count)
+                .before(HealthSet::PlayerTick),
         );
         app.add_systems(
             PostUpdate,
@@ -746,7 +746,7 @@ fn food_shake(tick: u64, icon: i32) -> i32 {
 mod tests {
     use super::*;
     use core::time::Duration;
-    use mcrs_minecraft_engine_damage::{
+    use mcrs_minecraft_engine_health::{
         HealthRequest, HealthRequestPlugin, InitialHealth, spawn_health,
     };
     use mcrs_minecraft_game_mode::GameMode;

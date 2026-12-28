@@ -10,9 +10,9 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
-use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_health::RespawnRequest;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
 use mcrs_minecraft_engine_shared::{

@@ -1,10 +1,10 @@
 use bevy_ecs::prelude::{Commands, Entity, Local, Query, Res, ResMut, With, Without};
 use bevy_ecs::world::FilteredEntityRef;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
-use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_data::EntryTable;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};

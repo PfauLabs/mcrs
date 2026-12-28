@@ -7,7 +7,8 @@ use crate::{DeathMessage, PlayerDeathSet};
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
-use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
+use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged};
+use mcrs_minecraft_engine_health::{Died, HealthSet, RespawnRequest};
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PublishPlayerEntries;
 use mcrs_minecraft_engine_player_flow::EnterLevelSet;
@@ -30,7 +31,7 @@ impl Plugin for PlayerDeathPlugin {
             send_health
                 .in_set(TickSet::Project)
                 .after(DamageSet::Report)
-                .after(DamageSet::Clamp)
+                .after(HealthSet::Clamp)
                 .after(OwnAttributesSet),
         );
         app.add_systems(
@@ -77,14 +78,14 @@ impl Plugin for PlayerDeathPlugin {
                 .run_if(on_message::<RespawnRequest>)
                 .in_set(TickSet::WorldWrite)
                 .after(DamageSet::Report)
-                .before(DamageSet::Requests),
+                .before(HealthSet::Requests),
         );
         app.configure_sets(
             FixedUpdate,
             EnterLevelSet
                 .in_set(TickSet::WorldWrite)
                 .after(respawn_players)
-                .before(DamageSet::Requests),
+                .before(HealthSet::Requests),
         );
     }
 }

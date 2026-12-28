@@ -15,10 +15,12 @@ use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitGate;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_damage::HitResult;
+use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_health::{Died, Health, HealthWriter};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -26,14 +28,11 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
 
+use crate::DamageRequest;
 use crate::Damaged;
-use crate::Died;
 use crate::PendingHits;
 use crate::bake_damage_types::{ImmunityTable, switched_off};
-use crate::health::{HealthParts, HealthSnapshot, follow_health, note_attacker};
-use crate::health::{TimerList, TimerWork};
 use crate::pending_hits::CommandHits;
-use crate::shown_health::show_health;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct HitOrder {
@@ -44,7 +43,7 @@ pub(crate) struct HitOrder {
     index: usize,
 }
 
-type Targets<'w, 's> = Query<'w, 's, HealthParts, Or<(With<StepOutcome>, With<Transform>)>>;
+type Targets<'w, 's> = Query<'w, 's, (), (With<Health>, Or<(With<StepOutcome>, With<Transform>)>)>;
 
 #[derive(SystemParam)]
 pub struct Defences<'w, 's> {
@@ -159,7 +158,7 @@ pub(crate) struct HitApply<'w, 's> {
     targets: Targets<'w, 's>,
     damaged: MessageWriter<'w, Damaged>,
     died: MessageWriter<'w, Died>,
-    work: ResMut<'w, TimerWork>,
+    health: HealthWriter<'w, 's>,
     scratch: Local<'s, ApplyScratch>,
     commands: Commands<'w, 's>,
 }
@@ -183,10 +182,10 @@ impl HitApply<'_, '_> {
             time,
             tick_state,
             defences,
-            mut targets,
+            targets,
             mut damaged,
             mut died,
-            mut work,
+            mut health,
             mut scratch,
             mut commands,
         } = self;
@@ -211,18 +210,13 @@ impl HitApply<'_, '_> {
                 continue;
             }
             let target = request.target.entity;
-            let Ok(mut parts) = targets.get_mut(target) else {
+            let Some(mut next) = health.get(target) else {
                 continue;
             };
-            let HealthSnapshot {
-                health: mut next_health,
-                timers: mut next_timers,
-                record: mut next_record,
-            } = parts.load();
             let target_defences = defences.of(target);
             let result = mcrs_minecraft_damage::hurt(
-                &mut next_health,
-                &mut next_timers,
+                &mut next.health,
+                &mut next.timers,
                 target_defences.gate,
                 || target_defences.defence(),
                 &types,
@@ -230,38 +224,19 @@ impl HitApply<'_, '_> {
             );
             let report = result.report();
             if let HitResult::Struck(_) = result {
-                next_record.strike();
+                next.record.strike();
                 if report.outcome != HitOutcome::Rejected {
-                    next_record.accept(tick, request.hit.source.damage_type);
+                    next.record.accept(tick, request.hit.source.damage_type);
                     note_attacker(commands.reborrow(), request, &types, tick);
                 }
             }
-            parts.store(&HealthSnapshot {
-                health: next_health,
-                timers: next_timers,
-                record: next_record,
-            });
+            health.set(target, &next);
             if report.outcome == HitOutcome::Rejected {
                 continue;
             }
             if request.follows.is_none() {
                 accepted = Some(request.key);
             }
-            follow_health(
-                commands.reborrow(),
-                &mut work,
-                request.target.entity,
-                TimerList::of(parts.player),
-                &next_health,
-                &next_timers,
-                parts.dying,
-            );
-            show_health(
-                commands.reborrow(),
-                request.target.entity,
-                parts.shown,
-                &next_health,
-            );
             let source = request.hit.source;
             damaged.write(Damaged {
                 target: request.target.entity,
@@ -280,5 +255,17 @@ impl HitApply<'_, '_> {
             }
         }
         pending.clear();
+    }
+}
+
+fn note_attacker(
+    mut commands: Commands,
+    request: &DamageRequest,
+    types: &DamageTypeRules,
+    tick: u64,
+) {
+    let source = &request.hit.source;
+    if let Some(hurt_by) = HurtBy::of(source, types.tags(source.damage_type), tick) {
+        commands.entity(request.target.entity).insert(hurt_by);
     }
 }

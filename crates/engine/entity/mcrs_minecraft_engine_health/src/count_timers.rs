@@ -3,7 +3,8 @@ use bevy_ecs::query::Has;
 use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 
-use crate::health::{Dying, HurtTimers, TimerWork};
+use crate::health::{Dying, HurtTimers};
+use crate::timer_work::TimerWork;
 
 pub(crate) fn has_other_timers(work: Res<TimerWork>) -> bool {
     work.has_others()

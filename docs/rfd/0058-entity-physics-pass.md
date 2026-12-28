@@ -161,8 +161,8 @@ request message. This table gives the present writers.
   write queue"). The health of a player has no form of its owner yet (open question 11).
 - The plugin of an owner initializes each resource that its systems read. A plugin adds each plugin
   whose components its systems read, when that plugin is not in the app. `EntityPhysicsPlugin`,
-  `DamagePlugin` and `PlayerDeathPlugin` add `MobAttributesPlugin`. `HealthRequestPlugin` adds
-  `HurtTimerCountPlugin`.
+  `HealthPlugin` and `PlayerDeathPlugin` add `MobAttributesPlugin`. `DamagePlugin` adds
+  `HealthPlugin`. `HealthRequestPlugin` adds `HurtTimerCountPlugin`.
 - A host adds only the plugin that it needs, and not the plugins that this plugin adds. Bevy panics
   when a host adds `MobAttributesPlugin` after a plugin that added it.
 - A system whose population always has `Attributes` reads it as a required term of its query. It
@@ -205,7 +205,7 @@ temporal fact. A command is truth with one source.
 | `StepOutcome` | `mcrs_minecraft_engine_entity_motion_state` | `spawn_motion`; the pass | temporal fact of one step |
 | `Movers` (resource) | same | cleared at the start of a tick; each writer of a body appends, so an entity can occur twice; the reader sorts and removes the duplicates once | materialized work queue |
 | `BodyGrid` (resource) | `mcrs_minecraft_body_grid` | the rebuild | materialized derived |
-| `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_damage` | the apply of the hits; `apply_health_requests`; `count_timers`; `cool_players`; `count_player_timers`; `clamp_health` | truth |
+| `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_health` | the apply of the hits; `apply_health_requests`; `count_timers`; `cool_players`; `count_player_timers`; `clamp_health` | truth |
 | `HitRecord` | same | the apply of the hits | truth |
 | `Air` | `mcrs_minecraft_damage`; the damage plugin gives it to each `Player` | the air step, with its feature; `apply_health_requests` | truth |
 | the timer work list | same | the apply of the hits, `apply_health_requests` and the insert hook of `HurtTimers` add; the count systems remove | materialized |
@@ -258,7 +258,7 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    of the attack packets apply in packet order (ATK-ORD-002), and then the body and player
    requests. These call points have no gate, so they also act in a frozen or paused game. The body
    requests are superseded.
-4. **Count**: `count_timers` for each entity that is not a player, in `DamageSet::Count`, with the
+4. **Count**: `count_timers` for each entity that is not a player, in `HealthSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
 5. **AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
    evaluates the minds, which give their orders to the `Navigation` of their mob. `MobSet::Order`
@@ -273,10 +273,10 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
 8. **`Simulate`, drain**: one system moves the outbox to the hit list. It despawns the removed
    bodies in one batch, sorted by key, so the entity ids do not depend on the count of threads.
 9. **`WorldWrite`**: the block phases first. Then `DamageSet::Collect` to `DamageSet::Apply`
-   for the hits of the pass. Then `DamageSet::PlayerTick`, the tick of each player with no freeze
+   for the hits of the pass. Then `HealthSet::PlayerTick`, the tick of each player with no freeze
    gate (DMG-PLR-002):
-   `DamageSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
-   `DamageSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
+   `HealthSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
+   `HealthSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
    `DamageSet::Report`. Then the body, player and health
    requests apply, before `Project`. The body requests are superseded.
 10. **Merge point**: the grants of the AI proposals (AIT-CPL-002) and the claim arbitration
@@ -420,7 +420,7 @@ reader of the health.
   only the timer work list.
 - `count_timers` skips a body with `MotionHold`. It has the same tick test as the pass.
 - `max_health` is one function. `clamp_health` reads `AttributeChanged` and lowers the health in
-  `DamageSet::Clamp`, on the server only (DMG-ATT-001).
+  `HealthSet::Clamp`, on the server only (DMG-ATT-001).
 - `HitGate` and `Defence` are values that `Defences` builds at each hit, in two stages. The gate
   reads the immunity table and `PlayerGameMode`. `Defence` reads the attributes only for a hit that
   the gate accepts. `/damage` uses the same builder.
@@ -638,7 +638,7 @@ The owner crates depend in one direction.
 - `EntityType` of `mcrs_minecraft_entity_type_key` is a component under its `bevy` feature.
 - `Knockback` and its function are in the rules crate `mcrs_minecraft_damage`.
 - Each owner crate has a request plugin and a server plugin. The client adds only the request
-  plugin, and `HurtTimerCountPlugin` of the damage crate for the timers of the local player.
+  plugin, and `HurtTimerCountPlugin` of the health crate for the timers of the local player.
 
 ### Extension points
 

@@ -2,8 +2,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::{Changed, With};
 use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_engine_damage::{Dying, Health, RespawnRequest};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::{Dying, Health, RespawnRequest};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 
 pub(crate) fn clear_removed_player_effects(

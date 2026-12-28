@@ -5,10 +5,11 @@ use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_damage::Died;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_health::Died;
+use mcrs_minecraft_engine_health::Dying;
+use mcrs_minecraft_engine_health::HealthSet;
+use mcrs_minecraft_engine_health::RespawnRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
@@ -46,8 +47,8 @@ impl Plugin for DeathDropsPlugin {
                 FixedUpdate,
                 drop_held_at_removal
                     .run_if(any_with_component::<Dying>)
-                    .in_set(DamageSet::PlayerTick)
-                    .after(DamageSet::PlayerCount),
+                    .in_set(HealthSet::PlayerTick)
+                    .after(HealthSet::PlayerCount),
             )
             .add_systems(
                 Update,

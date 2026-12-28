@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_bus::{
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
 use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
@@ -94,11 +95,11 @@ impl Plugin for MovementPlugin {
             (
                 PlayerMotionSet::PacketRequests
                     .after(DamageSet::PacketReport)
-                    .before(DamageSet::Count)
+                    .before(HealthSet::Count)
                     .before(SectionMembershipSet::AfterClientInput),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
-                    .after(DamageSet::Requests),
+                    .after(HealthSet::Requests),
             ),
         );
         app.add_systems(

@@ -27,10 +27,10 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, CommandWaits, DimMail, ForeignPlayers, SourceState,
 };
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_player_flow::DepartureRequests;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};

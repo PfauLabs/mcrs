@@ -15,14 +15,15 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/count_timers.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/count_timers.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/respawn_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/bake_damage_types.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/health_request.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/spawn_health.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/health_request.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/spawn_health.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/hit_record.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/hit_order.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/health.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/health_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/send_health.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/signal_hits.rs
@@ -95,7 +96,7 @@ Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Dam
 
 `PlayerDeathPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Health`, `HurtTimers` and `HitRecord` components as mobs. `Health` holds current health and absorption, and `HurtTimers` holds the hurt and cooldown counters. `HitRecord` holds the last hit and its game time as a `u64`. A dying entity also has `Dying`, with the death counter. The persisted registry saves the health state. Food remains in `PlayerFileState` until hunger has its own owner.[^pr1082]
 
-Maximum health has one function: `max_health` of `mcrs_minecraft_damage`, over the attribute instances. `player_max_health` of `mcrs_minecraft_engine_damage` gives the value for a player. It uses the base of the player type when the player has no `Attributes`, because only `MobAttributesPlugin` inserts them. When an attribute change lowers maximum health, `clamp_health` lowers health to it in `DamageSet::Clamp`, before the health packet.
+Maximum health has one function: `max_health` of `mcrs_minecraft_damage`, over the attribute instances. `player_max_health` of `mcrs_minecraft_engine_health` gives the value for a player. It uses the base of the player type when the player has no `Attributes`, because only `MobAttributesPlugin` inserts them. When an attribute change lowers maximum health, `clamp_health` lowers health to it in `HealthSet::Clamp`, before the health packet.
 
 No component holds a defence. At each hit, `Defences` builds two values. The `HitGate` comes first: the immunities of the entity type from `ImmunityTable`, and the invulnerability of the game mode. Creative and spectator players reject hits unless the damage type bypasses invulnerability. Only a hit that passes the gate gets a `Defence`, with armour and toughness from `Attributes`. This applies to players and mobs alike. Equipment does not feed armour or toughness into the attributes yet. The kernel can calculate resistance, but no effect system fills it on the server yet. A hit that lowers a resting mob's health is replicated even when the mob does not move.[^pr1078]
 
@@ -109,7 +110,7 @@ The player's client receives health and food updates. Viewers receive health cha
 
 The engine restores a dead player only after a `RespawnRequest`:
 
-<Example file="crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Choose the player, target dimension and transform" />
+<Example file="crates/engine/entity/mcrs_minecraft_engine_health/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Choose the player, target dimension and transform" />
 
 `dimension` is the host's entity id for the target dimension. `VanillaRespawnPlugin` turns the client's respawn command into this request at the adjusted world spawn. Disable that plugin and write requests in the player's world to choose another policy. The engine restores vitals and food, sends the respawn and position packets, and shows the player to viewers again. A request for another dimension starts a dimension change.
 

@@ -3,9 +3,10 @@ use bevy_ecs::query::{With, Without};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
-use mcrs_minecraft_engine_damage::{DamageSet, Dying, RespawnRequest};
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_health::{Dying, HealthSet, RespawnRequest};
 use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, tick_runs_normally,
@@ -36,7 +37,7 @@ impl Plugin for MobEffectPlugin {
         app.add_message::<PlayerEnteredWorld>();
         app.configure_sets(
             FixedUpdate,
-            DamageSet::PlayerTick
+            HealthSet::PlayerTick
                 .in_set(TickSet::WorldWrite)
                 .in_set(GameTickSystems),
         );
@@ -54,8 +55,8 @@ impl Plugin for MobEffectPlugin {
                     clear_removed_player_effects,
                 )
                     .run_if(any_with_component::<ActiveEffects>)
-                    .in_set(DamageSet::PlayerTick)
-                    .after(DamageSet::PlayerCount),
+                    .in_set(HealthSet::PlayerTick)
+                    .after(HealthSet::PlayerCount),
                 (
                     clear_respawned_player_effects.run_if(on_message::<RespawnRequest>),
                     apply_effect_edits.run_if(on_message::<EffectEdit>),
