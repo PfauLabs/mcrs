@@ -2,6 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_falling_block::GravityStates;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_block::block_schema::PropertySet;
@@ -46,7 +47,7 @@ pub(crate) static RULES: LazyLock<(&'static BlockDefinitions, SupportAndConnecti
                 connections: BlockConnections::bake(defs, registries),
                 placing: BlockPlacing::bake(defs),
                 parts: BlockParts::bake(defs),
-                falling: None,
+                gravity: GravityStates::default(),
             },
         )
     });

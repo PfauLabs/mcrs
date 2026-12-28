@@ -8,6 +8,5 @@ mod falling;
 mod falling_block_plugin;
 mod falling_block_rules;
 
-pub use fall_request::FallRequest;
 pub use falling::{Falling, Landed, PendingFall};
 pub use falling_block_plugin::{FallingBlockPlugin, FallingBlockSet};

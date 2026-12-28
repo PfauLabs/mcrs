@@ -3,6 +3,7 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
+use mcrs_minecraft_engine_block_update::FallRequest;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension};
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
@@ -17,7 +18,7 @@ use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaFallingBlockPlugin,
 };
-use mcrs_minecraft_vanilla_falling_block::{FallRequest, FallingBlockSet, PendingFall};
+use mcrs_minecraft_vanilla_falling_block::{FallingBlockSet, PendingFall};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::command::commands::load_stone_column;

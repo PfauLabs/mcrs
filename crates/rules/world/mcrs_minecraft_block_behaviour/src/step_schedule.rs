@@ -1,6 +1,6 @@
 use mcrs_minecraft_random_tick::GameTick;
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::BlockPos;
 
 pub trait StepSchedule<K: Kinds> {
     fn now(&self) -> GameTick;
@@ -22,8 +22,6 @@ pub trait StepSchedule<K: Kinds> {
     );
 
     fn queue_block_event(&mut self, pos: BlockPos, block: K::Block, a: i32, b: i32);
-
-    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId);
 
     fn has_scheduled_block_tick(&mut self, _pos: BlockPos, _block: K::Block) -> bool {
         false

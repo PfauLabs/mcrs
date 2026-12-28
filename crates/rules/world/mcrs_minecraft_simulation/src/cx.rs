@@ -280,6 +280,10 @@ where
     ) -> bool {
         self.set(pos, state, flags, limit)
     }
+
+    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId) {
+        self.out.falls.push(StartedFall { pos, state });
+    }
 }
 
 impl<K, V, B> StepSchedule<K> for Cx<'_, K, V, B>
@@ -314,10 +318,6 @@ where
 
     fn queue_block_event(&mut self, pos: BlockPos, block: K::Block, a: i32, b: i32) {
         self.queue_block_event(pos, block, a, b);
-    }
-
-    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId) {
-        self.out.falls.push(StartedFall { pos, state });
     }
 
     fn has_scheduled_block_tick(&mut self, pos: BlockPos, block: K::Block) -> bool {

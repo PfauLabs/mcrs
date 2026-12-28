@@ -9,7 +9,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{
-    BlockDrops, BlockPlaced, DroppingBlock, FallDue, ItemDropped,
+    BlockDrops, BlockPlaced, DroppingBlock, FallRequest, ItemDropped,
 };
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
@@ -299,7 +299,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         }
         outlets
             .falls
-            .write_batch(self.out.falls.iter().map(|fall| FallDue {
+            .write_batch(self.out.falls.iter().map(|fall| FallRequest {
                 pos: fall.pos,
                 state: fall.state,
             }));
@@ -336,7 +336,7 @@ pub(crate) struct StepOutlets<'w, 's> {
     pub(crate) commands: Commands<'w, 's>,
     placed: MessageWriter<'w, BlockPlaced>,
     dropped: MessageWriter<'w, ItemDropped>,
-    falls: MessageWriter<'w, FallDue>,
+    falls: MessageWriter<'w, FallRequest>,
     pub(crate) stacks: Local<'s, Vec<ItemStack>>,
 }
 

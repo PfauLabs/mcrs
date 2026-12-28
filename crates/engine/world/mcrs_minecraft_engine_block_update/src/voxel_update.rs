@@ -27,7 +27,7 @@ pub struct BlockPlaced {
 }
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FallDue {
+pub struct FallRequest {
     pub pos: BlockPos,
     pub state: BlockStateId,
 }

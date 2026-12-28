@@ -18,15 +18,7 @@ struct TagFlag<T> {
     flag: StateFlags,
 }
 
-const TAG_FLAGS: [TagFlag<TagKey<'static, Block>>; 4] = [
-    TagFlag {
-        tag: block_tag_keys::FIRE,
-        flag: StateFlags::FREE,
-    },
-    TagFlag {
-        tag: GRAVITY_BLOCKS,
-        flag: StateFlags::GRAVITY,
-    },
+const TAG_FLAGS: [TagFlag<TagKey<'static, Block>>; 2] = [
     TagFlag {
         tag: BREAKS_AFTER_FALL,
         flag: StateFlags::BREAKS_AFTER_FALL,
@@ -38,12 +30,66 @@ const TAG_FLAGS: [TagFlag<TagKey<'static, Block>>; 4] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct GravityRow {
+    gravity: Option<Id<Block>>,
+    free: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GravityStates {
+    rows: StateTable<GravityRow>,
+}
+
+impl GravityStates {
+    #[must_use]
+    pub fn new(definitions: &BlockDefinitions, block_tags: &Tags<Block>) -> Self {
+        let fire = block_tags.id(block_tag_keys::FIRE);
+        let falling = block_tags.id(GRAVITY_BLOCKS);
+        let rows = definitions.states().map(|id| {
+            let block = definitions.block_index(id);
+            let tagged = |tag: Option<_>| {
+                tag.zip(block)
+                    .is_some_and(|(tag, block)| block_tags.contains(tag, block))
+            };
+            let is = |key: Block| block == Some(key.id());
+            GravityRow {
+                gravity: block.filter(|_| tagged(falling)),
+                free: tagged(fire)
+                    || definitions
+                        .state(id)
+                        .flags
+                        .contains(BlockStateFlags::REPLACEABLE)
+                    || is(Block::Water)
+                    || is(Block::Lava),
+            }
+        });
+        let rows = StateTable::from_rows(rows, |row| (row.gravity.map(Id::number), row.free))
+            .unwrap_or_default();
+        Self { rows }
+    }
+
+    #[must_use]
+    pub fn gravity_block(&self, state: BlockStateId) -> Option<Id<Block>> {
+        self.rows.get(state).and_then(|row| row.gravity)
+    }
+
+    #[must_use]
+    pub(crate) fn is_free(&self, state: BlockStateId) -> bool {
+        self.rows.get(state).is_some_and(|row| row.free)
+    }
+
+    #[must_use]
+    pub fn falls(&self, state: BlockStateId, below: BlockStateId) -> bool {
+        self.gravity_block(state).is_some() && self.is_free(below)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct StateRow {
     flags: StateFlags,
     dry: i16,
     wet: i16,
     concrete: Option<BlockStateId>,
-    gravity: Option<Id<Block>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +97,7 @@ pub struct FallingBlockTable {
     rows: StateTable<StateRow>,
     air: BlockStateId,
     water: BlockStateId,
+    gravity: GravityStates,
 }
 
 impl FallingBlockTable {
@@ -85,12 +132,6 @@ impl FallingBlockTable {
                 );
             }
             let is = |key: Block| block == Some(key.id());
-            flags.insert_if(
-                StateFlags::FREE,
-                data.flags.contains(BlockStateFlags::REPLACEABLE)
-                    || is(Block::Water)
-                    || is(Block::Lava),
-            );
             flags.insert_if(StateFlags::HOLDS_WATER, holds_water);
             flags.insert_if(
                 StateFlags::WATER_SOURCE,
@@ -104,7 +145,6 @@ impl FallingBlockTable {
                     .unwrap_or(id)
             };
             StateRow {
-                gravity: block.filter(|_| flags.contains(StateFlags::GRAVITY)),
                 flags,
                 dry: delta(id, waterlogged(false)),
                 wet: delta(id, waterlogged(true)),
@@ -119,7 +159,6 @@ impl FallingBlockTable {
                 row.dry,
                 row.wet,
                 row.concrete.map(BlockStateId::number),
-                row.gravity.map(Id::number),
             )
         })
         .unwrap_or_default();
@@ -127,22 +166,13 @@ impl FallingBlockTable {
             rows,
             air: definitions.default_state_of(Block::Air.id()),
             water: definitions.default_state_of(Block::Water.id()),
+            gravity: GravityStates::new(definitions, block_tags),
         }
     }
 
     #[must_use]
     pub fn is_free(&self, state: BlockStateId) -> bool {
-        self.flags(state).contains(StateFlags::FREE)
-    }
-
-    #[must_use]
-    pub fn gravity_block(&self, state: BlockStateId) -> Option<Id<Block>> {
-        self.row(state).and_then(|row| row.gravity)
-    }
-
-    #[must_use]
-    pub fn falls(&self, state: BlockStateId, below: BlockStateId) -> bool {
-        self.flags(state).contains(StateFlags::GRAVITY) && self.is_free(below)
+        self.gravity.is_free(state)
     }
 
     #[must_use]
@@ -199,13 +229,11 @@ pub const BREAKS_AFTER_FALL: TagKey<'static, Block> = TagKey::new(rl!("mcrs:brea
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
     pub(crate) struct StateFlags: u16 {
-        const FREE = 1 << 0;
-        const GRAVITY = 1 << 1;
-        const BREAKS_AFTER_FALL = 1 << 2;
-        const HOLDS_WATER = 1 << 3;
-        const WATER_SOURCE = 1 << 4;
-        const MOVING_PISTON = 1 << 5;
-        const ANVIL = 1 << 6;
+        const BREAKS_AFTER_FALL = 1 << 0;
+        const HOLDS_WATER = 1 << 1;
+        const WATER_SOURCE = 1 << 2;
+        const MOVING_PISTON = 1 << 3;
+        const ANVIL = 1 << 4;
     }
 }
 

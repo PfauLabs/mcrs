@@ -8,7 +8,7 @@ use mcrs_minecraft_block_behaviour::{
 };
 use mcrs_minecraft_block_key::{block_keys::Block, block_tag_keys as tags};
 use mcrs_minecraft_core::{Axis, Direction, direction::DirectionSet};
-use mcrs_minecraft_falling_block::FallingBlockTable;
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
@@ -156,7 +156,7 @@ pub struct SupportAndConnections {
     pub connections: BlockConnections,
     pub placing: BlockPlacing,
     pub parts: BlockParts,
-    pub falling: Option<FallingBlockTable>,
+    pub gravity: GravityStates,
 }
 
 const FALL_DELAY: i32 = 2;
@@ -168,11 +168,7 @@ impl SupportAndConnections {
         at: BlockPos,
         state: BlockStateId,
     ) {
-        if let Some(block) = self
-            .falling
-            .as_ref()
-            .and_then(|falling| falling.gravity_block(state))
-        {
+        if let Some(block) = self.gravity.gravity_block(state) {
             world.schedule_block_tick(at, block, FALL_DELAY, TickUrgency::Normal);
         }
     }
@@ -187,13 +183,9 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
         at: BlockPos,
         state: BlockStateId,
     ) {
-        let Some(falling) = self.falling.as_ref() else {
-            return;
-        };
-        if falling.gravity_block(state).is_some()
-            && world
-                .state(at + Direction::Down.normal())
-                .is_ok_and(|below| falling.is_free(below))
+        if world
+            .state(at + Direction::Down.normal())
+            .is_ok_and(|below| self.gravity.falls(state, below))
         {
             world.start_fall(at, state);
         }
