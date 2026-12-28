@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_dimension::{GameRules, refuse_start};
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
@@ -15,6 +15,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{BlockDrops, BlockDropsRolled, FallRequest};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_engine_world::DimensionBuilders;
@@ -35,18 +36,10 @@ use crate::block_step::{
 use crate::block_turn::{BrokenBlocks, TurnRunner};
 use crate::block_update::BroadcastMarks;
 use crate::cell_volume::CellVolume;
-use crate::random_tick_speed::RandomTickSpeed;
 use crate::take_turn::take_turn;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
+use mcrs_minecraft_engine_columns::ColumnSaveSet;
 use mcrs_minecraft_engine_damage::DamageSet;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct InertBlocks;
-
-impl BlockBehaviour<WorldKinds> for InertBlocks {}
-
-impl BlockDrops for InertBlocks {}
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct DimensionBlockRules(fn(&mut SubApp));
@@ -54,6 +47,12 @@ pub struct DimensionBlockRules(fn(&mut SubApp));
 impl DimensionBlockRules {
     pub fn add_to(self, sub_app: &mut SubApp) {
         (self.0)(sub_app);
+    }
+
+    pub fn require(app: &mut App, plugin: &str) {
+        if !app.world().contains_resource::<Self>() {
+            refuse_start(app, plugin, "BlockTablesPlugin");
+        }
     }
 }
 
@@ -70,15 +69,6 @@ pub struct BlockBake<B: 'static, D: BlockDrops + 'static> {
     pub drops: fn(&World) -> Result<D, &'static str>,
 }
 
-impl BlockTablesPlugin<InertBlocks, InertBlocks> {
-    pub const INERT: Self = Self {
-        bake: BlockBake {
-            rules: |_, _| InertBlocks,
-            drops: |_| Ok(InertBlocks),
-        },
-    };
-}
-
 pub struct BlockTablesPlugin<B: 'static, D: BlockDrops + 'static> {
     pub bake: BlockBake<B, D>,
 }
@@ -91,6 +81,7 @@ where
     fn build(&self, app: &mut App) {
         app.init_resource::<GameRules>();
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.share::<BlockSimulationConfig>();
         builders.share::<Baked<BlockRules<B>>>();
         builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();
@@ -107,6 +98,12 @@ where
                  them"
             );
             app.world_mut().write_message(AppExit::error());
+        }
+        if !app.is_plugin_added::<LiveColumnsPlugin>() {
+            tracing::warn!(
+                "no LiveColumnsPlugin keeps the columns around a player live; a block changes and \
+                 ticks only in a column that a HotTicket of another plugin holds"
+            );
         }
     }
 }
@@ -143,8 +140,6 @@ where
     fn build(&self, app: &mut App) {
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
-        app.init_resource::<RandomTickSpeed>();
-        app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.init_resource::<StepScratch>();
         app.init_resource::<BrokenBlocks>();
@@ -180,7 +175,7 @@ where
 #[derive(SystemParam)]
 struct RandomTicking<'w> {
     time: Res<'w, GameTime>,
-    speed: Res<'w, RandomTickSpeed>,
+    config: Res<'w, BlockSimulationConfig>,
     table: Res<'w, Baked<RandomTickTable>>,
     seed: Option<Res<'w, WorldSeed>>,
     tick_state: Option<Res<'w, TickState>>,
@@ -207,7 +202,7 @@ impl RandomTicking<'_> {
 
     fn speed(&self) -> u32 {
         if self.runs_normally() {
-            self.speed.0
+            self.config.random_tick_speed
         } else {
             0
         }

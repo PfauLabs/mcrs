@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
+use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
@@ -75,10 +76,11 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins((
         VanillaEntityPhysicsPlugin,
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
         VanillaBlockPlacePlugin,
+        PlayerSwingBroadcastPlugin,
         VanillaSwingPlugin,
         VanillaCommandsPlugin,
     ));

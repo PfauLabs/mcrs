@@ -1492,7 +1492,7 @@ fn looting_server() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
     ));

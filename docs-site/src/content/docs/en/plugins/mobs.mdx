@@ -173,6 +173,16 @@ Three rules help here:
 - **`Arrived` is about the ground below the target.** Measure the distance yourself before an attack.
 - **A failure is not always final.** `Unreachable(NoWay)` proves that there is no way while the blocks stay as they are, but only when the search met no column that is not loaded. The progress does not tell whether it met one, so you can order again after more columns load. `Unreachable(SearchLimit)` proves nothing about the way. Order again when the mob came nearer to the target; else give a larger `length` or give up.
 
+## Ask for a path without a walk
+
+Spawn an entity with `PathQuery { mob, order }` in the dimension world of the mob. The mob does not move, and its order stays. The server puts `PathAnswer` on the same entity, so read it in an observer of `On<Add<PathAnswer>>`, then despawn the entity.
+
+<Example file="examples/pets/src/scout_plugin.rs" from="fn ask_way_home(" title="Ask for the way to the spawn point" />
+
+The answer holds the path that a walk would follow. `path.status` says whether it reaches the target. When there is no path, the answer holds a `PathFailure`, such as `NoNavigation` for a mob that does not exist or cannot walk.
+
+A query searches with the node budget that the walks of the tick leave, so it can wait. When the walks leave a part of the budget, the oldest query runs, even if it needs more. A query has no time limit: it waits while the mob cannot start a path, for example in mid-air, and while the ticks do not run. A mob with `NoAI` can be asked. To ask again, remove `PathAnswer` from the query, or spawn a new query.
+
 ## Refuse or change an order
 
 `PathOrderRequest { mob, order, cancelled }` asks about each new order that needs a search, whether a mind, a goal or a plugin gave it. An observer changes two fields: `order` and `cancelled`. A write to `mob` has no effect. A changed `order` takes the place of the given one under the same `OrderId`: this is how to redirect a walk. When `cancelled` is set, the change does not count. A refused order starts no search: the mob also stops its earlier walk, and the progress of the order is `Unreachable(Refused)`. A goal reacts as after a failed search. The server does not remember the refusal, so the next order asks again.

@@ -1,5 +1,6 @@
 use std::ops::RangeInclusive;
 
+use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
@@ -8,9 +9,10 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 use crate::column_loading::ColumnLoading;
 use crate::coverage::Coverage;
 use crate::span_coverage::SpanCoverage;
+use crate::ticket::SectionEntitySet;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_section::RandomTickIndex;
+use mcrs_minecraft_engine_section::{ChunkSpawnSet, RandomTickIndex};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationDistance {
@@ -258,7 +260,23 @@ impl Dimensions<'_, '_> {
     }
 }
 
-pub(crate) fn simulation_tickets_stale(
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PlayerSimulationPlugin;
+
+impl Plugin for PlayerSimulationPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            FixedUpdate,
+            track_simulation_tickets
+                .run_if(simulation_tickets_stale)
+                .in_set(ChunkSpawnSet)
+                .before(track_held_simulation_areas)
+                .before(SectionEntitySet),
+        );
+    }
+}
+
+fn simulation_tickets_stale(
     distance: Res<SimulationDistance>,
     players: Query<
         (),
@@ -276,7 +294,7 @@ pub(crate) fn simulation_tickets_stale(
     distance.is_changed() || !players.is_empty()
 }
 
-pub(crate) fn track_simulation_tickets(
+fn track_simulation_tickets(
     distance: Res<SimulationDistance>,
     mut players: Populated<
         (
@@ -517,7 +535,7 @@ mod tests {
     #[test]
     fn simulation_coverage_follows_the_players_area_up_and_down() {
         let mut app = App::new();
-        app.add_plugins(TicketPlugin);
+        app.add_plugins((TicketPlugin, PlayerSimulationPlugin));
         app.insert_resource(SimulationDistance {
             horizontal: 2,
             vertical: 1,

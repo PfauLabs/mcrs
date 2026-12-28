@@ -224,9 +224,10 @@ them. The step borrows the queues for one call and does not own them.
 - `engine_columns` gets the set `ColumnSaveSet` in `column_store_plugin.rs`, beside
   `StoredColumnLandSet`. The three save systems are its members. `engine_block` orders
   `BlockSimulationSet` after `StoredColumnLandSet` and before `ColumnSaveSet`.
-- `engine_block` inserts `ScheduledTicks`, as it inserts `LandedTicks` today. The landing and
-  the three save systems take it as an `Option`. Without the block simulation, the stored ticks
-  of a column pass through the column store unchanged, as they do today.
+- The column store inserts `ScheduledTicks` in each dimension. Without the block simulation, the
+  queue keeps the stored ticks of a column, and the save writes them back. **Superseded**:
+  `engine_block` inserted the resource, and the landing and the save systems took it as an `Option`.
+  Section 9 of [RFD 84](0084-memory-of-idle-players.md) gives the reason.
 
 The resource lives in the engine layer. The queue crate gets no `bevy` feature.
 
