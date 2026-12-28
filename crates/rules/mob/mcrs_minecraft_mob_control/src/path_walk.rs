@@ -79,16 +79,13 @@ impl PathWalk {
     }
 
     fn hold(&mut self, navigation: &mut Navigation, order: HeldOrder, tick: u64) {
+        if navigation.keeps_route(&order.order) {
+            self.follower.set_speed_modifier(order.order.speed_modifier);
+            navigation.hold(order);
+            return;
+        }
         let mut since = tick;
-        if let Some(held) = navigation.held() {
-            let same = held.target == order.order.target
-                && held.reach == order.order.reach
-                && held.length == order.order.length;
-            if same {
-                self.follower.set_speed_modifier(order.order.speed_modifier);
-                navigation.hold(order);
-                return;
-            }
+        if navigation.held().is_some() {
             since = self.waiting_since(tick).unwrap_or(tick);
         }
         navigation.hold(order);

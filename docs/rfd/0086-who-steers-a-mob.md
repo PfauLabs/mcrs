@@ -76,6 +76,20 @@ has an empty mind, so its plugin goals run.
 A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a
 single walk. A plugin that steers a mob for longer adds a goal with `move`.
 
+### A plugin can refuse or change an order
+
+The event `PathOrderRequest` asks about each new order that needs a search, whoever gave it. A refused
+order ends as `Unreachable(Refused)`, and the mob stops its earlier walk, so no walk stays without an
+owner. An observer can also change the order in the event: the changed order takes the place of the
+given one under the same identity, so the orderer reads the result of the walk that the mob does. A
+refusal wins over a change. A stop, a repeat of the held order and a new search of an accepted order do not ask. The server
+keeps no memory of a refusal.
+
+One serial system asks, after `MobSet::Override` and before `MobSet::Walk`, in the order of the mob
+UUIDs. It runs only while an observer of the event exists. Orders belong in `MobSet::Order` or
+`MobSet::Override`: an order that is written after the check is not checked.
+An order that the observer itself gives is not checked.
+
 ### The attack target is a component, not a part of the mind
 
 The attack target of a mob is the component `AttackTarget`. Each mob has the component, because

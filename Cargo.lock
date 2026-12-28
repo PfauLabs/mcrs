@@ -10903,6 +10903,7 @@ dependencies = [
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_server",
  "mcrs_minecraft_vanilla_mob_ai",
+ "mcrs_voxel",
  "tokio",
 ]
 

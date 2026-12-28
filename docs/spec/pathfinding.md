@@ -751,6 +751,7 @@ the order, before the first search:
 | unreachable, search limit | the mob came to the end of a partial path with this reason |
 | unreachable, target gone | the entity is not in the dimension |
 | unreachable, column not loaded | the column of the target is not loaded |
+| unreachable, refused | a plugin refused the order (PATH-ORD-011) |
 | stuck | a check dropped the path: PATH-FOL-003, PATH-FOL-004 or PATH-ORD-007 |
 
 An entity of the dimension is a player, a mob, or another entity with a body, for example an item on the
@@ -910,6 +911,23 @@ A change of the mind gives the mob another mind or no mind. It has these results
 - The plugin goals, their orders and the removed goals (`mob-goals.md`, GOAL-PLG-007) stay.
 
 The new mind reads "idle" until it gives its first order.
+
+**PATH-ORD-011** (`design`, semantic, confidence: medium). A plugin can refuse or change an order before its search.
+The server raises one event for each mob whose last order of the tick has a target, a reach range or a
+search length that differs from the order that holds. The server also raises it when no order holds. A
+change of only the reach range or only the search length raises it, also when the order then gets the
+current path without a search (PATH-REQ-001, step 3). The server does not raise it for a stop, for a
+change of only the speed modifier, or for a new search of an order that it accepted.
+
+The server raises the events at the start of phase 4 of PATH-ORD-009, in the order of the mob UUIDs. It
+does not check an order that is given after this step or by an observer of the event.
+
+An observer can change the order in the event. The changed order takes the place of the given order, with
+the same identity. The server does not raise the event for it again. An observer that refuses the order
+and changes it refuses it.
+
+A refused order takes away the order that holds and ends at once with "unreachable, refused". The mob
+drops its path and starts no search. The server keeps no memory of the refusal.
 
 ## 6. The path follower
 
