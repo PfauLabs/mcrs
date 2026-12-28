@@ -565,6 +565,11 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
   `dialog.md`, sections 1 to 4, states its keys. The server must not send an unknown key of that
   map, at each depth: in the dialog, its body, its inputs, its buttons, its actions, its texts and
   each inner dialog.
+- **Depth of nested events:** a `show_item` hover event and a `show_dialog` click event with a map
+  each open one level. The server must not send more than 16 levels, one inside the other, in one
+  text. When a text has more, the server removes events from the client data to keep this limit. The
+  number of events that it removes is unspecified. The text stays, and the saved data keeps each
+  event.
 - **Dialog that does not decode:** such a map has a value that is not valid, or it has no value at a
   necessary key, at some depth. Examples: an unknown `type`, no `title`, and `pause:"x"`. The server
   must remove the click event from the client data. The text and each other field of it stay. The
@@ -625,7 +630,7 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
 
 Provenance: `source_suggested_black_box_confirmed`
 (`tools/vanilla-server/experiments/block-entity-nested-keys/record.jsonl`); `design` for the bullets
-Private data, Save and Dialog that does not decode; `source_suggested` for the packet of
+Private data, Save, Depth of nested events and Dialog that does not decode; `source_suggested` for the packet of
 BES-KEY-002, for `minecraft:hanging_sign`, and for the components `minecraft:bucket_entity_data`,
 `minecraft:entity_data` and `minecraft:block_entity_data`. Kind: wire, deviation for the save.
 Confidence: high, medium for the `source_suggested` parts. Experiment E6 agrees for each other row
