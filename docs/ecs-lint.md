@@ -104,7 +104,7 @@ The pass walks every body of the crate once. It records these facts:
 - **Configuration tree.** Each node is a system, a tuple, or a configuration method
   (`run_if`, `in_set`, `before`, `after`, `chain`, `ambiguous_with`, and the others) on a
   child node. A leaf is a function path, a closure, or a generic parameter of the enclosing
-  function.
+  function. The argument of `build_system` of Bevy is such a leaf too.
 - **Helper.** A function that passes its generic parameter into the configuration argument of
   a registration. The helper records the parameter index and the schedule. A call of the
   helper is a registration of its argument.

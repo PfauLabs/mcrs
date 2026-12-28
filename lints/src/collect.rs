@@ -478,7 +478,18 @@ impl<'tcx> Collector<'_, 'tcx> {
     }
 
     fn leaf(&self, expr: &'tcx Expr<'tcx>) -> Leaf<'tcx> {
-        self.leaf_of(self.typeck.expr_ty(expr), expr.hir_id, expr.span)
+        let system = self.built_system(expr).unwrap_or(expr);
+        self.leaf_of(self.typeck.expr_ty(system), system.hir_id, system.span)
+    }
+
+    fn built_system(&self, expr: &'tcx Expr<'tcx>) -> Option<&'tcx Expr<'tcx>> {
+        let ExprKind::MethodCall(segment, _, [system], _) = expr.kind else {
+            return None;
+        };
+        let callee = self.typeck.type_dependent_def_id(expr.hir_id)?;
+        (segment.ident.name.as_str() == "build_system"
+            && self.tcx.crate_name(callee.krate).as_str() == "bevy_ecs")
+            .then_some(system)
     }
 
     fn leaf_of(&self, ty: Ty<'tcx>, hir_id: HirId, span: Span) -> Leaf<'tcx> {

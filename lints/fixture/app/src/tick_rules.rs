@@ -3,6 +3,7 @@ use bevy_app::FixedUpdate;
 use bevy_app::Update;
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::SystemCondition;
+use bevy_ecs::system::ParamBuilder;
 use bevy_time::Fixed;
 use bevy_time::Real;
 use bevy_time::Time;
@@ -436,6 +437,13 @@ fn allocates_after_changed_exit(counter: Res<Counter>) {
     drop(copy);
 }
 
+#[cfg_attr(mcrs_lint, expect(mcrs::alloc_in_tick, reason = "fixture"))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
+fn allocates_with_a_builder(counter: Res<Counter>) {
+    let copy: Vec<u8> = std::iter::once(counter.0).collect();
+    drop(copy);
+}
+
 pub fn build_tick_rules(app: &mut App) {
     let gate = resource_exists::<Enabled>;
     app.add_systems(
@@ -464,6 +472,7 @@ pub fn build_tick_rules(app: &mut App) {
                 reads_file_through_dependency,
                 allocates_through_dependency,
                 allocates_through_two_dependencies,
+                (ParamBuilder,).build_system(allocates_with_a_builder),
             ),
         )
             .run_if(gate),
